@@ -55,6 +55,7 @@ export function DecisionPanel({
   nama,
   tujuan,
   penolakanMenyala,
+  terkunci = null,
 }: {
   sessionId: string;
   decision: HiringDecision | null;
@@ -73,6 +74,12 @@ export function DecisionPanel({
   tujuan: string | null;
   /** Surat penolakan sedang menyala — memutuskan "tidak lolos" akan mengirim surat. */
   penolakanMenyala: boolean;
+  /**
+   * Kalimat penolakan kalau kandidatnya sudah lewat tab Psikotes/Tes teknis
+   * (BUG-006). Diisi = keputusan yang sudah ada tetap terbaca, tanpa tombol
+   * mengubah atau mencabutnya — server juga menolaknya.
+   */
+  terkunci?: string | null;
 }) {
   const router = useRouter();
   const [pilih, setPilih] = useState<HiringDecision | null>(decision);
@@ -142,6 +149,10 @@ export function DecisionPanel({
         </p>
       )}
 
+      {terkunci && (
+        <p className="mt-4 rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-isi text-zinc-700">{terkunci}</p>
+      )}
+
       {/* Hasil pengiriman surat hanya muncul tepat setelah menyimpan. Setelah
           halaman dimuat ulang ia hilang — jejak tetapnya ada di riwayat tindakan
           di bawah halaman ini, yang mencatat terkirim atau tidaknya. */}
@@ -183,25 +194,20 @@ export function DecisionPanel({
                 })}`
               : ''}
           </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button
-              onClick={() => setUbah(true)}
-              className={kelasTombol('sekunder')}
-            >
-              Ubah keputusan
-            </button>
-            <button
-              onClick={() => setTanyaCabut(true)}
-              disabled={busy}
-              className={kelasTombol('sekunder')}
-            >
-              Cabut
-            </button>
-          </div>
+          {!terkunci && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button onClick={() => setUbah(true)} className={kelasTombol('sekunder')}>
+                Ubah keputusan
+              </button>
+              <button onClick={() => setTanyaCabut(true)} disabled={busy} className={kelasTombol('sekunder')}>
+                Cabut
+              </button>
+            </div>
+          )}
         </div>
       )}
 
-      {adaHasil && ubah && (
+      {adaHasil && ubah && !terkunci && (
         <div className="mt-4">
           <fieldset className="space-y-2">
             <legend className="sr-only">Pilih keputusan</legend>

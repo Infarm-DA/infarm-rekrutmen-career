@@ -39,6 +39,7 @@ import { keadaanScreening, type KeadaanScreening } from '@/lib/screening';
 import {
   KEADAAN_BERCHIP,
   TAB_BERCHIP,
+  TAB_BOLEH_PUTUSKAN,
   TAB_TERTUTUP,
   type KeadaanBaris,
   type PaketTahap,
@@ -4663,9 +4664,7 @@ export default function LamaranList({
                * `tahapLamaran()`, dan menyimpulkannya ulang di sini berarti dua
                * aturan yang pasti menyimpang.
                */
-              bacaSaja={
-                hasilTab !== null && hasilTab !== 'PSIKOTES' && hasilTab !== 'TES_TEKNIS'
-              }
+              bacaSaja={hasilTab !== null && !TAB_BOLEH_PUTUSKAN.includes(hasilTab)}
               /* Tujuan "Lolos" dan jalur "Tidak lolos" (21 Oktober 2026) — keduanya
                  dihitung server per baris (`tabSesudahLolosTes`, `tidakLolos`).
                  Tidak lolos membuka jendela kabar di atas jendela ini; yang

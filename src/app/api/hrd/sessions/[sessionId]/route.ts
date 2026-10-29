@@ -27,6 +27,8 @@ import { kirimUndanganInterview } from '@/lib/undangan-interview';
 import { emailKandidat } from '@/lib/profil-kandidat';
 import { denganRiwayat } from '@/lib/riwayat-tahap';
 import { aturJejakKeputusan } from '@/lib/jejak-keluar';
+import { pesanKeputusanTerkunci, TAB_BOLEH_PUTUSKAN } from '@/lib/tahap';
+import { tabLamaranLabel } from '@/lib/labels';
 import { KODE_ALASAN_TIDAK_LOLOS, teksAlasanTidakLolos } from '@/lib/alasan-tidak-lolos';
 import { rebuildCandidateLink } from '@/lib/candidate-token';
 import { sebutanPosisi } from '@/lib/lowongan';
@@ -669,6 +671,19 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
         // Riwayat tahap (M2a): keputusan dan tahap keluarnya satu transaksi
         // dengan barisnya. Surat penolakan menyusul sesudahnya.
         const session = await denganRiwayat({ sessionId: params.sessionId }, async (tx, riwayat) => {
+          // BUG-006 (keputusan HRD 29 Oktober 2026): keputusan atas hasil tes
+          // hanya boleh diambil, diubah, atau dicabut selama kandidatnya di
+          // tab Psikotes atau Tes teknis — dibaca DI BAWAH kunci baris. Di
+          // tahap sesudahnya (Interview, Offering, Bergabung, …) nasib orangnya
+          // sudah diputuskan di tempat lain; mengubahnya dari sini memindahkan
+          // dan menyurati kandidat diam-diam. Sesi tanpa lamaran tidak punya
+          // tab, jadi tidak dibatasi. Jalur pengecualian (koreksi admin
+          // beralasan) BELUM ada — lihat BUG_AUDIT_REPORT.md.
+          for (const posisi of riwayat.sebelum.values()) {
+            if (!TAB_BOLEH_PUTUSKAN.includes(posisi.tab)) {
+              throw new SessionActionError(pesanKeputusanTerkunci(tabLamaranLabel[posisi.tab].text));
+            }
+          }
           const s = await setHiringDecision(
             {
               sessionId: params.sessionId,

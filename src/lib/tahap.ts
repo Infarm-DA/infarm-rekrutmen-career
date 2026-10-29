@@ -310,6 +310,22 @@ export type TabLamaran =
   | 'TIDAK_LOLOS';
 
 /**
+ * Tab tempat keputusan atas HASIL TES (DECIDE: lanjut interview, tidak lolos,
+ * cadangan, atau mencabutnya) boleh diambil (BUG-006, keputusan HRD
+ * 29 Oktober 2026). Di luar ini route DECIDE menolak. Belum ada jalur
+ * pengecualian "koreksi admin beralasan".
+ */
+export const TAB_BOLEH_PUTUSKAN: readonly TabLamaran[] = ['PSIKOTES', 'TES_TEKNIS'];
+
+/** Satu kalimat penolakan untuk server DAN panel keputusan di halaman sesi. */
+export function pesanKeputusanTerkunci(namaTab: string): string {
+  return (
+    `Keputusan atas hasil tes hanya bisa diubah selama kandidat di tahap Psikotes atau Tes teknis — ` +
+    `kandidat ini sudah di tahap ${namaTab}. Kalau orangnya tidak dilanjutkan, pakai "Tidak lolos" di Progress rekrutmen.`
+  );
+}
+
+/**
  * Tab yang menggambarkan perjalanan yang masih berjalan, urut.
  *
  * Dipisah dari yang tertutup karena keduanya dibaca dengan cara yang berbeda:

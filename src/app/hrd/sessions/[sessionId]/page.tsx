@@ -11,7 +11,9 @@ import {
   tahapLabel,
 } from '@/lib/labels';
 import { tulisTanggal } from '@/lib/pipeline';
-import { tahapRekrutmen } from '@/lib/tahap';
+import { pesanKeputusanTerkunci, TAB_BOLEH_PUTUSKAN, tahapRekrutmen } from '@/lib/tahap';
+import { bacaTabSatuLamaran } from '@/lib/hitung-tab';
+import { tabLamaranLabel } from '@/lib/labels';
 import { tulisWaktuWib } from '@/lib/kalender';
 import { statusPengiriman } from '@/lib/mailer';
 import { emailKandidat } from '@/lib/profil-kandidat';
@@ -35,7 +37,7 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
     include: {
       candidate: true,
       position: { select: { name: true } },
-      applications: { select: { applicantName: true }, take: 1 },
+      applications: { select: { id: true, applicantName: true }, take: 1 },
       progress: { include: { updatedBy: { select: { name: true } } } },
       createdBy: { select: { name: true } },
       decidedBy: { select: { name: true } },
@@ -78,6 +80,15 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
   });
   const badge = sessionStatusLabel[session.status];
   const tahap = tahapLabel[tahapRekrutmen(session)];
+
+  // BUG-006: tombol keputusan hanya di tab Psikotes / Tes teknis — aturan yang
+  // sama dengan route DECIDE, supaya layar tidak menawarkan yang pasti ditolak.
+  const lamaranSesi = session.applications[0];
+  const posisiTab = lamaranSesi ? await bacaTabSatuLamaran(lamaranSesi.id) : null;
+  const keputusanTerkunci =
+    posisiTab && !TAB_BOLEH_PUTUSKAN.includes(posisiTab.tab)
+      ? pesanKeputusanTerkunci(tabLamaranLabel[posisiTab.tab].text)
+      : null;
 
   /**
    * Menambah waktu tidak ada gunanya kalau kandidat memang tidak bisa masuk —
@@ -128,6 +139,7 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
               nama={namaTampil}
               tujuan={tujuanSurat}
               penolakanMenyala={statusPengiriman().penolakanMenyala}
+              terkunci={keputusanTerkunci}
             />
           </div>
 

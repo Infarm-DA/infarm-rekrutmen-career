@@ -20,6 +20,7 @@ import { readFileSync } from 'node:fs';
 import { AttemptStatus, ScoringMethod, SessionStatus, TestType } from '@prisma/client';
 import { bolehKirimAttempt, jawabanLengkap } from '../src/lib/attempt-kirim';
 import { AMBANG_PESAN_KONEKSI, PESAN_KONEKSI, bacaStatusWaktu, jedaUlang } from '../src/lib/waktu-sinkron';
+import { TAB_BOLEH_PUTUSKAN } from '../src/lib/tahap';
 import {
   MAKS_HARI_BUKA,
   MIN_ALASAN_BUKA,
@@ -432,6 +433,15 @@ console.log('\nRace satu lamaran satu sesi & Mulai serentak (BUG-001/004, 28 Okt
   const cs = readFileSync('src/lib/candidate-session.ts', 'utf8');
   benar('startAttempt menulis bersyarat NOT_STARTED', /updateMany\(\{\s*where: \{ id: attemptId, status: AttemptStatus\.NOT_STARTED \}/.test(cs));
   benar('P2002 indeks satu-berjalan diterjemahkan, bukan galat mentah', cs.includes("e.code === 'P2002'") && cs.includes('MulaiDitolakError'));
+}
+
+console.log('\nKeputusan atas hasil tes hanya di tab Psikotes / Tes teknis (BUG-006, keputusan HRD 29 Oktober 2026)');
+{
+  sama('tab yang boleh memutuskan', [...TAB_BOLEH_PUTUSKAN], ['PSIKOTES', 'TES_TEKNIS']);
+  const rute = readFileSync('src/app/api/hrd/sessions/[sessionId]/route.ts', 'utf8');
+  benar('route DECIDE menolak di luar tab itu, dibaca di bawah kunci', rute.includes('if (!TAB_BOLEH_PUTUSKAN.includes(posisi.tab))'));
+  const daftar = readFileSync('src/app/hrd/lamaran/LamaranList.tsx', 'utf8');
+  benar('Tinjau hasil baca-saja memakai daftar yang sama', daftar.includes('!TAB_BOLEH_PUTUSKAN.includes(hasilTab)'));
 }
 
 console.log('\n"Tidak lolos" tidak tercatat & tidak disurati dua kali (BUG-005, 28 Oktober 2026)');
