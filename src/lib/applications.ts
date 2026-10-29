@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { galatUnik } from './galat-klien';
 import { ApplicationSource, ApplicationStatus, Prisma } from '@prisma/client';
 import { prisma } from './prisma';
 import { riwayatDiterima } from './riwayat-tahap';
@@ -147,6 +148,15 @@ export async function importApplications(args: {
    */
   const sekarang = new Date();
 
+  // Satu pencocokan per ketikan posisi, bukan per baris: 2.000 baris dengan
+  // tiga posisi berbeda dulu memanggil database 2.000 kali untuk hal yang sama.
+  const posisiCache = new Map<string, Promise<string | null>>();
+  const posisiDari = (teks: string | null) => {
+    const k = teks ?? '';
+    if (!posisiCache.has(k)) posisiCache.set(k, cocokkanPosisi(teks));
+    return posisiCache.get(k)!;
+  };
+
   for (const [i, baris] of rows.entries()) {
     // +2 supaya nomornya cocok dengan yang dilihat HRD di aplikasi spreadsheet
     // (baris 1 adalah judul kolom).
@@ -172,20 +182,25 @@ export async function importApplications(args: {
       continue;
     }
 
-    const ambil = (kolom?: string) => {
-      const nilai = kolom ? baris[kolom]?.trim() : '';
+    // BUG-017: panjang sel dibatasi seperti isian "Ubah data" (nama & posisi
+    // 200, nomor 100) — sel 20.000 huruf dulu tersimpan apa adanya.
+    const ambil = (kolom?: string, maks = 200) => {
+      const nilai = kolom ? baris[kolom]?.trim().slice(0, maks) : '';
       return nilai || null;
     };
 
     const posisiTeks = ambil(mapping.positionApplied);
 
-    await prisma.application.create({
+    // BUG-017: impor lain (tab lain, HRD lain) bisa mencatat baris yang sama di
+    // antara `sudahAda` dan baris ini — kunci unik menolaknya (P2002). Itu
+    // "sudah ada", bukan galat: dulu seluruh impor berakhir 500 tanpa ringkasan.
+    const tercatat = await prisma.application.create({
       data: {
         source,
         externalId,
         applicantEmail: email,
         applicantName: ambil(mapping.applicantName),
-        phone: ambil(mapping.phone),
+        phone: ambil(mapping.phone, 100),
         positionApplied: posisiTeks,
         /**
          * DICOCOKKAN saja — tidak membuat lowongan baru (31 Agustus 2026).
@@ -199,8 +214,8 @@ export async function importApplications(args: {
          * `positionApplied`, dan lamarannya tampil **belum dipetakan** sampai HRD
          * memilih lowongannya saat menandai lolos CV.
          */
-        positionId: await cocokkanPosisi(posisiTeks),
-        sourceUrl: tautanAman(ambil(mapping.sourceUrl)),
+        positionId: await posisiDari(posisiTeks),
+        sourceUrl: tautanAman(ambil(mapping.sourceUrl, 2000)),
         // Tanggal yang tidak terbaca TIDAK dikarang jadi hari ini secara diam-diam;
         // dicatat sebagai waktu impor dan barisnya tetap masuk, karena kehilangan
         // lamaran lebih buruk daripada tanggal yang meleset.
@@ -218,7 +233,15 @@ export async function importApplications(args: {
           olehId: olehId ?? null,
         }),
       },
+      select: { id: true },
+    }).catch((e: unknown) => {
+      if (galatUnik(e)) return null;
+      throw e;
     });
+    if (!tercatat) {
+      hasil.dilewati += 1;
+      continue;
+    }
     hasil.masuk += 1;
   }
 

@@ -5,6 +5,9 @@ import { getApiHrdUser } from '@/lib/guards';
 import { ImportError, importApplications } from '@/lib/applications';
 
 export const dynamic = 'force-dynamic';
+// BUG-017: 2.000 baris × beberapa kueri berurutan melewati batas bawaan
+// function; paket Pro mengizinkan 300 detik.
+export const maxDuration = 300;
 
 const bodySchema = z.object({
   source: z.enum(['GLINTS', 'MANUAL']),
