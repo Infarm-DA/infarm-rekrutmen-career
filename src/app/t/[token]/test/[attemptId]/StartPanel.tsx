@@ -54,9 +54,15 @@ export default function StartPanel({
   async function start() {
     setBusy(true);
     setError(null);
-    const res = await fetch(`/api/candidate/${token}/attempt/${attemptId}/start`, {
-      method: 'POST',
-    });
+    let res: Response;
+    try {
+      res = await fetch(`/api/candidate/${token}/attempt/${attemptId}/start`, { method: 'POST' });
+    } catch {
+      // BUG-024: offline = fetch melempar; tombolnya dulu macet "memulai".
+      setError('Gagal memulai test. Periksa koneksi Anda lalu coba lagi.');
+      setBusy(false);
+      return;
+    }
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
       setError(body.message ?? 'Gagal memulai test.');

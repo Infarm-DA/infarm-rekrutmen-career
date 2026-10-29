@@ -120,22 +120,28 @@ export default function DiscRunner({
 
   const saveAnswer = useCallback(
     async (item: Item, answer: Answer) => {
-      const res = await fetch(`/api/candidate/${token}/attempt/${attemptId}/answer`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          testItemId: item.id,
-          answer,
-          timeSpentMs: Date.now() - itemEnteredAt.current,
-        }),
-      });
-      if (res.status === 409) {
-        const body = await res.json().catch(() => ({}));
-        if (body.code === 'TIME_UP' || body.code === 'CLOSED') finish('timeup');
-        return;
+      // BUG-024: jaringan putus = fetch MELEMPAR; dulu penolakannya tidak
+      // tertangani dan peringatan "gagal tersimpan" tidak pernah muncul.
+      try {
+        const res = await fetch(`/api/candidate/${token}/attempt/${attemptId}/answer`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            testItemId: item.id,
+            answer,
+            timeSpentMs: Date.now() - itemEnteredAt.current,
+          }),
+        });
+        if (res.status === 409) {
+          const body = await res.json().catch(() => ({}));
+          if (body.code === 'TIME_UP' || body.code === 'CLOSED') finish('timeup');
+          return;
+        }
+        if (!res.ok) setNotice('Jawaban terakhir gagal tersimpan. Periksa koneksi Anda.');
+        else setNotice(null);
+      } catch {
+        setNotice('Jawaban terakhir gagal tersimpan. Periksa koneksi Anda.');
       }
-      if (!res.ok) setNotice('Jawaban terakhir gagal tersimpan. Periksa koneksi Anda.');
-      else setNotice(null);
     },
     [attemptId, finish, token],
   );
@@ -160,9 +166,15 @@ export default function DiscRunner({
 
   async function submit() {
     setClosing(true);
-    const res = await fetch(`/api/candidate/${token}/attempt/${attemptId}/submit`, {
-      method: 'POST',
-    });
+    let res: Response;
+    try {
+      res = await fetch(`/api/candidate/${token}/attempt/${attemptId}/submit`, { method: 'POST' });
+    } catch {
+      // BUG-024: tanpa ini tombolnya macet "menutup" tanpa pesan saat offline.
+      setClosing(false);
+      setNotice('Gagal mengirim. Periksa koneksi Anda lalu coba lagi.');
+      return;
+    }
     if (!res.ok && res.status !== 409) {
       setClosing(false);
       setNotice('Gagal mengirim. Coba lagi.');
