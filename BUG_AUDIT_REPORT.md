@@ -442,6 +442,8 @@ Advisory `next` high/moderate lain yang relevan:
 - **Dampak:** Jatah hosting 200/jam, yang dipakai bersama sistem Infarm lain, bisa terkuras. Sebutan posisi juga bisa berbeda dari tabel dan email lain.
 - **Rekomendasi:** Panggil `periksaJatahEmail()` sebelum `terbitkanTautan` kalau `kirimEmail` aktif, dan pakai `sebutanPosisi(...).teks`.
 
+- **Status: DIPERBAIKI** — `ff5bfd7` — `periksaJatahEmail()` sebelum tautan terbit; posisi lewat `sebutanPosisi()`. Staging `uji/audit/jatah-ujian.ts` (jatah 150/150 dipenuhi kiriman tiruan): sebelum 200 + tautan + 1 surat; sesudah 409, 0 tautan, 0 surat.
+
 ### [BUG-015] Pesan galat internal dikembalikan ke browser
 - **Kategori:** Keamanan (kebocoran informasi)
 - **Severity:** Low
@@ -459,6 +461,8 @@ Advisory `next` high/moderate lain yang relevan:
 - **Dampak:** Hanya HRD yang login yang melihatnya. Kebocorannya kecil, tapi galat server terbaca sebagai "isian salah".
 - **Rekomendasi:** Hanya teruskan pesan dari kelas galat domain (`AksiLamaranError`, `SessionActionError`, …). Selebihnya dicatat di log, dan klien mendapat 500 dengan pesan umum.
 
+- **Status: DIPERBAIKI** — `2a0ca2f` — `src/lib/galat-klien.ts`: galat Prisma & jaringan berkode `E…` → 500 + kalimat umum (sebab di log); pesan domain tetap. 16 route HRD + mailbox (galat Prisma saja; pesan IMAP tetap petunjuk HRD). Staging `uji/audit/galat-bocor.ts` (P2025 sungguhan): pola lama 400 berisi `prisma.application.update()` + path berkas server; baru 500 kalimat umum. Jalur HTTP yang memicu galat Prisma dengan pasti tidak ditemukan (route sudah memeriksa rujukannya); muncul pada balapan/database tersendat.
+
 ### [BUG-016] `?hal=Infinity` membuat halaman Progress rekrutmen galat
 - **Kategori:** Fungsional
 - **Severity:** Low
@@ -471,6 +475,8 @@ Advisory `next` high/moderate lain yang relevan:
   - Aktual: halaman galat.
 - **Dampak:** Kecil; hanya dari alamat yang diketik orang.
 - **Rekomendasi:** `Number.isFinite(n) ? Math.min(n, 100000) : 1`.
+
+- **Status: DIPERBAIKI** — `b3e4f85` — staging `uji/audit/alamat-ganjil.ts`: sebelum `hal=Infinity`/`1e309` di Belum screening & Tidak lolos → 500 (4/18); sesudah 18/18 status 200.
 
 ### [BUG-017] Impor CSV Glints: tanpa batas waktu, P2002 tidak ditangani, isi sel tidak dibatasi
 - **Kategori:** Data / Performa
@@ -485,6 +491,8 @@ Advisory `next` high/moderate lain yang relevan:
 - **Dampak:** Data tetap aman berkat kunci `source+externalId`, tapi HRD tidak menerima ringkasan.
 - **Rekomendasi:** Set `maxDuration`, proses per batch atau `createMany({ skipDuplicates })`, tangkap P2002 sebagai "dilewati", dan batasi panjang sel (mis. 500) di zod.
 
+- **Status: DIPERBAIKI** — `199ce9e` — P2002 = dilewati, sel dibatasi (200/100/2000), pencocokan posisi sekali per ketikan, `maxDuration = 300`. Staging `uji/audit/impor-ganda.ts`: sebelum 200 + 500, nama 5.012 huruf tersimpan; sesudah 200 + 200 (15 masuk / 15 dilewati), nama 200 huruf.
+
 ### [BUG-018] Dua penarikan email bersamaan menggagalkan satu batch
 - **Kategori:** Data
 - **Severity:** Low
@@ -495,6 +503,8 @@ Advisory `next` high/moderate lain yang relevan:
 - **Dampak:** Pulih sendiri pada penarikan berikutnya, tapi layar menampilkan gagal dan perulangan "sampai habis" berhenti.
 - **Rekomendasi:** Tangkap P2002 per pesan dan hitung sebagai dilewati.
 
+- **Status: DIPERBAIKI** — `712c8e6` — P2002 per pesan dihitung dilewati (`galatUnik()`). Staging `uji/audit/unik-kembar.ts`: dua pencatatan Message-ID sama serentak → 1 tercatat, 1 P2002 dikenali. **Dua penarikan IMAP serentak tidak diuji langsung**: butuh email baru di kotak uji dan menulis lamaran yang tidak bertanda UJI-AUDIT.
+
 ### [BUG-019] Lampiran CV besar kemungkinan gagal dibuka
 - **Kategori:** Fungsional / Performa
 - **Severity:** Low
@@ -504,6 +514,8 @@ Advisory `next` high/moderate lain yang relevan:
 - **Langkah reproduksi:** Buka CV/portofolio di atas 5 MB.
 - **Dampak:** Galat platform, bukan pesan yang bisa dibaca HRD.
 - **Rekomendasi:** Periksa `sizeBytes` lebih dulu dan tampilkan "terlalu besar — buka di webmail", atau alirkan berkasnya (stream).
+
+- **Status: DIPERBAIKI** — `30b7c66` — >4 MB (tersandi × 3/4, dan sesudah diunduh) → 413 `text/plain` sebelum IMAP dibuka. Staging `uji/audit/lampiran-besar.ts`: sebelum 502 JSON sesudah membuka IMAP; sesudah 413 kalimat polos. Batas respons Vercel 4,5 MB sendiri tidak bisa diulang di `next dev`.
 
 ### [BUG-020] Penilaian interview: simpan pertama bersamaan memicu 500; tautan data lama bisa tak pernah kedaluwarsa
 - **Kategori:** Data
@@ -517,6 +529,8 @@ Advisory `next` high/moderate lain yang relevan:
 - **Dampak:** Penilai melihat galat; atau tautan berumur lebih panjang dari aturan T7.
 - **Rekomendasi:** Tangkap P2002 lalu lanjut ke update. Untuk keluar tanpa riwayat, pakai `keluarPada` dari lamaran atau anggap tautannya kedaluwarsa.
 
+- **Status: DIPERBAIKI** — `43b31af` — baris `result_links` dikunci sebelum simpan pertama; lamaran keluar tanpa riwayat memakai jam lamarannya sendiri. Staging `uji/audit/penilaian-ganda.ts`: sebelum 4/10 P2002 & tautan lamaran lama hidup; sesudah 0/10, satu baris per tautan, tautan mati.
+
 ### [BUG-021] `bacaWaktuWib` tidak menolak tanggal yang tidak ada di kalender
 - **Kategori:** Fungsional
 - **Severity:** Low
@@ -527,6 +541,8 @@ Advisory `next` high/moderate lain yang relevan:
 - **Dampak:** Interview terjadwal pada tanggal yang tidak pernah diketik siapa pun. Hanya lewat panggilan langsung.
 - **Rekomendasi:** Baca ulang komponen tanggal dalam WIB dan bandingkan dengan masukan, seperti `periksaTanggalBuka()`.
 
+- **Status: DIPERBAIKI** — `ec44861` — dibaca ulang dalam WIB dan harus sama dengan yang diketik. Sebelum `2026-02-31` → 3 Maret, `T24:00` → hari berikutnya; sesudah ditolak; 29 Feb kabisat & 23:59 diterima. `cek:jadwal`.
+
 ### [BUG-022] Kunci "jawaban Kraepelin tidak bisa diubah" adalah periksa-lalu-upsert
 - **Kategori:** Data
 - **Severity:** Low
@@ -536,6 +552,8 @@ Advisory `next` high/moderate lain yang relevan:
 - **Langkah reproduksi:** Kirim `{angka:4}` dan `{pindah:true}` bersamaan untuk soal yang sama.
 - **Dampak:** Hanya kandidat sendiri yang bisa melakukannya, dan perlu memanggil API langsung.
 - **Rekomendasi:** Pakai `create` dan tangani P2002: bandingkan isi; kalau berbeda, kembalikan 409 `JAWABAN_TERKUNCI`.
+
+- **Status: DIPERBAIKI** — `959c8a6` — dibaca ulang di bawah kunci attempt, sebelum aturan urutan. Staging `uji/audit/kraepelin-kunci.ts`: sebelum attempt lama 5/5 keduanya 200 (menimpa), attempt baru ditolak dengan kode keliru; sesudah 0/10, yang kalah selalu `JAWABAN_TERKUNCI`.
 
 ### [BUG-023] Urutan soal Kraepelin kotak tidak dijaga server
 - **Kategori:** Keamanan (integritas tes)
@@ -564,6 +582,8 @@ Advisory `next` high/moderate lain yang relevan:
 - **Dampak:** Tombol mati tanpa keterangan, dan kandidat mengira halamannya rusak.
 - **Rekomendasi:** Bungkus dengan try/catch seperti `KraepelinGridRunner.simpan`/`kirim`.
 
+- **Status: DIPERBAIKI** — `45a01d4` — staging `uji/audit/runner-offline.ts` (peramban, `/start` & `/answer` diputus): sebelum tombol Mulai macet tanpa pesan + `pageerror Failed to fetch`; sesudah pesan muncul, tombol bisa ditekan lagi, 0 pageerror.
+
 ### [BUG-025] Penyusun berkas kalender (ICS): CR tunggal lolos, parameter CN tidak dikutip
 - **Kategori:** Keamanan (injeksi baris) / Fungsional
 - **Severity:** Low
@@ -575,6 +595,8 @@ Advisory `next` high/moderate lain yang relevan:
 - **Langkah reproduksi:** Nama pewawancara `Budi: HRD`, atau lokasi berisi `\r` lewat API.
 - **Dampak:** Undangan kalender rusak, atau baris ATTENDEE/DTSTART tambahan. Hanya HRD yang login yang bisa memasukkannya.
 - **Rekomendasi:** Ganti `/\r\n|\r|\n/g` dengan `\\n`, buang karakter kontrol, dan tulis `CN="…"` tanpa tanda kutip di dalamnya.
+
+- **Status: DIPERBAIKI** — `9f02f44` — CR tunggal & karakter kontrol dibuang, `CN="…"`. Sebelum: lokasi ber-CR menyelipkan DTSTART kedua, `CN=Budi: HRD` memotong mailto; sesudah satu DTSTART, mailto utuh. `cek:jadwal`.
 
 ### [BUG-026] Tidak ada Content-Security-Policy, COOP, dan CORP
 - **Kategori:** Keamanan (pertahanan berlapis)
@@ -590,6 +612,8 @@ Advisory `next` high/moderate lain yang relevan:
   - `Cross-Origin-Resource-Policy: same-origin` pada route gambar CFIT.
   - CSP ber-nonce penuh lewat middleware sebagai tahap berikutnya.
 
+- **Status: DIPERBAIKI** — `1260410` — CSP `object-src 'none'; base-uri 'self'; frame-ancestors 'none'; frame-src https://www.youtube-nocookie.com`, COOP same-origin; CORP same-origin hanya di route gambar CFIT (logo surat dimuat klien email dari domain lain). Staging `uji/audit/header-aman.ts`: header terpasang, login tanpa pelanggaran CSP. CSP ber-nonce untuk script/style tetap pekerjaan berikutnya.
+
 ### [BUG-027] Rahasia cron dibandingkan dengan `!==`, bukan perbandingan aman-waktu
 - **Kategori:** Keamanan
 - **Severity:** Low
@@ -599,6 +623,8 @@ Advisory `next` high/moderate lain yang relevan:
 - **Langkah reproduksi:** —
 - **Dampak:** Sangat kecil. Rahasianya ≥16 karakter, dan aksinya idempoten (tarik email, bersihkan simulasi).
 - **Rekomendasi:** Hash kedua sisi, lalu `timingSafeEqual`.
+
+- **Status: DIPERBAIKI** — `a5f49f1` — `cocokBearer()` (sha256 + `timingSafeEqual`) di kedua route cron; `cek:lingkungan`. Di staging cron selalu mati, jadi diuji sebagai fungsi murni + pemeriksaan statis.
 
 ### [BUG-028] Bilah atas HRD membaca peran dari JWT
 - **Kategori:** Keamanan (tampilan saja)
@@ -610,6 +636,8 @@ Advisory `next` high/moderate lain yang relevan:
 - **Dampak:** Hanya menu basi yang menyesatkan.
 - **Rekomendasi:** Ambil peran dari hasil `requireHrd()`.
 
+- **Status: DIPERBAIKI** — `da14d09` — layout memakai `penggunaSesiAktif()`. Staging `uji/audit/peran-basi.ts` (ADMIN uji diturunkan jadi HRD tanpa login ulang): sebelum menu admin & "Administrator" tetap; sesudah hilang / "HRD".
+
 ### [BUG-029] JSON tafsir besar ikut ke bundel browser
 - **Kategori:** Performa
 - **Severity:** Low
@@ -619,6 +647,8 @@ Advisory `next` high/moderate lain yang relevan:
 - **Langkah reproduksi:** Periksa ukuran chunk di keluaran `next build`.
 - **Dampak:** Halaman lebih lambat dimuat, terutama `/u` di ponsel user departemen.
 - **Rekomendasi:** Kirim cadangannya dari server sebagai prop, atau `import()` dinamis hanya bila prop kosong.
+
+- **Status: DIPERBAIKI** — `45e7ca8` — Kraepelin saja: pemilih tanpa data + bawaan `import()` dinamis bila hasil tanpa versi tafsir. `next build`: sebelum chunk bersama 97 KB statis; sesudah chunk terpisah. First Load JS −5 kB: `/hrd/lamaran` 263→258, `/hrd/results/[id]` 136→131, `/u/[token]` 115→110. JSON CFIT (2 KB gzip) dibiarkan.
 
 ### [BUG-030] Nilai yang bergantung waktu dihitung saat render di komponen klien
 - **Kategori:** UI
@@ -633,6 +663,8 @@ Advisory `next` high/moderate lain yang relevan:
 - **Dampak:** Peringatan di konsol, dan teks berkedip sesaat.
 - **Rekomendasi:** Hitung "sekarang" sekali di server dan teruskan sebagai prop, atau tampilkan sesudah komponen terpasang (pola `JamSekarang`).
 
+- **Status: DIPERBAIKI** — `279f9c1` — `SessionActions` menerima `kedaluwarsa` dari server, `LamaranList` menerima `sekarangMs`. Staging `uji/audit/hydration-waktu.ts`: sebelum 3/4 "Text content did not match"; sesudah 0/4. Jendela yang dipasang sesudah klik (JadwalInterview dll.) tidak perlu diubah.
+
 ### [BUG-031] Aksesibilitas kecil
 - **Kategori:** Aksesibilitas
 - **Severity:** Low
@@ -643,6 +675,8 @@ Advisory `next` high/moderate lain yang relevan:
 - **Langkah reproduksi:** Navigasi dengan papan ketik atau pembaca layar.
 - **Dampak:** Kecil.
 - **Rekomendasi:** Tambahkan `aria-current={dipilih}`. Untuk gambar, beri `role="button" tabIndex={0}` + handler tombol, atau biarkan hanya lewat tombolnya.
+
+- **Status: DIPERBAIKI** — `e079a5e` — `aria-current` pada baris terpilih Kandidat; staging `uji/audit/aria-terpilih.ts`: sebelum 0/57, sesudah 1. Gambar soal CFIT sengaja tidak diubah: perbesar sudah lewat tombol (WCAG 2.1.1).
 
 ### [BUG-032] Lain-lain di alur kandidat
 - **Kategori:** Data / Fungsional
@@ -658,6 +692,8 @@ Advisory `next` high/moderate lain yang relevan:
   - Simpan tanda "ditutup manual" pada bagian dan abaikan kelonggaran untuknya.
   - Beri jeda/backoff pada pengiriman ulang otomatis Kraepelin.
   - Periksa attempt berjalan saat REOPEN.
+
+- **Status: DIPERBAIKI** — `eba4c5b` (CFIT `tutup`: tanpa kelonggaran untuk bagian yang ditutup awal + runner menunggu simpanan; staging `uji/audit/cfit-tutup.ts`: sebelum 200, sesudah 409 `BAGIAN_LEWAT`, jawaban jujur sebelum Lanjut tetap tersimpan — dengan runner lama 0) · `a4ba193` (kirim otomatis Kraepelin berjeda 2→5→10 dtk; `uji/audit/kraepelin-kirim-ulang.ts`: sebelum 73 kiriman dalam 8 dtk, sesudah 3 lalu berhasil) · REOPEN saat attempt lain berjalan sudah ditutup BUG-004 (`race-sesi.ts` 004c).
 
 ### [BUG-033] `dev:staging` mencetak "surat ditahan" padahal surat dialihkan & benar-benar dikirim
 - **Kategori:** Konfigurasi
@@ -675,7 +711,19 @@ Advisory `next` high/moderate lain yang relevan:
 - **Dampak:** Penguji mengira tidak ada surat yang berangkat, padahal surat uji terkirim dan memakan jatah kirim hosting (200/jam) yang dipakai bersama produksi.
 - **Rekomendasi:** Tentukan pesannya dari fungsi yang sama dengan pengirimnya (`suratDitahan()`, `alamatAlihan()`, `kirimLangsungUji()`), dengan tiga bunyi: ditahan / dialihkan ke X / dikirim langsung.
 
+
+### [BUG-034] Pembungkus Prisma server staging melepas kunci `FOR UPDATE` (baru, 29 Okt 2026)
+- **Kategori:** Konfigurasi uji / Data
+- **Severity:** Medium untuk keandalan uji; tidak menyentuh produksi
+- **Status: DIPERBAIKI** — commit `49538c5`.
+- **Lokasi:** `scripts/_prisma-ulang.cjs` (dimuat server `dev:staging` & `uji:alur` lewat `NODE_OPTIONS=--require`; produksi tidak memuatnya).
+- **Deskripsi:** `$queryRaw` ditimpa di tingkat klien dan memanggil klien DASAR. Klien transaksi mewarisinya, jadi `tx.$queryRaw … FOR UPDATE` berjalan di sambungan lain di luar transaksi: kuncinya langsung lepas. Setiap penjaga balapan aplikasi (`denganRiwayat`, kunci attempt) tidak bekerja di server staging, dan uji balapan lewat server tidak sah.
+- **Ditemukan:** saat memverifikasi BUG-022 — dua jawaban serentak sama-sama 200 padahal aturan urutan di bawah kunci seharusnya menolak yang kedua.
+- **Perbaikan & verifikasi:** kueri mentah diulang lewat ekstensi `query` (berjalan dalam konteks pemanggil). `uji/audit/kunci-pembungkus.ts`: dua transaksi FOR UPDATE lewat klien pembungkus — sebelum mendapat kunci bersamaan (+573/+912 ms), sesudah bergiliran (+152/+1709 ms). `cek:uji-staging` menguncinya. Uji yang dulu dijalankan lewat server diulang sesudahnya (bagian 8).
+
 ---
+
+- **Status: DIPERBAIKI** — `8f7f78e` — bunyinya dari `keteranganLencanaUji(env, !suratDitahan())`. Sebelum `.env.staging` → "surat ditahan"; sesudah "semua surat dialihkan ke infarmdataanalyst@gmail.com."; `.env.staging.audit` tetap ditahan. `cek:lingkungan`.
 
 ## 3. Area yang belum / tidak bisa diaudit
 
@@ -755,3 +803,13 @@ mereproduksi BUG-001/002/005/011/012 sebelum dan sesudahnya.
   1. **zod 3 → 4** lebih dulu — risiko terkecil. Yang perlu ditinjau: pesan galat (`error.issues`, `.flatten()`), `z.string().email()` (lebih ketat di v4 → `alamatEmailAman` & route lamaran/manual, kiriman, screening), `.nullish()`/`.default()` di `env.ts`. Uji: semua `cek:*`, typecheck, uji:alur.
   2. **nodemailer 7 → 10** — hanya `src/lib/mailer.ts`, `smtp-ulang.ts` (memakai `MailComposer` & `SMTPConnection` modul dalam — paling rawan berubah), `surat-uji.ts`, `scripts/cek-mail.ts`. Uji: `cek:surat`, `cek:lingkungan`, `cek:mail -- --kirim` ke kotak uji, undangan kalender diterima Gmail/Outlook.
   3. **Next 14.2 → 16** terakhir — terbesar: React 19, `params`/`searchParams`/`cookies()` asinkron di semua halaman & route, caching fetch bawaan berubah, `outputFileTracingIncludes/Excludes` dan `images.unoptimized` di `next.config.mjs`, next-auth 4 belum resmi mendukung Next 16 (mungkin perlu Auth.js v5 — perubahan sendiri). Kerjakan bertahap 14 → 15 → 16 dengan codemod resmi; uji penuh uji:alur + E2E + runner keenam tes di ponsel.
+
+## 8. Tahap 4 (29 Oktober 2026): hasil & uji ulang
+
+- **Bukti staging (poin 2)** di awal tiap skrip: `APP_LINGKUNGAN = staging`; host `postgres.urckafwpgzgbvdyyjwjj@aws-0-ap-southeast-1.pooler.supabase.com` (6543 & 5432); `suratDitahan() = true`, mode TAHAN (`STAGING_ENV_BERKAS=.env.staging.audit`); server `127.0.0.1:3200` saja; lencana server "surat ditahan, tidak ada yang terkirim".
+- **21 bug Low + BUG-033 diperbaiki**, satu commit per bug (BUG-032 dua commit: `eba4c5b`, `a4ba193`). Status dan bukti sebelum/sesudah ada di tiap butir.
+- **Temuan baru: BUG-034**, pembungkus Prisma server staging yang melepas kunci `FOR UPDATE` (`49538c5`). Karena itu **seluruh 29 skrip `uji/audit/` dijalankan ulang** di server yang sudah benar: **29/29 lolos**, termasuk uji balapan BUG-001/004/005/009/011/022/023 dan login BUG-007. `waktu-500` sempat berhenti karena jaringan laptop tersuspensi (`ERR_NETWORK_IO_SUSPENDED`), lalu lolos saat diulang.
+- **Uji alur yang ikut disesuaikan** (`542bea9`): `kerjakanTes()`, `04-hasil-lama`, dan `05-urutan-tafsir` mengirim jawaban Kraepelin serentak, yang sejak BUG-023 ditolak `URUTAN_SOAL`; sekarang berurutan. Catatan: `uji/alur/02-keluar.spec.ts` memanggil `ABAIKAN` tanpa `alasanKode`, yang wajib sejak 26 Oktober — uji itu sudah tidak sesuai sebelum audit ini dan tidak saya ubah.
+- **Data uji dibersihkan:** 4 akun HRD uji, 18 penilai uji, 93 lamaran, 171 sesi (200 attempt), 111 kandidat. Staging kembali ke 21 lamaran, 4 kandidat, 0 baris uji-audit, 0 catatan percobaan login.
+- **Pemeriksa:** typecheck, build, 31 pemeriksa (`cek:*`, `verify:*`, `cek:uji-staging` 232) — semua lolos.
+- **`npm audit`:** 7 temuan (1 critical `next`, 6 high: `next-auth`, `nodemailer`, `zod`, `glob`/`eslint-config-next`), semuanya hanya tertutup lewat versi besar. Ditunda ke branch terpisah sesuai keputusan pemilik (rencana di bagian 7); mitigasi BUG-003 tetap berlaku.

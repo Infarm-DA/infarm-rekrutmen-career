@@ -13,7 +13,8 @@ import { pastikanStaging } from './_pengaman';
 import { existsSync, readFileSync, unlinkSync } from 'node:fs';
 import { prisma } from '../../src/lib/prisma';
 
-const BERKAS_ID = 'uji/hasil/audit-ids.json';
+// E2E memakai berkasnya sendiri (UJI_BERKAS_ID=uji/hasil/e2e-ids.json).
+const BERKAS_ID = process.argv.includes('--e2e') ? 'uji/hasil/e2e-ids.json' : (process.env.UJI_BERKAS_ID ?? 'uji/hasil/audit-ids.json');
 
 async function main() {
   await pastikanStaging();
@@ -22,7 +23,12 @@ async function main() {
     console.log('Tidak ada uji/hasil/audit-ids.json — tidak ada yang dibersihkan.');
     return;
   }
-  const id = JSON.parse(readFileSync(BERKAS_ID, 'utf8')) as { lamaran: string[]; sesi: string[]; kandidat?: string[]; hrd?: string[]; penilai?: string[] };
+  const id = JSON.parse(readFileSync(BERKAS_ID, 'utf8')) as { lamaran: string[]; sesi: string[]; kandidat?: string[]; hrd?: string[]; penilai?: string[]; lowongan?: string[] };
+  // Lowongan uji E2E — posisinya berawalan UJI-AUDIT.
+  const lowongan = await prisma.position.findMany({
+    where: { id: { in: id.lowongan ?? [] }, posisi: { startsWith: 'UJI-AUDIT —' } },
+    select: { id: true },
+  });
   // User peminta uji (BUG-020) — penilai interview pada lowongan Contoh.
   const penilai = await prisma.positionUser.findMany({
     where: { id: { in: id.penilai ?? [] }, email: { startsWith: 'uji-audit.' } },
@@ -52,7 +58,7 @@ async function main() {
   const idSesi = sesi.map((s) => s.id);
   const attempt = await prisma.testAttempt.count({ where: { testSessionId: { in: idSesi } } });
   const riwayatSesi = await prisma.riwayatTahap.count({ where: { testSessionId: { in: idSesi } } });
-  console.log(`staging ${process.env.STAGING_PROJECT_REF}: ${akun.length} akun HRD uji, ${penilai.length} penilai uji, ${percobaan} catatan percobaan login uji, ${lamaran.length} lamaran, ${sesi.length} sesi (${attempt} attempt), ${kandidat.length} kandidat, ${riwayatSesi} baris riwayat bersesi`);
+  console.log(`staging ${process.env.STAGING_PROJECT_REF}: ${akun.length} akun HRD uji, ${lowongan.length} lowongan uji, ${penilai.length} penilai uji, ${percobaan} catatan percobaan login uji, ${lamaran.length} lamaran, ${sesi.length} sesi (${attempt} attempt), ${kandidat.length} kandidat, ${riwayatSesi} baris riwayat bersesi`);
   console.log(`  tercatat tapi tidak bertanda uji (dilewati): ${id.lamaran.length - lamaran.length} lamaran, ${id.sesi.length - sesi.length} sesi`);
   if (!hapus) {
     console.log('Lihat saja. Tambahkan --hapus untuk menghapus.');
@@ -67,6 +73,8 @@ async function main() {
     await tx.testSession.deleteMany({ where: { id: { in: idSesi } } });
     // Sesudah sesinya: tautan hasil (cascade dari sesi) menahan penilai (Restrict).
     await tx.positionUser.deleteMany({ where: { id: { in: penilai.map((p) => p.id) } } });
+    // Terakhir: lowongan uji (user, paket, template ikut cascade).
+    await tx.position.deleteMany({ where: { id: { in: lowongan.map((l) => l.id) } } });
     await tx.candidate.deleteMany({ where: { id: { in: kandidat.map((k) => k.id) } } });
     await tx.percobaanLogin.deleteMany({ where: { email: { startsWith: 'uji-audit.' } } });
     await tx.hrdUser.deleteMany({ where: { id: { in: akun.map((a) => a.id) } } });
@@ -77,9 +85,10 @@ async function main() {
     (await prisma.candidate.count({ where: { email: { startsWith: 'uji-audit.' } } })) +
     (await prisma.hrdUser.count({ where: { email: { startsWith: 'uji-audit.' } } })) +
     (await prisma.positionUser.count({ where: { email: { startsWith: 'uji-audit.' } } })) +
+    (await prisma.position.count({ where: { posisi: { startsWith: 'UJI-AUDIT —' } } })) +
     (await prisma.percobaanLogin.count({ where: { email: { startsWith: 'uji-audit.' } } }));
   console.log(
-    `Dihapus: ${akun.length} akun HRD uji, ${penilai.length} penilai uji, ${percobaan} catatan percobaan login, ${lamaran.length} lamaran, ${sesi.length} sesi, ${attempt} attempt, ${kandidat.length} kandidat. ` +
+    `Dihapus: ${akun.length} akun HRD uji, ${lowongan.length} lowongan uji, ${penilai.length} penilai uji, ${percobaan} catatan percobaan login, ${lamaran.length} lamaran, ${sesi.length} sesi, ${attempt} attempt, ${kandidat.length} kandidat. ` +
       `Sisa bertanda uji-audit di staging: ${sisa}.`,
   );
   unlinkSync(BERKAS_ID);

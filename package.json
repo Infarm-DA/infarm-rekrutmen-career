@@ -92,7 +92,9 @@
     "rapikan:tanggal": "tsx scripts/rapikan-tanggal-lamaran.ts",
     "bekukan:hasil-terkirim": "tsx scripts/bekukan-hasil-terkirim.ts",
     "tes:aktif": "tsx scripts/aktifkan-test.ts",
-    "reset:lamaran": "tsx scripts/reset-lamaran.ts"
+    "reset:lamaran": "tsx scripts/reset-lamaran.ts",
+    "uji:e2e": "tsx uji/e2e/alur-lengkap.ts",
+    "uji:e2e:bersihkan": "tsx uji/audit/bersihkan.ts --e2e"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
