@@ -2,6 +2,10 @@
  * Tidak lolos di SETIAP tahap, Mengundurkan diri, dan Cadangan — aturan
  * `tidak-lolos.ts` dari sisi server: jalur yang salah ditolak, alasan wajib
  * ditagih, dan tab tujuannya benar.
+ *
+ * Sejak 26 Oktober 2026 (keputusan HRD) alasan Tidak lolos = KODE dropdown
+ * (`alasanKode`), WAJIB di semua jalur termasuk Inbox; `note` cuma catatan
+ * tambahan. Penolakan tanpa kode = 400.
  */
 import {
   test,
@@ -20,35 +24,40 @@ import {
   suratUntuk,
 } from '../bantu/uji';
 
+const ALASAN = { alasanKode: 'TEKNIS_BELUM_SESUAI' } as const;
+
 test.describe('5. Tidak lolos di setiap tahap', () => {
-  test('Inbox — alasan opsional', async ({ admin }) => {
+  test('Inbox — alasan (kode) wajib', async ({ admin }) => {
     const C = await lowonganContoh('C');
     const k = await buatKandidat(admin, C.id, 'Gugur Inbox');
-    await aksiLamaran(admin.api, k.id, { action: 'ABAIKAN', kabar: 'TIDAK' });
+    await ditolak(admin.api, `/api/hrd/lamaran/${k.id}`, { action: 'ABAIKAN', kabar: 'TIDAK' }, [400]);
+    await aksiLamaran(admin.api, k.id, { action: 'ABAIKAN', kabar: 'TIDAK', ...ALASAN });
     await harapTab(k.id, 'TIDAK_LOLOS');
     // Buka lagi mengembalikannya ke Inbox.
     await aksiLamaran(admin.api, k.id, { action: 'BUKA_LAGI' });
     await harapTab(k.id, 'BELUM_SCREENING');
   });
 
-  test('Lolos CV, prescreening belum dikirim — alasan opsional', async ({ admin }) => {
+  test('Lolos CV, prescreening belum dikirim — alasan (kode) wajib', async ({ admin }) => {
     const A = await lowonganContoh('A');
     const k = await buatKandidat(admin, A.id, 'Gugur Lolos CV');
     await lolosCv(admin, k);
     await harapTab(k.id, 'LOLOS_CV');
-    await aksiLamaran(admin.api, k.id, { action: 'ABAIKAN', kabar: 'EMAIL' });
+    await ditolak(admin.api, `/api/hrd/lamaran/${k.id}`, { action: 'ABAIKAN', kabar: 'EMAIL' }, [400]);
+    await aksiLamaran(admin.api, k.id, { action: 'ABAIKAN', kabar: 'EMAIL', ...ALASAN });
     await harapTab(k.id, 'TIDAK_LOLOS');
     expect(suratUntuk(k.email).length, 'surat penolakan tertahan').toBe(1);
   });
 
-  test('Psikotes belum mulai — alasan wajib, sesi dibatalkan', async ({ admin }) => {
+  test('Psikotes belum mulai — jalur TOLAK_SEBELUM_TES, sesi dibatalkan', async ({ admin }) => {
     const C = await lowonganContoh('C');
     const k = await buatKandidat(admin, C.id, 'Gugur Sebelum Tes');
     await lolosCv(admin, k);
     await buatLinkTes(admin, k);
-    await ditolak(admin.api, `/api/hrd/lamaran/${k.id}`, { action: 'ABAIKAN', kabar: 'TIDAK' });
-    await ditolak(admin.api, `/api/hrd/lamaran/${k.id}`, { action: 'TOLAK_SEBELUM_TES', note: '', kabar: 'TIDAK' });
-    await aksiLamaran(admin.api, k.id, { action: 'TOLAK_SEBELUM_TES', note: 'Posisi sudah terisi (uji)', kabar: 'TIDAK' });
+    // Jalur yang salah (ABAIKAN) ditolak walau alasannya lengkap.
+    await ditolak(admin.api, `/api/hrd/lamaran/${k.id}`, { action: 'ABAIKAN', kabar: 'TIDAK', ...ALASAN });
+    await ditolak(admin.api, `/api/hrd/lamaran/${k.id}`, { action: 'TOLAK_SEBELUM_TES', note: '', kabar: 'TIDAK' }, [400]);
+    await aksiLamaran(admin.api, k.id, { action: 'TOLAK_SEBELUM_TES', note: 'Posisi sudah terisi (uji)', kabar: 'TIDAK', ...ALASAN });
     await harapTab(k.id, 'TIDAK_LOLOS');
     const sesi = await prisma.testSession.findUniqueOrThrow({ where: { id: await sesiDari(k.id) }, select: { status: true } });
     expect(sesi.status).toBe('CANCELLED');
@@ -61,7 +70,7 @@ test.describe('5. Tidak lolos di setiap tahap', () => {
     const { link } = await buatLinkTes(admin, k);
     await kerjakanTes(anon, link!, { nama: k.nama, email: k.email, berhentiSetelahMulai: true });
     for (const action of ['ABAIKAN', 'TOLAK_SEBELUM_TES', 'TOLAK_HASIL_TES']) {
-      await ditolak(admin.api, `/api/hrd/lamaran/${k.id}`, { action, note: 'Coba hentikan (uji)', kabar: 'TIDAK' });
+      await ditolak(admin.api, `/api/hrd/lamaran/${k.id}`, { action, note: 'Coba hentikan (uji)', kabar: 'TIDAK', ...ALASAN });
     }
     await harapTab(k.id, 'PSIKOTES');
   });
@@ -76,27 +85,27 @@ test.describe('5. Tidak lolos di setiap tahap', () => {
     const { link } = await buatLinkTes(admin, k);
     await kerjakanTes(anon, link!, { nama: k.nama, email: k.email });
     await harapTab(k.id, 'PSIKOTES');
-    await ditolak(admin.api, `/api/hrd/lamaran/${k.id}`, { action: 'TOLAK_HASIL_TES', note: '', kabar: 'TIDAK' });
-    await aksiLamaran(admin.api, k.id, { action: 'TOLAK_HASIL_TES', note: 'Profil kurang cocok (uji)', kabar: 'EMAIL' });
+    await ditolak(admin.api, `/api/hrd/lamaran/${k.id}`, { action: 'TOLAK_HASIL_TES', note: '', kabar: 'TIDAK' }, [400]);
+    await aksiLamaran(admin.api, k.id, { action: 'TOLAK_HASIL_TES', note: 'Profil kurang cocok (uji)', kabar: 'EMAIL', ...ALASAN });
     await harapTab(k.id, 'TIDAK_LOLOS');
     expect(suratUntuk(k.email).some((s) => !s.teks.includes('{{'))).toBe(true);
   });
 
-  test('Tes teknis & Interview — alasan wajib', async ({ admin }) => {
+  test('Tes teknis & Interview — alasan (kode) wajib', async ({ admin }) => {
     const D = await lowonganContoh('D');
     const kt = await buatKandidat(admin, D.id, 'Gugur Tes Teknis');
     await lolosCv(admin, kt);
     await harapTab(kt.id, 'TES_TEKNIS');
-    await ditolak(admin.api, `/api/hrd/lamaran/${kt.id}`, { action: 'ABAIKAN', kabar: 'TIDAK' });
-    await aksiLamaran(admin.api, kt.id, { action: 'ABAIKAN', note: 'Tes teknis kurang (uji)', kabar: 'TIDAK' });
+    await ditolak(admin.api, `/api/hrd/lamaran/${kt.id}`, { action: 'ABAIKAN', note: 'Tes teknis kurang (uji)', kabar: 'TIDAK' }, [400]);
+    await aksiLamaran(admin.api, kt.id, { action: 'ABAIKAN', note: 'Tes teknis kurang (uji)', kabar: 'TIDAK', ...ALASAN });
     await harapTab(kt.id, 'TIDAK_LOLOS');
 
     const E = await lowonganContoh('E');
     const ki = await buatKandidat(admin, E.id, 'Gugur Interview');
     await lolosCv(admin, ki);
     await harapTab(ki.id, 'INTERVIEW');
-    await ditolak(admin.api, `/api/hrd/lamaran/${ki.id}`, { action: 'ABAIKAN', kabar: 'TIDAK' });
-    await aksiLamaran(admin.api, ki.id, { action: 'ABAIKAN', note: 'Interview kurang (uji)', kabar: 'TIDAK' });
+    await ditolak(admin.api, `/api/hrd/lamaran/${ki.id}`, { action: 'ABAIKAN', note: 'Interview kurang (uji)', kabar: 'TIDAK' }, [400]);
+    await aksiLamaran(admin.api, ki.id, { action: 'ABAIKAN', note: 'Interview kurang (uji)', kabar: 'TIDAK', ...ALASAN });
     await harapTab(ki.id, 'TIDAK_LOLOS');
   });
 
@@ -109,7 +118,7 @@ test.describe('5. Tidak lolos di setiap tahap', () => {
     await harapTab(k.id, 'MENGUNDURKAN_DIRI');
     const sesi = await prisma.testSession.findUniqueOrThrow({ where: { id: await sesiDari(k.id) }, select: { status: true } });
     expect(sesi.status, 'link yang masih hidup tidak disentuh').toBe('PENDING');
-    await ditolak(admin.api, `/api/hrd/lamaran/${k.id}`, { action: 'ABAIKAN', note: 'x', kabar: 'TIDAK' });
+    await ditolak(admin.api, `/api/hrd/lamaran/${k.id}`, { action: 'ABAIKAN', note: 'x', kabar: 'TIDAK', ...ALASAN });
     await aksiLamaran(admin.api, k.id, { action: 'BATAL_MUNDUR' });
     await harapTab(k.id, 'PSIKOTES');
   });
@@ -131,6 +140,5 @@ test.describe('5. Tidak lolos di setiap tahap', () => {
     const { sessionId } = await buatLinkTes(admin, k);
     await ditolak(admin.api, `/api/hrd/sessions/${sessionId}`, { action: 'DECIDE', decision: 'INTERVIEW', note: 'Terlalu dini (uji)' });
     await harapTab(k.id, 'PSIKOTES');
-
   });
 });

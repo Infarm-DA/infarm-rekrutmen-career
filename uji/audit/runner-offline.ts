@@ -4,7 +4,8 @@
  *   STAGING_ENV_BERKAS=.env.staging.audit npx tsx uji/audit/runner-offline.ts
  * 1. "Mulai test sekarang" saat `/start` putus: harus muncul pesan dan tombol
  *    bisa ditekan lagi — bukan macet tanpa keterangan.
- * 2. DISC, jawaban saat `/answer` putus: peringatan "gagal tersimpan" muncul.
+ * 2. DISC, jawaban saat `/answer` putus: pesan "dikirim ulang otomatis" muncul
+ *    (sejak BUG-035 jawabannya diulang, bukan cuma diperingatkan).
  * Keduanya tanpa penolakan Promise tak tertangani (pageerror).
  */
 import { pastikanStaging } from './_pengaman';
@@ -51,8 +52,8 @@ async function main() {
   if (tombolHidup) {
     await tombol.click();
     await page.getByRole('radio', { name: /^Paling sesuai/ }).first().check({ timeout: 60_000 });
-    await page.waitForTimeout(2_000);
-    pesanJawab = await page.getByText(/gagal tersimpan/i).count();
+    await page.waitForTimeout(6_000); // dua kegagalan berturut → pesan
+    pesanJawab = await page.getByText(/dikirim ulang otomatis/).count();
   }
   putusAnswer = false;
   await peramban.close();

@@ -11,8 +11,14 @@ import {
 import { InstruksiTampil } from '@/app/_ui/InstruksiTampil';
 import { PenandaLatihan } from './PenandaLatihan';
 import { PesanKoneksi, useKoneksiWaktu } from './KoneksiWaktu';
-import { bacaStatusWaktu } from '@/lib/waktu-sinkron';
-import { antreanSimpan } from '@/lib/simpan-berurut';
+import { AMBANG_PESAN_KONEKSI, bacaStatusWaktu, jedaUlang } from '@/lib/waktu-sinkron';
+import {
+  antreanSimpan,
+  bacaStatusSimpan,
+  PESAN_BELUM_TERSIMPAN,
+  PESAN_SIMPAN_ULANG,
+  type HasilSimpan,
+} from '@/lib/simpan-berurut';
 import { kelasTombol } from '@/app/hrd/_ui/Tombol';
 import { PemutarVideo } from '@/app/_ui/PemutarVideo';
 import type { SumberVideo } from '@/lib/video-youtube';
@@ -132,6 +138,8 @@ export default function CfitRunner({
    */
   const [perbesar, setPerbesar] = useState(false);
   const closedRef = useRef(false);
+  /** Antrean simpan jawaban, dibaca pengiriman otomatis (didefinisikan di bawah). */
+  const simpanBerurutRef = useRef<{ selesai: (batasMs: number) => Promise<boolean> } | null>(null);
   const masukSoalPada = useRef(Date.now());
 
   /**
@@ -174,6 +182,9 @@ export default function CfitRunner({
   const kirimOtomatis = useCallback(async () => {
     if (closedRef.current) return;
     closedRef.current = true;
+    // Jawaban yang masih diulang (BUG-035) diberi kesempatan sampai dulu —
+    // server masih menerimanya selama kelonggaran 10 detik bagian terakhir.
+    await simpanBerurutRef.current?.selesai(10_000);
     await fetch(`/api/candidate/${token}/attempt/${attemptId}/submit`, { method: 'POST' }).catch(
       () => undefined,
     );
@@ -458,7 +469,8 @@ export default function CfitRunner({
   }
 
   const simpan = useCallback(
-    async (soalIni: Soal, pilihan: string[]) => {
+    async (soalIni: Soal, pilihan: string[]): Promise<HasilSimpan> => {
+      // Jaringan putus = fetch MELEMPAR; antreannya yang mengulang (BUG-035).
       const res = await fetch(`/api/candidate/${token}/attempt/${attemptId}/answer`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -472,34 +484,42 @@ export default function CfitRunner({
         const body = (await res.json().catch(() => ({}))) as { code?: string };
         if (body.code === 'TIME_UP' || body.code === 'CLOSED') {
           finish('timeup');
-          return;
+          return 'berhenti';
         }
         if (body.code === 'BAGIAN_LEWAT' || body.code === 'BAGIAN_BELUM_MULAI') {
           /**
            * Server dan layar tidak sepaham soal bagian mana yang berjalan.
            * Selaraskan jamnya segera — kalau tidak, kandidat akan terus menekan
-           * tombol yang tidak menyimpan apa pun.
+           * tombol yang tidak menyimpan apa pun. Tidak diulang: batas bagian
+           * dijaga server, dan jawaban sesudah batas memang tidak dihitung.
            */
           setNotice('Waktu bagian itu sudah habis, jawaban terakhir tidak tersimpan.');
           void syncTime();
-          return;
         }
+        return 'lewati';
       }
-      if (!res.ok) setNotice('Jawaban terakhir gagal tersimpan. Periksa koneksi Anda.');
-      else setNotice(null);
+      return bacaStatusSimpan(res.status);
     },
     [attemptId, finish, syncTime, token],
   );
 
-  // BUG-008: satu soal satu permintaan pada satu waktu — lihat simpan-berurut.ts.
+  // BUG-008/035: satu soal satu permintaan pada satu waktu, yang gagal diulang.
   // Bagian 2 meminta dua huruf: tanpa ini yang tersimpan bisa tinggal satu.
   const kirimRef = useRef(simpan);
   kirimRef.current = simpan;
   /** Simpanan jawaban yang belum selesai — ditunggu sebelum bagian ditutup (BUG-032). */
   const simpananBerjalan = useRef(new Set<Promise<void>>());
   const [simpanBerurut] = useState(() =>
-    antreanSimpan<{ soal: Soal; pilihan: string[] }>((_, v) => kirimRef.current(v.soal, v.pilihan)),
+    antreanSimpan<{ soal: Soal; pilihan: string[] }>((_, v) => kirimRef.current(v.soal, v.pilihan), {
+      tunggu: (ms) => new Promise((ok) => setTimeout(ok, ms)),
+      jeda: jedaUlang,
+      padaGagal: (n) => {
+        if (n >= AMBANG_PESAN_KONEKSI) setNotice(PESAN_SIMPAN_ULANG);
+      },
+      padaPulih: () => setNotice(null),
+    }),
   );
+  simpanBerurutRef.current = simpanBerurut;
 
   /**
    * Menekan satu huruf.
@@ -695,6 +715,13 @@ export default function CfitRunner({
     if (closedRef.current) return;
     closedRef.current = true;
     setMengirim(true);
+    if (!(await simpanBerurut.selesai(10_000))) {
+      closedRef.current = false;
+      setMengirim(false);
+      setTanyaLanjut(false);
+      setNotice(PESAN_BELUM_TERSIMPAN);
+      return;
+    }
     const res = await fetch(`/api/candidate/${token}/attempt/${attemptId}/submit`, {
       method: 'POST',
     }).catch(() => null);

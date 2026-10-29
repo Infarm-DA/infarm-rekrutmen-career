@@ -6,8 +6,14 @@ import AksiKirim from './AksiKirim';
 import { PenandaLatihan } from './PenandaLatihan';
 import { TumpukSoal } from './TumpukSoal';
 import { PesanKoneksi, useKoneksiWaktu } from './KoneksiWaktu';
-import { bacaStatusWaktu } from '@/lib/waktu-sinkron';
-import { antreanSimpan } from '@/lib/simpan-berurut';
+import { AMBANG_PESAN_KONEKSI, bacaStatusWaktu, jedaUlang } from '@/lib/waktu-sinkron';
+import {
+  antreanSimpan,
+  bacaStatusSimpan,
+  PESAN_BELUM_TERSIMPAN,
+  PESAN_SIMPAN_ULANG,
+  type HasilSimpan,
+} from '@/lib/simpan-berurut';
 
 type Item = {
   id: string;
@@ -119,38 +125,42 @@ export default function DiscRunner({
   }, [syncTime]);
 
   const saveAnswer = useCallback(
-    async (item: Item, answer: Answer) => {
-      // BUG-024: jaringan putus = fetch MELEMPAR; dulu penolakannya tidak
-      // tertangani dan peringatan "gagal tersimpan" tidak pernah muncul.
-      try {
-        const res = await fetch(`/api/candidate/${token}/attempt/${attemptId}/answer`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            testItemId: item.id,
-            answer,
-            timeSpentMs: Date.now() - itemEnteredAt.current,
-          }),
-        });
-        if (res.status === 409) {
-          const body = await res.json().catch(() => ({}));
-          if (body.code === 'TIME_UP' || body.code === 'CLOSED') finish('timeup');
-          return;
+    async (item: Item, answer: Answer): Promise<HasilSimpan> => {
+      // Jaringan putus = fetch MELEMPAR; antreannya yang mengulang (BUG-035).
+      const res = await fetch(`/api/candidate/${token}/attempt/${attemptId}/answer`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          testItemId: item.id,
+          answer,
+          timeSpentMs: Date.now() - itemEnteredAt.current,
+        }),
+      });
+      if (res.status === 409) {
+        const body = await res.json().catch(() => ({}));
+        if (body.code === 'TIME_UP' || body.code === 'CLOSED') {
+          finish('timeup');
+          return 'berhenti';
         }
-        if (!res.ok) setNotice('Jawaban terakhir gagal tersimpan. Periksa koneksi Anda.');
-        else setNotice(null);
-      } catch {
-        setNotice('Jawaban terakhir gagal tersimpan. Periksa koneksi Anda.');
+        return 'lewati';
       }
+      return bacaStatusSimpan(res.status);
     },
     [attemptId, finish, token],
   );
 
-  // BUG-008: satu soal satu permintaan pada satu waktu — lihat simpan-berurut.ts.
+  // BUG-008/035: satu soal satu permintaan pada satu waktu, yang gagal diulang.
   const kirimRef = useRef(saveAnswer);
   kirimRef.current = saveAnswer;
   const [simpanBerurut] = useState(() =>
-    antreanSimpan<{ item: Item; answer: Answer }>((_, v) => kirimRef.current(v.item, v.answer)),
+    antreanSimpan<{ item: Item; answer: Answer }>((_, v) => kirimRef.current(v.item, v.answer), {
+      tunggu: (ms) => new Promise((ok) => setTimeout(ok, ms)),
+      jeda: jedaUlang,
+      padaGagal: (n) => {
+        if (n >= AMBANG_PESAN_KONEKSI) setNotice(PESAN_SIMPAN_ULANG);
+      },
+      padaPulih: () => setNotice(null),
+    }),
   );
 
   function select(item: Item, kind: 'most' | 'least', optionKey: string) {
@@ -166,6 +176,11 @@ export default function DiscRunner({
 
   async function submit() {
     setClosing(true);
+    if (!(await simpanBerurut.selesai(10_000))) {
+      setClosing(false);
+      setNotice(PESAN_BELUM_TERSIMPAN);
+      return;
+    }
     let res: Response;
     try {
       res = await fetch(`/api/candidate/${token}/attempt/${attemptId}/submit`, { method: 'POST' });

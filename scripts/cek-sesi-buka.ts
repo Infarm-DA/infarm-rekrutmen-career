@@ -21,7 +21,7 @@ import { AttemptStatus, ScoringMethod, SessionStatus, TestType } from '@prisma/c
 import { bolehKirimAttempt, jawabanLengkap } from '../src/lib/attempt-kirim';
 import { AMBANG_PESAN_KONEKSI, PESAN_KONEKSI, bacaStatusWaktu, jedaUlang } from '../src/lib/waktu-sinkron';
 import { TAB_BOLEH_PUTUSKAN } from '../src/lib/tahap';
-import { antreanSimpan } from '../src/lib/simpan-berurut';
+import { antreanSimpan, bacaStatusSimpan } from '../src/lib/simpan-berurut';
 import { antreanUrut, type HasilKirim } from '../src/lib/antrean-urut';
 import { tambahWaktuDitolak } from '../src/lib/attempt-status';
 import {
@@ -520,6 +520,7 @@ async function ujiAntreanSimpan() {
   let serentak = 0;
   // Permintaan PERTAMA tiap soal sengaja lambat — meniru lambda yang tertinggal.
   const sudahLambat = new Set<string>();
+  const opsi = { tunggu: () => Promise.resolve(), jeda: jedaUlang };
   const simpan = antreanSimpan<string>(async (kunci, nilai) => {
     serentak++;
     serentakMaks = Math.max(serentakMaks, serentak);
@@ -527,7 +528,8 @@ async function ujiAntreanSimpan() {
     sudahLambat.add(kunci);
     terkirim.push([kunci, nilai]);
     serentak--;
-  });
+    return 'ok' as const;
+  }, opsi);
   await Promise.all([simpan('A', 'paling'), simpan('A', 'paling+kurang'), simpan('B', 'b1')]);
   const terakhirA = terkirim.filter(([k]) => k === 'A').at(-1)?.[1];
   sama('soal A: yang tersimpan TERAKHIR adalah pilihan terakhir', terakhirA, 'paling+kurang');
@@ -547,9 +549,101 @@ async function ujiAntreanSimpan() {
       throw new Error('jaringan putus');
     }
     terkirim.push(['D', v]);
-  });
+    return 'ok' as const;
+  }, opsi);
   await Promise.all([simpanGagal('D', 'x'), simpanGagal('D', 'y')]);
-  sama('pengirim yang melempar tidak menghentikan antrean', terkirim.map(([, v]) => v), ['y']);
+  sama('pengirim yang melempar tidak menghentikan antrean; yang terbaru yang dikirim ulang', terkirim.map(([, v]) => v), ['y']);
+
+  console.log('\nBUG-035 — jawaban yang gagal karena koneksi DIULANG sampai tersimpan');
+  {
+    // Server tiruan: tiga permintaan pertama putus (melempar / 503), lalu pulih.
+    const tersimpan = new Map<string, string>();
+    let putus = 3;
+    const jejak: string[] = [];
+    const jeda: number[] = [];
+    const q = antreanSimpan<string>(
+      async (kunci, v) => {
+        await tunda(2);
+        if (putus > 0) {
+          putus--;
+          if (putus % 2 === 0) throw new Error('jaringan putus');
+          return bacaStatusSimpan(503);
+        }
+        tersimpan.set(kunci, v);
+        return 'ok';
+      },
+      {
+        tunggu: () => Promise.resolve(),
+        jeda: (n) => {
+          const ms = jedaUlang(n);
+          jeda.push(ms);
+          return ms;
+        },
+        padaGagal: (n) => jejak.push(`gagal${n}`),
+        padaPulih: () => jejak.push('pulih'),
+      },
+    );
+    await Promise.all([q('7', 'B'), q('8', 'D'), q('9', 'A')]);
+    sama('tiga jawaban yang dipilih saat offline semuanya tersimpan', [...tersimpan.entries()].sort(), [['7', 'B'], ['8', 'D'], ['9', 'A']]);
+    benar('kegagalan dilaporkan lalu pulih', jejak.includes('gagal1') && jejak.includes('pulih'));
+    benar('diulang berjeda (2 dtk lalu naik), bukan langsung', jeda.length >= 1 && jeda.every((ms) => ms >= 2_000));
+    sama('tidak ada yang tertinggal di antrean', q.sisa(), 0);
+
+    // Pilihan baru selama menunggu ulang menggantikan yang gagal.
+    const dikirim: string[] = [];
+    let gagalSekali = true;
+    let lepaskan: () => void = () => undefined;
+    const q2 = antreanSimpan<string>(
+      async (_, v) => {
+        dikirim.push(v);
+        if (gagalSekali) {
+          gagalSekali = false;
+          return 'ulang';
+        }
+        return 'ok';
+      },
+      { tunggu: () => new Promise<void>((ok) => (lepaskan = ok)), jeda: jedaUlang },
+    );
+    const jalan = q2('X', 'lama');
+    await tunda(5);
+    void q2('X', 'baru');
+    lepaskan();
+    await jalan;
+    sama('yang dikirim ulang adalah pilihan TERBARU, bukan yang gagal', dikirim, ['lama', 'baru']);
+
+    // `lewati` (mis. BAGIAN_LEWAT) tidak diulang; `berhenti` menghentikan semuanya.
+    let n = 0;
+    const q3 = antreanSimpan<string>(async () => (n++, 'lewati'), opsi);
+    await q3('Y', 'a');
+    sama('keputusan server (lewati) tidak diulang', n, 1);
+    let m = 0;
+    const q4 = antreanSimpan<string>(async () => (m++, 'berhenti'), opsi);
+    await q4('Z', 'a');
+    await q4('Z2', 'b');
+    sama('attempt tertutup (berhenti): kiriman berikutnya tidak dikirim', m, 1);
+
+    sama('status 503/429/408 diulang, 400/403/404 tidak', ['503', '429', '408', '400', '403', '404', '200'].map((s) => bacaStatusSimpan(Number(s))), ['ulang', 'ulang', 'ulang', 'lewati', 'lewati', 'lewati', 'ok']);
+
+    // Tombol kirim menunggu antrean; yang masih tertahan koneksi dilaporkan.
+    let tersambung = false;
+    const q5 = antreanSimpan<string>(async () => (tersambung ? 'ok' : 'ulang'), {
+      tunggu: () => tunda(20).then(() => undefined),
+      jeda: jedaUlang,
+    });
+    void q5('W', 'a');
+    benar('selesai() melapor belum beres selagi jawaban masih diulang', !(await q5.selesai(60)));
+    tersambung = true;
+    benar('selesai() beres begitu koneksi pulih', await q5.selesai(1_000));
+  }
+
+  // Keempat runner memakai antrean berulang dan menahan tombol kirim.
+  const { readFileSync } = await import('node:fs');
+  for (const f of ['DiscRunner', 'PapiRunner', 'BelbinRunner', 'CfitRunner']) {
+    const s = readFileSync(`src/app/t/[token]/test/[attemptId]/${f}.tsx`, 'utf8');
+    benar(`${f}: antrean memakai jeda ulang`, /antreanSimpan<[^]*?jeda: jedaUlang/.test(s));
+    benar(`${f}: kirim menunggu jawaban yang belum tersimpan`, s.includes('.selesai(10_000)'));
+    benar(`${f}: tidak lagi menelan galat jaringan sendiri`, !s.includes("'Jawaban terakhir gagal tersimpan. Periksa koneksi Anda.'"));
+  }
 }
 
 async function ujiAntreanUrut() {
