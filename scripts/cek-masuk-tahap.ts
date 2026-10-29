@@ -31,7 +31,9 @@ import {
   type IsianMasuk,
   type TahapMasuk,
 } from '../src/lib/masuk-tahap';
+import { readFileSync } from 'node:fs';
 import { tanggalWibJamSimpan } from '../src/lib/kalender';
+import { BATAS_GAGAL_EMAIL, BATAS_GAGAL_IP, ipKlien, loginDitahan, PESAN_LOGIN_DITAHAN } from '../src/lib/batas-login';
 import { catatanSunting, periksaSunting, ringkasPerubahan } from '../src/lib/lamaran-sunting';
 import {
   LABEL_SUMBER,
@@ -530,6 +532,31 @@ console.log('\nMenyunting data lamaran\n');
   );
   benar('Cadangan keputusan prescreening ditolak', halanganLolosCv(d({ status: 'LOLOS_CV', tab: 'CADANGAN' })) !== null);
   benar('Tidak lolos prescreening (tanpa sesi) ditolak', halanganLolosCv(d({ status: 'LOLOS_CV', tab: 'TIDAK_LOLOS' })) !== null);
+}
+
+console.log('\nBatas percobaan login HRD (BUG-007, keputusan pemilik 29 Oktober 2026)');
+{
+  sama('batas per email = 5, per IP = 20', [BATAS_GAGAL_EMAIL, BATAS_GAGAL_IP], [5, 20]);
+  sama('4 gagal email → belum ditahan', loginDitahan(4, 4), false);
+  sama('5 gagal email → ditahan', loginDitahan(5, 5), true);
+  sama('19 gagal IP (email lain-lain) → belum', loginDitahan(1, 19), false);
+  sama('20 gagal IP → ditahan walau emailnya baru', loginDitahan(0, 20), true);
+  benar('pesan penahanan tidak menyebut terdaftar/tidaknya email', !/terdaftar|tidak ada|tidak dikenal/i.test(PESAN_LOGIN_DITAHAN));
+  const h = (isi: Record<string, string>) => (n: string) => isi[n];
+  sama('di luar Vercel header TIDAK dipercaya → "lokal"', ipKlien(h({ 'x-forwarded-for': '9.9.9.9' }), false), 'lokal');
+  sama('di Vercel: x-vercel-forwarded-for didahulukan', ipKlien(h({ 'x-vercel-forwarded-for': '1.2.3.4', 'x-forwarded-for': '5.6.7.8' }), true), '1.2.3.4');
+  sama('di Vercel: cadangan x-forwarded-for, alamat PERTAMA saja', ipKlien(h({ 'x-forwarded-for': '1.2.3.4, 10.0.0.1' }), true), '1.2.3.4');
+  sama('IPv6 diterima', ipKlien(h({ 'x-vercel-forwarded-for': '2001:db8::1' }), true), '2001:db8::1');
+  sama('isian yang bukan alamat IP → "tidak-diketahui"', ipKlien(h({ 'x-vercel-forwarded-for': '<script>' }), true), 'tidak-diketahui');
+  sama('tanpa header sama sekali → "tidak-diketahui"', ipKlien(h({}), true), 'tidak-diketahui');
+  const auth = readFileSync('src/lib/auth.ts', 'utf8');
+  benar('auth: jalur "ditahan" diperiksa SEBELUM membaca akun', auth.indexOf('loginDitahan(') < auth.indexOf('prisma.hrdUser.findUnique'));
+  benar(
+    'auth: jalur "ditahan" tetap menjalankan bcrypt tiruan (waktu sama)',
+    /if \(loginDitahan[\s\S]{0,120}compare\(credentials\.password, HASH_TIRUAN\)/.test(auth),
+  );
+  benar('auth: login berhasil menghapus hitungan email', auth.includes('percobaanLogin.deleteMany({ where: { email } })'));
+  benar('auth: baris > 24 jam dibuang', auth.includes('SIMPAN_PERCOBAAN_JAM * 3_600_000'));
 }
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
 if (gagal > 0) process.exitCode = 1;

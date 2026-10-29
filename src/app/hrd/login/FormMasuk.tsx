@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { kelasTombol } from '@/app/hrd/_ui/Tombol';
 import { KELAS_ISIAN } from '@/app/hrd/_ui/Isian';
 import { KartuAkses } from './KartuAkses';
+import { PESAN_LOGIN_DITAHAN } from '@/lib/batas-login';
 
 /**
  * Halaman masuk HRD.
@@ -34,7 +35,13 @@ export function FormMasuk() {
     });
 
     if (!res?.ok) {
-      setError('Email atau password salah, atau akun tidak aktif.');
+      // Penahanan karena terlalu sering gagal (BUG-007) menyebut dirinya; galat
+      // lain tetap satu kalimat yang tidak membedakan email terdaftar.
+      setError(
+        res?.error === PESAN_LOGIN_DITAHAN
+          ? PESAN_LOGIN_DITAHAN
+          : 'Email atau password salah, atau akun tidak aktif.',
+      );
       setBusy(false);
       return;
     }
