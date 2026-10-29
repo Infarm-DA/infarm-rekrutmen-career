@@ -2,7 +2,7 @@
  * Reproduksi & pengunci BUG-012 (BUG_AUDIT_REPORT.md) — STAGING SAJA, lewat
  * peramban sungguhan (server Next dalam proses, login akun HRD uji).
  *
- *   STAGING_ENV_BERKAS=.env.staging.audit npx tsx uji/audit/modal-seret.ts
+ *   npx tsx uji/audit/modal-seret.ts
  *
  * Buka jendela "Input lamaran", ketik di kotak isian, lalu:
  *   1. tekan tetikus DI DALAM kotak isian dan lepaskan di latar gelap
@@ -10,10 +10,10 @@
  *   2. klik biasa di latar gelap → jendela BOLEH tertutup (kontrol).
  * Tidak menulis apa pun ke database selain jam masuk akun uji.
  */
-import '../../scripts/_staging-env';
+import { pastikanStaging } from './_pengaman';
 import { chromium, type Page } from 'playwright-core';
 import { prisma } from '../../src/lib/prisma';
-import { BASE, nyalakanServer } from './_server';
+import { BASE } from './_server';
 
 async function bukaJendela(page: Page) {
   await page.goto(`${BASE}/hrd/lamaran`, { waitUntil: 'networkidle', timeout: 180_000 });
@@ -29,7 +29,7 @@ async function bukaJendela(page: Page) {
 }
 
 async function main() {
-  const server = await nyalakanServer();
+  await pastikanStaging({ server: BASE });
   const peramban = await chromium.launch();
   const page = await peramban.newPage({ viewport: { width: 1280, height: 900 } });
   await page.goto(`${BASE}/hrd/login`, { waitUntil: 'networkidle', timeout: 180_000 });
@@ -61,7 +61,6 @@ async function main() {
   }
 
   await peramban.close();
-  server?.close();
   console.log(menyimpang ? `\n${menyimpang} pemeriksaan MENYIMPANG.` : '\nSemua sesuai.');
   await prisma.$disconnect();
   process.exit(menyimpang ? 1 : 0);

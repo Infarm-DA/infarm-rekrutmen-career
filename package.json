@@ -44,6 +44,7 @@
     "cek:lingkungan": "tsx scripts/cek-lingkungan.ts",
     "cek:pembaruan": "tsx scripts/cek-pembaruan.ts",
     "cek:pengaman-skrip": "tsx scripts/cek-pengaman-skrip.ts",
+    "cek:uji-staging": "tsx scripts/cek-uji-staging.ts",
     "staging:migrasi": "tsx scripts/staging-migrasi.ts",
     "seed:staging": "tsx scripts/seed-staging.ts",
     "staging:hapus-kandidat": "tsx scripts/staging-hapus-kandidat.ts",

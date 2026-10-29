@@ -2,21 +2,21 @@
  * Reproduksi & pengunci BUG-011 (BUG_AUDIT_REPORT.md) — STAGING SAJA, lewat
  * route kiriman sungguhan (server Next dalam proses, login akun uji).
  *
- *   STAGING_ENV_BERKAS=.env.staging.audit npx tsx uji/audit/prescreening-ganda.ts
+ *   npx tsx uji/audit/prescreening-ganda.ts
  *
  * Lowongan prescreening mode APLIKASI. "Kirim prescreening" lewat email
  * dikirim DUA KALI SERENTAK untuk satu kandidat. Harus: satu surat, satu
  * tautan prescreening hidup, dan tautan di surat itu tidak dimatikan oleh
  * permintaan kedua. Keluar 1 kalau menyimpang.
  */
-import '../../scripts/_staging-env';
+import { pastikanStaging } from './_pengaman';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { JenisTautan } from '@prisma/client';
 import { prisma } from '../../src/lib/prisma';
 import { createManualApplication } from '../../src/lib/applications';
 import { tandaiLolosCv } from '../../src/lib/lamaran-aksi';
 import { suratDitahan } from '../../src/lib/env';
-import { hitungSurat, masukHrd, nyalakanServer } from './_server';
+import { BASE, hitungSurat, masukHrd } from './_server';
 
 const BERKAS_ID = 'uji/hasil/audit-ids.json';
 const PERCOBAAN = Number(process.env.PERCOBAAN ?? 4);
@@ -34,8 +34,8 @@ function hasil(nama: string, ok: boolean, rinci: string) {
 }
 
 async function main() {
+  await pastikanStaging({ server: BASE });
   if (!suratDitahan()) throw new Error('Surat staging TIDAK ditahan — berhenti sebelum menulis apa pun.');
-  const server = await nyalakanServer();
   const hrd = await masukHrd();
   const admin = await prisma.hrdUser.findFirstOrThrow({ where: { email: 'uji.admin@contoh.test' } });
   const lowongan = await prisma.position.findFirstOrThrow({
@@ -105,8 +105,6 @@ async function main() {
     tautanGanda === 0,
     `${tautanGanda}/${PERCOBAAN} kandidat: tautan pertama diterbitkan lalu dimatikan`,
   );
-
-  server?.close();
   console.log(menyimpang ? `\n${menyimpang} pemeriksaan MENYIMPANG.` : '\nSemua sesuai.');
   await prisma.$disconnect();
   process.exit(menyimpang ? 1 : 0);

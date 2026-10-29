@@ -1,7 +1,7 @@
 /**
  * Reproduksi & pengunci race BUG-001 dan BUG-004 (BUG_AUDIT_REPORT.md) — STAGING SAJA.
  *
- *   STAGING_ENV_BERKAS=.env.staging.audit npx tsx uji/audit/race-sesi.ts
+ *   npx tsx uji/audit/race-sesi.ts
  *   npx tsx uji/audit/bersihkan.ts --hapus      # buang semua yang dibuat skrip ini
  *
  * Memanggil fungsi aplikasi langsung, serentak, ke database staging — race
@@ -12,7 +12,7 @@
  * Keluar 1 kalau salah satu bug MASIH terjadi — jadi skrip ini juga pengunci
  * sesudah perbaikan.
  */
-import '../../scripts/_staging-env';
+import { pastikanStaging } from './_pengaman';
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { AttemptStatus } from '@prisma/client';
 import { prisma } from '../../src/lib/prisma';
@@ -41,6 +41,7 @@ function hasil(nama: string, bug: boolean, rinci: string) {
 const tokenDari = (link: string) => link.slice(link.lastIndexOf('/t/') + 3);
 
 async function main() {
+  await pastikanStaging();
   if (!suratDitahan()) throw new Error('Surat staging TIDAK ditahan — berhenti sebelum menulis apa pun.');
   const hrd = await prisma.hrdUser.findFirstOrThrow({ where: { email: 'uji.admin@contoh.test' } });
   // Lowongan contoh berpaket tes apa pun; gerbang prescreening dilewati

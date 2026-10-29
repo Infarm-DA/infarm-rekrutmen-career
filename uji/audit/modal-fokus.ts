@@ -2,7 +2,7 @@
  * Reproduksi & pengunci BUG-013 (BUG_AUDIT_REPORT.md) — STAGING SAJA, lewat
  * peramban sungguhan (server Next dalam proses, login akun HRD uji).
  *
- *   STAGING_ENV_BERKAS=.env.staging.audit npx tsx uji/audit/modal-fokus.ts
+ *   npx tsx uji/audit/modal-fokus.ts
  *
  * Jendela "Input lamaran", dibuka dengan PAPAN KETIK:
  *   1. fokus pindah ke dalam jendela begitu terbuka;
@@ -11,10 +11,10 @@
  *   4. setiap dialog di halaman punya nama yang bisa dibaca pembaca layar.
  * Tidak menulis apa pun ke database selain jam masuk akun uji.
  */
-import '../../scripts/_staging-env';
+import { pastikanStaging } from './_pengaman';
 import { chromium } from 'playwright-core';
 import { prisma } from '../../src/lib/prisma';
-import { BASE, nyalakanServer } from './_server';
+import { BASE } from './_server';
 
 let menyimpang = 0;
 function hasil(nama: string, ok: boolean, rinci: string) {
@@ -23,7 +23,7 @@ function hasil(nama: string, ok: boolean, rinci: string) {
 }
 
 async function main() {
-  const server = await nyalakanServer();
+  await pastikanStaging({ server: BASE });
   const peramban = await chromium.launch();
   const page = await peramban.newPage({ viewport: { width: 1280, height: 900 } });
   await page.goto(`${BASE}/hrd/login`, { waitUntil: 'networkidle', timeout: 180_000 });
@@ -60,7 +60,6 @@ async function main() {
   hasil('Esc menutup & fokus kembali ke pembukanya', kembali, `fokus di pembuka = ${kembali}`);
 
   await peramban.close();
-  server?.close();
 
   // 4. Nama dialog: statis, atas komponen yang menyusun dialognya.
   const { readFileSync } = await import('node:fs');

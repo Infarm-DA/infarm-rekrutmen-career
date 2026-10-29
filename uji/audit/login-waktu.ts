@@ -2,7 +2,7 @@
  * Reproduksi & pengunci BUG-007 (BUG_AUDIT_REPORT.md) — STAGING SAJA, lewat
  * login NextAuth sungguhan (server Next dalam proses).
  *
- *   STAGING_ENV_BERKAS=.env.staging.audit npx tsx uji/audit/login-waktu.ts
+ *   npx tsx uji/audit/login-waktu.ts
  *
  * 1. Waktu jawab login: email TIDAK terdaftar vs terdaftar-tapi-password-salah.
  *    Selisih median yang besar = email terdaftar bisa ditebak dari luar.
@@ -10,9 +10,9 @@
  * Tidak menulis apa pun selain `last_login_at` — dan itu pun tidak, karena
  * semua percobaannya gagal.
  */
-import '../../scripts/_staging-env';
+import { pastikanStaging } from './_pengaman';
 import { prisma } from '../../src/lib/prisma';
-import { BASE, nyalakanServer } from './_server';
+import { BASE } from './_server';
 
 const ULANG = Number(process.env.ULANG ?? 12);
 
@@ -35,7 +35,7 @@ async function cobaMasuk(email: string, password: string) {
 const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
 
 async function main() {
-  const server = await nyalakanServer();
+  await pastikanStaging({ server: BASE });
   await cobaMasuk('pemanasan@contoh.test', 'x'); // kompilasi route di mode dev
 
   const tidakAda: number[] = [];
@@ -57,8 +57,6 @@ async function main() {
     if (!r.masuk) diterima++;
   }
   console.log(`  info    15 password salah berturut ke satu akun: ${diterima} dijawab biasa, tanpa penundaan atau penguncian`);
-
-  server?.close();
   await prisma.$disconnect();
   process.exit(bocor ? 1 : 0);
 }

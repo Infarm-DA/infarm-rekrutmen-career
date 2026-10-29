@@ -2,13 +2,8 @@
  * Reproduksi & pengunci BUG-002 (BUG_AUDIT_REPORT.md) — STAGING SAJA, lewat
  * peramban sungguhan ke `npm run dev:staging`.
  *
- *   STAGING_ENV_BERKAS=.env.staging.audit npx tsx uji/audit/waktu-500.ts
- *
- * Server Next dinyalakan DI DALAM proses ini (`next({ dev: true })`) di
- * 127.0.0.1:3210 dengan folder build sendiri (.next-audit), dan ikut mati saat
- * skripnya selesai — tidak ada server yang tertinggal, dan tidak berebut folder
- * build dengan `dev:staging` yang mungkin sedang menyala. UJI_BASE = pakai
- * server yang sudah ada.
+ *   npm run dev:staging                       # terminal lain (127.0.0.1:3200)
+ *   npx tsx uji/audit/waktu-500.ts
  *
  * Untuk tiap runner: sesi uji "UJI-AUDIT —" dengan profil sudah lengkap, tekan
  * "Mulai test sekarang", lalu route `/time` dipaksa menjawab galat:
@@ -17,16 +12,14 @@
  *   3. 403         → BOLEH berakhir: itu jawaban definitif server.
  * Keluar 1 kalau ada yang menyimpang. Id dicatat untuk `uji/audit/bersihkan.ts`.
  */
-import '../../scripts/_staging-env';
+import { pastikanStaging } from './_pengaman';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:http';
 import { chromium, type Page } from 'playwright-core';
 import { prisma } from '../../src/lib/prisma';
 import { createTestSession } from '../../src/lib/sessions';
 import { suratDitahan } from '../../src/lib/env';
+import { BASE } from './_server';
 
-const PORT = 3210;
-const BASE = process.env.UJI_BASE ?? `http://127.0.0.1:${PORT}`;
 const BERKAS_ID = 'uji/hasil/audit-ids.json';
 const KODE = (process.env.KODE ?? 'DISC,PAPI,BELBIN,KRAEPELIN_KOTAK,CFIT').split(',');
 const PESAN_KONEKSI = /koneksi ke server terganggu/i;
@@ -81,25 +74,9 @@ async function jalankan(page: Page, jalur: string, galat: (ke: number) => number
   return { berakhir: page.url().includes('/done'), dipanggil: ke };
 }
 
-async function nyalakanServer() {
-  if (process.env.UJI_BASE) return null;
-  process.env.NEXT_DIST_DIR = '.next-audit';
-  process.env.APP_BASE_URL = BASE;
-  process.env.NEXTAUTH_URL = BASE;
-  process.env.SURAT_UJI_BERKAS = 'uji/hasil/surat-audit.jsonl';
-  const { default: next } = await import('next');
-  const app = next({ dev: true, dir: process.cwd(), hostname: '127.0.0.1', port: PORT });
-  await app.prepare();
-  const handle = app.getRequestHandler();
-  const server = createServer((q, r) => void handle(q, r));
-  await new Promise<void>((ok) => server.listen(PORT, '127.0.0.1', ok));
-  console.log(`server uji di ${BASE} (dalam proses, .next-audit)`);
-  return server;
-}
-
 async function main() {
+  await pastikanStaging({ server: BASE });
   if (!suratDitahan()) throw new Error('Surat staging TIDAK ditahan — berhenti sebelum menulis apa pun.');
-  const server = await nyalakanServer();
   const peramban = await chromium.launch();
   for (const kode of KODE) {
     console.log(`\n${kode}`);
@@ -125,7 +102,6 @@ async function main() {
     }
   }
   await peramban.close();
-  server?.close();
   console.log(menyimpang ? `\n${menyimpang} pemeriksaan MENYIMPANG.` : '\nSemua sesuai.');
   await prisma.$disconnect();
   process.exit(menyimpang ? 1 : 0);

@@ -2,14 +2,14 @@
  * Reproduksi & pengunci BUG-006 (BUG_AUDIT_REPORT.md) — STAGING SAJA, lewat
  * route DECIDE sungguhan (server Next dalam proses, login akun uji).
  *
- *   STAGING_ENV_BERKAS=.env.staging.audit npx tsx uji/audit/keputusan-tahap.ts
+ *   npx tsx uji/audit/keputusan-tahap.ts
  *
  * Kandidat menyelesaikan psikotes (tab Psikotes) → DECIDE "lanjut interview"
  * HARUS diterima (kontrol). Sesudah pindah ke tab Interview, DECIDE "tidak
  * lolos" dan "cabut keputusan" HARUS ditolak (keputusan HRD 29 Oktober 2026),
  * dan tidak ada surat penolakan yang berangkat. Keluar 1 kalau menyimpang.
  */
-import '../../scripts/_staging-env';
+import { pastikanStaging } from './_pengaman';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { prisma } from '../../src/lib/prisma';
 import { createManualApplication } from '../../src/lib/applications';
@@ -18,7 +18,7 @@ import { closeAttempt, startAttempt } from '../../src/lib/candidate-session';
 import { bacaTabSatuLamaran } from '../../src/lib/hitung-tab';
 import { paketTahapLowongan } from '../../src/lib/screening-paket';
 import { suratDitahan } from '../../src/lib/env';
-import { hitungSurat, masukHrd, nyalakanServer } from './_server';
+import { BASE, hitungSurat, masukHrd } from './_server';
 
 const BERKAS_ID = 'uji/hasil/audit-ids.json';
 type Id = { lamaran: string[]; sesi: string[]; kandidat?: string[] };
@@ -35,8 +35,8 @@ function hasil(nama: string, ok: boolean, rinci: string) {
 }
 
 async function main() {
+  await pastikanStaging({ server: BASE });
   if (!suratDitahan()) throw new Error('Surat staging TIDAK ditahan — berhenti sebelum menulis apa pun.');
-  const server = await nyalakanServer();
   const hrd = await masukHrd();
   const admin = await prisma.hrdUser.findFirstOrThrow({ where: { email: 'uji.admin@contoh.test' } });
   // Lowongan berpsikotes TANPA tes teknis: "lanjut interview" memindahkan ke
@@ -80,8 +80,6 @@ async function main() {
 
   const cabut = await hrd(`/api/hrd/sessions/${session.id}`, { action: 'DECIDE', decision: null });
   hasil('di tab Interview "cabut keputusan" ditolak', cabut.status === 409, `status ${cabut.status}; tab sekarang ${await tab()}`);
-
-  server?.close();
   console.log(menyimpang ? `\n${menyimpang} pemeriksaan MENYIMPANG.` : '\nSemua sesuai.');
   await prisma.$disconnect();
   process.exit(menyimpang ? 1 : 0);

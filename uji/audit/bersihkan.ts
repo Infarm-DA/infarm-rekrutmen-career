@@ -1,21 +1,22 @@
 /**
  * Pembersih data uji audit — STAGING SAJA.
  *
- *   STAGING_ENV_BERKAS=.env.staging.audit npx tsx uji/audit/bersihkan.ts          # lihat saja
- *   STAGING_ENV_BERKAS=.env.staging.audit npx tsx uji/audit/bersihkan.ts --hapus  # hapus
+ *   npx tsx uji/audit/bersihkan.ts          # lihat saja
+ *   npx tsx uji/audit/bersihkan.ts --hapus  # hapus
  *
  * Yang dihapus HANYA yang id-nya tercatat di uji/hasil/audit-ids.json DAN masih
  * bertanda uji-audit (nama "UJI-AUDIT —" atau alamat `uji-audit.*@contoh.test`)
  * — dua syarat, supaya id yang salah catat tidak menghapus data lain.
  * Turunannya ikut lewat cascade (attempt, jawaban, review_logs, riwayat, kiriman).
  */
-import '../../scripts/_staging-env';
+import { pastikanStaging } from './_pengaman';
 import { existsSync, readFileSync, unlinkSync } from 'node:fs';
 import { prisma } from '../../src/lib/prisma';
 
 const BERKAS_ID = 'uji/hasil/audit-ids.json';
 
 async function main() {
+  await pastikanStaging();
   const hapus = process.argv.includes('--hapus');
   if (!existsSync(BERKAS_ID)) {
     console.log('Tidak ada uji/hasil/audit-ids.json — tidak ada yang dibersihkan.');

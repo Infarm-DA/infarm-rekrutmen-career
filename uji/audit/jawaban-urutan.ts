@@ -2,20 +2,20 @@
  * Reproduksi & pengunci BUG-008 (BUG_AUDIT_REPORT.md) — STAGING SAJA, lewat
  * peramban sungguhan ke server Next dalam proses.
  *
- *   STAGING_ENV_BERKAS=.env.staging.audit npx tsx uji/audit/jawaban-urutan.ts
+ *   npx tsx uji/audit/jawaban-urutan.ts
  *
  * DISC: pilih "paling" lalu "kurang" pada blok pertama, sementara permintaan
  * `/answer` PERTAMA ditahan jaringan 2,5 detik (meniru dua lambda yang selesai
  * tidak berurutan). Jawaban yang tersimpan harus yang TERAKHIR dipilih —
  * paling DAN kurang terisi. Keluar 1 kalau tidak.
  */
-import '../../scripts/_staging-env';
+import { pastikanStaging } from './_pengaman';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { prisma } from '../../src/lib/prisma';
 import { createTestSession } from '../../src/lib/sessions';
 import { suratDitahan } from '../../src/lib/env';
-import { BASE, nyalakanServer } from './_server';
+import { BASE } from './_server';
 
 const BERKAS_ID = 'uji/hasil/audit-ids.json';
 const PERCOBAAN = Number(process.env.PERCOBAAN ?? 3);
@@ -28,8 +28,8 @@ const simpanId = () => {
 };
 
 async function main() {
+  await pastikanStaging({ server: BASE });
   if (!suratDitahan()) throw new Error('Surat staging TIDAK ditahan — berhenti sebelum menulis apa pun.');
-  const server = await nyalakanServer();
   const peramban = await chromium.launch();
   const admin = await prisma.hrdUser.findFirstOrThrow({ where: { email: 'uji.admin@contoh.test' } });
   let tertimpa = 0;
@@ -83,7 +83,6 @@ async function main() {
   }
 
   await peramban.close();
-  server?.close();
   const bug = tertimpa > 0;
   console.log(`\n  ${bug ? 'BUG    ' : 'sesuai '} jawaban terakhir yang tersimpan — ${tertimpa}/${PERCOBAAN} tertimpa jawaban yang lebih lama`);
   await prisma.$disconnect();

@@ -2,21 +2,21 @@
  * Reproduksi & pengunci BUG-005 (BUG_AUDIT_REPORT.md) — STAGING SAJA, lewat
  * route HRD sungguhan (server Next dalam proses, login akun uji).
  *
- *   STAGING_ENV_BERKAS=.env.staging.audit npx tsx uji/audit/tolak-ganda.ts
+ *   npx tsx uji/audit/tolak-ganda.ts
  *
  *   A. "Tidak lolos" di Progress rekrutmen dikirim DUA KALI SERENTAK.
  *   B. "Tidak lolos" di halaman sesi (DECIDE REJECTED) ditekan DUA KALI berturut.
  * Yang dihitung: surat penolakan tertahan per kandidat (JSONL) dan baris riwayat
  * `tidak_lolos`. Keduanya harus tepat SATU. Keluar 1 kalau menyimpang.
  */
-import '../../scripts/_staging-env';
+import { pastikanStaging } from './_pengaman';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { prisma } from '../../src/lib/prisma';
 import { createManualApplication } from '../../src/lib/applications';
 import { createTestSession } from '../../src/lib/sessions';
 import { closeAttempt, startAttempt } from '../../src/lib/candidate-session';
 import { suratDitahan } from '../../src/lib/env';
-import { hitungSurat, masukHrd, nyalakanServer } from './_server';
+import { BASE, hitungSurat, masukHrd } from './_server';
 
 const BERKAS_ID = 'uji/hasil/audit-ids.json';
 const PERCOBAAN = Number(process.env.PERCOBAAN ?? 5);
@@ -34,8 +34,8 @@ function hasil(nama: string, ok: boolean, rinci: string) {
 }
 
 async function main() {
+  await pastikanStaging({ server: BASE });
   if (!suratDitahan()) throw new Error('Surat staging TIDAK ditahan — berhenti sebelum menulis apa pun.');
-  const server = await nyalakanServer();
   const hrd = await masukHrd();
   const admin = await prisma.hrdUser.findFirstOrThrow({ where: { email: 'uji.admin@contoh.test' } });
   const lowongan = await prisma.position.findFirstOrThrow({
@@ -84,8 +84,6 @@ async function main() {
     if (i === 0) console.log(`    contoh: status ${r1.status} lalu ${r2.status}, surat ${surat}`);
   }
   hasil('DECIDE berulang tidak mengirim surat kedua', decideGanda === 0, `${decideGanda}/${PERCOBAAN} kandidat menerima >1 surat`);
-
-  server?.close();
   console.log(menyimpang ? `\n${menyimpang} pemeriksaan MENYIMPANG.` : '\nSemua sesuai.');
   await prisma.$disconnect();
   process.exit(menyimpang ? 1 : 0);

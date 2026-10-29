@@ -2,20 +2,20 @@
  * Reproduksi & pengunci BUG-010 (BUG_AUDIT_REPORT.md) — STAGING SAJA, lewat
  * route EXTRA_TIME sungguhan (server Next dalam proses, login akun uji).
  *
- *   STAGING_ENV_BERKAS=.env.staging.audit npx tsx uji/audit/tambah-waktu.ts
+ *   npx tsx uji/audit/tambah-waktu.ts
  *
  * Keputusan HRD 29 Oktober 2026: CFIT dan Kraepelin memakai waktu baku per
  * bagian, jadi "Tambah waktu" DITOLAK untuk keduanya — baik tesnya sedang
  * berjalan maupun sudah tertutup. PAPI jadi kontrol (tetap boleh).
  * Keluar 1 kalau menyimpang.
  */
-import '../../scripts/_staging-env';
+import { pastikanStaging } from './_pengaman';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { prisma } from '../../src/lib/prisma';
 import { createTestSession } from '../../src/lib/sessions';
 import { closeAttempt, startAttempt } from '../../src/lib/candidate-session';
 import { suratDitahan } from '../../src/lib/env';
-import { masukHrd, nyalakanServer } from './_server';
+import { BASE, masukHrd } from './_server';
 
 const BERKAS_ID = 'uji/hasil/audit-ids.json';
 type Id = { lamaran: string[]; sesi: string[]; kandidat?: string[] };
@@ -32,8 +32,8 @@ function hasil(nama: string, ok: boolean, rinci: string) {
 }
 
 async function main() {
+  await pastikanStaging({ server: BASE });
   if (!suratDitahan()) throw new Error('Surat staging TIDAK ditahan — berhenti sebelum menulis apa pun.');
-  const server = await nyalakanServer();
   const hrd = await masukHrd();
   const admin = await prisma.hrdUser.findFirstOrThrow({ where: { email: 'uji.admin@contoh.test' } });
 
@@ -64,8 +64,6 @@ async function main() {
       );
     }
   }
-
-  server?.close();
   console.log(menyimpang ? `\n${menyimpang} pemeriksaan MENYIMPANG.` : '\nSemua sesuai.');
   await prisma.$disconnect();
   process.exit(menyimpang ? 1 : 0);
