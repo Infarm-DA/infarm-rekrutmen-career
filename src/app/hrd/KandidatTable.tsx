@@ -214,6 +214,8 @@ export default function KandidatTable({
               <button
                 key={b.id}
                 onClick={() => setPilih(b.id)}
+                // BUG-031: yang dipilih diumumkan ke pembaca layar, bukan warna bingkai saja.
+                aria-current={dipilih ? true : undefined}
                 className={`flex w-full items-center justify-between gap-3 border-l-4 p-4 text-left transition ${
                   dipilih
                     ? 'border-l-brand-600 bg-brand-25'
