@@ -885,6 +885,27 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         const tanggalBaru =
           tanggalWibJamSimpan(body.receivedAt.trim(), lamaran.receivedAt) ?? lamaran.receivedAt;
 
+        /**
+         * Lamaran yang DITARIK DARI MAILBOX tetap bersumber EMAIL (29 Oktober
+         * 2026). Dulu kotak sumber di formulir — yang tidak punya pilihan Email —
+         * menimpanya jadi Referensi: CV-nya berhenti bisa dibuka, dan "Tarik
+         * email" berikutnya membuat lamaran KEMBAR dari pesan yang sama (kuncinya
+         * EMAIL + Message-ID). Pilihan sumber dari layar diabaikan untuk mereka.
+         * Yang terlanjur tertimpa ikut pulih saat disunting lagi — kecuali
+         * kembarannya sudah ada (kunci unik), yang diselesaikan orang.
+         */
+        const dariMailbox = lamaran.source === ApplicationSource.EMAIL || lamaran.imapUid !== null;
+        let sumberBaru = body.source as ApplicationSource;
+        if (dariMailbox) {
+          const kembar =
+            lamaran.source !== ApplicationSource.EMAIL && lamaran.externalId
+              ? await prisma.application.count({
+                  where: { source: ApplicationSource.EMAIL, externalId: lamaran.externalId, id: { not: lamaran.id } },
+                })
+              : 0;
+          sumberBaru = kembar > 0 ? lamaran.source : ApplicationSource.EMAIL;
+        }
+
         const posisiLama = lamaran.positionId
           ? ((await prisma.position.findUnique({
               where: { id: lamaran.positionId },
@@ -924,8 +945,8 @@ export async function POST(req: Request, { params }: { params: { id: string } })
             applicantEmail: body.applicantEmail.trim(),
             phone: body.phone.trim(),
             posisiBaru: posisiBaru?.name ?? null,
-            source: body.source,
-            sourceLain: body.sourceLain.trim(),
+            source: sumberBaru,
+            sourceLain: sumberBaru === 'LAINNYA' ? body.sourceLain.trim() : '',
             sourceUrl: body.sourceUrl.trim(),
             receivedAt: tglTeks(tanggalBaru),
             note: body.note.trim(),
@@ -949,8 +970,8 @@ export async function POST(req: Request, { params }: { params: { id: string } })
               applicantEmail: body.applicantEmail.trim().toLowerCase(),
               phone: body.phone.trim() || null,
               positionId: body.positionId,
-              source: body.source as ApplicationSource,
-              sourceLain: body.source === 'LAINNYA' ? body.sourceLain.trim() : null,
+              source: sumberBaru,
+              sourceLain: sumberBaru === 'LAINNYA' ? body.sourceLain.trim() : null,
               sourceUrl: body.sourceUrl.trim() || null,
               receivedAt: tanggalBaru,
               note: body.note.trim() || null,

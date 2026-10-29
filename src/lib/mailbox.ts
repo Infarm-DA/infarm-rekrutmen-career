@@ -412,8 +412,14 @@ export async function syncMailbox(olehId?: string | null): Promise<SyncOutcome> 
           dilewati += 1;
           continue;
         }
-        const sudahAda = await prisma.application.findUnique({
-          where: { source_externalId: { source: ApplicationSource.EMAIL, externalId: messageId } },
+        // Dicari dengan Message-ID pada baris yang berasal dari mailbox, APA PUN
+        // sumbernya sekarang (29 Oktober 2026): lamaran yang sumbernya tertimpa
+        // "Ubah data" dulu ditarik ulang jadi lamaran kembar.
+        const sudahAda = await prisma.application.findFirst({
+          where: {
+            externalId: messageId,
+            OR: [{ source: ApplicationSource.EMAIL }, { imapUid: { not: null } }],
+          },
           select: { id: true },
         });
         if (sudahAda) {
@@ -579,7 +585,10 @@ export async function ambilLampiran(attachmentId: string): Promise<{
   const app = lampiran.application;
   // Hanya lamaran EMAIL yang berkasnya bisa diambil aplikasi. Sumber lain
   // menyimpan alamat berkas yang butuh login ke sumbernya — dibuka HRD sendiri.
-  if (app.source !== ApplicationSource.EMAIL || !lampiran.imapPartId || !app.imapUid) {
+  // Syaratnya letak di mailbox (UID + part), BUKAN sumber (29 Oktober 2026):
+  // "Ubah data" dulu bisa menimpa sumber EMAIL jadi Referensi, dan CV-nya ikut
+  // tidak bisa dibuka padahal pesannya masih ada. UID hanya diisi penarikan email.
+  if (!lampiran.imapPartId || !app.imapUid) {
     throw new MailboxError(
       'Lampiran ini bukan dari email, jadi tidak bisa diambil aplikasi. Buka lamarannya di ' +
         'sumber aslinya.',

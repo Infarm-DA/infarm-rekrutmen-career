@@ -106,6 +106,12 @@ export function SuntingLamaran({
    * bahwa lamarannya datang lewat email. Dikatakan, bukan didiamkan.
    */
   const sumberAsliHilang = !SUMBER_PILIHAN.some((s) => s.kunci === lamaran.source);
+  /**
+   * Lamaran yang ditarik dari mailbox: sumbernya TETAP Email dan tidak bisa
+   * diganti (29 Oktober 2026) — server mengabaikan pilihan sumbernya. Lampiran
+   * hanya ada pada lamaran dari mailbox, jadi itu tandanya juga.
+   */
+  const dariEmail = lamaran.source === 'EMAIL' || lamaran.attachments.length > 0;
 
   async function simpan() {
     setBusy(true);
@@ -202,6 +208,11 @@ export function SuntingLamaran({
           </Pilihan>
         </Kotak>
 
+        {dariEmail ? (
+          <Kotak label="Dari mana pelamarnya datang">
+            <p className="py-2 text-dasar text-tinta">Email — ditarik dari mailbox, tidak bisa diganti</p>
+          </Kotak>
+        ) : (
         <Kotak label="Dari mana pelamarnya datang">
           <Pilihan
             value={sumber}
@@ -215,8 +226,9 @@ export function SuntingLamaran({
             ))}
           </Pilihan>
         </Kotak>
+        )}
 
-        {perluKeterangan(sumber) && (
+        {!dariEmail && perluKeterangan(sumber) && (
           <Kotak label="Sebutkan salurannya" wajib>
             <input
               value={sumberLain}
@@ -246,7 +258,7 @@ export function SuntingLamaran({
         />
       </Kotak>
 
-      {sumberAsliHilang && (
+      {sumberAsliHilang && !dariEmail && (
         <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-meta text-amber-900">
           Lamaran ini tercatat berasal dari <strong>{lamaran.source}</strong>, yang ditetapkan
           aplikasi sendiri dan tidak ada di daftar pilihan. Menyimpan formulir ini akan
