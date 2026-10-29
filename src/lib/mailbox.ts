@@ -1,5 +1,5 @@
 import { ImapFlow, type FetchMessageObject, type MessageStructureObject } from 'imapflow';
-import { PESAN_GALAT_SERVER } from './galat-klien';
+import { galatUnik, PESAN_GALAT_SERVER } from './galat-klien';
 import { ApplicationSource } from '@prisma/client';
 import { prisma } from './prisma';
 import { cocokkanPosisi } from './posisi';
@@ -423,7 +423,11 @@ export async function syncMailbox(olehId?: string | null): Promise<SyncOutcome> 
         const teks = bagianTeks ? await bacaTeks(client, msg.uid, bagianTeks) : null;
         const dariSubjek = isiDariSubjek(msg.envelope?.subject, nama);
 
-        await prisma.application.create({
+        // BUG-018: penarikan lain (cron, HRD lain, tab lain) bisa mencatat
+        // pesan yang sama di antara `sudahAda` dan baris ini. Kunci unik
+        // source+externalId menolaknya (P2002) — itu "sudah ada", bukan
+        // kegagalan batch: tanpa ini seluruh batch batal dan lastUid tidak maju.
+        const tercatat = await prisma.application.create({
           data: {
             source: ApplicationSource.EMAIL,
             externalId: messageId,
@@ -480,7 +484,15 @@ export async function syncMailbox(olehId?: string | null): Promise<SyncOutcome> 
               })),
             },
           },
+          select: { id: true },
+        }).catch((e: unknown) => {
+          if (galatUnik(e)) return null;
+          throw e;
         });
+        if (!tercatat) {
+          dilewati += 1;
+          continue;
+        }
         ditarik += 1;
       }
 

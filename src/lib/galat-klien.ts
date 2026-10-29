@@ -38,3 +38,16 @@ export function galatKlien(
   }
   return { pesan: error instanceof Error && error.message ? error.message : cadangan, internal: false };
 }
+
+/**
+ * Pelanggaran kunci unik dari Prisma (P2002) — dibaca dari bentuknya, tanpa
+ * mengimpor @prisma/client, supaya modul ini tetap murni. Dipakai jalur yang
+ * menganggap baris kembar sebagai "sudah ada" (BUG-017, BUG-018, BUG-020).
+ */
+export function galatUnik(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    error.name === 'PrismaClientKnownRequestError' &&
+    (error as { code?: unknown }).code === 'P2002'
+  );
+}
