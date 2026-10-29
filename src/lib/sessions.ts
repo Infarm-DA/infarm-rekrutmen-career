@@ -714,8 +714,13 @@ export async function setHiringDecision(
       ? ((await paketTahapLowongan(session.positionId, q))?.ujian ?? null)
       : null;
 
-  return q.testSession.update({
-    where: { id: sessionId },
+  // BUG-005 (audit 28 Oktober 2026): keputusan yang SAMA dengan yang sudah
+  // tercatat ditolak, bersyarat di perintah tulisnya sendiri — UPDATE yang
+  // serentak menunggu kunci baris lalu menilai ulang syaratnya. Dulu "Tidak
+  // lolos" yang ditekan dua kali tercatat dua kali dan mengirim surat
+  // penolakan kedua ke orang yang sama.
+  const tertulis = await q.testSession.updateMany({
+    where: { id: sessionId, OR: [{ hiringDecision: null }, { hiringDecision: { not: decision } }] },
     data: {
       hiringDecision: decision,
       decisionNote: alasan || null,
@@ -724,6 +729,10 @@ export async function setHiringDecision(
       ujianSaatLolos,
     },
   });
+  if (tertulis.count === 0) {
+    throw new SessionActionError('Keputusan ini sudah tercatat. Muat ulang halaman untuk melihat keadaan terbarunya.');
+  }
+  return q.testSession.findUniqueOrThrow({ where: { id: sessionId } });
 }
 
 /**

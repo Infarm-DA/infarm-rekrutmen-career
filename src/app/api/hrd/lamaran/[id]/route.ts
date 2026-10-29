@@ -544,6 +544,14 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         // Riwayat tahap (M2a): keputusan, tahap keluar, dan baris `tidak_lolos`
         // SATU transaksi (dulu 2–5 tulisan terpisah). Kabar menyusul sesudahnya.
         await denganRiwayat({ lamaranId: lamaran.id }, async (tx, riwayat) => {
+          // BUG-005 (audit 28 Oktober 2026): tab di atas dibaca DI LUAR kunci
+          // baris, jadi dua "Tidak lolos" serentak sama-sama lolos — dua baris
+          // riwayat, dan dua surat penolakan ke orang yang sama. Tab yang dibaca
+          // DI BAWAH kunci harus masih tab yang sama; kalau tidak, permintaan
+          // lain sudah mengubahnya, dan yang ini batal sebelum apa pun dikirim.
+          if (riwayat.sebelum.get(lamaran.id)?.tab !== tahapKeluar) {
+            throw new AksiLamaranError('Keadaan kandidat ini baru saja berubah. Muat ulang halaman, lalu ulangi.', 409);
+          }
           switch (body.action) {
             case 'ABAIKAN':
               await tx.application.update({

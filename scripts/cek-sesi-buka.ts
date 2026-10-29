@@ -434,5 +434,16 @@ console.log('\nRace satu lamaran satu sesi & Mulai serentak (BUG-001/004, 28 Okt
   benar('P2002 indeks satu-berjalan diterjemahkan, bukan galat mentah', cs.includes("e.code === 'P2002'") && cs.includes('MulaiDitolakError'));
 }
 
+console.log('\n"Tidak lolos" tidak tercatat & tidak disurati dua kali (BUG-005, 28 Oktober 2026)');
+{
+  const rute = readFileSync('src/app/api/hrd/lamaran/[id]/route.ts', 'utf8');
+  benar('jalur Tidak lolos membandingkan tab di bawah kunci dengan tab yang dibaca sebelumnya', rute.includes('riwayat.sebelum.get(lamaran.id)?.tab !== tahapKeluar'));
+  const ses = readFileSync('src/lib/sessions.ts', 'utf8');
+  benar(
+    'setHiringDecision menulis bersyarat "keputusan belum sama"',
+    /updateMany\(\{\s*where: \{ id: sessionId, OR: \[\{ hiringDecision: null \}, \{ hiringDecision: \{ not: decision \} \}\] \}/.test(ses),
+  );
+}
+
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
 if (gagal > 0) process.exitCode = 1;
