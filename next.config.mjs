@@ -35,7 +35,24 @@ const securityHeaders = [
   // tidak pernah membuka halamannya, sehingga larangan indeksnya tidak terbaca,
   // dan alamatnya tetap bisa muncul kalau ditemukan dari tautan lain.
   { key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive, nosnippet' },
+  // BUG-026: lapisan minimal sambil menunggu CSP ber-nonce. Tidak menyentuh
+  // script/style (itu yang menuntut nonce), hanya yang bisa dikunci tanpa
+  // mematahkan apa pun: plugin, <base> sisipan, dibingkai situs lain, dan
+  // iframe selain pemutar YouTube (PemutarVideo, youtube-nocookie).
+  {
+    key: 'Content-Security-Policy',
+    value: "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; frame-src https://www.youtube-nocookie.com",
+  },
+  // Jendela lain (wa.me, tab CV) tidak mendapat pegangan ke jendela ini.
+  { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
 ];
+
+/**
+ * Gambar soal CFIT hanya boleh dimuat halaman aplikasi ini sendiri (BUG-026).
+ * Sengaja TIDAK untuk semua jalur: logo di surat dimuat klien email dari
+ * domain lain, dan CORP same-origin di sana mematahkannya.
+ */
+const gambarSoal = [{ key: 'Cross-Origin-Resource-Policy', value: 'same-origin' }];
 
 const nextConfig = {
   reactStrictMode: true,
@@ -150,7 +167,12 @@ const nextConfig = {
     },
   },
   async headers() {
-    return [{ source: '/:path*', headers: securityHeaders }];
+    return [
+      { source: '/:path*', headers: securityHeaders },
+      { source: '/api/candidate/:token/attempt/:attemptId/gambar/:nomor', headers: gambarSoal },
+      { source: '/api/hrd/cfit/gambar/:path*', headers: gambarSoal },
+      { source: '/api/hrd/psikotes/cfit/gambar/:path*', headers: gambarSoal },
+    ];
   },
   /**
    * Alamat lama halaman HRD (20 Oktober 2026, keputusan bagian 9a): empat menu
