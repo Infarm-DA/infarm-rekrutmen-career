@@ -22,6 +22,7 @@ import { bolehKirimAttempt, jawabanLengkap } from '../src/lib/attempt-kirim';
 import { AMBANG_PESAN_KONEKSI, PESAN_KONEKSI, bacaStatusWaktu, jedaUlang } from '../src/lib/waktu-sinkron';
 import { TAB_BOLEH_PUTUSKAN } from '../src/lib/tahap';
 import { antreanSimpan } from '../src/lib/simpan-berurut';
+import { antreanUrut, type HasilKirim } from '../src/lib/antrean-urut';
 import { tambahWaktuDitolak } from '../src/lib/attempt-status';
 import {
   MAKS_HARI_BUKA,
@@ -543,7 +544,67 @@ async function ujiAntreanSimpan() {
   sama('pengirim yang melempar tidak menghentikan antrean', terkirim.map(([, v]) => v), ['y']);
 }
 
-void ujiAntreanSimpan().then(() => {
+async function ujiAntreanUrut() {
+  console.log('\nBUG-023 — antrean kirim Kraepelin kotak: berurutan, yang gagal diulang');
+  const tunggu = () => Promise.resolve();
+  // Server tiruan yang hanya menerima soal BERIKUTNYA (aturan route answer).
+  const tersimpan: number[] = [];
+  let putus = 2; // dua permintaan pertama untuk soal 2 gagal (koneksi putus)
+  let serentak = 0;
+  let maksSerentak = 0;
+  const jejak: string[] = [];
+  const a = antreanUrut<number>(
+    async (n): Promise<HasilKirim> => {
+      serentak++;
+      maksSerentak = Math.max(maksSerentak, serentak);
+      await new Promise((ok) => setTimeout(ok, 5));
+      serentak--;
+      if (n === 2 && putus-- > 0) throw new Error('jaringan putus');
+      if (n !== tersimpan.length + 1) return 'lewati';
+      tersimpan.push(n);
+      return 'ok';
+    },
+    { tunggu, jeda: () => 0, padaGagal: (g) => jejak.push(`gagal${g}`), padaPulih: () => jejak.push('pulih') },
+  );
+  for (let n = 1; n <= 6; n++) a.tambah(n);
+  await a.kosong();
+  sama('semua jawaban tersimpan berurutan walau koneksi putus di tengah', tersimpan, [1, 2, 3, 4, 5, 6]);
+  benar('tidak pernah dua permintaan serentak', maksSerentak === 1);
+  sama('gagal berturut diberi tahu, lalu pulih', jejak, ['gagal1', 'gagal2', 'pulih']);
+
+  const dikirim: number[] = [];
+  const b = antreanUrut<number>(
+    async (n) => {
+      dikirim.push(n);
+      return n === 2 ? 'berhenti' : 'ok';
+    },
+    { tunggu, jeda: () => 0 },
+  );
+  for (let n = 1; n <= 4; n++) b.tambah(n);
+  await b.kosong();
+  b.tambah(9);
+  await b.kosong();
+  sama('attempt tertutup: sisa antrean dibuang, tambahan diabaikan', dikirim, [1, 2]);
+
+  const c: number[] = [];
+  const d = antreanUrut<number>(
+    async (n) => {
+      c.push(n);
+      return n === 1 ? 'lewati' : 'ok';
+    },
+    { tunggu, jeda: () => 0 },
+  );
+  d.tambah(1);
+  d.tambah(2);
+  await d.kosong();
+  sama('keputusan server (lewati) tidak diulang, antrean jalan terus', c, [1, 2]);
+
+  const runner = readFileSync('src/app/t/[token]/test/[attemptId]/KraepelinGridRunner.tsx', 'utf8');
+  benar('runner Kraepelin kotak mengirim jawaban lewat antreanUrut', runner.includes('antreanUrut(') && runner.includes('antrean.current?.tambah('));
+  benar('kirim menunggu antrean habis sebelum submit', runner.includes('antrean.current?.kosong()'));
+}
+
+void ujiAntreanSimpan().then(ujiAntreanUrut).then(() => {
   console.log(`\n${lolos} lolos, ${gagal} gagal.`);
   if (gagal > 0) process.exitCode = 1;
 });

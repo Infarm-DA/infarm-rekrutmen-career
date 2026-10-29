@@ -77,6 +77,30 @@ async function main() {
   }
   hasil('sesi tes per lamaran', sesiGanda > 0, `${sesiGanda}/${PERCOBAAN} lamaran mendapat >1 sesi; ${ditolak409} permintaan kedua ditolak 409`);
 
+  // Pengaman DATABASE (migrasi 20261109100000): sesi mencatat lamarannya, dan
+  // sesi KEDUA untuk lamaran yang sama ditolak indeks unik — walau kode yang
+  // menulisnya melewati penulisan bersyarat di atas.
+  {
+    const lamaranUji = id.lamaran.slice(-PERCOBAAN);
+    const tercatat = await prisma.testSession.count({ where: { applicationId: { in: lamaranUji } } });
+    hasil('sesi baru mencatat application_id', tercatat !== PERCOBAAN, `${tercatat}/${PERCOBAAN} sesi menunjuk lamarannya`);
+    const { session: liar } = await createTestSession({
+      testCodes: ['PAPI'],
+      invitedEmail: `uji-audit.${stamp}.liar@contoh.test`,
+      validForDays: 1,
+      createdById: hrd.id,
+    });
+    id.sesi.push(liar.id);
+    simpanId();
+    let kode = 'tidak ditolak';
+    try {
+      await prisma.testSession.update({ where: { id: liar.id }, data: { applicationId: lamaranUji[0] } });
+    } catch (e) {
+      kode = (e as { code?: string }).code ?? (e as Error).message;
+    }
+    hasil('database menolak sesi kedua untuk satu lamaran', kode !== 'P2002', kode);
+  }
+
   console.log('\nBUG-004a — dua "Mulai" serentak untuk SATU attempt Kraepelin kotak');
   let benihBeda = 0;
   for (let i = 0; i < PERCOBAAN; i++) {

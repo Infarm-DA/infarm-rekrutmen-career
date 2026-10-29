@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation';
 
 import { PenandaLatihan } from './PenandaLatihan';
 import { PesanKoneksi, useKoneksiWaktu } from './KoneksiWaktu';
-import { bacaStatusWaktu } from '@/lib/waktu-sinkron';
+import { AMBANG_PESAN_KONEKSI, bacaStatusWaktu, jedaUlang } from '@/lib/waktu-sinkron';
+import { antreanUrut, type HasilKirim } from '@/lib/antrean-urut';
 
 /**
  * Layar pengerjaan Kraepelin bentuk KOTAK.
@@ -427,31 +428,60 @@ export default function KraepelinGridRunner({
     [router, token],
   );
 
-  const simpan = useCallback(
-    async (item: Soal, jawaban: { angka: number } | { pindah: true }, dipakaiMs: number) => {
-      try {
+  /**
+   * Jawaban dikirim BERURUTAN, satu per satu, dan yang gagal diulang
+   * (BUG-023): server hanya menerima soal berikutnya, jadi jawaban yang tiba
+   * mendahului — atau satu yang hilang karena koneksi putus — akan membuat
+   * seluruh jawaban sesudahnya ditolak. Layar tetap maju seketika; yang
+   * menunggu cuma pengirimannya.
+   */
+  const antrean = useRef<ReturnType<
+    typeof antreanUrut<{ item: Soal; jawaban: { angka: number } | { pindah: true }; dipakaiMs: number }>
+  > | null>(null);
+  if (antrean.current === null) {
+    antrean.current = antreanUrut(
+      async ({ item, jawaban, dipakaiMs }): Promise<HasilKirim> => {
         const res = await fetch(`/api/candidate/${token}/attempt/${attemptId}/answer`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ testItemId: item.id, answer: jawaban, timeSpentMs: dipakaiMs }),
         });
+        if (res.ok) return 'ok';
         if (res.status === 409) {
           const body = await res.json().catch(() => ({}));
-          if (body.code === 'TIME_UP' || body.code === 'CLOSED') tutup('timeup');
-          return;
+          if (body.code === 'TIME_UP' || body.code === 'CLOSED') {
+            tutup('timeup');
+            return 'berhenti';
+          }
+          return 'lewati';
         }
-        if (!res.ok) setPesan('Jawaban terakhir gagal tersimpan. Periksa koneksi Anda.');
-        else setPesan(null);
-      } catch {
-        setPesan('Jawaban terakhir gagal tersimpan. Periksa koneksi Anda.');
-      }
-    },
-    [attemptId, tutup, token],
-  );
+        // 5xx, 429, 408 = sementara; 4xx lain = keputusan server, tidak diulang.
+        return res.status >= 500 || res.status === 429 || res.status === 408 ? 'ulang' : 'lewati';
+      },
+      {
+        tunggu: (ms) => new Promise((ok) => setTimeout(ok, ms)),
+        jeda: jedaUlang,
+        padaGagal: (n) => {
+          if (n >= AMBANG_PESAN_KONEKSI) {
+            setPesan('Koneksi terputus. Lanjutkan saja — jawaban Anda dikirim begitu tersambung kembali.');
+          }
+        },
+        padaPulih: () => setPesan(null),
+      },
+    );
+  }
+
+  const simpan = useCallback((item: Soal, jawaban: { angka: number } | { pindah: true }, dipakaiMs: number) => {
+    antrean.current?.tambah({ item, jawaban, dipakaiMs });
+  }, []);
 
   const kirim = useCallback(async () => {
     if (sudahTutup.current) return;
     setMenutup(true);
+    // Jawaban yang masih di antrean dikirim dulu — kalau tidak, kiriman ini
+    // menutup attempt dan jawaban terakhir ditolak sebagai CLOSED. Dibatasi
+    // 15 detik: koneksi yang tak kunjung pulih tidak boleh menahan kirim.
+    await Promise.race([antrean.current?.kosong(), new Promise((ok) => setTimeout(ok, 15_000))]);
     try {
       const res = await fetch(`/api/candidate/${token}/attempt/${attemptId}/submit`, {
         method: 'POST',
