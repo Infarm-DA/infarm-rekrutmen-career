@@ -7,7 +7,8 @@ import { ScreeningError } from '@/lib/screening-store';
 import { MASA_BERLAKU_BAWAAN, terbitkanTautan } from '@/lib/screening-link';
 import { kirimTautanScreening } from '@/lib/mailer';
 import { catatKirim } from '@/lib/pengiriman';
-import { catatKiriman, statusDariHasil, templateUntuk } from '@/lib/kiriman';
+import { catatKiriman, KirimanError, periksaJatahEmail, statusDariHasil, templateUntuk } from '@/lib/kiriman';
+import { sebutanPosisi } from '@/lib/lowongan';
 import { isiTemplateKiriman } from '@/lib/template-kiriman';
 
 export const dynamic = 'force-dynamic';
@@ -71,7 +72,7 @@ export async function POST(req: Request) {
       phone: string | null;
       positionId: string | null;
       positionApplied: string | null;
-      position: { name: string } | null;
+      position: { name: string; jabatan: string | null; posisi: string | null } | null;
     } | null = null;
 
     if (body.applicationId) {
@@ -86,13 +87,20 @@ export async function POST(req: Request) {
           positionApplied: true,
           // Hanya untuk satu kalimat sapaan pada suratnya. Isi formnya
           // sendiri ditentukan `positionId` di dalam terbitkanTautan().
-          position: { select: { name: true } },
+          position: { select: { name: true, jabatan: true, posisi: true } },
         },
       });
       if (!lamaran) {
         return NextResponse.json({ message: 'Lamaran tidak ditemukan.' }, { status: 404 });
       }
     }
+
+    /**
+     * BUG-014: jatah email 150/jam diperiksa SEBELUM tautan terbit — pola yang
+     * sama dengan route kiriman. Sesudahnya, tautan yang sudah terbit tanpa
+     * surat harus dibuang tangan; sebelumnya, tidak ada yang tertulis.
+     */
+    if (body.kirimEmail && lamaran?.applicantEmail) await periksaJatahEmail();
 
     const hasil = await terbitkanTautan({
       applicationId: lamaran?.id ?? null,
@@ -119,7 +127,8 @@ export async function POST(req: Request) {
      */
     let email = null;
     if (body.kirimEmail && lamaran?.applicantEmail) {
-      const posisi = lamaran.position?.name ?? lamaran.positionApplied;
+      // Satu penyusun sebutan posisi untuk tabel, jendela, dan surat (BUG-014).
+      const posisi = sebutanPosisi(lamaran.position, lamaran.positionApplied).teks;
       /**
        * Tautan UJIAN (tes teknis) memakai template "Tes teknis" di Template
        * pesan (27 Oktober 2026) — sebelumnya selalu naskah prescreening kode.
@@ -201,7 +210,7 @@ export async function POST(req: Request) {
       telepon: lamaran?.phone ?? null,
     });
   } catch (error) {
-    if (error instanceof ScreeningError) {
+    if (error instanceof ScreeningError || error instanceof KirimanError) {
       return NextResponse.json({ message: error.message }, { status: 409 });
     }
     const pesan = error instanceof Error ? error.message : 'Tindakan gagal.';
