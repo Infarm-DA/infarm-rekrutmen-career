@@ -273,6 +273,24 @@ export default function JendelaKirim({
    */
   const [tanyaTutup, setTanyaTutup] = useState(false);
   const berhentiRef = useRef(false);
+  /**
+   * Klik ganda (BUG-001, audit 28 Oktober 2026). `sibuk` baru mematikan tombol
+   * di render BERIKUTNYA, jadi dua klik dalam satu frame sama-sama sempat
+   * memulai pengiriman. Ref ini berlaku seketika. Server tetap yang menjaga
+   * (penautan sesi bersyarat); ini cuma supaya permintaan kedua tidak berangkat.
+   */
+  const jalanRef = useRef(false);
+  function sekali(fn: () => Promise<void>) {
+    return async () => {
+      if (jalanRef.current) return;
+      jalanRef.current = true;
+      try {
+        await fn();
+      } finally {
+        jalanRef.current = false;
+      }
+    };
+  }
   function mintaTutup() {
     if (sibuk !== null) setTanyaTutup(true);
     else tutup();
@@ -664,7 +682,7 @@ export default function JendelaKirim({
             </button>
           ) : (
             <button
-              onClick={() => void siapkanAntrean()}
+              onClick={() => void sekali(siapkanAntrean)()}
               disabled={!data || siap.length === 0 || masalahPesan.length > 0 || sibuk !== null}
               className={kelasTombol('utama', 'sedang')}
             >
@@ -982,7 +1000,7 @@ export default function JendelaKirim({
           catatan={<>Satu email per kandidat, dikirim berurutan. Yang gagal disebut namanya.</>}
           sedang={sibuk !== null}
           onBatal={() => setTanya(false)}
-          onLanjut={() => void kirimEmail()}
+          onLanjut={() => void sekali(kirimEmail)()}
         />
       )}
     </Modal>

@@ -335,8 +335,13 @@ export async function terbitkanLinkTes(args: {
     );
     const session = terbit.session;
 
-    await tx.application.update({
-      where: { id: lamaran.id },
+    // BUG-001 (audit 28 Oktober 2026): pemeriksaan `testSessionId` di atas
+    // dibaca DI LUAR kunci baris, jadi dua penekanan serentak sama-sama lolos
+    // dan lamaran mendapat dua sesi — yang pertama yatim dengan link yang tetap
+    // sah. Penautannya bersyarat "belum punya sesi"; yang kalah membatalkan
+    // seluruh transaksi, termasuk sesi yang barusan dibuatnya.
+    const tertaut = await tx.application.updateMany({
+      where: { id: lamaran.id, testSessionId: null },
       data: {
         status: ApplicationStatus.LINKED,
         testSessionId: session.id,
@@ -350,6 +355,12 @@ export async function terbitkanLinkTes(args: {
           : { phone: args.telepon.trim() || null }),
       },
     });
+    if (tertaut.count === 0) {
+      throw new AksiLamaranError(
+        'Lamaran ini baru saja dibuatkan link oleh permintaan lain. Muat ulang halaman — jangan membuat sesi kedua untuk orang yang sama.',
+        409,
+      );
+    }
 
     // Lowongan juga melekat pada SESI, bukan hanya lamaran. Sesi yang dibuat
     // manual tidak punya lamaran sama sekali; tanpa kolom ini, corong per lowongan
@@ -596,8 +607,9 @@ export async function jadwalkanInterviewLangsung(args: {
       tx,
     );
 
-    await tx.application.update({
-      where: { id: lamaran.id },
+    // BUG-001: penautan bersyarat, alasan yang sama dengan terbitkanLinkTes().
+    const tertaut = await tx.application.updateMany({
+      where: { id: lamaran.id, testSessionId: null },
       data: {
         status: ApplicationStatus.LINKED,
         testSessionId: sesi.id,
@@ -608,6 +620,12 @@ export async function jadwalkanInterviewLangsung(args: {
           : { phone: args.telepon.trim() || null }),
       },
     });
+    if (tertaut.count === 0) {
+      throw new AksiLamaranError(
+        'Lamaran ini baru saja dijadwalkan oleh permintaan lain. Muat ulang halaman — jangan membuat sesi kedua untuk orang yang sama.',
+        409,
+      );
+    }
 
     await setJadwalInterview({
       sessionId: sesi.id,

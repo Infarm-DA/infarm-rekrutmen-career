@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { bacaNomor } from '@/lib/whatsapp';
 import type { UserJadwal } from '@/lib/jadwal-bahan';
@@ -183,7 +183,13 @@ export default function JadwalInterview({
     setTanyaKirim(true);
   }
 
+  // Klik ganda (BUG-001): `sibuk` baru mematikan tombol di render berikutnya;
+  // ref ini berlaku seketika. Server tetap yang menjaga (penautan bersyarat).
+  const jalanRef = useRef(false);
+
   async function simpan(simpanSaja = false) {
+    if (jalanRef.current) return;
+    jalanRef.current = true;
     setSibuk(true);
     setError(null);
     const tamuSemua = [...new Set([...userDipilih.map((u) => u.email), ...daftarTamu].map((e) => e.toLowerCase().trim()))];
@@ -219,6 +225,7 @@ export default function JadwalInterview({
           }),
         }).catch(() => null);
     const json = (await res?.json().catch(() => ({}))) ?? {};
+    jalanRef.current = false;
     setSibuk(false);
     if (!res?.ok) {
       setError(json.message ?? 'Gagal menyimpan jadwal.');
