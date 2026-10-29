@@ -45,6 +45,13 @@ console.log('\nPengaman bersama (uji/audit/_pengaman.ts)');
   benar('tidak pernah menulis berkas env', !/writeFileSync|appendFileSync/.test(p));
 }
 
+console.log('\nPembungkus Prisma server staging (scripts/_prisma-ulang.cjs) — BUG-034');
+{
+  const u = readFileSync('scripts/_prisma-ulang.cjs', 'utf8');
+  benar('kueri mentah TIDAK ditimpa di tingkat klien (lepas dari transaksi)', !/client:\s*\{[\s\S]*?\$queryRaw/.test(u));
+  benar('kueri mentah diulang lewat ekstensi query', /\$queryRaw: ulangMentah\(/.test(u));
+}
+
 for (const folder of FOLDER) {
   if (!existsSync(folder)) continue;
   for (const nama of readdirSync(folder).filter((f) => f.endsWith('.ts') && !f.startsWith('_') && !f.endsWith('.d.ts'))) {

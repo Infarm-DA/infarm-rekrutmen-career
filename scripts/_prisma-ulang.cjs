@@ -45,10 +45,14 @@ async function denganUlang(jalan, nama) {
 
 /** Membungkus satu klien Prisma dengan pengulang sambungan. */
 function pasangUlang(dasar) {
-  const ulang = (nama) =>
-    function (...args) {
-      return denganUlang(() => dasar[nama](...args), nama);
-    };
+  // Kueri mentah diulang lewat ekstensi `query`, BUKAN dengan menimpa
+  // `$queryRaw` di tingkat klien (BUG-034, 29 Oktober 2026). Penimpaan di
+  // tingkat klien ikut diwarisi klien transaksi lalu memanggil `dasar`, yang
+  // menjalankan kuerinya di sambungan LAIN, di luar transaksi. Akibatnya setiap
+  // `tx.$queryRaw` ... FOR UPDATE di server staging langsung melepas kuncinya,
+  // dan penjaga balapan aplikasi tidak bekerja di sana (produksi tidak memuat
+  // berkas ini). `query(args)` selalu berjalan dalam konteks pemanggilnya.
+  const ulangMentah = (operation) => ({ args, query }) => denganUlang(() => query(args), operation);
   return dasar.$extends({
     name: 'ulang-sambungan',
     query: {
@@ -57,12 +61,10 @@ function pasangUlang(dasar) {
           return denganUlang(() => query(args), `${model}.${operation}`);
         },
       },
-    },
-    client: {
-      $queryRaw: ulang('$queryRaw'),
-      $executeRaw: ulang('$executeRaw'),
-      $queryRawUnsafe: ulang('$queryRawUnsafe'),
-      $executeRawUnsafe: ulang('$executeRawUnsafe'),
+      $queryRaw: ulangMentah('$queryRaw'),
+      $executeRaw: ulangMentah('$executeRaw'),
+      $queryRawUnsafe: ulangMentah('$queryRawUnsafe'),
+      $executeRawUnsafe: ulangMentah('$executeRawUnsafe'),
     },
   });
 }
