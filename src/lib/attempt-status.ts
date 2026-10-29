@@ -1,4 +1,27 @@
-import { AttemptStatus } from '@prisma/client';
+import { AttemptStatus, ScoringMethod } from '@prisma/client';
+
+/**
+ * "Tambah waktu" DITOLAK untuk tes berwaktu baku per bagian (BUG-010,
+ * keputusan HRD 29 Oktober 2026): CFIT (lamanya tiap bagian) dan kedua bentuk
+ * Kraepelin (tempo per bagian/kolom, skala dari pengerjaan 8 menit). Dulu
+ * tombolnya diterima tanpa berakibat semestinya: pada CFIT batas bagiannya
+ * sudah lewat dan tes langsung menutup lagi, pada Kraepelin kotak jam layarnya
+ * tidak mengikuti menit yang dipilih HRD. Mengembalikan kalimat penolakannya,
+ * atau null kalau boleh. Dipakai server (`grantExtraTime`) DAN tombolnya.
+ */
+export function tambahWaktuDitolak(metode: ScoringMethod): string | null {
+  if (
+    metode === ScoringMethod.CFIT_IQ ||
+    metode === ScoringMethod.KRAEPELIN_GRID_ACCURACY ||
+    metode === ScoringMethod.KRAEPELIN_SPEED_ACCURACY
+  ) {
+    return (
+      'Tes ini memakai waktu baku per bagian, jadi waktunya tidak bisa ditambah — hasilnya dibandingkan antar ' +
+      'kandidat dengan waktu yang sama. Kalau kandidat memang perlu mengulang, terbitkan sesi baru.'
+    );
+  }
+  return null;
+}
 
 /**
  * "Sudah selesai" untuk satu pengerjaan test.

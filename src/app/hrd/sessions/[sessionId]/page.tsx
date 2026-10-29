@@ -23,7 +23,7 @@ import JadwalSesiPanel from './JadwalSesiPanel';
 import PanelPenilaian from '@/app/hrd/_ui/PanelPenilaian';
 import { TahapanPanel } from './TahapanPanel';
 import { sebutanTesHrd } from '@/lib/nama-tes';
-import { isAttemptFinished } from '@/lib/attempt-status';
+import { isAttemptFinished, tambahWaktuDitolak } from '@/lib/attempt-status';
 import { kelasTombol } from '../../_ui/Tombol';
 import { Lencana } from '../../_ui/Lencana';
 
@@ -277,8 +277,10 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
                   <ExtraTimeButton
                     sessionId={session.id}
                     attemptId={a.id}
-                    disabled={Boolean(extraTimeBlocked)}
-                    disabledReason={extraTimeBlocked ?? undefined}
+                    // BUG-010: CFIT & Kraepelin berwaktu baku per bagian — aturan
+                    // yang sama dengan grantExtraTime() di server.
+                    disabled={Boolean(extraTimeBlocked ?? tambahWaktuDitolak(a.testDefinition.scoringMethod))}
+                    disabledReason={(extraTimeBlocked ?? tambahWaktuDitolak(a.testDefinition.scoringMethod)) ?? undefined}
                     nama={namaTampil}
                     namaTes={sebutanTesHrd(a.testDefinition.name, a.testDefinition.code)}
                     tertutup={isAttemptFinished(a.status)}

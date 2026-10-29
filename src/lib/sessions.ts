@@ -2,7 +2,7 @@ import { AttemptStatus, HiringDecision, Prisma as PrismaNS, SessionStatus, type 
 import { prisma } from './prisma';
 import { buildCandidateLink, issueCandidateToken } from './candidate-token';
 import { isAttemptFinished } from './candidate-session';
-import { belumMenyentuhLinkTes } from './attempt-status';
+import { belumMenyentuhLinkTes, tambahWaktuDitolak } from './attempt-status';
 import { uidInterview } from './kalender';
 import {
   periksaAlasanBuka,
@@ -560,9 +560,16 @@ export async function reissueSessionLink(sessionId: string, olehId: string | nul
 export async function grantExtraTime(attemptId: string, minutes: number, olehId: string | null = null) {
   const attempt = await prisma.testAttempt.findUnique({
     where: { id: attemptId },
-    include: { testSession: { select: { id: true, status: true, expiresAt: true } } },
+    include: {
+      testSession: { select: { id: true, status: true, expiresAt: true } },
+      testDefinition: { select: { scoringMethod: true } },
+    },
   });
   if (!attempt) throw new SessionActionError('Test tidak ditemukan.');
+
+  // BUG-010: tes berwaktu baku per bagian tidak bisa ditambah waktunya.
+  const ditolak = tambahWaktuDitolak(attempt.testDefinition.scoringMethod);
+  if (ditolak) throw new SessionActionError(ditolak);
 
   const session = attempt.testSession;
   if (session.status === SessionStatus.CANCELLED) {

@@ -22,6 +22,7 @@ import { bolehKirimAttempt, jawabanLengkap } from '../src/lib/attempt-kirim';
 import { AMBANG_PESAN_KONEKSI, PESAN_KONEKSI, bacaStatusWaktu, jedaUlang } from '../src/lib/waktu-sinkron';
 import { TAB_BOLEH_PUTUSKAN } from '../src/lib/tahap';
 import { antreanSimpan } from '../src/lib/simpan-berurut';
+import { tambahWaktuDitolak } from '../src/lib/attempt-status';
 import {
   MAKS_HARI_BUKA,
   MIN_ALASAN_BUKA,
@@ -469,6 +470,18 @@ console.log('\nJawaban tidak tertulis sesudah attempt ditutup (BUG-009, 28 Oktob
     tutup.indexOf('FOR UPDATE') < tutup.indexOf('tx.rawResponse.count({ where: { testAttemptId: attemptId } })'),
   );
 }
+
+console.log('\n"Tambah waktu" ditolak untuk tes berwaktu baku per bagian (BUG-010, keputusan HRD 29 Oktober 2026)');
+for (const m of [ScoringMethod.CFIT_IQ, ScoringMethod.KRAEPELIN_GRID_ACCURACY, ScoringMethod.KRAEPELIN_SPEED_ACCURACY]) {
+  benar(`${m} → ditolak, dengan alasan`, (tambahWaktuDitolak(m) ?? '').includes('waktu baku per bagian'));
+}
+for (const m of [ScoringMethod.DISC_FORCED_CHOICE, ScoringMethod.PAPI_PAIRED_COMPARISON]) {
+  sama(`${m} → tetap boleh`, tambahWaktuDitolak(m), null);
+}
+benar(
+  'grantExtraTime() memeriksanya di server',
+  readFileSync('src/lib/sessions.ts', 'utf8').includes('tambahWaktuDitolak(attempt.testDefinition.scoringMethod)'),
+);
 
 async function ujiAntreanSimpan() {
   console.log('\nPenyimpanan jawaban berurut per soal (BUG-008, 28 Oktober 2026)');
