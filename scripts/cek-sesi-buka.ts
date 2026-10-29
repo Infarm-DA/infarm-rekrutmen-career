@@ -483,6 +483,14 @@ benar(
   readFileSync('src/lib/sessions.ts', 'utf8').includes('tambahWaktuDitolak(attempt.testDefinition.scoringMethod)'),
 );
 
+console.log('\nPrescreening/ujian tidak diterbitkan dua kali serentak (BUG-011, 28 Oktober 2026)');
+{
+  const sl = readFileSync('src/lib/screening-link.ts', 'utf8');
+  const i = sl.indexOf('const baruSaja = await tx.screeningSubmission.findFirst(');
+  benar('terbitkanTautan menolak tautan sejenis yang baru saja terbit, di bawah kunci', i > 0 && i < sl.indexOf('await tx.screeningSubmission.updateMany({', i));
+  benar('jeda kirim ulang 60 detik', sl.includes('export const JEDA_KIRIM_ULANG_DETIK = 60;'));
+}
+
 async function ujiAntreanSimpan() {
   console.log('\nPenyimpanan jawaban berurut per soal (BUG-008, 28 Oktober 2026)');
   const tunda = (ms: number) => new Promise((ok) => setTimeout(ok, ms));

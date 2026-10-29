@@ -52,6 +52,13 @@ const HARI = 24 * 60 * 60 * 1000;
 /** Bawaan masa berlaku tautan. HRD boleh mengubahnya saat menerbitkan. */
 export const MASA_BERLAKU_BAWAAN = 7;
 
+/**
+ * Tautan prescreening/ujian yang baru diterbitkan kurang dari sekian detik
+ * lalu tidak diterbitkan ulang (BUG-011): itu klik ganda atau dua HRD
+ * bersamaan, bukan "kirim ulang" yang disengaja.
+ */
+export const JEDA_KIRIM_ULANG_DETIK = 60;
+
 export type AlasanTolakTautan =
   | 'TOKEN_TIDAK_SAH'
   | 'TIDAK_DITEMUKAN'
@@ -343,6 +350,32 @@ export async function terbitkanTautan(input: TerbitkanTautanInput) {
         );
       }
     }
+    // BUG-011 (audit 28 Oktober 2026): dua "Kirim prescreening" serentak —
+    // klik ganda, atau dua HRD — sama-sama lolos pemeriksaan tab di atas
+    // (sesudah yang pertama, tabnya masih Lolos CV). Yang kedua lalu mematikan
+    // tautan yang barusan diterbitkan yang pertama dan mengirim surat kedua:
+    // kandidat memegang dua surat, satu di antaranya berisi tautan mati.
+    // Baris lamaran sudah terkunci di sini, jadi yang kedua MELIHAT tautan
+    // yang pertama. "Kirim ulang" yang disengaja tetap bisa sesudah jedanya.
+    if (input.applicationId && tabWajib) {
+      const baruSaja = await tx.screeningSubmission.findFirst({
+        where: {
+          applicationId: input.applicationId,
+          jenis,
+          status: StatusScreening.MENUNGGU,
+          expiresAt: { gt: new Date() },
+          createdAt: { gt: new Date(Date.now() - JEDA_KIRIM_ULANG_DETIK * 1000) },
+        },
+        select: { id: true },
+      });
+      if (baruSaja) {
+        throw new ScreeningError(
+          `Tautan ini baru saja dikirim ke kandidat yang sama (kurang dari ${JEDA_KIRIM_ULANG_DETIK} detik lalu). ` +
+            'Muat ulang halaman; kalau memang ingin mengirim ulang, tunggu sebentar.',
+        );
+      }
+    }
+
     // Tautan lama yang belum dijawab dimatikan dengan memajukan masa
     // berlakunya, bukan dihapus: dua tautan hidup untuk satu orang berarti dua
     // jawaban yang sama-sama sah, dan tidak ada layar yang bisa memberi tahu
