@@ -24,7 +24,10 @@ export async function keadaanProsesSesi(
   sessionId: string,
   sekarang = new Date(),
 ): Promise<{ berjalan: boolean; keluarPada: Date | null }> {
-  const lamaran = await prisma.application.findFirst({ where: { testSessionId: sessionId }, select: { id: true } });
+  const lamaran = await prisma.application.findFirst({
+    where: { testSessionId: sessionId },
+    select: { id: true, keluarPada: true, cadanganPada: true, handledAt: true, receivedAt: true },
+  });
   if (!lamaran) return { berjalan: true, keluarPada: null };
   const tab = await bacaTabSatuLamaran(lamaran.id, sekarang);
   if (!tab || masihBerjalan(tab.tab)) return { berjalan: true, keluarPada: null };
@@ -33,7 +36,14 @@ export async function keadaanProsesSesi(
     orderBy: { terjadiPada: 'desc' },
     select: { terjadiPada: true },
   });
-  return { berjalan: false, keluarPada: terakhir?.terjadiPada ?? null };
+  // BUG-020: lamaran lama yang keluar SEBELUM riwayat tahap ada tidak punya
+  // baris riwayat; dulu keluarPada = null dibaca "baru keluar sekarang" setiap
+  // kali dibuka — tautannya hidup selamanya. Jatuh ke jam yang tercatat di
+  // lamarannya sendiri: keluar / dicadangkan / terakhir ditangani / diterima.
+  return {
+    berjalan: false,
+    keluarPada: terakhir?.terjadiPada ?? lamaran.keluarPada ?? lamaran.cadanganPada ?? lamaran.handledAt ?? lamaran.receivedAt,
+  };
 }
 
 /**
@@ -143,6 +153,11 @@ export async function simpanPenilaian(args: {
 }): Promise<{ berubah: boolean }> {
   const catatan = args.catatan.trim();
   return prisma.$transaction(async (tx) => {
+    // BUG-020: dua simpanan PERTAMA serentak sama-sama tidak menemukan baris
+    // lalu sama-sama create — yang kedua P2002 → 500 di halaman penilai. Baris
+    // tautannya dikunci dulu, jadi keduanya bergiliran dan yang kedua menjadi
+    // perubahan biasa.
+    await tx.$queryRaw`SELECT id FROM result_links WHERE id = ${args.resultLinkId} FOR UPDATE`;
     const hasil = await tx.hiringProgress.findUnique({
       where: { testSessionId: args.sessionId },
       select: { interviewOutcome: true },
