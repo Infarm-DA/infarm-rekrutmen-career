@@ -344,25 +344,44 @@ export async function POST(
     answer = kra.data;
   }
 
-  await prisma.rawResponse.upsert({
-    where: {
-      testAttemptId_testItemId: { testAttemptId: attempt.id, testItemId: item.id },
-    },
-    create: {
-      testAttemptId: attempt.id,
-      testItemId: item.id,
-      itemNumber: item.itemNumber,
-      answer: answer as object,
-      isLate: overdueMs > 0,
-      timeSpentMs: parsed.data.timeSpentMs ?? null,
-    },
-    update: {
-      answer: answer as object,
-      answeredAt: new Date(),
-      isLate: overdueMs > 0,
-      timeSpentMs: parsed.data.timeSpentMs ?? null,
-    },
+  /**
+   * BUG-009 (audit 28 Oktober 2026): status di atas dibaca jauh sebelum baris
+   * ini, dan `closeAttempt()` bisa menutup attempt di antaranya — jawaban lalu
+   * tersimpan SESUDAH penutupan: tidak ikut dinilai, dan audit hitung ulang
+   * membacanya sebagai TIDAK COCOK. Terbukti di staging 12/12.
+   *
+   * Penulisannya kini di belakang KUNCI baris attempt, dan statusnya dibaca
+   * ulang di bawah kunci itu. `closeAttempt()` mengunci baris yang sama, jadi
+   * keduanya bergiliran: yang satu selalu melihat hasil yang lain.
+   */
+  const tertulis = await prisma.$transaction(async (tx) => {
+    const [kini] = await tx.$queryRaw<{ status: string }[]>`
+      SELECT status::text AS status FROM test_attempts WHERE id = ${attempt.id} FOR UPDATE`;
+    if (kini?.status !== 'IN_PROGRESS') return false;
+    await tx.rawResponse.upsert({
+      where: {
+        testAttemptId_testItemId: { testAttemptId: attempt.id, testItemId: item.id },
+      },
+      create: {
+        testAttemptId: attempt.id,
+        testItemId: item.id,
+        itemNumber: item.itemNumber,
+        answer: answer as object,
+        isLate: overdueMs > 0,
+        timeSpentMs: parsed.data.timeSpentMs ?? null,
+      },
+      update: {
+        answer: answer as object,
+        answeredAt: new Date(),
+        isLate: overdueMs > 0,
+        timeSpentMs: parsed.data.timeSpentMs ?? null,
+      },
+    });
+    return true;
   });
+  if (!tertulis) {
+    return NextResponse.json({ message: 'Test tidak sedang berjalan.', code: 'CLOSED' }, { status: 409 });
+  }
 
   return NextResponse.json({ ok: true, time: timeState(attempt) });
 }

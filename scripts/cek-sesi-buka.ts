@@ -456,6 +456,20 @@ console.log('\n"Tidak lolos" tidak tercatat & tidak disurati dua kali (BUG-005, 
   );
 }
 
+console.log('\nJawaban tidak tertulis sesudah attempt ditutup (BUG-009, 28 Oktober 2026)');
+{
+  const rute = readFileSync('src/app/api/candidate/[token]/attempt/[attemptId]/answer/route.ts', 'utf8');
+  benar('route answer mengunci baris attempt sebelum menulis', rute.includes('FROM test_attempts WHERE id = ${attempt.id} FOR UPDATE'));
+  benar('...dan menolak (409 CLOSED) kalau di bawah kunci sudah tidak IN_PROGRESS', rute.includes("if (kini?.status !== 'IN_PROGRESS') return false;"));
+  const cs = readFileSync('src/lib/candidate-session.ts', 'utf8');
+  const tutup = cs.slice(cs.indexOf('export async function closeAttempt('));
+  benar('closeAttempt mengunci baris yang sama', tutup.includes('FROM test_attempts WHERE id = ${attemptId} FOR UPDATE'));
+  benar(
+    'closeAttempt menghitung jawaban DI BAWAH kunci',
+    tutup.indexOf('FOR UPDATE') < tutup.indexOf('tx.rawResponse.count({ where: { testAttemptId: attemptId } })'),
+  );
+}
+
 async function ujiAntreanSimpan() {
   console.log('\nPenyimpanan jawaban berurut per soal (BUG-008, 28 Oktober 2026)');
   const tunda = (ms: number) => new Promise((ok) => setTimeout(ok, ms));

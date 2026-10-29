@@ -346,14 +346,6 @@ export async function closeAttempt(attemptId: string, reason: 'MANUAL' | 'TIMEOU
 
   if (isAttemptFinished(attempt.status)) return attempt;
 
-  const hasAnswers = attempt._count.responses > 0;
-  const status =
-    reason === 'MANUAL'
-      ? AttemptStatus.SUBMITTED
-      : hasAnswers
-        ? AttemptStatus.AUTO_SUBMITTED
-        : AttemptStatus.EXPIRED;
-
   /**
    * Penutupannya BERSYARAT di dalam perintah tulisnya sendiri (21 Oktober 2026).
    * Pemeriksaan `isAttemptFinished` di atas tidak cukup: dua kiriman yang datang
@@ -364,6 +356,18 @@ export async function closeAttempt(attemptId: string, reason: 'MANUAL' | 'TIMEOU
   const ditutup = await prisma.$transaction(async (tx) => {
     // Riwayat tahap (M2a): sesi selesai = baris `selesai`, satu transaksi.
     const riwayat = await bukaRiwayat(tx, { sessionId: attempt.testSessionId });
+    // BUG-009: kunci baris attempt — route `answer` menulis di belakang kunci
+    // yang sama — lalu hitung jawabannya DI BAWAH kunci itu. Dulu dihitung
+    // sebelum transaksi, jadi attempt yang baru saja menerima jawaban bisa
+    // tertutup sebagai EXPIRED ("tanpa jawaban").
+    await tx.$queryRaw`SELECT id FROM test_attempts WHERE id = ${attemptId} FOR UPDATE`;
+    const hasAnswers = (await tx.rawResponse.count({ where: { testAttemptId: attemptId } })) > 0;
+    const status =
+      reason === 'MANUAL'
+        ? AttemptStatus.SUBMITTED
+        : hasAnswers
+          ? AttemptStatus.AUTO_SUBMITTED
+          : AttemptStatus.EXPIRED;
     const tulis = await tx.testAttempt.updateMany({
       where: {
         id: attemptId,
