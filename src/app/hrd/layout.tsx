@@ -1,7 +1,6 @@
 import Link from 'next/link';
-import { getServerSession } from 'next-auth';
 import { StatusKirim, UserRole } from '@prisma/client';
-import { authOptions } from '@/lib/auth';
+import { penggunaSesiAktif } from '@/lib/guards';
 import { prisma } from '@/lib/prisma';
 import { hitungMenungguTinjauan } from '@/lib/screening-link';
 import { roleLabel } from '@/lib/labels';
@@ -14,7 +13,13 @@ import { KELAS_WADAH } from './_ui/Wadah';
 import PemberitahuanVersi from '@/app/_ui/PemberitahuanVersi';
 
 export default async function HrdLayout({ children }: { children: React.ReactNode }) {
-  const session = await getServerSession(authOptions);
+  /**
+   * Nama & PERAN dari database, bukan dari JWT (BUG-028): token tidak pernah
+   * dicocokkan ulang, jadi admin yang diturunkan perannya masih melihat menu
+   * Pengguna sampai login ulang. Akun nonaktif = tanpa bilah atas; halamannya
+   * sendiri yang mengalihkan lewat requireHrd().
+   */
+  const pengguna = await penggunaSesiAktif();
 
   /**
    * Jumlah surat yang gagal terkirim, untuk lencana di menu.
@@ -23,7 +28,7 @@ export default async function HrdLayout({ children }: { children: React.ReactNod
    * sedang berada — bukan hanya saat kebetulan membuka halamannya. Satu
    * penghitungan ringan per pemuatan halaman; layout hanya digambar sekali.
    */
-  const suratGagal = session?.user
+  const suratGagal = pengguna
     ? await prisma.mailDelivery.count({ where: { status: StatusKirim.GAGAL } })
     : 0;
 
@@ -35,7 +40,7 @@ export default async function HrdLayout({ children }: { children: React.ReactNod
    * keterlambatannya tidak menimbulkan keluhan dari siapa pun — orangnya cuma
    * pergi melamar ke tempat lain.
    */
-  const jawabanMenunggu = session?.user ? await hitungMenungguTinjauan() : 0;
+  const jawabanMenunggu = pengguna ? await hitungMenungguTinjauan() : 0;
 
   /**
    * Menu disusun di sini, bukan di dalam komponen Nav, supaya menu khusus admin
@@ -117,7 +122,7 @@ export default async function HrdLayout({ children }: { children: React.ReactNod
   // masuk berpindah ke /hrd lewat router, layout tetap tertinggal di keadaan
   // "belum login" ini dan bilah atas tidak muncul sampai halaman dimuat ulang.
   // Karena itu halaman masuk memakai pemuatan penuh, bukan router.push().
-  if (!session?.user) return <>{children}</>;
+  if (!pengguna) return <>{children}</>;
 
   return (
     <div className="min-h-screen">
@@ -169,10 +174,10 @@ export default async function HrdLayout({ children }: { children: React.ReactNod
               keluhan yang kelihatan seperti kerusakan lain. */}
           <JamSekarang />
           <MenuPengguna
-            nama={session.user.name ?? session.user.email ?? 'Pengguna'}
-            peran={roleLabel[session.user.role]}
-            email={session.user.email ?? undefined}
-            adalahAdmin={session.user.role === UserRole.ADMIN}
+            nama={pengguna.name ?? pengguna.email ?? 'Pengguna'}
+            peran={roleLabel[pengguna.role]}
+            email={pengguna.email ?? undefined}
+            adalahAdmin={pengguna.role === UserRole.ADMIN}
           />
         </div>
       </header>

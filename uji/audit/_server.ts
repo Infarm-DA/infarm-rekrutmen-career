@@ -14,8 +14,8 @@ export const BASE = process.env.UJI_BASE ?? 'http://localhost:3200';
 export const BERKAS_SURAT = 'uji/hasil/surat-dev-staging.jsonl';
 
 /** `fetch` yang membawa cookie sesi NextAuth akun HRD uji. */
-export async function masukHrd(email = 'uji.admin@contoh.test') {
-  const password = process.env.UJI_PASSWORD;
+export async function masukHrd(email = 'uji.admin@contoh.test', sandi?: string) {
+  const password = sandi ?? process.env.UJI_PASSWORD;
   if (!password) throw new Error('UJI_PASSWORD kosong di env staging.');
   const kue = new Map<string, string>();
   const simpan = (res: Response) => {
