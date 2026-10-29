@@ -253,7 +253,15 @@ export async function startAttempt(attemptId: string) {
       const riwayat = await bukaRiwayat(tx, { sessionId: attempt.testSessionId });
       const menang = await tx.testAttempt.updateMany({
         where: { id: attemptId, status: AttemptStatus.NOT_STARTED },
-        data: { status: AttemptStatus.IN_PROGRESS, startedAt, deadlineAt, soalSeed },
+        data: {
+          status: AttemptStatus.IN_PROGRESS,
+          startedAt,
+          deadlineAt,
+          soalSeed,
+          // BUG-023: hanya attempt yang DIMULAI sesudah fitur ini terbit yang
+          // dijaga urutan soalnya — yang sudah berjalan tetap `false`.
+          urutanDijaga: attempt.testDefinition.scoringMethod === ScoringMethod.KRAEPELIN_GRID_ACCURACY,
+        },
       });
       const updated = await tx.testAttempt.findUniqueOrThrow({ where: { id: attemptId } });
       if (menang.count === 0) return updated;

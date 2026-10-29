@@ -357,7 +357,19 @@ export async function POST(
   const tertulis = await prisma.$transaction(async (tx) => {
     const [kini] = await tx.$queryRaw<{ status: string }[]>`
       SELECT status::text AS status FROM test_attempts WHERE id = ${attempt.id} FOR UPDATE`;
-    if (kini?.status !== 'IN_PROGRESS') return false;
+    if (kini?.status !== 'IN_PROGRESS') return 'TUTUP' as const;
+    /**
+     * BUG-023 (keputusan pemilik 29 Oktober 2026): Kraepelin kotak hanya
+     * menerima soal BERIKUTNYA — soal ke-n kalau tepat n−1 jawaban sudah
+     * tersimpan. "Tidak bisa kembali / melompat" sebelumnya dijaga layar saja,
+     * jadi panggilan langsung ke API bisa menjawab soal 130 lebih dulu lalu
+     * mengirim. Dibaca DI BAWAH kunci yang sama dengan penulisannya. Hanya
+     * attempt ber-`urutanDijaga` (dimulai sesudah fitur ini terbit).
+     */
+    if (attempt.urutanDijaga && attempt.testDefinition.scoringMethod === ScoringMethod.KRAEPELIN_GRID_ACCURACY) {
+      const sudah = await tx.rawResponse.count({ where: { testAttemptId: attempt.id } });
+      if (item.itemNumber !== sudah + 1) return 'URUTAN' as const;
+    }
     await tx.rawResponse.upsert({
       where: {
         testAttemptId_testItemId: { testAttemptId: attempt.id, testItemId: item.id },
@@ -377,10 +389,18 @@ export async function POST(
         timeSpentMs: parsed.data.timeSpentMs ?? null,
       },
     });
-    return true;
+    return 'OK' as const;
   });
-  if (!tertulis) {
+  if (tertulis === 'TUTUP') {
     return NextResponse.json({ message: 'Test tidak sedang berjalan.', code: 'CLOSED' }, { status: 409 });
+  }
+  if (tertulis === 'URUTAN') {
+    // Runner diam atas 409 yang kodenya tidak dikenalnya — sama dengan
+    // JAWABAN_TERKUNCI; layar kandidat memang hanya maju satu soal.
+    return NextResponse.json(
+      { message: 'Soal harus dijawab berurutan.', code: 'URUTAN_SOAL' },
+      { status: 409 },
+    );
   }
 
   return NextResponse.json({ ok: true, time: timeState(attempt) });

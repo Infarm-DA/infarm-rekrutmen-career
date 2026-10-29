@@ -461,7 +461,19 @@ console.log('\nJawaban tidak tertulis sesudah attempt ditutup (BUG-009, 28 Oktob
 {
   const rute = readFileSync('src/app/api/candidate/[token]/attempt/[attemptId]/answer/route.ts', 'utf8');
   benar('route answer mengunci baris attempt sebelum menulis', rute.includes('FROM test_attempts WHERE id = ${attempt.id} FOR UPDATE'));
-  benar('...dan menolak (409 CLOSED) kalau di bawah kunci sudah tidak IN_PROGRESS', rute.includes("if (kini?.status !== 'IN_PROGRESS') return false;"));
+  benar('...dan menolak (409 CLOSED) kalau di bawah kunci sudah tidak IN_PROGRESS', rute.includes("if (kini?.status !== 'IN_PROGRESS') return 'TUTUP' as const;"));
+  // BUG-023: urutan Kraepelin kotak, dibaca di bawah kunci yang sama, hanya attempt baru.
+  const iKunci = rute.indexOf('FOR UPDATE');
+  const iUrutan = rute.indexOf('if (item.itemNumber !== sudah + 1)');
+  benar('BUG-023: urutan soal diperiksa di bawah kunci, sebelum menulis', iKunci > 0 && iUrutan > iKunci && iUrutan < rute.indexOf('tx.rawResponse.upsert'));
+  benar('BUG-023: hanya untuk attempt ber-urutanDijaga', rute.includes('if (attempt.urutanDijaga && attempt.testDefinition.scoringMethod === ScoringMethod.KRAEPELIN_GRID_ACCURACY)'));
+  const csu = readFileSync('src/lib/candidate-session.ts', 'utf8');
+  benar('BUG-023: startAttempt mengisi urutanDijaga hanya untuk Kraepelin kotak', csu.includes('urutanDijaga: attempt.testDefinition.scoringMethod === ScoringMethod.KRAEPELIN_GRID_ACCURACY'));
+  const aks = readFileSync('src/lib/lamaran-aksi.ts', 'utf8');
+  benar(
+    'BUG-001: kedua pembuat sesi lamaran mengisi test_sessions.application_id',
+    (aks.match(/testSession\.update\(\{[\s\S]{0,90}?applicationId: lamaran\.id/g) ?? []).length === 2,
+  );
   const cs = readFileSync('src/lib/candidate-session.ts', 'utf8');
   const tutup = cs.slice(cs.indexOf('export async function closeAttempt('));
   benar('closeAttempt mengunci baris yang sama', tutup.includes('FROM test_attempts WHERE id = ${attemptId} FOR UPDATE'));
