@@ -29,6 +29,7 @@ import {
 import { alihkanSurat, pesertaKalender, tujuanAsli } from '../src/lib/surat-uji';
 import { alamatEmailAman } from '../src/lib/alamat-email';
 import { readFileSync } from 'node:fs';
+import { cocokBearer } from '../src/lib/rahasia-cron';
 
 let lolos = 0;
 let gagal = 0;
@@ -290,6 +291,18 @@ console.log('\nImporter & seed menolak produksi tanpa --produksi (23 Oktober 202
   sama('reset:* ke produksi DENGAN --produksi → tetap ditolak', tolakTulisProduksi(prod, ['--hapus', '--produksi'], dilarang) !== null, true);
   sama('reset:* ke produksi dengan --periksa → tetap ditolak', tolakTulisProduksi(prod, ['--periksa'], dilarang) !== null, true);
   sama('reset:* ke staging → boleh', tolakTulisProduksi(stg, ['--hapus'], dilarang), null);
+}
+
+console.log('\nBUG-027 — rahasia cron dibandingkan aman-waktu');
+{
+  sama('Bearer yang benar diterima', cocokBearer('Bearer rahasia-panjang-123456', 'rahasia-panjang-123456'), true);
+  sama('rahasia salah ditolak', cocokBearer('Bearer rahasia-panjang-12345X', 'rahasia-panjang-123456'), false);
+  sama('panjang berbeda ditolak tanpa melempar', cocokBearer('Bearer x', 'rahasia-panjang-123456'), false);
+  sama('tanpa header ditolak', cocokBearer(null, 'rahasia-panjang-123456'), false);
+  for (const r of ['src/app/api/cron/lamaran-sync/route.ts', 'src/app/api/cron/simulasi-bersih/route.ts']) {
+    const s = readFileSync(r, 'utf8');
+    sama(`${r} memakai cocokBearer, bukan !==`, s.includes('cocokBearer(') && !s.includes('!== `Bearer'), true);
+  }
 }
 
 console.log('\nBUG-033 — pesan mode surat dev:staging');

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { cocokBearer } from '@/lib/rahasia-cron';
 import { readCronSecret } from '@/lib/env';
 import { bersihkanSimulasiLama } from '@/lib/simulasi';
 
@@ -22,7 +23,7 @@ export async function GET(req: Request) {
       { status: 404 },
     );
   }
-  if (req.headers.get('authorization') !== `Bearer ${secret}`) {
+  if (!cocokBearer(req.headers.get('authorization'), secret)) {
     return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
   }
 
