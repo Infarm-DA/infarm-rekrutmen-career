@@ -1585,6 +1585,13 @@ model TestSession {
   candidateId String?    @map("candidate_id")
   candidate   Candidate? @relation(fields: [candidateId], references: [id], onDelete: SetNull)
 
+  /// Lamaran pemilik sesi ini (BUG-001, audit 28 Oktober 2026). Unik: satu
+  /// lamaran paling banyak SATU sesi — termasuk sesi yatim yang tidak lagi
+  /// dirujuk `applications.test_session_id`. Kosong untuk sesi tanpa lamaran
+  /// (halaman Kandidat, simulasi). Diisi di transaksi pembuatan sesinya.
+  applicationId  String?      @unique @map("application_id")
+  lamaranPemilik Application? @relation("SesiMilikLamaran", fields: [applicationId], references: [id], onDelete: SetNull)
+
   /// Bagian publik dari link: /t/{tokenId}?sig={signature}
   tokenId      String @unique @map("token_id")
   /// SHA-256 dari signature HMAC. Signature asli tidak pernah disimpan plaintext.
@@ -1717,7 +1724,7 @@ model TestSession {
 
   attempts           TestAttempt[]
   reviewLogs         ReviewLog[]
-  applications       Application[]
+  applications       Application[] @relation("SesiLamaran")
   deliveries         MailDelivery[]
   /// Tautan hasil tanpa login untuk user departemen pengguna.
   resultLinks        ResultLink[]
@@ -1947,6 +1954,12 @@ model TestAttempt {
   sequence Int
 
   status AttemptStatus @default(NOT_STARTED)
+
+  /// Urutan soal dijaga server (BUG-023, keputusan pemilik 29 Oktober 2026):
+  /// jawaban Kraepelin kotak hanya diterima untuk soal berikutnya. Diisi `true`
+  /// oleh `startAttempt()` untuk Kraepelin kotak; attempt yang sudah ada saat
+  /// fitur ini terbit tetap `false` dan memakai perilaku lama.
+  urutanDijaga Boolean @default(false) @map("urutan_dijaga")
 
   /// Durasi efektif attempt ini. Disalin dari TestDefinition saat sesi dibuat
   /// supaya perubahan durasi di masa depan tidak mengubah attempt yang berjalan.
@@ -2634,7 +2647,9 @@ model Application {
   /// pembuka akan mengira formulirnya sudah diisi lalu melewatinya — padahal
   /// email tidak memuat nomor HP, tanggal lahir, dan seterusnya.
   testSessionId String?      @map("test_session_id")
-  testSession   TestSession? @relation(fields: [testSessionId], references: [id], onDelete: SetNull)
+  testSession   TestSession? @relation("SesiLamaran", fields: [testSessionId], references: [id], onDelete: SetNull)
+  /// Arah sebaliknya: sesi yang MILIK lamaran ini (BUG-001). Lihat TestSession.applicationId.
+  sesiMilik     TestSession? @relation("SesiMilikLamaran")
 
   handledById String?   @map("handled_by_id")
   handledBy   HrdUser?  @relation("ApplicationHandled", fields: [handledById], references: [id], onDelete: SetNull)
@@ -2750,6 +2765,24 @@ model LamaranDibuka {
 /// tiap tahap berjalan. Hanya ditambah, tidak pernah diubah atau dihapus lewat
 /// aplikasi. Ditulis SATU penulis, `catatRiwayat()` di
 /// `src/lib/riwayat-tahap.ts`, di transaksi yang sama dengan aksinya.
+/// Percobaan login HRD yang GAGAL (BUG-007, keputusan pemilik 29 Oktober 2026),
+/// per email DAN per IP. Aturannya di `src/lib/batas-login.ts`. Login berhasil
+/// menghapus baris email itu; baris lebih dari 24 jam dibuang saat login.
+/// RLS menyala (migrasi 20261109100000_pengaman_audit).
+model PercobaanLogin {
+  id    String   @id @default(cuid())
+  /// Huruf kecil, apa adanya yang diketik — termasuk email yang tidak terdaftar.
+  email String
+  /// Dari `ipKlien()`; `lokal` di luar Vercel.
+  ip    String
+  waktu DateTime @default(now())
+
+  @@index([email, waktu])
+  @@index([ip, waktu])
+  @@index([waktu])
+  @@map("percobaan_login")
+}
+
 model RiwayatTahap {
   id String @id @default(cuid())
 
