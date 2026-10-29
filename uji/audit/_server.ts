@@ -37,7 +37,7 @@ export async function masukHrd(email = 'uji.admin@contoh.test') {
   });
   simpan(masuk);
   if (![...kue.keys()].some((k) => k.includes('session-token'))) throw new Error(`Login HRD uji gagal (${masuk.status}).`);
-  return async (jalur: string, badan?: unknown) => {
+  const panggil = async (jalur: string, badan?: unknown) => {
     const res = await fetch(BASE + jalur, {
       method: badan === undefined ? 'GET' : 'POST',
       headers: { 'Content-Type': 'application/json', Cookie: header() },
@@ -46,6 +46,9 @@ export async function masukHrd(email = 'uji.admin@contoh.test') {
     const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
     return { status: res.status, json };
   };
+  /** HTML satu halaman HRD (mis. untuk membaca lencana STAGING). */
+  const halaman = async (jalur: string) => (await fetch(BASE + jalur, { headers: { Cookie: header() } })).text();
+  return Object.assign(panggil, { halaman });
 }
 
 /** Surat tertahan yang ditujukan ke alamat ini (satu baris JSONL = satu surat). */

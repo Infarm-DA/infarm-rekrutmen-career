@@ -8,7 +8,13 @@
  *
  *   1. APP_LINGKUNGAN = staging
  *   2. host DATABASE_URL & DIRECT_URL memuat ref staging, tidak memuat ref produksi
- *   3. suratDitahan() = true
+ *   3. mode surat SAH (aturan pemilik, 29 Oktober 2026, sore) — hanya dua:
+ *        TAHAN   suratDitahan() = true (jsonTransport, tidak ada SMTP);
+ *        ALIHKAN semua surat dialihkan ke TEPAT `ALAMAT_ALIHAN_UJI`, kirim
+ *                langsung mati. Hanya boleh untuk E2E (opsi `surat: 'ALIHKAN'`).
+ *      Skrip reproduksi & uji balapan memakai bawaan TAHAN — bisa mengirim banyak
+ *      surat sekaligus lewat server email yang dipakai bersama produksi.
+ *      Kalau ada server, mode surat SERVER ikut dibaca dari lencana STAGING-nya.
  *   4. server uji (kalau dipakai) mendengarkan di 127.0.0.1, bukan 0.0.0.0 / [::]
  *
  * Satu saja gagal → galat, skrip berhenti sebelum menulis apa pun. Pengamannya
@@ -17,11 +23,33 @@
  */
 import '../../scripts/_staging-env';
 import { execSync } from 'node:child_process';
-import { suratDitahan } from '../../src/lib/env';
-import { PRODUKSI_REF } from '../../src/lib/lingkungan';
+import { readSmtpEnvAsli, suratDitahan } from '../../src/lib/env';
+import { alamatAlihan, kirimLangsungUji, PRODUKSI_REF } from '../../src/lib/lingkungan';
 
 /** Ref proyek Supabase STAGING — ditulis tetap, sama dengan aturan pemilik. */
 export const REF_STAGING = 'urckafwpgzgbvdyyjwjj';
+
+/** Satu-satunya alamat alihan yang diizinkan pemilik (29 Oktober 2026). */
+export const ALAMAT_ALIHAN_UJI = 'infarmdataanalyst@gmail.com';
+
+export type ModeSurat = 'TAHAN' | 'ALIHKAN';
+
+/** Mode surat proses ini. Selain dua mode sah → null (skrip berhenti). */
+export function modeSurat(): ModeSurat | null {
+  if (suratDitahan()) return 'TAHAN';
+  if (kirimLangsungUji()) return null;
+  if (alamatAlihan() === ALAMAT_ALIHAN_UJI && readSmtpEnvAsli()) return 'ALIHKAN';
+  return null;
+}
+
+/** Mode surat SERVER, dibaca dari keterangan lencana STAGING di bilah atas HRD. */
+async function modeSuratServer(): Promise<string> {
+  const { masukHrd } = await import('./_server');
+  const hrd = await masukHrd();
+  const html = await hrd.halaman('/hrd');
+  const judul = html.match(/title="(Lingkungan uji[^"]*)"/)?.[1] ?? '';
+  return judul.replace(/&amp;/g, '&');
+}
 
 function hostDb(url: string | undefined): string {
   if (!url) return '(kosong)';
@@ -58,7 +86,10 @@ function execSafe(cmd: string): string {
   }
 }
 
-export async function pastikanStaging(opsi: { server?: string } = {}): Promise<void> {
+export async function pastikanStaging(
+  opsi: { server?: string; surat?: ModeSurat } = {},
+): Promise<ModeSurat> {
+  const diminta: ModeSurat = opsi.surat ?? 'TAHAN';
   const gagal: string[] = [];
   const log = (s: string) => console.log(`[pengaman staging] ${s}`);
 
@@ -76,8 +107,19 @@ export async function pastikanStaging(opsi: { server?: string } = {}): Promise<v
   }
 
   const ditahan = suratDitahan();
-  log(`suratDitahan() = ${ditahan}`);
-  if (!ditahan) gagal.push('suratDitahan() bukan true — surat akan benar-benar terkirim.');
+  const mode = modeSurat();
+  log(`suratDitahan() = ${ditahan}; mode surat = ${mode ?? 'TIDAK SAH'}; diminta skrip = ${diminta}`);
+  if (mode === null) {
+    gagal.push(
+      `Mode surat tidak sah — hanya "ditahan" atau "dialihkan ke ${ALAMAT_ALIHAN_UJI}" (kirim langsung / alamat alihan lain ditolak).`,
+    );
+  } else if (mode !== diminta) {
+    gagal.push(
+      diminta === 'TAHAN'
+        ? 'Skrip ini hanya boleh berjalan dengan surat DITAHAN (STAGING_ENV_BERKAS=.env.staging.audit).'
+        : 'Skrip ini meminta mode ALIHKAN, tetapi surat ditahan.',
+    );
+  }
 
   if (opsi.server) {
     const u = new URL(opsi.server);
@@ -89,6 +131,17 @@ export async function pastikanStaging(opsi: { server?: string } = {}): Promise<v
     if (dengar.some((a) => !a.startsWith('127.0.0.1:'))) {
       gagal.push(`Port ${port} juga didengarkan di alamat selain 127.0.0.1 (${dengar.join(', ')}).`);
     }
+    // Mode surat server dibaca HANYA kalau syarat lain sudah lolos — login ke
+    // server yang tidak jelas tempatnya justru yang hendak dicegah.
+    if (gagal.length === 0) {
+      const ket = await modeSuratServer().catch((e: Error) => `(gagal dibaca: ${e.message})`);
+      log(`lencana server = ${ket || '(tidak ada)'}`);
+      const cocok =
+        diminta === 'TAHAN'
+          ? ket.includes('surat ditahan')
+          : ket === `Lingkungan uji — semua surat dialihkan ke ${ALAMAT_ALIHAN_UJI}.`;
+      if (!cocok) gagal.push(`Mode surat SERVER tidak sesuai ${diminta} — jalankan dev:staging dengan berkas env yang sama.`);
+    }
   } else {
     log('server: tidak dipakai skrip ini (fungsi aplikasi dipanggil langsung)');
   }
@@ -98,4 +151,5 @@ export async function pastikanStaging(opsi: { server?: string } = {}): Promise<v
     throw new Error('Pengaman staging gagal — tidak ada yang dijalankan atau ditulis.');
   }
   log('semua syarat terpenuhi.');
+  return diminta;
 }
