@@ -28,6 +28,8 @@
  * CLAUDE.md).
  */
 import { ENV_STAGING } from './_staging-env';
+import { suratDitahan } from '../src/lib/env';
+import { keteranganLencanaUji } from '../src/lib/lingkungan';
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -58,10 +60,11 @@ async function main() {
   };
 
   console.log(`\n━━ Server STAGING di ${BASE}`);
-  const surat =
-    env.MAIL_UJI_KIRIM_LANGSUNG === 'true' && env.SMTP_PASSWORD
-      ? `surat DIKIRIM dari ${env.SMTP_FROM_EMAIL} ke tujuan yang diizinkan (infarm.co.id, contoh.test, MAIL_UJI_IZIN_TUJUAN)`
-      : 'surat ditahan';
+  // BUG-033: bunyinya dari fungsi yang SAMA dengan pengirim & lencana STAGING
+  // (suratDitahan + keteranganLencanaUji) — dulu hanya membaca
+  // MAIL_UJI_KIRIM_LANGSUNG, sehingga surat yang DIALIHKAN dan benar-benar
+  // terkirim dicetak "surat ditahan".
+  const surat = keteranganLencanaUji(env, !suratDitahan()).replace(/^Lingkungan uji — /, '');
   console.log(`   database: ${process.env.STAGING_PROJECT_REF}  ·  ${surat}  ·  catatan: uji/hasil/surat-dev-staging.jsonl`);
   console.log('   Pastikan lencana STAGING terlihat di bilah atas. Ctrl+C untuk berhenti.\n');
 

@@ -28,6 +28,7 @@ import {
 } from '../src/lib/lingkungan';
 import { alihkanSurat, pesertaKalender, tujuanAsli } from '../src/lib/surat-uji';
 import { alamatEmailAman } from '../src/lib/alamat-email';
+import { readFileSync } from 'node:fs';
 
 let lolos = 0;
 let gagal = 0;
@@ -289,6 +290,15 @@ console.log('\nImporter & seed menolak produksi tanpa --produksi (23 Oktober 202
   sama('reset:* ke produksi DENGAN --produksi → tetap ditolak', tolakTulisProduksi(prod, ['--hapus', '--produksi'], dilarang) !== null, true);
   sama('reset:* ke produksi dengan --periksa → tetap ditolak', tolakTulisProduksi(prod, ['--periksa'], dilarang) !== null, true);
   sama('reset:* ke staging → boleh', tolakTulisProduksi(stg, ['--hapus'], dilarang), null);
+}
+
+console.log('\nBUG-033 — pesan mode surat dev:staging');
+{
+  const s = readFileSync('scripts/dev-staging.ts', 'utf8');
+  sama('dev:staging menyusun pesannya dari keteranganLencanaUji + suratDitahan', s.includes('keteranganLencanaUji(env, !suratDitahan())'), true);
+  sama('dev:staging tidak lagi menulis "surat ditahan" sendiri', s.includes(": 'surat ditahan'"), false);
+  sama('alihan + SMTP → bunyi "dialihkan ke …"', keteranganLencanaUji({ ...B, MAIL_ALIHKAN_KE: 'a@b.test' }, true), 'Lingkungan uji — semua surat dialihkan ke a@b.test.');
+  sama('tanpa SMTP → "ditahan"', keteranganLencanaUji({ ...B, MAIL_ALIHKAN_KE: 'a@b.test' }, false), 'Lingkungan uji — surat ditahan, tidak ada yang terkirim.');
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
