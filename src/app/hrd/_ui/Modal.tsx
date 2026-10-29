@@ -110,6 +110,14 @@ export default function Modal({
   // `tahan` berubah.
   const tahanRef = useRef(tahan);
   tahanRef.current = tahan;
+  /**
+   * Penekanan tetikus DIMULAI di latar (BUG-012, audit 28 Oktober 2026).
+   * `click` dikirim peramban ke leluhur bersama tempat tombol ditekan dan
+   * dilepas: memilih teks di kotak isian lalu melepasnya di latar memicu click
+   * di latar, dan `stopPropagation` di kartu tidak pernah terpanggil — jendela
+   * tertutup dan isiannya hilang. Ditutup hanya kalau tekan DAN lepasnya di latar.
+   */
+  const tekanDiLatar = useRef(false);
   useEffect(() => {
     function tekan(e: KeyboardEvent) {
       if (e.key !== 'Escape') return;
@@ -143,8 +151,13 @@ export default function Modal({
       role="dialog"
       aria-modal="true"
       aria-label={label ?? (typeof judul === 'string' ? judul : undefined)}
-      onClick={() => {
-        if (!tahan) tutup();
+      onMouseDown={(e) => {
+        tekanDiLatar.current = e.target === e.currentTarget;
+      }}
+      onClick={(e) => {
+        const dariLatar = tekanDiLatar.current && e.target === e.currentTarget;
+        tekanDiLatar.current = false;
+        if (dariLatar && !tahan) tutup();
       }}
       // Jarak ke tepi layar dibuat tipis pada jendela lebar: yang dikorbankan
       // oleh jarak itu adalah lebar grafiknya sendiri.
@@ -153,9 +166,9 @@ export default function Modal({
       }`}
     >
       <div
-        // Penekanan di dalam isinya tidak diteruskan ke latar. Tanpa ini, memilih
-        // teks di dalam form bisa berakhir dengan jendelanya tertutup dan
-        // isiannya hilang.
+        // Klik di dalam isinya tidak diteruskan ke latar. Memilih teks yang
+        // dilepas DI LUAR kartu tidak tertangkap di sini (click-nya jatuh ke
+        // latar) — itu dijaga `tekanDiLatar` di atas.
         onClick={(e) => e.stopPropagation()}
         className={`w-full overflow-hidden rounded-2xl bg-white shadow-xl ${
           lebar === 'hasil'
