@@ -10,6 +10,8 @@ import {
 } from '@/lib/cfit';
 import { InstruksiTampil } from '@/app/_ui/InstruksiTampil';
 import { PenandaLatihan } from './PenandaLatihan';
+import { PesanKoneksi, useKoneksiWaktu } from './KoneksiWaktu';
+import { bacaStatusWaktu } from '@/lib/waktu-sinkron';
 import { kelasTombol } from '@/app/hrd/_ui/Tombol';
 import { PemutarVideo } from '@/app/_ui/PemutarVideo';
 import type { SumberVideo } from '@/lib/video-youtube';
@@ -177,6 +179,8 @@ export default function CfitRunner({
     router.replace(`/t/${token}/done?reason=timeup`);
   }, [attemptId, router, token]);
 
+  const koneksi = useKoneksiWaktu();
+
   /**
    * Menanyakan jam server berkala. Dua gunanya: menutup attempt yang lewat batas
    * LUAR, dan menghitung ulang selisih jam supaya sisa waktu bagian tidak
@@ -188,8 +192,14 @@ export default function CfitRunner({
       const res = await fetch(`/api/candidate/${token}/attempt/${attemptId}/time`, {
         cache: 'no-store',
       });
-      if (!res.ok) {
+      // Galat sementara diulang, bukan dibaca sebagai waktu habis (BUG-002).
+      const baca = bacaStatusWaktu(res.status);
+      if (baca === 'TUTUP') {
         finish('timeup');
+        return;
+      }
+      if (baca === 'ULANG') {
+        koneksi.gagal(() => void syncTime());
         return;
       }
       const body = (await res.json()) as {
@@ -197,6 +207,7 @@ export default function CfitRunner({
         serverNow?: string;
         time: { remainingSeconds: number };
       };
+      koneksi.tersambung();
       if (body.serverNow) {
         // Tengah perjalanan pulang-pergi dianggap saat jawabannya dibuat.
         const tengah = sebelum + (Date.now() - sebelum) / 2;
@@ -204,9 +215,10 @@ export default function CfitRunner({
       }
       if (!body.open) finish('timeup');
     } catch {
-      // Offline sementara: pakai selisih terakhir, tanyakan lagi nanti.
+      // Offline sementara: pakai selisih terakhir, tanyakan lagi berjeda.
+      koneksi.gagal(() => void syncTime());
     }
-  }, [attemptId, finish, token]);
+  }, [attemptId, finish, token, koneksi.gagal, koneksi.tersambung]);
 
   useEffect(() => {
     void syncTime();
@@ -532,23 +544,26 @@ export default function CfitRunner({
     }
     const sudahAda = bacaan.daftar.filter((b) => b.keadaan === 'SELESAI').length;
     return (
-      <LayarInstruksi
-        testName={testName}
-        // Petunjuk TERTULIS tidak tampil di layar bagian (keputusan akhir HRD,
-        // 14 September 2026): layar ini tempat VIDEO instruksi bagiannya, dan
-        // naskah yang sama sudah dibaca di halaman sebelum "Mulai test sekarang".
-        // Sempat dibuang, dikembalikan, lalu dibuang lagi hari itu setelah
-        // videonya terpasang — jangan dikembalikan tanpa menanyakannya.
-        instructions={null}
-        bagian={berikutnya}
-        urutan={sudahAda + 1}
-        jumlahBagian={bacaan.daftar.length}
-        baruSelesai={sudahAda > 0 ? sudahAda : null}
-        video={videoBagian[berikutnya.nomor] ?? null}
-        notice={notice}
-        sedang={memulai}
-        onMulai={() => void mulaiBagian(berikutnya.nomor)}
-      />
+      <>
+        <PesanKoneksi tampil={koneksi.putus} />
+        <LayarInstruksi
+          testName={testName}
+          // Petunjuk TERTULIS tidak tampil di layar bagian (keputusan akhir HRD,
+          // 14 September 2026): layar ini tempat VIDEO instruksi bagiannya, dan
+          // naskah yang sama sudah dibaca di halaman sebelum "Mulai test sekarang".
+          // Sempat dibuang, dikembalikan, lalu dibuang lagi hari itu setelah
+          // videonya terpasang — jangan dikembalikan tanpa menanyakannya.
+          instructions={null}
+          bagian={berikutnya}
+          urutan={sudahAda + 1}
+          jumlahBagian={bacaan.daftar.length}
+          baruSelesai={sudahAda > 0 ? sudahAda : null}
+          video={videoBagian[berikutnya.nomor] ?? null}
+          notice={notice}
+          sedang={memulai}
+          onMulai={() => void mulaiBagian(berikutnya.nomor)}
+        />
+      </>
     );
   }
 
@@ -676,6 +691,7 @@ export default function CfitRunner({
 
   return (
     <main className="mx-auto max-w-3xl p-4 sm:p-6">
+      <PesanKoneksi tampil={koneksi.putus} />
       <header className="sticky top-0 z-10 -mx-4 mb-4 border-b border-zinc-200 bg-brand-50/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
         <div className="flex items-center justify-between gap-3">
           <div>

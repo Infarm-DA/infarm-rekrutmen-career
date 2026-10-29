@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { PesanKoneksi, useKoneksiWaktu } from './KoneksiWaktu';
+import { bacaStatusWaktu } from '@/lib/waktu-sinkron';
 
 /**
  * Layar pengerjaan Kraepelin.
@@ -242,6 +244,9 @@ export default function KraepelinRunner({
 
   // --- Batas luar dari server ---
 
+  const koneksi = useKoneksiWaktu();
+  const { gagal: koneksiGagal, tersambung: koneksiTersambung } = koneksi;
+
   useEffect(() => {
     if (fase === 'KIRIM') return;
     const cek = async () => {
@@ -249,17 +254,22 @@ export default function KraepelinRunner({
         const res = await fetch(`/api/candidate/${token}/attempt/${attemptId}/time`, {
           cache: 'no-store',
         });
-        if (!res.ok) return tutup('timeup');
+        // Galat sementara diulang, bukan dibaca sebagai waktu habis (BUG-002).
+        const baca = bacaStatusWaktu(res.status);
+        if (baca === 'TUTUP') return tutup('timeup');
+        if (baca === 'ULANG') return koneksiGagal(() => void cek());
         const body = (await res.json()) as { open: boolean };
+        koneksiTersambung();
         if (!body.open) tutup('timeup');
       } catch {
         // Putus sementara bukan alasan menghentikan pengerjaan.
+        koneksiGagal(() => void cek());
       }
     };
     void cek();
     const id = setInterval(cek, SYNC_MS);
     return () => clearInterval(id);
-  }, [attemptId, fase, token, tutup]);
+  }, [attemptId, fase, token, tutup, koneksiGagal, koneksiTersambung]);
 
   // Semua kolom ternyata sudah tersimpan — tinggal ditutup.
   useEffect(() => {
@@ -350,6 +360,7 @@ export default function KraepelinRunner({
 
   return (
     <main className="mx-auto flex min-h-screen max-w-lg flex-col p-4 sm:p-6">
+      <PesanKoneksi tampil={koneksi.putus} />
       <header className="mb-4">
         <div className="flex items-baseline justify-between gap-3">
           <p className="text-sm font-medium">

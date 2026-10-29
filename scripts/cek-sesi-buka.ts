@@ -19,6 +19,7 @@
 import { readFileSync } from 'node:fs';
 import { AttemptStatus, ScoringMethod, SessionStatus, TestType } from '@prisma/client';
 import { bolehKirimAttempt, jawabanLengkap } from '../src/lib/attempt-kirim';
+import { AMBANG_PESAN_KONEKSI, PESAN_KONEKSI, bacaStatusWaktu, jedaUlang } from '../src/lib/waktu-sinkron';
 import {
   MAKS_HARI_BUKA,
   MIN_ALASAN_BUKA,
@@ -398,6 +399,39 @@ console.log('\nLink baru menyalakan lencana "link baru belum dikirim" (temuan au
     benar(`${f}() mengganti token DAN mengisi linkBaruSejak`, b.includes('tokenHash: token.tokenHash') && b.includes('linkBaruSejak: new Date()'));
     benar(`${f}() menulis bersyarat tokenId lama (dua HRD)`, /updateMany\(\{\s*where: \{ id: sessionId, tokenId:/.test(b));
   }
+}
+
+console.log('\nJawaban /time di runner: galat sementara diulang, bukan "waktu habis" (BUG-002, 28 Oktober 2026)');
+sama('200 → dibaca', bacaStatusWaktu(200), 'BACA');
+sama('403 (sesi tidak sah/kedaluwarsa/dibatalkan) → tutup', bacaStatusWaktu(403), 'TUTUP');
+sama('404 (attempt tidak ada) → tutup', bacaStatusWaktu(404), 'TUTUP');
+for (const s of [500, 502, 503, 504, 429, 408, 400]) sama(`${s} → ulang, tes TIDAK berakhir`, bacaStatusWaktu(s), 'ULANG');
+sama('jeda: gagal ke-1 → 2 dtk', jedaUlang(1), 2_000);
+sama('jeda: gagal ke-2 → 5 dtk', jedaUlang(2), 5_000);
+sama('jeda: gagal ke-3 dst → 10 dtk (tidak tumbuh terus)', [jedaUlang(3), jedaUlang(9)], [10_000, 10_000]);
+benar('pesan koneksi muncul sesudah ≥ 2 kegagalan, bukan yang pertama', AMBANG_PESAN_KONEKSI === 2);
+benar('pesan koneksi tidak menyebut angka waktu', !/\d/.test(PESAN_KONEKSI));
+{
+  const dir = 'src/app/t/[token]/test/[attemptId]';
+  for (const f of ['DiscRunner', 'PapiRunner', 'BelbinRunner', 'CfitRunner', 'KraepelinRunner', 'KraepelinGridRunner']) {
+    const s = readFileSync(`${dir}/${f}.tsx`, 'utf8');
+    const blok = s.slice(s.indexOf('/time`'), s.indexOf('/time`') + 600);
+    benar(`${f}: jawaban /time dibaca lewat bacaStatusWaktu()`, blok.includes('bacaStatusWaktu(res.status)'));
+    benar(`${f}: tidak ada lagi "!res.ok → waktu habis" pada /time`, !/if \(!res\.ok\)[^\n]*\n?[^\n]*(finish|tutup)\('timeup'\)/.test(blok));
+    benar(`${f}: pesan koneksi digambar`, s.includes('<PesanKoneksi tampil={koneksi.putus} />'));
+  }
+}
+
+console.log('\nRace satu lamaran satu sesi & Mulai serentak (BUG-001/004, 28 Oktober 2026)');
+{
+  const aksi = readFileSync('src/lib/lamaran-aksi.ts', 'utf8');
+  benar(
+    'penautan sesi ke lamaran bersyarat "belum punya sesi" (dua tempat)',
+    (aksi.match(/updateMany\(\{\s*where: \{ id: lamaran\.id, testSessionId: null \}/g) ?? []).length === 2,
+  );
+  const cs = readFileSync('src/lib/candidate-session.ts', 'utf8');
+  benar('startAttempt menulis bersyarat NOT_STARTED', /updateMany\(\{\s*where: \{ id: attemptId, status: AttemptStatus\.NOT_STARTED \}/.test(cs));
+  benar('P2002 indeks satu-berjalan diterjemahkan, bukan galat mentah', cs.includes("e.code === 'P2002'") && cs.includes('MulaiDitolakError'));
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);

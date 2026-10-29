@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 import { PenandaLatihan } from './PenandaLatihan';
+import { PesanKoneksi, useKoneksiWaktu } from './KoneksiWaktu';
+import { bacaStatusWaktu } from '@/lib/waktu-sinkron';
 
 /**
  * Layar pengerjaan Kraepelin bentuk KOTAK.
@@ -537,26 +539,37 @@ export default function KraepelinGridRunner({
    * metronom di atas — melainkan untuk mengetahui kalau attempt sudah ditutup
    * server (waktu habis, atau ditutup dari sisi lain).
    */
+  const koneksi = useKoneksiWaktu();
+  const { gagal: koneksiGagal, tersambung: koneksiTersambung } = koneksi;
+
   useEffect(() => {
     const tanya = async () => {
       try {
         const res = await fetch(`/api/candidate/${token}/attempt/${attemptId}/time`, {
           cache: 'no-store',
         });
-        if (!res.ok) {
+        // Galat sementara diulang, bukan dibaca sebagai waktu habis (BUG-002).
+        const baca = bacaStatusWaktu(res.status);
+        if (baca === 'TUTUP') {
           tutup('timeup');
           return;
         }
+        if (baca === 'ULANG') {
+          koneksiGagal(() => void tanya());
+          return;
+        }
         const body = (await res.json()) as { open: boolean };
+        koneksiTersambung();
         if (!body.open) tutup('timeup');
       } catch {
         // Putus sebentar bukan alasan menghentikan pengerjaan.
+        koneksiGagal(() => void tanya());
       }
     };
     void tanya();
     const id = setInterval(tanya, SYNC_MS);
     return () => clearInterval(id);
-  }, [attemptId, tutup, token]);
+  }, [attemptId, tutup, token, koneksiGagal, koneksiTersambung]);
 
   // Aba-aba yang masih tertunda dihentikan saat halaman ditinggalkan. Tanpa ini
   // kata "pindah" masih terucap di halaman "sudah dikirim", tempat tidak ada
@@ -678,6 +691,7 @@ export default function KraepelinGridRunner({
 
   return (
     <main className="mx-auto max-w-2xl p-4 sm:p-6">
+      <PesanKoneksi tampil={koneksi.putus} />
       <header className="sticky top-0 z-10 -mx-4 mb-5 border-b border-zinc-200 bg-brand-50/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
         <div className="flex items-center justify-between gap-4">
           <div>

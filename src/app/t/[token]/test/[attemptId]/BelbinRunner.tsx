@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation';
 import AksiKirim from './AksiKirim';
 import { PenandaLatihan } from './PenandaLatihan';
 import { TumpukSoal } from './TumpukSoal';
+import { PesanKoneksi, useKoneksiWaktu } from './KoneksiWaktu';
+import { bacaStatusWaktu } from '@/lib/waktu-sinkron';
 
 type Item = {
   id: string;
@@ -59,23 +61,35 @@ export default function BelbinRunner({
     [router, token],
   );
 
-  /** Satu-satunya otoritas waktu: jawaban server. */
+  const koneksi = useKoneksiWaktu();
+
+  /**
+   * Satu-satunya otoritas waktu: jawaban server. Galat sementara diulang,
+   * bukan dibaca sebagai waktu habis (BUG-002) — lihat `bacaStatusWaktu()`.
+   */
   const syncTime = useCallback(async () => {
     try {
       const res = await fetch(`/api/candidate/${token}/attempt/${attemptId}/time`, {
         cache: 'no-store',
       });
-      if (!res.ok) {
+      const baca = bacaStatusWaktu(res.status);
+      if (baca === 'TUTUP') {
         finish('timeup');
         return;
       }
+      if (baca === 'ULANG') {
+        koneksi.gagal(() => void syncTime());
+        return;
+      }
       const body = (await res.json()) as { open: boolean; time: { remainingSeconds: number } };
+      koneksi.tersambung();
       setRemaining(body.time.remainingSeconds);
       if (!body.open) finish('timeup');
     } catch {
-      // Offline sementara: tetap tampilkan hitungan lokal, sync lagi nanti.
+      // Offline sementara: tetap tampilkan hitungan lokal, coba lagi berjeda.
+      koneksi.gagal(() => void syncTime());
     }
-  }, [attemptId, finish, token]);
+  }, [attemptId, finish, token, koneksi.gagal, koneksi.tersambung]);
 
   useEffect(() => {
     void syncTime();
@@ -163,6 +177,7 @@ export default function BelbinRunner({
 
   return (
     <main className="mx-auto max-w-3xl p-4 sm:p-6">
+      <PesanKoneksi tampil={koneksi.putus} />
       <header className="sticky top-0 z-10 -mx-4 mb-4 flex items-center justify-between border-b border-zinc-200 bg-brand-50/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
         <div>
           <p className="text-sm font-medium">{testName}</p>
