@@ -467,7 +467,15 @@ console.log('\nJawaban tidak tertulis sesudah attempt ditutup (BUG-009, 28 Oktob
   const iKunci = rute.indexOf('FOR UPDATE');
   const iUrutan = rute.indexOf('if (item.itemNumber !== sudah + 1)');
   benar('BUG-023: urutan soal diperiksa di bawah kunci, sebelum menulis', iKunci > 0 && iUrutan > iKunci && iUrutan < rute.indexOf('tx.rawResponse.upsert'));
-  benar('BUG-023: hanya untuk attempt ber-urutanDijaga', rute.includes('if (attempt.urutanDijaga && attempt.testDefinition.scoringMethod === ScoringMethod.KRAEPELIN_GRID_ACCURACY)'));
+  {
+    const iTerkunci = rute.indexOf("('TERKUNCI' as const)");
+    benar(
+      'BUG-022: jawaban Kraepelin tersimpan dibaca ulang di bawah kunci, sebelum aturan urutan',
+      iTerkunci > iKunci && iTerkunci < rute.indexOf('if (attempt.urutanDijaga && gridKotak)'),
+    );
+    benar('BUG-022: hasil TERKUNCI dijawab 409 JAWABAN_TERKUNCI', /tertulis === 'TERKUNCI'[\s\S]{0,200}JAWABAN_TERKUNCI/.test(rute));
+  }
+  benar('BUG-023: hanya untuk attempt ber-urutanDijaga',rute.includes('if (attempt.urutanDijaga && gridKotak)') && rute.includes('const gridKotak = attempt.testDefinition.scoringMethod === ScoringMethod.KRAEPELIN_GRID_ACCURACY;'));
   const csu = readFileSync('src/lib/candidate-session.ts', 'utf8');
   benar('BUG-023: startAttempt mengisi urutanDijaga hanya untuk Kraepelin kotak', csu.includes('urutanDijaga: attempt.testDefinition.scoringMethod === ScoringMethod.KRAEPELIN_GRID_ACCURACY'));
   const aks = readFileSync('src/lib/lamaran-aksi.ts', 'utf8');

@@ -358,6 +358,22 @@ export async function POST(
     const [kini] = await tx.$queryRaw<{ status: string }[]>`
       SELECT status::text AS status FROM test_attempts WHERE id = ${attempt.id} FOR UPDATE`;
     if (kini?.status !== 'IN_PROGRESS') return 'TUTUP' as const;
+    const gridKotak = attempt.testDefinition.scoringMethod === ScoringMethod.KRAEPELIN_GRID_ACCURACY;
+    /**
+     * BUG-022: "jawaban Kraepelin kotak tidak bisa diubah" dibaca ulang DI
+     * BAWAH kunci. Pemeriksaan di atas (sebelum transaksi) cuma jalan cepat:
+     * dua jawaban BERBEDA yang serentak sama-sama lolos di sana, lalu yang
+     * terakhir menimpa — angka tertukar dengan penanda PINDAH. Dibaca sebelum
+     * aturan urutan, supaya kiriman ulang yang sama tetap "ok", bukan
+     * URUTAN_SOAL.
+     */
+    if (gridKotak) {
+      const ada = await tx.rawResponse.findUnique({
+        where: { testAttemptId_testItemId: { testAttemptId: attempt.id, testItemId: item.id } },
+        select: { answer: true },
+      });
+      if (ada) return JSON.stringify(ada.answer) === JSON.stringify(answer) ? ('SAMA' as const) : ('TERKUNCI' as const);
+    }
     /**
      * BUG-023 (keputusan pemilik 29 Oktober 2026): Kraepelin kotak hanya
      * menerima soal BERIKUTNYA — soal ke-n kalau tepat n−1 jawaban sudah
@@ -366,7 +382,7 @@ export async function POST(
      * mengirim. Dibaca DI BAWAH kunci yang sama dengan penulisannya. Hanya
      * attempt ber-`urutanDijaga` (dimulai sesudah fitur ini terbit).
      */
-    if (attempt.urutanDijaga && attempt.testDefinition.scoringMethod === ScoringMethod.KRAEPELIN_GRID_ACCURACY) {
+    if (attempt.urutanDijaga && gridKotak) {
       const sudah = await tx.rawResponse.count({ where: { testAttemptId: attempt.id } });
       if (item.itemNumber !== sudah + 1) return 'URUTAN' as const;
     }
@@ -393,6 +409,12 @@ export async function POST(
   });
   if (tertulis === 'TUTUP') {
     return NextResponse.json({ message: 'Test tidak sedang berjalan.', code: 'CLOSED' }, { status: 409 });
+  }
+  if (tertulis === 'TERKUNCI') {
+    return NextResponse.json(
+      { message: 'Jawaban soal ini sudah tersimpan dan tidak dapat diubah.', code: 'JAWABAN_TERKUNCI' },
+      { status: 409 },
+    );
   }
   if (tertulis === 'URUTAN') {
     // Runner diam atas 409 yang kodenya tidak dikenalnya — sama dengan
