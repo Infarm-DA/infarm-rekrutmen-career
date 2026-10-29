@@ -261,6 +261,11 @@ Advisory `next` high/moderate lain yang relevan:
   - Di dalam transaksi, wajibkan `riwayat.sebelum.get(id)?.tab === tahapKeluar` (kalau tidak, 409).
   - Di `setHiringDecision`, tolak keputusan yang sama dengan keputusan sekarang, atau lewati surat bila `hiringDecision` sebelumnya sudah REJECTED.
 
+- **Status perbaikan: DIPERBAIKI** — commit `4daaaf3`.
+  - **Progress rekrutmen:** route lamaran membandingkan tab yang dibaca di bawah kunci (`riwayat.sebelum`) dengan tab yang dibaca sebelum transaksi. Kalau sudah berubah: 409, sebelum apa pun ditulis atau dikirim.
+  - **`setHiringDecision()`:** menulis bersyarat "keputusan belum sama". Keputusan yang sudah tercatat menghasilkan `SessionActionError` (409), dan surat penolakan tidak berangkat.
+  - **Verifikasi:** `uji/audit/tolak-ganda.ts` lewat route HRD sungguhan, 5 percobaan. Sebelum: 5/5 surat ganda di kedua jalur dan 5/5 riwayat ganda. Sesudah: 0/5, dan permintaan kedua dijawab 409.
+
 ### [BUG-006] DECIDE tidak punya penjaga tahap di server
 - **Kategori:** Fungsional / Keamanan (logika bisnis)
 - **Severity:** Medium
@@ -276,6 +281,15 @@ Advisory `next` high/moderate lain yang relevan:
 - **Dampak:** Hanya HRD yang login yang bisa memicunya, jadi ini soal salah klik atau skrip, bukan serangan. Tetapi akibatnya surat yang tidak bisa ditarik.
 - **Rekomendasi:** Baca `riwayat.sebelum`, dan tolak DECIDE kalau tab sudah lewat PSIKOTES/TES_TEKNIS atau ada penawaran/hasil interview. Polanya sama dengan `pilihTidakLolos`.
 
+- **Status perbaikan: DIPERBAIKI** — commit `f72b93f` (keputusan HRD 29 Okt 2026).
+  - **Aturan:** `TAB_BOLEH_PUTUSKAN` = Psikotes dan Tes teknis (`tahap.ts`). Route DECIDE membaca tab di bawah kunci dan menolak (409) di luar daftar itu dengan `pesanKeputusanTerkunci()`.
+  - **Layar:** panel keputusan di halaman sesi menampilkan kalimat yang sama sebagai pengganti tombol Ubah/Cabut, dan baca-saja di Tinjau hasil membaca daftar yang sama.
+  - **Asumsi:** sesi tanpa lamaran tidak punya tab, jadi tidak dibatasi.
+  - **Verifikasi:** `uji/audit/keputusan-tahap.ts`.
+    - Kode lama: di tab Interview, DECIDE REJECTED dijawab 200 dan surat penolakan berangkat; "cabut" dijawab 200 dan menarik kandidat ke Psikotes.
+    - Kode baru: keduanya 409, tanpa surat. Kontrol di tab Psikotes tetap 200.
+  - **Kemungkinan fitur (belum dibuat):** "koreksi oleh admin dengan alasan tercatat" — jalur pengecualian untuk mengubah keputusan di tahap sesudahnya, dengan alasan wajib dan catatan di `review_logs`.
+
 ### [BUG-007] Login HRD tanpa pembatasan percobaan, dan waktu respons membocorkan email terdaftar
 - **Kategori:** Keamanan
 - **Severity:** Medium
@@ -289,6 +303,10 @@ Advisory `next` high/moderate lain yang relevan:
 - **Rekomendasi:**
   - Jalankan `compare()` terhadap hash tiruan saat user tidak ditemukan.
   - Tambahkan pembatas per email + IP: tabel penghitung, atau Vercel KV/Upstash. Kunci sementara setelah N kali gagal.
+
+- **Status perbaikan: SEBAGIAN** — commit `9b7eba9`.
+  - **Selisih waktu: DIPERBAIKI.** Email tidak terdaftar atau akun nonaktif tetap menjalankan bcrypt 12 rounds terhadap `HASH_TIRUAN`. `uji/audit/login-waktu.ts` (login NextAuth sungguhan, 12 ulangan): median selisih sebelum **340 ms**, sesudah **23 ms**.
+  - **Batas percobaan login: BELUM** — butuh keputusan. Di Vercel, penghitungnya harus tersimpan di luar memori function, yang berarti kolom atau tabel baru (perubahan skema) atau layanan luar (Vercel KV/Upstash). Sesudah perbaikan, 15 password salah berturut-turut masih dijawab biasa.
 
 ### [BUG-008] Penyimpanan jawaban yang tiba tidak berurutan bisa menimpa jawaban lebih baru
 - **Kategori:** Data
@@ -305,6 +323,11 @@ Advisory `next` high/moderate lain yang relevan:
 - **Dampak:** Kandidat terhalang mengirim tanpa tahu sebabnya, atau skor CFIT turun.
 - **Rekomendasi:** Kirim nomor urut per soal dari klien dan abaikan tulisan yang lebih tua (update bersyarat). Cara lain: antrekan penyimpanan per soal di klien.
 
+- **Status: TERKONFIRMASI lalu DIPERBAIKI** — commit `8e67cac` (dulu berstatus Dugaan).
+  - **Perbaikan:** `src/lib/simpan-berurut.ts` (murni). Selama satu soal masih menunggu jawaban server, pilihan berikutnya untuk soal itu ditahan, dan hanya yang terakhir yang dikirim sesudahnya; soal lain tetap serentak. Dipasang di DISC, PAPI, Belbin, dan CFIT. Server tidak diubah.
+  - **Verifikasi:** `uji/audit/jawaban-urutan.ts` lewat peramban: DISC, dengan `/answer` pertama ditahan 2,5 detik. Kode lama: 3/3 tersimpan `{most:A, least:null}`. Kode baru: 0/3. Pengunci murni ada di `cek:sesi`.
+  - **Batasan:** urutan dijaga per tab peramban. Dua tab yang mengerjakan soal yang sama bersamaan tetap "yang terakhir tiba yang menang".
+
 ### [BUG-009] Jawaban bisa tertulis setelah attempt ditutup dan dinilai
 - **Kategori:** Data (race condition)
 - **Severity:** Medium
@@ -318,6 +341,11 @@ Advisory `next` high/moderate lain yang relevan:
 - **Dampak:** Audit hitung ulang memberi alarm palsu. Attempt TIMEOUT juga bisa ditandai EXPIRED padahal punya jawaban.
 - **Rekomendasi:** Dalam satu transaksi, `SELECT … FOR UPDATE` pada `test_attempts`, periksa ulang status, baru tulis jawaban.
 
+- **Status perbaikan: DIPERBAIKI** — commit `19c12d4`.
+  - **Route `answer`:** menulis di belakang kunci baris attempt (`SELECT … FOR UPDATE`) dan membaca ulang statusnya di bawah kunci; kalau bukan IN_PROGRESS, jawabannya 409 `CLOSED`.
+  - **`closeAttempt()`:** mengunci baris yang sama dan menghitung jawaban di bawah kunci itu. Keputusan AUTO_SUBMITTED atau EXPIRED tidak lagi diambil dari hitungan basi.
+  - **Verifikasi:** `uji/audit/jawab-sesudah-tutup.ts` (jawaban HTTP vs `closeAttempt` serentak, jeda acak 0–400 ms). Sebelum: 12/12 tersimpan sesudah ditutup. Sesudah: 0/12. Kontrol: jawaban normal tetap tersimpan.
+
 ### [BUG-010] "Tambah waktu" tidak bekerja seperti yang diharapkan HRD pada CFIT & Kraepelin kotak
 - **Kategori:** Fungsional
 - **Severity:** Medium
@@ -329,6 +357,11 @@ Advisory `next` high/moderate lain yang relevan:
 - **Langkah reproduksi:** Beri tambahan waktu untuk tes CFIT yang sudah habis, lalu buka link kandidat.
 - **Dampak:** HRD mengira memberi waktu tambahan, padahal tidak. Atau tambahan itu bekerja tak terduga dan menyentuh angka yang dibandingkan antar orang.
 - **Rekomendasi:** Untuk kedua metode ini, tolak `grantExtraTime` atau jelaskan di layar. Kalau memang dibutuhkan, rancang semantik per bagian / per tempo bersama HRD. Ini keputusan bisnis, bukan sekadar perbaikan kode.
+
+- **Status perbaikan: DIPERBAIKI** — commit `e312230` (keputusan HRD 29 Okt 2026).
+  - **Aturan:** `tambahWaktuDitolak()` di `attempt-status.ts` berlaku untuk CFIT dan kedua bentuk Kraepelin. `grantExtraTime()` menolak (409) dengan penjelasan "waktu baku per bagian".
+  - **Layar:** halaman sesi mengganti tombol "Tambah waktu" dengan kalimat yang sama.
+  - **Verifikasi:** `uji/audit/tambah-waktu.ts` lewat route EXTRA_TIME. Kode lama: CFIT dan Kraepelin kotak dijawab 200, baik saat berjalan maupun tertutup. Kode baru: 409. PAPI (kontrol) tetap 200.
 
 ### [BUG-011] Dua kali "Kirim prescreening" cepat: dua email, dan link di email pertama sudah mati
 - **Kategori:** Data (race condition)
@@ -342,6 +375,10 @@ Advisory `next` high/moderate lain yang relevan:
   - Aktual: dua email; email yang sampai lebih dulu bisa berisi link yang terbaca "kedaluwarsa".
 - **Dampak:** Kandidat bingung, mengira linknya rusak, lalu diam.
 - **Rekomendasi:** Di dalam transaksi, tolak kalau ada tautan PRESCREENING `MENUNGGU` yang belum kedaluwarsa, kecuali permintaannya membawa tanda "kirim ulang" atau id tautan yang dilihat layar.
+
+- **Status perbaikan: DIPERBAIKI** — commit `f99ab0e`.
+  - **Perbaikan:** `terbitkanTautan()` bekerja di transaksi yang sudah mengunci baris lamaran. Tautan PRESCREENING atau UJIAN sejenis yang masih hidup dan terbit kurang dari 60 detik lalu (`JEDA_KIRIM_ULANG_DETIK`) menghasilkan 409. "Kirim ulang" yang disengaja tetap boleh sesudah jedanya, dan tautan FORM tidak tersentuh.
+  - **Verifikasi:** `uji/audit/prescreening-ganda.ts` (lowongan mode aplikasi). Sebelum: 4/4 dua surat dan tautan pertama mati. Sesudah: 0/4. Kontrol kirim ulang sesudah jeda: 200.
 
 ### [BUG-012] Jendela (Modal) tertutup sendiri saat seleksi teks dilepas di luar kartu
 - **Kategori:** UI
@@ -358,6 +395,10 @@ Advisory `next` high/moderate lain yang relevan:
 - **Dampak:** Catatan HRD yang sudah diketik hilang.
 - **Rekomendasi:** Simpan `mouseDownDiLatar = e.target === e.currentTarget` pada `onMouseDown` latar, dan tutup hanya kalau mousedown dan click sama-sama di latar.
 
+- **Status perbaikan: DIPERBAIKI** — commit `387273b`.
+  - **Perbaikan:** Modal hanya menutup kalau `mousedown` dan `click` sama-sama di latar (`tekanDiLatar`).
+  - **Verifikasi:** `uji/audit/modal-seret.ts` lewat peramban (jendela Input lamaran). Sebelum: jendela tertutup dan isian hilang. Sesudah: tetap terbuka. Kontrol: klik biasa di latar tetap menutup.
+
 ### [BUG-013] Modal tanpa pengelolaan fokus
 - **Kategori:** Aksesibilitas
 - **Severity:** Medium
@@ -369,6 +410,16 @@ Advisory `next` high/moderate lain yang relevan:
 - **Rekomendasi:** Saat dipasang, fokuskan elemen pertama (atau kartu dengan `tabIndex=-1`). Kurung Tab/Shift+Tab, kembalikan `document.activeElement` saat dilepas, dan pakai `aria-labelledby` ke id judul.
 
 ### LOW
+
+- **Status perbaikan: DIPERBAIKI** — commit `04ba58b`.
+  - **Modal:**
+    - fokus masuk ke dalam jendela saat dibuka;
+    - Tab dan Shift+Tab dikurung di jendela paling atas;
+    - fokus kembali ke pembuka saat ditutup;
+    - dialog tanpa label teks dinamai judulnya lewat `aria-labelledby`.
+  - **`InputLamaran`:** tidak lagi mengganti tombol pembukanya dengan jendela, supaya fokus punya tempat kembali.
+  - **Verifikasi:** `uji/audit/modal-fokus.ts` lewat peramban. Sebelum: fokus tetap di halaman, 35/40 Tab keluar, Esc tidak mengembalikan fokus, dan dialog tanpa nama. Sesudah: semuanya sesuai.
+  - **Catatan:** pemakai Modal lain yang juga mengganti tombol pembukanya tidak mendapat fokus kembali. Modal tidak memfokuskan elemen yang sudah lepas dari DOM.
 
 ### [BUG-014] Email tautan ujian (tes teknis) tidak melewati batas jatah email, dan menyebut posisi dengan cara lain
 - **Kategori:** Fungsional
@@ -663,3 +714,18 @@ mereproduksi BUG-001/002/005/011/012 sebelum dan sesudahnya.
 - Semua kerja staging memakai `STAGING_ENV_BERKAS=.env.staging.audit`, salinan `.env.staging` yang hanya berbeda di `MAIL_ALIHKAN_KE=` (dikosongkan). Di disk, `.env.staging` asli masih memuat `MAIL_ALIHKAN_KE=infarmdataanalyst@gmail.com`, yang berarti surat dialihkan **dan benar-benar dikirim**. Salinan itu di-gitignore (`.env.staging.*`). Sebelum setiap tulisan, skrip memeriksa `suratDitahan() === true`.
 - **Data uji dibuat lalu dihapus** dengan `uji/audit/bersihkan.ts --hapus`: 32 lamaran, 147 sesi (277 attempt), dan 33 kandidat, semuanya `UJI-AUDIT —` / `uji-audit.*@contoh.test`. Sesudahnya staging kembali ke 21 lamaran dan 4 kandidat, sama dengan sebelum uji.
 - Migrasi `20261109090000_indeks_unik_sesi` terpasang di staging. **Produksi belum**: jalankan `docs/sql/cek-duplikat-sebelum-indeks-unik.sql` dulu, lalu `npm run db:deploy`, **sebelum** kode branch ini di-deploy. Kode BUG-004 memang tetap berjalan tanpa indeks, tetapi indeks itulah yang menutup race dua-attempt.
+
+## 6. Tahap 3 (29 Oktober 2026): catatan & yang menunggu keputusan
+
+- **Data uji Tahap 3** dibuat lalu dihapus dengan `uji/audit/bersihkan.ts --hapus`: 22 lamaran, 62 sesi (70 attempt), 38 kandidat, dan 15 tautan prescreening. Pembersih kini ikut menghapus tautan screening, yang relasinya ke lamaran `SetNull`. Staging kembali ke 21 lamaran dan 4 kandidat, tanpa tautan yatim.
+- **BUG-001 — pengaman tingkat database "satu lamaran, satu sesi" (usulan, belum dibuat):**
+  - Masalahnya: `test_sessions` tidak punya kolom ke lamaran. Rujukannya hanya satu arah, `applications.test_session_id`. Sesi yatim dari BUG-001 tidak dirujuk siapa pun, jadi tidak ada constraint yang bisa menangkapnya dari sisi `applications`.
+  - Usulan: kolom nullable `test_sessions.application_id` (FK ke `applications`, `ON DELETE SET NULL`) + indeks unik parsial `test_sessions(application_id) WHERE application_id IS NOT NULL`, diisi `terbitkanLinkTes()` dan `siapkanPindahInterview()` di transaksi pembuatan sesi.
+  - Data lama diisi dari `applications.test_session_id` di migrasi yang sama. Kueri pemeriksa duplikat sama dengan Q1.
+  - Kalau suatu hari "satu lamaran, beberapa sesi" (mis. mengulang tes) menjadi alur sah, kondisinya diganti menjadi "satu sesi AKTIF" (`WHERE status NOT IN ('CANCELLED','COMPLETED','EXPIRED')`).
+  - Penulisan bersyarat yang sudah dipasang (`987ad19`) tetap menjadi penjaga utamanya.
+- **BUG-023 — membedakan attempt "dimulai sesudah deploy":** dua pilihan, menunggu keputusan.
+  - (a) **Kolom `test_attempts.urutan_dijaga boolean NOT NULL DEFAULT false`.** Diisi `true` oleh `startAttempt()` untuk Kraepelin kotak; route `answer` memaksa urutan hanya kalau `true`. Pasti dan tidak bergantung jam: attempt yang sudah berjalan sebelum migrasi bernilai `false` selamanya. Butuh migrasi.
+  - (b) **Tanpa skema:** jam build dibakukan ke kode lewat `next.config.mjs`, lalu urutan dipaksa hanya untuk attempt dengan `startedAt` sesudah jam itu. Attempt yang dimulai di deployment lama selama build berjalan (±3–5 menit) ikut terjaga. Bagi kandidat jujur tidak berdampak (layar memang maju satu soal), tapi itu menyimpang dari syarat "tidak boleh terdampak".
+  - Saran: (a).
+- **BUG-007 — batas percobaan login** menunggu pilihan tempat penyimpanan penghitungnya: kolom di `hrd_users` (gagal berturut + kunci sampai), tabel percobaan per email+IP, atau Vercel KV/Upstash. Ketiganya butuh migrasi atau layanan baru.
