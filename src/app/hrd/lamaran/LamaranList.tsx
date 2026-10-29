@@ -370,8 +370,13 @@ function keadaanSesudahTes(it: LamaranItem): { text: string; cls: string } | nul
   return null;
 }
 
-function hariSejak(iso: string): number {
-  return Math.floor((Date.now() - new Date(iso).getTime()) / (24 * 60 * 60 * 1000));
+/**
+ * `kini` = jam SERVER saat halaman disusun (BUG-030), bukan `Date.now()`
+ * peramban: dihitung dua kali (server lalu hydration) dengan jam berbeda,
+ * "diam N hari" bisa berselisih tepat di pergantian hari → hydration mismatch.
+ */
+function hariSejak(iso: string, kini: number): number {
+  return Math.floor((kini - new Date(iso).getTime()) / (24 * 60 * 60 * 1000));
 }
 
 const keadaanLabel: Record<KeadaanScreening, { text: string; cls: string }> = {
@@ -755,6 +760,7 @@ const warnaSumber: Record<SumberLamaran, string> = {
 
 export default function LamaranList({
   items,
+  sekarangMs,
   posisiTersedia,
   lowongan,
   penolakanMenyala,
@@ -775,6 +781,8 @@ export default function LamaranList({
   perAlasan,
   alasanDipilih,
 }: {
+  /** Jam server saat halaman disusun (BUG-030) — dasar "diam N hari" & "dibuka hari ini". */
+  sekarangMs: number;
   items: LamaranItem[];
   /**
    * Nama lowongan yang masih dibuka, untuk usulan pada kotak posisi.
@@ -3592,11 +3600,11 @@ export default function LamaranList({
                       lihat catatan pada BATAS_DIAM_HARI. Hari ke-0 tidak
                       ditandai: yang baru dikirim tadi pagi bukan orang yang
                       menghilang. */}
-                  {it.diamSejak && hariSejak(it.diamSejak) >= 1 && (
+                  {it.diamSejak && hariSejak(it.diamSejak, sekarangMs) >= 1 && (
                     <Pil
-                      text={`diam ${hariSejak(it.diamSejak)} hari`}
+                      text={`diam ${hariSejak(it.diamSejak, sekarangMs)} hari`}
                       cls={
-                        hariSejak(it.diamSejak) >= BATAS_DIAM_HARI
+                        hariSejak(it.diamSejak, sekarangMs) >= BATAS_DIAM_HARI
                           ? 'bg-amber-100 text-amber-800'
                           : 'bg-zinc-100 text-tinta-redup'
                       }
@@ -3760,9 +3768,9 @@ export default function LamaranList({
                     // "dibuka" ada di tooltipnya.
                     <span
                       className="text-meta text-tinta-redup"
-                      title={`CV dibuka ${waktuDibuka(dibukaTerakhir[it.id])}`}
+                      title={`CV dibuka ${waktuDibuka(dibukaTerakhir[it.id], sekarangMs)}`}
                     >
-                      ✓ {waktuDibuka(dibukaTerakhir[it.id])}
+                      ✓ {waktuDibuka(dibukaTerakhir[it.id], sekarangMs)}
                     </span>
                   ) : urutDibuka ? (
                     <span className="text-meta text-tinta-redup">belum dibuka</span>
@@ -6276,11 +6284,12 @@ function jamWib(iso: string): string {
 }
 
 /** "10.32" kalau hari ini, "14 Sep 10.32" kalau lebih lama — menurut WIB. */
-function waktuDibuka(iso: string): string {
+function waktuDibuka(iso: string, kini: number): string {
   const hari = (d: Date) =>
     new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'short' }).format(d);
   const d = new Date(iso);
-  if (hari(d) === hari(new Date())) return jamWib(iso);
+  // Jam server (BUG-030) — "hari ini" tidak boleh berbeda antara server & hydration.
+  if (hari(d) === hari(new Date(kini))) return jamWib(iso);
   const tanggal = new Intl.DateTimeFormat('id-ID', {
     timeZone: 'Asia/Jakarta',
     day: 'numeric',

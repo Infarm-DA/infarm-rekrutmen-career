@@ -124,7 +124,7 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
           <SessionActions
             sessionId={session.id}
             status={session.status}
-            expiresAt={session.expiresAt.toISOString()}
+            kedaluwarsa={session.expiresAt.getTime() <= Date.now()}
             nama={namaTampil}
           />
 

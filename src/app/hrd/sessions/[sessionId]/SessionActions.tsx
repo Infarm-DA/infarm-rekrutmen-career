@@ -30,12 +30,16 @@ type Panel = 'extend' | 'relink' | 'cancel' | null;
 export function SessionActions({
   sessionId,
   status,
-  expiresAt,
+  kedaluwarsa,
   nama,
 }: {
   sessionId: string;
   status: SessionStatus;
-  expiresAt: string;
+  /**
+   * Dihitung SERVER (BUG-030). Dihitung ulang di peramban dengan jam yang
+   * berbeda, sesi yang kedaluwarsa di sela keduanya membuat hydration mismatch.
+   */
+  kedaluwarsa: boolean;
   nama: string;
 }) {
   const router = useRouter();
@@ -56,7 +60,7 @@ export function SessionActions({
 
   const cancelled = status === 'CANCELLED';
   const completed = status === 'COMPLETED';
-  const expired = new Date(expiresAt).getTime() <= Date.now();
+  const expired = kedaluwarsa;
 
   async function send(body: Record<string, unknown>) {
     setBusy(true);
