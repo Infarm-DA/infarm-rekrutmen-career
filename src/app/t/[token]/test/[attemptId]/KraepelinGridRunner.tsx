@@ -475,6 +475,18 @@ export default function KraepelinGridRunner({
     antrean.current?.tambah({ item, jawaban, dipakaiMs });
   }, []);
 
+  /**
+   * BUG-032: kiriman otomatis saat waktu habis yang GAGAL diulang berjeda
+   * (2 → 5 → 10 dtk), bukan tiap detak metronom 100 ms — dulu satu galat 500
+   * memicu puluhan kiriman per detik dan pesan yang berkedip.
+   */
+  const gagalKirim = useRef(0);
+  const kirimLagiPada = useRef(0);
+  const tundaKirimUlang = () => {
+    gagalKirim.current += 1;
+    kirimLagiPada.current = performance.now() + jedaUlang(gagalKirim.current);
+  };
+
   const kirim = useCallback(async () => {
     if (sudahTutup.current) return;
     setMenutup(true);
@@ -487,11 +499,13 @@ export default function KraepelinGridRunner({
         method: 'POST',
       });
       if (!res.ok && res.status !== 409) {
+        tundaKirimUlang();
         setMenutup(false);
         setPesan('Gagal mengirim. Coba lagi.');
         return;
       }
     } catch {
+      tundaKirimUlang();
       setMenutup(false);
       setPesan('Gagal mengirim. Periksa koneksi Anda lalu coba lagi.');
       return;
@@ -533,7 +547,7 @@ export default function KraepelinGridRunner({
       setSisa(Math.max(0, Math.ceil((durasiTesDetik * 1000 - berjalan) / 1000)));
 
       if (berjalan >= durasiTesDetik * 1000) {
-        void kirim();
+        if (performance.now() >= kirimLagiPada.current) void kirim();
         return;
       }
 
