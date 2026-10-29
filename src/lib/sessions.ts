@@ -1,4 +1,4 @@
-import { AttemptStatus, HiringDecision, SessionStatus, type TestSession } from '@prisma/client';
+import { AttemptStatus, HiringDecision, Prisma as PrismaNS, SessionStatus, type TestSession } from '@prisma/client';
 import { prisma } from './prisma';
 import { buildCandidateLink, issueCandidateToken } from './candidate-token';
 import { isAttemptFinished } from './candidate-session';
@@ -592,7 +592,7 @@ export async function grantExtraTime(attemptId: string, minutes: number, olehId:
   const stillRunning = !wasClosed && attempt.deadlineAt && attempt.deadlineAt.getTime() > now;
   const deadlineAt = new Date((stillRunning ? attempt.deadlineAt!.getTime() : now) + ms);
 
-  const updated = await prisma.$transaction(async (tx) => {
+  const buka = () => prisma.$transaction(async (tx) => {
     // Riwayat tahap (M2a): membuka kembali tes yang sudah selesai memindahkan
     // baris dari Perlu ditinjau ke Menunggu kandidat.
     const riwayat = wasClosed ? await bukaRiwayat(tx, { sessionId: session.id }) : null;
@@ -616,6 +616,21 @@ export async function grantExtraTime(attemptId: string, minutes: number, olehId:
     await riwayat?.catat({ keadaan: 'tes_dibuka_lagi', olehId, testSessionId: session.id });
     return a;
   }, TRANSAKSI_RIWAYAT);
+
+  let updated: Awaited<ReturnType<typeof buka>>;
+  try {
+    updated = await buka();
+  } catch (e) {
+    // Indeks `test_attempts_satu_berjalan_per_sesi` (BUG-004, 28 Oktober
+    // 2026): membuka kembali tes ini selagi tes LAIN di sesi yang sama
+    // berjalan berarti dua jam berjalan sekaligus — ditolak, bukan galat 500.
+    if (e instanceof PrismaNS.PrismaClientKnownRequestError && e.code === 'P2002') {
+      throw new SessionActionError(
+        'Ada test lain di sesi ini yang sedang dikerjakan kandidat. Tunggu test itu selesai, lalu tambah waktu lagi.',
+      );
+    }
+    throw e;
+  }
 
   return { attempt: updated, mode: wasClosed ? ('REOPENED' as const) : ('DEADLINE' as const) };
 }

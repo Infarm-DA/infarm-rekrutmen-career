@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { PESAN_GAGAL_KANDIDAT } from '@/lib/riwayat-aturan';
 import {
   bolehBukaAttempt,
+  MulaiDitolakError,
   resolveCandidateSession,
   startAttempt,
   timeState,
@@ -42,6 +43,9 @@ export async function POST(
     const updated = await startAttempt(attempt.id);
     return NextResponse.json({ ok: true, time: timeState(updated) });
   } catch (e) {
+    if (e instanceof MulaiDitolakError) {
+      return NextResponse.json({ message: e.message, code: e.sebab }, { status: 409 });
+    }
     console.error('[start] gagal memulai', attempt.id, e);
     return NextResponse.json({ message: PESAN_GAGAL_KANDIDAT }, { status: 500 });
   }

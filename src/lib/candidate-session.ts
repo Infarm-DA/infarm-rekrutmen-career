@@ -241,30 +241,63 @@ export async function startAttempt(attemptId: string) {
   // Satu transaksi (M2a): status, jam mulai sesi, dan riwayat tahap `mulai`
   // — yang terakhir hanya untuk tes PERTAMA sesi itu (jam mulai sesi masih
   // kosong), karena yang diukur "link terbit → mulai mengerjakan".
-  return prisma.$transaction(async (tx) => {
-    const riwayat = await bukaRiwayat(tx, { sessionId: attempt.testSessionId });
-    const updated = await tx.testAttempt.update({
-      where: { id: attemptId },
-      data: { status: AttemptStatus.IN_PROGRESS, startedAt, deadlineAt, soalSeed },
-    });
-    await tx.testSession.update({
-      where: { id: attempt.testSessionId },
-      data: { status: SessionStatus.IN_PROGRESS },
-    });
-    const pertama = await tx.testSession.updateMany({
-      where: { id: attempt.testSessionId, startedAt: null },
-      data: { startedAt },
-    });
-    if (pertama.count === 1) {
-      await riwayat.catat({
-        keadaan: 'mulai',
-        olehId: null,
-        terjadiPada: startedAt,
-        testSessionId: attempt.testSessionId,
+  //
+  // BUG-004 (audit 28 Oktober 2026): status di atas dibaca DI LUAR transaksi,
+  // jadi dua "Mulai" serentak sama-sama lolos. Dulu keduanya menulis, dan yang
+  // terakhir menimpa tenggat DAN benih — halaman yang dirender dari jawaban
+  // pertama menampilkan kotak yang tidak pernah dinilai. Sekarang penulisannya
+  // bersyarat NOT_STARTED: yang kalah tidak menulis apa pun dan menerima baris
+  // pemenang, persis seperti memuat ulang halaman.
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const riwayat = await bukaRiwayat(tx, { sessionId: attempt.testSessionId });
+      const menang = await tx.testAttempt.updateMany({
+        where: { id: attemptId, status: AttemptStatus.NOT_STARTED },
+        data: { status: AttemptStatus.IN_PROGRESS, startedAt, deadlineAt, soalSeed },
       });
+      const updated = await tx.testAttempt.findUniqueOrThrow({ where: { id: attemptId } });
+      if (menang.count === 0) return updated;
+
+      await tx.testSession.update({
+        where: { id: attempt.testSessionId },
+        data: { status: SessionStatus.IN_PROGRESS },
+      });
+      const pertama = await tx.testSession.updateMany({
+        where: { id: attempt.testSessionId, startedAt: null },
+        data: { startedAt },
+      });
+      if (pertama.count === 1) {
+        await riwayat.catat({
+          keadaan: 'mulai',
+          olehId: null,
+          terjadiPada: startedAt,
+          testSessionId: attempt.testSessionId,
+        });
+      }
+      return updated;
+    }, TRANSAKSI_RIWAYAT);
+  } catch (e) {
+    // Indeks `test_attempts_satu_berjalan_per_sesi`: attempt LAIN di sesi ini
+    // baru saja dimulai (dua tab). Penolakan yang sama dengan bolehBukaAttempt(),
+    // bukan galat mentah.
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
+      throw new MulaiDitolakError();
     }
-    return updated;
-  }, TRANSAKSI_RIWAYAT);
+    throw e;
+  }
+}
+
+/**
+ * Attempt lain di sesi yang sama sedang berjalan — dua "Mulai" serentak dari
+ * dua tab yang sama-sama lolos `bolehBukaAttempt()`. Route menjawabnya 409
+ * `ADA_YANG_BERJALAN`, kode yang sama dengan penolakan biasa.
+ */
+export class MulaiDitolakError extends Error {
+  readonly sebab = 'ADA_YANG_BERJALAN' as const;
+  constructor() {
+    super('Ada test lain di sesi ini yang sedang berjalan. Selesaikan dulu test itu, lalu muat ulang halaman.');
+    this.name = 'MulaiDitolakError';
+  }
 }
 
 export type TimeState = {
