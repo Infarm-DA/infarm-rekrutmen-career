@@ -305,10 +305,10 @@ async function main() {
       await page.waitForTimeout(800);
     };
     for (let i = 0; i < 5; i++) await isi(`Salah-${i}`);
-    const pesanBiasa = await page.getByRole('alert').textContent();
+    const pesanBiasa = await page.locator('p[role="alert"]').textContent();
     periksa('password salah: pesan umum', /Email atau password salah/.test(pesanBiasa ?? ''), pesanBiasa ?? '');
     await isi(sandi);
-    const pesanTahan = await page.getByRole('alert').textContent();
+    const pesanTahan = await page.locator('p[role="alert"]').textContent();
     periksa('percobaan ke-6 dengan password BENAR ditahan', (pesanTahan ?? '').includes(PESAN_LOGIN_DITAHAN), pesanTahan ?? '');
     await page.screenshot({ path: `${KELUAR}/01-login-ditahan.png` });
     // milik skrip ini: catatan gagal akun E2E dibuang supaya login bisa lanjut.

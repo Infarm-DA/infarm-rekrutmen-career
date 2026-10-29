@@ -813,3 +813,15 @@ mereproduksi BUG-001/002/005/011/012 sebelum dan sesudahnya.
 - **Data uji dibersihkan:** 4 akun HRD uji, 18 penilai uji, 93 lamaran, 171 sesi (200 attempt), 111 kandidat. Staging kembali ke 21 lamaran, 4 kandidat, 0 baris uji-audit, 0 catatan percobaan login.
 - **Pemeriksa:** typecheck, build, 31 pemeriksa (`cek:*`, `verify:*`, `cek:uji-staging` 232) — semua lolos.
 - **`npm audit`:** 7 temuan (1 critical `next`, 6 high: `next-auth`, `nodemailer`, `zod`, `glob`/`eslint-config-next`), semuanya hanya tertutup lewat versi besar. Ditunda ke branch terpisah sesuai keputusan pemilik (rencana di bagian 7); mitigasi BUG-003 tetap berlaku.
+
+## 9. E2E alur psikotes (29 Oktober 2026, 13.33–13.45, staging, surat dialihkan)
+
+`npx tsx uji/e2e/alur-psikotes.ts` (+ `uji/e2e/cek-tinjau.ts`). Bukti staging: APP_LINGKUNGAN staging; host ber-ref `urckafwpgzgbvdyyjwjj`; mode surat ALIHKAN ke infarmdataanalyst@gmail.com; server 127.0.0.1:3200.
+
+- Login HRD lewat formulir — lolos.
+- Kirim link psikotes lewat email **diklik dua kali serentak** → 1 sesi, 1 surat (permintaan kedua 409) — lolos.
+- Kandidat mengerjakan kelima psikotes aktif (PAPI, DISC, Belbin lewat API kandidat; CFIT & Kraepelin lewat layar ponsel Pixel 5, koneksi diputus sesaat di tengah keduanya) — semua selesai; Kraepelin 130 jawaban urut tanpa celah.
+- Kelima hasil terhitung; tampil di Progress rekrutmen tab Psikotes dan jendela Tinjau hasil — lolos.
+- Surat: 1 (undangan psikotes 13.33.41 WIB), dialihkan ke Gmail uji. Konsol peramban & log server tanpa galat.
+- **Temuan baru, TIDAK diperbaiki (instruksi pemilik): BUG-035** — jawaban CFIT yang dipilih SELAMA koneksi putus tidak dikirim ulang setelah pulih: soal 7, 8, 9 (tepat tiga yang dijawab saat offline) tidak tersimpan, 47/50. Layar tetap menampilkan pilihannya. Penyebab: antrean simpan per soal (`simpan-berurut.ts`) tidak mengulang pengiriman yang gagal; DISC/PAPI/Belbin memakai antrean yang sama (sejak BUG-024 hanya menampilkan peringatan "gagal tersimpan"). Kraepelin tidak terdampak (antrean berulang, BUG-023). Dampak: IQ CFIT bisa lebih rendah bila kandidat menjawab saat koneksi putus. Jalan pintas sementara: kandidat yang melihat pesan koneksi memilih ulang jawabannya setelah tersambung.
+- Data uji dibersihkan (3 akun HRD uji, 1 lowongan, 1 lamaran, 1 sesi, 5 attempt, 1 kandidat); staging kembali ke 21 lamaran / 4 kandidat; server dev:staging dimatikan.
