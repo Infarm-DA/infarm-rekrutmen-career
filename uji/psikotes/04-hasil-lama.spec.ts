@@ -109,13 +109,14 @@ test('Hasil tanpa versi tafsir (dihitung kode lama) tampil sama di kode baru', a
     else if (c === 'KRAEPELIN_KOTAK') {
       const { soalSeed } = await prisma.testAttempt.findUniqueOrThrow({ where: { id: a.id }, select: { soalSeed: true } });
       const kotak = soalDariBenih(soalSeed!, soal.length);
-      await serentak([...soal.entries()], ([i, s]) => {
+      // BUG-023: Kraepelin kotak hanya menerima soal berikutnya — berurutan.
+      for (const [i, s] of soal.entries()) {
         const n = s.itemNumber;
         const suku = kotak[i].kotak.flatMap((b, bi) => b.filter((_, kk) => kotak[i].tanda[bi][kk] === 'B'));
         const kunci = (suku[0] + suku[1]) % 10;
-        if (n % 4 === 0 && n <= 124) return jawab(s.id, { pindah: true });
-        return jawab(s.id, { angka: n % 9 === 0 ? (kunci + 1) % 10 : kunci });
-      });
+        if (n % 4 === 0 && n <= 124) await jawab(s.id, { pindah: true });
+        else await jawab(s.id, { angka: n % 9 === 0 ? (kunci + 1) % 10 : kunci });
+      }
     } else if (c === 'CFIT') {
       const cfg = a.testDefinition.config as { bagian: { nomor: number; jumlahJawaban?: number }[] };
       for (const b of cfg.bagian) {

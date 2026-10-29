@@ -410,8 +410,8 @@ export async function kerjakanTes(
 
     // Jawaban dikirim SERENTAK, bukan satu-satu: ke Supabase lewat internet satu
     // jawaban ±2,5 detik, dan 400 jawaban berurutan melewati batas waktu skenario.
-    // Server tidak memeriksa urutan jawaban (yang dijaga hanya "jawaban tidak
-    // diubah"), jadi ini tetap jalur yang sama dengan layar.
+    // Server tidak memeriksa urutan jawaban — KECUALI Kraepelin kotak sejak
+    // BUG-023 (soal berikutnya saja), yang karena itu dijawab berurutan.
     if (kode === 'PAPI') await serentak(soal, (s) => jawab(s.id, { choice: acak(s.opsi) }));
     else if (kode === 'DISC')
       await serentak(soal, (s) => {
@@ -430,7 +430,9 @@ export async function kerjakanTes(
         if (harusPindah) pindah++;
         return { s, answer: harusPindah ? { pindah: true } : { angka: Math.floor(Math.random() * 10) } };
       });
-      await serentak(rencana, (r) => jawab(r.s.id, r.answer));
+      // BUG-023 (29 Oktober 2026): server kini hanya menerima soal BERIKUTNYA
+      // pada attempt Kraepelin kotak yang baru — jadi dijawab berurutan.
+      for (const r of rencana) await jawab(r.s.id, r.answer);
     } else if (kode === 'CFIT') {
       const cfg = a.testDefinition.config as { bagian: { nomor: number; jumlahJawaban?: number }[] };
       for (const b of cfg.bagian) {
