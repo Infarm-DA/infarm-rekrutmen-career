@@ -177,7 +177,7 @@ export async function POST(
     if (punyaBagian && typeof bagianSoal === 'number') {
       const baris = await prisma.attemptSection.findUnique({
         where: { testAttemptId_bagian: { testAttemptId: attempt.id, bagian: bagianSoal } },
-        select: { deadlineAt: true },
+        select: { deadlineAt: true, startedAt: true, durationSeconds: true },
       });
 
       /**
@@ -201,7 +201,16 @@ export async function POST(
        * "terlalu awal" tidak mungkin terjadi.
        */
       const lewatDetik = (Date.now() - baris.deadlineAt.getTime()) / 1000;
-      if (lewatDetik > KELONGGARAN_BAGIAN_DETIK) {
+      /**
+       * BUG-032: bagian yang DITUTUP kandidat sendiri (Lanjut / Kirim, batasnya
+       * dimajukan ke jam tutup) tidak mendapat kelonggaran jaringan — dulu
+       * selama 10 detik ia masih bisa diubah lewat API sementara layar sudah di
+       * video bagian berikutnya. Dikenali tanpa kolom baru: batasnya lebih awal
+       * daripada mulai + lamanya. Jawaban yang masih di jalan saat Lanjut
+       * ditekan ditunggu runner lebih dulu.
+       */
+      const ditutupAwal = baris.deadlineAt.getTime() < baris.startedAt.getTime() + baris.durationSeconds * 1000 - 1_000;
+      if (lewatDetik > (ditutupAwal ? 0 : KELONGGARAN_BAGIAN_DETIK)) {
         return NextResponse.json(
           {
             message: `Waktu bagian ${bagianSoal} sudah habis, jawabannya tidak bisa diubah.`,

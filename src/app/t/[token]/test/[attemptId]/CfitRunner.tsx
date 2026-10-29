@@ -348,6 +348,12 @@ export default function CfitRunner({
   async function tutupBagian(nomor: number) {
     setMemulai(true);
     setNotice(null);
+    // BUG-032: bagian yang ditutup tidak lagi diberi kelonggaran 10 detik di
+    // server, jadi jawaban yang masih di jalan diselesaikan dulu (maks 5 dtk).
+    await Promise.race([
+      Promise.allSettled([...simpananBerjalan.current]),
+      new Promise((ok) => setTimeout(ok, 5_000)),
+    ]);
     try {
       const res = await fetch(`/api/candidate/${token}/attempt/${attemptId}/bagian/${nomor}`, {
         method: 'POST',
@@ -489,6 +495,8 @@ export default function CfitRunner({
   // Bagian 2 meminta dua huruf: tanpa ini yang tersimpan bisa tinggal satu.
   const kirimRef = useRef(simpan);
   kirimRef.current = simpan;
+  /** Simpanan jawaban yang belum selesai — ditunggu sebelum bagian ditutup (BUG-032). */
+  const simpananBerjalan = useRef(new Set<Promise<void>>());
   const [simpanBerurut] = useState(() =>
     antreanSimpan<{ soal: Soal; pilihan: string[] }>((_, v) => kirimRef.current(v.soal, v.pilihan)),
   );
@@ -521,7 +529,9 @@ export default function CfitRunner({
     }
 
     setAnswers((prev) => ({ ...prev, [item.id]: berikut }));
-    void simpanBerurut(item.id, { soal: item, pilihan: berikut });
+    const jalan = simpanBerurut(item.id, { soal: item, pilihan: berikut });
+    simpananBerjalan.current.add(jalan);
+    void jalan.finally(() => simpananBerjalan.current.delete(jalan));
   }
 
   // ---------- keadaan yang bukan "sedang mengerjakan" ----------
