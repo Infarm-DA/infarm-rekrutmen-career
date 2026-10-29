@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getApiHrdUser } from '@/lib/guards';
-import { MailboxError, ambilLampiran } from '@/lib/mailbox';
+import { LampiranBesarError, MailboxError, ambilLampiran } from '@/lib/mailbox';
 import { catatCvDibuka } from '@/lib/lamaran-dibuka';
 
 export const runtime = 'nodejs';
@@ -80,6 +80,10 @@ export async function GET(
       },
     });
   } catch (error) {
+    // Tautan CV dibuka di tab baru: kalimat polos terbaca di sana, JSON tidak.
+    if (error instanceof LampiranBesarError) {
+      return new NextResponse(error.message, { status: 413, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+    }
     if (error instanceof MailboxError) {
       return NextResponse.json({ message: error.message }, { status: 502 });
     }

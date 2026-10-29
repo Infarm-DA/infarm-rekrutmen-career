@@ -32,6 +32,16 @@ const MAX_BODY_CHARS = 20_000;
 
 export class MailboxError extends Error {}
 
+/**
+ * Batas lampiran yang bisa dikirim lewat route (BUG-019). Function Vercel
+ * menolak respons di atas ±4,5 MB dengan galat platform yang tidak bisa dibaca
+ * HRD; berkas yang lebih besar ditolak lebih dulu dengan kalimat yang jelas.
+ */
+export const BATAS_LAMPIRAN_BYTE = 4_000_000;
+export class LampiranBesarError extends MailboxError {}
+const PESAN_LAMPIRAN_BESAR =
+  'Lampiran ini terlalu besar untuk dibuka lewat aplikasi (lebih dari 4 MB). Buka emailnya langsung lewat webmail.';
+
 export type SyncOutcome = {
   ditarik: number;
   dilewati: number;
@@ -551,14 +561,20 @@ export async function ambilLampiran(attachmentId: string): Promise<{
   mimeType: string;
   data: Buffer;
 }> {
-  const cfg = readMailEnv();
-  if (!cfg) throw new MailboxError('Pengaturan mailbox belum lengkap.');
-
   const lampiran = await prisma.applicationAttachment.findUnique({
     where: { id: attachmentId },
     include: { application: true },
   });
   if (!lampiran) throw new MailboxError('Lampiran tidak ditemukan.');
+  // `sizeBytes` = ukuran TERSANDI (base64) dari struktur pesan; isi aslinya ±3/4-nya.
+  // Diperiksa sebelum membuka IMAP — mengunduh berkas yang pasti ditolak cuma
+  // menghabiskan waktu dan memori function.
+  if (lampiran.sizeBytes && lampiran.sizeBytes * 0.75 > BATAS_LAMPIRAN_BYTE) {
+    throw new LampiranBesarError(PESAN_LAMPIRAN_BESAR);
+  }
+
+  const cfg = readMailEnv();
+  if (!cfg) throw new MailboxError('Pengaturan mailbox belum lengkap.');
 
   const app = lampiran.application;
   // Hanya lamaran EMAIL yang berkasnya bisa diambil aplikasi. Sumber lain
@@ -590,10 +606,12 @@ export async function ambilLampiran(attachmentId: string): Promise<{
       const potongan: Buffer[] = [];
       for await (const chunk of content) potongan.push(chunk as Buffer);
 
+      const data = Buffer.concat(potongan);
+      if (data.length > BATAS_LAMPIRAN_BYTE) throw new LampiranBesarError(PESAN_LAMPIRAN_BESAR);
       return {
         filename: lampiran.filename,
         mimeType: lampiran.mimeType ?? 'application/octet-stream',
-        data: Buffer.concat(potongan),
+        data,
       };
     } finally {
       lock.release();
