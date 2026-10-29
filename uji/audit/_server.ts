@@ -48,7 +48,12 @@ export async function masukHrd(email = 'uji.admin@contoh.test') {
   };
   /** HTML satu halaman HRD (mis. untuk membaca lencana STAGING). */
   const halaman = async (jalur: string) => (await fetch(BASE + jalur, { headers: { Cookie: header() } })).text();
-  return Object.assign(panggil, { halaman });
+  /** Status + HTML satu halaman HRD — status 500 = halaman galat. */
+  const buka = async (jalur: string) => {
+    const res = await fetch(BASE + jalur, { headers: { Cookie: header() }, redirect: 'manual' });
+    return { status: res.status, html: await res.text() };
+  };
+  return Object.assign(panggil, { halaman, buka });
 }
 
 /** Surat tertahan yang ditujukan ke alamat ini (satu baris JSONL = satu surat). */

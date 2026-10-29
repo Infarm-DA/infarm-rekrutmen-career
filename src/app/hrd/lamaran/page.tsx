@@ -352,8 +352,14 @@ export default async function LamaranPage({
    * Dibatasi bawah saja; batas atasnya tidak perlu dijaga di sini — halaman
    * melewati ujung menghasilkan daftar kosong, dan layar sudah menampilkan
    * "halaman berapa dari berapa" sehingga keadaan itu terbaca apa adanya.
+   *
+   * Kecuali tak-hingga (BUG-016): `?hal=Infinity` / `1e309` lolos `Math.floor`
+   * sebagai Infinity, lalu `skip: Infinity` ditolak Prisma — halaman 500.
+   * Angka yang bukan bilangan terhingga dianggap halaman 1; batas 100.000 cuma
+   * menjaga perkalian `skip` tetap angka biasa.
    */
-  const halaman = Math.max(1, Math.floor(Number(searchParams?.hal)) || 1);
+  const halMentah = Math.floor(Number(searchParams?.hal));
+  const halaman = Number.isFinite(halMentah) ? Math.min(100_000, Math.max(1, halMentah)) : 1;
 
   /**
    * `baru` (bawaan) atau `lama`.
