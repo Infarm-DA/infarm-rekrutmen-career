@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { TAFSIR_KRAEPELIN_BAWAAN, interpretasiKraepelin } from '@/lib/kraepelin-interpretasi';
+import { useEffect, useState } from 'react';
+import { pilihKombinasiKraepelin } from '@/lib/kraepelin-interpretasi-baca';
 import { polaKraepelin } from '@/lib/kraepelin-pola';
 import type { IsiTafsirKraepelin } from '@/lib/tafsir';
 import { ROSE, ZINC } from '@/lib/warna';
@@ -87,7 +87,7 @@ export function KraepelinGridProfile({
   normaNama,
   normaVersi,
   tanpaKotakPindah = false,
-  tafsir = TAFSIR_KRAEPELIN_BAWAAN,
+  tafsir: tafsirProp,
   untukUser = false,
 }: {
   /**
@@ -180,7 +180,24 @@ export function KraepelinGridProfile({
   const dinilaiBenar = benarDinilai ?? benar;
   const dinilaiSalah = salahDinilai ?? salah;
 
-  const interpretasi = interpretasiKraepelin(skorKetelitian, skorKecepatan, tafsir);
+  /**
+   * BUG-029: bawaan berkas repo (75 KB) dimuat DINAMIS, hanya kalau hasil ini
+   * tidak membawa versi tafsir (database belum punya versi). Dulu diimpor
+   * statis, jadi ikut ke bundel setiap halaman yang memuat kartu ini.
+   */
+  const [bawaan, setBawaan] = useState<IsiTafsirKraepelin | null>(null);
+  useEffect(() => {
+    if (tafsirProp) return;
+    let hidup = true;
+    void import('@/lib/kraepelin-interpretasi').then((m) => {
+      if (hidup) setBawaan(m.TAFSIR_KRAEPELIN_BAWAAN);
+    });
+    return () => {
+      hidup = false;
+    };
+  }, [tafsirProp]);
+  const tafsir = tafsirProp ?? bawaan;
+  const interpretasi = tafsir ? pilihKombinasiKraepelin(skorKetelitian, skorKecepatan, tafsir) : null;
 
   return (
     <div className="rounded-xl border border-zinc-100 bg-white shadow-kartu p-5">
@@ -248,7 +265,7 @@ export function KraepelinGridProfile({
             <BagianInterpretasi label="Rekomendasi untuk tim rekrutmen" isi={interpretasi.rekomendasi} />
           </dl>
           <p className="mt-3 border-t border-zinc-200 pt-2 text-meta leading-relaxed text-tinta-redup">
-            <strong>Catatan penting:</strong> {tafsir.catatan}
+            <strong>Catatan penting:</strong> {tafsir?.catatan}
           </p>
         </div>
       ) : null}
@@ -256,7 +273,7 @@ export function KraepelinGridProfile({
       {/* "Hal yang perlu dihindari saat membaca hasil" (bagian 5 dokumen HRD,
           M3b — K-B): HRD DAN /u, sebagai catatan di bawah hasil. Kalimatnya
           dari versi tafsir milik hasil ini, apa adanya. */}
-      {interpretasi && Array.isArray(tafsir.halDihindari) && tafsir.halDihindari.length > 0 && (
+      {interpretasi && tafsir && Array.isArray(tafsir.halDihindari) && tafsir.halDihindari.length > 0 && (
         <div className="mt-3 rounded-lg border border-zinc-200 p-3">
           <p className="text-label font-semibold uppercase tracking-label text-soil">
             Hal yang perlu dihindari saat membaca hasil
@@ -272,7 +289,7 @@ export function KraepelinGridProfile({
       {/* "9 pola" ringkasan (bagian 4 dokumen HRD, M3b — K-A): HRD SAJA,
           terlipat; pola kandidat ini ditandai lewat pencocok yang sama dengan
           pemeriksa versi tafsir (`polaKraepelin`). */}
-      {!untukUser && interpretasi && Array.isArray(tafsir.ringkasanPola) && tafsir.ringkasanPola.length > 0 && (
+      {!untukUser && interpretasi && tafsir && Array.isArray(tafsir.ringkasanPola) && tafsir.ringkasanPola.length > 0 && (
         <details className="mt-3">
           <summary className="cursor-pointer text-meta text-tinta-redup">
             Ringkasan {tafsir.ringkasanPola.length} pola Ketelitian × Kecepatan

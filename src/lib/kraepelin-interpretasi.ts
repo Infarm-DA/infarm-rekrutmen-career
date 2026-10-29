@@ -42,6 +42,7 @@
 
 import data from '../../prisma/data/kraepelin-interpretasi.json';
 import type { IsiTafsirKraepelin, KombinasiKraepelin } from './tafsir';
+import { pilihKombinasiKraepelin } from './kraepelin-interpretasi-baca';
 
 export type InterpretasiKraepelin = KombinasiKraepelin;
 
@@ -85,6 +86,5 @@ export function interpretasiKraepelin(
   kecepatan: number | null,
   isi: IsiTafsirKraepelin = TAFSIR_KRAEPELIN_BAWAAN,
 ): InterpretasiKraepelin | null {
-  if (ketelitian === null || kecepatan === null) return null;
-  return isi.kombinasi.find((k) => k.ketelitian === ketelitian && k.kecepatan === kecepatan) ?? null;
+  return pilihKombinasiKraepelin(ketelitian, kecepatan, isi);
 }
