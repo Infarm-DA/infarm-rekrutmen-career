@@ -7,6 +7,7 @@ import { PenandaLatihan } from './PenandaLatihan';
 import { TumpukSoal } from './TumpukSoal';
 import { PesanKoneksi, useKoneksiWaktu } from './KoneksiWaktu';
 import { bacaStatusWaktu } from '@/lib/waktu-sinkron';
+import { antreanSimpan } from '@/lib/simpan-berurut';
 
 type Item = {
   id: string;
@@ -139,6 +140,13 @@ export default function PapiRunner({
     [attemptId, finish, token],
   );
 
+  // BUG-008: satu soal satu permintaan pada satu waktu — lihat simpan-berurut.ts.
+  const kirimRef = useRef(save);
+  kirimRef.current = save;
+  const [simpanBerurut] = useState(() =>
+    antreanSimpan<{ item: Item; choice: string | null }>((_, v) => kirimRef.current(v.item, v.choice)),
+  );
+
   const item = items[index];
   const choice = answers[item.id] ?? null;
   const answered = items.filter((it) => answers[it.id]).length;
@@ -148,7 +156,7 @@ export default function PapiRunner({
   function pick(optionKey: string) {
     const next = choice === optionKey ? null : optionKey;
     setAnswers((prev) => ({ ...prev, [item.id]: next }));
-    void save(item, next);
+    void simpanBerurut(item.id, { item, choice: next });
 
     // Maju otomatis hanya saat memilih, bukan saat membatalkan pilihan —
     // kandidat yang mengurungkan jawabannya justru ingin tetap di soal ini.

@@ -7,6 +7,7 @@ import { PenandaLatihan } from './PenandaLatihan';
 import { TumpukSoal } from './TumpukSoal';
 import { PesanKoneksi, useKoneksiWaktu } from './KoneksiWaktu';
 import { bacaStatusWaktu } from '@/lib/waktu-sinkron';
+import { antreanSimpan } from '@/lib/simpan-berurut';
 
 type Item = {
   id: string;
@@ -139,6 +140,13 @@ export default function DiscRunner({
     [attemptId, finish, token],
   );
 
+  // BUG-008: satu soal satu permintaan pada satu waktu — lihat simpan-berurut.ts.
+  const kirimRef = useRef(saveAnswer);
+  kirimRef.current = saveAnswer;
+  const [simpanBerurut] = useState(() =>
+    antreanSimpan<{ item: Item; answer: Answer }>((_, v) => kirimRef.current(v.item, v.answer)),
+  );
+
   function select(item: Item, kind: 'most' | 'least', optionKey: string) {
     const current = answers[item.id] ?? { most: null, least: null };
     const next: Answer = { ...current, [kind]: optionKey };
@@ -147,7 +155,7 @@ export default function DiscRunner({
     if (next[other] === optionKey) next[other] = null;
 
     setAnswers((prev) => ({ ...prev, [item.id]: next }));
-    void saveAnswer(item, next);
+    void simpanBerurut(item.id, { item, answer: next });
   }
 
   async function submit() {

@@ -7,6 +7,7 @@ import { PenandaLatihan } from './PenandaLatihan';
 import { TumpukSoal } from './TumpukSoal';
 import { PesanKoneksi, useKoneksiWaktu } from './KoneksiWaktu';
 import { bacaStatusWaktu } from '@/lib/waktu-sinkron';
+import { antreanSimpan } from '@/lib/simpan-berurut';
 
 type Item = {
   id: string;
@@ -136,6 +137,14 @@ export default function BelbinRunner({
     [attemptId, finish, token],
   );
 
+  // BUG-008: satu soal satu permintaan pada satu waktu — lihat simpan-berurut.ts.
+  // Paling perlu di sini: membagi 10 poin berarti beberapa tekanan cepat per soal.
+  const kirimRef = useRef(save);
+  kirimRef.current = save;
+  const [simpanBerurut] = useState(() =>
+    antreanSimpan<{ item: Item; allocation: Allocation }>((_, v) => kirimRef.current(v.item, v.allocation)),
+  );
+
   const item = items[index];
   const allocation = answers[item.id] ?? {};
   const used = sum(allocation);
@@ -151,12 +160,12 @@ export default function BelbinRunner({
     else next[optionKey] = capped;
 
     setAnswers((prev) => ({ ...prev, [item.id]: next }));
-    void save(item, next);
+    void simpanBerurut(item.id, { item, allocation: next });
   }
 
   function reset() {
     setAnswers((prev) => ({ ...prev, [item.id]: {} }));
-    void save(item, {});
+    void simpanBerurut(item.id, { item, allocation: {} });
   }
 
   const completed = items.filter((it) => sum(answers[it.id]) === POINTS).length;

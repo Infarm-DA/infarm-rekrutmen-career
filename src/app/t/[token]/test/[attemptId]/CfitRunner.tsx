@@ -12,6 +12,7 @@ import { InstruksiTampil } from '@/app/_ui/InstruksiTampil';
 import { PenandaLatihan } from './PenandaLatihan';
 import { PesanKoneksi, useKoneksiWaktu } from './KoneksiWaktu';
 import { bacaStatusWaktu } from '@/lib/waktu-sinkron';
+import { antreanSimpan } from '@/lib/simpan-berurut';
 import { kelasTombol } from '@/app/hrd/_ui/Tombol';
 import { PemutarVideo } from '@/app/_ui/PemutarVideo';
 import type { SumberVideo } from '@/lib/video-youtube';
@@ -484,6 +485,14 @@ export default function CfitRunner({
     [attemptId, finish, syncTime, token],
   );
 
+  // BUG-008: satu soal satu permintaan pada satu waktu — lihat simpan-berurut.ts.
+  // Bagian 2 meminta dua huruf: tanpa ini yang tersimpan bisa tinggal satu.
+  const kirimRef = useRef(simpan);
+  kirimRef.current = simpan;
+  const [simpanBerurut] = useState(() =>
+    antreanSimpan<{ soal: Soal; pilihan: string[] }>((_, v) => kirimRef.current(v.soal, v.pilihan)),
+  );
+
   /**
    * Menekan satu huruf.
    *
@@ -512,7 +521,7 @@ export default function CfitRunner({
     }
 
     setAnswers((prev) => ({ ...prev, [item.id]: berikut }));
-    void simpan(item, berikut);
+    void simpanBerurut(item.id, { soal: item, pilihan: berikut });
   }
 
   // ---------- keadaan yang bukan "sedang mengerjakan" ----------

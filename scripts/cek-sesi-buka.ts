@@ -21,6 +21,7 @@ import { AttemptStatus, ScoringMethod, SessionStatus, TestType } from '@prisma/c
 import { bolehKirimAttempt, jawabanLengkap } from '../src/lib/attempt-kirim';
 import { AMBANG_PESAN_KONEKSI, PESAN_KONEKSI, bacaStatusWaktu, jedaUlang } from '../src/lib/waktu-sinkron';
 import { TAB_BOLEH_PUTUSKAN } from '../src/lib/tahap';
+import { antreanSimpan } from '../src/lib/simpan-berurut';
 import {
   MAKS_HARI_BUKA,
   MIN_ALASAN_BUKA,
@@ -455,5 +456,47 @@ console.log('\n"Tidak lolos" tidak tercatat & tidak disurati dua kali (BUG-005, 
   );
 }
 
-console.log(`\n${lolos} lolos, ${gagal} gagal.`);
-if (gagal > 0) process.exitCode = 1;
+async function ujiAntreanSimpan() {
+  console.log('\nPenyimpanan jawaban berurut per soal (BUG-008, 28 Oktober 2026)');
+  const tunda = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+  const terkirim: Array<[string, string]> = [];
+  let serentakMaks = 0;
+  let serentak = 0;
+  // Permintaan PERTAMA tiap soal sengaja lambat — meniru lambda yang tertinggal.
+  const sudahLambat = new Set<string>();
+  const simpan = antreanSimpan<string>(async (kunci, nilai) => {
+    serentak++;
+    serentakMaks = Math.max(serentakMaks, serentak);
+    await tunda(sudahLambat.has(kunci) ? 5 : 60);
+    sudahLambat.add(kunci);
+    terkirim.push([kunci, nilai]);
+    serentak--;
+  });
+  await Promise.all([simpan('A', 'paling'), simpan('A', 'paling+kurang'), simpan('B', 'b1')]);
+  const terakhirA = terkirim.filter(([k]) => k === 'A').at(-1)?.[1];
+  sama('soal A: yang tersimpan TERAKHIR adalah pilihan terakhir', terakhirA, 'paling+kurang');
+  sama('soal A: dua pilihan → dua kiriman berurutan, bukan serentak', terkirim.filter(([k]) => k === 'A').length, 2);
+  benar('soal berbeda tetap dikirim serentak', serentakMaks === 2);
+
+  terkirim.length = 0;
+  await Promise.all(['1', '2', '3', '4', '5'].map((v) => simpan('C', v)));
+  sama('lima tekanan cepat: yang di antaranya dilewati, yang terakhir tetap terkirim', terkirim.map(([, v]) => v), ['1', '5']);
+
+  terkirim.length = 0;
+  let pertama = true;
+  const simpanGagal = antreanSimpan<string>(async (_, v) => {
+    await tunda(10);
+    if (pertama) {
+      pertama = false;
+      throw new Error('jaringan putus');
+    }
+    terkirim.push(['D', v]);
+  });
+  await Promise.all([simpanGagal('D', 'x'), simpanGagal('D', 'y')]);
+  sama('pengirim yang melempar tidak menghentikan antrean', terkirim.map(([, v]) => v), ['y']);
+}
+
+void ujiAntreanSimpan().then(() => {
+  console.log(`\n${lolos} lolos, ${gagal} gagal.`);
+  if (gagal > 0) process.exitCode = 1;
+});
