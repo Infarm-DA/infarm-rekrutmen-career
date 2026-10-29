@@ -104,6 +104,8 @@ bersamaan, bisa menggandakan tindakan yang berakibat ke luar (sesi, surat).
   - **Bukti tidak ada alur sah satu sesi untuk >1 lamaran:** penulis `applications.test_session_id` hanya `lamaran-aksi.ts:338` (`terbitkanLinkTes`) dan `:599` (`siapkanPindahInterview`). Keduanya memasang sesi yang baru dibuat di transaksi yang sama. "Pakai lamaran ini" memakai ulang lamaran, bukan sesi. `scripts/reset-lamaran.ts:222` hanya mengosongkan. Seed dan `uji/` tidak menulis kolom ini.
   - **Migrasi di staging:** terpasang 29 Okt 2026 lewat `npm run staging:migrasi`; `cek:rls` BERES. **Produksi belum.**
 
+  - **Pengaman DB (keputusan 29 Okt 2026):** kolom `test_sessions.application_id` + indeks unik (NULL boleh banyak = parsial) + FK `SET NULL`, diisi data lama di migrasi `20261109100000_pengaman_audit`; `terbitkanLinkTes()` & `siapkanPindahInterview()` mengisinya di transaksi yang sama — commit `683ee8b`, `88cc82c`. **Kode siap, BELUM diverifikasi di staging** (lihat bagian 7).
+
 ### [BUG-002] Galat sementara pada `/time` menamatkan tes di layar kandidat, attempt tetap berjalan
 - **Kategori:** Fungsional
 - **Severity:** High
@@ -308,6 +310,9 @@ Advisory `next` high/moderate lain yang relevan:
   - **Selisih waktu: DIPERBAIKI.** Email tidak terdaftar atau akun nonaktif tetap menjalankan bcrypt 12 rounds terhadap `HASH_TIRUAN`. `uji/audit/login-waktu.ts` (login NextAuth sungguhan, 12 ulangan): median selisih sebelum **340 ms**, sesudah **23 ms**.
   - **Batas percobaan login: BELUM** — butuh keputusan. Di Vercel, penghitungnya harus tersimpan di luar memori function, yang berarti kolom atau tabel baru (perubahan skema) atau layanan luar (Vercel KV/Upstash). Sesudah perbaikan, 15 password salah berturut-turut masih dijawab biasa.
 
+  - **Batas percobaan (keputusan 29 Okt 2026): kode siap, BELUM diverifikasi di staging** — commit `683ee8b` (tabel `percobaan_login`), `9f3c22d`. 5 gagal/15 menit per email ATAU 20 gagal/15 menit per IP → ditahan 15 menit (bukan kunci permanen); login berhasil menghapus hitungan email; baris > 24 jam dibuang. Jalur ditahan tidak membaca tabel akun dan tetap menjalankan bcrypt tiruan, jadi pesan & waktunya sama untuk email terdaftar maupun tidak. Pengunci murni di `cek:masuk`.
+  - **IP di Vercel:** dipakai `x-vercel-forwarded-for`, cadangannya `x-forwarded-for` (alamat pertama), lalu `x-real-ip`. Menurut dokumentasi Vercel (Request headers), Vercel **menimpa** `x-forwarded-for` dan tidak meneruskan nilai dari luar — jadi tidak bisa dipalsukan klien; `x-vercel-forwarded-for` isinya sama dan tetap ada walau ada proxy di depan Vercel. Di luar Vercel (laptop, staging lokal) header tidak dipercaya dan IP dicatat `lokal` — batas per email tetap berlaku.
+
 ### [BUG-008] Penyimpanan jawaban yang tiba tidak berurutan bisa menimpa jawaban lebih baru
 - **Kategori:** Data
 - **Severity:** Medium
@@ -327,6 +332,8 @@ Advisory `next` high/moderate lain yang relevan:
   - **Perbaikan:** `src/lib/simpan-berurut.ts` (murni). Selama satu soal masih menunggu jawaban server, pilihan berikutnya untuk soal itu ditahan, dan hanya yang terakhir yang dikirim sesudahnya; soal lain tetap serentak. Dipasang di DISC, PAPI, Belbin, dan CFIT. Server tidak diubah.
   - **Verifikasi:** `uji/audit/jawaban-urutan.ts` lewat peramban: DISC, dengan `/answer` pertama ditahan 2,5 detik. Kode lama: 3/3 tersimpan `{most:A, least:null}`. Kode baru: 0/3. Pengunci murni ada di `cek:sesi`.
   - **Batasan:** urutan dijaga per tab peramban. Dua tab yang mengerjakan soal yang sama bersamaan tetap "yang terakhir tiba yang menang".
+
+  - **Keterbatasan yang diterima (keputusan 29 Okt 2026):** dua tab peramban yang mengerjakan soal yang sama bersamaan tetap "yang terakhir tiba menang". Tidak diperbaiki; kandidat normal memakai satu tab.
 
 ### [BUG-009] Jawaban bisa tertulis setelah attempt ditutup dan dinilai
 - **Kategori:** Data (race condition)
@@ -538,6 +545,8 @@ Advisory `next` high/moderate lain yang relevan:
 - **Dampak:** Kandidat yang memanggil API bisa mengirim lebih awal atau mengisi celah belakangan.
 - **Rekomendasi:** Kalau dianggap perlu, tolak jawaban soal n kecuali n = maks(terjawab) + 1. Keputusan ini perlu HRD karena menyentuh aturan tes.
 
+- **Status: kode siap, BELUM diverifikasi di staging** — commit `683ee8b` (kolom), `42a3471`. Pilihan (a): `test_attempts.urutan_dijaga` diisi `true` oleh `startAttempt()` untuk Kraepelin kotak; route `answer` (di bawah kunci baris attempt) menerima soal ke-n hanya kalau tepat n−1 jawaban tersimpan, selain itu 409 `URUTAN_SOAL`. Attempt yang dimulai sebelum deploy bernilai `false` selamanya → perilaku lama.
+
 ### [BUG-024] Promise rejection tak tertangani di runner kandidat
 - **Kategori:** Fungsional / UI
 - **Severity:** Low
@@ -729,3 +738,13 @@ mereproduksi BUG-001/002/005/011/012 sebelum dan sesudahnya.
   - (b) **Tanpa skema:** jam build dibakukan ke kode lewat `next.config.mjs`, lalu urutan dipaksa hanya untuk attempt dengan `startedAt` sesudah jam itu. Attempt yang dimulai di deployment lama selama build berjalan (±3–5 menit) ikut terjaga. Bagi kandidat jujur tidak berdampak (layar memang maju satu soal), tapi itu menyimpang dari syarat "tidak boleh terdampak".
   - Saran: (a).
 - **BUG-007 — batas percobaan login** menunggu pilihan tempat penyimpanan penghitungnya: kolom di `hrd_users` (gagal berturut + kunci sampai), tabel percobaan per email+IP, atau Vercel KV/Upstash. Ketiganya butuh migrasi atau layanan baru.
+
+## 7. Keputusan 29 Oktober 2026: skema gabungan, rencana upgrade
+
+- **Satu kali `db:deploy` di produksi** untuk dua migrasi, berurutan: `20261109090000_indeks_unik_sesi` lalu `20261109100000_pengaman_audit` (kolom `urutan_dijaga`, tabel `percobaan_login` ber-RLS, kolom `test_sessions.application_id` + isi awal). Keduanya hanya menambah dan idempoten. Pemeriksaan sebelum & sesudah: `docs/sql/cek-duplikat-sebelum-indeks-unik.sql` (Q1–Q2 sebelum, Q3–Q5 sesudah, lalu `npm run cek:rls`).
+- **Belum dipasang di staging, belum diuji** (BUG-001 pengaman DB, BUG-007 batas, BUG-023): `.env.staging` di disk masih memuat `MAIL_ALIHKAN_KE=` terisi (berkas terakhir diubah 28 Okt 14.29), jadi `suratDitahan()` = false dan pengaman `uji/audit/_pengaman.ts` berhenti. Sesuai aturan, berkas env tidak diubah dan `.env.staging.audit` belum dihapus.
+- **Pengaman uji staging** (commit `7ba9650`): setiap skrip `uji/audit/*` (dan `uji/e2e/*` nanti) mengimpor `_pengaman` pertama dan memanggil `pastikanStaging()` sebelum menyentuh database/server — APP_LINGKUNGAN, host DATABASE_URL & DIRECT_URL ber-ref staging dan bukan produksi, `suratDitahan()`, server hanya 127.0.0.1 dan bukan URL Vercel. `npm run cek:uji-staging` memeriksanya statis (86 lolos).
+- **Rencana upgrade (branch terpisah, ditunda):**
+  1. **zod 3 → 4** lebih dulu — risiko terkecil. Yang perlu ditinjau: pesan galat (`error.issues`, `.flatten()`), `z.string().email()` (lebih ketat di v4 → `alamatEmailAman` & route lamaran/manual, kiriman, screening), `.nullish()`/`.default()` di `env.ts`. Uji: semua `cek:*`, typecheck, uji:alur.
+  2. **nodemailer 7 → 10** — hanya `src/lib/mailer.ts`, `smtp-ulang.ts` (memakai `MailComposer` & `SMTPConnection` modul dalam — paling rawan berubah), `surat-uji.ts`, `scripts/cek-mail.ts`. Uji: `cek:surat`, `cek:lingkungan`, `cek:mail -- --kirim` ke kotak uji, undangan kalender diterima Gmail/Outlook.
+  3. **Next 14.2 → 16** terakhir — terbesar: React 19, `params`/`searchParams`/`cookies()` asinkron di semua halaman & route, caching fetch bawaan berubah, `outputFileTracingIncludes/Excludes` dan `images.unoptimized` di `next.config.mjs`, next-auth 4 belum resmi mendukung Next 16 (mungkin perlu Auth.js v5 — perubahan sendiri). Kerjakan bertahap 14 → 15 → 16 dengan codemod resmi; uji penuh uji:alur + E2E + runner keenam tes di ponsel.
