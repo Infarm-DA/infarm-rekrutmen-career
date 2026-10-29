@@ -61,7 +61,23 @@ function aman(teks: string): string {
     .replace(/\\/g, '\\\\')
     .replace(/;/g, '\\;')
     .replace(/,/g, '\\,')
-    .replace(/\r?\n/g, '\\n');
+    // BUG-025: CR tunggal juga pemutus baris bagi sebagian pembaca kalender —
+    // dulu lolos apa adanya, dan teks sesudahnya terbaca sebagai properti baru.
+    .replace(/\r\n|\r|\n/g, '\\n')
+    // Karakter kontrol lain tidak punya arti di nilai teks (RFC 5545 3.3.11).
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\x00-\x08\x0b-\x1f\x7f]/g, '');
+}
+
+/**
+ * Nilai PARAMETER (mis. `CN=`) ditulis dalam tanda kutip ganda (RFC 5545
+ * 3.2) — escape `\;` tidak berlaku di sana, dan titik dua tanpa kutip memutus
+ * parameter dari nilainya: "Budi: HRD" membuat `mailto:` hilang. Tanda kutip
+ * dan karakter kontrol tidak boleh ada di dalamnya, jadi dibuang.
+ */
+function parameter(teks: string): string {
+  // eslint-disable-next-line no-control-regex
+  return `"${teks.replace(/["\x00-\x1f\x7f]/g, '')}"`;
 }
 
 /**
@@ -116,14 +132,14 @@ export function buatIcs(u: UndanganKalender): string {
     `DTEND:${waktuUtc(selesai)}`,
     `SUMMARY:${aman(u.judul)}`,
     `STATUS:${u.dibatalkan ? 'CANCELLED' : 'CONFIRMED'}`,
-    `ORGANIZER;CN=${aman(u.penyelenggara.nama)}:mailto:${u.penyelenggara.email}`,
+    `ORGANIZER;CN=${parameter(u.penyelenggara.nama)}:mailto:${u.penyelenggara.email}`,
   ];
 
   if (u.lokasi) baris.push(`LOCATION:${aman(u.lokasi)}`);
   if (u.keterangan) baris.push(`DESCRIPTION:${aman(u.keterangan)}`);
 
   for (const p of u.peserta) {
-    const nama = p.nama ? `;CN=${aman(p.nama)}` : '';
+    const nama = p.nama ? `;CN=${parameter(p.nama)}` : '';
     // RSVP=TRUE meminta jawaban; tanpa ini sebagian kalender memasukkan acara
     // tanpa pernah menanyakan kesediaan penerimanya.
     baris.push(

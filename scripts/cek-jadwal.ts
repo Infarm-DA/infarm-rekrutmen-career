@@ -94,10 +94,28 @@ periksa(
 periksa('jawaban kandidat diminta', utuh.includes('RSVP=TRUE'));
 
 periksa(
-  'koma pada nama peserta dilindungi',
-  utuh.includes('CN=Ainur Risma\\, S.Kom.'),
+  'koma pada nama peserta dilindungi (nilai parameter berkutip, RFC 5545 3.2)',
+  utuh.includes('CN="Ainur Risma, S.Kom."'),
   'nama dengan koma akan memecah barisnya kalau tidak dilindungi',
 );
+{
+  // BUG-025: CR tunggal & titik dua di nama tidak boleh memecah berkasnya.
+  const jahat = buatIcs({
+    uid: 'u@contoh.test',
+    revisi: 0,
+    judul: 'Interview',
+    mulai: new Date('2026-11-01T03:00:00Z'),
+    menit: 60,
+    lokasi: 'Kantor\rDTSTART:20000101T000000Z',
+    penyelenggara: { nama: 'HRD "Infarm"', email: 'hrd@contoh.test' },
+    peserta: [{ nama: 'Budi: HRD', email: 'budi@contoh.test' }],
+  });
+  const brs = jahat.replace(/\r\n /g, '').split('\r\n');
+  periksa('CR tunggal tidak lolos ke berkas', !/\r(?!\n)/.test(jahat));
+  periksa('hanya satu baris DTSTART', brs.filter((b) => b.startsWith('DTSTART')).length === 1);
+  periksa('CN bertitik dua dikutip, mailto utuh', brs.some((b) => b.startsWith('ATTENDEE;CN="Budi: HRD";') && b.endsWith(':mailto:budi@contoh.test')));
+  periksa('tanda kutip di nama dibuang dari parameter', brs.some((b) => b.startsWith('ORGANIZER;CN="HRD Infarm":mailto:')));
+}
 periksa(
   'titik koma pada alamat dilindungi',
   utuh.includes('No. 1\\; lantai 2'),
