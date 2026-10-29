@@ -365,9 +365,13 @@ export async function terbitkanLinkTes(args: {
     // Lowongan juga melekat pada SESI, bukan hanya lamaran. Sesi yang dibuat
     // manual tidak punya lamaran sama sekali; tanpa kolom ini, corong per lowongan
     // bocor persis pada kandidat yang dimasukkan HRD sendiri.
-    if (positionId) {
-      await tx.testSession.update({ where: { id: session.id }, data: { positionId } });
-    }
+    // Sesi juga mencatat LAMARAN pemiliknya (BUG-001): indeks unik
+    // `test_sessions_application_id_key` menolak sesi kedua untuk lamaran yang
+    // sama, termasuk yang lolos dari penautan bersyarat di atas.
+    await tx.testSession.update({
+      where: { id: session.id },
+      data: { applicationId: lamaran.id, ...(positionId ? { positionId } : {}) },
+    });
     await riwayat.catat({ keadaan: 'link_terbit', olehId: args.olehId, testSessionId: session.id });
     return terbit;
   });
@@ -626,6 +630,8 @@ export async function jadwalkanInterviewLangsung(args: {
         409,
       );
     }
+    // BUG-001: sesi mencatat lamaran pemiliknya — lihat terbitkanLinkTes().
+    await tx.testSession.update({ where: { id: sesi.id }, data: { applicationId: lamaran.id } });
 
     await setJadwalInterview({
       sessionId: sesi.id,
