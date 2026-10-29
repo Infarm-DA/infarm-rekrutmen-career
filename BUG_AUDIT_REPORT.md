@@ -95,11 +95,14 @@ bersamaan, bisa menggandakan tindakan yang berakibat ke luar (sesi, surat).
   - Aktual: tercipta dua `TestSession` dan dua baris riwayat `link_terbit`; kandidat menerima dua email berlink berbeda.
 - **Dampak:** Sesi pertama yatim tapi linknya tetap sah. Kandidat yang mengerjakan lewat link pertama hasilnya tidak tampil di Progress rekrutmen. Untuk interview: dua sesi dan dua undangan kalender.
 - **Rekomendasi:** Di dalam callback `denganRiwayat`, baca ulang `tx.application.findUnique({ select: { testSessionId: true } })` dan lempar `AksiLamaranError(409)` kalau sudah terisi. Opsional: indeks unik parsial `WHERE test_session_id IS NOT NULL` lewat migrasi baru (bernama sesudah `20261108090000`, beserta RLS kalau ada tabel baru).
-- **Status perbaikan:** dalam pengerjaan.
+- **Status perbaikan: DIPERBAIKI** — commit `987ad19` (kode), `ba81cea` (migrasi), `afa8f65` (kueri produksi).
+  - **Perbaikan:** penautan `applications.test_session_id` di `terbitkanLinkTes()` dan `jadwalkanInterviewLangsung()` kini `updateMany … WHERE test_session_id IS NULL`, di dalam transaksi `denganRiwayat` yang sudah mengunci baris lamaran (`FOR UPDATE`). Yang kalah melempar 409, dan seluruh transaksinya batal, termasuk sesi yang barusan dibuatnya. Di layar, penjaga `useRef` di `JendelaKirim` dan `JadwalInterview` menahan klik ganda dalam satu frame.
+  - **Koreksi rencana:** indeks unik `applications(test_session_id)` **tidak menangkap BUG-001**. Indeks itu mencegah satu sesi untuk dua lamaran, sedangkan bug ini satu lamaran dengan dua sesi, dan sesi yatimnya tidak dirujuk lamaran mana pun. Pengaman terakhir yang sebenarnya adalah penulisan bersyarat di atas. Indeksnya tetap dipasang karena menjaga aturan 1:1 yang memang berlaku.
+  - **Verifikasi:** `STAGING_ENV_BERKAS=.env.staging.audit npx tsx uji/audit/race-sesi.ts`, 8 percobaan dua permintaan serentak. Sebelum: **8/8** lamaran mendapat lebih dari satu sesi. Sesudah: **0/8**, dan 8 permintaan kedua ditolak 409. Pengunci statis ada di `cek:sesi`.
   - **Migrasi:** `prisma/migrations/20261109090000_indeks_unik_sesi` (indeks unik parsial `applications(test_session_id)` dan `test_attempts(test_session_id) WHERE status='IN_PROGRESS'`). Sudah dibuat, **belum dipasang** ke database mana pun.
   - **Pemeriksaan duplikat:** staging (ref `urckafwpgzgbvdyyjwjj`, transaksi `READ ONLY`, 28 Okt 2026): Q1 = 0 baris, Q2 = 0 baris. Untuk produksi: `docs/sql/cek-duplikat-sebelum-indeks-unik.sql`, dijalankan pemilik.
   - **Bukti tidak ada alur sah satu sesi untuk >1 lamaran:** penulis `applications.test_session_id` hanya `lamaran-aksi.ts:338` (`terbitkanLinkTes`) dan `:599` (`siapkanPindahInterview`). Keduanya memasang sesi yang baru dibuat di transaksi yang sama. "Pakai lamaran ini" memakai ulang lamaran, bukan sesi. `scripts/reset-lamaran.ts:222` hanya mengosongkan. Seed dan `uji/` tidak menulis kolom ini.
-  - **Perubahan kode:** menunggu reproduksi di `dev:staging`.
+  - **Migrasi di staging:** terpasang 29 Okt 2026 lewat `npm run staging:migrasi`; `cek:rls` BERES. **Produksi belum.**
 
 ### [BUG-002] Galat sementara pada `/time` menamatkan tes di layar kandidat, attempt tetap berjalan
 - **Kategori:** Fungsional
@@ -116,6 +119,13 @@ bersamaan, bisa menggandakan tindakan yang berakibat ke luar (sesi, surat).
   - Aktual: layar "selesai / waktu habis" tampil, sementara attempt masih `IN_PROGRESS` dan tenggat server terus berjalan.
 - **Dampak:** Kandidat mengira tesnya sudah selesai. Di CFIT/Kraepelin sisa waktunya hangus, padahal IQ dan skala 1–7 dibandingkan antar orang. Kandidat yang membuka kembali halaman bisa melanjutkan, tapi hampir tidak ada yang melakukannya.
 - **Rekomendasi:** Tutup hanya kalau status 403/404/409, atau `body.open === false`. Perlakukan 5xx/429 seperti cabang `catch`.
+- **Status perbaikan: DIPERBAIKI** — commit `fa662ac`.
+  - **Aturan:** `src/lib/waktu-sinkron.ts` (murni). Yang menutup hanya 403/404, karena hanya itu yang dikembalikan route `/time` untuk keadaan definitif, atau `open: false`. Selebihnya diulang dengan jeda 2, 5, lalu 10 detik.
+  - **Hook dan pesan:** `KoneksiWaktu.tsx`. Pesan "Koneksi ke server terganggu…" muncul sesudah 2 kegagalan berturut-turut dan hilang begitu tersambung lagi. Dipasang di keenam runner.
+  - **Verifikasi peramban:** `STAGING_ENV_BERKAS=.env.staging.audit npx tsx uji/audit/waktu-500.ts`. Server Next berjalan di dalam proses skrip (`127.0.0.1:3210`), dan route `/time` dipaksa galat lewat Playwright.
+    - Sebelum: di kelima runner aktif (DISC, PAPI, Belbin, Kraepelin kotak, CFIT), satu kali 500 langsung mengakhiri tes.
+    - Sesudah: 500 sekali maupun terus-menerus tidak mengakhiri tes, pesan koneksi tampil, dan 403 tetap mengakhiri tes.
+    - Kraepelin bentuk kolom sedang dimatikan sehingga tidak diuji lewat peramban; kodenya sama dan dikunci statis di `cek:sesi`, yang naik dari 72 ke 108 pemeriksaan.
 
 ### [BUG-003] Dependensi dengan kerentanan yang diketahui
 - **Kategori:** Keamanan / Konfigurasi
@@ -217,6 +227,19 @@ Advisory `next` high/moderate lain yang relevan:
   - Aktual: tab yang dirender lebih dulu bisa menampilkan kotak dari benih A, sementara penilaian (`scoring/run.ts:125`) memakai benih B.
 - **Dampak:** Seluruh jawaban kandidat dinilai terhadap kotak yang tidak pernah ia lihat, tanpa error. Peluangnya kecil, tapi akibatnya hasil palsu. Audit "hitung ulang" tidak menangkapnya karena engine dan benih tersimpan saling cocok.
 - **Rekomendasi:** `updateMany({ where: { id, status: NOT_STARTED } })`. Kalau count 0, baca ulang dan kembalikan baris yang ada. Periksa "tidak ada attempt lain IN_PROGRESS" di dalam transaksi.
+- **Status perbaikan: DIPERBAIKI** — commit `7fef590` (kode) dan `ba81cea` (indeks `test_attempts_satu_berjalan_per_sesi`, sudah di staging, **belum di produksi**).
+  - **`startAttempt()`:** status, tenggat, dan benih ditulis dengan `updateMany … WHERE status = NOT_STARTED`. Yang kalah tidak menulis apa pun dan menerima baris pemenang, sehingga benihnya tidak pernah ditimpa.
+  - **Route `start`:** P2002 dari indeks diterjemahkan menjadi `MulaiDitolakError`, yang dijawab **409 `ADA_YANG_BERJALAN`**.
+  - **`grantExtraTime()`:** P2002 saat membuka kembali tes selagi tes lain berjalan menjadi `SessionActionError` yang terbaca HRD. Ini menutup juga butir ketiga BUG-032.
+  - **Verifikasi:** `uji/audit/race-sesi.ts` ke staging, 8 percobaan.
+
+    | Uji | Sebelum | Sesudah |
+    |---|---|---|
+    | Benih soal ditimpa (004a) | 8/8 | 0/8 |
+    | Galat P2002 mentah, jadi 500 (004b) | 8/8 | 0/8 |
+    | Tambah waktu bentrok (004c) | — | ditolak rapi dengan `SessionActionError` |
+
+    Indeks saja (sebelum kode diperbaiki) sudah mencegah dua attempt berjalan bersamaan, tapi penolakannya muncul sebagai galat 500. Pengunci statis ada di `cek:sesi`.
 
 ### [BUG-005] "Tidak lolos" bisa tercatat dan disurati dua kali
 - **Kategori:** Data / Fungsional
@@ -632,3 +655,11 @@ WA, CSP yang ditunda, dan `<img>` untuk CFIT.
 
 Setelah perbaikan, jalankan uji dinamis lewat `npm run dev:staging` untuk
 mereproduksi BUG-001/002/005/011/012 sebelum dan sesudahnya.
+
+---
+
+## 5. Catatan pengerjaan staging (29 Oktober 2026)
+
+- Semua kerja staging memakai `STAGING_ENV_BERKAS=.env.staging.audit`, salinan `.env.staging` yang hanya berbeda di `MAIL_ALIHKAN_KE=` (dikosongkan). Di disk, `.env.staging` asli masih memuat `MAIL_ALIHKAN_KE=infarmdataanalyst@gmail.com`, yang berarti surat dialihkan **dan benar-benar dikirim**. Salinan itu di-gitignore (`.env.staging.*`). Sebelum setiap tulisan, skrip memeriksa `suratDitahan() === true`.
+- **Data uji dibuat lalu dihapus** dengan `uji/audit/bersihkan.ts --hapus`: 32 lamaran, 147 sesi (277 attempt), dan 33 kandidat, semuanya `UJI-AUDIT —` / `uji-audit.*@contoh.test`. Sesudahnya staging kembali ke 21 lamaran dan 4 kandidat, sama dengan sebelum uji.
+- Migrasi `20261109090000_indeks_unik_sesi` terpasang di staging. **Produksi belum**: jalankan `docs/sql/cek-duplikat-sebelum-indeks-unik.sql` dulu, lalu `npm run db:deploy`, **sebelum** kode branch ini di-deploy. Kode BUG-004 memang tetap berjalan tanpa indeks, tetapi indeks itulah yang menutup race dua-attempt.
