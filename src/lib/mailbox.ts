@@ -1,4 +1,5 @@
 import { ImapFlow, type FetchMessageObject, type MessageStructureObject } from 'imapflow';
+import { PESAN_GALAT_SERVER } from './galat-klien';
 import { ApplicationSource } from '@prisma/client';
 import { prisma } from './prisma';
 import { cocokkanPosisi } from './posisi';
@@ -498,7 +499,15 @@ export async function syncMailbox(olehId?: string | null): Promise<SyncOutcome> 
       lock.release();
     }
   } catch (error) {
-    const pesan = error instanceof Error ? error.message : 'penarikan gagal';
+    // BUG-015: pesan IMAP tetap (satu-satunya petunjuk HRD saat mailbox menolak
+    // login), tapi galat Prisma — nama model & kueri — tidak sampai ke layar.
+    if (error instanceof Error && error.name.startsWith('PrismaClient')) console.error(`[mailbox] ${error.message}`);
+    const pesan =
+      error instanceof Error
+        ? error.name.startsWith('PrismaClient')
+          ? PESAN_GALAT_SERVER
+          : error.message
+        : 'penarikan gagal';
     await catatGagal(pesan);
     throw error instanceof MailboxError ? error : new MailboxError(pesan);
   } finally {

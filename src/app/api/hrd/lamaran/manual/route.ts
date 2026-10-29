@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
+import { galatKlien } from '@/lib/galat-klien';
 import { ApplicationSource } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { getApiHrdUser } from '@/lib/guards';
 import { DuplikatError, ImportError, createManualApplication } from '@/lib/applications';
-import { AksiLamaranError, tandaiLolosCv, terbitkanLinkTes } from '@/lib/lamaran-aksi';
+import { tandaiLolosCv, terbitkanLinkTes } from '@/lib/lamaran-aksi';
 import { catatanMasuk, halanganLolosCv, periksaMasukTahap, type TahapMasuk } from '@/lib/masuk-tahap';
 import { bacaTabSatuLamaran } from '@/lib/hitung-tab';
 import { periksaPerihalUndangan } from '@/lib/naskah-undangan';
@@ -301,7 +302,8 @@ export async function POST(req: Request) {
       telepon: isi.phone?.trim() ? isi.phone : undefined,
     });
   } catch (error) {
-    const pesan = error instanceof Error ? error.message : 'Langkah kedua gagal.';
+    // BUG-015: galat infrastruktur tidak diteruskan apa adanya.
+    const pesan = galatKlien(error, 'Langkah kedua gagal.').pesan;
     return NextResponse.json({
       ok: true,
       id: lamaranId,
@@ -332,10 +334,8 @@ export async function POST(req: Request) {
     });
     return NextResponse.json({ ok: true, id: lamaranId, tahapTercapai: 'PSIKOTES', ...hasil });
   } catch (error) {
-    const pesan =
-      error instanceof AksiLamaranError || error instanceof Error
-        ? error.message
-        : 'Langkah ketiga gagal.';
+    // BUG-015: AksiLamaranError & pesan domain diteruskan; galat infrastruktur tidak.
+    const pesan = galatKlien(error, 'Langkah ketiga gagal.').pesan;
     return NextResponse.json({
       ok: true,
       id: lamaranId,

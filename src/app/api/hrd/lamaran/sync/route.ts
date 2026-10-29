@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { galatKlien } from '@/lib/galat-klien';
 import { getApiHrdUser } from '@/lib/guards';
 import { MailboxError, syncMailbox } from '@/lib/mailbox';
 
@@ -24,7 +25,8 @@ export async function POST() {
     if (error instanceof MailboxError) {
       return NextResponse.json({ message: error.message }, { status: 502 });
     }
-    const pesan = error instanceof Error ? error.message : 'Penarikan gagal.';
-    return NextResponse.json({ message: pesan }, { status: 500 });
+    // BUG-015: galat infrastruktur (Prisma, SMTP/IMAP) tidak diteruskan apa adanya.
+    const galat = galatKlien(error, 'Penarikan gagal.');
+    return NextResponse.json({ message: galat.pesan }, { status: galat.internal ? 500 : 500 });
   }
 }

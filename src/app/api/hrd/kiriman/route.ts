@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { galatKlien } from '@/lib/galat-klien';
 import { JenisSurat, JenisTautan, Prisma, StatusKiriman } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
@@ -327,8 +328,9 @@ export async function POST(req: Request) {
     if (error instanceof KirimanError || error instanceof ScreeningError) {
       return NextResponse.json({ message: error.message }, { status: 409 });
     }
-    const pesan = error instanceof Error ? error.message : 'Tindakan gagal.';
-    return NextResponse.json({ message: pesan }, { status: 400 });
+    // BUG-015: galat infrastruktur (Prisma, SMTP/IMAP) tidak diteruskan apa adanya.
+    const galat = galatKlien(error, 'Tindakan gagal.');
+    return NextResponse.json({ message: galat.pesan }, { status: galat.internal ? 500 : 400 });
   }
 }
 

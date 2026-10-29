@@ -30,6 +30,8 @@ import { alihkanSurat, pesertaKalender, tujuanAsli } from '../src/lib/surat-uji'
 import { alamatEmailAman } from '../src/lib/alamat-email';
 import { readFileSync } from 'node:fs';
 import { cocokBearer } from '../src/lib/rahasia-cron';
+import { galatKlien, PESAN_GALAT_SERVER } from '../src/lib/galat-klien';
+import { Prisma } from '@prisma/client';
 
 let lolos = 0;
 let gagal = 0;
@@ -303,6 +305,28 @@ console.log('\nBUG-027 — rahasia cron dibandingkan aman-waktu');
     const s = readFileSync(r, 'utf8');
     sama(`${r} memakai cocokBearer, bukan !==`, s.includes('cocokBearer(') && !s.includes('!== `Bearer'), true);
   }
+}
+
+console.log('\nBUG-015 — galat infrastruktur tidak diteruskan ke browser');
+{
+  const diam = () => undefined;
+  const prismaGalat = new Prisma.PrismaClientKnownRequestError('Invalid `prisma.application.update()` invocation in /var/task/x.js', { code: 'P2025', clientVersion: '5.22.0' });
+  sama('galat Prisma → 500 + kalimat umum', galatKlien(prismaGalat, 'x', diam), { pesan: PESAN_GALAT_SERVER, internal: true });
+  const smtp = Object.assign(new Error('Connection timeout to mail.infarm.co.id:465'), { code: 'ETIMEDOUT' });
+  sama('galat jaringan/SMTP berkode E… → 500', galatKlien(smtp, 'x', diam).internal, true);
+  sama('pesan domain (Error biasa) tetap diteruskan', galatKlien(new Error('Lamaran tidak ditemukan.'), 'x', diam), { pesan: 'Lamaran tidak ditemukan.', internal: false });
+  sama('bukan Error → cadangan', galatKlien('aneh', 'Tindakan gagal.', diam), { pesan: 'Tindakan gagal.', internal: false });
+  const RUTE = [
+    'kiriman/route.ts', 'lamaran/manual/route.ts', 'lamaran/sync/route.ts', 'lamaran/[id]/route.ts', 'lowongan/[id]/route.ts',
+    'screening/dokumen/[akarId]/route.ts', 'screening/form/route.ts', 'screening/form/[id]/route.ts', 'screening/jawaban/[id]/route.ts',
+    'screening/jenis-form/route.ts', 'screening/naskah/route.ts', 'screening/naskah/[id]/route.ts', 'screening/tautan/route.ts',
+    'sessions/[sessionId]/route.ts', 'simulasi/route.ts', 'surat/[id]/route.ts',
+  ];
+  const tanpa = RUTE.filter((r) => {
+    const s = readFileSync(`src/app/api/hrd/${r}`, 'utf8');
+    return !s.includes('galatKlien(error') || s.includes('error instanceof Error ? error.message');
+  });
+  sama(`${RUTE.length} route HRD memakai galatKlien, tanpa pola lama`, tanpa, []);
 }
 
 console.log('\nBUG-033 — pesan mode surat dev:staging');

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { galatKlien } from '@/lib/galat-klien';
 import { HiringDecision, JenisSurat, ReviewAction } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
@@ -984,8 +985,9 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
     if (error instanceof SessionActionError) {
       return NextResponse.json({ message: error.message }, { status: 409 });
     }
-    const message = error instanceof Error ? error.message : 'Aksi gagal.';
-    return NextResponse.json({ message }, { status: 400 });
+    // BUG-015: galat infrastruktur (Prisma, SMTP/IMAP) tidak diteruskan apa adanya.
+    const galat = galatKlien(error, 'Aksi gagal.');
+    return NextResponse.json({ message: galat.pesan }, { status: galat.internal ? 500 : 400 });
   }
 }
 

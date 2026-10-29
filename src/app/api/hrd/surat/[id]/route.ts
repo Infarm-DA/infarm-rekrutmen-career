@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { galatKlien } from '@/lib/galat-klien';
 import { ReviewAction } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getApiHrdUser } from '@/lib/guards';
@@ -54,7 +55,8 @@ export async function POST(_req: Request, { params }: { params: { id: string } }
     if (error instanceof PengirimanError || error instanceof SessionActionError) {
       return NextResponse.json({ message: error.message }, { status: 409 });
     }
-    const pesan = error instanceof Error ? error.message : 'Pengiriman ulang gagal.';
-    return NextResponse.json({ message: pesan }, { status: 400 });
+    // BUG-015: galat infrastruktur (Prisma, SMTP/IMAP) tidak diteruskan apa adanya.
+    const galat = galatKlien(error, 'Pengiriman ulang gagal.');
+    return NextResponse.json({ message: galat.pesan }, { status: galat.internal ? 500 : 400 });
   }
 }

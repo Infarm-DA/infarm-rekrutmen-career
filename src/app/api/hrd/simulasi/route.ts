@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { galatKlien } from '@/lib/galat-klien';
 import { z } from 'zod';
 import { getApiHrdUser } from '@/lib/guards';
 import { SimulasiError, hapusSimulasi, mulaiSimulasi } from '@/lib/simulasi';
@@ -61,7 +62,8 @@ export async function POST(req: Request) {
     if (error instanceof SimulasiError) {
       return NextResponse.json({ message: error.message }, { status: 400 });
     }
-    const pesan = error instanceof Error ? error.message : 'Terjadi kesalahan.';
-    return NextResponse.json({ message: pesan }, { status: 500 });
+    // BUG-015: galat infrastruktur (Prisma, SMTP/IMAP) tidak diteruskan apa adanya.
+    const galat = galatKlien(error, 'Terjadi kesalahan.');
+    return NextResponse.json({ message: galat.pesan }, { status: galat.internal ? 500 : 500 });
   }
 }
