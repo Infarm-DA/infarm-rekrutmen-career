@@ -858,7 +858,9 @@ Kedaluwarsa** — beserta kanal (**Email/WA**).
 **7. "Cadangkan".** Label "Cadangan" pada **tombol dan aksi** diganti **"Cadangkan"** di
 semua tab. **Nama tab "Cadangan" tetap.**
 
-**8. Mapping lowongan diubah setelah link terkirim** (mengubah 9b butir 1):
+**8. ~~Mapping lowongan diubah setelah link terkirim~~ — dicabut 30 Okt 2026 (9i, jawaban
+benturan 6): diganti "Konsistensi mapping" — paket dikunci setelah link pertama.** Isi
+lama di bawah tidak berlaku lagi (mengubah 9b butir 1):
 
 | Keadaan kandidat | Yang terjadi |
 |---|---|
@@ -882,7 +884,8 @@ diputuskan setelah penyelidikan.
    tautan prescreening/ujian. `cek:sesi` disesuaikan saat dibangun.
 2. **Alasan Perpanjang link: OPSIONAL.** Yang tetap tercatat otomatis: **siapa, kapan,
    tenggat lama → tenggat baru**. Aturan "wajib alasan minimal 10 huruf" **dicabut**.
-3. **Sesuaikan tes (per kandidat)**:
+3. **Sesuaikan tes (per kandidat)** — *dicabut sejauh menyangkut layar, 30 Okt 2026 (9i,
+   jawaban benturan 6f): tombolnya disembunyikan; kode server dipertahankan.*
    - **Tidak muncul** untuk kandidat yang sedang mengerjakan atau sudah selesai.
      Menambah tes / membuka lagi sesi yang sudah berjalan atau selesai **tidak
      dibolehkan**.
@@ -895,7 +898,8 @@ diputuskan setelah penyelidikan.
    sama / link baru (butir 3 dan 8). **Tautan `/s/` tanpa data diri** (prescreening mode
    aplikasi dan tes teknis): ~~tandanya **menunggu keputusan** — pilihan dilaporkan ke
    HRD, belum dipilih~~ — diputuskan 30 Okt 2026, lihat jawaban 9.
-5. **Link tetap sama walau paket berubah**: CLAUDE.md diperbarui saat dibangun (aturan
+5. ~~**Link tetap sama walau paket berubah**~~ — *dicabut 30 Okt 2026 (9i, jawaban
+   benturan 6): paket dikunci setelah link pertama; kandidat memakai versi beku.* (aturan
    "mengganti test yang aktif tidak mengubah link yang sudah terbit" dan "tes dibekukan
    saat link dibuat" disesuaikan dengan butir 8).
 6. **Menampilkan link lewat Perpanjang link TETAP dicatat** siapa yang membukanya, sama
@@ -920,7 +924,9 @@ diputuskan setelah penyelidikan.
    tidak dihitung sebagai "dibuka").
 10. **Catatan siapa yang melihat link `/s/` lewat Perpanjang link**: boleh migrasi kecil,
     **utamakan memakai tabel catatan yang sudah ada**.
-11. **Mapping prescreening berubah setelah tautan terbit**: mengikuti jawaban 9 — **belum
+11. ~~**Mapping prescreening berubah setelah tautan terbit**~~ — *dicabut 30 Okt 2026 (9i,
+    jawaban benturan 6: semua aturan "versi mapping"); isi tautan tetap dibekukan saat
+    terbit. Penguncian paket (6a–d) hanya menyebut psikotes & tes teknis.* Isi lama: mengikuti jawaban 9 — **belum
     mulai mengisi → paket baru, link sama**. Sampai tanda itu dibangun, **tetap aturan
     lama** (isi tautan dibekukan saat terbit).
 
@@ -1016,13 +1022,57 @@ terpisah (sesi tes untuk psikotes, tautan ujian untuk tes teknis). Rencana berta
    menyempitkan tautan dari **kedua** bagian sekaligus.
 9. **Satu template gabungan per saluran** (email, WhatsApp). Aturan pemeriksaan kalimat
    yang ada tetap berlaku.
-10. **Sesuaikan tes** tidak bisa menambah atau mengubah tes teknis.
+10. **Sesuaikan tes** tidak bisa menambah atau mengubah tes teknis. *(Sejauh menyangkut
+    layar dicabut oleh jawaban benturan 6f: tombolnya disembunyikan seluruhnya.)*
 11. **Waktu per tahap**: alur baru diukur sebagai **satu tahap "Psikotes & Tes teknis"**.
 12. **Kandidat yang sedang berjalan tetap alur lama** (dua link, dua tab) sampai selesai.
 13. **Lebih dulu diperbaiki**: jalan "lolos tes teknis → Interview" untuk kandidat alur
     lama. Dari kode, tombol "Lolos" di Tinjau hasil tab Tes teknis mengirim keputusan
     "lanjut interview" yang sudah tercatat sejak lolos psikotes, dan sejak BUG-005 ditolak
-    ("Keputusan ini sudah tercatat").
+    ("Keputusan ini sudah tercatat"). **Dibangun 30 Okt 2026 (Tahap 0)**: di tab Tes teknis
+    "Lolos" dicatat atas jawaban tes teknis.
+
+### Jawaban HRD atas benturan rencana 9i (30 Oktober 2026)
+
+1. **Izin user — aturan peralihan.** Jumlahnya dihitung dulu di produksi dengan skrip yang
+   **hanya membaca dan hanya menampilkan jumlah** (`scripts/hitung-izin-hasil.ts`,
+   ditunjukkan ke HRD sebelum dijalankan). **Jumlah 0** → izin gabungan langsung disamakan.
+   **Ada** → aturan (c): user yang centangnya berbeda didaftar untuk dipilih HRD satu per
+   satu. **Tautan `/u` lama tetap berisi yang dulu dikirim**; tes teknis tampil setelah HRD
+   mengirim lagi.
+2. **Keputusan hanya setelah psikotes DAN tes teknis selesai** (ditinjau bersama).
+   Pengecualian: link **kedaluwarsa** sebelum selesai → HRD boleh Tidak lolos, Cadangkan,
+   atau Perpanjang link; **Mengundurkan diri** tetap bisa kapan saja. Aksi massal melewati
+   yang belum memenuhi syarat beserta alasannya.
+3. **Waktu satu tes psikotes habis**: tes itu selesai dengan jawaban yang ada, kandidat
+   lanjut. Tes teknis terbuka setelah semua psikotes selesai. **Masa berlaku link habis**:
+   keduanya terkunci.
+4. **Satu template gabungan per saluran** yang menyesuaikan isinya menurut lowongan
+   (psikotes saja, tes teknis saja, atau keduanya).
+5. Nama di layar kandidat tetap **"Tes teknis"** (tidak disamarkan).
+6. **Konsistensi mapping** — menggantikan 9h butir 8 dan semua aturan "versi mapping"
+   (9h jawaban 3, 5, 11; baris bagian 10 yang bersangkutan):
+   - a. Sebelum link **pertama** suatu lowongan dikirim, jendela kirim menampilkan
+     ringkasan paket psikotes dan tes teknis, dengan keterangan "Setelah link pertama
+     terkirim, isian ini dikunci."
+   - b. Setelah itu paket psikotes dan tes teknis di Rincian lowongan **terkunci**, dengan
+     keterangan "Dikunci karena N kandidat sudah menerima link."
+   - c. Dokumen tes teknis yang dipakai lowongan yang sudah mengirim link juga terkunci
+     (tidak bisa "Simpan sebagai versi baru").
+   - d. **Jalan darurat khusus admin** untuk b dan c: alasan wajib, tercatat siapa dan
+     kapan, hanya berlaku untuk pengiriman berikutnya. Kandidat yang sudah menerima link
+     tetap memakai versi beku; tidak ada penggantian otomatis. Tinjau hasil menampilkan
+     **label versi paket** yang dipakai kandidat.
+   - e. Tombol **"Gandakan lowongan"** (salin pengaturan ke lowongan baru) — jalan yang
+     disarankan untuk perubahan besar.
+   - f. **Sesuaikan tes per kandidat disembunyikan** dari layar (kode server
+     dipertahankan). Mencabut 9h jawaban benturan 3 dan 9i butir 10 sejauh menyangkut
+     layar.
+   - g. Tahap "versi mapping" dihapus dari rencana. Tanda "membuka" hanya dipakai untuk
+     lencana status.
+7. **Lencana tab gabungan disetujui**: Belum dikirim · Terkirim · Dibuka · Mengerjakan
+   psikotes · Psikotes selesai, tes teknis belum · Selesai · Kedaluwarsa. "Dibuka" =
+   kandidat sudah mengisi data diri.
 
 ## 10. Keputusan lama yang dibatalkan
 
@@ -1058,7 +1108,9 @@ terpisah (sesi tes untuk psikotes, tautan ujian untuk tes teknis). Rencana berta
 | Rincian · Rincian lamaran · Ubah data & posisi (tiga tombol) | **30 Okt 2026 (9h)**: satu panel **Detail Kandidat** dengan tombol Edit |
 | Mengundurkan diri: alasan teks bebas, opsional | **30 Okt 2026 (9h)**: dropdown wajib + catatan opsional; teks lama tetap tampil |
 | Label tombol/aksi "Cadangan" | **30 Okt 2026 (9h)**: "Cadangkan"; nama tab tetap "Cadangan" |
-| 9b butir 1 (21 Okt 2026): link yang sudah terbit selalu memakai paket lama; mengubah paket satu kandidat = link baru | **30 Okt 2026 (9h)**: belum membuka → versi mapping baru, link sama; sudah membuka belum mulai → link baru; mengerjakan/selesai → tidak diubah; label versi di Tinjau hasil |
+| 9b butir 1 (21 Okt 2026): link yang sudah terbit selalu memakai paket lama; mengubah paket satu kandidat = link baru | ~~**30 Okt 2026 (9h)**: belum membuka → versi mapping baru, link sama; …~~ **dicabut 30 Okt 2026 (9i, jawaban benturan 6)**: paket psikotes & tes teknis dikunci setelah link pertama lowongan; jalan darurat admin hanya untuk pengiriman berikutnya; kandidat tetap versi beku; label versi paket di Tinjau hasil; Sesuaikan tes disembunyikan dari layar |
+| 9h butir 8 & jawaban 3, 5, 11: "versi mapping" — link sama dengan paket baru untuk yang belum membuka | **30 Okt 2026 (9i, jawaban benturan 6)**: dicabut — konsistensi mapping (paket terkunci, Gandakan lowongan untuk perubahan besar) |
+| 9g: keputusan Psikotes boleh diambil setelah satu tes selesai ("dilewati" hanya yang belum menyelesaikan satu tes pun) | **30 Okt 2026 (9i, jawaban benturan 2)** untuk alur gabung: keputusan hanya setelah psikotes DAN tes teknis selesai; kecuali link kedaluwarsa (Tidak lolos / Cadangkan / Perpanjang) dan Mengundurkan diri |
 | 24 Agu 2026: tenggat buka kembali / perpanjang dibaca sebagai **akhir hari** WIB (sesi tes, tautan prescreening/ujian) | **30 Okt 2026 (9h, jawaban 1)**: tanggal + jam WIB, bawaan 23.59 — berlaku setelah dibangun |
 | 24 Agu 2026: alasan wajib ≥10 huruf untuk membuka kembali sesi tes | **30 Okt 2026 (9h, jawaban 2)**: alasan opsional; siapa, kapan, tenggat lama → baru tetap tercatat otomatis |
 | 9b (21 Okt 2026): Sesuaikan tes boleh menambah tes ke sesi yang berjalan / selesai (sesi dibuka lagi) | **30 Okt 2026 (9h, jawaban 3)**: tidak muncul untuk yang sedang mengerjakan / selesai; belum mulai mengikuti butir 8 |
