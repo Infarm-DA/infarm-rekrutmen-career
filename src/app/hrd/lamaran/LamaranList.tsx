@@ -1704,7 +1704,7 @@ export default function LamaranList({
             disabled={sedang}
             className={kelas}
           >
-            Cadangan
+            Cadangkan
           </button>
         ),
         'biasa',
@@ -2918,7 +2918,7 @@ export default function LamaranList({
                     }
                     className={kelasTombol('cadangan', 'kecil')}
                   >
-                    Cadangan
+                    Cadangkan…
                   </button>
                 )}
 
@@ -4762,14 +4762,14 @@ export default function LamaranList({
       {/* ------------------- Pop-up "Pindahkan ke Lolos CV" (20 Oktober 2026) */}
       {tanyaCadangan && (
         <Penegasan
-          judul={`Jadikan ${tanyaCadangan.length} lamaran cadangan?`}
-          labelLanjut="Ya, jadikan cadangan"
+          judul={`Cadangkan ${tanyaCadangan.length} kandidat?`}
+          labelLanjut="Ya, cadangkan"
           varian="cadangan"
           onBatal={() => setTanyaCadangan(null)}
           onLanjut={() => {
             const ids = tanyaCadangan.map((x) => x.id);
             setTanyaCadangan(null);
-            void massal(ids, { action: 'CADANGAN' }, (n) => `${n} lamaran dijadikan cadangan. Tidak ada surat yang dikirim.`);
+            void massal(ids, { action: 'CADANGAN' }, (n) => `${n} kandidat dicadangkan. Tidak ada surat yang dikirim.`);
           }}
         >
           <ul className="m-0 max-h-60 list-none overflow-y-auto rounded-[10px] border border-zinc-200 px-3 py-2.5">

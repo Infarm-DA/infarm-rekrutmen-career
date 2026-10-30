@@ -845,7 +845,7 @@ export default function TinjauHasilTes({
               disabled={sibuk}
               className={kelasTombol('cadangan', 'sedang')}
             >
-              Cadangan
+              Cadangkan
             </button>
             <button
               onClick={() => setTanyaLolos(true)}

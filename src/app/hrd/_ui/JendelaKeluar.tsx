@@ -724,8 +724,8 @@ export function JendelaCadangan({
   return (
     <Modal
       tutup={tutup}
-      label="Cadangan"
-      judul="Cadangan"
+      label="Cadangkan"
+      judul="Cadangkan"
       keterangan={`${kandidat.nama} · tahap ${label}`}
       keteranganKaki="Tautan yang masih hidup tidak dimatikan — bisa dibatalkan dari tab Cadangan."
       kaki={
@@ -734,7 +734,7 @@ export function JendelaCadangan({
             Batal
           </button>
           <button onClick={() => void jalankan()} disabled={sibuk} className={kelasTombol('cadangan', 'sedang')}>
-            {sibuk ? 'Mencatat…' : 'Jadikan cadangan'}
+            {sibuk ? 'Mencatat…' : 'Cadangkan'}
           </button>
         </>
       }
