@@ -248,7 +248,11 @@ export default function DiscRunner({
                   className="grid grid-cols-[1fr_auto_auto] items-center gap-2 border-b border-zinc-100 px-4 py-3 last:border-0"
                 >
                   <span className="text-sm">{opt.statement}</span>
-                  <label className="flex w-14 justify-center">
+                  {/* Area sentuh label menutup padding baris (`-my-3 py-3`): dulu
+                      cuma setinggi lingkarannya, 20px, dan jari yang meleset
+                      sedikit di ponsel tidak memilih apa pun (audit tampilan
+                      ponsel, 30 Oktober 2026). Tata letaknya tidak bergeser. */}
+                  <label className="-my-3 flex w-14 cursor-pointer justify-center py-3">
                     <span className="sr-only">
                       Paling sesuai: {opt.statement}
                     </span>
@@ -260,7 +264,7 @@ export default function DiscRunner({
                       className="h-5 w-5 accent-brand-600"
                     />
                   </label>
-                  <label className="flex w-14 justify-center">
+                  <label className="-my-3 flex w-14 cursor-pointer justify-center py-3">
                     <span className="sr-only">
                       Kurang sesuai: {opt.statement}
                     </span>
