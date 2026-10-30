@@ -953,13 +953,16 @@ diputuskan setelah penyelidikan.
    (`DECIDE REJECTED`, dipakai saat jendela kabar tidak tersedia) ikut disamakan.
 5. **Kalimat peringatan didasarkan pada KABAR, bukan status** — menggantikan "Keputusan
    ini tidak bisa dibatalkan" yang selalu tampil (butir 1):
-   - dikabari (Email/WhatsApp): **"Kabar penolakan akan langsung dikirim ke N kandidat dan
+   - dikabari lewat Email: **"Kabar penolakan akan langsung dikirim ke N kandidat dan
      tidak bisa ditarik kembali."**;
+   - dikabari lewat WhatsApp: **"Pesan penolakan WhatsApp disiapkan untuk N kandidat.
+     Setelah Anda kirim, pesan tidak bisa ditarik kembali."** *(diganti 30 Oktober 2026,
+     butir 9 — sebelumnya memakai kalimat email)*;
    - tidak dikabari, tahap Inbox: **"Kandidat masih bisa dibuka lagi dari tab Tidak
      lolos."**;
    - tidak dikabari, tahap lain: **"Keputusan ini tidak bisa dibatalkan."**;
-   - pilihan massal yang mencampur keduanya: kalimat yang sesuai **per kelompok**, beserta
-     namanya.
+   - pilihan massal yang mencampur (termasuk Email dan WhatsApp): kalimat yang sesuai **per
+     kelompok**, beserta namanya.
 
    "Dikabari" dihitung per kandidat: Email hanya kalau surat penolakan menyala **dan**
    alamatnya ada; WhatsApp selalu (pesannya disiapkan untuk setiap kandidat). Aturannya
@@ -974,6 +977,13 @@ diputuskan setelah penyelidikan.
    Playwright lama, katalog screenshot sebelum/sesudah (skrip `e9d63b2`), dan uji menyeluruh
    dikerjakan **di akhir, setelah semua tahap selesai dibangun**. Staging tidak diisi ulang
    (`--isi-ulang`) sebelum diminta.
+8. **Ditinjau saat tahap Interview diaudit — TIDAK diberi konfirmasi akhir sekarang:** di
+   halaman sesi, hasil interview "Tidak lolos", penawaran "Ditarik perusahaan", dan "Batalkan
+   sesi". Ketiganya memindahkan kandidat ke Tidak lolos tanpa mengirim kabar penolakan.
+9. **Kalimat WhatsApp diganti** (lihat butir 5): pesan WhatsApp baru berangkat setelah HRD
+   sendiri menekan kirim, jadi kalimatnya tidak berbunyi "langsung dikirim". Kalimat email
+   tetap. Kelompok Email dan WhatsApp dihitung terpisah (`kabarTidakLolosUntuk()`), dikunci
+   `cek:tahap`.
 
 ## 10. Keputusan lama yang dibatalkan
 
