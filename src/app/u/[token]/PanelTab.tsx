@@ -72,7 +72,16 @@ export function PanelTab({ butir, kepala }: { butir: ButirHasil[]; kepala?: Reac
           mengesankan ada bacaan lain yang tidak ketemu — yang tinggal cuma
           logo + nama. */}
       <div className="sticky top-0 z-10 flex items-center gap-4 rounded-b-xl border border-t-0 border-zinc-200 bg-white px-6 shadow-kartu print:hidden">
-        {kepala && <div className="flex shrink-0 items-center gap-3 py-2.5">{kepala}</div>}
+        {/* Di ponsel (< 640px) logo + nama disembunyikan selama ada tab: namanya
+            sudah besar di kepala halaman, dan blok ini dulu `shrink-0` — nama
+            yang panjang mendorong tab KELUAR layar sehingga tab lain tidak bisa
+            dibuka sama sekali (audit tampilan ponsel, 30 Oktober 2026). Di layar
+            lebar namanya dipotong, tidak lagi mendesak tab. */}
+        {kepala && (
+          <div className={`min-w-0 items-center gap-3 py-2.5 ${satu ? 'flex' : 'hidden max-w-[40%] sm:flex'}`}>
+            {kepala}
+          </div>
+        )}
         {!satu && (
           <div className="min-w-0 flex-1">
             <BilahTab

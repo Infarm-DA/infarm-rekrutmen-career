@@ -174,6 +174,11 @@ export function PapiProfile({
           atas kelompoknya — dulu kolom kiri 150px, yang membuat sebagian besar
           nama faktor terlipat dua baris. Kolom: kode · nama (sisa lebar) ·
           bilah 160px · skor; tinggi baris rata.
+
+          Di bawah 640px (audit tampilan ponsel, 30 Oktober 2026) bilahnya turun
+          ke baris kedua di bawah nama: empat kolom di layar 320px menyisakan
+          ±40px untuk nama, dan kata panjang ("Penempatan") meluber menimpa
+          bilahnya — angka tetap terbaca, namanya tidak.
         */}
         <div className="mt-3 grid gap-x-10 lg:grid-cols-2">
           {kolom.map((daftar, k) => (
@@ -184,7 +189,7 @@ export function PapiProfile({
                   {a.members.map((f) => (
                     <div
                       key={f.dimension}
-                      className="grid min-h-[34px] grid-cols-[28px_minmax(0,1fr)_minmax(96px,160px)_32px] items-center gap-3 text-isi"
+                      className="grid min-h-[34px] grid-cols-[28px_minmax(0,1fr)_32px] items-center gap-x-3 gap-y-1 py-1 text-isi sm:grid-cols-[28px_minmax(0,1fr)_minmax(96px,160px)_32px] sm:gap-3 sm:py-0"
                     >
                       <Kode>{f.dimension}</Kode>
                       {onPilihFaktor ? (
@@ -204,8 +209,10 @@ export function PapiProfile({
                       ) : (
                         <span className="text-zinc-700">{f.name}</span>
                       )}
-                      <Bilah f={f} />
-                      <span className="text-right font-semibold tabular-nums text-tinta">{f.score}</span>
+                      <div className="col-start-2 row-start-2 sm:col-start-3 sm:row-start-1">
+                        <Bilah f={f} />
+                      </div>
+                      <span className="col-start-3 row-start-1 text-right font-semibold tabular-nums text-tinta sm:col-start-4">{f.score}</span>
                     </div>
                   ))}
                 </div>

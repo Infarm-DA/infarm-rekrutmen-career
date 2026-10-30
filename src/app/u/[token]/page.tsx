@@ -603,7 +603,7 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
                   <>
                     {logo(true)}
                     <span aria-hidden className="h-5 w-px bg-zinc-200" />
-                    <span className="text-dasar font-semibold text-tinta">{namaKandidat}</span>
+                    <span className="truncate text-dasar font-semibold text-tinta" title={namaKandidat}>{namaKandidat}</span>
                   </>
                 }
               />
