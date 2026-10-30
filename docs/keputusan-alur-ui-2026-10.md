@@ -889,8 +889,8 @@ diputuskan setelah penyelidikan.
    halaman diakses **tidak dihitung** (pemindai antivirus membuka tautan otomatis).
    Definisi yang sama dipakai untuk status "Dibuka kandidat" (butir 6) dan aturan link
    sama / link baru (butir 3 dan 8). **Tautan `/s/` tanpa data diri** (prescreening mode
-   aplikasi dan tes teknis): tandanya **menunggu keputusan** — pilihan dilaporkan ke
-   HRD, belum dipilih.
+   aplikasi dan tes teknis): ~~tandanya **menunggu keputusan** — pilihan dilaporkan ke
+   HRD, belum dipilih~~ — diputuskan 30 Okt 2026, lihat jawaban 9.
 5. **Link tetap sama walau paket berubah**: CLAUDE.md diperbarui saat dibangun (aturan
    "mengganti test yang aktif tidak mengubah link yang sudah terbit" dan "tes dibekukan
    saat link dibuat" disesuaikan dengan butir 8).
@@ -910,6 +910,15 @@ diputuskan setelah penyelidikan.
 8. **Urutan pembangunan**: "Buka sesi" baru dihapus dari tab **Tes teknis** SETELAH
    Tinjau hasil dengan tombol **"Pindahkan ke Interview"** (9g) selesai dan teruji,
    supaya tidak ada kandidat yang tertahan.
+9. **Tanda "membuka" untuk tautan `/s/`** (prescreening mode aplikasi & tes teknis) =
+   **kandidat mulai mengisi**, yaitu **jawaban pertama tersimpan**. Sampai fitur itu
+   dibangun, status yang tampil untuk `/s/` cukup **Terkirim → Dijawab** (akses halaman
+   tidak dihitung sebagai "dibuka").
+10. **Catatan siapa yang melihat link `/s/` lewat Perpanjang link**: boleh migrasi kecil,
+    **utamakan memakai tabel catatan yang sudah ada**.
+11. **Mapping prescreening berubah setelah tautan terbit**: mengikuti jawaban 9 — **belum
+    mulai mengisi → paket baru, link sama**. Sampai tanda itu dibangun, **tetap aturan
+    lama** (isi tautan dibekukan saat terbit).
 
 ## 10. Keputusan lama yang dibatalkan
 
@@ -949,5 +958,6 @@ diputuskan setelah penyelidikan.
 | 24 Agu 2026: tenggat buka kembali / perpanjang dibaca sebagai **akhir hari** WIB (sesi tes, tautan prescreening/ujian) | **30 Okt 2026 (9h, jawaban 1)**: tanggal + jam WIB, bawaan 23.59 — berlaku setelah dibangun |
 | 24 Agu 2026: alasan wajib ≥10 huruf untuk membuka kembali sesi tes | **30 Okt 2026 (9h, jawaban 2)**: alasan opsional; siapa, kapan, tenggat lama → baru tetap tercatat otomatis |
 | 9b (21 Okt 2026): Sesuaikan tes boleh menambah tes ke sesi yang berjalan / selesai (sesi dibuka lagi) | **30 Okt 2026 (9h, jawaban 3)**: tidak muncul untuk yang sedang mengerjakan / selesai; belum mulai mengikuti butir 8 |
-| "Dibuka" = halaman tautan diakses (`first_access_at` / `last_access_at`) | **30 Okt 2026 (9h, jawaban 4)**: = kandidat sudah mengisi data diri; tautan `/s/` tanpa data diri menunggu keputusan |
+| "Dibuka" = halaman tautan diakses (`first_access_at` / `last_access_at`) | **30 Okt 2026 (9h, jawaban 4 & 9)**: psikotes = kandidat sudah mengisi data diri; tautan `/s/` = jawaban pertama tersimpan (sampai dibangun: Terkirim → Dijawab) |
+| Isi tautan prescreening dibekukan saat terbit, apa pun keadaannya | **30 Okt 2026 (9h, jawaban 11)**: belum mulai mengisi → paket baru, link sama — berlaku setelah tanda "mulai mengisi" dibangun; sampai itu aturan lama |
 | Tinjau jawaban (Lolos CV) dan Tinjau hasil psikotes sebagai dua pop-up | **30 Okt 2026 (9g)**: satu jendela Tinjau hasil untuk Lolos CV, Psikotes & Tes teknis, Interview; keputusan sama dengan aksi massal |
