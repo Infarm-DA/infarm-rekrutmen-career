@@ -106,6 +106,10 @@ type Props = {
 const kotak =
   `${KELAS_ISIAN_KANDIDAT} mt-1 w-full`;
 
+/** Kalimat formulir data diri — ditulis pemilik 30 Oktober 2026; HRD boleh menggantinya. */
+const JUDUL_DATA_DIRI = 'Formulir Data Diri';
+const KAKI_DATA_DIRI = 'Jika ada pertanyaan, balas email undangan ini atau hubungi tim rekrutmen.';
+
 export default function FormScreeningKandidat({
   token,
   naskah,
@@ -384,7 +388,10 @@ export default function FormScreeningKandidat({
         <div>
           {/* Judul halaman tidak lagi judul naskahnya (20 Oktober 2026): SoW
               pindah ke akhir halaman, dan judulnya menjadi kepala bagian itu. */}
-          <h1 className="text-judul-modal font-bold text-tinta">{TANPA_NASKAH.judul}</h1>
+          {/* Formulir data diri berjudul sendiri (30 Oktober 2026, keputusan
+              pemilik): "Form screening" terbaca seperti tahap seleksi yang
+              sudah lewat bagi orang yang baru diundang interview. */}
+          <h1 className="text-judul-modal font-bold text-tinta">{dataDiri ? JUDUL_DATA_DIRI : TANPA_NASKAH.judul}</h1>
           <p className="mt-1 text-dasar text-tinta-redup">
             Isi paling lambat <strong>{berlakuSampai}</strong>. Sesudah itu tautan ini tidak bisa
             dibuka lagi.
@@ -667,8 +674,11 @@ export default function FormScreeningKandidat({
         </section>
       </div>
 
+      {/* Formulir data diri dikirim lewat EMAIL bersama undangan interview,
+          jadi ajakan membalas WhatsApp di sana menunjuk pesan yang tidak ada.
+          Prescreening memang datang lewat WhatsApp — kalimatnya tetap. */}
       <p className="mx-auto mt-4 max-w-2xl text-center text-meta text-tinta-redup">
-        Kalau ada yang tidak jelas, balas saja pesan WhatsApp dari tim rekrutmen Infarm.
+        {dataDiri ? KAKI_DATA_DIRI : 'Kalau ada yang tidak jelas, balas saja pesan WhatsApp dari tim rekrutmen Infarm.'}
       </p>
     </main>
   );
