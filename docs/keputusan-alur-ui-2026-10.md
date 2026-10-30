@@ -6,7 +6,8 @@ bilah atas satu baris (bagian 8.3–8.4). **Tahap H1**: tautan SoW kembali disim
 lowongan lewat `{{sow}}` (bagian 4.2, 10). **30 Oktober 2026**: aksi massal untuk
 keputusan, prescreening WhatsApp tanpa catatan keputusan, dan Tinjau hasil satu
 jendela — lihat bagian **9g**; Perpanjang link, tab Psikotes & Tes teknis yang
-diringkas, Detail Kandidat, dan versi mapping per kandidat — lihat bagian **9h**.
+diringkas, Detail Kandidat, dan versi mapping per kandidat — lihat bagian **9h**;
+psikotes + tes teknis satu link — lihat bagian **9i**.
 Bagian lama yang dicabut ditandai di tempatnya.
 Lingkup: tab **Inbox → Lolos CV → Psikotes**, sampai pop-up **Tinjau hasil psikotes**.
 Tahap sesudah psikotes tidak berubah kecuali disebut di sini.
@@ -79,7 +80,8 @@ dijawab kandidat lewat WhatsApp; jawabannya tidak disimpan di aplikasi.
 
 - **Prescreening** = pertanyaan "tes awal" per lowongan sebelum psikotes. Berbeda dari:
   - **form data diri** (tetap dikirim bersama undangan interview), dan
-  - **tes teknis / ujian tulis** (setelah psikotes).
+  - **tes teknis / ujian tulis** (setelah psikotes). *(30 Okt 2026, 9i: satu link dengan
+    psikotes, dikerjakan sesudahnya — bukan lagi hanya untuk yang lolos psikotes.)*
 
 ### 4.1 Dua mode per lowongan
 
@@ -612,7 +614,9 @@ centang "Terima prescreening/psikotes/tes teknis" seorang user peminta menghapus
 bagian itu dari semua tautan `/u/` miliknya yang masih berlaku; tautan yang tidak
 menyisakan bagian apa pun ikut dicabut. Penegasan sebelum simpan menyebut berapa
 tautan yang ikut berubah. Mencentang kembali **tidak** melebarkan tautan lama — HRD
-mengirim ulang.
+mengirim ulang. *(30 Okt 2026, 9i butir 8: "psikotes" dan "tes teknis" jadi satu izin —
+setelah dibangun, mencabutnya menyempitkan kedua bagian sekaligus; prescreening tetap
+sendiri.)*
 
 **K2 — kirim langsung staging hanya ke tujuan yang diizinkan.** Domain `infarm.co.id`,
 `contoh.test`, ditambah daftar alamat `MAIL_UJI_IZIN_TUJUAN`. Tujuan lain ditahan dan
@@ -866,7 +870,7 @@ semua tab. **Nama tab "Cadangan" tetap.**
 - Setiap penggantian versi **dicatat di riwayat tahap**.
 - Peringatan di Rincian lowongan menyebut **jumlah kandidat per kondisi** di atas.
 
-**9. Menunggu (belum diputuskan).** Psikotes dan Tes teknis digabung jadi **satu proses
+**9. ~~Menunggu (belum diputuskan).~~ Diputuskan 30 Okt 2026 — lihat bagian 9i.** Psikotes dan Tes teknis digabung jadi **satu proses
 pengiriman link** (permintaan user): kandidat menerima satu link dan langsung
 mengerjakan psikotes lalu tes teknis. Bentuk tab, masa berlaku, dan cara meninjau hasil
 diputuskan setelah penyelidikan.
@@ -985,6 +989,41 @@ diputuskan setelah penyelidikan.
    tetap. Kelompok Email dan WhatsApp dihitung terpisah (`kabarTidakLolosUntuk()`), dikunci
    `cek:tahap`.
 
+## 9i. Psikotes + tes teknis satu link (keputusan HRD 30 Oktober 2026)
+
+Belum dibangun. Menjawab 9h butir 9. **Pilihan B**: satu pintu masuk, penyimpanan tetap
+terpisah (sesi tes untuk psikotes, tautan ujian untuk tes teknis). Rencana bertahapnya:
+`docs/rencana/rencana-9i-psikotes-tes-teknis.md`.
+
+1. **Tes teknis TIDAK lagi hanya untuk yang lolos psikotes** — semua kandidat lowongan
+   yang memakainya mengerjakan keduanya. Mencabut "tes teknis setelah lolos psikotes"
+   (bagian 3 & 9h).
+2. **Satu link** untuk psikotes dan tes teknis. Urutan wajib: **data diri (sekali saja —
+   tes teknis tidak menanyakan nama/email lagi) → psikotes → tes teknis**. Tes teknis
+   **terkunci** sampai semua tes psikotes selesai, **dijaga server**, bukan hanya tampilan.
+3. **Satu masa berlaku** untuk keduanya. **Perpanjang link (9h butir 1)** memperpanjang
+   keduanya sekaligus.
+4. Lowongan **tanpa psikotes atau tanpa tes teknis**: alur sama, isinya berkurang.
+5. **Satu tab "Psikotes & Tes teknis"**.
+6. **Satu keputusan atas keduanya**: Pindahkan ke Interview · Cadangkan · Tidak lolos,
+   juga massal (9g).
+7. **Tinjau hasil satu jendela**: tab per tes psikotes + tab tes teknis, tombol keputusan
+   di kaki.
+8. **Kirim ke user**: izin "terima psikotes" dan "terima tes teknis" **digabung jadi satu
+   izin**. Hasil tes teknis **ikut dibekukan** saat dikirim, sama seperti psikotes. Izin
+   prescreening tetap terpisah. **Aturan peralihan menunggu keputusan HRD** (dilaporkan
+   dulu, belum dipilih). K1 (9c) berlaku untuk izin gabungan: mencabut centangnya
+   menyempitkan tautan dari **kedua** bagian sekaligus.
+9. **Satu template gabungan per saluran** (email, WhatsApp). Aturan pemeriksaan kalimat
+   yang ada tetap berlaku.
+10. **Sesuaikan tes** tidak bisa menambah atau mengubah tes teknis.
+11. **Waktu per tahap**: alur baru diukur sebagai **satu tahap "Psikotes & Tes teknis"**.
+12. **Kandidat yang sedang berjalan tetap alur lama** (dua link, dua tab) sampai selesai.
+13. **Lebih dulu diperbaiki**: jalan "lolos tes teknis → Interview" untuk kandidat alur
+    lama. Dari kode, tombol "Lolos" di Tinjau hasil tab Tes teknis mengirim keputusan
+    "lanjut interview" yang sudah tercatat sejak lolos psikotes, dan sejak BUG-005 ditolak
+    ("Keputusan ini sudah tercatat").
+
 ## 10. Keputusan lama yang dibatalkan
 
 | Keputusan lama (CLAUDE.md) | Diganti dengan |
@@ -1027,3 +1066,12 @@ diputuskan setelah penyelidikan.
 | Isi tautan prescreening dibekukan saat terbit, apa pun keadaannya | **30 Okt 2026 (9h, jawaban 11)**: belum mulai mengisi → paket baru, link sama — berlaku setelah tanda "mulai mengisi" dibangun; sampai itu aturan lama |
 | Tidak lolos: satu jendela; email ditegaskan `KonfirmasiKirim` (nama + alamat), WhatsApp / Tidak dikabari tanpa penegasan | **30 Okt 2026 (9h, laporan uji Tahap 1)**: konfirmasi terakhir wajib di semua tab — daftar nama, alasan, cara mengabari, kotak peringatan, centang "Saya sudah memeriksa daftar ini", tombol "Tidak loloskan N kandidat"; `KonfirmasiKirim` digabung |
 | Tinjau jawaban (Lolos CV) dan Tinjau hasil psikotes sebagai dua pop-up | **30 Okt 2026 (9g)**: satu jendela Tinjau hasil untuk Lolos CV, Psikotes & Tes teknis, Interview; keputusan sama dengan aksi massal |
+| 29 Agu 2026: tes teknis / ujian tulis dikirim **setelah lolos psikotes**, lewat tautan `/s/` tersendiri, dari tab Tes teknis | **30 Okt 2026 (9i)**: satu link untuk psikotes + tes teknis, semua kandidat mengerjakan keduanya, tes teknis terkunci sampai psikotes selesai — berlaku setelah dibangun; kandidat yang sedang berjalan tetap alur lama |
+| Tab Psikotes dan tab Tes teknis terpisah; dua keputusan (lolos psikotes, lalu lolos tes teknis) | **30 Okt 2026 (9i)**: satu tab "Psikotes & Tes teknis", satu keputusan atas keduanya — berlaku setelah dibangun |
+| Masa berlaku link tes dan tautan ujian masing-masing | **30 Okt 2026 (9i)**: satu masa berlaku; Perpanjang link memperpanjang keduanya |
+| Tautan ujian menanyakan nama, email, jenjang, posisi lagi | **30 Okt 2026 (9i)**: data diri diisi sekali di link tes |
+| Tahap H2 (20 Okt 2026): izin user peminta "terima psikotes" dan "terima tes teknis" terpisah | **30 Okt 2026 (9i)**: satu izin; aturan peralihan menunggu keputusan HRD |
+| 4 Sep 2026 / 9b: jawaban ujian tulis di `/u` dibaca terkini (hanya psikotes yang dibekukan) | **30 Okt 2026 (9i)**: tes teknis ikut dibekukan saat dikirim |
+| Template "Undangan psikotes" dan template "Tes teknis" terpisah | **30 Okt 2026 (9i)**: satu template gabungan per saluran; template lama untuk kandidat alur lama |
+| Waktu per tahap: Psikotes dan Tes teknis dua tahap | **30 Okt 2026 (9i)**: alur baru = satu tahap "Psikotes & Tes teknis"; data lama tetap dua tahap |
+| 9h butir 9: penggabungan psikotes + tes teknis "menunggu" | **30 Okt 2026 (9i)**: diputuskan — pilihan B |

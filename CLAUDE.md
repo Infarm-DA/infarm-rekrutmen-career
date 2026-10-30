@@ -433,7 +433,12 @@ sebelum kodenya terbit.
 Migrasi Tahap 1: `20261110090000_alasan_mundur` (hanya menambah) — **`npm run db:deploy` DAN
 `npm run staging:migrasi` SEBELUM kodenya ter-deploy**: route `MUNDUR` menulis kolomnya.
 
-Menunggu (belum diputuskan): Psikotes + Tes teknis jadi satu pengiriman link (9h butir 9).
+**9i (30 Oktober 2026) — psikotes + tes teknis satu link, BELUM dibangun.** Pilihan B:
+satu link `/t/`, data diri → psikotes → tes teknis (terkunci di server sampai psikotes
+selesai), satu masa berlaku, satu tab, satu keputusan, satu izin user, tes teknis ikut
+dibekukan. Kandidat yang sudah berjalan tetap alur lama. Rencana bertahap:
+`docs/rencana/rencana-9i-psikotes-tes-teknis.md`. Sampai dibangun, seluruh aturan
+"tes teknis sesudah lolos psikotes" di berkas ini tetap berlaku.
 
 Temuan tercatat, belum diperbaiki (9h butir 6): template email Undangan interview yang
 tersimpan sejak 26 Oktober 2026 tidak memuat `{{rincian}}` — suratnya tetap berisi rincian
