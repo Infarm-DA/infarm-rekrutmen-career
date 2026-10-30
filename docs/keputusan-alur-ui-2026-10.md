@@ -943,7 +943,37 @@ diputuskan setelah penyelidikan.
    Merah tetap untuk galat.
 3. **Uji Playwright lama** dijalankan setelah sesi lain yang memakai staging selesai,
    dengan staging diisi ulang (`--isi-ulang`) — **HRD diberi tahu sebelum staging diisi
-   ulang**.
+   ulang**. *(Diperbarui 30 Oktober 2026 sore, butir 7 di bawah: dikerjakan di akhir,
+   setelah semua tahap selesai dibangun.)*
+
+### Keputusan HRD atas laporan konfirmasi Tidak lolos (30 Oktober 2026, sore)
+
+4. **Halaman detail sesi (`/hrd/sessions/[id]`) memakai konfirmasi akhir yang sama** untuk
+   "tidak lolos" — termasuk saat surat penolakan dimatikan. Jalur lama Tinjau hasil
+   (`DECIDE REJECTED`, dipakai saat jendela kabar tidak tersedia) ikut disamakan.
+5. **Kalimat peringatan didasarkan pada KABAR, bukan status** — menggantikan "Keputusan
+   ini tidak bisa dibatalkan" yang selalu tampil (butir 1):
+   - dikabari (Email/WhatsApp): **"Kabar penolakan akan langsung dikirim ke N kandidat dan
+     tidak bisa ditarik kembali."**;
+   - tidak dikabari, tahap Inbox: **"Kandidat masih bisa dibuka lagi dari tab Tidak
+     lolos."**;
+   - tidak dikabari, tahap lain: **"Keputusan ini tidak bisa dibatalkan."**;
+   - pilihan massal yang mencampur keduanya: kalimat yang sesuai **per kelompok**, beserta
+     namanya.
+
+   "Dikabari" dihitung per kandidat: Email hanya kalau surat penolakan menyala **dan**
+   alamatnya ada; WhatsApp selalu (pesannya disiapkan untuk setiap kandidat). Aturannya
+   `peringatanTidakLolos()` di `src/lib/tidak-lolos.ts`, dikunci `cek:tahap`.
+6. **Temuan, belum diperbaiki di branch ini:** template email Undangan interview yang
+   tersimpan (dibuat 26 Oktober 2026) **tidak memuat `{{rincian}}`**. Surat yang berangkat
+   tetap berisi rincian jadwal karena template tanpa penanda dirapikan saat dibaca
+   (`rapikanTemplateInterviewLama()`), tetapi isi tersimpannya belum diperbarui.
+7. **Cara uji mulai sekarang: lewat KODE** — typecheck, `cek:*` (dengan pengunci baru untuk
+   aturan yang dibangun), dan bila perlu panggilan API langsung tanpa browser. **Tidak**
+   menjalankan Playwright, menulis spek Playwright baru, atau mengambil screenshot. Uji
+   Playwright lama, katalog screenshot sebelum/sesudah (skrip `e9d63b2`), dan uji menyeluruh
+   dikerjakan **di akhir, setelah semua tahap selesai dibangun**. Staging tidak diisi ulang
+   (`--isi-ulang`) sebelum diminta.
 
 ## 10. Keputusan lama yang dibatalkan
 

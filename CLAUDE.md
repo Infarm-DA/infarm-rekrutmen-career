@@ -426,13 +426,33 @@ sebelum kodenya terbit.
 | "Dibuka kandidat" (9h) | belum | psikotes: mengisi data diri; `/s/`: jawaban pertama tersimpan (sampai dibangun: Terkirim → Dijawab) |
 | Mapping berubah sesudah link terbit (9h) | belum | link terbit = paket beku; Sesuaikan tes = link baru |
 | Label "Cadangkan" (9h) | **dibangun (Tahap 1)** | tombol & aksi (menu, massal, jendela, Tinjau jawaban, Tinjau hasil); nama tab & lencana tetap "Cadangan" |
-| Konfirmasi terakhir Tidak lolos (laporan uji Tahap 1) | **dibangun** | jendela Tidak lolos dua langkah di semua tab: isian → "Periksa sebelum menandai…" → daftar nama + alasan masing-masing + cara mengabari, kotak peringatan "Keputusan ini tidak bisa dibatalkan…" (kalimatnya per kabar), centang "Saya sudah memeriksa daftar ini", tombol "Tidak loloskan N kandidat" (`KonfirmasiTidakLolos`, `JendelaKeluar.tsx`). `KonfirmasiKirim` email digabung ke langkah ini. "Buka lagi" TIDAK diperluas |
+| Konfirmasi terakhir Tidak lolos (laporan uji Tahap 1) | **dibangun** | jendela Tidak lolos dua langkah di semua tab: isian → "Periksa sebelum menandai…" → daftar nama + alasan masing-masing + cara mengabari, kotak peringatan, centang "Saya sudah memeriksa daftar ini", tombol "Tidak loloskan N kandidat" (`KonfirmasiTidakLolos`, `JendelaKeluar.tsx`). `KonfirmasiKirim` email digabung ke langkah ini. "Buka lagi" TIDAK diperluas. **Halaman sesi** (`DecisionPanel`) dan jalur lama Tinjau hasil (`DECIDE`) memakai `JendelaKonfirmasiTidakLolos` yang sama, juga saat surat dimatikan |
+| Kalimat peringatan Tidak lolos (9h butir 5) | **dibangun** | dari KABAR, bukan status — `peringatanTidakLolos()` (`tidak-lolos.ts`, `cek:tahap`): dikabari → "…tidak bisa ditarik kembali"; tidak dikabari di Inbox → "masih bisa dibuka lagi"; tahap lain → "tidak bisa dibatalkan"; massal campur = per kelompok + nama. Email dihitung dikabari hanya kalau surat menyala DAN beralamat |
 | Ringkasan "dilewati" | **dibangun** | kotak AMBER (`KELAS_PERINGATAN`) terpisah dari galat merah — `massal()` dan jendela Tidak lolos (`selesai(kabar, gagal, dilewati)`) |
 
 Migrasi Tahap 1: `20261110090000_alasan_mundur` (hanya menambah) — **`npm run db:deploy` DAN
 `npm run staging:migrasi` SEBELUM kodenya ter-deploy**: route `MUNDUR` menulis kolomnya.
 
 Menunggu (belum diputuskan): Psikotes + Tes teknis jadi satu pengiriman link (9h butir 9).
+
+Temuan tercatat, belum diperbaiki (9h butir 6): template email Undangan interview yang
+tersimpan sejak 26 Oktober 2026 tidak memuat `{{rincian}}` — suratnya tetap berisi rincian
+karena `rapikanTemplateInterviewLama()` merapikannya saat dibaca.
+
+### Cara uji selama pembangunan 9g/9h (keputusan HRD 30 Oktober 2026)
+
+**Mulai tahap sesudah Tahap 1, uji lewat KODE saja**: `npm run typecheck`, `cek:*` yang
+relevan — **tambahkan pengunci baru di `cek:*` untuk setiap aturan yang dibangun** — dan
+bila perlu panggilan API langsung ke staging tanpa browser (data berawalan uji, surat
+ditahan, dibersihkan sesudahnya).
+
+- **JANGAN** menjalankan Playwright, menulis spek Playwright baru, atau mengambil
+  screenshot selama pembangunan.
+- Uji Playwright lama, katalog screenshot sebelum/sesudah (skrip commit `e9d63b2`), dan uji
+  menyeluruh seluruh website dikerjakan **di akhir, setelah semua tahap selesai dibangun**.
+- **Jangan `--isi-ulang` staging** sebelum HRD memintanya. Data contoh sesi katalog
+  screenshot ("Contoh SS"/"Uji SS", `@contoh.test`, tercatat di
+  `uji/hasil/screenshot/_data-ditambahkan.jsonl`) tetap di staging.
 
 ## Aturan yang tidak boleh dilanggar
 
