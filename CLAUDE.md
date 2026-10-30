@@ -436,9 +436,26 @@ Migrasi Tahap 1: `20261110090000_alasan_mundur` (hanya menambah) — **`npm run 
 **9i (30 Oktober 2026) — psikotes + tes teknis satu link, BELUM dibangun.** Pilihan B:
 satu link `/t/`, data diri → psikotes → tes teknis (terkunci di server sampai psikotes
 selesai), satu masa berlaku, satu tab, satu keputusan, satu izin user, tes teknis ikut
-dibekukan. Kandidat yang sudah berjalan tetap alur lama. Rencana bertahap:
-`docs/rencana/rencana-9i-psikotes-tes-teknis.md`. Sampai dibangun, seluruh aturan
-"tes teknis sesudah lolos psikotes" di berkas ini tetap berlaku.
+dibekukan. Rencana bertahap: `docs/rencana/rencana-9i-psikotes-tes-teknis.md` (Tahap 0
+"Lolos" di tab Tes teknis dan Tahap 1 Perpanjang link sudah dibangun). Sampai dibangun,
+seluruh aturan "tes teknis sesudah lolos psikotes" di berkas ini tetap berlaku.
+
+**SYARAT MERGE branch `progress-rekrutmen-ringkas` ke `main` (strategi rilis 9i A):**
+masa peralihan dua alur TIDAK dibangun, jadi merge hanya boleh ketika **tidak ada
+kandidat yang masih memakai alur lama** psikotes/tes teknis. Sebelum merge, jalankan ke
+produksi (hanya membaca, hanya jumlah):
+
+```bash
+npx tsx scripts/pra-rilis-9i.ts       # semua butir PENGHALANG harus 0 (kode keluar 0)
+npx tsx scripts/hitung-izin-hasil.ts  # ulangi hitungan izin user (9i B): centang_berbeda harus 0
+```
+
+Butir PENGHALANG: tab Psikotes, tab Tes teknis, Cadangan dari tahap tes, link psikotes
+dibuat & belum selesai & masih berlaku, tautan tes teknis `/s/` yang masih bisa dibuka,
+jawaban tes teknis belum diputuskan, antrean WA psikotes/tes teknis belum dibuka,
+Mengundurkan diri dari tahap tes. Butir INFO dibaca, tidak menghalangi. Data lama yang
+sudah lewat tahap tes tetap harus terbaca; yang dihapus hanya jalan memprosesnya.
+Migrasinya tetap dipasang lebih dulu (`db:deploy` + `staging:migrasi`).
 
 Temuan tercatat, belum diperbaiki (9h butir 6): template email Undangan interview yang
 tersimpan sejak 26 Oktober 2026 tidak memuat `{{rincian}}` — suratnya tetap berisi rincian

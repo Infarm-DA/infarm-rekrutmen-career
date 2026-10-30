@@ -1025,7 +1025,9 @@ terpisah (sesi tes untuk psikotes, tautan ujian untuk tes teknis). Rencana berta
 10. **Sesuaikan tes** tidak bisa menambah atau mengubah tes teknis. *(Sejauh menyangkut
     layar dicabut oleh jawaban benturan 6f: tombolnya disembunyikan seluruhnya.)*
 11. **Waktu per tahap**: alur baru diukur sebagai **satu tahap "Psikotes & Tes teknis"**.
-12. **Kandidat yang sedang berjalan tetap alur lama** (dua link, dua tab) sampai selesai.
+12. ~~**Kandidat yang sedang berjalan tetap alur lama** (dua link, dua tab) sampai selesai.~~
+    **Dicabut (strategi rilis A, di bawah)**: merge hanya ketika tidak ada kandidat alur lama
+    yang berjalan; masa peralihan tidak dibangun.
 13. **Lebih dulu diperbaiki**: jalan "lolos tes teknis → Interview" untuk kandidat alur
     lama. Dari kode, tombol "Lolos" di Tinjau hasil tab Tes teknis mengirim keputusan
     "lanjut interview" yang sudah tercatat sejak lolos psikotes, dan sejak BUG-005 ditolak
@@ -1063,16 +1065,49 @@ terpisah (sesi tes untuk psikotes, tautan ujian untuk tes teknis). Rencana berta
      kapan, hanya berlaku untuk pengiriman berikutnya. Kandidat yang sudah menerima link
      tetap memakai versi beku; tidak ada penggantian otomatis. Tinjau hasil menampilkan
      **label versi paket** yang dipakai kandidat.
-   - e. Tombol **"Gandakan lowongan"** (salin pengaturan ke lowongan baru) — jalan yang
-     disarankan untuk perubahan besar.
-   - f. **Sesuaikan tes per kandidat disembunyikan** dari layar (kode server
-     dipertahankan). Mencabut 9h jawaban benturan 3 dan 9i butir 10 sejauh menyangkut
-     layar.
+   - e. ~~Tombol **"Gandakan lowongan"** (salin pengaturan ke lowongan baru) — jalan yang
+     disarankan untuk perubahan besar.~~ **Ditunda** (keputusan atas laporan Tahap 0, C6).
+   - f. ~~**Sesuaikan tes per kandidat disembunyikan** dari layar~~ — diubah C7: disembunyikan
+     untuk HRD biasa, tetap ada **khusus admin**. Mencabut 9h jawaban benturan 3 dan 9i
+     butir 10 sejauh menyangkut layar.
    - g. Tahap "versi mapping" dihapus dari rencana. Tanda "membuka" hanya dipakai untuk
      lencana status.
 7. **Lencana tab gabungan disetujui**: Belum dikirim · Terkirim · Dibuka · Mengerjakan
    psikotes · Psikotes selesai, tes teknis belum · Selesai · Kedaluwarsa. "Dibuka" =
    kandidat sudah mengisi data diri.
+
+### Keputusan HRD atas laporan Tahap 0 (30 Oktober 2026)
+
+**A. Strategi rilis — mengubah 9i butir 12.** Branch ini baru di-merge ke `main` ketika
+**tidak ada kandidat yang sedang memakai alur lama** psikotes/tes teknis. Karena itu:
+- Masa peralihan (lencana "alur lama", tab "Tes teknis (alur lama)", dua alur berjalan
+  bersamaan) **tidak dibangun**.
+- Data lama tetap **terbaca** (Tinjau hasil, halaman sesi, `/u`, riwayat, waktu per tahap)
+  untuk kandidat yang sudah lewat tahap tersebut. Yang dihapus hanya **jalan
+  memprosesnya**.
+- **Syarat merge**: `npx tsx scripts/pra-rilis-9i.ts` (hanya membaca, hanya jumlah) ke
+  produksi — semua butir PENGHALANG harus **0**.
+
+**B. Izin user.** HRD menjalankan kedua query hitung di Supabase produksi (30 Oktober
+2026): user peminta 8 (aktif 6), **centang berbeda 0**; tautan `/u` masih berlaku 1,
+berisi salah satu saja 1, milik user bercentang berbeda 0. Karena tidak ada yang berbeda,
+izin "terima psikotes" dan "terima tes teknis" **langsung digabung jadi satu izin, tanpa
+aturan peralihan**. Tautan `/u` lama tetap berisi yang dulu dikirim; tes teknis tampil
+setelah HRD mengirim lagi. `scripts/hitung-izin-hasil.ts` dipertahankan untuk diulang
+sebelum rilis.
+
+**C. Konsistensi mapping:**
+1. "Sudah menerima link" = **link dibuat** (bukan simulasi). Kunci berlaku **selamanya**.
+2. Prescreening, SoW, dan formulir data diri **tidak** ikut dikunci untuk sekarang.
+3. Tambahkan **"Gandakan dokumen"** untuk dokumen tes teknis.
+4. Label versi di Tinjau hasil dibentuk dari **isi yang dibekukan** (contoh: "PAPI · DISC ·
+   CFIT + Tes teknis 'Excel dasar' v2"). **Tanpa migrasi.**
+5. Jalan darurat admin membuka kunci untuk **satu kali simpan**, lalu terkunci lagi.
+6. **"Gandakan lowongan" DITUNDA** — nama lowongan dihitung dari jenjang + posisi dan
+   sekaligus kunci pencocokan subjek email lamaran, jadi salinan bertabrakan. Rencana yang
+   menunggu.
+7. **Sesuaikan tes**: disembunyikan untuk HRD biasa, tetap ada **khusus admin**, hanya untuk
+   kandidat yang **belum mulai**, dengan **alasan wajib** dan tercatat.
 
 ## 10. Keputusan lama yang dibatalkan
 
@@ -1122,7 +1157,9 @@ terpisah (sesi tes untuk psikotes, tautan ujian untuk tes teknis). Rencana berta
 | Tab Psikotes dan tab Tes teknis terpisah; dua keputusan (lolos psikotes, lalu lolos tes teknis) | **30 Okt 2026 (9i)**: satu tab "Psikotes & Tes teknis", satu keputusan atas keduanya — berlaku setelah dibangun |
 | Masa berlaku link tes dan tautan ujian masing-masing | **30 Okt 2026 (9i)**: satu masa berlaku; Perpanjang link memperpanjang keduanya |
 | Tautan ujian menanyakan nama, email, jenjang, posisi lagi | **30 Okt 2026 (9i)**: data diri diisi sekali di link tes |
-| Tahap H2 (20 Okt 2026): izin user peminta "terima psikotes" dan "terima tes teknis" terpisah | **30 Okt 2026 (9i)**: satu izin; aturan peralihan menunggu keputusan HRD |
+| Tahap H2 (20 Okt 2026): izin user peminta "terima psikotes" dan "terima tes teknis" terpisah | **30 Okt 2026 (9i, B)**: satu izin, langsung digabung (produksi: 0 user bercentang berbeda); tautan `/u` lama tetap berisi yang dulu dikirim |
+| 9i butir 12: kandidat yang sedang berjalan tetap alur lama (masa peralihan dua alur) | **30 Okt 2026 (9i, A)**: tidak dibangun — merge hanya ketika `pra-rilis-9i.ts` menunjukkan 0 kandidat alur lama berjalan; data lama tetap terbaca |
+| 9h jawaban 3 / 9i butir 10: Sesuaikan tes per kandidat untuk semua HRD | **30 Okt 2026 (9i, C7)**: hanya admin, hanya kandidat yang belum mulai, alasan wajib & tercatat |
 | 4 Sep 2026 / 9b: jawaban ujian tulis di `/u` dibaca terkini (hanya psikotes yang dibekukan) | **30 Okt 2026 (9i)**: tes teknis ikut dibekukan saat dikirim |
 | Template "Undangan psikotes" dan template "Tes teknis" terpisah | **30 Okt 2026 (9i)**: satu template gabungan per saluran; template lama untuk kandidat alur lama |
 | Waktu per tahap: Psikotes dan Tes teknis dua tahap | **30 Okt 2026 (9i)**: alur baru = satu tahap "Psikotes & Tes teknis"; data lama tetap dua tahap |
