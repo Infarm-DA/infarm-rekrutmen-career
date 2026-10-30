@@ -24,7 +24,7 @@ import { hapusCatatanKirim, tandaiCatatanKirim, tulisCatatanKirim } from './cata
 import { tabLamaranLabel } from '@/lib/labels';
 import { bagiVersi, BATAS_EMAIL_SEKALI, pesanBatasEmail, periksaTemplateKiriman } from '@/lib/template-kiriman';
 import type { TabLamaran } from '@/lib/tahap';
-import type { JalurTidakLolos } from '@/lib/tidak-lolos';
+import { dikabariTidakLolos, peringatanTidakLolos, type JalurTidakLolos, type KabarTidakLolos } from '@/lib/tidak-lolos';
 
 /**
  * Tidak lolos — 1 atau banyak kandidat (20 Oktober 2026, keputusan HRD
@@ -643,15 +643,18 @@ export default function JendelaTidakLolos({
 
 /**
  * Langkah konfirmasi terakhir "Tidak lolos" (keputusan HRD atas laporan uji
- * Tahap 1, 30 Oktober 2026) — satu kandidat maupun massal, di semua tab.
+ * Tahap 1, 30 Oktober 2026) — satu kandidat maupun massal, di semua tab, dan
+ * di halaman sesi.
  *
- * Menyebut SETIAP nama beserta alasannya masing-masing dan cara mengabarinya,
- * karena itulah yang diperiksa orang sebelum keputusan yang tidak bisa ditarik:
- * kabar penolakan yang sudah sampai tidak bisa dibatalkan, dan "Buka lagi"
- * memang tidak diperluas untuk mereka. Tombolnya baru hidup setelah HRD
- * mencentang "Saya sudah memeriksa daftar ini".
+ * Menyebut SETIAP nama beserta alasannya masing-masing dan cara mengabarinya.
+ * Kalimat peringatannya dihitung dari KABAR, bukan status
+ * (`peringatanTidakLolos()`, 9h): kabar yang sudah berangkat tidak bisa ditarik;
+ * yang tidak dikabari di Inbox masih bisa "Buka lagi"; di tahap lain tidak bisa
+ * dibatalkan. Pilihan massal yang mencampur keduanya mendapat satu kalimat per
+ * kelompok. Tombolnya baru hidup setelah HRD mencentang "Saya sudah memeriksa
+ * daftar ini".
  */
-function KonfirmasiTidakLolos({
+export function KonfirmasiTidakLolos({
   kandidat,
   alasanUntuk,
   kabar,
@@ -662,41 +665,60 @@ function KonfirmasiTidakLolos({
   ubahDiperiksa,
   sibuk,
   error,
-  tanyaHentikan,
+  tanyaHentikan = null,
 }: {
-  kandidat: KandidatKeluar[];
+  kandidat: { id: string; nama: string; email: string | null }[];
   alasanUntuk: (id: string) => KodeAlasanTidakLolos | '';
-  kabar: 'EMAIL' | 'WHATSAPP' | 'TIDAK';
+  kabar: KabarTidakLolos;
   penolakanMenyala: boolean;
-  tahap: TabLamaran;
+  /** Tab kandidatnya; kosong = tidak diketahui (sesi tanpa lamaran). */
+  tahap: TabLamaran | null;
   catatanTambahan: string;
   sudahDiperiksa: boolean;
   ubahDiperiksa: (v: boolean) => void;
   sibuk: boolean;
   error: string | null;
-  tanyaHentikan: React.ReactNode;
+  tanyaHentikan?: React.ReactNode;
 }) {
   const n = kandidat.length;
+  const dikabari = (k: { email: string | null }) => dikabariTidakLolos(kabar, penolakanMenyala, Boolean(k.email));
+  const kelompok = peringatanTidakLolos({
+    tahap,
+    kandidat: kandidat.map((k) => ({ nama: k.nama, dikabari: dikabari(k) })),
+  });
+  const campur = kelompok.length > 1;
+  // Cara kabarnya berangkat — keterangan, bukan peringatan.
+  const caraKabar =
+    kabar === 'WHATSAPP'
+      ? 'Pesan WhatsApp disiapkan sebagai antrean — Anda yang membuka dan menekan kirim satu per satu.'
+      : kabar === 'EMAIL' && !penolakanMenyala
+        ? 'Surat penolakan sedang dimatikan, jadi tidak ada email yang berangkat — hanya dicatat di aplikasi.'
+        : kabar === 'EMAIL' && kandidat.some((k) => !k.email)
+          ? 'Kandidat tanpa alamat email tidak menerima surat — hanya dicatat di aplikasi.'
+          : null;
+  const sebutanKabar = (k: { email: string | null }) =>
+    !dikabari(k) ? 'Tidak dikabari' : kabar === 'WHATSAPP' ? 'WhatsApp' : 'Email';
   const emailBerangkat = kabar === 'EMAIL' && penolakanMenyala;
-  const kalimatKabar = emailBerangkat
-    ? `Kabar penolakan akan langsung dikirim ke ${n} kandidat lewat email.`
-    : kabar === 'WHATSAPP'
-      ? `Pesan penolakan WhatsApp untuk ${n} kandidat akan disiapkan sebagai antrean — Anda yang membuka dan menekan kirim satu per satu.`
-      : kabar === 'EMAIL'
-        ? `Surat penolakan sedang dimatikan, jadi tidak ada email yang berangkat ke ${n} kandidat — hanya dicatat di aplikasi.`
-        : `Tidak ada kabar yang dikirim ke ${n} kandidat — hanya dicatat di aplikasi.`;
-  const sebutanKabar = emailBerangkat ? 'Email' : kabar === 'WHATSAPP' ? 'WhatsApp' : 'Tidak dikabari';
   return (
     <div className="space-y-4">
       {tanyaHentikan}
       {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{error}</p>}
       <KotakPeringatan>
-        <p className="m-0">
-          <strong>Keputusan ini tidak bisa dibatalkan.</strong> {kalimatKabar}
-        </p>
+        {kelompok.map((g) => (
+          <p key={g.jenis} className="m-0">
+            <strong>{g.kalimat}</strong>
+            {campur && (
+              <>
+                {' '}
+                ({g.nama.length} kandidat: {g.nama.join(', ')})
+              </>
+            )}
+          </p>
+        ))}
+        {caraKabar && <p className="m-0">{caraKabar}</p>}
       </KotakPeringatan>
       <p className={labelBagian}>
-        Periksa daftar ini — {n} kandidat, gugur di {tabLamaranLabel[tahap].text}
+        Periksa daftar ini — {n} kandidat{tahap ? `, gugur di ${tabLamaranLabel[tahap].text}` : ''}
       </p>
       <div className="max-h-72 overflow-y-auto rounded-xl border border-zinc-200">
         <table className="w-full table-fixed border-collapse text-isi">
@@ -717,7 +739,7 @@ function KonfirmasiTidakLolos({
                     {emailBerangkat && <span className="block break-words text-meta text-tinta-redup">{k.email || '(tanpa email)'}</span>}
                   </td>
                   <td className="px-3 py-2 text-tinta">{kode ? LABEL_ALASAN_TIDAK_LOLOS[kode] : '—'}</td>
-                  <td className="px-3 py-2 text-tinta">{sebutanKabar}</td>
+                  <td className="px-3 py-2 text-tinta">{sebutanKabar(k)}</td>
                 </tr>
               );
             })}
@@ -741,6 +763,71 @@ function KonfirmasiTidakLolos({
         Saya sudah memeriksa daftar ini
       </label>
     </div>
+  );
+}
+
+/**
+ * Konfirmasi akhir yang SAMA, berdiri sendiri — untuk "tidak lolos" yang
+ * diputuskan di luar jendela Tidak lolos: halaman sesi (DecisionPanel) dan
+ * jalur lama Tinjau hasil (`DECIDE`). Kabarnya mengikuti jalur itu: email kalau
+ * surat penolakan menyala, selain itu tidak dikabari. Menggantikan
+ * `KonfirmasiKirim` di sana — satu konfirmasi, bukan dua.
+ */
+export function JendelaKonfirmasiTidakLolos({
+  kandidat,
+  alasanKode,
+  tahap,
+  penolakanMenyala,
+  catatanTambahan,
+  sibuk,
+  error,
+  onBatal,
+  onLanjut,
+}: {
+  kandidat: { id: string; nama: string; email: string | null };
+  alasanKode: KodeAlasanTidakLolos | '';
+  tahap: TabLamaran | null;
+  penolakanMenyala: boolean;
+  catatanTambahan: string;
+  sibuk: boolean;
+  error: string | null;
+  onBatal: () => void;
+  onLanjut: () => void;
+}) {
+  const [sudahDiperiksa, setSudahDiperiksa] = useState(false);
+  return (
+    <Modal
+      tutup={() => {
+        if (!sibuk) onBatal();
+      }}
+      tahan={sibuk}
+      label="Tidak lolos"
+      judul="Tidak lolos"
+      keterangan={kandidat.nama}
+      kaki={
+        <>
+          <button onClick={onBatal} disabled={sibuk} className={kelasTombol('sekunder', 'sedang')}>
+            Kembali
+          </button>
+          <button onClick={onLanjut} disabled={sibuk || !sudahDiperiksa} className={kelasTombol('bahaya', 'sedang')}>
+            {sibuk ? 'Mengerjakan…' : 'Tidak loloskan 1 kandidat'}
+          </button>
+        </>
+      }
+    >
+      <KonfirmasiTidakLolos
+        kandidat={[kandidat]}
+        alasanUntuk={() => alasanKode}
+        kabar={penolakanMenyala ? 'EMAIL' : 'TIDAK'}
+        penolakanMenyala={penolakanMenyala}
+        tahap={tahap}
+        catatanTambahan={catatanTambahan}
+        sudahDiperiksa={sudahDiperiksa}
+        ubahDiperiksa={setSudahDiperiksa}
+        sibuk={sibuk}
+        error={error}
+      />
+    </Modal>
   );
 }
 

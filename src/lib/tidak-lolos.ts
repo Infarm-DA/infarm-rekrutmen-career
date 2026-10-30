@@ -179,3 +179,58 @@ export function bolehPindahPsikotes(d: DasarTidakLolos): PilihanPindahPsikotes {
   if (d.modeWa) return { boleh: true, jalur: 'WA' };
   return { boleh: false, sebab: 'Prescreening lewat aplikasi belum dikirim — kirim dulu, lalu tunggu jawabannya.' };
 }
+
+/** Cara mengabari yang dipilih di jendela Tidak lolos. */
+export type KabarTidakLolos = 'EMAIL' | 'WHATSAPP' | 'TIDAK';
+
+/**
+ * Apakah SATU kandidat benar-benar dikabari. Email hanya berangkat kalau surat
+ * penolakan menyala dan alamatnya ada; WhatsApp disiapkan untuk setiap
+ * kandidat (nomor yang tak terbaca baru ketahuan di antrean).
+ */
+export function dikabariTidakLolos(kabar: KabarTidakLolos, emailMenyala: boolean, punyaEmail: boolean): boolean {
+  if (kabar === 'WHATSAPP') return true;
+  if (kabar === 'EMAIL') return emailMenyala && punyaEmail;
+  return false;
+}
+
+export type KelompokPeringatanTidakLolos = {
+  jenis: 'DIKABARI' | 'BISA_DIBUKA_LAGI' | 'TIDAK_BISA_DIBATALKAN';
+  nama: string[];
+  kalimat: string;
+};
+
+/**
+ * Kalimat peringatan konfirmasi akhir Tidak lolos (keputusan HRD 30 Oktober
+ * 2026, 9h) — dihitung dari KABAR, bukan status:
+ *
+ *   dikabari (Email/WhatsApp)      kabarnya tidak bisa ditarik kembali
+ *   tidak dikabari, tahap Inbox    masih bisa "Buka lagi" (lamaran IGNORED)
+ *   tidak dikabari, tahap lain     tidak bisa dibatalkan
+ *
+ * Pilihan massal yang mencampur keduanya mendapat satu kelompok per kalimat,
+ * beserta namanya. Urutannya tetap: yang paling berat dulu.
+ */
+export function peringatanTidakLolos(args: {
+  tahap: TabLamaran | null;
+  kandidat: { nama: string; dikabari: boolean }[];
+}): KelompokPeringatanTidakLolos[] {
+  const dikabari = args.kandidat.filter((k) => k.dikabari).map((k) => k.nama);
+  const diam = args.kandidat.filter((k) => !k.dikabari).map((k) => k.nama);
+  const hasil: KelompokPeringatanTidakLolos[] = [];
+  if (dikabari.length > 0) {
+    hasil.push({
+      jenis: 'DIKABARI',
+      nama: dikabari,
+      kalimat: `Kabar penolakan akan langsung dikirim ke ${dikabari.length} kandidat dan tidak bisa ditarik kembali.`,
+    });
+  }
+  if (diam.length > 0) {
+    hasil.push(
+      args.tahap === 'BELUM_SCREENING'
+        ? { jenis: 'BISA_DIBUKA_LAGI', nama: diam, kalimat: 'Kandidat masih bisa dibuka lagi dari tab Tidak lolos.' }
+        : { jenis: 'TIDAK_BISA_DIBATALKAN', nama: diam, kalimat: 'Keputusan ini tidak bisa dibatalkan.' },
+    );
+  }
+  return hasil;
+}
