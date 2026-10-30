@@ -22,6 +22,10 @@ alur baru tidak punya token, tidak ada jalan masuk lain yang bisa melewati kunci
 
 ## Tahap 0 — perbaikan "lolos tes teknis → Interview" (9i butir 13), alur lama — **SELESAI**
 
+Juga dibawa ke `main` sebagai perbaikan tersendiri: branch `perbaikan-lolos-tes-teknis`
+(commit `e6bae39`, belum di-merge) — supaya kandidat Tes teknis produksi bisa dipindah
+selama menunggu rilis.
+
 Dibangun: `jalurLolosTes()` (`tidak-lolos.ts`), Tinjau hasil memanggil keputusan atas
 jawaban ujian di tab Tes teknis, route `DECIDE` menolak "lanjut interview" di tab itu,
 route jawaban screening hanya menerima LANJUT tes teknis dari tab Tes teknis. `cek:tahap`.
@@ -207,11 +211,19 @@ langsung).
 - Masa peralihan (lencana "alur lama", tab "Tes teknis (alur lama)", dua alur bersamaan)
   **tidak dibangun**.
 - **Syarat merge**: `npx tsx scripts/pra-rilis-9i.ts` ke produksi — semua butir PENGHALANG
-  **0**. Butirnya: tab Psikotes; tab Tes teknis; Cadangan dari tahap tes; link psikotes
-  dibuat, belum selesai, masih berlaku; tautan tes teknis `/s/` masih bisa dibuka; jawaban
-  tes teknis belum diputuskan; antrean WA psikotes/tes teknis belum dibuka; Mengundurkan
-  diri dari tahap tes. INFO: link belum selesai di tab lain; Tidak lolos (IGNORED) dari
-  tahap tes.
+  **0**. Butirnya: tab Psikotes; tab Tes teknis; link psikotes dibuat, belum selesai, masih
+  berlaku; tautan tes teknis `/s/` masih bisa dibuka; jawaban tes teknis belum diputuskan;
+  antrean WA psikotes/tes teknis belum dibuka. INFO: link belum selesai di tab lain;
+  Cadangan dari tahap tes; Mengundurkan diri dari tahap tes; Tidak lolos dari tahap tes.
+- **Jeda pengiriman link psikotes** menjelang rilis, dijadwalkan bersama HRD: paling
+  sedikit masa berlaku link (7 hari) + waktu meninjau hasil.
+- Sudah dibangun untuk keadaan sesudah rilis: "Buka lagi" dihapus di semua tahap (Tidak
+  lolos final); "Batalkan mengundurkan diri" ditutup untuk yang mundur dari tahap tes;
+  "Perpanjang masa berlaku" di halaman sesi dihapus dari layar.
+- **Cadangan dari tahap tes ditarik kembali** (keputusan 3) → masuk "Psikotes & Tes
+  teknis" sebagai Belum dikirim dan dikirimi link alur baru, hasil lama tetap terbaca —
+  **butuh kode, bentuknya menunggu keputusan** (satu lamaran sekarang hanya punya satu
+  sesi tes; lihat laporan 30 Oktober 2026). Dikerjakan bersama Tahap 6–7.
 - Migrasi tetap **dipasang lebih dulu** (produksi & staging), kode menyusul.
 
 ## Data lama

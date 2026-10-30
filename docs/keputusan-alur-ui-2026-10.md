@@ -1109,6 +1109,31 @@ sebelum rilis.
 7. **Sesuaikan tes**: disembunyikan untuk HRD biasa, tetap ada **khusus admin**, hanya untuk
    kandidat yang **belum mulai**, dengan **alasan wajib** dan tercatat.
 
+### Keputusan HRD atas laporan Tahap 1 dan strategi rilis A (30 Oktober 2026)
+
+1. **Tahap 0 dibawa ke `main` sebagai perbaikan tersendiri** — branch
+   `perbaikan-lolos-tes-teknis` dari `main`, hanya perubahan Tahap 0, tanpa migrasi.
+   Merge/push diputuskan HRD.
+2. **Jeda pengiriman link psikotes menjelang rilis** dijadwalkan bersama HRD — paling
+   sedikit sepanjang masa berlaku link (bawaan 7 hari) ditambah waktu meninjau hasilnya.
+   Tercatat di syarat merge CLAUDE.md.
+3. Sesudah rilis:
+   - **Mengundurkan diri dari tahap tes**: pembatalnya **ditutup** (`bolehBatalMundur()`).
+     Di skrip pra-rilis jadi INFO.
+   - **Cadangan dari tahap tes**: **tetap bisa ditarik kembali**; kandidat masuk tab
+     "Psikotes & Tes teknis" sebagai **Belum dikirim** dan dikirimi link alur baru. Hasil
+     lamanya tetap terbaca di Tinjau hasil sebagai riwayat. Di skrip pra-rilis jadi INFO.
+     *Butuh kode — lihat laporan (satu lamaran sekarang hanya bisa punya satu sesi tes).*
+4. **"Buka lagi" DIHAPUS SAMA SEKALI**, di semua tahap termasuk Inbox dan Lolos CV.
+   Tombolnya dibuang dari tab Tidak lolos; server menolak `BUKA_LAGI`. **Keputusan Tidak
+   lolos final.** Kalimat "Kandidat masih bisa dibuka lagi dari tab Tidak lolos" (Inbox,
+   tidak dikabari) diganti **"Keputusan ini tidak bisa dibatalkan."**, sama dengan tahap
+   lain. Konfirmasi akhir Tidak lolos — terutama massal — wajib tetap menampilkan daftar
+   nama SEMUA kandidat beserta alasan dan cara kabarnya sebelum "Tidak loloskan N
+   kandidat" bisa ditekan. Di skrip pra-rilis, Tidak lolos dari tahap tes bukan penghalang.
+5. **"Perpanjang +N hari" di halaman sesi DIHAPUS dari layar** (aksi `EXTEND` tetap di
+   server). Satu-satunya cara memperpanjang: **Perpanjang link** di tab.
+
 ## 10. Keputusan lama yang dibatalkan
 
 | Keputusan lama (CLAUDE.md) | Diganti dengan |
@@ -1161,6 +1186,8 @@ sebelum rilis.
 | Tahap H2 (20 Okt 2026): izin user peminta "terima psikotes" dan "terima tes teknis" terpisah | **30 Okt 2026 (9i, B)**: satu izin, langsung digabung (produksi: 0 user bercentang berbeda); tautan `/u` lama tetap berisi yang dulu dikirim |
 | 9i butir 12: kandidat yang sedang berjalan tetap alur lama (masa peralihan dua alur) | **30 Okt 2026 (9i, A)**: tidak dibangun — merge hanya ketika `pra-rilis-9i.ts` menunjukkan 0 kandidat alur lama berjalan; data lama tetap terbaca |
 | 9h jawaban 3 / 9i butir 10: Sesuaikan tes per kandidat untuk semua HRD | **30 Okt 2026 (9i, C7)**: hanya admin, hanya kandidat yang belum mulai, alasan wajib & tercatat |
+| Batalkan mengundurkan diri di tahap mana pun | **30 Okt 2026 (9i, laporan Tahap 1)**: ditutup untuk yang mundur dari Psikotes / Tes teknis; tahap lain tetap |
+| "Perpanjang masa berlaku" (+N hari, alasan wajib) di halaman sesi | **30 Okt 2026 (9i, laporan Tahap 1)**: dihapus dari layar; satu-satunya jalan Perpanjang link di tab (aksi EXTEND tetap di server) |
 | 4 Sep 2026 / 9b: jawaban ujian tulis di `/u` dibaca terkini (hanya psikotes yang dibekukan) | **30 Okt 2026 (9i)**: tes teknis ikut dibekukan saat dikirim |
 | Template "Undangan psikotes" dan template "Tes teknis" terpisah | **30 Okt 2026 (9i)**: satu template gabungan per saluran; template lama untuk kandidat alur lama |
 | Waktu per tahap: Psikotes dan Tes teknis dua tahap | **30 Okt 2026 (9i)**: alur baru = satu tahap "Psikotes & Tes teknis"; data lama tetap dua tahap |

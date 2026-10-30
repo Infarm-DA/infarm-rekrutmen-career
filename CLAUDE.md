@@ -418,11 +418,11 @@ sebelum kodenya terbit.
 | Prescreening mode WA (9g) | **dibangun (Tahap 1)** | pop-up Catat keputusan **dibuang** (`CATAT_PRESCREENING_WA`, `TOLAK_PRESCREENING_WA`, `INFO_PRESCREENING_WA`, `catatKeputusanWa()`). Keputusan dari baris / massal: **Pindahkan ke Psikotes** (`PINDAH_PSIKOTES` → `putuskanPrescreeningWa()`, hanya menulis LANJUT + siapa/kapan), **Cadangkan** (`CADANGAN` umum), **Tidak lolos** (jalur `ABAIKAN`, alasan wajib). Catatan lama (SoW, catatan, jam "menjawab" ketikan HRD) **disembunyikan** dari Tinjau hasil, `/u`, dan Perjalanan kandidat; datanya tetap |
 | Gerbang Pindahkan ke Psikotes (9g) | **dibangun (Tahap 1)** | `bolehPindahPsikotes()` (`tidak-lolos.ts`): WA → boleh tanpa keputusan sebelumnya; aplikasi → hanya setelah menjawab, dan pindahnya = keputusan "Lanjut" (`tinjauJawaban()`). `bolehKirimPsikotes()` tidak berubah — keduanya meninggalkan LANJUT |
 | Tinjau hasil satu jendela (9g) | sebagian | Tinjau jawaban (Lolos CV) memakai aksi yang sama dengan baris (`PINDAH_PSIKOTES`, `CADANGAN`); penyatuan dengan Tinjau hasil psikotes & hasil interview belum |
-| Perpanjang link (9h) | belum | "Buka kembali" — tanggal saja (akhir hari WIB), alasan wajib ≥10 huruf (sesi tes), tanpa link |
+| Perpanjang link (9h) | **dibangun (rencana 9i Tahap 1)** | menggantikan "Buka kembali" di Lolos CV (mode aplikasi), Psikotes, Tes teknis: tanggal + jam WIB (bawaan 23.59), ≤ 90 hari, alasan opsional, link sama + Salin; `perpanjangSesi()` / `perpanjangTautan()`, aksi `PERPANJANG`, catatan `PERPANJANG_LINK` (siapa, kapan, tenggat lama → baru, link dilihat); `cek:sesi`. "Perpanjang masa berlaku" (+N hari) di halaman sesi dihapus dari layar; aksi lama REOPEN / BUKA_KEMBALI / EXTEND tetap di server |
 | Tab Psikotes & Tes teknis (9h) | belum | Buka sesi · Lihat link tes · Buat link baru masih ada; "Buka sesi" di Tes teknis baru dihapus **setelah** Tinjau hasil + "Pindahkan ke Interview" teruji |
 | Batalkan lolos CV (9h) | **dibangun (Tahap 1)** | dibuang dari Lolos CV; route `BUKA_LAGI` menolak (409) status selain IGNORED; ~~"Buka lagi" di Tidak lolos tetap~~ — **dicabut 9i**: "Buka lagi" dihapus di semua tahap, route `BUKA_LAGI` selalu 409, Tidak lolos final. `cek:konsistensi` §1 menyebut bekasnya (status NEW di tab lain) |
 | Detail Kandidat (9h) | **dibangun (Tahap 1)** | satu butir "Detail kandidat" di menu ⋯ (semua tab), tombol **Edit** di kepala panel; "Rincian" di sel tanggal & "Ubah data & posisi" dibuang |
-| Mengundurkan diri (9h) | **dibangun (Tahap 1)** | dropdown wajib dari `prisma/data/alasan-mundur.json` (daftar sementara), "Lainnya" wajib catatan; kode di `applications.alasan_mundur` (migrasi `20261110090000_alasan_mundur`, teks bukan enum), label + catatan di `keluar_alasan`. `cek:masuk`, `cek:konsistensi` §12 |
+| Mengundurkan diri (9h) | **dibangun (Tahap 1)** | dropdown wajib dari `prisma/data/alasan-mundur.json` (daftar sementara), "Lainnya" wajib catatan; kode di `applications.alasan_mundur` (migrasi `20261110090000_alasan_mundur`, teks bukan enum), label + catatan di `keluar_alasan`. `cek:masuk`, `cek:konsistensi` §12. **9i**: "Batalkan mengundurkan diri" ditutup untuk yang mundur dari Psikotes / Tes teknis (`bolehBatalMundur()`) |
 | "Dibuka kandidat" (9h) | belum | psikotes: mengisi data diri; `/s/`: jawaban pertama tersimpan (sampai dibangun: Terkirim → Dijawab) |
 | Mapping berubah sesudah link terbit (9h) | belum | link terbit = paket beku; Sesuaikan tes = link baru |
 | Label "Cadangkan" (9h) | **dibangun (Tahap 1)** | tombol & aksi (menu, massal, jendela, Tinjau jawaban, Tinjau hasil); nama tab & lencana tetap "Cadangan" |
@@ -450,12 +450,24 @@ npx tsx scripts/pra-rilis-9i.ts       # semua butir PENGHALANG harus 0 (kode kel
 npx tsx scripts/hitung-izin-hasil.ts  # ulangi hitungan izin user (9i B): centang_berbeda harus 0
 ```
 
-Butir PENGHALANG: tab Psikotes, tab Tes teknis, Cadangan dari tahap tes, link psikotes
+Butir PENGHALANG: tab Psikotes, tab Tes teknis, link psikotes
 dibuat & belum selesai & masih berlaku, tautan tes teknis `/s/` yang masih bisa dibuka,
-jawaban tes teknis belum diputuskan, antrean WA psikotes/tes teknis belum dibuka,
-Mengundurkan diri dari tahap tes. Butir INFO dibaca, tidak menghalangi. Data lama yang
+jawaban tes teknis belum diputuskan, antrean WA psikotes/tes teknis belum dibuka.
+Butir INFO dibaca, tidak menghalangi. Data lama yang
 sudah lewat tahap tes tetap harus terbaca; yang dihapus hanya jalan memprosesnya.
 Migrasinya tetap dipasang lebih dulu (`db:deploy` + `staging:migrasi`).
+
+**Jeda pengiriman link psikotes** menjelang rilis dijadwalkan bersama HRD (9i, laporan
+Tahap 1): paling sedikit **sepanjang masa berlaku link** (bawaan 7 hari) **ditambah waktu
+meninjau hasilnya**, supaya butir "link psikotes belum selesai" dan tab Psikotes / Tes
+teknis bisa mencapai 0. Selama jeda, link psikotes alur lama tidak dikirim — termasuk
+lewat Input lamaran tahap Psikotes. Perbaikan "Lolos" di tab Tes teknis (Tahap 0) dibawa
+lebih dulu ke `main` lewat branch `perbaikan-lolos-tes-teknis`, supaya kandidat di tab
+Tes teknis produksi bisa dipindah ke Interview selama menunggu.
+
+Butir yang sekarang INFO (keputusan 30 Oktober 2026): Cadangan dari tahap tes (tetap bisa
+ditarik ke alur baru), Mengundurkan diri dari tahap tes (pembatalnya ditutup), Tidak lolos
+dari tahap tes ("Buka lagi" dihapus).
 
 Temuan tercatat, belum diperbaiki (9h butir 6): template email Undangan interview yang
 tersimpan sejak 26 Oktober 2026 tidak memuat `{{rincian}}` — suratnya tetap berisi rincian
