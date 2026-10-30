@@ -920,6 +920,31 @@ diputuskan setelah penyelidikan.
     mulai mengisi → paket baru, link sama**. Sampai tanda itu dibangun, **tetap aturan
     lama** (isi tautan dibekukan saat terbit).
 
+### Keputusan HRD atas laporan uji Tahap 1 (30 Oktober 2026)
+
+1. **"Buka lagi" TIDAK ditambahkan** untuk kandidat yang ditolak setelah menjawab
+   prescreening atau setelah tes — kabar penolakannya sudah sampai ke kandidat. Aturan
+   "Buka lagi" yang sekarang tetap (hanya lamaran berstatus tidak lolos dari Inbox / tanpa
+   hasil). Sebagai gantinya, **Tidak lolos — satu kandidat maupun massal, di semua tab —
+   wajib melewati langkah konfirmasi terakhir**:
+   - menampilkan **daftar nama, alasan masing-masing, dan cara mengabari** (Email /
+     WhatsApp / Tidak dikabari);
+   - **kotak peringatan**: "Keputusan ini tidak bisa dibatalkan. Kabar penolakan akan
+     langsung dikirim ke N kandidat." — kalimatnya disesuaikan untuk WhatsApp (pesan
+     disiapkan, HRD yang menekan kirim) dan "Tidak dikabari" (tidak ada kabar yang
+     dikirim);
+   - tombol konfirmasi baru aktif setelah HRD mencentang **"Saya sudah memeriksa daftar
+     ini"**;
+   - tombolnya menyebut jumlah, mis. **"Tidak loloskan 5 kandidat"**.
+
+   Penegasan kirim email yang sudah ada (`KonfirmasiKirim`) **digabung** ke langkah ini —
+   HRD tidak melihat dua konfirmasi berturut-turut.
+2. **Ringkasan "dilewati" memakai kotak amber** (kotak peringatan, §8.2), bukan merah.
+   Merah tetap untuk galat.
+3. **Uji Playwright lama** dijalankan setelah sesi lain yang memakai staging selesai,
+   dengan staging diisi ulang (`--isi-ulang`) — **HRD diberi tahu sebelum staging diisi
+   ulang**.
+
 ## 10. Keputusan lama yang dibatalkan
 
 | Keputusan lama (CLAUDE.md) | Diganti dengan |
@@ -960,4 +985,5 @@ diputuskan setelah penyelidikan.
 | 9b (21 Okt 2026): Sesuaikan tes boleh menambah tes ke sesi yang berjalan / selesai (sesi dibuka lagi) | **30 Okt 2026 (9h, jawaban 3)**: tidak muncul untuk yang sedang mengerjakan / selesai; belum mulai mengikuti butir 8 |
 | "Dibuka" = halaman tautan diakses (`first_access_at` / `last_access_at`) | **30 Okt 2026 (9h, jawaban 4 & 9)**: psikotes = kandidat sudah mengisi data diri; tautan `/s/` = jawaban pertama tersimpan (sampai dibangun: Terkirim → Dijawab) |
 | Isi tautan prescreening dibekukan saat terbit, apa pun keadaannya | **30 Okt 2026 (9h, jawaban 11)**: belum mulai mengisi → paket baru, link sama — berlaku setelah tanda "mulai mengisi" dibangun; sampai itu aturan lama |
+| Tidak lolos: satu jendela; email ditegaskan `KonfirmasiKirim` (nama + alamat), WhatsApp / Tidak dikabari tanpa penegasan | **30 Okt 2026 (9h, laporan uji Tahap 1)**: konfirmasi terakhir wajib di semua tab — daftar nama, alasan, cara mengabari, kotak peringatan, centang "Saya sudah memeriksa daftar ini", tombol "Tidak loloskan N kandidat"; `KonfirmasiKirim` digabung |
 | Tinjau jawaban (Lolos CV) dan Tinjau hasil psikotes sebagai dua pop-up | **30 Okt 2026 (9g)**: satu jendela Tinjau hasil untuk Lolos CV, Psikotes & Tes teknis, Interview; keputusan sama dengan aksi massal |
