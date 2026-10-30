@@ -571,6 +571,9 @@ console.log('\nPerpanjang link (9h):');
   benar('perpanjangTautan: bersyarat expiresAt & status lama', pt.includes('where: { id: tautan.id, expiresAt: tautan.expiresAt, status: tautan.status }'));
   benar("perpanjangTautan: catatan PERPANJANG_LINK", pt.includes("jenis: 'PERPANJANG_LINK'"));
   benar('perpanjangTautan: prescreening WhatsApp ditolak', pt.includes('JenisTautan.PRESCREENING_WA'));
+  // 9i: 'Perpanjang +N hari' di halaman sesi dihapus dari layar — satu-satunya jalan Perpanjang link di tab.
+  const sa = readFileSync('src/app/hrd/sessions/[sessionId]/SessionActions.tsx', 'utf8');
+  benar('halaman sesi tidak lagi mengirim EXTEND', !sa.includes("action: 'EXTEND'"));
 }
 
 async function ujiAntreanSimpan() {

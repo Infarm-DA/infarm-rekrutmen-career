@@ -683,7 +683,7 @@ export async function grantExtraTime(attemptId: string, minutes: number, olehId:
   if (session.expiresAt.getTime() <= Date.now()) {
     throw new SessionActionError(
       'Masa berlaku link sudah habis, jadi kandidat tetap tidak bisa masuk. ' +
-        'Perpanjang masa berlaku link dulu.',
+        'Perpanjang link dulu lewat “Perpanjang link” di Progress rekrutmen.',
     );
   }
 

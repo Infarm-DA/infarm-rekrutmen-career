@@ -88,16 +88,9 @@ test('halaman sesi: Tambah waktu, Perpanjang, Cabut, Aktifkan kembali', async ({
   });
   expect(log?.note, 'alasan tercatat di riwayat').toContain('Alasan:');
 
-  // Perpanjang: tombol mati sampai alasan cukup.
-  await page.getByRole('button', { name: 'Perpanjang masa berlaku' }).click();
-  const tombolPerpanjang = page.getByRole('button', { name: 'Perpanjang', exact: true });
-  await expect(tombolPerpanjang).toBeDisabled();
-  await foto(page, '04-perpanjang-tanpa-alasan');
-  await page.locator('#extend-alasan').fill('Uji penegasan — kandidat minta waktu sampai Jumat');
-  await expect(tombolPerpanjang).toBeEnabled();
-  await foto(page, '05-perpanjang-dengan-alasan');
-  await tombolPerpanjang.click();
-  await expect(page.locator('#extend-alasan')).toBeHidden();
+  // "Perpanjang masa berlaku" dihapus dari halaman sesi (9i, 30 Okt 2026) —
+  // satu-satunya jalan "Perpanjang link" di tab Progress rekrutmen.
+  await expect(page.getByRole('button', { name: 'Perpanjang masa berlaku' })).toHaveCount(0);
 
   // Cabut keputusan.
   await aksiSesi(admin.api, sessionId!, { action: 'DECIDE', decision: 'INTERVIEW' });

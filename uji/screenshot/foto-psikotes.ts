@@ -179,7 +179,6 @@ async function sesi(p: Page) {
   const aktif = K('psi-menunggu')?.sessionId;
   if (aktif) {
     for (const [id, tombol, tampak] of [
-      ['sesi-perpanjang', /Perpanjang masa berlaku/, 'Panel Perpanjang — Perpanjang TIDAK ditekan'],
       ['sesi-buat-link-baru', /^Buat link baru/, 'Penegasan Buat link baru — Ya TIDAK ditekan'],
       ['sesi-batalkan', /^Batalkan sesi/, 'Panel Batalkan sesi — TIDAK ditekan'],
     ] as const) {

@@ -108,7 +108,7 @@ export function SessionActions({
               : cancelled
                 ? 'Sesi dibatalkan — link kandidat ditolak. Jawaban yang sudah masuk tidak dihapus.'
                 : expired
-                  ? 'Masa berlaku link sudah habis. Perpanjang supaya kandidat bisa masuk lagi.'
+                  ? 'Masa berlaku link sudah habis. Perpanjang lewat “Perpanjang link” di Progress rekrutmen.'
                   : 'Link masih aktif.'}
           </p>
         </div>
@@ -125,13 +125,10 @@ export function SessionActions({
               </button>
             ) : (
               <>
-                <button
-                  onClick={() => setPanel(panel === 'extend' ? null : 'extend')}
-                  disabled={busy}
-                  className={kelasTombol('sekunder', 'sedang')}
-                >
-                  Perpanjang masa berlaku
-                </button>
+                {/* "Perpanjang masa berlaku" (+N hari) DIHAPUS dari layar (9i,
+                    30 Oktober 2026): satu-satunya cara memperpanjang adalah
+                    "Perpanjang link" di tab Progress rekrutmen. Aksi EXTEND tetap
+                    ada di server. */}
                 <button
                   onClick={() => setPanel(panel === 'relink' ? null : 'relink')}
                   disabled={busy}
@@ -151,61 +148,6 @@ export function SessionActions({
           </div>
         )}
       </div>
-
-      {panel === 'extend' && (
-        <div className="mt-4 rounded-lg border border-zinc-200 bg-zinc-50 p-4">
-          <label className={`mb-1 block ${KELAS_LABEL}`} htmlFor="extend-days">
-            Tambah berapa lama?
-          </label>
-          <div className="flex flex-wrap items-center gap-2">
-            <Pilihan
-              id="extend-days"
-              value={days}
-              onChange={(e) => setDays(Number(e.target.value))}
-              className={KELAS_ISIAN}
-            >
-              <option value={1}>1 hari</option>
-              <option value={3}>3 hari</option>
-              <option value={7}>7 hari</option>
-              <option value={14}>14 hari</option>
-              <option value={30}>30 hari</option>
-            </Pilihan>
-            <button
-              onClick={() => send({ action: 'EXTEND', days, alasan: alasanPerpanjang.trim() })}
-              disabled={busy || periksaAlasanBuka(alasanPerpanjang) !== null}
-              className={kelasTombol('utama', 'sedang')}
-            >
-              {busy ? 'Menyimpan…' : 'Perpanjang'}
-            </button>
-          </div>
-          {/* Alasan WAJIB (27 Oktober 2026, permintaan HRD) — aturan yang sama
-              dengan "Buka kembali" di Progress rekrutmen, dan dijaga server. */}
-          <label className={`mb-1 mt-3 block ${KELAS_LABEL}`} htmlFor="extend-alasan">
-            Alasan memperpanjang (wajib, tercatat)
-          </label>
-          <textarea
-            id="extend-alasan"
-            rows={2}
-            value={alasanPerpanjang}
-            onChange={(e) => setAlasanPerpanjang(e.target.value)}
-            placeholder={`mis. ${nama} sakit, minta waktu sampai Jumat`}
-            className={`${KELAS_ISIAN} w-full`}
-          />
-          <p className="mt-1 text-meta text-tinta-redup">
-            {alasanPerpanjang.trim().length < MIN_ALASAN_BUKA
-              ? `Minimal ${MIN_ALASAN_BUKA} huruf. `
-              : ''}
-            Memperpanjang berarti {nama} mendapat waktu lebih lama daripada kandidat lain —
-            alasannya dibaca orang lain beberapa bulan lagi.
-          </p>
-          <p className="mt-2 text-meta text-tinta-redup">
-            {expired
-              ? 'Karena link sudah kedaluwarsa, tambahan waktu dihitung dari sekarang.'
-              : 'Dihitung dari batas yang berlaku sekarang, bukan dari hari ini.'}{' '}
-            Link kandidat tidak berubah.
-          </p>
-        </div>
-      )}
 
       {panel === 'relink' && !newLink && (
         <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4">
