@@ -81,7 +81,7 @@ test.describe('5. Tidak lolos di setiap tahap', () => {
     // F memakai prescreening WA tanpa template: kandidatnya TERTAHAN di Lolos CV (P7).
     await lolosCv(admin, k);
     await harapTab(k.id, 'LOLOS_CV', 'P7: lowongan WA bersoal tanpa template menahan di Lolos CV');
-    await aksiLamaran(admin.api, k.id, { action: 'CATAT_PRESCREENING_WA', hasil: 'LANJUT', catatan: 'Dicatat dari WA pribadi (uji)' });
+    await aksiLamaran(admin.api, k.id, { action: 'PINDAH_PSIKOTES' });
     const { link } = await buatLinkTes(admin, k);
     await kerjakanTes(anon, link!, { nama: k.nama, email: k.email });
     await harapTab(k.id, 'PSIKOTES');
@@ -114,7 +114,7 @@ test.describe('5. Tidak lolos di setiap tahap', () => {
     const k = await buatKandidat(admin, C.id, 'Mundur');
     await lolosCv(admin, k);
     await buatLinkTes(admin, k);
-    await aksiLamaran(admin.api, k.id, { action: 'MUNDUR', alasan: 'Diterima di tempat lain (uji)' });
+    await aksiLamaran(admin.api, k.id, { action: 'MUNDUR', alasanKode: 'TAWARAN_LAIN', alasan: 'Diterima di tempat lain (uji)' });
     await harapTab(k.id, 'MENGUNDURKAN_DIRI');
     const sesi = await prisma.testSession.findUniqueOrThrow({ where: { id: await sesiDari(k.id) }, select: { status: true } });
     expect(sesi.status, 'link yang masih hidup tidak disentuh').toBe('PENDING');

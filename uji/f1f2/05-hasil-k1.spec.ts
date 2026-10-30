@@ -23,7 +23,7 @@ test('5 & 6. Hasil ke user beku + versi norma; K1 cabut izin menyempitkan lalu m
   const k = await buatKandidat(admin, H.id, 'Hasil K1');
   await lolosCv(admin, k);
   await waDibuka(admin, k, TEMPLATE('Hasil K1'));
-  await aksiLamaran(admin.api, k.id, { action: 'CATAT_PRESCREENING_WA', hasil: 'LANJUT', sow: 'SETUJU' });
+  await aksiLamaran(admin.api, k.id, { action: 'PINDAH_PSIKOTES' });
   const { link } = await buatLinkTes(admin, k);
   await kerjakanTes(anon, link!, { nama: k.nama, email: k.email });
   const sesiId = await sesiDari(k.id);

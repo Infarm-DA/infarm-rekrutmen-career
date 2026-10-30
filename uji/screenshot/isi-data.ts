@@ -380,7 +380,7 @@ async function main() {
   });
   await kandidat('mundur-dari-lolos-cv', LP, async (k) => {
     await lolosCv(admin, k);
-    await aksiLamaran(admin.api, k.id, { action: 'MUNDUR', alasan: 'Contoh: sudah diterima di tempat lain.' });
+    await aksiLamaran(admin.api, k.id, { action: 'MUNDUR', alasanKode: 'TAWARAN_LAIN', alasan: 'Contoh: sudah diterima di tempat lain.' });
   });
   await kandidat('tl-inbox', LA, async (k) => void await aksiLamaran(admin.api, k.id, { action: 'ABAIKAN', positionId: LA.id, alasanKode: 'BERKAS_TIDAK_LENGKAP', kabar: 'TIDAK' }));
   await kandidat('tl-pernah-mendaftar', LA, async (k) => void await aksiLamaran(admin.api, k.id, { action: 'ABAIKAN', positionId: LA.id, alasanKode: 'PERNAH_MENDAFTAR', kabar: 'EMAIL' }));

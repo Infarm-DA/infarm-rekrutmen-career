@@ -163,7 +163,7 @@ test.describe.serial('Tidak lolos — posisi & alasan', () => {
     await tangkap(page, 'tidak-lolos-tab-chip-tersaring');
 
     await page.getByRole('button', { name: `Tindakan lain untuk ${ctx.inbox[0].nama}` }).click();
-    await page.getByRole('menu').getByRole('button', { name: 'Rincian lamaran' }).click();
+    await page.getByRole('menu').getByRole('button', { name: 'Detail kandidat' }).click();
     const rinci = page.getByRole('dialog');
     await expect(rinci.getByText('Berkas tidak lengkap')).toBeVisible();
     await expect(rinci.getByText('gugur di Inbox')).toBeVisible();

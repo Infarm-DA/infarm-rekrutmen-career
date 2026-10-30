@@ -80,7 +80,7 @@ test.describe('2. Prescreening lewat WhatsApp (lowongan A)', () => {
     expect((await tabDari(k.id)).keadaan).toBe('MENUNGGU_WA');
     await buatLinkTes(admin, k, 409);
 
-    await aksiLamaran(admin.api, k.id, { action: 'CATAT_PRESCREENING_WA', hasil: 'LANJUT', sow: 'SETUJU', catatan: 'Jawaban WA oke (uji)' });
+    await aksiLamaran(admin.api, k.id, { action: 'PINDAH_PSIKOTES' });
     await harapTab(k.id, 'PSIKOTES');
     const link = await buatLinkTes(admin, k);
     expect(link.link).toContain('/t/');

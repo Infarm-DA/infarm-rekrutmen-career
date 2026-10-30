@@ -30,7 +30,7 @@ test('2. K3 — WA dibuka, mode → aplikasi: /s/ ditolak; prescreening dilepas:
   // Baris tetap mode WA: tidak menawarkan tautan aplikasi; API menolak /s/.
   await bukaLamaran(admin.page, 'LOLOS_CV', E.id);
   const baris = admin.page.getByRole('row').filter({ hasText: k.nama });
-  await expect(baris.getByRole('button', { name: 'Catat keputusan' })).toBeVisible();
+  await expect(baris.getByRole('button', { name: /^Pindahkan ke/ }), 'mode kandidat WA: keputusan langsung dari baris (9g)').toBeVisible();
   await expect(baris.getByRole('button', { name: /^Kirim ulang$/ })).toHaveCount(0);
   const hS = await halanganSiapkan(admin, 'PRESCREENING', k.id);
   console.log('[2] SIAPKAN /s/ halangan:', hS);
@@ -56,13 +56,13 @@ test('2. K3 — WA dibuka, mode → aplikasi: /s/ ditolak; prescreening dilepas:
   console.log('[2] SIAPKAN psikotes sebelum Lanjut:', h1);
   expect(h1 ?? '').toMatch(/belum dicatat/);
 
-  // "Lanjut" dicatat lewat pop-up → gerbang terbuka.
+  // "Pindahkan ke Psikotes" lewat baris (keputusan 9g) → gerbang terbuka.
   await bukaLamaran(admin.page, 'LOLOS_CV', E.id);
-  await tindakanBaris(admin.page, k.nama, 'Catat keputusan');
-  const dlg = admin.page.getByRole('dialog', { name: 'Catat keputusan prescreening' });
-  await expect(dlg.getByRole('button', { name: /^Lanjut ke/ })).toBeEnabled();
+  await tindakanBaris(admin.page, k.nama, /^Pindahkan ke/);
+  const ya = admin.page.getByRole('button', { name: 'Ya, pindahkan' });
+  await expect(ya).toBeEnabled();
   const r = admin.page.waitForResponse((x) => x.url().includes(`/api/hrd/lamaran/${k.id}`) && x.request().method() === 'POST');
-  await dlg.getByRole('button', { name: /^Lanjut ke/ }).click();
+  await ya.click();
   expect((await r).status()).toBe(200);
   expect((await tabDari(k.id)).tab).toBe('PSIKOTES');
   expect(await halanganSiapkan(admin, 'PSIKOTES', k.id), 'sesudah Lanjut, link psikotes boleh').toBeNull();

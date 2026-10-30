@@ -25,7 +25,7 @@ const data = existsSync('uji/hasil/screenshot/_data.json')
   : { kandidat: {} };
 
 /** Butir menu yang TIDAK ditekan: menulis langsung, atau tautan keluar halaman. */
-const JANGAN_TEKAN = [/^Batalkan lolos CV/, /^Batalkan cadangan/, /^Batalkan mengundurkan diri/, /^Buka lagi$/, /^Buka sesinya/, /^Lanjutkan offering/, /^Catat hasil interview/, /^Catat jawaban penawaran/, /^Catat masuk kerja/];
+const JANGAN_TEKAN = [/^Ya, pindahkan/, /^Batalkan cadangan/, /^Batalkan mengundurkan diri/, /^Buka lagi$/, /^Buka sesinya/, /^Lanjutkan offering/, /^Catat hasil interview/, /^Catat jawaban penawaran/, /^Catat masuk kerja/];
 const dialog = (page: Page) => page.locator('[role="dialog"][aria-modal="true"]');
 const atas = (page: Page) => dialog(page).last();
 
@@ -390,7 +390,7 @@ async function dalamPopup(page: Page, tab: string, F: string, nama: string, labe
 
   // Tinjau jawaban / Catat keputusan WA
   if (/Jawaban screening|Catat keputusan/.test(teksD + label)) {
-    if (await klikTeks(d, /^Lanjut ke/)) {
+    if (await klikTeks(d, /^(Lanjut ke|Pindahkan ke)/)) {
       if ((await dialog(page).count()) > 1) {
         await foto(page, `${tab}-${siput(label)}-tegas-lanjut`, { ...ket('Lanjut ke …'), jenis: 'tegas', tampak: 'Penegasan "Lanjut ke …?" — Ya TIDAK ditekan' });
         await page.keyboard.press('Escape');
@@ -445,9 +445,9 @@ async function dalamPopup(page: Page, tab: string, F: string, nama: string, labe
     return;
   }
 
-  // Rincian lamaran → Ubah data
-  if (/Rincian/.test(label) && (await klikTeks(d, /^Ubah data/))) {
-    await foto(page, `${tab}-rincian-ubah-data`, { ...ket('Ubah data'), jenis: 'popup', gulir: true, tampak: 'Ubah data lamaran — Simpan perubahan TIDAK ditekan' });
+  // Detail kandidat → Edit (9h butir 4, 30 Oktober 2026)
+  if (/Detail kandidat/.test(label) && (await klikTeks(d, /^Edit$/))) {
+    await foto(page, `${tab}-detail-edit`, { ...ket('Edit'), jenis: 'popup', gulir: true, tampak: 'Edit data & posisi — Simpan perubahan TIDAK ditekan' });
   }
 }
 

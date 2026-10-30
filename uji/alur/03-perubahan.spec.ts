@@ -101,7 +101,7 @@ test.describe('6. Perubahan di tengah jalan', () => {
     const k = await buatKandidat(admin, L.id, 'Lepas Sesudah');
     await lolosCv(admin, k);
     await waDibuka(admin, k);
-    await aksiLamaran(admin.api, k.id, { action: 'CATAT_PRESCREENING_WA', hasil: 'LANJUT' });
+    await aksiLamaran(admin.api, k.id, { action: 'PINDAH_PSIKOTES' });
     await lepasPrescreening(admin, L.id);
     await harapTab(k.id, 'PSIKOTES');
     await buatLinkTes(admin, k);
@@ -118,7 +118,7 @@ test.describe('6. Perubahan di tengah jalan', () => {
     await harapTab(k.id, 'LOLOS_CV', 'jejak WA menahan di Lolos CV');
     await buatLinkTes(admin, k, 409);
     // Keputusan tetap bisa dicatat walau prescreening sudah dilepas.
-    await aksiLamaran(admin.api, k.id, { action: 'CATAT_PRESCREENING_WA', hasil: 'LANJUT' });
+    await aksiLamaran(admin.api, k.id, { action: 'PINDAH_PSIKOTES' });
     await buatLinkTes(admin, k, 200);
   });
 
@@ -148,11 +148,11 @@ test.describe('6. Perubahan di tengah jalan', () => {
     expect(tolak.teks).toMatch(/WhatsApp/);
     expect(() => tautanTerakhir(k.email, '/s/'), 'tidak ada tautan /s/ yang berangkat').toThrow();
     expect(await prisma.screeningSubmission.count({ where: { applicationId: k.id, jenis: 'PRESCREENING' } })).toBe(0);
-    // Mode kandidat tetap WhatsApp: "Catat keputusan" masih jalan.
-    await aksiLamaran(admin.api, k.id, { action: 'CATAT_PRESCREENING_WA', hasil: 'LANJUT' });
+    // Mode kandidat tetap WhatsApp: "Pindahkan ke Psikotes" masih jalan.
+    await aksiLamaran(admin.api, k.id, { action: 'PINDAH_PSIKOTES' });
   });
 
-  test('mode aplikasi → WA saat kandidat memegang /s/ — "Catat keputusan" ditolak', async ({ admin }) => {
+  test('mode aplikasi → WA saat kandidat memegang /s/ — "Pindahkan ke Psikotes" ditolak sebelum menjawab', async ({ admin }) => {
     const L = await buatLowonganUji(admin, { nama: 'Aplikasi ke WA', tes: ['PAPI'], prescreening: true, mode: 'APLIKASI' });
     const k = await buatKandidat(admin, L.id, 'Aplikasi ke WA');
     await lolosCv(admin, k);
@@ -172,7 +172,7 @@ test.describe('6. Perubahan di tengah jalan', () => {
       positionId: L.id,
       isi: TEMPLATE_WA_UJI,
     });
-    await ditolak(admin.api, `/api/hrd/lamaran/${k.id}`, { action: 'CATAT_PRESCREENING_WA', hasil: 'LANJUT' });
+    await ditolak(admin.api, `/api/hrd/lamaran/${k.id}`, { action: 'PINDAH_PSIKOTES' });
     await harapTab(k.id, 'LOLOS_CV');
   });
 

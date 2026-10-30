@@ -18,7 +18,9 @@
 /** Pop-up yang dicatat, beserta sebutannya di peringatan. Kunci tetap. */
 export const JENDELA_DIBUKA = {
   KIRIM: 'jendela kirim',
+  /** Pop-up "Catat keputusan" WA dibuang 30 Oktober 2026 (9g) — kuncinya tetap untuk catatan lama. */
   CATAT_KEPUTUSAN: 'Catat keputusan',
+  PINDAH: 'Pindahkan ke tahap berikutnya',
   TINJAU_HASIL: 'Tinjau hasil',
   TINJAU_JAWABAN: 'Tinjau jawaban',
   TIDAK_LOLOS: 'Tidak lolos',

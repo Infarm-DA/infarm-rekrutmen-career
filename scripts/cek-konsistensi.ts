@@ -149,6 +149,7 @@ async function main() {
   const { periksaTemplateKiriman } = await import('../src/lib/template-kiriman');
   const { namaTesDisebut } = await import('../src/lib/nama-tes');
   const { statusLowongan } = await import('../src/lib/lowongan');
+  const { alasanMundur } = await import('../src/lib/alasan-mundur');
 
   const sekarang = new Date();
 
@@ -247,6 +248,43 @@ async function main() {
       'orang yang sama berjalan dua kali pada satu lowongan (email sama)',
       dobel.map((g) => `${depan(g[0].applicantName)} · ${lowonganPer.get(g[0].positionId!)?.name ?? '?'} · ${g.length} lamaran`),
     );
+
+    // Status NEW tapi tabnya bukan Inbox: bekas "Batalkan lolos CV" sebelum
+    // BUKA_LAGI dijaga status (keputusan 9h, 30 Oktober 2026) — statusnya
+    // kembali NEW sementara tabnya tetap dihitung dari jejak. Tidak merusak
+    // tab, tapi status & tab berselisih.
+    lapor(
+      'info',
+      'lamaran berstatus NEW yang terbaca di tab selain Inbox (bekas "Batalkan lolos CV")',
+      corong
+        .filter((a) => a.status === 'NEW' && tabPer.get(a.id) && tabPer.get(a.id) !== 'BELUM_SCREENING')
+        .map((a) => `lamaran ${pendek(a.id)} · tab ${tabPer.get(a.id)}`),
+    );
+  });
+
+  // -------------------------------------------------------------------------
+  // Alasan Mengundurkan diri (keputusan 9h, 30 Oktober 2026)
+  // -------------------------------------------------------------------------
+  await bagian('12. Alasan Mengundurkan diri', async () => {
+    let mundur: { id: string; alasanMundur: string | null }[];
+    try {
+      mundur = await prisma.application.findMany({
+        where: { status: 'MENGUNDURKAN_DIRI' },
+        select: { id: true, alasanMundur: true },
+      });
+    } catch {
+      lapor('info', 'kolom alasan_mundur belum ada — migrasi 20261110090000_alasan_mundur belum dipasang', ['lewati']);
+      return;
+    }
+    // Kode yang tidak ada di prisma/data/alasan-mundur.json: daftarnya disunting
+    // tanpa memperhatikan baris lama — tampil sebagai kode mentah.
+    lapor(
+      'salah',
+      'alasan mundur berkode yang tidak ada di prisma/data/alasan-mundur.json',
+      mundur.filter((a) => a.alasanMundur && !alasanMundur(a.alasanMundur)).map((a) => `lamaran ${pendek(a.id)} · ${a.alasanMundur}`),
+    );
+    const lama = mundur.filter((a) => !a.alasanMundur).length;
+    lapor('info', 'mengundurkan diri tanpa kode alasan (data lama — teks bebas tampil apa adanya)', lama ? [`${lama} lamaran`] : []);
   });
 
   // -------------------------------------------------------------------------

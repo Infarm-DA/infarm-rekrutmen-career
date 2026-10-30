@@ -10,6 +10,7 @@ import {
   buatLowonganUji,
   diubahPadaLowongan,
   ditolak,
+  harapTab,
   kirim,
   lolosCv,
   lowonganContoh,
@@ -113,36 +114,42 @@ test.describe('9. Dua HRD menyunting lowongan yang sama', () => {
   });
 });
 
-test.describe('9b. Dua HRD mencatat keputusan prescreening WhatsApp', () => {
+test.describe('9b. Dua HRD memutuskan prescreening WhatsApp', () => {
   // 22 Oktober 2026 (temuan audit 6 / N5): keputusan kedua ditolak 409, dan
-  // yang kalah tidak mengirim surat penolakan.
-  test('Lanjut vs Tidak lolos berbarengan — tepat satu tercatat', async ({ admin, hrd1, hrd2 }) => {
+  // yang kalah tidak mengirim surat penolakan. Sejak keputusan 9g (30 Oktober
+  // 2026) "Catat keputusan" dibuang: Pindahkan ke Psikotes vs Tidak lolos.
+  test('Pindahkan ke Psikotes vs Tidak lolos berbarengan — tepat satu tercatat', async ({ admin, hrd1, hrd2 }) => {
     const L = await buatLowonganUji(admin, { nama: 'Dua HRD WA', tes: ['PAPI'], prescreening: true, templateWa: true });
     const k = await buatKandidat(admin, L.id, 'Dua HRD WA');
     await lolosCv(admin, k);
     await waDibuka(admin, k);
 
     const url = `/api/hrd/lamaran/${k.id}`;
-    const [lanjut, tolak] = await Promise.all([
-      hrd1.api.post(url, { data: { action: 'CATAT_PRESCREENING_WA', hasil: 'LANJUT' } }),
-      hrd2.api.post(url, { data: { action: 'TOLAK_PRESCREENING_WA', note: 'Uji dua HRD — tidak sesuai', kabar: 'EMAIL' } }),
+    const [pindah, tolak] = await Promise.all([
+      hrd1.api.post(url, { data: { action: 'PINDAH_PSIKOTES' } }),
+      hrd2.api.post(url, {
+        data: { action: 'ABAIKAN', note: 'Uji dua HRD — tidak sesuai', kabar: 'EMAIL', alasanKode: 'TEKNIS_BELUM_SESUAI' },
+      }),
     ]);
-    expect([lanjut.status(), tolak.status()].sort(), 'satu 200, satu 409').toEqual([200, 409]);
+    expect([pindah.status(), tolak.status()].sort(), 'satu 200, satu 409').toEqual([200, 409]);
 
+    const tolakMenang = tolak.status() === 200;
     const baris = await prisma.screeningSubmission.findMany({
       where: { applicationId: k.id, jenis: 'PRESCREENING_WA' },
-      select: { hasilTinjauan: true },
+      select: { hasilTinjauan: true, sowDicatat: true, catatanTinjauan: true },
     });
-    expect(baris.length, 'satu baris keputusan').toBe(1);
-    const tolakMenang = tolak.status() === 200;
-    expect(baris[0].hasilTinjauan).toBe(tolakMenang ? 'TIDAK_LOLOS' : 'LANJUT');
+    expect(baris.length, 'satu baris WA').toBe(1);
+    expect(baris[0].hasilTinjauan).toBe(tolakMenang ? null : 'LANJUT');
+    expect(baris[0].sowDicatat, 'sikap SoW tidak dicatat (9g)').toBeNull();
+    expect(baris[0].catatanTinjauan, 'catatan tidak dicatat (9g)').toBeNull();
+    await harapTab(k.id, tolakMenang ? 'TIDAK_LOLOS' : 'PSIKOTES');
     expect(suratUntuk(k.email).length, 'surat penolakan hanya kalau Tidak lolos yang tercatat').toBe(tolakMenang ? 1 : 0);
 
     // Keputusan berikutnya (berurutan) juga ditolak — tidak menimpa.
-    await ditolak(hrd1.api, url, { action: 'CATAT_PRESCREENING_WA', hasil: 'CADANGAN' }, [409]);
+    await ditolak(hrd1.api, url, { action: 'PINDAH_PSIKOTES' }, [409]);
   });
 
-  test('peringatan "sedang dibuka HRD lain" di pop-up Catat keputusan', async ({ admin, hrd1, hrd2 }) => {
+  test('peringatan "sedang dibuka HRD lain" di jendela Tidak lolos', async ({ admin, hrd1, hrd2 }) => {
     const L = await buatLowonganUji(admin, { nama: 'Peringatan Dua HRD', tes: ['PAPI'], prescreening: true, templateWa: true });
     const k = await buatKandidat(admin, L.id, 'Peringatan Dua HRD');
     await lolosCv(admin, k);
@@ -151,22 +158,17 @@ test.describe('9b. Dua HRD mencatat keputusan prescreening WhatsApp', () => {
     const buka = await kirim<{ lain: unknown[] }>(hrd1.api, '/api/hrd/jendela-dibuka', {
       aksi: 'BUKA',
       lamaranIds: [k.id],
-      jendela: 'CATAT_KEPUTUSAN',
+      jendela: 'TIDAK_LOLOS',
     });
     expect(buka.lain.length, 'belum ada HRD lain').toBe(0);
-    const kedua = await kirim<{ lain: { nama?: string }[] }>(hrd2.api, '/api/hrd/jendela-dibuka', {
-      aksi: 'BUKA',
-      lamaranIds: [k.id],
-      jendela: 'CATAT_KEPUTUSAN',
-    });
-    expect(kedua.lain.length, 'hrd1 terbaca sedang membuka').toBeGreaterThan(0);
 
-    // Layar: hrd2 membuka pop-up yang sama dan melihat peringatannya.
+    // Layar: hrd2 membuka jendela Tidak lolos dan melihat peringatannya.
     await hrd2.page.goto(`${BASE}/hrd/lamaran?tab=LOLOS_CV&posisi=${L.id}`);
-    await hrd2.page.getByRole('button', { name: 'Catat keputusan' }).first().click();
+    await hrd2.page.getByRole('button', { name: `Tindakan lain untuk ${k.nama}` }).click();
+    await hrd2.page.getByRole('menu').getByRole('button', { name: 'Tidak lolos' }).click();
     await expect(hrd2.page.getByText(/Sedang dibuka HRD lain/i)).toBeVisible();
 
-    await kirim(hrd1.api, '/api/hrd/jendela-dibuka', { aksi: 'TUTUP', lamaranIds: [k.id], jendela: 'CATAT_KEPUTUSAN' });
+    await kirim(hrd1.api, '/api/hrd/jendela-dibuka', { aksi: 'TUTUP', lamaranIds: [k.id], jendela: 'TIDAK_LOLOS' });
   });
 });
 
@@ -175,7 +177,7 @@ test.describe('10. Pengaman surat staging', () => {
     // Picu satu surat sendiri — skenario ini tidak boleh bergantung pada urutan.
     const C = await lowonganContoh('C');
     const k = await buatKandidat(admin, C.id, 'Surat');
-    await aksiLamaran(admin.api, k.id, { action: 'ABAIKAN', kabar: 'EMAIL' });
+    await aksiLamaran(admin.api, k.id, { action: 'ABAIKAN', kabar: 'EMAIL', alasanKode: 'TEKNIS_BELUM_SESUAI', positionId: C.id });
     expect(suratUntuk(k.email).length, 'surat penolakan tercatat sebagai tertahan').toBe(1);
 
     const surat = suratTertahan();

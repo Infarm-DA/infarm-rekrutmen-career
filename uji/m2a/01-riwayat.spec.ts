@@ -66,56 +66,46 @@ test('A. jalur penuh: Inbox → Lolos CV → Psikotes → Interview → Offering
   expect(r.find((b) => b.keadaan === 'bergabung')!.jadwalPada!.toISOString()).toBe('2026-10-19T17:00:00.000Z');
 });
 
-test('B. prescreening WA: WA dibuka, "kandidat menjawab pada", Lanjut — dan jam yang salah membatalkan semuanya', async ({ admin }) => {
+test('B. prescreening WA: WA dibuka lalu Pindahkan ke Psikotes — tanpa baris "menjawab" (keputusan 9g)', async ({ admin }) => {
   const L = await buatLowongan(admin, { nama: 'WA', tes: ['PAPI'], mode: 'WHATSAPP', template: true });
   const k = await buatKandidat(admin, L.id, 'WA lanjut', surel());
   await lolosCv(admin, k);
   await waDibuka(admin, k, TEMPLATE('WA'));
   // WA dibuka LAGI tidak menambah baris.
   await waDibuka(admin, k, TEMPLATE('WA'));
-  const sebelum = (await riwayat(k.id)).length;
 
-  // Jam di masa depan: ditolak, dan TIDAK ADA yang berubah (keputusan ikut batal).
-  await aksiLamaran(admin.api, k.id, { action: 'CATAT_PRESCREENING_WA', hasil: 'LANJUT', menjawabPada: wib(120) }, 400);
-  expect((await riwayat(k.id)).length).toBe(sebelum);
-  expect(
-    await prisma.screeningSubmission.count({ where: { applicationId: k.id, hasilTinjauan: { not: null } } }),
-    'keputusan tidak tersimpan',
-  ).toBe(0);
-  // Jam yang tidak terbaca: ditolak.
-  await aksiLamaran(admin.api, k.id, { action: 'CATAT_PRESCREENING_WA', hasil: 'LANJUT', menjawabPada: 'kemarin' }, 400);
+  // Bentuk lama "Catat keputusan" (jam menjawab) sudah tidak diterima.
+  await aksiLamaran(admin.api, k.id, { action: 'CATAT_PRESCREENING_WA', hasil: 'LANJUT', menjawabPada: wib(-1) }, 400);
 
-  const jam = wib(-1);
-  await aksiLamaran(admin.api, k.id, { action: 'CATAT_PRESCREENING_WA', hasil: 'LANJUT', menjawabPada: jam });
+  await aksiLamaran(admin.api, k.id, { action: 'PINDAH_PSIKOTES' });
   const r = await riwayat(k.id);
   expect(ringkas(r)).toEqual([
     'diterima:->BELUM_SCREENING',
     'lolos_cv:BELUM_SCREENING>LOLOS_CV',
     'wa_dibuka:LOLOS_CV>LOLOS_CV',
-    'menjawab:LOLOS_CV>LOLOS_CV',
     'diputuskan:LOLOS_CV>PSIKOTES',
   ]);
-  const jawab = r.find((b) => b.keadaan === 'menjawab')!;
-  expect(jawab.terjadiPada.toISOString(), 'jam yang diketik HRD').toBe(new Date(`${jam}:00+07:00`).toISOString());
-  expect(jawab.olehId, 'oleh = HRD yang mengetik jamnya').toBe(admin.id);
+  expect(r.find((b) => b.keadaan === 'diputuskan')!.olehId).toBe(admin.id);
 });
 
-test('C. Tidak lolos lewat Catat keputusan WA (membawa jam jawaban) + Tidak lolos Inbox', async ({ admin }) => {
+test('C. Tidak lolos prescreening WA (jalur ABAIKAN, tanpa catatan prescreening) + Tidak lolos Inbox', async ({ admin }) => {
   const L = await buatLowongan(admin, { nama: 'WA tolak', tes: ['PAPI'], mode: 'WHATSAPP', template: true });
   const k = await buatKandidat(admin, L.id, 'WA tolak', surel());
   await lolosCv(admin, k);
   await waDibuka(admin, k, TEMPLATE('WA tolak'));
   await aksiLamaran(admin.api, k.id, {
-    action: 'TOLAK_PRESCREENING_WA', note: 'Tidak sesuai (uji M2a)', sow: null, kabar: 'TIDAK', menjawabPada: wib(-2),
+    action: 'ABAIKAN', note: 'Tidak sesuai (uji M2a)', kabar: 'TIDAK', alasanKode: 'TEKNIS_BELUM_SESUAI',
   });
-  expect(ringkas(await riwayat(k.id)).slice(-2)).toEqual(['menjawab:LOLOS_CV>LOLOS_CV', 'tidak_lolos:LOLOS_CV>TIDAK_LOLOS']);
+  expect(ringkas(await riwayat(k.id)).slice(-1)).toEqual(['tidak_lolos:LOLOS_CV>TIDAK_LOLOS']);
   expect((await prisma.application.findUniqueOrThrow({ where: { id: k.id } })).tahapKeluar).toBe('LOLOS_CV');
 
   const k2 = await buatKandidat(admin, L.id, 'Inbox tolak', surel());
-  await aksiLamaran(admin.api, k2.id, { action: 'ABAIKAN', note: '', kabar: 'TIDAK' });
+  await aksiLamaran(admin.api, k2.id, { action: 'ABAIKAN', note: '', kabar: 'TIDAK', alasanKode: 'TEKNIS_BELUM_SESUAI', positionId: L.id });
   expect(ringkas(await riwayat(k2.id))).toEqual(['diterima:->BELUM_SCREENING', 'tidak_lolos:BELUM_SCREENING>TIDAK_LOLOS']);
   await aksiLamaran(admin.api, k2.id, { action: 'BUKA_LAGI' });
   expect(ringkas(await riwayat(k2.id)).at(-1)).toBe('dibuka_lagi:TIDAK_LOLOS>BELUM_SCREENING');
+  // BUKA_LAGI dijaga status (9h): lamaran yang tidak "tidak lolos" ditolak.
+  await aksiLamaran(admin.api, k2.id, { action: 'BUKA_LAGI' }, 409);
 });
 
 test('D. Cadangan ↔ batal, Mengundurkan diri ↔ batal', async ({ admin }) => {
@@ -123,7 +113,7 @@ test('D. Cadangan ↔ batal, Mengundurkan diri ↔ batal', async ({ admin }) => 
   const k = await buatKandidat(admin, L.id, 'Keluar', surel());
   await aksiLamaran(admin.api, k.id, { action: 'CADANGAN', alasan: 'uji' });
   await aksiLamaran(admin.api, k.id, { action: 'BATAL_CADANGAN' });
-  await aksiLamaran(admin.api, k.id, { action: 'MUNDUR', alasan: 'uji' });
+  await aksiLamaran(admin.api, k.id, { action: 'MUNDUR', alasanKode: 'TAWARAN_LAIN', alasan: 'uji' });
   await aksiLamaran(admin.api, k.id, { action: 'BATAL_MUNDUR' });
   expect(ringkas(await riwayat(k.id))).toEqual([
     'diterima:->BELUM_SCREENING',

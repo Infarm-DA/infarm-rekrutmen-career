@@ -252,36 +252,35 @@ test('Pengguna, lowongan, departemen, user peminta, jenis form, simulasi', async
   await expect(hs).toBeHidden();
 });
 
-test('Progress rekrutmen: Catat keputusan WA Lanjut, Cadangan massal', async ({ admin }) => {
+test('Progress rekrutmen: Pindahkan ke Psikotes (WA) & Cadangkan massal — penegasan berdaftar nama', async ({ admin }) => {
   test.setTimeout(10 * 60_000);
   const { page } = admin;
   const low = await lowongan(admin, 'Penegasan WA', ['PAPI'], true);
 
-  // Catat keputusan WA → Lanjut: sikap SoW dibacakan, amber kalau belum menjawab.
+  // Pindahkan ke Psikotes (keputusan 9g): penegasan menyebut nama & tujuannya.
   const k = await buatKandidat(admin, low.id, 'WA');
   await lolosCv(admin, k);
   await page.goto(`/hrd/lamaran?tab=LOLOS_CV&posisi=${low.id}`);
   await page.getByRole('row').filter({ hasText: k.nama }).getByRole('button', { name: /^Tindakan lain untuk/ }).click();
-  await page.getByRole('button', { name: 'Catat keputusan', exact: true }).click();
-  await page.getByRole('button', { name: /^Lanjut ke / }).click();
-  const lj = dialog(page, /^Lanjutkan ke /);
+  await page.getByRole('menu').getByRole('button', { name: /^Pindahkan ke / }).click();
+  const lj = dialog(page, /^Pindahkan ke .*\?$/);
   await expect(lj).toBeVisible();
-  await expect(lj.getByText('belum menyatakan sikap terhadap SoW', { exact: false })).toBeVisible();
-  await foto(page, '18-catat-keputusan-lanjut');
+  await expect(lj.getByText(k.nama, { exact: false })).toBeVisible();
+  await foto(page, '18-pindahkan-psikotes');
   await lj.getByRole('button', { name: 'Batal' }).click();
   await expect(lj).toBeHidden();
-  await page.keyboard.press('Escape');
 
-  // Cadangan massal di Inbox.
+  // Cadangkan massal di Inbox.
   const a = await buatKandidat(admin, low.id, 'Inbox A');
   const b = await buatKandidat(admin, low.id, 'Inbox B');
   await page.goto(`/hrd/lamaran?tab=BELUM_SCREENING&posisi=${low.id}`);
   for (const x of [a, b]) await page.getByRole('row').filter({ hasText: x.nama }).getByRole('checkbox').check();
-  await page.getByRole('button', { name: 'Cadangan', exact: true }).click();
-  const cd = dialog(page, 'Jadikan 2 lamaran cadangan?');
+  await page.getByRole('button', { name: 'Cadangkan…', exact: true }).click();
+  const cd = dialog(page, 'Cadangkan 2 kandidat?');
   await expect(cd).toBeVisible();
+  for (const x of [a, b]) await expect(cd.getByText(x.nama, { exact: false })).toBeVisible();
   await foto(page, '19-cadangan-massal');
-  await cd.getByRole('button', { name: 'Ya, jadikan cadangan' }).click();
+  await cd.getByRole('button', { name: 'Ya, cadangkan' }).click();
   await expect(cd).toBeHidden();
   await expect
     .poll(async () => (await prisma.application.findUniqueOrThrow({ where: { id: a.id }, select: { status: true } })).status)

@@ -112,7 +112,7 @@ test.describe.serial('Keputusan HRD — interview & sesi dibatalkan', () => {
     await expect(page.getByLabel(`Pilih ${ctx.batal!.nama}`).or(page.getByText(ctx.batal!.nama).first())).toBeVisible();
     await tangkap(page, 'tidak-lolos-chip-sesi-dibatalkan');
     await page.getByRole('button', { name: `Tindakan lain untuk ${ctx.batal!.nama}` }).click();
-    await page.getByRole('menu').getByRole('button', { name: 'Rincian lamaran' }).click();
+    await page.getByRole('menu').getByRole('button', { name: 'Detail kandidat' }).click();
     const rinci = page.getByRole('dialog');
     await expect(rinci.getByText('Sesi dibatalkan', { exact: false })).toBeVisible();
     await expect(rinci.getByText('alasan tidak tercatat')).toHaveCount(0);

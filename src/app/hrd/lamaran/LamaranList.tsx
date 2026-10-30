@@ -14,6 +14,7 @@ import PanelWaInterview from '../_ui/PanelWaInterview';
 import KonfirmasiKirim, { type PenerimaSurat } from '../_ui/KonfirmasiKirim';
 import Penegasan from '../_ui/Penegasan';
 import { DaftarNamaMassal } from '../_ui/DaftarNamaMassal';
+import { PeringatanDuaHrd } from '../_ui/PeringatanDuaHrd';
 import KirimHasilMassal from '../_ui/KirimHasilMassal';
 import PindahLolosCv, { type KandidatPindah } from '../_ui/PindahLolosCv';
 import type { KandidatPemetaan } from '../_ui/PemilihLowonganKandidat';
@@ -4933,6 +4934,11 @@ export default function LamaranList({
               );
             }}
           >
+            <PeringatanDuaHrd
+              lamaranIds={daftar.map((i) => i.id)}
+              jendela="PINDAH"
+              namaKandidat={new Map(daftar.map((i) => [i.id, i.applicantName ?? i.applicantEmail]))}
+            />
             <DaftarNamaMassal
               baris={daftar.map((i) => ({
                 id: i.id,
