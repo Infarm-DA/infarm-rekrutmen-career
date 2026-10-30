@@ -249,3 +249,32 @@ export function peringatanTidakLolos(args: {
   }
   return hasil;
 }
+
+/**
+ * Jalan "Lolos, lanjut …" di Tinjau hasil, per tab (9i butir 13, 30 Oktober 2026).
+ *
+ *   Psikotes    keputusan sesi `INTERVIEW` (lolos psikotes)
+ *   Tes teknis  keputusan atas JAWABAN tes teknis (`LANJUT`) — keputusan sesi
+ *               `INTERVIEW` sudah tercatat sejak lolos psikotes, dan mengulanginya
+ *               ditolak (BUG-005). Hanya setelah jawabannya masuk.
+ *
+ * Alur lama saja; alur gabung (9i) memakai aturannya sendiri. Dipakai layar DAN
+ * kedua route (sesi `DECIDE`, jawaban screening).
+ */
+export type JalurLolosTes =
+  | { boleh: true; jalur: 'KEPUTUSAN_SESI' | 'JAWABAN_UJIAN' }
+  | { boleh: false; sebab: string };
+
+export const PESAN_LOLOS_TES_TEKNIS =
+  'Kandidat ini sudah lolos psikotes. Untuk meloloskan tes teknis, pakai “Lolos, lanjut interview” ' +
+  'di Tinjau hasil — keputusannya dicatat atas jawaban tes teknisnya.';
+
+export function jalurLolosTes(d: { tab: TabLamaran; ujianDijawab: boolean }): JalurLolosTes {
+  if (d.tab === 'PSIKOTES') return { boleh: true, jalur: 'KEPUTUSAN_SESI' };
+  if (d.tab === 'TES_TEKNIS') {
+    return d.ujianDijawab
+      ? { boleh: true, jalur: 'JAWABAN_UJIAN' }
+      : { boleh: false, sebab: 'Jawaban tes teknis belum masuk. Kandidat bisa diloloskan setelah menjawab.' };
+  }
+  return { boleh: false, sebab: 'Keputusan lolos hanya di tab Psikotes atau Tes teknis.' };
+}
