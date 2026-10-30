@@ -23,7 +23,7 @@ import {
 } from '@/lib/screening';
 import { NaskahTampil } from '@/app/_ui/NaskahTampil';
 import { kelasTombol } from '@/app/hrd/_ui/Tombol';
-import { KELAS_ISIAN } from '@/app/hrd/_ui/Isian';
+import { KELAS_ISIAN_KANDIDAT } from '@/app/hrd/_ui/Isian';
 import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 
 /**
@@ -104,7 +104,7 @@ type Props = {
 };
 
 const kotak =
-  `${KELAS_ISIAN} mt-1 w-full text-dasar`;
+  `${KELAS_ISIAN_KANDIDAT} mt-1 w-full`;
 
 export default function FormScreeningKandidat({
   token,

@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { PENDIDIKAN, perluKeteranganPendidikan, periksaPendidikan } from '@/lib/profil-kandidat';
 import { kelasTombol } from '@/app/hrd/_ui/Tombol';
-import { KELAS_ISIAN } from '@/app/hrd/_ui/Isian';
+import { KELAS_ISIAN_KANDIDAT } from '@/app/hrd/_ui/Isian';
 import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 
 /**
@@ -32,7 +32,7 @@ import { Pilihan } from '@/app/hrd/_ui/Pilihan';
  */
 
 const field =
-  `${KELAS_ISIAN} w-full text-dasar`;
+  `${KELAS_ISIAN_KANDIDAT} w-full`;
 const label = 'mb-1 block text-dasar font-medium text-tinta';
 
 export default function ProfileForm({
