@@ -529,7 +529,7 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
         const tujuan = emailKandidat(sesi);
         if (!tujuan) {
           return NextResponse.json(
-            { message: 'Sesi ini tidak punya alamat email tujuan. Betulkan lewat “Ubah data”.' },
+            { message: 'Sesi ini tidak punya alamat email tujuan. Betulkan lewat Detail kandidat → Edit.' },
             { status: 400 },
           );
         }

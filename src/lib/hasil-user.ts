@@ -461,7 +461,7 @@ export function satuLowonganSaja(
       ok: false,
       alasan: `Belum dipetakan ke lowongan mana pun: ${tanpaLowongan
         .map((k) => k.nama)
-        .join(', ')}. Petakan dulu lewat tombol "Ubah data" di rincian lamarannya.`,
+        .join(', ')}. Petakan dulu lewat Detail kandidat → Edit.`,
     };
   }
 

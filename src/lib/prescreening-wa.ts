@@ -159,7 +159,7 @@ export async function pesanWaUntuk(lamaranId: string, isiDisunting?: string | nu
   const l = await bacaLamaran(lamaranId);
   if (!l) throw new PrescreeningWaError('Lamaran tidak ditemukan.', 404);
   const nomor = bacaNomor(l.phone);
-  if (!nomor.ok) throw new PrescreeningWaError(`${nomor.alasan} Betulkan lewat "Ubah data & posisi".`);
+  if (!nomor.ok) throw new PrescreeningWaError(`${nomor.alasan} Betulkan lewat "Detail kandidat → Edit".`);
   const bahan = await bahanPesanWa(l.positionId);
   // Versi yang dipilih rotasi (atau HRD) untuk kandidat ini — "Buka lagi" dan
   // antrean yang dilanjutkan memakai versi yang SAMA, lewat `templateId` yang

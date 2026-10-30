@@ -967,8 +967,8 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
           />
         </dl>
         <p className="mt-3 text-meta text-tinta-redup">
-          Salah ketik masih bisa dibetulkan sesudahnya — buka <strong>Rincian</strong> pada baris
-          orangnya, lalu tekan <strong>Ubah data</strong>. Tidak perlu mencatat lamaran baru.
+          Salah ketik masih bisa dibetulkan sesudahnya — buka <strong>Detail kandidat</strong> (menu ⋯) pada baris
+          orangnya, lalu tekan <strong>Edit</strong>. Tidak perlu mencatat lamaran baru.
         </p>
       </div>
 

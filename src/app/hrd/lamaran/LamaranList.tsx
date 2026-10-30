@@ -1502,7 +1502,7 @@ export default function LamaranList({
                 <>
                   <strong>Link tesnya tidak berubah</strong> — yang lama tetap berlaku, tidak ada
                   yang diterbitkan dan tidak ada yang dimatikan. Alamatnya dibaca ulang, jadi kalau
-                  baru dibetulkan lewat “Ubah data”, surat ini yang berangkat ke alamat barunya.
+                  baru dibetulkan lewat Detail kandidat → Edit, surat ini yang berangkat ke alamat barunya.
                 </>
               ),
               jalankan: () => void kirimUlangUndangan(it),
@@ -1790,31 +1790,16 @@ export default function LamaranList({
       );
     }
 
-    /* KELOMPOK RINCIAN — dulu tombol kecil di sel tanggal dan di dalam jendela
-       Rincian. Keduanya tetap ada; menu ini menambah jalan, bukan memindahkan. */
+    /* DETAIL KANDIDAT — SATU tombol (keputusan 9h butir 4, 30 Oktober 2026),
+       menggantikan tiga jalan ke jendela yang sama: "Rincian" di sel tanggal,
+       "Rincian lamaran", dan "Ubah data & posisi" di menu ini. Menyunting
+       data & posisi = tombol Edit di dalam panelnya. */
     tambah(
-      'RINCIAN',
+      'DETAIL',
       false,
       (kelas) => (
         <button onClick={() => setRincianFor(it.id)} className={kelas}>
-          Rincian lamaran
-        </button>
-      ),
-      'biasa',
-      'rincian',
-    );
-    tambah(
-      'UBAH_DATA',
-      false,
-      (kelas) => (
-        <button
-          onClick={() => {
-            setRincianFor(it.id);
-            setSunting(true);
-          }}
-          className={kelas}
-        >
-          Ubah data &amp; posisi
+          Detail kandidat
         </button>
       ),
       'biasa',
@@ -3669,7 +3654,7 @@ export default function LamaranList({
                   {/* "Cek nama" (26 Oktober 2026): nama tampak seperti nama akun
                       email. Peringatan saja — padam setelah Ubah data disimpan. */}
                   {perluCekNama({ nama: it.applicantName, email: it.applicantEmail, namaDicek: it.namaDicek }) && (
-                    <span title={`Nama tampak seperti nama akun: ${alasanCekNama(it.applicantName, it.applicantEmail).join(', ')}. Betulkan lewat Ubah data.`}>
+                    <span title={`Nama tampak seperti nama akun: ${alasanCekNama(it.applicantName, it.applicantEmail).join(', ')}. Betulkan lewat Detail kandidat → Edit.`}>
                       <Pil text="cek nama" cls="bg-amber-100 text-amber-800" />
                     </span>
                   )}
@@ -3751,28 +3736,8 @@ export default function LamaranList({
                   timeZone: 'Asia/Jakarta',
                 })}
 
-                {/**
-                 * SATU tombol menggantikan dua panah, dan letaknya DI DALAM sel
-                 * tanggal (29 Agustus 2026).
-                 *
-                 * Sebelumnya ada dua `<details>` bertumpuk di baris tersendiri
-                 * di bawah tiap lamaran: "Rincian lamaran" dan "Isi email".
-                 * Keduanya menjawab satu pertanyaan yang sama — *lamaran ini
-                 * isinya apa* — dan membukanya MENDORONG seluruh baris di
-                 * bawahnya, memindahkan baris yang sedang dibaca orang.
-                 *
-                 * Ditaruh di bawah tanggal, bukan di baris sendiri, karena
-                 * baris tersendiri menambah tinggi pada SETIAP lamaran hanya
-                 * untuk satu tombol kecil — pada tiga ratus baris itu berarti
-                 * separuh daftar tergeser keluar layar. Sel tanggal isinya cuma
-                 * satu baris pendek dan ruang di bawahnya memang kosong.
-                 */}
-                <button
-                  onClick={() => setRincianFor(it.id)}
-                  className="mt-1.5 block rounded-lg border border-zinc-200 bg-white px-2 py-0.5 text-meta font-medium text-zinc-600 transition hover:bg-zinc-50 hover:text-tinta"
-                >
-                  Rincian
-                </button>
+                {/* Tombol "Rincian" di sel ini DIBUANG (keputusan 9h butir 4, 30 Oktober
+                    2026) — satu jalan ke panel Detail kandidat, lewat menu ⋯. */}
               </td>
 
               {/* `overflow-hidden` DI SEL-nya, bukan cuma di dalamnya.
@@ -4279,7 +4244,7 @@ export default function LamaranList({
             setRincianFor(null);
             setSunting(false);
           }}
-          label={`Rincian lamaran — ${rincianLamaran.applicantName ?? rincianLamaran.applicantEmail}`}
+          label={`Detail kandidat — ${rincianLamaran.applicantName ?? rincianLamaran.applicantEmail}`}
           // Judulnya berganti selagi formulir sunting terbuka — jendelanya
           // sama, isinya yang berganti (lihat catatan di bawah).
           // Saat membaca: NAMA jadi judul besar dan "Rincian lamaran" sebutan
@@ -4287,10 +4252,10 @@ export default function LamaranList({
           // 2026, permintaan HRD) — yang dicari di jendela ini orangnya.
           judul={
             sunting
-              ? 'Ubah data lamaran'
+              ? 'Edit data & posisi'
               : (rincianLamaran.applicantName ?? rincianLamaran.applicantEmail)
           }
-          judulKecil={sunting ? undefined : 'Rincian lamaran'}
+          judulKecil={sunting ? undefined : 'Detail kandidat'}
           keterangan={
             sunting
               ? 'Yang bisa diubah di sini hanya keterangan yang diketik orang. Tahap, sesi tes, dan jawaban kandidat tidak ikut — masing-masing punya tombolnya sendiri.'
@@ -4303,7 +4268,7 @@ export default function LamaranList({
                  tabel. Yang menyadari ada salah ketik menyadarinya sambil
                  membaca, dan di situlah tombolnya harus berada. */
               <button onClick={() => setSunting(true)} className={kelasTombol('sekunder', 'sedang')}>
-                Ubah data
+                Edit
               </button>
             )
           }

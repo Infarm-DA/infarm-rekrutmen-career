@@ -84,7 +84,7 @@ export default async function SuratPage() {
         berarti suratnya diterima server email tujuan — bukan berarti sudah dibaca orangnya.
         Alamat yang salah ketik tapi domainnya benar tetap diterima, lalu pantulannya masuk ke
         kotak surat Infarm tanpa diketahui aplikasi. Kalau kandidat tidak juga menjawab, periksa
-        lagi ejaan alamatnya lewat <strong>Rincian → Ubah data</strong>, lalu tekan{' '}
+        lagi ejaan alamatnya lewat <strong>Detail kandidat → Edit</strong>, lalu tekan{' '}
         <strong>Kirim ulang undangan</strong> di tab Psikotes.
       </p>
 

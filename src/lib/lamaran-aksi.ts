@@ -243,7 +243,7 @@ export async function terbitkanLinkTes(args: {
   // Input lamaran yang memang menyatakan tahap sebelumnya diproses di luar.
   if (!positionId && !args.lewatiGerbang) {
     throw new AksiLamaranError(
-      'Lamaran ini belum dipetakan ke lowongan, jadi gerbang prescreening tidak bisa diperiksa. Petakan lowongannya dulu lewat "Ubah data & posisi".',
+      'Lamaran ini belum dipetakan ke lowongan, jadi gerbang prescreening tidak bisa diperiksa. Petakan lowongannya dulu lewat "Detail kandidat → Edit".',
       409,
     );
   }

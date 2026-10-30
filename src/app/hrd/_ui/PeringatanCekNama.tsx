@@ -30,7 +30,7 @@ export function PeringatanCekNama({
             <span className="font-semibold">{k.nama}</span>
             {ubahData && (
               <button type="button" onClick={() => ubahData(k.id)} className="font-semibold text-brand-700 underline hover:text-brand-750">
-                Ubah data
+                Edit data
               </button>
             )}
           </li>

@@ -242,7 +242,7 @@ export default function SuratList({ baris }: { baris: BarisSurat[] }) {
             <>
               Seluruh surat ini <strong>pernah gagal terkirim</strong>. Kalau alasannya alamat yang
               keliru, mengirim ulang ke alamat yang sama akan gagal lagi — betulkan dulu lewat
-              “Ubah data” di Progress rekrutmen.
+              Detail kandidat → Edit di Progress rekrutmen.
               {(tanya === 'SEMUA'
                 ? baris.some((b) => b.terbitkanLinkBaru)
                 : Boolean(baris.find((b) => b.id === tanya)?.terbitkanLinkBaru)) && (

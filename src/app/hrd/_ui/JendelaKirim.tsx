@@ -588,7 +588,7 @@ export default function JendelaKirim({
           teks: null,
           dibukaPada: null,
           alasan: lewatWa
-            ? `${k.nomorAlasan ?? 'Nomor tidak terbaca.'} Betulkan lewat menu ⋯ → “Ubah data & posisi”.`
+            ? `${k.nomorAlasan ?? 'Nomor tidak terbaca.'} Betulkan lewat menu ⋯ → “Detail kandidat” → Edit.`
             : (k.nomorAlasan ?? 'Nomor tidak terbaca.'),
         });
         continue;

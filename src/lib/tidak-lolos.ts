@@ -170,7 +170,7 @@ export type PilihanPindahPsikotes =
 export function bolehPindahPsikotes(d: DasarTidakLolos): PilihanPindahPsikotes {
   if (d.tab !== 'LOLOS_CV') return { boleh: false, sebab: 'Kandidat ini sudah tidak di tab Lolos CV.' };
   if (!d.dipetakan) {
-    return { boleh: false, sebab: 'Posisinya belum dipetakan — petakan dulu lewat Ubah data & posisi.' };
+    return { boleh: false, sebab: 'Posisinya belum dipetakan — petakan dulu lewat Detail kandidat → Edit.' };
   }
   if (d.prescreeningAplikasi) {
     if (!d.prescreeningDijawab) return { boleh: false, sebab: 'Belum menjawab prescreening — tunggu jawabannya masuk.' };
