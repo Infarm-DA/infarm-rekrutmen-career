@@ -224,7 +224,7 @@ export const tabLamaranLabel: Record<
     text: 'Lolos CV',
     urut: 2,
     keterangan:
-      'Posisi sudah dipetakan. Kirim prescreening (beserta SoW) dari sini, lalu tinjau jawabannya. “Lanjut ke psikotes” hanya memindahkan kandidat — tidak mengirim apa pun.',
+      'Posisi sudah dipetakan. Kirim prescreening (beserta SoW) dari sini. Lewat aplikasi: tinjau jawabannya dulu; lewat WhatsApp: putuskan langsung dari barisnya. “Pindahkan ke Psikotes” hanya memindahkan kandidat — tidak mengirim apa pun.',
   },
   PSIKOTES: {
     text: 'Psikotes',
