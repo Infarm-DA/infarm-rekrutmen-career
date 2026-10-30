@@ -1,5 +1,11 @@
 # Peta dampak — Tahap H7 (H7a laporan 21 Oktober 2026; diperbarui sampai sesi akhir, 24 Oktober 2026)
 
+> **Keputusan HRD 30 Oktober 2026 (9g, 9h) — BELUM dibangun.** Seluruh tabel di bawah
+> masih menggambarkan kode sekarang. Dampak yang direncanakan (kode, gerbang server,
+> `cek:konsistensi`, uji otomatis, data lama) ada di bagian **"Keputusan 30 Oktober
+> 2026 — dampak yang direncanakan"** di ujung berkas; baris yang akan berubah diberi
+> tanda **berlaku setelah dibangun**.
+
 > **Sesi akhir (24 Oktober 2026, branch `ui-akhir`) — DITUTUP:** G1–G5 (gerbang tahap, §8b),
 > I14 (kiriman ulang jawaban Kraepelin yang sama tidak memajukan `answeredAt`), P15
 > (penegasan pemetaan lowongan yang memindahkan Lolos CV tanpa jejak), M3b (cetak
@@ -228,6 +234,12 @@ Kode temuan (**P1**, **I2**, **S3**, …) dipakai di ringkasan akhir dan di
 | G3 / G4 (§8b) | M1 hanya menyentuh ISI dokumen, bukan route kirim prescreening maupun `screening/tautan` UJIAN — tidak makin buruk | — | tetap terbuka (P3) |
 
 ### 3. Paket tes diubah (aturan H2: link terbit tetap paket lama)
+
+> **Berlaku setelah dibangun (9h butir 8, jawaban 3–5):** link terbit yang kandidatnya
+> **belum mengisi data diri** ikut paket baru dengan link yang sama; sudah mengisi tapi
+> belum mulai → link baru; mengerjakan/selesai → tidak diubah dan Sesuaikan tes tidak
+> muncul. Peringatan Rincian lowongan menyebut jumlah per keadaan; penggantian versi
+> dicatat di riwayat tahap; Tinjau hasil menampilkan label versi mapping.
 
 | Kalau X | Yang terjadi | Dijaga di | Status |
 |---|---|---|---|
@@ -570,3 +582,33 @@ Dibaca dari kode tanpa koneksi database (Supabase sedang tidak terjangkau).
 Migrasi `20261104090000_formulir_berlangkah` (hanya menambah). Putaran kecil 3–8
 (menu Psikotes, antrean memuat, teks basi, menu ke atas, `{{tenggat}}`, pengaman
 skrip produksi) — lihat `docs/serah-terima-akhir.md`.
+
+## Keputusan 30 Oktober 2026 — dampak yang direncanakan (9g, 9h; BELUM dibangun)
+
+Sumber: `docs/keputusan-alur-ui-2026-10.md` 9g & 9h (+ "Jawaban HRD atas benturan").
+Dibaca dari kode `main` @ `e9d63b2`; nomor baris akan bergeser.
+
+| Kalau X (setelah dibangun) | Yang ikut terbaca / berubah | Di mana sekarang | Catatan |
+|---|---|---|---|
+| Aksi massal keputusan (Lolos CV, Psikotes, Tes teknis) | `MASSAL_TAB` bertambah; penolakan seluruh pilihan di Tidak lolos massal diganti "lewati + ringkasan" | `LamaranList.tsx` `MASSAL_TAB` (±670), Tidak lolos massal (±2908); aturan `bolehTidakLolosMassal()` `tidak-lolos.ts:131` (hanya dipanggil `page.tsx`, bukan server) | server tetap satu permintaan per kandidat; kunci "sedang mengerjakan" dari `pilihTidakLolos()` dipertahankan & diperluas ke Cadangkan / Pindahkan |
+| Pindahkan ke Interview massal | `DECIDE INTERVIEW` per sesi; tanpa tes selesai → dilewati | `setHiringDecision()` `sessions.ts` (menolak tanpa tes selesai) | ringkasan "dilewati" beserta alasan |
+| Catat keputusan WA dihapus | `CatatKeputusanWa.tsx`, aksi `CATAT_PRESCREENING_WA` / `TOLAK_PRESCREENING_WA`, `catatKeputusanWa()` `prescreening-wa.ts`, `INFO_PRESCREENING_WA` (route kiriman), aturan `jendela-dibuka-aturan.ts` | — | **gerbang**: `tabSesudahLolosCv()` & `bolehKirimPsikotes()` membaca keputusan "Lanjut" — Pindahkan ke Psikotes mode WA tetap harus menyimpan keputusan (bentuknya diputuskan saat rancangan) |
+| Catatan WA lama disembunyikan | `sow_dicatat`, `catatan_tinjauan`, riwayat `menjawab` tidak tampil; keputusan tetap dipakai tab & gerbang | Tinjau hasil tab Prescreening, riwayat di halaman Kandidat | tanpa migrasi, tanpa penghapusan |
+| Tinjau hasil satu jendela | `TinjauJawaban.tsx` (Lolos CV → `/api/hrd/screening/jawaban/[id]`) + `TinjauHasilTes.tsx` (`DECIDE` route sesi) + hasil interview di halaman sesi (`TahapanPanel` `INTERVIEW_OUTCOME`) disatukan; Cadangkan sekarang punya tiga jalan (prescreening, `RESERVE`, penanda `CADANGAN`) | — | tombol & proses server sama dengan aksi massal |
+| **Tes teknis → Interview** | belum ditemukan tombol di tab Tes teknis yang mencatat keputusan atas jawaban ujian (`tabTeknis()` `tahap.ts`); "Buka sesi" baru dihapus setelah Tinjau hasil + "Pindahkan ke Interview" teruji (jawaban HRD 8) | `TINDAKAN_TAB.TES_TEKNIS` | **perlu dipastikan di layar** sebelum membangun |
+| Perpanjang link (tanggal + jam, alasan opsional, link + Salin) | `akhirHariWib()` / `periksaTanggalBuka()` `sesi-buka.ts` (`cek:sesi`), `bukaKembaliSesi()` (alasan ≥10), `periksaBukaTautan()` `tautan-buka.ts`, respons route tautan tanpa link (`rebuildScreeningLink()` sudah ada), `LIHAT_LINK` (dicatat di `review_logs`) | route sesi `REOPEN`, route `screening/tautan/[id]` `BUKA_KEMBALI` | tampilan link tetap dicatat (jawaban HRD 6) |
+| Buka sesi / Lihat link / Buat link baru dihapus dari tab Psikotes & Tes teknis | server tetap; `RELINK` masih dipakai halaman sesi & Surat belum terkirim | `TINDAKAN_TAB.PSIKOTES/TES_TEKNIS` | uji `f1f2/04-relink` tetap (lewat halaman sesi) |
+| Batalkan lolos CV dihapus; `BUKA_LAGI` dijaga | sekarang `BUKA_LAGI` tanpa penjaga status: status → NEW tapi tab mengikuti jejak (status & tab berselisih) | route lamaran `BUKA_LAGI` | "Buka lagi" di Tidak lolos tetap |
+| Mengundurkan diri dropdown wajib | skema `MUNDUR` (`alasan` opsional); kolom kode alasan mundur belum ada → **migrasi** (hanya menambah) | route lamaran `MUNDUR`, `JendelaMundur` | data lama `keluarAlasan` teks bebas tampil apa adanya |
+| "Dibuka" = mengisi data diri | psikotes: status sesi `PROFILE_COMPLETED`; tautan `/s/` (prescreening aplikasi, tes teknis) tidak punya data diri → **menunggu keputusan** | `lencanaKeadaan()` `LamaranList.tsx`; `first_access_at` `screening-link.ts` | `first_access_at` ikut terisi oleh pemindai antivirus |
+| Mapping berubah → versi per kandidat | attempt dibekukan di `createTestSession()`; `sesuaikanTesDenganLowongan()` selalu link baru & boleh menambah ke sesi berjalan/selesai; `sesiBerjalanLowongan()` satu angka | `sessions.ts`, `sesi-buka.ts`, `lowongan-berjalan.ts`, `RincianLowongan.tsx` | label versi mapping belum ada → kemungkinan **migrasi**; riwayat tahap kejadian baru |
+
+**`cek:konsistensi`** yang terdampak: §2 "Link psikotes tanpa keputusan prescreening
+Lanjut" dan §4 "kandidat terlanjur melompati prescreening" (kandidat WA yang dipindah
+tanpa "Lanjut"), §11 riwayat tahap (tidak ada lagi `menjawab` untuk mode WA; kejadian
+baru penggantian versi mapping).
+
+**Uji otomatis** yang perlu disesuaikan: `uji/alur/01-jalur`, `02-keluar`,
+`03-perubahan` (Sesuaikan tes), `05-izin`; `uji/f1f2/02-k3`, `03-dua-hrd`,
+`05-hasil-k1`; `uji/m2a/01-riwayat`, `02-massal`; `uji/peringatan/01-penegasan`
+(alasan Perpanjang wajib); `scripts/cek-tahap.ts`, `scripts/cek-sesi-buka.ts`.

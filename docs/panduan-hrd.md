@@ -9,6 +9,26 @@ Semua gambar diambil dari server percobaan, dengan nama dan alamat contoh
 
 Keadaan per 23 Oktober 2026.
 
+> **Sudah diputuskan 30 Oktober 2026, BELUM ada di aplikasi.** Panduan di bawah masih
+> menerangkan layar yang sekarang. Setelah perubahan ini terpasang, bagian yang
+> bertanda "akan berubah" diperbarui:
+>
+> - Keputusan bisa dijalankan **sekaligus untuk banyak kandidat** — di Lolos CV
+>   (Pindahkan ke Psikotes, Cadangkan, Tidak lolos) dan di Psikotes & Tes teknis
+>   (Pindahkan ke Interview, Cadangkan, Tidak lolos). Kandidat yang sedang mengerjakan
+>   tes tidak ikut diproses dan disebut namanya.
+> - Prescreening lewat WhatsApp: **Catat keputusan dihapus**. Kandidat langsung
+>   dipindahkan, dicadangkan, atau tidak diloloskan dari barisnya.
+> - **Tinjau hasil** jadi satu jendela untuk Lolos CV, Psikotes & Tes teknis, dan
+>   Interview.
+> - **Perpanjang link** menggantikan "Buka kembali": tanggal + jam, alasan boleh
+>   kosong, link yang sama ditampilkan dengan tombol Salin.
+> - Di tab Psikotes & Tes teknis, **Buka sesi, Lihat link tes, dan Buat link baru**
+>   dihilangkan dari layar.
+> - **Rincian lamaran** dan **Ubah data & posisi** jadi satu panel **Detail Kandidat**.
+> - **Mengundurkan diri** wajib memilih alasan.
+> - Tombol **Cadangan** berganti tulisan jadi **Cadangkan**.
+
 ---
 
 ## Daftar isi
@@ -358,6 +378,11 @@ Tekan **Simpan & pindahkan**. **Tidak ada pesan yang dikirim** dari langkah ini.
 
 ### Mencatat keputusan
 
+> **Akan berubah (30 Oktober 2026):** pop-up Catat keputusan dihapus. Setelah membaca
+> jawaban di WhatsApp, pilih langsung **Pindahkan ke Psikotes**, **Cadangkan**, atau
+> **Tidak lolos** di baris kandidat — boleh untuk banyak kandidat sekaligus. Sikap SoW
+> dan catatan tidak dicatat lagi.
+
 Setelah WhatsApp dibuka, barisnya berbunyi "Dikirim lewat WA · menunggu
 jawaban". Begitu kandidat membalas, tekan **Catat keputusan**:
 
@@ -440,6 +465,10 @@ Chip di tab Psikotes: **Belum dikirim link** · **Menunggu / mengerjakan** ·
 *Chip saringan di atas tabel, lengkap dengan jumlahnya.*
 
 ### Membantu kandidat yang bermasalah
+
+> **Akan berubah (30 Oktober 2026):** "Buka kembali" dan "Lihat link tes" diganti satu
+> tombol **Perpanjang link** (tanggal + jam, link sama + Salin). Buat link baru, Buka
+> sesinya, batalkan sesi, dan tambah waktu tes tidak tampil lagi di tab ini.
 
 Semua tombol di bawah ada di menu **⋯** pada baris kandidat di tab **Psikotes**,
 kecuali **Buat link baru**.
@@ -601,6 +630,10 @@ Tampilan yang sama ada di halaman hasil satu tes (bagian **Jawaban kandidat**,
 tombol **Tampilkan jawaban per soal**).
 
 ### Memutuskan
+
+> **Akan berubah (30 Oktober 2026):** tombolnya jadi **Pindahkan ke [tahap berikutnya]**,
+> **Cadangkan**, dan **Tidak lolos**, dan keputusan yang sama bisa dijalankan untuk
+> banyak kandidat sekaligus dari daftar.
 
 Di bagian bawah jendela, tulis alasan atau catatan, lalu pilih:
 
@@ -792,6 +825,10 @@ email tekan **Ya, tandai & kirim**.
 
 ### Mengundurkan diri
 
+> **Akan berubah (30 Oktober 2026):** alasan wajib dipilih dari daftar (Menerima tawaran
+> kerja lain · Gaji/benefit tidak sesuai · Lokasi atau jarak · Jadwal tidak bisa diikuti
+> · Alasan pribadi/keluarga · Lainnya — untuk "Lainnya" catatan wajib diisi).
+
 Untuk kandidat yang menyatakan tidak melanjutkan. Pilih **Mengundurkan diri**,
 isi alasan (opsional), tekan **Catat mengundurkan diri**. Tidak ada kabar yang
 dikirim, dan link yang masih hidup tidak dimatikan.
@@ -803,6 +840,10 @@ mengundurkan diri**. Kandidat kembali ke tempat semula.
 *Mengundurkan diri: tidak ada kabar yang dikirim.*
 
 ### Cadangan
+
+> **Akan berubah (30 Oktober 2026):** tombolnya bertuliskan **Cadangkan**, dan bisa
+> untuk banyak kandidat sekaligus di Lolos CV, Psikotes, dan Tes teknis. Nama tab tetap
+> **Cadangan**.
 
 Untuk kandidat yang ditahan dulu (mis. kuota sudah penuh). Pilih **Cadangan**,
 isi alasan, tekan **Jadikan cadangan**. Kandidat pindah ke tab **Cadangan** dan

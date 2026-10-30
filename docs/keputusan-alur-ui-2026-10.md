@@ -3,7 +3,11 @@
 Status: **final**, disetujui HRD 20 Oktober 2026. **Revisi siang hari yang sama**:
 prescreening lewat WhatsApp & SoW lewat Google Docs (bagian 4), lebar area kerja &
 bilah atas satu baris (bagian 8.3–8.4). **Tahap H1**: tautan SoW kembali disimpan di
-lowongan lewat `{{sow}}` (bagian 4.2, 10).
+lowongan lewat `{{sow}}` (bagian 4.2, 10). **30 Oktober 2026**: aksi massal untuk
+keputusan, prescreening WhatsApp tanpa catatan keputusan, dan Tinjau hasil satu
+jendela — lihat bagian **9g**; Perpanjang link, tab Psikotes & Tes teknis yang
+diringkas, Detail Kandidat, dan versi mapping per kandidat — lihat bagian **9h**.
+Bagian lama yang dicabut ditandai di tempatnya.
 Lingkup: tab **Inbox → Lolos CV → Psikotes**, sampai pop-up **Tinjau hasil psikotes**.
 Tahap sesudah psikotes tidak berubah kecuali disebut di sini.
 
@@ -62,8 +66,9 @@ masuk tab (lolos tahap sebelumnya)
     modenya (lewat WhatsApp / lewat aplikasi);
   - tombol Simpan mati selama masih ada posisi kosong, dan menyebut berapa yang kosong;
   - **tidak mengirim apa pun.**
-- Pemetaan posisi dilakukan **sekali** di sini. Sesudahnya hanya lewat menu
-  "Ubah data & posisi" (fitur yang sudah ada).
+- Pemetaan posisi dilakukan **sekali** di sini. Sesudahnya hanya lewat ~~menu
+  "Ubah data & posisi" (fitur yang sudah ada)~~ tombol **Edit** di panel **Detail
+  Kandidat** (dicabut 30 Okt 2026 (9h)).
 - Kolom tabel: Kandidat (nama + email) · Subjek email → posisi · Diterima · CV
   (+ "✓ dibuka jam") · Tindakan.
 
@@ -83,7 +88,7 @@ dijawab kandidat lewat WhatsApp; jawabannya tidak disimpan di aplikasi.
 | Pertanyaan | disusun di pustaka prescreening, dikirim sebagai **teks WA bernomor** | tautan `/s/` |
 | Jawaban | dibalas kandidat di WhatsApp — **tidak disimpan di aplikasi** | tersimpan |
 | Saluran kirim | WhatsApp saja | Email atau WhatsApp |
-| Meninjau | HRD membaca di WhatsApp, lalu **Catat keputusan** | pop-up Tinjau jawaban |
+| Meninjau | ~~HRD membaca di WhatsApp, lalu **Catat keputusan**~~ — **dicabut 30 Okt 2026 (9g)**: HRD membaca di WhatsApp, lalu memutuskan langsung lewat tombol baris / aksi massal; tidak ada yang dicatat selain keputusannya | pop-up Tinjau jawaban (Tinjau hasil, 9g) |
 
 - Mode dipilih per lowongan. Lowongan baru dan lowongan lama bawaannya **lewat
   WhatsApp**.
@@ -109,15 +114,17 @@ dijawab kandidat lewat WhatsApp; jawabannya tidak disimpan di aplikasi.
 - Template yang terlanjur memuat tautan ketikan **tidak dipindahkan otomatis**:
   `npm run laporan:sow-template` mendaftarnya, HRD yang memindahkannya.
 - Sikap kandidat terhadap SoW tidak tercatat otomatis (tidak ada yang diklik
-  kandidat); yang tercatat hanya pilihan yang diisi HRD di Catat keputusan.
+  kandidat). ~~Yang tercatat hanya pilihan yang diisi HRD di Catat keputusan.~~ —
+  **dicabut 30 Okt 2026 (9g)**: pada mode WhatsApp sikap SoW tidak dicatat sama sekali.
 - **Mode lewat aplikasi tetap seperti yang sudah dibangun**: SoW dipilih dari pustaka
   di pemetaan, kandidat menekan Setuju/Tidak bersedia di halaman tautan, dan itu
   tercatat di database. Begitu pula jawaban soalnya.
 - Pustaka "SoW" (dulu "Naskah ketentuan") di aplikasi tidak dipakai mode WhatsApp
   dan **tidak dihapus**; labelnya tetap "SoW".
-- Jawaban SoW kandidat dicatat **manual oleh HRD** di pop-up Catat keputusan:
+- ~~Jawaban SoW kandidat dicatat **manual oleh HRD** di pop-up Catat keputusan:
   **Setuju · Tidak setuju · Belum menjawab**. Ini **keterangan saja** — tidak
-  mengunci apa pun; "Tidak setuju" tampil sebagai lencana amber.
+  mengunci apa pun; "Tidak setuju" tampil sebagai lencana amber.~~ — **dicabut
+  30 Okt 2026 (9g)**.
 
 ### 4.3 Alur mode WhatsApp
 
@@ -147,40 +154,59 @@ dan template umum prescreening dari keputusan sore).
 - **Yang tercatat hanya**: "WA dibuka jam" dan judul template yang dipakai. Teks pesan
   dan jawaban kandidat **tidak disimpan**.
 - Keadaan baris: **Belum dikirim** · **Dikirim lewat WA, menunggu jawaban** (+ diam N
-  hari). Begitu keputusan dicatat, kandidat pindah tab (Lanjut → Psikotes, Tidak lolos,
-  Cadangan).
+  hari). Begitu keputusan ~~dicatat~~ diambil, kandidat pindah tab (Pindahkan ke
+  Psikotes, Tidak lolos, Cadangkan).
 - Chip: Semua · Belum dikirim · Menunggu jawaban WA.
-- Tindakan baris: **Kirim prescreening** (belum dikirim) atau **Catat keputusan**
+- ~~Tindakan baris: **Kirim prescreening** (belum dikirim) atau **Catat keputusan**
   (sudah dikirim). "Catat keputusan" juga boleh dipakai pada yang belum dikirim lewat
-  aplikasi — misalnya HRD mengirim dari ponselnya sendiri.
-- **Pop-up Catat keputusan** (satu kandidat): ringkasan (posisi, kapan WA dibuka,
+  aplikasi — misalnya HRD mengirim dari ponselnya sendiri.~~ — **dicabut 30 Okt 2026
+  (9g)**: tindakan baris = **Kirim prescreening** · **Pindahkan ke Psikotes** ·
+  **Cadangkan** · **Tidak lolos**, ketiga keputusan juga massal. Tidak ada
+  Tinjau hasil untuk kandidat mode WhatsApp.
+- ~~**Pop-up Catat keputusan** (satu kandidat): ringkasan (posisi, kapan WA dibuka,
   template yang dipakai), keterangan bahwa jawaban ada di WhatsApp, pilihan SoW,
   catatan singkat (wajib untuk Tidak lolos, tidak sampai ke kandidat), lalu
-  Tidak lolos · Cadangan · Lanjut ke psikotes.
+  Tidak lolos · Cadangan · Lanjut ke psikotes.~~ — **dicabut 30 Okt 2026 (9g)**:
+  pop-up ini dihapus; jawaban, sikap SoW, jam menjawab, dan catatan tidak disimpan.
 
 ### 4.4 Mode lewat aplikasi
 
 Tetap seperti yang sudah dibangun: tautan `/s/`, keadaan baris (email terkirim, dibuka,
 dijawab, kedaluwarsa), pop-up Tinjau jawaban dengan kaki keputusan yang sama.
+~~"Buka kembali" untuk tautan yang kedaluwarsa (tanggal saja)~~ — **dicabut 30 Okt 2026
+(9h)**: diganti **Perpanjang link** (tanggal + jam, link tetap, ditampilkan + Salin).
 
 ### 4.5 Gerbang psikotes
 
 **Link psikotes hanya bisa diterbitkan** kalau keputusan prescreening "Lanjut" sudah
-tercatat (mode apa pun), atau lowongannya tanpa prescreening. **Dijaga server**, bukan
-cuma tombolnya. SoW tidak menjadi syarat.
+tercatat (~~mode apa pun~~ **mode aplikasi** — 30 Okt 2026, 9g), atau lowongannya tanpa
+prescreening. **Dijaga server**, bukan cuma tombolnya. SoW tidak menjadi syarat.
+**Mode WhatsApp (30 Okt 2026, 9g)**: "Pindahkan ke Psikotes" boleh tanpa keputusan
+prescreening "Lanjut" yang dicatat lewat pop-up; perpindahan itu sendiri yang membuka
+gerbangnya.
 
 ## 5. Psikotes
 
 - Keadaan baris: Belum dikirim link · Email terkirim, belum mulai (+ diam N hari) ·
   Mengerjakan N dari M selesai (bilah kecil per tes) · Selesai, perlu ditinjau ·
-  Kedaluwarsa.
+  Kedaluwarsa. **Ditambah 30 Okt 2026 (9h)**: keadaan **Dibuka** (kandidat sudah
+  membuka link, belum mulai) dan kanal **Email/WA**; Tes teknis mendapat lencana
+  keadaan yang sama.
+- ~~Tindakan baris Psikotes: Buka kembali · Lihat link tes · Buat link baru · Buka
+  sesinya (dengan batalkan sesi & tambah waktu tes di halaman sesi)~~ — **dicabut 30 Okt
+  2026 (9h)**: dihapus dari layar tab Psikotes & Tes teknis; "Buka kembali" dan "Lihat
+  link tes" digantikan **Perpanjang link**.
 - **Pop-up Kirim link psikotes**: kartu paket tes per lowongan (baca saja, nama asli
   + nama samaran), masa berlaku 1–90 hari, saluran, pesan per lowongan. Pesan tetap
   menyebut "24 jam" berapa pun masa berlakunya.
-- Tidak lolos massal **hanya** untuk yang belum mulai. Yang sedang mengerjakan tidak
-  bisa ditolak sampai selesai (aturan lama, tetap).
-- Tab **Prescreening** pada mode WhatsApp berisi: keputusan & siapa/kapan, status SoW,
-  catatan HRD, dan kalimat "jawaban ada di WhatsApp, tidak tercatat di aplikasi".
+- ~~Tidak lolos massal **hanya** untuk yang belum mulai.~~ — **dicabut 30 Okt 2026
+  (9g)**: Tidak lolos massal juga untuk yang sudah punya hasil. Yang sedang
+  mengerjakan tetap **dikunci** sampai selesai — tidak bisa ditolak, dicadangkan,
+  atau dipindahkan; di aksi massal ia dilewati (dikonfirmasi HRD 30 Okt 2026, 9g).
+- ~~Tab **Prescreening** pada mode WhatsApp berisi: keputusan & siapa/kapan, status SoW,
+  catatan HRD, dan kalimat "jawaban ada di WhatsApp, tidak tercatat di aplikasi".~~ —
+  **dicabut 30 Okt 2026 (9g)**: SoW dan catatan tidak dicatat lagi; isi tab ini untuk
+  mode WhatsApp diputuskan saat rancangan.
 - **Pop-up Tinjau hasil psikotes**: lebar; tab **Prescreening** + satu tab per tes
   (nama asli + samaran); kalimat ipsatif dengan pengecualian CFIT; kartu hasil
   (`ProfilHasil`) **tidak diubah isinya**; blok "Kirim hasil ke user" tertutup secara
@@ -228,11 +254,23 @@ cuma tombolnya. SoW tidak menjadi syarat.
 
 ## 7. Tidak lolos & Mengundurkan diri
 
-- Ada di **setiap tab**, lewat menu ⋯ per baris: Cadangan · Mengundurkan diri ·
-  Tidak lolos (merah) | Rincian lamaran · Ubah data & posisi.
-- Massal hanya di tab/keadaan yang **belum punya hasil untuk ditinjau** (Inbox, Lolos
-  CV yang belum menjawab, Psikotes yang belum mulai).
-- Alasan **wajib** kalau sudah ada hasil yang ditinjau; **opsional** di Inbox.
+- Ada di **setiap tab**, lewat menu ⋯ per baris: ~~Cadangan~~ **Cadangkan** · Mengundurkan
+  diri · Tidak lolos (merah) | ~~Rincian lamaran · Ubah data & posisi~~ **Detail
+  Kandidat** (dicabut 30 Okt 2026 (9h) — label tombol "Cadangkan"; Rincian, Rincian
+  lamaran, dan Ubah data & posisi jadi satu panel dengan tombol Edit).
+- ~~Mengundurkan diri: alasan teks bebas, boleh kosong~~ — **dicabut 30 Okt 2026 (9h)**:
+  alasan **wajib dari dropdown** (daftar sementara di 9h, jawaban HRD 7 — terpisah dari
+  alasan Tidak lolos), catatan tambahan opsional, wajib untuk "Lainnya"; data lama teks
+  bebas tetap ditampilkan apa adanya.
+- ~~Massal hanya di tab/keadaan yang **belum punya hasil untuk ditinjau** (Inbox, Lolos
+  CV yang belum menjawab, Psikotes yang belum mulai).~~ — **dicabut 30 Okt 2026
+  (9g)**: HRD meninjau satu per satu, lalu menjalankan keputusannya secara massal,
+  termasuk atas kandidat yang sudah menjawab / sudah punya hasil.
+- ~~Alasan **wajib** kalau sudah ada hasil yang ditinjau; **opsional** di Inbox.~~ —
+  **tidak berlaku lagi sejak 26 Okt 2026** (dikonfirmasi HRD 30 Okt 2026): alasan
+  **wajib di semua tahap, termasuk Inbox** — dipilih dari dropdown alasan
+  (`alasan-tidak-lolos.ts`), catatan tambahan opsional. Berlaku juga untuk Tidak
+  lolos massal (satu alasan untuk semua atau per kandidat, 9g).
 - Kabar: Email · WhatsApp (antrean) · Tidak dikabari. Template penolakan **satu bunyi
   di tahap mana pun** (21 Okt 2026); template per tahap belum dibangun — datanya
   sudah disiapkan (slot `tahap` di `kunciSasaran()`).
@@ -490,12 +528,18 @@ diselaraskan dengan keputusan Tahap H4, 20 Okt 2026.)
 Tahap H2–H6 dibangun sebelum keputusan ini; yang di bawah melengkapinya.
 
 **1. Paket tes berubah**
-- Mengubah paket tes lowongan hanya berlaku untuk kandidat yang **belum** diterbitkan
+- ~~Mengubah paket tes lowongan hanya berlaku untuk kandidat yang **belum** diterbitkan
   link psikotesnya; link yang sudah terbit tetap memakai paket lama. Sebelum menyimpan,
   Rincian lowongan menyebut berapa kandidat berjalan yang **tidak** ikut berubah, beserta
-  namanya.
+  namanya.~~ — **dicabut 30 Okt 2026 (9h)**: kandidat yang link-nya sudah terbit tapi
+  **belum membuka** link ikut versi mapping baru dengan link yang sama; peringatan di
+  Rincian lowongan menyebut jumlah per kondisi (lihat 9h butir 8).
 - Mengubah paket **satu kandidat** yang linknya sudah terbit ("Sesuaikan tes") =
-  menerbitkan **link baru**; link lama mati. Jendelanya menegaskan bahwa HRD wajib
+  menerbitkan **link baru**; link lama mati. *(30 Okt 2026, 9h butir 8: link baru ini
+  hanya untuk kandidat yang **sudah membuka tapi belum mulai**; yang belum membuka
+  memakai link yang sama. ~~Sesuaikan tes juga untuk sesi yang sudah berjalan /
+  selesai (menambah tes, membuka lagi sesi)~~ — dicabut 30 Okt 2026 (9h, jawaban
+  HRD 3): tidak muncul untuk yang sedang mengerjakan atau sudah selesai.)* Jendelanya menegaskan bahwa HRD wajib
   memberi tahu kandidat (centang wajib), lalu membuka jendela kirim bersama (email /
   antrean WhatsApp) untuk link barunya. Tes yang sudah selesai dikerjakan tidak hilang.
 
@@ -724,6 +768,149 @@ Rincian lowongan, data, hasil, dan riwayat tidak berubah.
   tercatat untuk lencana "dicadangkan di …" (G1). **Tidak lolos atas jawaban
   prescreening** hanya lewat jendela Tidak lolos (G2).
 
+## 9g. Aksi massal, prescreening WhatsApp tanpa catatan, Tinjau hasil satu jendela (keputusan HRD 30 Oktober 2026)
+
+Belum dibangun. Menggantikan keputusan lama yang ditandai "dicabut 30 Okt 2026" di
+bagian 4.1, 4.2, 4.3, 4.5, 5, dan 7.
+
+**1. Aksi massal.** HRD meninjau kandidat satu per satu, lalu menjalankan
+keputusannya secara massal. Keputusan lama "memutuskan atas hasil dilakukan satu per
+satu" dan "massal hanya untuk yang belum punya hasil" **dicabut**. Yang harus bisa
+massal:
+
+| Tab | Aksi massal |
+|---|---|
+| Lolos CV | Pindahkan ke Psikotes · Cadangkan · Tidak lolos (termasuk yang sudah menjawab) |
+| Psikotes & Tes teknis | Pindahkan ke Interview · Cadangkan · Tidak lolos (termasuk yang sudah punya hasil) |
+
+Dialog konfirmasi massal menampilkan **daftar nama** kandidat yang dipilih.
+
+**2. Prescreening mode WhatsApp tidak dicatat.**
+- **"Catat keputusan" dihapus.** Jawaban, sikap SoW, jam menjawab, dan catatan HRD
+  **tidak disimpan**.
+- Kandidat mode WhatsApp diputuskan langsung dengan tombol di baris atau aksi massal:
+  **Tidak lolos · Cadangkan · Pindahkan ke Psikotes**.
+- **"Tinjau hasil" tidak muncul** untuk kandidat mode WhatsApp.
+- **Pindahkan ke Psikotes bisa tanpa keputusan prescreening "Lanjut"** untuk mode
+  WhatsApp (gerbang 4.5 berubah untuk mode ini).
+
+**3. Tinjau hasil = satu jendela yang dipakai ulang.**
+- Dipakai di **Lolos CV** (jawaban prescreening form/aplikasi), **Psikotes & Tes
+  teknis** (hasil tes), dan **Interview** (hasil interview). Isinya menyesuaikan tahap.
+- Di dalamnya tombol keputusan per orang: **Pindahkan ke tahap berikutnya ·
+  Cadangkan · Tidak lolos**.
+- Keputusan yang sama tersedia sebagai **aksi massal** di daftar.
+- Keputusan dari Tinjau hasil dan dari aksi massal memakai **nama tombol, aturan, dan
+  proses server yang sama**; bedanya hanya jumlah kandidat.
+
+**Jawaban HRD atas pertanyaan lanjutan (30 Oktober 2026):**
+- Psikotes **sedang dikerjakan** → **dikunci** sampai selesai: tidak bisa ditolak,
+  dicadangkan, atau dipindahkan, satu per satu maupun massal. Pada aksi massal ia
+  **dilewati** beserta namanya dan alasannya.
+- **Pindahkan ke Interview** untuk kandidat yang **belum menyelesaikan satu tes pun**
+  → **dilewati** (tidak dipindahkan), disebut di ringkasan "dilewati".
+- Kandidat mode WhatsApp yang **sudah punya catatan** dari pop-up lama (sikap SoW,
+  catatan, jam menjawab) → **disembunyikan** dari layar. Keputusannya sendiri tetap
+  dipakai untuk menghitung tab dan gerbang psikotes.
+- Alasan **Tidak lolos massal** → boleh **satu alasan untuk semua** yang dipilih,
+  **dan boleh ditentukan per kandidat** di dialog yang sama.
+
+## 9h. Tab Psikotes & Tes teknis diringkas, Perpanjang link, Detail Kandidat, versi mapping (keputusan HRD 30 Oktober 2026)
+
+Belum dibangun. Menggantikan keputusan lama yang ditandai "dicabut 30 Okt 2026 (9h)"
+di bagian 3, 4.4, 5, 7, dan 9b.
+
+**1. Perpanjang link** — Lolos CV mode aplikasi, Psikotes, Tes teknis.
+- **Menggantikan "Buka kembali".**
+- Muncul untuk link yang **masih aktif DAN yang sudah kedaluwarsa**, selama kandidat
+  **belum selesai** mengerjakan.
+- HRD memasukkan tenggat baru berupa **tanggal + jam (WIB)**, jam bawaan 23.59; tidak
+  boleh di masa lalu. Alasan opsional (jawaban HRD 1–2 di bawah).
+- **Link tetap sama** (token tidak berubah). Setelah disimpan, link ditampilkan dengan
+  tombol **Salin**.
+- **Tidak muncul** untuk prescreening mode WhatsApp.
+
+**2. Dihapus dari layar tab Psikotes & Tes teknis**: **Buka sesi**, **Lihat link
+test**, **Buat link baru**, termasuk fungsi **batalkan sesi** dan **tambah waktu tes**.
+- Belum dibutuhkan; akan dibangun lagi bertahap.
+- **Hanya dihapus dari layar tab tersebut. Kode server dipertahankan.**
+- Halaman sesi **tetap ada** untuk Interview, Hasil interview, Offering, Bergabung.
+- Lihat link test digantikan Perpanjang link (yang menampilkan link + Salin).
+
+**3. Batalkan lolos CV dihapus** dari tab Lolos CV. **"Buka lagi" di tab Tidak lolos
+tetap.** Server menambah **penjaga status** pada aksi `BUKA_LAGI`.
+
+**4. Detail Kandidat.** Rincian / Rincian lamaran / Ubah data & posisi digabung jadi
+**satu panel** (satu tombol). Ubah data & posisi menjadi tombol **Edit** di dalamnya.
+
+**5. Mengundurkan diri**: alasan **wajib dari dropdown** (seperti Tidak lolos), catatan
+tambahan opsional. Data lama berupa teks bebas tetap ditampilkan apa adanya.
+
+**6. Status "Dibuka kandidat"** (= kandidat sudah mengisi data diri — jawaban HRD 4 di
+bawah; ~~halaman diakses~~ dicabut 30 Okt 2026 (9h)) ditampilkan di Psikotes & Tes teknis, ditambah lencana
+keadaan untuk Tes teknis — **Belum dikirim · Terkirim · Dibuka · Mengerjakan · Selesai ·
+Kedaluwarsa** — beserta kanal (**Email/WA**).
+
+**7. "Cadangkan".** Label "Cadangan" pada **tombol dan aksi** diganti **"Cadangkan"** di
+semua tab. **Nama tab "Cadangan" tetap.**
+
+**8. Mapping lowongan diubah setelah link terkirim** (mengubah 9b butir 1):
+
+| Keadaan kandidat | Yang terjadi |
+|---|---|
+| **Belum membuka** link | memakai **versi mapping baru dengan link yang sama**; tidak perlu dikirimi ulang |
+| Sudah membuka, belum mulai | aturan lama: **link baru**, wajib memberi tahu kandidat |
+| Sedang mengerjakan / selesai | **tidak diubah** |
+
+- **Tinjau hasil** menampilkan **label versi mapping** yang dipakai kandidat.
+- Setiap penggantian versi **dicatat di riwayat tahap**.
+- Peringatan di Rincian lowongan menyebut **jumlah kandidat per kondisi** di atas.
+
+**9. Menunggu (belum diputuskan).** Psikotes dan Tes teknis digabung jadi **satu proses
+pengiriman link** (permintaan user): kandidat menerima satu link dan langsung
+mengerjakan psikotes lalu tes teknis. Bentuk tab, masa berlaku, dan cara meninjau hasil
+diputuskan setelah penyelidikan.
+
+### Jawaban HRD atas benturan (30 Oktober 2026)
+
+1. **Jam pada Perpanjang link**: tenggat berupa **tanggal + jam (WIB)**, jam bawaan
+   **23.59**. Aturan "tenggat dibaca sebagai akhir hari" **dicabut** untuk sesi tes dan
+   tautan prescreening/ujian. `cek:sesi` disesuaikan saat dibangun.
+2. **Alasan Perpanjang link: OPSIONAL.** Yang tetap tercatat otomatis: **siapa, kapan,
+   tenggat lama → tenggat baru**. Aturan "wajib alasan minimal 10 huruf" **dicabut**.
+3. **Sesuaikan tes (per kandidat)**:
+   - **Tidak muncul** untuk kandidat yang sedang mengerjakan atau sudah selesai.
+     Menambah tes / membuka lagi sesi yang sudah berjalan atau selesai **tidak
+     dibolehkan**.
+   - Untuk kandidat yang **belum mulai**, aturannya sama dengan perubahan mapping
+     lowongan (butir 8): belum membuka → link sama dengan paket baru; sudah membuka
+     tapi belum mulai → link baru, wajib memberi tahu kandidat.
+4. **Arti "membuka link" = kandidat sudah MENGISI DATA DIRI di halaman tes.** Sekadar
+   halaman diakses **tidak dihitung** (pemindai antivirus membuka tautan otomatis).
+   Definisi yang sama dipakai untuk status "Dibuka kandidat" (butir 6) dan aturan link
+   sama / link baru (butir 3 dan 8). **Tautan `/s/` tanpa data diri** (prescreening mode
+   aplikasi dan tes teknis): tandanya **menunggu keputusan** — pilihan dilaporkan ke
+   HRD, belum dipilih.
+5. **Link tetap sama walau paket berubah**: CLAUDE.md diperbarui saat dibangun (aturan
+   "mengganti test yang aktif tidak mengubah link yang sudah terbit" dan "tes dibekukan
+   saat link dibuat" disesuaikan dengan butir 8).
+6. **Menampilkan link lewat Perpanjang link TETAP dicatat** siapa yang membukanya, sama
+   seperti aturan "Lihat link tes" sekarang.
+7. **Alasan Mengundurkan diri**: dropdown **wajib**, daftar **sementara** (menunggu
+   konfirmasi HRD) — **terpisah** dari alasan Tidak lolos:
+   - Menerima tawaran kerja lain
+   - Gaji/benefit tidak sesuai
+   - Lokasi atau jarak
+   - Jadwal tidak bisa diikuti
+   - Alasan pribadi/keluarga
+   - Lainnya (**catatan wajib diisi**)
+
+   Catatan tambahan opsional untuk alasan selain "Lainnya". Data lama berupa teks bebas
+   ditampilkan apa adanya.
+8. **Urutan pembangunan**: "Buka sesi" baru dihapus dari tab **Tes teknis** SETELAH
+   Tinjau hasil dengan tombol **"Pindahkan ke Interview"** (9g) selesai dan teruji,
+   supaya tidak ada kandidat yang tertahan.
+
 ## 10. Keputusan lama yang dibatalkan
 
 | Keputusan lama (CLAUDE.md) | Diganti dengan |
@@ -748,3 +935,19 @@ Rincian lowongan, data, hasil, dan riwayat tidak berubah.
 | Malam 20 Okt (Revisi A): mode WA tanpa template = tanpa prescreening, walau form dipasang | **H7b (21 Okt 2026)**: form ATAU template = memakai; form tanpa template → tertahan di Lolos CV berlencana (bagian 4.3, 9b) |
 | Menu Lowongan, Form screening, Test & norma, Simulasi psikotes | Pengaturan lowongan, Template pesan, Psikotes |
 | H1 20 Okt 2026: alamat lama dialihkan **sementara** (307) | **Permanen** (308) sejak 22 Okt 2026 — isi halaman barunya sudah final |
+| 20–21 Okt 2026: memutuskan atas hasil dilakukan satu per satu; massal hanya untuk yang belum punya hasil (bagian 5, 7) | **30 Okt 2026 (9g)**: tinjau satu per satu, keputusan boleh massal — Lolos CV: Pindahkan ke Psikotes · Cadangkan · Tidak lolos; Psikotes & Tes teknis: Pindahkan ke Interview · Cadangkan · Tidak lolos |
+| 20 Okt 2026 siang: prescreening WA diputuskan lewat pop-up **Catat keputusan**, mencatat SoW, jam menjawab, catatan (bagian 4.1–4.3) | **30 Okt 2026 (9g)**: pop-up dihapus, tidak ada yang dicatat; diputuskan langsung dari baris / massal; tanpa Tinjau hasil |
+| 20 Okt 2026: link psikotes hanya sesudah prescreening "Lanjut", mode apa pun (bagian 4.5) | **30 Okt 2026 (9g)**: mode WhatsApp boleh "Pindahkan ke Psikotes" tanpa "Lanjut" yang dicatat; mode aplikasi tetap |
+| 21 Okt 2026: alasan Tidak lolos opsional di Inbox, wajib setelah ada hasil (bagian 7) | **26 Okt 2026** (dikonfirmasi HRD 30 Okt 2026): alasan wajib di semua tahap termasuk Inbox, lewat dropdown |
+| "Buka kembali" — hanya tautan/sesi kedaluwarsa (prescreening), tanggal saja (akhir hari WIB), tanpa menampilkan link | **30 Okt 2026 (9h)**: **Perpanjang link** — link aktif & kedaluwarsa selama belum selesai, tanggal + jam WIB, link sama + Salin; tidak untuk prescreening WA |
+| Tab Psikotes & Tes teknis: Buka sesi · Lihat link tes · Buat link baru (+ batalkan sesi & tambah waktu tes di halaman sesi) | **30 Okt 2026 (9h)**: dihapus dari layar tab itu, kode server tetap; halaman sesi tetap untuk Interview s.d. Bergabung |
+| Batalkan lolos CV di tab Lolos CV, `BUKA_LAGI` tanpa penjaga status | **30 Okt 2026 (9h)**: dihapus dari Lolos CV; Buka lagi di Tidak lolos tetap; server menambah penjaga status |
+| Rincian · Rincian lamaran · Ubah data & posisi (tiga tombol) | **30 Okt 2026 (9h)**: satu panel **Detail Kandidat** dengan tombol Edit |
+| Mengundurkan diri: alasan teks bebas, opsional | **30 Okt 2026 (9h)**: dropdown wajib + catatan opsional; teks lama tetap tampil |
+| Label tombol/aksi "Cadangan" | **30 Okt 2026 (9h)**: "Cadangkan"; nama tab tetap "Cadangan" |
+| 9b butir 1 (21 Okt 2026): link yang sudah terbit selalu memakai paket lama; mengubah paket satu kandidat = link baru | **30 Okt 2026 (9h)**: belum membuka → versi mapping baru, link sama; sudah membuka belum mulai → link baru; mengerjakan/selesai → tidak diubah; label versi di Tinjau hasil |
+| 24 Agu 2026: tenggat buka kembali / perpanjang dibaca sebagai **akhir hari** WIB (sesi tes, tautan prescreening/ujian) | **30 Okt 2026 (9h, jawaban 1)**: tanggal + jam WIB, bawaan 23.59 — berlaku setelah dibangun |
+| 24 Agu 2026: alasan wajib ≥10 huruf untuk membuka kembali sesi tes | **30 Okt 2026 (9h, jawaban 2)**: alasan opsional; siapa, kapan, tenggat lama → baru tetap tercatat otomatis |
+| 9b (21 Okt 2026): Sesuaikan tes boleh menambah tes ke sesi yang berjalan / selesai (sesi dibuka lagi) | **30 Okt 2026 (9h, jawaban 3)**: tidak muncul untuk yang sedang mengerjakan / selesai; belum mulai mengikuti butir 8 |
+| "Dibuka" = halaman tautan diakses (`first_access_at` / `last_access_at`) | **30 Okt 2026 (9h, jawaban 4)**: = kandidat sudah mengisi data diri; tautan `/s/` tanpa data diri menunggu keputusan |
+| Tinjau jawaban (Lolos CV) dan Tinjau hasil psikotes sebagai dua pop-up | **30 Okt 2026 (9g)**: satu jendela Tinjau hasil untuk Lolos CV, Psikotes & Tes teknis, Interview; keputusan sama dengan aksi massal |

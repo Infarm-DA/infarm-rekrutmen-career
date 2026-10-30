@@ -403,6 +403,30 @@ bagian 8. Kalau ragu, samakan dengan mockup, bukan dengan tampilan lama.
 - **Runner tes kandidat**: hanya huruf dan warna yang boleh mengikuti mockup —
   tata letaknya (termasuk deret angka + PINDAH Kraepelin) tidak.
 
+## Keputusan HRD 30 Oktober 2026 — 9g & 9h (BELUM dibangun)
+
+`docs/keputusan-alur-ui-2026-10.md` bagian **9g** dan **9h** (beserta "Jawaban HRD atas
+benturan"). Kodenya **belum** berubah: aturan lama di berkas ini masih menggambarkan
+perilaku aplikasi sekarang, dan tiap aturan yang akan berubah diberi tanda
+**"berlaku setelah dibangun (9g/9h)"** di tempatnya — jangan hapus aturan lamanya
+sebelum kodenya terbit. Yang berubah, ringkasnya:
+
+| Topik | Sekarang | Setelah dibangun |
+|---|---|---|
+| Aksi massal (9g) | memutuskan atas hasil satu per satu; Tidak lolos massal hanya yang belum punya hasil | Lolos CV: Pindahkan ke Psikotes · Cadangkan · Tidak lolos; Psikotes & Tes teknis: Pindahkan ke Interview · Cadangkan · Tidak lolos — termasuk yang sudah punya hasil; dialog menyebut daftar nama; yang sedang mengerjakan **dikunci** dan dilewati; Pindahkan ke Interview tanpa satu tes selesai **dilewati**; alasan Tidak lolos satu untuk semua atau per kandidat |
+| Prescreening mode WA (9g) | pop-up Catat keputusan (SoW, jam menjawab, catatan) | Catat keputusan **dihapus**; diputuskan dari baris/massal; tanpa Tinjau hasil; Pindahkan ke Psikotes tanpa "Lanjut" yang dicatat pop-up; catatan lama **disembunyikan** (keputusannya tetap dipakai tab & gerbang) |
+| Tinjau hasil (9g) | dua pop-up (Tinjau jawaban, Tinjau hasil psikotes) + hasil interview di halaman sesi | **satu jendela** untuk Lolos CV, Psikotes & Tes teknis, Interview; tombol & proses server **sama** dengan aksi massal |
+| Perpanjang link (9h) | "Buka kembali" — tanggal saja (akhir hari WIB), alasan wajib ≥10 huruf (sesi tes), tanpa link | tanggal + jam WIB (bawaan 23.59), alasan opsional, link sama ditampilkan + Salin (tercatat siapa membukanya), untuk link aktif & kedaluwarsa selama belum selesai; tidak untuk prescreening WA |
+| Tab Psikotes & Tes teknis (9h) | Buka sesi · Lihat link tes · Buat link baru | dihapus dari layar tab itu (server tetap); "Buka sesi" di Tes teknis baru dihapus **setelah** Tinjau hasil + "Pindahkan ke Interview" teruji |
+| Batalkan lolos CV (9h) | di tab Lolos CV, `BUKA_LAGI` tanpa penjaga status | dihapus dari Lolos CV; "Buka lagi" di Tidak lolos tetap; server menambah penjaga status |
+| Detail Kandidat (9h) | Rincian · Rincian lamaran · Ubah data & posisi | satu panel + tombol Edit |
+| Mengundurkan diri (9h) | alasan teks bebas, opsional | dropdown wajib (daftar sementara, terpisah dari alasan Tidak lolos), "Lainnya" wajib catatan |
+| "Dibuka kandidat" (9h) | halaman diakses | kandidat **mengisi data diri**; tautan `/s/` tanpa data diri: menunggu keputusan |
+| Mapping berubah sesudah link terbit (9h) | link terbit = paket beku; Sesuaikan tes = link baru, boleh menambah tes ke sesi berjalan/selesai | belum membuka → paket baru, link sama; sudah membuka belum mulai → link baru; mengerjakan/selesai → tidak diubah (Sesuaikan tes tidak muncul); label versi mapping di Tinjau hasil; penggantian tercatat di riwayat tahap |
+| Label | "Cadangan" | tombol/aksi "Cadangkan"; nama tab tetap "Cadangan" |
+
+Menunggu (belum diputuskan): Psikotes + Tes teknis jadi satu pengiriman link (9h butir 9).
+
 ## Aturan yang tidak boleh dilanggar
 
 **Jangan pernah mengarang angka atau teks psikometri.** Batas kategori, sel tabel
@@ -741,6 +765,11 @@ Tindakannya `action: 'LIHAT_LINK'` pada route sesi, dipisah tegas dari
 sedang mengerjakan tesnya. Tombolnya "Lihat link tes" di tab **Psikotes** —
 hanya di sana, karena hanya di sana link tes masih jadi hal yang ditunggu.
 
+> **Berlaku setelah dibangun (9h):** "Lihat link tes" dihapus dari layar tab Psikotes
+> dan digantikan **Perpanjang link**, yang menampilkan link yang sama + Salin. Dua
+> syarat di atas **tetap**: setiap tampilan dicatat beserta siapa yang membukanya, dan
+> harus ada yang menekan tombolnya.
+
 ### Data API Supabase ditutup — RLS di setiap tabel (21 Oktober 2026)
 
 Supabase membuka setiap tabel `public` lewat Data API (`/rest/v1`,
@@ -879,6 +908,10 @@ Tiga hal lain yang jangan diubah tanpa membaca ini:
   sendiri dari batas lama yang tidak sedang dilihatnya. Dibaca sebagai **akhir
   hari itu menurut WIB** (`akhirHariWib()`): batas yang dihitung memakai UTC apa
   adanya mati pukul 07.00 pagi di hari yang disebutkan HRD.
+  > **Berlaku setelah dibangun (9h, jawaban 1):** tenggat berupa **tanggal + jam
+  > WIB**, jam bawaan 23.59 — "akhir hari" dicabut untuk sesi tes dan tautan
+  > prescreening/ujian; `cek:sesi` disesuaikan saat dibangun. Tetap mutlak, tetap
+  > tidak boleh di masa lalu.
 - **Tanggal yang tidak ada di kalender ditolak.** `new Date('2026-02-31')`
   digeser diam-diam jadi 3 Maret; kotak isian tidak bisa menghasilkannya, tapi
   panggilan langsung ke API bisa. Karena itu hasilnya dibaca ulang dan
@@ -888,6 +921,12 @@ Tiga hal lain yang jangan diubah tanpa membaca ini:
   kesempatan yang tidak diberikan kepada yang lain; kotak alasan yang boleh
   dikosongkan sama saja dengan tidak ada, dan ringkasan buatan program tidak
   menjawab pertanyaan "kenapa dia boleh" yang datang berbulan-bulan kemudian.
+  > **Berlaku setelah dibangun (9h, jawaban 2):** alasan **OPSIONAL**. Yang tetap
+  > tercatat otomatis: siapa, kapan, tenggat lama → tenggat baru.
+
+> **Berlaku setelah dibangun (9h):** "Buka kembali" diganti **Perpanjang link**, yang
+> juga muncul untuk sesi yang masih aktif, selama kandidat belum selesai. Batas
+> "hanya tes yang belum dikerjakan" dan "tidak menyentuh `test_attempts`" **tetap**.
 
 `ReviewAction` **tidak** ditambah nilai baru — seluruh aksi tingkat sesi memakai
 `COMMENT` dan dibedakan lewat teks `note`, sesuai keputusan yang sudah tercatat
@@ -1020,6 +1059,12 @@ dibuka, dan HRD masih bisa berpindah ke sana.
 `TestAttempt` menyimpan `testDefinitionId` saat link dibuat, jadi kandidat yang
 sudah dikirimi link lama tetap mengerjakan bentuk lama. Setelah berpindah bentuk,
 link harus **dibuat ulang**.
+
+> **Berlaku setelah dibangun (9h butir 8, jawaban 5):** kandidat yang link-nya sudah
+> terbit tapi **belum mengisi data diri** memakai versi mapping/paket baru dengan
+> **link yang sama**; yang sudah mengisi data diri tapi belum mulai → link baru;
+> mengerjakan/selesai → tidak diubah. Aturan "tes dibekukan saat link dibuat" ikut
+> disesuaikan saat itu.
 
 #### Bentuk KOTAK — yang dipakai
 
@@ -4644,6 +4689,9 @@ Tiga hal yang jangan diubah tanpa membaca ini:
 - **Tanggalnya MUTLAK, bukan "+N hari"** — sama seperti `bukaKembaliSesi()`, dan
   memakai `periksaTanggalBuka()` yang sama, jadi tanggal yang tidak ada di
   kalender ikut ditolak.
+  > **Berlaku setelah dibangun (9h, jawaban 1):** tanggal + jam WIB, bawaan 23.59;
+  > tombolnya **Perpanjang link**, muncul untuk tautan aktif & kedaluwarsa selama belum
+  > dijawab, link ditampilkan + Salin (tercatat). Tidak untuk prescreening mode WA.
 - **Alasannya TIDAK wajib**, menyimpang dari `bukaKembaliSesi()`. Di sana wajib
   karena membuka kembali sesi tes berarti memberi satu orang waktu tambahan pada
   angka yang disandingkan dengan orang lain. Di sini tidak ada angka yang
@@ -5059,6 +5107,9 @@ mengunci invariannya atas seluruh bentuk × pemetaan.
 - `tujuanSetelahLolosCv(paket)` — dipakai pop-up Pindahkan untuk kotak "Yang
   terjadi setelah disimpan" — MEMANGGIL `tahapLamaran()`, bukan menyalinnya;
   `cek:tahap` memastikan keduanya sepakat untuk 17 pemetaan.
+- > **Berlaku setelah dibangun (9g):** gerbang "Lanjut" tetap untuk **mode aplikasi**;
+  > mode WhatsApp boleh "Pindahkan ke Psikotes" tanpa "Lanjut" dari pop-up (pop-up
+  > Catat keputusan dihapus) — perpindahannya sendiri yang membuka gerbang.
 - **Gerbang link psikotes dijaga SERVER** (*SoW bukan syarat lagi sejak
   20 Oktober 2026 siang — hanya prescreening, mode apa pun*): `terbitkanLinkTes()` menolak (409)
   kalau lowongan memakai SoW/prescreening dan prescreening belum diputuskan
@@ -5222,6 +5273,11 @@ Yang memang sama — pesan per lowongan, antrean, batas email — dipakai bersam
   hidup tidak disentuh** (keputusan HRD), jadi "Batalkan mengundurkan diri"
   mengembalikan orangnya persis ke tempat semula. Menolak penawaran tetap jalan
   lama ke tab yang sama.
+  > **Berlaku setelah dibangun (9h, jawaban 7):** alasan **dropdown wajib** —
+  > Menerima tawaran kerja lain · Gaji/benefit tidak sesuai · Lokasi atau jarak ·
+  > Jadwal tidak bisa diikuti · Alasan pribadi/keluarga · Lainnya (catatan wajib);
+  > daftar **sementara**, terpisah dari alasan Tidak lolos. `keluarAlasan` lama
+  > (teks bebas) tetap ditampilkan apa adanya.
 - **Tidak lolos** lewat jendela berpilihan kabar: Email (honor
   `MAIL_PENOLAKAN_AKTIF` seperti dulu) · WhatsApp (antrean) · Tidak dikabari;
   template penolakan ~~per tahap~~ **satu bunyi di tahap mana pun sejak 21
@@ -5301,6 +5357,9 @@ Lima hal yang jangan diubah tanpa membaca ini:
   dari halaman sesi (yang lain dari itu tidak berubah).
 - **Massal hanya yang belum punya hasil** (`bolehTidakLolosMassal()`): Inbox,
   Lolos CV belum menjawab, Psikotes belum mulai, Cadangan tanpa hasil.
+  > **Berlaku setelah dibangun (9g):** Tidak lolos massal juga untuk yang sudah
+  > menjawab / sudah punya hasil; yang sedang mengerjakan psikotes tetap dikunci dan
+  > dilewati beserta namanya; alasan satu untuk semua atau per kandidat.
 - **Pop-up tinjauan tidak mengirim kabar sendiri.** "Tidak lolos" di Tinjau
   jawaban dan Tinjau hasil membuka `JendelaTidakLolos` DI ATAS jendela
   tinjauannya, catatan yang sudah diketik jadi alasannya (`alasanAwal`), dan
@@ -5574,6 +5633,12 @@ Lima hal yang jangan diubah tanpa membaca ini:
   lolos** membuka `JendelaTidakLolos` dengan aksi `TOLAK_PRESCREENING_WA`
   (catatan wajib, membawa sikap SoW); server menerimanya selama
   `bolehCatatKeputusanWa()`, walau jalur bawaan baris itu `ABAIKAN`.
+  > **Berlaku setelah dibangun (9g):** pop-up Catat keputusan **dihapus** — jawaban,
+  > sikap SoW, jam menjawab, dan catatan tidak disimpan. Kandidat mode WA diputuskan
+  > langsung dari baris / massal (Pindahkan ke Psikotes · Cadangkan · Tidak lolos),
+  > tanpa Tinjau hasil. Catatan lama (`sow_dicatat`, `catatan_tinjauan`, riwayat
+  > `menjawab`) **disembunyikan** dari layar, tidak dihapus; keputusannya tetap dibaca
+  > tab & gerbang.
 - **Tidak lolos** di menu ⋯ untuk yang WA-nya sudah dibuka = jalur
   `TOLAK_PRESCREENING_WA`, alasan wajib, **tidak** massal (jawabannya mungkin
   sudah di WhatsApp).
@@ -6793,6 +6858,12 @@ membaca tabel barunya. Sesudah deploy: **`npm run bekukan:hasil-terkirim --
   kandidat yang linknya sudah terbit dan belum selesai (beserta ≤10 nama) —
   `sesiBerjalanLowongan()` di `src/lib/lowongan-berjalan.ts`: bukan simulasi,
   punya tes, status `PENDING | PROFILE_COMPLETED | IN_PROGRESS | EXPIRED`.
+  > **Berlaku setelah dibangun (9h butir 8):** peringatannya menyebut jumlah per
+  > keadaan (belum mengisi data diri / sudah mengisi belum mulai / mengerjakan-selesai),
+  > dan yang belum mengisi data diri ikut paket baru dengan link yang sama.
+- > **Berlaku setelah dibangun (9h, jawaban 3):** Sesuaikan tes **tidak muncul** untuk
+  > yang sedang mengerjakan atau sudah selesai (tidak lagi menambah tes / membuka lagi
+  > sesi berjalan atau selesai); untuk yang belum mulai mengikuti butir 8.
 - **"Sesuaikan tes" menerbitkan LINK BARU** (`sesuaikanTesDenganLowongan()`):
   token diganti di transaksi yang SAMA dengan perubahan tesnya, dengan
   `updateMany … where tokenId` sebagai kunci (dua HRD bersamaan: yang kedua
@@ -7460,6 +7531,10 @@ Masa berlakunya **tidak** diperpanjang diam-diam: memperpanjang adalah pintu
 tersendiri yang memang meminta tanggal dan alasannya.
 
 ##### 4. "Sesuaikan tes" di tab Psikotes
+
+> **Berlaku setelah dibangun (9h):** lihat penanda di "Paket tes, lowongan ditutup,
+> hasil beku" — tidak muncul untuk yang sedang mengerjakan/selesai; belum mengisi data
+> diri → link sama.
 
 `action: 'SESUAIKAN_TES'` pada route sesi; isinya
 `sesuaikanTesDenganLowongan()` di `sessions.ts`.
