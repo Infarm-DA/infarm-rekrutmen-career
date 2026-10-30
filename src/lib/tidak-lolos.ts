@@ -184,18 +184,23 @@ export function bolehPindahPsikotes(d: DasarTidakLolos): PilihanPindahPsikotes {
 export type KabarTidakLolos = 'EMAIL' | 'WHATSAPP' | 'TIDAK';
 
 /**
- * Apakah SATU kandidat benar-benar dikabari. Email hanya berangkat kalau surat
- * penolakan menyala dan alamatnya ada; WhatsApp disiapkan untuk setiap
- * kandidat (nomor yang tak terbaca baru ketahuan di antrean).
+ * Saluran yang BENAR-BENAR dipakai untuk SATU kandidat, atau null kalau ia
+ * tidak dikabari. Email hanya berangkat kalau surat penolakan menyala dan
+ * alamatnya ada; WhatsApp disiapkan untuk setiap kandidat (nomor yang tak
+ * terbaca baru ketahuan di antrean).
  */
-export function dikabariTidakLolos(kabar: KabarTidakLolos, emailMenyala: boolean, punyaEmail: boolean): boolean {
-  if (kabar === 'WHATSAPP') return true;
-  if (kabar === 'EMAIL') return emailMenyala && punyaEmail;
-  return false;
+export function kabarTidakLolosUntuk(
+  kabar: KabarTidakLolos,
+  emailMenyala: boolean,
+  punyaEmail: boolean,
+): 'EMAIL' | 'WHATSAPP' | null {
+  if (kabar === 'WHATSAPP') return 'WHATSAPP';
+  if (kabar === 'EMAIL' && emailMenyala && punyaEmail) return 'EMAIL';
+  return null;
 }
 
 export type KelompokPeringatanTidakLolos = {
-  jenis: 'DIKABARI' | 'BISA_DIBUKA_LAGI' | 'TIDAK_BISA_DIBATALKAN';
+  jenis: 'DIKABARI_EMAIL' | 'DIKABARI_WA' | 'BISA_DIBUKA_LAGI' | 'TIDAK_BISA_DIBATALKAN';
   nama: string[];
   kalimat: string;
 };
@@ -204,25 +209,35 @@ export type KelompokPeringatanTidakLolos = {
  * Kalimat peringatan konfirmasi akhir Tidak lolos (keputusan HRD 30 Oktober
  * 2026, 9h) — dihitung dari KABAR, bukan status:
  *
- *   dikabari (Email/WhatsApp)      kabarnya tidak bisa ditarik kembali
+ *   Email                          kabarnya langsung berangkat, tidak bisa ditarik
+ *   WhatsApp                       disiapkan; setelah HRD kirim, tidak bisa ditarik
  *   tidak dikabari, tahap Inbox    masih bisa "Buka lagi" (lamaran IGNORED)
  *   tidak dikabari, tahap lain     tidak bisa dibatalkan
  *
- * Pilihan massal yang mencampur keduanya mendapat satu kelompok per kalimat,
- * beserta namanya. Urutannya tetap: yang paling berat dulu.
+ * Pilihan massal yang mencampurnya mendapat satu kalimat per kelompok, beserta
+ * namanya. Urutannya tetap: Email, WhatsApp, lalu yang tidak dikabari.
  */
 export function peringatanTidakLolos(args: {
   tahap: TabLamaran | null;
-  kandidat: { nama: string; dikabari: boolean }[];
+  kandidat: { nama: string; kabar: 'EMAIL' | 'WHATSAPP' | null }[];
 }): KelompokPeringatanTidakLolos[] {
-  const dikabari = args.kandidat.filter((k) => k.dikabari).map((k) => k.nama);
-  const diam = args.kandidat.filter((k) => !k.dikabari).map((k) => k.nama);
+  const nama = (k: 'EMAIL' | 'WHATSAPP' | null) => args.kandidat.filter((x) => x.kabar === k).map((x) => x.nama);
+  const email = nama('EMAIL');
+  const wa = nama('WHATSAPP');
+  const diam = nama(null);
   const hasil: KelompokPeringatanTidakLolos[] = [];
-  if (dikabari.length > 0) {
+  if (email.length > 0) {
     hasil.push({
-      jenis: 'DIKABARI',
-      nama: dikabari,
-      kalimat: `Kabar penolakan akan langsung dikirim ke ${dikabari.length} kandidat dan tidak bisa ditarik kembali.`,
+      jenis: 'DIKABARI_EMAIL',
+      nama: email,
+      kalimat: `Kabar penolakan akan langsung dikirim ke ${email.length} kandidat dan tidak bisa ditarik kembali.`,
+    });
+  }
+  if (wa.length > 0) {
+    hasil.push({
+      jenis: 'DIKABARI_WA',
+      nama: wa,
+      kalimat: `Pesan penolakan WhatsApp disiapkan untuk ${wa.length} kandidat. Setelah Anda kirim, pesan tidak bisa ditarik kembali.`,
     });
   }
   if (diam.length > 0) {

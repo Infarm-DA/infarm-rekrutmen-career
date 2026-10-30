@@ -24,7 +24,7 @@ import { hapusCatatanKirim, tandaiCatatanKirim, tulisCatatanKirim } from './cata
 import { tabLamaranLabel } from '@/lib/labels';
 import { bagiVersi, BATAS_EMAIL_SEKALI, pesanBatasEmail, periksaTemplateKiriman } from '@/lib/template-kiriman';
 import type { TabLamaran } from '@/lib/tahap';
-import { dikabariTidakLolos, peringatanTidakLolos, type JalurTidakLolos, type KabarTidakLolos } from '@/lib/tidak-lolos';
+import { kabarTidakLolosUntuk, peringatanTidakLolos, type JalurTidakLolos, type KabarTidakLolos } from '@/lib/tidak-lolos';
 
 /**
  * Tidak lolos — 1 atau banyak kandidat (20 Oktober 2026, keputusan HRD
@@ -648,7 +648,7 @@ export default function JendelaTidakLolos({
  *
  * Menyebut SETIAP nama beserta alasannya masing-masing dan cara mengabarinya.
  * Kalimat peringatannya dihitung dari KABAR, bukan status
- * (`peringatanTidakLolos()`, 9h): kabar yang sudah berangkat tidak bisa ditarik;
+ * (`peringatanTidakLolos()`, 9h): kabar email/WhatsApp tidak bisa ditarik;
  * yang tidak dikabari di Inbox masih bisa "Buka lagi"; di tahap lain tidak bisa
  * dibatalkan. Pilihan massal yang mencampur keduanya mendapat satu kalimat per
  * kelompok. Tombolnya baru hidup setelah HRD mencentang "Saya sudah memeriksa
@@ -681,10 +681,10 @@ export function KonfirmasiTidakLolos({
   tanyaHentikan?: React.ReactNode;
 }) {
   const n = kandidat.length;
-  const dikabari = (k: { email: string | null }) => dikabariTidakLolos(kabar, penolakanMenyala, Boolean(k.email));
+  const saluranUntuk = (k: { email: string | null }) => kabarTidakLolosUntuk(kabar, penolakanMenyala, Boolean(k.email));
   const kelompok = peringatanTidakLolos({
     tahap,
-    kandidat: kandidat.map((k) => ({ nama: k.nama, dikabari: dikabari(k) })),
+    kandidat: kandidat.map((k) => ({ nama: k.nama, kabar: saluranUntuk(k) })),
   });
   const campur = kelompok.length > 1;
   // Cara kabarnya berangkat — keterangan, bukan peringatan.
@@ -696,8 +696,10 @@ export function KonfirmasiTidakLolos({
         : kabar === 'EMAIL' && kandidat.some((k) => !k.email)
           ? 'Kandidat tanpa alamat email tidak menerima surat — hanya dicatat di aplikasi.'
           : null;
-  const sebutanKabar = (k: { email: string | null }) =>
-    !dikabari(k) ? 'Tidak dikabari' : kabar === 'WHATSAPP' ? 'WhatsApp' : 'Email';
+  const sebutanKabar = (k: { email: string | null }) => {
+    const s = saluranUntuk(k);
+    return s === 'WHATSAPP' ? 'WhatsApp' : s === 'EMAIL' ? 'Email' : 'Tidak dikabari';
+  };
   const emailBerangkat = kabar === 'EMAIL' && penolakanMenyala;
   return (
     <div className="space-y-4">

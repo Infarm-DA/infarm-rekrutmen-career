@@ -47,7 +47,7 @@ import {
   bolehCadangan,
   bolehPindahPsikotes,
   bolehTidakLolosMassal,
-  dikabariTidakLolos,
+  kabarTidakLolosUntuk,
   peringatanTidakLolos,
   pilihTidakLolos,
   type DasarTidakLolos,
@@ -2030,41 +2030,52 @@ console.log('\nJejak prescreening menentukan mode & gerbang (K3, 22 Oktober 2026
 // ============================================================
 console.log('\nPeringatan konfirmasi Tidak lolos (9h):');
 {
-  const K = (nama: string, dikabari: boolean) => ({ nama, dikabari });
+  type S = 'EMAIL' | 'WHATSAPP' | null;
+  const K = (nama: string, kabar: S) => ({ nama, kabar });
   const sama = (judul: string, dapat: unknown, harusnya: unknown) =>
     sesuai(judul, JSON.stringify(dapat), JSON.stringify(harusnya));
-  const KABAR = 'Kabar penolakan akan langsung dikirim ke 2 kandidat dan tidak bisa ditarik kembali.';
-  sesuai('email + menyala + beralamat → dikabari', dikabariTidakLolos('EMAIL', true, true), true);
-  sesuai('email tapi surat dimatikan → tidak dikabari', dikabariTidakLolos('EMAIL', false, true), false);
-  sesuai('email tanpa alamat → tidak dikabari', dikabariTidakLolos('EMAIL', true, false), false);
-  sesuai('WhatsApp → dikabari', dikabariTidakLolos('WHATSAPP', false, false), true);
-  sesuai('Tidak dikabari → tidak dikabari', dikabariTidakLolos('TIDAK', true, true), false);
+  const EMAIL2 = 'Kabar penolakan akan langsung dikirim ke 2 kandidat dan tidak bisa ditarik kembali.';
+  const WA2 = 'Pesan penolakan WhatsApp disiapkan untuk 2 kandidat. Setelah Anda kirim, pesan tidak bisa ditarik kembali.';
+  sesuai('email + menyala + beralamat → EMAIL', kabarTidakLolosUntuk('EMAIL', true, true), 'EMAIL');
+  sesuai('email tapi surat dimatikan → tidak dikabari', kabarTidakLolosUntuk('EMAIL', false, true), null);
+  sesuai('email tanpa alamat → tidak dikabari', kabarTidakLolosUntuk('EMAIL', true, false), null);
+  sesuai('WhatsApp → WHATSAPP (tanpa syarat surat menyala)', kabarTidakLolosUntuk('WHATSAPP', false, false), 'WHATSAPP');
+  sesuai('Tidak dikabari → tidak dikabari', kabarTidakLolosUntuk('TIDAK', true, true), null);
   sama(
-    'dikabari, termasuk di Inbox → kabar tidak bisa ditarik',
-    peringatanTidakLolos({ tahap: 'BELUM_SCREENING', kandidat: [K('A', true), K('B', true)] }).map((k) => k.kalimat),
-    [KABAR],
+    'email, termasuk di Inbox → kalimat email',
+    peringatanTidakLolos({ tahap: 'BELUM_SCREENING', kandidat: [K('A', 'EMAIL'), K('B', 'EMAIL')] }).map((k) => k.kalimat),
+    [EMAIL2],
+  );
+  sama(
+    'WhatsApp → kalimat WhatsApp (disiapkan; setelah dikirim tidak bisa ditarik)',
+    peringatanTidakLolos({ tahap: 'PSIKOTES', kandidat: [K('A', 'WHATSAPP'), K('B', 'WHATSAPP')] }).map((k) => k.kalimat),
+    [WA2],
   );
   sama(
     'tidak dikabari di Inbox → masih bisa dibuka lagi',
-    peringatanTidakLolos({ tahap: 'BELUM_SCREENING', kandidat: [K('A', false)] }).map((k) => k.kalimat),
+    peringatanTidakLolos({ tahap: 'BELUM_SCREENING', kandidat: [K('A', null)] }).map((k) => k.kalimat),
     ['Kandidat masih bisa dibuka lagi dari tab Tidak lolos.'],
   );
   for (const tahap of ['LOLOS_CV', 'PSIKOTES', 'TES_TEKNIS', 'CADANGAN'] as const) {
     sama(
       `tidak dikabari di ${tahap} → tidak bisa dibatalkan`,
-      peringatanTidakLolos({ tahap, kandidat: [K('A', false)] }).map((k) => k.kalimat),
+      peringatanTidakLolos({ tahap, kandidat: [K('A', null)] }).map((k) => k.kalimat),
       ['Keputusan ini tidak bisa dibatalkan.'],
     );
   }
   sama(
     'tahap tidak diketahui (sesi tanpa lamaran), tidak dikabari → tidak bisa dibatalkan',
-    peringatanTidakLolos({ tahap: null, kandidat: [K('A', false)] }).map((k) => k.jenis),
+    peringatanTidakLolos({ tahap: null, kandidat: [K('A', null)] }).map((k) => k.jenis),
     ['TIDAK_BISA_DIBATALKAN'],
   );
-  const campur = peringatanTidakLolos({ tahap: 'BELUM_SCREENING', kandidat: [K('A', true), K('B', false), K('C', true)] });
-  sama('massal campur di Inbox → dua kelompok, yang dikabari dulu', campur.map((k) => k.jenis), ['DIKABARI', 'BISA_DIBUKA_LAGI']);
+  const campur = peringatanTidakLolos({ tahap: 'BELUM_SCREENING', kandidat: [K('A', 'EMAIL'), K('B', null), K('C', 'EMAIL')] });
+  sama('massal campur di Inbox → dua kelompok, email dulu', campur.map((k) => k.jenis), ['DIKABARI_EMAIL', 'BISA_DIBUKA_LAGI']);
   sama('massal campur → nama per kelompok', campur.map((k) => k.nama), [['A', 'C'], ['B']]);
-  sesuai('massal campur → angka di kalimat kabar = yang dikabari saja', campur[0].kalimat, KABAR);
+  sesuai('massal campur → angka di kalimat email = yang dikabari email saja', campur[0].kalimat, EMAIL2);
+  const ew = peringatanTidakLolos({ tahap: 'LOLOS_CV', kandidat: [K('A', 'WHATSAPP'), K('B', 'EMAIL'), K('C', 'WHATSAPP'), K('D', 'EMAIL'), K('E', null)] });
+  sama('campur Email + WhatsApp + tidak dikabari → tiga kelompok berurutan', ew.map((k) => k.jenis), ['DIKABARI_EMAIL', 'DIKABARI_WA', 'TIDAK_BISA_DIBATALKAN']);
+  sama('campur Email + WhatsApp → kalimat per kelompok', ew.slice(0, 2).map((k) => k.kalimat), [EMAIL2, WA2]);
+  sama('campur Email + WhatsApp → nama per kelompok', ew.map((k) => k.nama), [['B', 'D'], ['A', 'C'], ['E']]);
   sama('tanpa kandidat → tanpa kalimat', peringatanTidakLolos({ tahap: 'PSIKOTES', kandidat: [] }), []);
 }
 
