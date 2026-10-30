@@ -97,7 +97,10 @@ export function BelbinProfile({
                 <th className="py-2 pr-3">Peringkat</th>
                 <th className="py-2 pr-3">Peran</th>
                 <th className="py-2 pr-3 text-right">Poin</th>
-                <th className="w-[38%] py-2">Proporsi</th>
+                {/* Kolom bilah hilang di bawah 640px (audit tampilan ponsel,
+                    30 Oktober 2026): ia mengulang angka Poin, dan di layar 320px
+                    ia mendorong tabel lebih lebar dari kartunya. */}
+                <th className="hidden w-[38%] py-2 sm:table-cell">Proporsi</th>
               </tr>
             </thead>
             <tbody>
@@ -114,7 +117,7 @@ export function BelbinProfile({
                     <td className={`py-2 pr-3 text-right tabular-nums ${isTop ? 'font-semibold' : 'font-medium'}`}>
                       {r.total}
                     </td>
-                    <td className="py-2">
+                    <td className="hidden py-2 sm:table-cell">
                       {/* Bilah netral (aturan F) — satu warna untuk semua peran;
                           tiga teratas cukup ditandai huruf tebal. */}
                       <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-100" aria-hidden>
@@ -277,9 +280,14 @@ function RadarChart({ roles }: { roles: BelbinRole[] }) {
             fontSize="12"
             fontWeight="600"
             fill={ZINC[700]}
+            // Di bawah 640px kanvas 600 satuan menyusut jadi ±250px dan huruf
+            // 12 satuan tinggal ±5px; 18 satuan ≈ 7,5px dan masih muat di tepi
+            // kanvas (audit tampilan ponsel, 30 Oktober 2026). Jarak baris
+            // dalam `em` supaya ikut membesar; 1.1667em = 14 pada huruf 12.
+            className="max-sm:text-[18px]"
           >
             {lines.map((line, j) => (
-              <tspan key={j} x={x} dy={j === 0 ? 0 : 14}>
+              <tspan key={j} x={x} dy={j === 0 ? 0 : '1.1667em'}>
                 {line}
                 {j === lines.length - 1 && <tspan fontWeight="400" fill={MUTED}>{` ${role.total}`}</tspan>}
               </tspan>

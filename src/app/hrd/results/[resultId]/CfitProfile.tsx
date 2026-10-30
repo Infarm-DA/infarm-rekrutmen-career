@@ -205,8 +205,12 @@ export function CfitProfile({
                   <th className="py-2 pr-3">Bagian</th>
                   <th className="py-2 pr-3 text-right">Benar</th>
                   <th className="py-2 pr-3 text-right">Salah</th>
-                  <th className="py-2 pr-3 text-right">Kosong</th>
-                  <th className="w-[34%] py-2 pr-3">Benar dari soalnya</th>
+                  {/* Kolom bilah dan Kosong hilang di bawah 640px (audit tampilan
+                      ponsel, 30 Oktober 2026): bilah mengulang kolom %, Kosong =
+                      soal − benar − salah (totalnya di kartu atas), dan di layar
+                      320px keduanya membuat kolom % terpotong. */}
+                  <th className="hidden py-2 pr-3 text-right sm:table-cell">Kosong</th>
+                  <th className="hidden w-[34%] py-2 pr-3 sm:table-cell">Benar dari soalnya</th>
                   <th className="py-2 text-right">%</th>
                 </tr>
               </thead>
@@ -225,13 +229,13 @@ export function CfitProfile({
                       </td>
                       <td className="py-2 pr-3 text-right font-medium tabular-nums">{b.benar}</td>
                       <td className="py-2 pr-3 text-right tabular-nums text-zinc-600">{b.salah}</td>
-                      <td className="py-2 pr-3 text-right tabular-nums text-zinc-600">
+                      <td className="hidden py-2 pr-3 text-right tabular-nums text-zinc-600 sm:table-cell">
                         {b.jumlahSoal - b.dijawab}
                       </td>
                       {/* Bilah netral (aturan F): persen benar per bagian
                           bukan penilaian baik/buruk — angka yang sama dengan
                           kolom %. */}
-                      <td className="py-2 pr-3">
+                      <td className="hidden py-2 pr-3 sm:table-cell">
                         <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-100" aria-hidden>
                           <div
                             className="h-full rounded-full bg-zinc-500"
