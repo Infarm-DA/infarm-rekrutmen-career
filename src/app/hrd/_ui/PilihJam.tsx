@@ -25,11 +25,17 @@ export default function PilihJam({
   nilai,
   onUbah,
   id,
+  menitAkhir = false,
 }: {
   /** `"HH:mm"`; kosong berarti belum dipilih. */
   nilai: string;
   onUbah: (nilai: string) => void;
   id?: string;
+  /**
+   * Tambah menit 59 — untuk tenggat Perpanjang link yang bawaannya 23.59
+   * (9h jawaban 1). Jadwal interview tetap kelipatan lima.
+   */
+  menitAkhir?: boolean;
 }) {
   const [jam = '', menit = ''] = nilai.split(':');
   const kelas = KELAS_ISIAN;
@@ -53,7 +59,7 @@ export default function PilihJam({
       <span className="text-isi text-tinta-redup">.</span>
       <Pilihan value={menit} onChange={(e) => ubah(jam || '09', e.target.value)} className={kelas}>
         <option value="">--</option>
-        {MENIT.map((m) => (
+        {(menitAkhir ? [...MENIT, '59'] : MENIT).map((m) => (
           <option key={m} value={m}>
             {m}
           </option>

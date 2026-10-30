@@ -25,13 +25,18 @@ import { antreanSimpan, bacaStatusSimpan } from '../src/lib/simpan-berurut';
 import { antreanUrut, type HasilKirim } from '../src/lib/antrean-urut';
 import { tambahWaktuDitolak } from '../src/lib/attempt-status';
 import {
+  BATAS_ALASAN_PERPANJANG,
+  JAM_TENGGAT_BAWAAN,
   MAKS_HARI_BUKA,
   MIN_ALASAN_BUKA,
   akhirHariWib,
   periksaAlasanBuka,
+  periksaAlasanPerpanjang,
   periksaBukaKembali,
   periksaTanggalBuka,
+  periksaTenggatBaru,
   rencanaSesuaikanTes,
+  tenggatWib,
   type PengerjaanUntukBuka,
 } from '../src/lib/sesi-buka';
 import {
@@ -510,6 +515,62 @@ console.log('\nPrescreening/ujian tidak diterbitkan dua kali serentak (BUG-011, 
   const i = sl.indexOf('const baruSaja = await tx.screeningSubmission.findFirst(');
   benar('terbitkanTautan menolak tautan sejenis yang baru saja terbit, di bawah kunci', i > 0 && i < sl.indexOf('await tx.screeningSubmission.updateMany({', i));
   benar('jeda kirim ulang 60 detik', sl.includes('export const JEDA_KIRIM_ULANG_DETIK = 60;'));
+}
+
+// ============================================================
+// PERPANJANG LINK (9h butir 1 & jawaban 1–2, 30 Oktober 2026)
+// Tanggal + jam WIB (bawaan 23.59), tidak lampau, ≤ 90 hari, alasan opsional.
+// ============================================================
+console.log('\nPerpanjang link (9h):');
+{
+  const kini = new Date('2026-10-30T05:00:00.000Z'); // 30 Okt 12.00 WIB
+  sama('jam bawaan 23.59', JAM_TENGGAT_BAWAAN, '23:59');
+  sama(
+    '"2026-11-06" 23:59 WIB = 16:59:59.999 UTC (akhir menit, bukan awalnya)',
+    tenggatWib('2026-11-06', '23:59')?.toISOString(),
+    '2026-11-06T16:59:59.999Z',
+  );
+  sama('jam dini hari tidak menggeser tanggal: 00:30 WIB', tenggatWib('2026-11-06', '00:30')?.toISOString(), '2026-11-05T17:30:59.999Z');
+  sama('31 Februari ditolak (tidak digeser diam-diam)', tenggatWib('2026-02-31', '10:00'), null);
+  sama('jam 24:30 ditolak', tenggatWib('2026-11-06', '24:30'), null);
+  sama('jam tanpa dua digit ditolak', tenggatWib('2026-11-06', '9:00'), null);
+  sama('hari ini lebih siang → boleh', periksaTenggatBaru('2026-10-30', '13:00', kini).ok, true);
+  sama('hari ini lebih pagi → ditolak (sudah lewat)', periksaTenggatBaru('2026-10-30', '11:00', kini).ok, false);
+  sama('kemarin → ditolak', periksaTenggatBaru('2026-10-29', '23:59', kini).ok, false);
+  sama(`${MAKS_HARI_BUKA} hari lagi → boleh`, periksaTenggatBaru('2027-01-28', '11:00', kini).ok, true);
+  sama(`lebih dari ${MAKS_HARI_BUKA} hari → ditolak`, periksaTenggatBaru('2027-01-29', '23:59', kini).ok, false);
+  sama('alasan kosong → boleh (opsional)', periksaAlasanPerpanjang(''), null);
+  sama('alasan tidak disebut → boleh', periksaAlasanPerpanjang(undefined), null);
+  sama('alasan pendek "ok" → boleh (tidak ada minimal huruf lagi)', periksaAlasanPerpanjang('ok'), null);
+  benar('alasan lewat batas → ditolak', periksaAlasanPerpanjang('a'.repeat(BATAS_ALASAN_PERPANJANG + 1)) !== null);
+  // Aturan sesi yang boleh diperpanjang = aturan buka yang sudah ada.
+  sama(
+    'sesi aktif, tes belum selesai → boleh',
+    periksaBukaKembali({ status: SessionStatus.IN_PROGRESS, pengerjaan: [P('Tes A', AttemptStatus.IN_PROGRESS)] }).bisa,
+    true,
+  );
+  sama(
+    'sesi semua tes selesai → ditolak',
+    periksaBukaKembali({ status: SessionStatus.COMPLETED, pengerjaan: [P('Tes A', AttemptStatus.SUBMITTED)] }).bisa,
+    false,
+  );
+  sama(
+    'sesi dibatalkan → ditolak',
+    periksaBukaKembali({ status: SessionStatus.CANCELLED, pengerjaan: [P('Tes A', AttemptStatus.NOT_STARTED)] }).bisa,
+    false,
+  );
+  // Server: kedua jalan Perpanjang bersyarat tenggat LAMA (dua HRD bersamaan) dan
+  // mencatat PERPANJANG_LINK di transaksi yang sama; link dikembalikan dari tokenId.
+  const ss = readFileSync('src/lib/sessions.ts', 'utf8');
+  const pt = readFileSync('src/lib/perpanjang-tautan.ts', 'utf8');
+  const iS = ss.indexOf('export async function perpanjangSesi(');
+  benar('perpanjangSesi: updateMany bersyarat expiresAt lama', iS > 0 && ss.indexOf('where: { id: args.sessionId, expiresAt: session.expiresAt }', iS) > iS);
+  benar("perpanjangSesi: catatan PERPANJANG_LINK di transaksi", ss.indexOf("jenis: 'PERPANJANG_LINK'", iS) > iS);
+  benar('perpanjangSesi: link sama (rebuildCandidateLink)', ss.indexOf('link: rebuildCandidateLink(session.tokenId)', iS) > iS);
+  benar('perpanjangSesi: test_attempts tidak disentuh', !ss.slice(iS, ss.indexOf('export async function reissueSessionLink')).includes('testAttempt.'));
+  benar('perpanjangTautan: bersyarat expiresAt & status lama', pt.includes('where: { id: tautan.id, expiresAt: tautan.expiresAt, status: tautan.status }'));
+  benar("perpanjangTautan: catatan PERPANJANG_LINK", pt.includes("jenis: 'PERPANJANG_LINK'"));
+  benar('perpanjangTautan: prescreening WhatsApp ditolak', pt.includes('JenisTautan.PRESCREENING_WA'));
 }
 
 async function ujiAntreanSimpan() {

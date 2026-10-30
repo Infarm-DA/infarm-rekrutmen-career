@@ -7,6 +7,7 @@ import { getApiHrdUser } from '@/lib/guards';
 import {
   SessionActionError,
   bukaKembaliSesi,
+  perpanjangSesi,
   cancelSession,
   extendSession,
   grantExtraTime,
@@ -77,6 +78,17 @@ const bodySchema = z.discriminatedUnion('action', [
     action: z.literal('REOPEN'),
     tanggal: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     alasan: z.string().min(1).max(2000),
+  }),
+  /**
+   * Perpanjang link (9h, 30 Oktober 2026) — menggantikan REOPEN di Progress
+   * rekrutmen: tanggal + jam WIB, alasan opsional, link sama (dikembalikan untuk
+   * disalin; pembukaannya tercatat).
+   */
+  z.object({
+    action: z.literal('PERPANJANG'),
+    tanggal: z.string().regex(/^d{4}-d{2}-d{2}$/),
+    jam: z.string().regex(/^d{2}:d{2}$/),
+    alasan: z.string().max(2000).optional(),
   }),
   z.object({ action: z.literal('RELINK') }),
   /**
@@ -433,6 +445,28 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
           status: out.session.status,
           akanTerbuka: out.akanTerbuka,
           tetapTertutup: out.tetapTertutup,
+        };
+        break;
+      }
+      case 'PERPANJANG': {
+        const out = await perpanjangSesi({
+          sessionId: params.sessionId,
+          tanggal: body.tanggal,
+          jam: body.jam,
+          alasan: body.alasan ?? null,
+          olehId: user.id,
+        });
+        note =
+          `Memperpanjang link sampai ${fmt(out.session.expiresAt)} (sebelumnya ${fmt(out.tenggatLama)}), ` +
+          'link tetap sama dan ditampilkan untuk disalin.' +
+          (body.alasan?.trim() ? ` Alasan: ${body.alasan.trim()}` : '');
+        payload = {
+          expiresAt: out.session.expiresAt,
+          status: out.session.status,
+          tadinyaMati: out.tadinyaMati,
+          akanTerbuka: out.akanTerbuka,
+          tetapTertutup: out.tetapTertutup,
+          link: out.link,
         };
         break;
       }

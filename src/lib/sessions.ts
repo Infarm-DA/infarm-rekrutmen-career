@@ -1,13 +1,16 @@
 import { AttemptStatus, HiringDecision, Prisma as PrismaNS, SessionStatus, type TestSession } from '@prisma/client';
 import { prisma } from './prisma';
-import { buildCandidateLink, issueCandidateToken } from './candidate-token';
+import { buildCandidateLink, issueCandidateToken, rebuildCandidateLink } from './candidate-token';
+import { catatPengaturan } from './catatan-pengaturan';
 import { isAttemptFinished } from './candidate-session';
 import { belumMenyentuhLinkTes, tambahWaktuDitolak } from './attempt-status';
 import { uidInterview } from './kalender';
 import {
   periksaAlasanBuka,
   periksaBukaKembali,
+  periksaAlasanPerpanjang,
   periksaTanggalBuka,
+  periksaTenggatBaru,
   rencanaSesuaikanTes,
 } from './sesi-buka';
 import { paketLowongan } from './posisi';
@@ -485,6 +488,106 @@ export async function bukaKembaliSesi(args: {
     tadinyaMati,
     akanTerbuka: periksa.akanTerbuka,
     tetapTertutup: periksa.tetapTertutup,
+  };
+}
+
+/**
+ * Perpanjang link sesi tes (keputusan HRD 30 Oktober 2026, 9h butir 1) —
+ * menggantikan "Buka kembali" di Progress rekrutmen.
+ *
+ * Aturan buka yang sama dengan `bukaKembaliSesi()` (dibatalkan, tanpa tes, atau
+ * semua tes selesai = ditolak; `test_attempts` tidak disentuh), tetapi tenggat
+ * berupa tanggal + jam WIB, alasan opsional, dan link yang masih aktif juga
+ * boleh. Link TIDAK berganti: yang dikembalikan link yang sama, disusun ulang
+ * dari tokenId — dan karena ia tampil di layar, pembukaannya ikut tercatat
+ * (`catatan_pengaturan` jenis PERPANJANG_LINK, satu transaksi dengan
+ * perubahannya; route juga menulis `review_logs`).
+ *
+ * Alur gabung 9i (Tahap 6) menambah tautan tes teknis yang terkait di transaksi
+ * yang sama, supaya keduanya selalu satu masa berlaku.
+ */
+export async function perpanjangSesi(args: {
+  sessionId: string;
+  /** `YYYY-MM-DD` + `HH:mm`, WIB. */
+  tanggal: string;
+  jam: string;
+  alasan?: string | null;
+  olehId: string;
+}) {
+  const masalahAlasan = periksaAlasanPerpanjang(args.alasan);
+  if (masalahAlasan) throw new SessionActionError(masalahAlasan);
+  const sekarang = new Date();
+  const tenggat = periksaTenggatBaru(args.tanggal, args.jam, sekarang);
+  if (!tenggat.ok) throw new SessionActionError(tenggat.pesan);
+
+  const session = await prisma.testSession.findUnique({
+    where: { id: args.sessionId },
+    select: {
+      id: true,
+      status: true,
+      candidateId: true,
+      expiresAt: true,
+      tokenId: true,
+      simulasi: true,
+      attempts: { orderBy: { sequence: 'asc' }, select: { status: true, testDefinition: { select: { name: true } } } },
+    },
+  });
+  if (!session) throw new SessionActionError('Sesi tidak ditemukan.');
+  if (session.simulasi) throw new SessionActionError('Sesi simulasi tidak diperpanjang dari sini.');
+
+  const periksa = periksaBukaKembali({
+    status: session.status,
+    pengerjaan: session.attempts.map((a) => ({ nama: a.testDefinition.name, status: a.status })),
+  });
+  if (!periksa.bisa) throw new SessionActionError(periksa.pesan);
+
+  const updated = await denganRiwayatSesi(
+    args.sessionId,
+    { keadaan: 'diperpanjang', olehId: args.olehId, hanyaJikaBerubah: true },
+    async (db) => {
+      // Bersyarat tenggat LAMA: dua HRD yang memperpanjang bersamaan — yang kedua
+      // ditolak, bukan menimpa tenggat yang barusan disimpan tanpa terlihat.
+      const tertulis = await db.testSession.updateMany({
+        where: { id: args.sessionId, expiresAt: session.expiresAt },
+        data: {
+          expiresAt: tenggat.berlakuSampai,
+          status:
+            session.status === SessionStatus.EXPIRED
+              ? statusFromAttempts({
+                  id: session.id,
+                  status: session.status,
+                  candidateId: session.candidateId,
+                  expiresAt: session.expiresAt,
+                  attempts: session.attempts.map((a) => ({ status: a.status })),
+                })
+              : session.status,
+        },
+      });
+      if (tertulis.count === 0) {
+        throw new SessionActionError('Tenggat link ini baru saja diubah orang lain. Muat ulang lalu coba lagi.');
+      }
+      await catatPengaturan(db, {
+        jenis: 'PERPANJANG_LINK',
+        sasaran: `sesi:${args.sessionId}`,
+        sebelum: { tenggat: session.expiresAt.toISOString() },
+        sesudah: {
+          tenggat: tenggat.berlakuSampai.toISOString(),
+          alasan: args.alasan?.trim() || null,
+          linkDitampilkan: true,
+        },
+        olehId: args.olehId,
+      });
+      return db.testSession.findUniqueOrThrow({ where: { id: args.sessionId } });
+    },
+  );
+
+  return {
+    session: updated,
+    tenggatLama: session.expiresAt,
+    tadinyaMati: session.expiresAt.getTime() <= sekarang.getTime(),
+    akanTerbuka: periksa.akanTerbuka,
+    tetapTertutup: periksa.tetapTertutup,
+    link: rebuildCandidateLink(session.tokenId),
   };
 }
 

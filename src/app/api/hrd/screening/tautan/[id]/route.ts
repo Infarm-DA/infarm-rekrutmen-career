@@ -6,6 +6,7 @@ import { getApiHrdUser } from '@/lib/guards';
 import { periksaTanggalBuka } from '@/lib/sesi-buka';
 import { periksaBukaTautan, sebutanTautan } from '@/lib/tautan-buka';
 import { denganRiwayat, RiwayatGagalError } from '@/lib/riwayat-tahap';
+import { perpanjangTautan, PerpanjangTautanError } from '@/lib/perpanjang-tautan';
 
 export const dynamic = 'force-dynamic';
 
@@ -50,11 +51,43 @@ const schema = z.object({
   catatan: z.string().max(500).optional(),
 });
 
+/**
+ * Perpanjang link (9h, 30 Oktober 2026) — menggantikan BUKA_KEMBALI di layar:
+ * tanggal + jam WIB, alasan opsional, link sama dikembalikan untuk disalin.
+ * Isinya di `perpanjangTautan()`; BUKA_KEMBALI di bawah dipertahankan untuk
+ * pemanggil lama.
+ */
+const schemaPerpanjang = z.object({
+  action: z.literal('PERPANJANG'),
+  tanggal: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  jam: z.string().regex(/^\d{2}:\d{2}$/),
+  alasan: z.string().max(2000).optional(),
+});
+
 export async function POST(req: Request, { params }: { params: { id: string } }) {
   const user = await getApiHrdUser();
   if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
 
-  const parsed = schema.safeParse(await req.json().catch(() => null));
+  const mentah: unknown = await req.json().catch(() => null);
+  const perpanjang = schemaPerpanjang.safeParse(mentah);
+  if (perpanjang.success) {
+    try {
+      const out = await perpanjangTautan({
+        tautanId: params.id,
+        tanggal: perpanjang.data.tanggal,
+        jam: perpanjang.data.jam,
+        alasan: perpanjang.data.alasan ?? null,
+        olehId: user.id,
+      });
+      return NextResponse.json({ ok: true, ...out });
+    } catch (e) {
+      if (e instanceof PerpanjangTautanError) return NextResponse.json({ message: e.message }, { status: e.status });
+      if (e instanceof RiwayatGagalError) return NextResponse.json({ message: e.message }, { status: 500 });
+      throw e;
+    }
+  }
+
+  const parsed = schema.safeParse(mentah);
   if (!parsed.success) return NextResponse.json({ message: 'Data tidak valid.' }, { status: 400 });
   const body = parsed.data;
 

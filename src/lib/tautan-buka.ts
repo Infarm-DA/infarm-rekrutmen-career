@@ -40,7 +40,11 @@ export type HasilPeriksaBukaTautan = { bisa: true } | { bisa: false; pesan: stri
 
 /** Sebutan tautan di layar, mengikuti alur tiga tautan (29 Agustus 2026). */
 export function sebutanTautan(jenis: JenisTautan): string {
-  return jenis === JenisTautan.UJIAN ? 'tautan ujian' : 'tautan form kandidat';
+  return jenis === JenisTautan.UJIAN
+    ? 'tautan ujian'
+    : jenis === JenisTautan.PRESCREENING
+      ? 'tautan prescreening'
+      : 'tautan form kandidat';
 }
 
 /**

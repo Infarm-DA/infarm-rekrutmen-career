@@ -1,0 +1,110 @@
+import { JenisTautan, type Prisma, ReviewAction } from '@prisma/client';
+import { prisma } from './prisma';
+import { catatPengaturan } from './catatan-pengaturan';
+import { denganRiwayat } from './riwayat-tahap';
+import { rebuildScreeningLink } from './screening-token';
+import { periksaAlasanPerpanjang, periksaTenggatBaru } from './sesi-buka';
+import { periksaBukaTautan, sebutanTautan } from './tautan-buka';
+
+export class PerpanjangTautanError extends Error {
+  constructor(
+    message: string,
+    readonly status: 400 | 404 | 409,
+  ) {
+    super(message);
+  }
+}
+
+/**
+ * Perpanjang link untuk tautan `/s/` — prescreening mode aplikasi dan tes teknis
+ * (keputusan HRD 30 Oktober 2026, 9h butir 1). Pasangan `perpanjangSesi()`.
+ *
+ * Yang disentuh hanya `expiresAt`; isi tautan tidak dibaca ulang dari paket
+ * lowongan (alasannya di kepala route tautan). Link TIDAK berganti — yang
+ * dikembalikan disusun ulang dari tokenId, dan karena ia tampil di layar,
+ * pembukaannya dicatat di `catatan_pengaturan` (PERPANJANG_LINK) dalam transaksi
+ * yang sama, plus `review_logs` kalau lamarannya punya sesi tes.
+ *
+ * Prescreening lewat WhatsApp tidak punya tautan (token kosong), jadi ditolak.
+ */
+export async function perpanjangTautan(args: {
+  tautanId: string;
+  tanggal: string;
+  jam: string;
+  alasan?: string | null;
+  olehId: string;
+}) {
+  const masalahAlasan = periksaAlasanPerpanjang(args.alasan);
+  if (masalahAlasan) throw new PerpanjangTautanError(masalahAlasan, 400);
+
+  const tautan = await prisma.screeningSubmission.findUnique({
+    where: { id: args.tautanId },
+    select: { id: true, status: true, jenis: true, expiresAt: true, applicationId: true, tokenId: true },
+  });
+  if (!tautan) throw new PerpanjangTautanError('Tautan tidak ditemukan.', 404);
+  if (tautan.jenis === JenisTautan.PRESCREENING_WA || !tautan.tokenId) {
+    throw new PerpanjangTautanError('Prescreening lewat WhatsApp tidak punya link untuk diperpanjang.', 409);
+  }
+  const tokenId = tautan.tokenId;
+
+  const sekarang = new Date();
+  const boleh = periksaBukaTautan(tautan, sekarang);
+  if (!boleh.bisa) throw new PerpanjangTautanError(boleh.pesan, 409);
+  const tenggat = periksaTenggatBaru(args.tanggal, args.jam, sekarang);
+  if (!tenggat.ok) throw new PerpanjangTautanError(tenggat.pesan, 400);
+
+  const tulis = async (tx: Prisma.TransactionClient) => {
+    // Bersyarat tenggat LAMA dan belum dijawab: dua HRD bersamaan, atau kandidat
+    // yang menjawab tepat saat itu — yang kalah ditolak, tidak menimpa diam-diam.
+    const n = await tx.screeningSubmission.updateMany({
+      where: { id: tautan.id, expiresAt: tautan.expiresAt, status: tautan.status },
+      data: { expiresAt: tenggat.berlakuSampai },
+    });
+    if (n.count === 0) {
+      throw new PerpanjangTautanError('Tautan ini baru saja berubah. Muat ulang lalu coba lagi.', 409);
+    }
+    await catatPengaturan(tx, {
+      jenis: 'PERPANJANG_LINK',
+      sasaran: `tautan:${tautan.id}`,
+      sebelum: { tenggat: tautan.expiresAt.toISOString() },
+      sesudah: { tenggat: tenggat.berlakuSampai.toISOString(), alasan: args.alasan?.trim() || null, linkDitampilkan: true },
+      olehId: args.olehId,
+    });
+  };
+
+  if (tautan.applicationId) {
+    // Riwayat tahap (M2a): dicatat kalau tab/keadaan berubah (Kedaluwarsa →
+    // Menunggu kandidat). Memajukan tenggat yang masih hidup tidak meninggalkan baris.
+    await denganRiwayat({ lamaranId: tautan.applicationId }, async (tx, riwayat) => {
+      await tulis(tx);
+      await riwayat.catat({ keadaan: 'diperpanjang', olehId: args.olehId, hanyaJikaBerubah: true });
+    });
+  } else {
+    await prisma.$transaction((tx) => tulis(tx));
+  }
+
+  const sesi = tautan.applicationId
+    ? await prisma.application.findUnique({ where: { id: tautan.applicationId }, select: { testSessionId: true } })
+    : null;
+  if (sesi?.testSessionId) {
+    const f = (d: Date) =>
+      new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' }).format(d);
+    await prisma.reviewLog.create({
+      data: {
+        testSessionId: sesi.testSessionId,
+        reviewerId: args.olehId,
+        action: ReviewAction.COMMENT,
+        note:
+          `Memperpanjang ${sebutanTautan(tautan.jenis)} sampai ${f(tenggat.berlakuSampai)} ` +
+          `(sebelumnya ${f(tautan.expiresAt)}), link tetap sama dan ditampilkan untuk disalin.` +
+          (args.alasan?.trim() ? ` Alasan: ${args.alasan.trim()}` : ''),
+      },
+    });
+  }
+
+  return {
+    expiresAt: tenggat.berlakuSampai,
+    tenggatLama: tautan.expiresAt,
+    link: rebuildScreeningLink(tokenId),
+  };
+}

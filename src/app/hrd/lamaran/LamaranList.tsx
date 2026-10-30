@@ -47,7 +47,7 @@ import {
   type PaketTahap,
   type TabLamaran,
 } from '@/lib/tahap';
-import { periksaAlasanBuka, periksaTanggalBuka } from '@/lib/sesi-buka';
+import JendelaPerpanjang, { type SasaranPerpanjang } from '../_ui/JendelaPerpanjang';
 import { keadaanBarisLabel, tabLamaranLabel } from '@/lib/labels';
 import { BilahTab } from '../_ui/Tab';
 import { bacaNomor, naskahScreeningWa, tautanWa } from '@/lib/whatsapp';
@@ -446,7 +446,7 @@ type Tindakan =
   | 'KIRIM_PRESCREENING'
   | 'TINJAU_PRESCREENING'
   | 'PINDAH_PSIKOTES'
-  | 'BUKA_KEMBALI_PRE'
+  | 'PERPANJANG_PRE'
   | 'KIRIM_FORM'
   | 'KIRIM_UJIAN'
   | 'TINJAU_FORM'
@@ -456,7 +456,7 @@ type Tindakan =
   | 'INTERVIEW_LANGSUNG'
   | 'WA_INTERVIEW'
   | 'BUKA_SESI'
-  | 'BUKA_KEMBALI'
+  | 'PERPANJANG'
   | 'LIHAT_LINK'
   | 'KIRIM_ULANG'
   | 'SESUAIKAN_TES'
@@ -536,7 +536,8 @@ const TINDAKAN_TAB: Record<TabLamaran, readonly Tindakan[]> = {
     // Keputusan prescreening WhatsApp langsung dari baris (keputusan 9g, 30 Oktober 2026) —
     // pop-up "Catat keputusan" dibuang.
     'PINDAH_PSIKOTES',
-    'BUKA_KEMBALI_PRE',
+    // Perpanjang link (9h) menggantikan "Buka kembali" (30 Oktober 2026).
+    'PERPANJANG_PRE',
     // 'BUKA_LAGI' ("Batalkan lolos CV") DIBUANG (keputusan 9h, 30 Oktober 2026):
     // kandidat yang sudah dikirimi prescreening tetap terbaca di Lolos CV walau
     // statusnya kembali NEW. "Buka lagi" di tab Tidak lolos tetap ada.
@@ -547,7 +548,7 @@ const TINDAKAN_TAB: Record<TabLamaran, readonly Tindakan[]> = {
    *
    * Keduanya boleh berdampingan karena masing-masing sudah menjaga syarat
    * keadaannya sendiri: "Tinjau hasil" hanya muncul untuk yang hasilnya
-   * benar-benar ada, dan "Buka kembali" hanya untuk sesi yang kedaluwarsa.
+   * benar-benar ada, dan "Perpanjang link" hanya selama tesnya belum selesai.
    * Izin dari tab dan syarat keadaan lamaran harus sama-sama terpenuhi.
    *
    * **'BUKA_SESI' sengaja DIBUANG dari sini** (29 Agustus 2026). Ia membawa
@@ -593,7 +594,7 @@ const TINDAKAN_TAB: Record<TabLamaran, readonly Tindakan[]> = {
   PSIKOTES: [
     'KIRIM_TES',
     'TINJAU_HASIL',
-    'BUKA_KEMBALI',
+    'PERPANJANG',
     'LIHAT_LINK',
     'KIRIM_ULANG',
     'SESUAIKAN_TES',
@@ -617,7 +618,7 @@ const TINDAKAN_TAB: Record<TabLamaran, readonly Tindakan[]> = {
   // dan form kandidat sekarang baru berangkat bersama undangan interview — jadi
   // di tab ini tautannya belum ada sama sekali. Yang menggantikannya
   // 'TINJAU_HASIL', yang memang memuat semuanya.
-  TES_TEKNIS: ['KIRIM_UJIAN', 'TINJAU_HASIL', 'BUKA_SESI'],
+  TES_TEKNIS: ['KIRIM_UJIAN', 'PERPANJANG', 'TINJAU_HASIL', 'BUKA_SESI'],
   /**
    * Tab INTERVIEW punya SATU tombol pengiriman, bukan dua (29 Agustus 2026).
    *
@@ -1423,10 +1424,44 @@ export default function LamaranList({
        tes mana yang sudah dikerjakan, sesi yang ternyata dibatalkan — justru
        yang perlu dibaca HRD, dan menyembunyikan tombolnya hanya menyembunyikan
        keterangan itu. Yang menjaga tetap server. */
-    if (it.testSessionId && bolehDiTab('BUKA_KEMBALI')) {
-      tambah('BUKA_KEMBALI', true, (kelas) => (
-        <button onClick={() => bukaJendelaBuka(it)} className={kelas}>
-          Buka kembali
+    // Perpanjang link (9h butir 1, 30 Oktober 2026) — menggantikan "Buka
+    // kembali": link aktif DAN kedaluwarsa, selama kandidat belum selesai.
+    // Server yang menjaga (`perpanjangSesi()`); jendelanya menyebut sebabnya.
+    if (
+      it.testSessionId &&
+      bolehDiTab('PERPANJANG') &&
+      (it.keadaan === 'MENUNGGU_KANDIDAT' || it.keadaan === 'KEDALUWARSA' || it.keadaan === 'LINK_BARU_BELUM_DIKIRIM')
+    ) {
+      tambah('PERPANJANG', it.keadaan === 'KEDALUWARSA', (kelas) => (
+        <button
+          onClick={() =>
+            setPerpanjangFor({
+              sasaran: { jenis: 'SESI', sessionId: it.testSessionId! },
+              nama: it.applicantName ?? it.applicantEmail,
+              tenggatLama: null,
+            })
+          }
+          className={kelas}
+        >
+          Perpanjang link
+        </button>
+      ));
+    }
+    // Tes teknis (alur lama): tautan ujian yang belum dijawab.
+    if (it.tab === 'TES_TEKNIS' && it.ujian && it.ujian.status === 'MENUNGGU' && bolehDiTab('PERPANJANG')) {
+      const u = it.ujian;
+      tambah('PERPANJANG', it.keadaan === 'KEDALUWARSA', (kelas) => (
+        <button
+          onClick={() =>
+            setPerpanjangFor({
+              sasaran: { jenis: 'TAUTAN', tautanId: u.id, sebutan: 'tautan tes teknis' },
+              nama: it.applicantName ?? it.applicantEmail,
+              tenggatLama: u.expiresAt,
+            })
+          }
+          className={kelas}
+        >
+          Perpanjang link
         </button>
       ));
     }
@@ -1529,16 +1564,27 @@ export default function LamaranList({
         </button>
       ));
     }
-    if (bolehDiTab('BUKA_KEMBALI_PRE') && it.prescreening && it.keadaan === 'KEDALUWARSA') {
-      tambah('BUKA_KEMBALI_PRE', true, (kelas) => (
+    // Perpanjang link prescreening mode aplikasi (9h): aktif maupun kedaluwarsa,
+    // selama belum dijawab. Tidak untuk mode WhatsApp (tidak ada link).
+    if (
+      bolehDiTab('PERPANJANG_PRE') &&
+      it.prescreening &&
+      !prescreeningLewatWa(it) &&
+      it.prescreening.status === 'MENUNGGU'
+    ) {
+      const p = it.prescreening;
+      tambah('PERPANJANG_PRE', it.keadaan === 'KEDALUWARSA', (kelas) => (
         <button
-          onClick={() => {
-            setBukaPreFor(it);
-            setBukaPreTanggal(tanggalWibPlus(7));
-          }}
+          onClick={() =>
+            setPerpanjangFor({
+              sasaran: { jenis: 'TAUTAN', tautanId: p.id, sebutan: 'tautan prescreening' },
+              nama: it.applicantName ?? it.applicantEmail,
+              tenggatLama: p.expiresAt,
+            })
+          }
           className={kelas}
         >
-          Buka kembali
+          Perpanjang link
         </button>
       ));
     }
@@ -2056,9 +2102,12 @@ export default function LamaranList({
       batal = true;
     };
   }, []);
-  /** Membuka kembali tautan prescreening yang kedaluwarsa. */
-  const [bukaPreFor, setBukaPreFor] = useState<LamaranItem | null>(null);
-  const [bukaPreTanggal, setBukaPreTanggal] = useState('');
+  /** Perpanjang link (9h, 30 Oktober 2026) — sesi tes atau tautan /s/. */
+  const [perpanjangFor, setPerpanjangFor] = useState<{
+    sasaran: SasaranPerpanjang;
+    nama: string;
+    tenggatLama: string | null;
+  } | null>(null);
   /** Sesi yang sedang dikirimi WA undangan interview. */
   const [waInterviewFor, setWaInterviewFor] = useState<string | null>(null);
 
@@ -2104,28 +2153,6 @@ export default function LamaranList({
     const json = await res.json();
     setJadwalSesi(json.jadwal as JadwalSesi);
   }
-
-  // --- Jendela "Buka kembali sesi tes" ---
-  //
-  // Keadaannya dibaca saat jendelanya DIBUKA, bukan ikut dimuat bersama daftar
-  // lamaran. Alasan pertamanya sama dengan tinjauan jawaban di atas; yang kedua
-  // lebih penting — isinya bergantung pada JAM. Sesi yang masih hidup saat
-  // halaman dimuat bisa sudah mati saat tombolnya ditekan, dan angka yang ikut
-  // dimuat di awal akan menampilkan keadaan yang sudah tidak berlaku.
-  const [bukaFor, setBukaFor] = useState<string | null>(null);
-  const [bukaKeadaan, setBukaKeadaan] = useState<KeadaanBuka | null>(null);
-  const [bukaError, setBukaError] = useState<string | null>(null);
-  const [bukaTanggal, setBukaTanggal] = useState('');
-  const [bukaAlasan, setBukaAlasan] = useState('');
-
-  const bukaLamaran = items.find((i) => i.id === bukaFor) ?? null;
-  // Aturan yang SAMA dengan server (`sesi-buka.ts`, murni, diuji `cek:sesi`).
-  // Kalau layar memakai aturannya sendiri, keduanya pasti menyimpang — dan
-  // penyimpangannya muncul sebagai "tombolnya ada kok ditolak" dari orang yang
-  // tidak bisa memperbaiki apa pun.
-  const bukaMasalahAlasan = bukaAlasan === '' ? null : periksaAlasanBuka(bukaAlasan);
-  const bukaMasalahTanggal =
-    bukaTanggal === '' ? null : ambilPesanTanggal(periksaTanggalBuka(bukaTanggal, new Date()));
 
   /**
    * Jendela "Lihat link tes" — MENAMPILKAN ULANG yang sudah ada.
@@ -2234,60 +2261,6 @@ export default function LamaranList({
       return;
     }
     setLinkIsi(String(json.link));
-  }
-
-  async function bukaJendelaBuka(it: LamaranItem) {
-    setBukaFor(it.id);
-    setBukaKeadaan(null);
-    setBukaError(null);
-    setBukaAlasan('');
-    // Bawaannya tujuh hari dari sekarang, dalam WIB — angka yang sama dengan
-    // masa berlaku link baru. Terisi lebih dulu supaya HRD tinggal menggesernya,
-    // bukan mengetik tanggal dari nol setiap kali.
-    setBukaTanggal(tanggalWibPlus(7));
-
-    if (!it.testSessionId) {
-      setBukaError('Lamaran ini belum punya sesi tes.');
-      return;
-    }
-    const res = await fetch(`/api/hrd/sessions/${it.testSessionId}`);
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      setBukaError(json.message ?? 'Gagal membaca sesinya.');
-      return;
-    }
-    setBukaKeadaan(json as KeadaanBuka);
-  }
-
-  async function kirimBukaKembali() {
-    if (!bukaLamaran?.testSessionId) return;
-    setBusy(`buka-${bukaLamaran.id}`);
-    setBukaError(null);
-
-    const res = await fetch(`/api/hrd/sessions/${bukaLamaran.testSessionId}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'REOPEN', tanggal: bukaTanggal, alasan: bukaAlasan }),
-    });
-    const json = await res.json().catch(() => ({}));
-    setBusy(null);
-
-    if (!res.ok) {
-      setBukaError(json.message ?? 'Gagal membuka kembali sesinya.');
-      return;
-    }
-
-    const terbuka = Array.isArray(json.akanTerbuka) ? (json.akanTerbuka as string[]) : [];
-    const tertutup = Array.isArray(json.tetapTertutup) ? (json.tetapTertutup as string[]) : [];
-    setBukaFor(null);
-    setNotice(
-      `Sesi ${bukaLamaran.applicantName ?? bukaLamaran.applicantEmail} dibuka kembali sampai ` +
-        `${waktuTampil(json.expiresAt as string)}. Link yang sudah dipegang kandidat berlaku lagi — ` +
-        'tidak ada surat baru yang dikirim, jadi kabari sendiri kalau perlu. ' +
-        `Yang bisa dikerjakan: ${terbuka.join(', ')}.` +
-        (tertutup.length > 0 ? ` Tetap tertutup: ${tertutup.join(', ')}.` : ''),
-    );
-    router.refresh();
   }
 
   const [formMassalFor, setFormMassalFor] = useState<string[] | null>(null);
@@ -4043,43 +4016,16 @@ export default function LamaranList({
                     setBusy(null);
                   }
                 }}
-                bukaKembali={async (tanggal: string) => {
-                  // Tautan yang dibuka SELALU yang tersimpan di barisnya, bukan
-                  // yang barusan diterbitkan panel ini — kalau dari yang barusan,
-                  // tombolnya tidak berarti apa-apa (yang baru belum kedaluwarsa).
+                perpanjang={() => {
+                  // Tautan yang diperpanjang SELALU yang tersimpan di barisnya.
                   const target = it.ujian;
                   if (!target) return;
-                  setBusy(it.id);
-                  setError(null);
-                  setNotice(null);
-                  try {
-                    const res = await fetch(`/api/hrd/screening/tautan/${target.id}`, {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({ action: 'BUKA_KEMBALI', berlakuSampai: tanggal }),
-                    });
-                    const out = await res.json().catch(() => null);
-                    if (!res.ok) {
-                      setError(out?.message ?? 'Tautan gagal dibuka kembali.');
-                      return;
-                    }
-                    const sampai = new Intl.DateTimeFormat('id-ID', {
-                      dateStyle: 'long',
-                      timeZone: 'Asia/Jakarta',
-                    }).format(new Date(String(out.expiresAt)));
-                    setWaFor(null);
-                    // Dikatakan terang-terangan bahwa tidak ada yang dikirim —
-                    // itu justru gunanya jalur ini, dan HRD yang mengira ada
-                    // pesan baru akan menunggu balasan yang tidak akan datang.
-                    setNotice(
-                      `Tautan ujian dibuka kembali sampai ${sampai}. Tautan yang sudah dipegang kandidat berlaku lagi — tidak ada pesan baru yang dikirim.`,
-                    );
-                    router.refresh();
-                  } catch {
-                    setError('Sambungan terputus. Muat ulang halaman dan periksa tanggalnya.');
-                  } finally {
-                    setBusy(null);
-                  }
+                  setWaFor(null);
+                  setPerpanjangFor({
+                    sasaran: { jenis: 'TAUTAN', tautanId: target.id, sebutan: 'tautan tes teknis' },
+                    nama: it.applicantName ?? it.applicantEmail,
+                    tenggatLama: target.expiresAt,
+                  });
                 }}
                 salin={async (teks: string) => {
                   try {
@@ -5089,57 +5035,20 @@ export default function LamaranList({
         />
       )}
 
-      {/* ------------------- Buka kembali tautan prescreening yang kedaluwarsa */}
-      {bukaPreFor && bukaPreFor.prescreening && (
-        <Modal
-          tutup={() => setBukaPreFor(null)}
-          label="Buka kembali tautan prescreening"
-          judul="Buka kembali tautan prescreening"
-          keterangan={`${bukaPreFor.applicantName ?? bukaPreFor.applicantEmail} · tautan yang sudah dipegang kandidat berlaku lagi`}
-          keteranganKaki="Tidak ada pesan baru yang dikirim."
-          kaki={
-            <>
-              <button onClick={() => setBukaPreFor(null)} className={kelasTombol('sekunder', 'sedang')}>
-                Batal
-              </button>
-              <button
-                onClick={async () => {
-                  const target = bukaPreFor.prescreening!;
-                  const res = await fetch(`/api/hrd/screening/tautan/${target.id}`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ action: 'BUKA_KEMBALI', berlakuSampai: bukaPreTanggal }),
-                  });
-                  const out = await res.json().catch(() => null);
-                  if (!res.ok) {
-                    setError(out?.message ?? 'Tautan gagal dibuka kembali.');
-                    return;
-                  }
-                  setBukaPreFor(null);
-                  setNotice('Tautan prescreening dibuka kembali. Tidak ada pesan baru yang dikirim.');
-                  router.refresh();
-                }}
-                className={kelasTombol('utama', 'sedang')}
-              >
-                Buka kembali
-              </button>
-            </>
-          }
-        >
-          <div>
-            <label className="block text-isi">
-              <span className="text-label font-semibold uppercase tracking-label text-soil">Berlaku sampai</span>
-              <input
-                type="date"
-                value={bukaPreTanggal}
-                onChange={(e) => setBukaPreTanggal(e.target.value)}
-                className={`${KELAS_ISIAN} mt-1.5 block`}
-              />
-            </label>
-          </div>
-        </Modal>
+      {/* ------------------------------------------------ Perpanjang link (9h) */}
+      {perpanjangFor && (
+        <JendelaPerpanjang
+          sasaran={perpanjangFor.sasaran}
+          nama={perpanjangFor.nama}
+          tenggatLama={perpanjangFor.tenggatLama}
+          tutup={() => setPerpanjangFor(null)}
+          selesai={(kabar) => {
+            setPerpanjangFor(null);
+            setNotice(kabar);
+            router.refresh();
+          }}
+        />
       )}
-
       {/* Jendela "Jadwalkan interview" (tanpa psikotes) DIGABUNG ke "Atur jadwal
           & kirim" di atas (26 Oktober 2026). */}
 
@@ -5215,152 +5124,6 @@ export default function LamaranList({
                     yang pernah membukanya" bisa dijawab nanti. */}
               </>
             )}
-          </div>
-        </Modal>
-      )}
-
-      {/* --------------------------------- Jendela "Buka kembali sesi tes" */}
-      {bukaLamaran && (
-        <Modal
-          tutup={() => setBukaFor(null)}
-          label="Buka kembali sesi tes"
-          judul={`Buka kembali sesi — ${bukaLamaran.applicantName ?? bukaLamaran.applicantEmail}`}
-          keterangan={
-            <>
-              Link yang <strong>sudah dipegang kandidat</strong> berlaku lagi. Tidak ada link baru,
-              dan tidak ada surat yang dikirim aplikasi — kabari sendiri lewat WhatsApp atau email.
-            </>
-          }
-        >
-          <div className="space-y-4">
-
-            {bukaError && (
-              <p className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-isi text-rose-700">
-                {bukaError}
-              </p>
-            )}
-
-            {!bukaKeadaan && !bukaError && (
-              <p className="text-isi text-tinta-redup">Membaca keadaan sesinya…</p>
-            )}
-
-            {bukaKeadaan && (
-              <>
-                <p className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-isi text-zinc-700">
-                  {bukaKeadaan.kedaluwarsa ? (
-                    <>
-                      Kedaluwarsa <strong>{waktuTampil(bukaKeadaan.expiresAt)}</strong>.
-                    </>
-                  ) : (
-                    <>
-                      Masih berlaku sampai <strong>{waktuTampil(bukaKeadaan.expiresAt)}</strong> —
-                      yang ini memajukan batasnya, bukan menghidupkan yang mati.
-                    </>
-                  )}
-                </p>
-
-                {!bukaKeadaan.bisa ? (
-                  <p className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-isi text-amber-900">
-                    {bukaKeadaan.pesan}
-                  </p>
-                ) : (
-                  <>
-                    <div className="space-y-1.5 text-isi">
-                      <p className="text-zinc-700">
-                        Bisa dikerjakan lagi:{' '}
-                        <strong>{bukaKeadaan.akanTerbuka.join(', ')}</strong>
-                      </p>
-                      {/* Yang TETAP tertutup disebutkan terang-terangan. Tanpa
-                          ini HRD mengira seluruh tesnya terbuka lagi, lalu
-                          menjanjikannya ke kandidat — dan yang menemukan
-                          selisihnya adalah orang yang sedang dinilai. */}
-                      {bukaKeadaan.tetapTertutup.length > 0 && (
-                        <p className="rounded-xl border border-zinc-200 bg-white p-3 text-zinc-600">
-                          <strong>Tetap tertutup:</strong>{' '}
-                          {bukaKeadaan.tetapTertutup.join(', ')} — sudah dikerjakan atau waktunya
-                          habis. Ini tidak bisa dilonggarkan: skor CFIT dan Kraepelin
-                          dibandingkan antar kandidat, dan waktu tambahan mengubah angkanya tanpa
-                          memunculkan apa pun. Kalau perlu diulang dari awal, buatkan{' '}
-                          <strong>sesi baru</strong> — hasil lamanya tetap tersimpan.
-                        </p>
-                      )}
-                    </div>
-
-                    <div>
-                      <label
-                        htmlFor="buka-tanggal"
-                        className={KELAS_LABEL}
-                      >
-                        Berlaku sampai
-                      </label>
-                      <input
-                        id="buka-tanggal"
-                        type="date"
-                        value={bukaTanggal}
-                        onChange={(e) => setBukaTanggal(e.target.value)}
-                        className={`${KELAS_ISIAN} mt-1 w-full`}
-                      />
-                      <p className="mt-1 text-meta text-tinta-redup">
-                        Berlaku sampai <strong>akhir hari itu</strong>, waktu Jakarta.
-                      </p>
-                      {bukaMasalahTanggal && (
-                        <p className="mt-1 text-meta text-rose-600">{bukaMasalahTanggal}</p>
-                      )}
-                    </div>
-
-                    <div>
-                      <label
-                        htmlFor="buka-alasan"
-                        className={KELAS_LABEL}
-                      >
-                        Alasan <span className="text-rose-600">wajib</span>
-                      </label>
-                      <textarea
-                        id="buka-alasan"
-                        rows={3}
-                        value={bukaAlasan}
-                        onChange={(e) => setBukaAlasan(e.target.value)}
-                        placeholder="mis. Kandidat sakit, minta perpanjangan lewat WA"
-                        className={`${KELAS_ISIAN} mt-1 w-full`}
-                      />
-                      {/* Kenapa wajib, dikatakan di layar dan bukan cuma di
-                          kode: membuka kembali sesi berarti memberi satu orang
-                          kesempatan yang tidak diberikan kepada yang lain. */}
-                      <p className="mt-1 text-meta text-tinta-redup">
-                        Tercatat beserta nama Anda. Pertanyaan “kenapa dia boleh” datang
-                        berbulan-bulan kemudian, dan catatan ini satu-satunya yang menjawabnya.
-                      </p>
-                      {bukaMasalahAlasan && (
-                        <p className="mt-1 text-meta text-rose-600">{bukaMasalahAlasan}</p>
-                      )}
-                    </div>
-                  </>
-                )}
-              </>
-            )}
-
-            <KakiModal diDalamIsi>
-              <button
-                onClick={() => setBukaFor(null)}
-                className={kelasTombol('sekunder', 'sedang')}
-              >
-                Batal
-              </button>
-              <button
-                onClick={kirimBukaKembali}
-                disabled={
-                  busy !== null ||
-                  !bukaKeadaan?.bisa ||
-                  bukaTanggal === '' ||
-                  bukaAlasan.trim() === '' ||
-                  bukaMasalahTanggal !== null ||
-                  bukaMasalahAlasan !== null
-                }
-                className={kelasTombol('utama', 'sedang')}
-              >
-                {busy?.startsWith('buka-') ? 'Membuka…' : 'Buka kembali'}
-              </button>
-            </KakiModal>
           </div>
         </Modal>
       )}
@@ -5739,7 +5502,7 @@ function PanelWa({
   tutup,
   minta,
   terbitkan,
-  bukaKembali,
+  perpanjang,
   salin,
   versi,
 }: {
@@ -5773,11 +5536,11 @@ function PanelWa({
    * MEMATIKAN tautan lama beserta isian yang sedang diketik kandidat, sedangkan
    * ini membiarkan tautan yang sudah dipegangnya tetap hidup.
    */
-  bukaKembali: (tanggal: string) => void;
+  /** Perpanjang link (9h) — membuka jendela Perpanjang link untuk tautan yang tersimpan. */
+  perpanjang: () => void;
   salin: (teks: string) => void;
 }) {
   const nomor = bacaNomor(it.phone);
-  const [tanggalBuka, setTanggalBuka] = useState('');
 
   // Tautan yang ditangani panel ini SELALU ujian — lihat catatan pada tombol
   // pemanggilnya. Dibaca dari bidangnya sendiri, bukan dari `screening`, supaya
@@ -5852,29 +5615,15 @@ function PanelWa({
           {kedaluwarsa && (
             <div className="mt-3 rounded-xl border border-brand-300 bg-white p-3">
               <p className="text-isi font-semibold text-brand-800">
-                Tautan lamanya cuma kedaluwarsa — bisa dihidupkan lagi
+                Tautan lamanya cuma kedaluwarsa — bisa diperpanjang
               </p>
               <p className="mt-1 text-meta text-zinc-600">
                 Tautan yang sudah dipegang kandidat tetap berlaku; yang berubah cuma
-                tanggalnya. <strong>Tidak ada pesan baru yang perlu dikirim</strong>, dan isian
-                yang sedang diketiknya tidak hilang.
+                tenggatnya. <strong>Tidak ada pesan baru yang perlu dikirim</strong>.
               </p>
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                <input
-                  type="date"
-                  value={tanggalBuka}
-                  onChange={(e) => setTanggalBuka(e.target.value)}
-                  aria-label="Berlaku sampai tanggal"
-                  className={`${KELAS_ISIAN}`}
-                />
-                <button
-                  onClick={() => bukaKembali(tanggalBuka)}
-                  disabled={sedang || tanggalBuka === ''}
-                  className={kelasTombol('utama', 'sedang')}
-                >
-                  Buka kembali sampai tanggal ini
-                </button>
-              </div>
+              <button onClick={perpanjang} disabled={sedang} className={`mt-2 ${kelasTombol('utama', 'sedang')}`}>
+                Perpanjang link
+              </button>
               <p className="mt-2 text-meta text-tinta-redup">
                 Kalau isinya memang harus berubah — pertanyaan ujiannya diperbarui —
                 terbitkan tautan baru di bawah.
@@ -6439,40 +6188,6 @@ function ukuran(bytes: number | null) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-}
-
-/**
- * Apa yang dijawab server untuk jendela "Buka kembali".
- *
- * Bentuknya mengikuti `HasilPeriksaBuka` di `sesi-buka.ts` — `bisa` yang
- * membedakan kedua cabangnya, sama seperti di sana.
- */
-type KeadaanBuka = {
-  nama: string | null;
-  expiresAt: string;
-  kedaluwarsa: boolean;
-} & (
-  | { bisa: true; akanTerbuka: string[]; tetapTertutup: string[] }
-  | { bisa: false; pesan: string }
-);
-
-/**
- * Tanggal `YYYY-MM-DD` sekian hari dari sekarang, menurut WIB.
- *
- * WIB, bukan jam peramban: kotak isiannya diisi HRD di Indonesia, dan tanggal
- * yang muncul harus tanggal yang sama dengan yang dia lihat di kalendernya —
- * bukan tanggal server. Peramban HRD memang berjam WIB, tapi bergantung pada
- * itu berarti tanggalnya meleset satu hari begitu ada yang membukanya dari
- * zona lain.
- */
-function tanggalWibPlus(hari: number): string {
-  const t = Date.now() + hari * 24 * 60 * 60 * 1000 + 7 * 60 * 60 * 1000;
-  return new Date(t).toISOString().slice(0, 10);
-}
-
-/** Pesan dari hasil pemeriksaan tanggal, atau null kalau tidak ada masalah. */
-function ambilPesanTanggal(hasil: ReturnType<typeof periksaTanggalBuka>): string | null {
-  return hasil.ok ? null : hasil.pesan;
 }
 
 /** Tanggal & jam yang dibaca HRD. Zona waktunya disebut — server berjam UTC. */

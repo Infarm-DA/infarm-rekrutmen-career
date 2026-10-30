@@ -33,7 +33,14 @@ export type JenisCatatan =
   /** Versi tafsir baru — kalimat atau aturan profil DISC (1 November 2026). */
   | 'TAFSIR'
   /** Penanda "ditinjau psikolog" ditambahkan pada versi norma/tafsir yang sudah ada. */
-  | 'DITINJAU_PSIKOLOG';
+  | 'DITINJAU_PSIKOLOG'
+  /**
+   * Perpanjang link (9h, 30 Oktober 2026) — sasaran `sesi:<id>` atau
+   * `tautan:<id>`; tenggat lama → baru, alasan, dan bahwa link ditampilkan
+   * (siapa yang melihatnya). Tautan prescreening tidak punya sesi tempat
+   * `review_logs` menempel, jadi catatannya di sini (9h jawaban 10).
+   */
+  | 'PERPANJANG_LINK';
 
 export async function catatPengaturan(
   tx: Prisma.TransactionClient,

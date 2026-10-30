@@ -192,6 +192,59 @@ export function periksaAlasanBuka(alasan: string): string | null {
 }
 
 // ============================================================
+// PERPANJANG LINK (keputusan HRD 30 Oktober 2026, 9h butir 1 & jawaban 1–2)
+//
+// Menggantikan "Buka kembali" untuk sesi tes dan tautan /s/ (prescreening mode
+// aplikasi, tes teknis). Bedanya dari aturan di atas:
+//   - tenggat = TANGGAL + JAM WIB (bawaan 23.59), bukan akhir hari;
+//   - alasan OPSIONAL — yang tercatat otomatis: siapa, kapan, tenggat lama → baru;
+//   - link yang masih aktif juga boleh diperpanjang.
+// Yang tetap: sesi dibatalkan, tanpa tes, atau seluruh tesnya sudah selesai tidak
+// bisa diperpanjang (`periksaBukaKembali()`); tautan yang sudah dijawab juga tidak
+// (`periksaBukaTautan()`); paling lama MAKS_HARI_BUKA hari dari sekarang.
+// ============================================================
+
+/** Jam bawaan tenggat Perpanjang link (9h jawaban 1). */
+export const JAM_TENGGAT_BAWAAN = '23:59';
+export const BATAS_ALASAN_PERPANJANG = 500;
+
+/**
+ * `YYYY-MM-DD` + `HH:mm` menurut WIB → titik waktu, atau null kalau tidak
+ * terbaca. Dibaca ULANG seperti `akhirHariWib()`: tanggal/jam yang tidak ada
+ * (31 Februari, 24.30) digeser diam-diam oleh `Date`, dan yang tersimpan jadi
+ * tenggat yang tidak pernah diketik siapa pun.
+ */
+export function tenggatWib(tanggal: string, jam: string): Date | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal) || !/^\d{2}:\d{2}$/.test(jam)) return null;
+  const d = new Date(`${tanggal}T${jam}:59.999+07:00`);
+  if (Number.isNaN(d.getTime())) return null;
+  const wib = new Date(d.getTime() + 7 * 60 * 60 * 1000).toISOString();
+  return wib.slice(0, 10) === tanggal && wib.slice(11, 16) === jam ? d : null;
+}
+
+/** Tenggat baru Perpanjang link: terbaca, belum lewat, paling lama MAKS_HARI_BUKA hari. */
+export function periksaTenggatBaru(tanggal: string, jam: string, sekarang: Date): HasilPeriksaTanggal {
+  const berlakuSampai = tenggatWib(tanggal, jam);
+  if (!berlakuSampai) {
+    return { ok: false, pesan: 'Tanggal atau jam tidak terbaca. Isi dengan tanggal dan jam yang benar.' };
+  }
+  if (berlakuSampai.getTime() <= sekarang.getTime()) {
+    return { ok: false, pesan: 'Tenggat baru sudah lewat. Pilih tanggal dan jam setelah sekarang.' };
+  }
+  if (berlakuSampai.getTime() > sekarang.getTime() + MAKS_HARI_BUKA * 24 * 60 * 60 * 1000) {
+    return { ok: false, pesan: `Paling lama ${MAKS_HARI_BUKA} hari dari sekarang.` };
+  }
+  return { ok: true, berlakuSampai };
+}
+
+/** Alasan Perpanjang link — opsional, hanya dibatasi panjangnya. */
+export function periksaAlasanPerpanjang(alasan: string | null | undefined): string | null {
+  return (alasan ?? '').trim().length > BATAS_ALASAN_PERPANJANG
+    ? `Alasan paling panjang ${BATAS_ALASAN_PERPANJANG} huruf.`
+    : null;
+}
+
+// ============================================================
 // MENYESUAIKAN PAKET TES SATU KANDIDAT (keputusan HRD 21 Oktober 2026)
 // ============================================================
 
