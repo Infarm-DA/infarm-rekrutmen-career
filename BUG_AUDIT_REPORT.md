@@ -832,3 +832,20 @@ mereproduksi BUG-001/002/005/011/012 sebelum dan sesudahnya.
 - **Batas yang tetap:** jawaban CFIT yang baru sampai setelah batas bagian + kelonggaran 10 dtk tetap ditolak server (`BAGIAN_LEWAT`) — batas waktu bagian dijaga server dan tidak dilonggarkan.
 - **Bukti staging** (`STAGING_ENV_BERKAS=.env.staging.audit`, surat ditahan, server 127.0.0.1:3200, db `urckafwpgzgbvdyyjwjj`): `uji/audit/simpan-offline.ts` — tiga jawaban dipilih saat peramban offline ±8 dtk, lalu tersambung. Sebelum: CFIT 0/3, DISC 0/3 tersimpan, tanpa pesan. Sesudah: CFIT, DISC, PAPI, Belbin masing-masing 3/3, pesan tampil lalu hilang, 0 pageerror. `uji/audit/runner-offline.ts` (BUG-024) disesuaikan ke pesan baru, lolos. Pengunci murni di `cek:sesi` (165 lolos).
 - **Uji alur:** `uji/alur/02-keluar.spec.ts` disesuaikan ke `alasanKode` wajib (26 Oktober 2026). `npm run uji:alur` belum bisa dijalankan: staging tidak memuat data contoh (lowongan Contoh A–F, naskah SoW pustaka) dan mengisinya (`--isi-ulang`) mengosongkan staging — menunggu keputusan pemilik.
+
+## 11. Audit tampilan ponsel (30 Oktober 2026, branch `fix/tampilan-ponsel`)
+
+Staging, surat DITAHAN (`.env.staging.audit`), server 127.0.0.1:3200, db `urckafwpgzgbvdyyjwjj`. Chromium meniru iPhone SE (320), Galaxy S8 (360), iPhone 13 (390), iPad Mini (768) — **bukan Safari sungguhan**. Skrip: `uji/audit/tampilan-ponsel.ts` (audit), `uji/audit/tampilan-banding.ts` (sebelum/sesudah + desktop 1440×900 dibandingkan byte demi byte, data yang sama untuk kedua putaran). Bukti: `uji/hasil/tampilan-banding/{sebelum,sesudah}/` dan `laporan.md`.
+
+| Commit | Temuan | Sebelum → sesudah (ponsel) | Desktop 1440 |
+|---|---|---|---|
+| `b81b5ae` | /u: nama kandidat di bilah tab mendorong tab keluar layar (halaman 563px di 320px, tab lain tak bisa dibuka); tabel PAPI: nama faktor menimpa bilah | halaman 320px, 5/5 tab bisa dibuka; bilah turun ke baris kedua | tidak berubah |
+| `740c913` | Kotak isian /t data diri & /s < 16px — iPhone memperbesar layar saat disentuh | isian < 16px: 8/8 → 0/8 (/t), 5/5 → 0/5 (/s) | identik (tetap 13px — `text-dasar` yang dulu ditulis tidak pernah berlaku) |
+| `ccdd4d2` | DISC: area sentuh Paling/Kurang 20px | 20px → 44px, tata letak tidak bergeser | identik |
+| `39a48f9` | /u: tabel Belbin & CFIT lebih lebar dari kartu; label radar Belbin ±5px | tabel meluber 1/1 → 0/1 (SE, S8, iPhone 13); label 5,9 → 8,8px (SE), semua di dalam kanvas | identik |
+| `ede6606` | /s formulir data diri berjudul "Form screening" dan menyuruh membalas WhatsApp | "Formulir Data Diri"; "Jika ada pertanyaan, balas email undangan ini atau hubungi tim rekrutmen." Hanya formulir data diri | berbeda HANYA di pita judul (y 52–70) & kaki (y 732–742) — kalimat yang memang diganti |
+
+- iPad Mini (768px) memakai tampilan layar lebar: kotak isian tetap 13px (Safari iPad tidak memperbesar layar secara bawaan).
+- Kolom yang disembunyikan di bawah 640px: Belbin "Proporsi" (= Poin), CFIT "Benar dari soalnya" (= %) dan "Kosong" (= soal − benar − salah; totalnya di kartu atas).
+- **Temuan 5 (galat konsol CFIT bagian 2, iPhone SE): tidak tereproduksi** — empat percobaan (dua putaran `siapkan`) tanpa galat konsol, pageerror, maupun permintaan gagal. Kemungkinan galat sesaat saat `next dev` mengompilasi halaman pertama kali; tidak bisa dipastikan.
+- Belum: tes teknis tidak difoto tersendiri (komponen halaman sama dengan prescreening); perilaku khas Safari (aba-aba suara Kraepelin) perlu ponsel sungguhan.
