@@ -318,6 +318,9 @@ export async function putuskanPrescreeningWa(
   if (!posisiTab) throw new PrescreeningWaError('Lamaran tidak ditemukan.', 404);
   const boleh = bolehPindahPsikotes(dasarTidakLolos(posisiTab.lamaran, posisiTab.tab, posisiTab.keadaan, false));
   if (!boleh.boleh) throw new PrescreeningWaError(boleh.sebab);
+  if (boleh.jalur !== 'WA') {
+    throw new PrescreeningWaError('Kandidat ini memegang tautan prescreening aplikasi — putuskan lewat "Tinjau jawaban".');
+  }
   const l = await bacaLamaran(a.lamaranId);
   if (!l) throw new PrescreeningWaError('Lamaran tidak ditemukan.', 404);
 

@@ -1825,6 +1825,27 @@ console.log('\nTidak lolos di tab mana pun:');
     'DITOLAK',
   );
   sesuai('Pindahkan ke Psikotes hanya dari Lolos CV', pindah(dasar({ tab: 'PSIKOTES', modeWa: true })), 'DITOLAK');
+  // Gerbang mode aplikasi TETAP memerlukan "Lanjut" atas jawaban yang masuk (9g).
+  sesuai(
+    'Pindahkan ke Psikotes: mode aplikasi belum menjawab DITOLAK',
+    pindah(dasar({ tab: 'LOLOS_CV', keadaan: 'MENUNGGU_KANDIDAT', prescreeningAplikasi: true })),
+    'DITOLAK',
+  );
+  sesuai(
+    'Pindahkan ke Psikotes: mode aplikasi belum dikirim DITOLAK',
+    pindah(dasar({ tab: 'LOLOS_CV', keadaan: 'BELUM_DIKIRIM' })),
+    'DITOLAK',
+  );
+  sesuai(
+    'Pindahkan ke Psikotes: mode aplikasi sudah menjawab = keputusan "Lanjut"',
+    pindah(dasar({ tab: 'LOLOS_CV', keadaan: 'SIAP_DITINJAU', prescreeningAplikasi: true, prescreeningDijawab: true })),
+    'APLIKASI',
+  );
+  sesuai(
+    'Pindahkan ke Psikotes: jejak /s/ menang atas mode WA lowongan',
+    pindah(dasar({ tab: 'LOLOS_CV', keadaan: 'MENUNGGU_KANDIDAT', prescreeningAplikasi: true, modeWa: false })),
+    'DITOLAK',
+  );
 
   sesuai('cadangan boleh di tab perjalanan', bolehCadangan('OFFERING').boleh, true);
   sesuai('cadangan tidak bisa dua kali', bolehCadangan('CADANGAN').boleh, false);

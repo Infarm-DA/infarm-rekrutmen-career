@@ -145,13 +145,21 @@ export function bolehCadangan(tab: TabLamaran): { boleh: true } | { boleh: false
  * "Pindahkan ke Psikotes" dari tab Lolos CV (keputusan 9g, 30 Oktober 2026) —
  * satu aturan untuk tombol baris, aksi massal, dan server.
  *
- * Mode WhatsApp: boleh tanpa keputusan "Lanjut" sebelumnya — perpindahannya
- * sendiri yang mencatat keputusan itu (`putuskanPrescreeningWa()`), tanpa
- * jawaban, sikap SoW, jam menjawab, maupun catatan. Yang belum dikirimi WA pun
- * boleh: HRD bisa mengirim dari ponselnya sendiri.
+ * - Mode WhatsApp: boleh tanpa keputusan "Lanjut" sebelumnya — perpindahannya
+ *   sendiri yang mencatat keputusan itu (`putuskanPrescreeningWa()`), tanpa
+ *   jawaban, sikap SoW, jam menjawab, maupun catatan. Yang belum dikirimi WA
+ *   pun boleh: HRD bisa mengirim dari ponselnya sendiri.
+ * - Mode aplikasi: TETAP memerlukan "Lanjut" atas jawaban yang sudah masuk —
+ *   perpindahannya = keputusan "Lanjut" itu (`tinjauJawaban()`), jadi hanya
+ *   boleh setelah kandidat menjawab. Yang belum menjawab tidak dipindahkan:
+ *   memutuskan atas isian yang belum ada berarti jawaban yang datang
+ *   belakangan tidak pernah dibaca siapa pun.
+ *
+ * Gerbang link psikotes (`bolehKirimPsikotes()`) tidak berubah: keduanya
+ * meninggalkan keputusan LANJUT yang dibacanya.
  */
 export type PilihanPindahPsikotes =
-  | { boleh: true; jalur: 'WA' }
+  | { boleh: true; jalur: 'WA' | 'APLIKASI' }
   | { boleh: false; sebab: string };
 
 export function bolehPindahPsikotes(d: DasarTidakLolos): PilihanPindahPsikotes {
@@ -159,9 +167,10 @@ export function bolehPindahPsikotes(d: DasarTidakLolos): PilihanPindahPsikotes {
   if (!d.dipetakan) {
     return { boleh: false, sebab: 'Posisinya belum dipetakan — petakan dulu lewat Ubah data & posisi.' };
   }
-  if (d.modeWa && !d.prescreeningAplikasi) return { boleh: true, jalur: 'WA' };
-  return {
-    boleh: false,
-    sebab: 'Prescreening lewat aplikasi — putuskan lewat "Tinjau jawaban" setelah kandidat menjawab.',
-  };
+  if (d.prescreeningAplikasi) {
+    if (!d.prescreeningDijawab) return { boleh: false, sebab: 'Belum menjawab prescreening — tunggu jawabannya masuk.' };
+    return { boleh: true, jalur: 'APLIKASI' };
+  }
+  if (d.modeWa) return { boleh: true, jalur: 'WA' };
+  return { boleh: false, sebab: 'Prescreening lewat aplikasi belum dikirim — kirim dulu, lalu tunggu jawabannya.' };
 }

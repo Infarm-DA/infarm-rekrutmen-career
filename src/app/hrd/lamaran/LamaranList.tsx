@@ -4592,7 +4592,7 @@ export default function LamaranList({
                 // dengan aturan tab (20 Oktober 2026).
                 const it = items.find((i) => i.prescreening?.id === tinjauFor);
                 return it?.tabSesudahLanjut
-                  ? `Lanjut ke ${tabLamaranLabel[it.tabSesudahLanjut].text.toLowerCase()}`
+                  ? labelPindah(it)
                   : undefined;
               })()}
               tutup={() => setTinjauFor(null)}

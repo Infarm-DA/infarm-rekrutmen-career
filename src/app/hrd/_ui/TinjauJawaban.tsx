@@ -94,7 +94,7 @@ export default function TinjauJawaban({
   const adaUjian = b.berjawaban && b.pertanyaan.some((p) => p.ujian);
   const tulisanLanjut =
     labelLanjut ??
-    (b.jenis === 'PRESCREENING' ? 'Lanjut ke psikotes' : b.jenis === 'UJIAN' ? 'Lanjut ke interview' : 'Lanjutkan');
+    (b.jenis === 'PRESCREENING' ? 'Pindahkan ke Psikotes' : b.jenis === 'UJIAN' ? 'Lanjut ke interview' : 'Lanjutkan');
   const [catatan, setCatatan] = useState(b.tinjauan?.catatan ?? '');
   // Catatan WAJIB untuk Tidak lolos (keputusan HRD 20 Oktober 2026, bagian 4).
   // Dijaga di server juga.
@@ -105,11 +105,26 @@ export default function TinjauJawaban({
   async function tinjau(hasil: 'LANJUT' | 'CADANGAN') {
     setSibuk(true);
     setError(null);
-    const res = await fetch(`/api/hrd/screening/jawaban/${b.id}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ hasil, catatan: catatan.trim() || null }),
-    });
+    // Prescreening (keputusan 9g, 30 Oktober 2026): keputusan dari jendela ini
+    // memakai aksi yang SAMA dengan tombol baris dan aksi massal — Pindahkan
+    // (`PINDAH_PSIKOTES`) dan Cadangkan umum (`CADANGAN`) di route lamaran.
+    // Tautan form/ujian lama tetap lewat route jawaban.
+    const lewatLamaran = b.jenis === 'PRESCREENING' && lamaranId;
+    const res = lewatLamaran
+      ? await fetch(`/api/hrd/lamaran/${lamaranId}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(
+            hasil === 'LANJUT'
+              ? { action: 'PINDAH_PSIKOTES', catatan: catatan.trim() || null }
+              : { action: 'CADANGAN', alasan: catatan.trim() || undefined },
+          ),
+        })
+      : await fetch(`/api/hrd/screening/jawaban/${b.id}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ hasil, catatan: catatan.trim() || null }),
+        });
     setSibuk(false);
 
     if (!res.ok) {
@@ -124,8 +139,8 @@ export default function TinjauJawaban({
           // mengirim surat adalah tindakan yang tidak bisa ditarik, dan
           // menggabungkannya dengan keputusan meninjau berarti ada email yang
           // meninggalkan server sebelum HRD sempat memeriksa daftarnya.
-          'Ditandai lanjut. Orangnya pindah ke tahap berikutnya — belum ada yang dikirim.'
-        : 'Ditandai cadangan. Belum ada yang dikirim.',
+          'Dipindahkan ke tahap berikutnya — belum ada yang dikirim.'
+        : 'Dicadangkan. Belum ada yang dikirim.',
     );
   }
 
@@ -290,7 +305,7 @@ export default function TinjauJawaban({
                   disabled={sibuk}
                   className={kelasTombol('cadangan', 'sedang')}
                 >
-                  Cadangan
+                  Cadangkan
                 </button>
               )}
               <button

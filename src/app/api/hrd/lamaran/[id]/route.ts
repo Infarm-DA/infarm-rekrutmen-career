@@ -31,6 +31,7 @@ import { catatanSunting, periksaSunting, ringkasPerubahan } from '@/lib/lamaran-
 import { bacaWaktuWib, tanggalWibJamSimpan } from '@/lib/kalender';
 import { setHiringDecision, tolakSebelumTes } from '@/lib/sessions';
 import { tinjauJawaban } from '@/lib/screening-link';
+import { ScreeningError } from '@/lib/screening-store';
 import { bolehCadangan, bolehPindahPsikotes, pilihTidakLolos } from '@/lib/tidak-lolos';
 import { KODE_ALASAN_TIDAK_LOLOS, teksAlasanTidakLolos } from '@/lib/alasan-tidak-lolos';
 import { putuskanPrescreeningWa, PrescreeningWaError } from '@/lib/prescreening-wa';
@@ -107,7 +108,11 @@ const bodySchema = z.discriminatedUnion('action', [
    * `bolehPindahPsikotes()`, satu untuk tombol baris, aksi massal, dan server.
    * Tidak mengirim apa pun.
    */
-  z.object({ action: z.literal('PINDAH_PSIKOTES') }),
+  z.object({
+    action: z.literal('PINDAH_PSIKOTES'),
+    /** Catatan HRD dari jendela Tinjau jawaban (mode aplikasi) — tidak sampai ke kandidat. */
+    catatan: z.string().max(2000).nullish(),
+  }),
   /**
    * Cadangan di tahap mana pun (21 Oktober 2026, keputusan HRD). Tidak
    * mengirim apa pun dan tidak menyentuh tautan yang masih hidup.
@@ -589,11 +594,38 @@ export async function POST(req: Request, { params }: { params: { id: string } })
           dasarTidakLolos(posisiTab.lamaran, posisiTab.tab, posisiTab.keadaan, false),
         );
         if (!pilihan.boleh) return NextResponse.json({ message: pilihan.sebab }, { status: 409 });
+        // Mode aplikasi: pindahnya = keputusan "Lanjut" atas jawaban yang sudah
+        // masuk — fungsi yang sama dengan jendela Tinjau jawaban dulu, dengan
+        // pengaman satu keputusan per tautan.
+        const preAplikasi =
+          pilihan.jalur === 'APLIKASI'
+            ? await prisma.screeningSubmission.findFirst({
+                where: { applicationId: lamaran.id, jenis: JenisTautan.PRESCREENING },
+                orderBy: { createdAt: 'desc' },
+                select: { id: true },
+              })
+            : null;
+        if (pilihan.jalur === 'APLIKASI' && !preAplikasi) {
+          return NextResponse.json({ message: 'Tautan prescreening tidak ditemukan.' }, { status: 404 });
+        }
         await denganRiwayat({ lamaranId: lamaran.id }, async (tx, riwayat) => {
           if (riwayat.sebelum.get(lamaran.id)?.tab !== 'LOLOS_CV') {
             throw new AksiLamaranError('Keadaan kandidat ini baru saja berubah. Muat ulang halaman, lalu ulangi.', 409);
           }
-          await putuskanPrescreeningWa({ lamaranId: lamaran.id, olehId: user.id }, tx);
+          if (pilihan.jalur === 'WA') {
+            await putuskanPrescreeningWa({ lamaranId: lamaran.id, olehId: user.id }, tx);
+          } else {
+            await tinjauJawaban(
+              {
+                id: preAplikasi!.id,
+                hasil: HasilTinjauanScreening.LANJUT,
+                catatan: body.catatan?.trim() || null,
+                olehId: user.id,
+                satuKeputusan: true,
+              },
+              tx,
+            );
+          }
           await riwayat.catat({ keadaan: 'diputuskan', olehId: user.id });
         });
         const sesudah = await bacaTabSatuLamaran(lamaran.id);
@@ -1100,6 +1132,11 @@ export async function POST(req: Request, { params }: { params: { id: string } })
      */
     if (error instanceof AksiLamaranError || error instanceof PrescreeningWaError) {
       return NextResponse.json({ message: error.message }, { status: error.status });
+    }
+    // Keputusan atas jawaban prescreening (Pindahkan / Tidak lolos mode aplikasi):
+    // satu keputusan per tautan, belum dijawab — 409 beserta kalimatnya.
+    if (error instanceof ScreeningError) {
+      return NextResponse.json({ message: error.message }, { status: 409 });
     }
     if (error instanceof KirimanError) {
       return NextResponse.json({ message: error.message }, { status: 409 });
