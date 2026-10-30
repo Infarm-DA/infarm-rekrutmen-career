@@ -32,7 +32,7 @@ import { bacaWaktuWib, tanggalWibJamSimpan } from '@/lib/kalender';
 import { setHiringDecision, tolakSebelumTes } from '@/lib/sessions';
 import { tinjauJawaban } from '@/lib/screening-link';
 import { ScreeningError } from '@/lib/screening-store';
-import { bolehCadangan, bolehPindahPsikotes, bolehTidakLolosMassal, pilihTidakLolos } from '@/lib/tidak-lolos';
+import { bolehBatalMundur, bolehCadangan, bolehPindahPsikotes, bolehTidakLolosMassal, pilihTidakLolos } from '@/lib/tidak-lolos';
 import { KODE_ALASAN_TIDAK_LOLOS, teksAlasanTidakLolos } from '@/lib/alasan-tidak-lolos';
 import { periksaAlasanMundur, teksAlasanMundur } from '@/lib/alasan-mundur';
 import { putuskanPrescreeningWa, PrescreeningWaError } from '@/lib/prescreening-wa';
@@ -805,6 +805,8 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         if (lamaran.status !== ApplicationStatus.MENGUNDURKAN_DIRI) {
           return NextResponse.json({ message: 'Lamaran ini tidak sedang tercatat mengundurkan diri.' }, { status: 409 });
         }
+        const batal = bolehBatalMundur(lamaran.tahapKeluar);
+        if (!batal.boleh) return NextResponse.json({ message: batal.sebab }, { status: 409 });
         // Dikembalikan PERSIS ke status sebelumnya — tautan tidak pernah
         // disentuh saat mundur dicatat, jadi tabnya kembali dihitung dari jejak
         // yang sama.

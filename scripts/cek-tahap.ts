@@ -45,6 +45,7 @@ import {
 import { tabLamaranLabel } from '../src/lib/labels';
 import { readFileSync } from 'node:fs';
 import {
+  bolehBatalMundur,
   bolehCadangan,
   bolehPindahPsikotes,
   bolehTidakLolosMassal,
@@ -2087,6 +2088,10 @@ console.log('\nPeringatan konfirmasi Tidak lolos (9h):');
   const iBl = rute.indexOf("case 'BUKA_LAGI':");
   const blok = rute.slice(iBl, rute.indexOf('case ', iBl + 20));
   sesuai('route BUKA_LAGI menolak 409 tanpa menulis', iBl > 0 && blok.includes('status: 409') && !blok.includes('update('), true);
+  // Batalkan mengundurkan diri ditutup untuk mundur dari tahap tes (9i).
+  for (const t of ['PSIKOTES', 'TES_TEKNIS']) sesuai(`batal mundur dari ${t} → ditolak`, bolehBatalMundur(t).boleh, false);
+  for (const t of ['BELUM_SCREENING', 'LOLOS_CV', 'INTERVIEW', 'OFFERING', null]) sesuai(`batal mundur dari ${t} → boleh`, bolehBatalMundur(t).boleh, true);
+  sesuai('route BATAL_MUNDUR memakai bolehBatalMundur', rute.includes('bolehBatalMundur(lamaran.tahapKeluar)'), true);
 }
 
 // ============================================================

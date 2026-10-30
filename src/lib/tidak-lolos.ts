@@ -274,3 +274,15 @@ export function jalurLolosTes(d: { tab: TabLamaran; ujianDijawab: boolean }): Ja
   }
   return { boleh: false, sebab: 'Keputusan lolos hanya di tab Psikotes atau Tes teknis.' };
 }
+
+/**
+ * "Batalkan mengundurkan diri" (keputusan HRD 30 Oktober 2026, 9i): DITUTUP untuk
+ * kandidat yang mundur dari tahap Psikotes / Tes teknis — sesudah alur gabung
+ * dirilis, membatalkannya mengembalikan orang ke alur lama yang sudah tidak punya
+ * jalan memprosesnya. Tahap lain tetap boleh. Dipakai layar DAN server.
+ */
+export function bolehBatalMundur(tahapKeluar: string | null): { boleh: true } | { boleh: false; sebab: string } {
+  return tahapKeluar === 'PSIKOTES' || tahapKeluar === 'TES_TEKNIS'
+    ? { boleh: false, sebab: 'Mundur dari tahap Psikotes / Tes teknis tidak bisa dibatalkan.' }
+    : { boleh: true };
+}

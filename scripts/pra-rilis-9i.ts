@@ -10,7 +10,10 @@
  * lama akan tertahan tanpa jalan memprosesnya setelah rilis.
  *
  * Keluar kode 1 kalau ada butir PENGHALANG yang tidak nol. Butir INFO tidak
- * menghalangi tetapi perlu dibaca (lihat keterangannya).
+ * menghalangi tetapi perlu dibaca (lihat keterangannya). Keputusan HRD
+ * 30 Oktober 2026 (9i): Cadangan dan Mengundurkan diri dari tahap tes jadi INFO
+ * (Cadangan ditarik ke alur baru; pembatal Mengundurkan diri ditutup), Tidak lolos
+ * final ("Buka lagi" dihapus).
  *
  * Dua lapis baca saja, sama seperti `cek:konsistensi`: client Prisma yang
  * menolak setiap operasi tulis, dan fungsi pustaka yang dipanggil memakai client
@@ -114,9 +117,8 @@ async function main() {
     where: { jenis: { in: ['PSIKOTES', 'UJIAN'] }, status: 'DISIAPKAN_WA', pada: { gt: tujuhHari } },
   });
 
-  // Bisa KEMBALI ke alur lama lewat tombol pembatal: Mengundurkan diri ("Batalkan
-  // mengundurkan diri") dan Tidak lolos berstatus IGNORED ("Buka lagi") yang
-  // keluar dari tahap Psikotes / Tes teknis.
+  // Keluar dari tahap Psikotes / Tes teknis — INFO: pembatal Mengundurkan diri
+  // ditutup sesudah rilis, "Buka lagi" dihapus.
   const mundurTes = await prisma.application.count({
     where: { status: 'MENGUNDURKAN_DIRI', tahapKeluar: { in: TAHAP_TES } },
   });
@@ -127,12 +129,10 @@ async function main() {
   const penghalang: [string, number][] = [
     ['Tab Psikotes (alur lama)', hitungTab('PSIKOTES')],
     ['Tab Tes teknis (alur lama)', hitungTab('TES_TEKNIS')],
-    ['Cadangan yang dicadangkan dari tahap Psikotes / Tes teknis', cadanganTes],
     ['Link psikotes sudah dibuat, belum selesai, masih berlaku', sesiBelumSelesaiHidup],
     ['Tautan tes teknis /s/ masih bisa dibuka (belum dijawab, belum kedaluwarsa)', ujianHidup],
     ['Jawaban tes teknis masuk, belum diputuskan', ujianBelumDiputuskan],
     ['Antrean WhatsApp undangan psikotes / tes teknis yang belum dibuka (7 hari)', antreanWa],
-    ['Mengundurkan diri dari Psikotes / Tes teknis (bisa dibatalkan → kembali ke alur lama)', mundurTes],
   ];
   const info: [string, number, string][] = [
     [
@@ -141,9 +141,19 @@ async function main() {
       'kandidatnya sudah diputuskan; link-nya mungkin masih bisa dibuka sampai kedaluwarsa',
     ],
     [
+      'Cadangan yang dicadangkan dari tahap Psikotes / Tes teknis',
+      cadanganTes,
+      'tetap bisa ditarik kembali sesudah rilis — masuk "Psikotes & Tes teknis" sebagai Belum dikirim (9i, keputusan 3)',
+    ],
+    [
+      'Mengundurkan diri dari Psikotes / Tes teknis',
+      mundurTes,
+      'pembatalnya ditutup sesudah rilis (9i, keputusan 3) — tidak bisa kembali ke alur lama',
+    ],
+    [
       'Tidak lolos (IGNORED) dari Psikotes / Tes teknis',
       ignoredTes,
-      '"Buka lagi" menerima status IGNORED apa pun tahapnya — membukanya mengembalikan kandidat ke alur lama',
+      '"Buka lagi" dihapus (9i) — Tidak lolos final, tidak bisa kembali ke alur lama',
     ],
   ];
 

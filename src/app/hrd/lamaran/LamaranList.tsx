@@ -33,7 +33,7 @@ import { bacaCatatanKirim, hapusCatatanKirim, type CatatanKirim } from '../_ui/c
 import JendelaSesuaikanTes from '../_ui/JendelaSesuaikanTes';
 import JendelaTidakLolos, { JendelaCadangan, JendelaMundur } from '../_ui/JendelaKeluar';
 import { useTahanKeluar } from '../_ui/useTahanKeluar';
-import type { PilihanPindahPsikotes, PilihanTidakLolos } from '@/lib/tidak-lolos';
+import { bolehBatalMundur, type PilihanPindahPsikotes, type PilihanTidakLolos } from '@/lib/tidak-lolos';
 import type { ButirAntreanTersimpan } from '@/lib/kiriman';
 import { satuLowonganSaja } from '@/lib/hasil-user';
 import type { BarisJawaban } from '@/lib/screening-tampil';
@@ -1778,7 +1778,8 @@ export default function LamaranList({
         'keputusan',
       );
     }
-    if (it.status === 'MENGUNDURKAN_DIRI') {
+    // Ditutup untuk yang mundur dari tahap tes (9i, `bolehBatalMundur()`).
+    if (it.status === 'MENGUNDURKAN_DIRI' && bolehBatalMundur(it.tahapKeluar).boleh) {
       tambah(
         'BATAL_MUNDUR',
         false,
@@ -1790,7 +1791,7 @@ export default function LamaranList({
         'biasa',
         'keputusan',
       );
-    } else if (it.status !== 'IGNORED' && it.tab !== 'TIDAK_LOLOS') {
+    } else if (it.status !== 'MENGUNDURKAN_DIRI' && it.status !== 'IGNORED' && it.tab !== 'TIDAK_LOLOS') {
       tambah(
         'MUNDUR',
         false,

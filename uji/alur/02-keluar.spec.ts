@@ -109,7 +109,7 @@ test.describe('5. Tidak lolos di setiap tahap', () => {
     await harapTab(ki.id, 'TIDAK_LOLOS');
   });
 
-  test('Mengundurkan diri di tab Psikotes → batal → kembali ke Psikotes, link tetap hidup', async ({ admin }) => {
+  test('Mengundurkan diri di tab Psikotes → pembatal ditutup (9i), link tetap hidup', async ({ admin }) => {
     const C = await lowonganContoh('C');
     const k = await buatKandidat(admin, C.id, 'Mundur');
     await lolosCv(admin, k);
@@ -119,8 +119,9 @@ test.describe('5. Tidak lolos di setiap tahap', () => {
     const sesi = await prisma.testSession.findUniqueOrThrow({ where: { id: await sesiDari(k.id) }, select: { status: true } });
     expect(sesi.status, 'link yang masih hidup tidak disentuh').toBe('PENDING');
     await ditolak(admin.api, `/api/hrd/lamaran/${k.id}`, { action: 'ABAIKAN', note: 'x', kabar: 'TIDAK', ...ALASAN });
-    await aksiLamaran(admin.api, k.id, { action: 'BATAL_MUNDUR' });
-    await harapTab(k.id, 'PSIKOTES');
+    // 9i (30 Okt 2026): mundur dari tahap tes tidak bisa dibatalkan.
+    await aksiLamaran(admin.api, k.id, { action: 'BATAL_MUNDUR' }, 409);
+    await harapTab(k.id, 'MENGUNDURKAN_DIRI');
   });
 
   test('Cadangan di Interview → batal → kembali', async ({ admin }) => {
