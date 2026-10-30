@@ -19,6 +19,7 @@ import {
   type OpsiLowongan,
 } from './PemilihLowonganKandidat';
 import { KODE_ALASAN_TIDAK_LOLOS, LABEL_ALASAN_TIDAK_LOLOS, type KodeAlasanTidakLolos } from '@/lib/alasan-tidak-lolos';
+import { alasanMundur, DAFTAR_ALASAN_MUNDUR, periksaAlasanMundur } from '@/lib/alasan-mundur';
 import { hapusCatatanKirim, tandaiCatatanKirim, tulisCatatanKirim } from './catatan-kirim';
 import { tabLamaranLabel } from '@/lib/labels';
 import { bagiVersi, BATAS_EMAIL_SEKALI, pesanBatasEmail, periksaTemplateKiriman } from '@/lib/template-kiriman';
@@ -620,10 +621,15 @@ export function JendelaMundur({
   tutup: () => void;
   selesai: (kabar: string, gagal: string[]) => void;
 }) {
+  const [alasanKode, setAlasanKode] = useState('');
   const [alasan, setAlasan] = useState('');
   const [sibuk, setSibuk] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const label = tabLamaranLabel[tahap as keyof typeof tabLamaranLabel]?.text ?? tahap;
+  // Alasan dropdown wajib (keputusan 9h, 30 Oktober 2026) — pemeriksa yang SAMA
+  // dengan server; "Lainnya" wajib catatan.
+  const salah = periksaAlasanMundur(alasanKode, alasan);
+  const catatanWajib = alasanMundur(alasanKode)?.catatanWajib ?? false;
 
   async function jalankan() {
     setSibuk(true);
@@ -631,7 +637,7 @@ export function JendelaMundur({
     const res = await fetch(`/api/hrd/lamaran/${kandidat.id}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'MUNDUR', alasan: alasan.trim() || undefined }),
+      body: JSON.stringify({ action: 'MUNDUR', alasanKode, alasan: alasan.trim() || undefined }),
     }).catch(() => null);
     const json = res ? await res.json().catch(() => ({})) : {};
     setSibuk(false);
@@ -648,13 +654,19 @@ export function JendelaMundur({
       label="Mengundurkan diri"
       judul="Mengundurkan diri"
       keterangan={`${kandidat.nama} · tahap ${label}`}
-      keteranganKaki="Tautan yang masih hidup tidak dimatikan — bisa dibatalkan dari tab Mengundurkan diri."
+      keteranganKaki={
+        salah && alasanKode ? (
+          <span className="font-semibold text-amber-800">{salah}</span>
+        ) : (
+          'Tautan yang masih hidup tidak dimatikan — bisa dibatalkan dari tab Mengundurkan diri.'
+        )
+      }
       kaki={
         <>
           <button onClick={tutup} className={kelasTombol('sekunder', 'sedang')}>
             Batal
           </button>
-          <button onClick={() => void jalankan()} disabled={sibuk} className={kelasTombol('utama', 'sedang')}>
+          <button onClick={() => void jalankan()} disabled={sibuk || salah !== null} className={kelasTombol('utama', 'sedang')}>
             {sibuk ? 'Mencatat…' : 'Catat mengundurkan diri'}
           </button>
         </>
@@ -666,15 +678,40 @@ export function JendelaMundur({
           Kandidat ini menyatakan tidak melanjutkan prosesnya. Tidak ada kabar yang dikirim dari sini.
         </p>
         <label className="block">
-          <span className={labelBagian}>Alasan</span>{' '}
-          <span className="text-meta text-tinta-redup">(opsional)</span>
+          <span className={labelBagian}>
+            Alasan <span className="text-rose-600">*</span>
+          </span>
+          <select
+            value={alasanKode}
+            onChange={(e) => setAlasanKode(e.target.value)}
+            className={`${KELAS_ISIAN} mt-1.5 w-full ${alasanKode ? '' : 'border-amber-400'}`}
+          >
+            <option value="">— Pilih alasan —</option>
+            {DAFTAR_ALASAN_MUNDUR.map((a) => (
+              <option key={a.kode} value={a.kode}>
+                {a.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block">
+          <span className={labelBagian}>Catatan</span>{' '}
+          <span className="text-meta text-tinta-redup">
+            {catatanWajib ? (
+              <>
+                (<span className="text-rose-600">wajib</span> untuk alasan ini)
+              </>
+            ) : (
+              '(opsional)'
+            )}
+          </span>
           <textarea
             value={alasan}
             onChange={(e) => setAlasan(e.target.value)}
             rows={2}
             maxLength={2000}
             className={`${KELAS_ISIAN} mt-1.5 w-full`}
-            placeholder="mis. menerima tawaran di tempat lain"
+            placeholder="mis. sudah menandatangani kontrak di tempat lain"
           />
         </label>
       </div>

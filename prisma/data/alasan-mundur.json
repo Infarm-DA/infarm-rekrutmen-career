@@ -1,0 +1,11 @@
+{
+  "catatan": "Alasan Mengundurkan diri — daftar SEMENTARA, menunggu konfirmasi HRD (keputusan 9h, jawaban 7, 30 Oktober 2026). Terpisah dari alasan Tidak lolos. Kode disimpan di applications.alasan_mundur; mengganti LABEL aman, mengganti atau membuang KODE membuat baris lama yang memakainya tampil apa adanya (kode mentah). catatanWajib = catatan tambahan harus diisi.",
+  "alasan": [
+    { "kode": "TAWARAN_LAIN", "label": "Menerima tawaran kerja lain", "catatanWajib": false },
+    { "kode": "GAJI_BENEFIT", "label": "Gaji/benefit tidak sesuai", "catatanWajib": false },
+    { "kode": "LOKASI_JARAK", "label": "Lokasi atau jarak", "catatanWajib": false },
+    { "kode": "JADWAL", "label": "Jadwal tidak bisa diikuti", "catatanWajib": false },
+    { "kode": "PRIBADI_KELUARGA", "label": "Alasan pribadi/keluarga", "catatanWajib": false },
+    { "kode": "LAINNYA", "label": "Lainnya", "catatanWajib": true }
+  ]
+}

@@ -34,6 +34,7 @@ import { tinjauJawaban } from '@/lib/screening-link';
 import { ScreeningError } from '@/lib/screening-store';
 import { bolehCadangan, bolehPindahPsikotes, bolehTidakLolosMassal, pilihTidakLolos } from '@/lib/tidak-lolos';
 import { KODE_ALASAN_TIDAK_LOLOS, teksAlasanTidakLolos } from '@/lib/alasan-tidak-lolos';
+import { periksaAlasanMundur, teksAlasanMundur } from '@/lib/alasan-mundur';
 import { putuskanPrescreeningWa, PrescreeningWaError } from '@/lib/prescreening-wa';
 import type { HasilKirim } from '@/lib/mailer';
 import { emailKandidat } from '@/lib/profil-kandidat';
@@ -85,7 +86,15 @@ const bodySchema = z.discriminatedUnion('action', [
    * Tautan yang masih hidup TIDAK disentuh (keputusan HRD), jadi
    * `BATAL_MUNDUR` mengembalikan orangnya persis ke tempat semula.
    */
-  z.object({ action: z.literal('MUNDUR'), alasan: z.string().max(2000).optional() }),
+  /**
+   * Alasan = KODE dari `prisma/data/alasan-mundur.json` (keputusan 9h, 30 Oktober
+   * 2026), diperiksa `periksaAlasanMundur()` — wajib; "Lainnya" wajib catatan.
+   */
+  z.object({
+    action: z.literal('MUNDUR'),
+    alasanKode: z.string().min(1).max(60),
+    alasan: z.string().max(2000).optional(),
+  }),
   z.object({ action: z.literal('BATAL_MUNDUR') }),
   /**
    * Tidak lolos di tab Psikotes, SEBELUM tesnya dikerjakan (22 September 2026).
@@ -758,6 +767,10 @@ export async function POST(req: Request, { params }: { params: { id: string } })
             { status: 409 },
           );
         }
+        // Alasan dropdown wajib (9h) — aturan yang sama dengan layar.
+        const salahAlasan = periksaAlasanMundur(body.alasanKode, body.alasan);
+        if (salahAlasan) return NextResponse.json({ message: salahAlasan }, { status: 400 });
+        const alasanMundurTeks = teksAlasanMundur(body.alasanKode, body.alasan);
         await denganRiwayat({ lamaranId: lamaran.id }, async (tx, riwayat) => {
           await tx.application.update({
             where: { id: lamaran.id },
@@ -766,7 +779,8 @@ export async function POST(req: Request, { params }: { params: { id: string } })
               statusSebelumMundur: lamaran.status,
               tahapKeluar,
               keluarPada: new Date(),
-              keluarAlasan: body.alasan?.trim() || null,
+              keluarAlasan: alasanMundurTeks,
+              alasanMundur: body.alasanKode,
               handledById: user.id,
               handledAt: new Date(),
             },
@@ -780,8 +794,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
               reviewerId: user.id,
               action: ReviewAction.COMMENT,
               note:
-                `Kandidat mengundurkan diri di tahap ${tahapKeluar}.` +
-                (body.alasan?.trim() ? ` Alasan: ${body.alasan.trim()}` : ''),
+                `Kandidat mengundurkan diri di tahap ${tahapKeluar}. Alasan: ${alasanMundurTeks}`,
             },
           });
         }
@@ -804,6 +817,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
               tahapKeluar: null,
               keluarPada: null,
               keluarAlasan: null,
+              alasanMundur: null,
               handledById: user.id,
               handledAt: new Date(),
             },

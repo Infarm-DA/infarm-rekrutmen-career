@@ -2696,6 +2696,11 @@ model Application {
   /// pada yang mengundurkan diri; teks bebas lama tetap di `keluarAlasan`.
   /// Internal: tidak pernah masuk pesan ke kandidat.
   alasanTidakLolos    AlasanTidakLolos?  @map("alasan_tidak_lolos")
+  /// Alasan MENGUNDURKAN DIRI sebagai kode (30 Oktober 2026, keputusan HRD 9h) —
+  /// dari dropdown; daftarnya berkas `prisma/data/alasan-mundur.json`, jadi
+  /// teks, bukan enum. Kosong pada baris lama; teks bebas lama tetap di
+  /// `keluarAlasan` dan ditampilkan apa adanya.
+  alasanMundur        String?            @map("alasan_mundur")
   /// Kapan HRD terakhir menyimpan "Ubah data" lamaran ini (26 Oktober 2026).
   /// Mematikan tanda "cek nama" — nama yang sudah dilihat HRD tidak ditandai
   /// lagi walau masih satu kata. Kosong pada baris lama.

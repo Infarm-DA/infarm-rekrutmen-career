@@ -35,6 +35,7 @@ import { readFileSync } from 'node:fs';
 import { tanggalWibJamSimpan } from '../src/lib/kalender';
 import { BATAS_GAGAL_EMAIL, BATAS_GAGAL_IP, ipKlien, loginDitahan, PESAN_LOGIN_DITAHAN } from '../src/lib/batas-login';
 import { catatanSunting, periksaSunting, ringkasPerubahan } from '../src/lib/lamaran-sunting';
+import { DAFTAR_ALASAN_MUNDUR, periksaAlasanMundur, teksAlasanMundur } from '../src/lib/alasan-mundur';
 import {
   LABEL_SUMBER,
   SUMBER_PILIHAN,
@@ -557,6 +558,27 @@ console.log('\nBatas percobaan login HRD (BUG-007, keputusan pemilik 29 Oktober 
   );
   benar('auth: login berhasil menghapus hitungan email', auth.includes('percobaanLogin.deleteMany({ where: { email } })'));
   benar('auth: baris > 24 jam dibuang', auth.includes('SIMPAN_PERCOBAAN_JAM * 3_600_000'));
+}
+
+console.log('\nAlasan Mengundurkan diri (keputusan 9h, 30 Oktober 2026):');
+{
+  sama('daftar sementara: enam alasan, urut seperti keputusan', DAFTAR_ALASAN_MUNDUR.map((a) => a.label), [
+    'Menerima tawaran kerja lain',
+    'Gaji/benefit tidak sesuai',
+    'Lokasi atau jarak',
+    'Jadwal tidak bisa diikuti',
+    'Alasan pribadi/keluarga',
+    'Lainnya',
+  ]);
+  benar('kode unik', new Set(DAFTAR_ALASAN_MUNDUR.map((a) => a.kode)).size === DAFTAR_ALASAN_MUNDUR.length);
+  benar('hanya "Lainnya" wajib catatan', DAFTAR_ALASAN_MUNDUR.filter((a) => a.catatanWajib).map((a) => a.label).join() === 'Lainnya');
+  benar('tanpa kode ditolak', periksaAlasanMundur('', null) !== null);
+  benar('kode karangan ditolak', periksaAlasanMundur('KARANGAN', null) !== null);
+  benar('alasan biasa tanpa catatan sah', periksaAlasanMundur('TAWARAN_LAIN', null) === null);
+  benar('"Lainnya" tanpa catatan ditolak', periksaAlasanMundur('LAINNYA', '  ') !== null);
+  benar('"Lainnya" dengan catatan sah', periksaAlasanMundur('LAINNYA', 'pindah kota') === null);
+  sama('teks keluar_alasan = label + catatan', teksAlasanMundur('JADWAL', 'shift malam'), 'Jadwal tidak bisa diikuti — Catatan: shift malam');
+  sama('kode tak dikenal tampil apa adanya', teksAlasanMundur('LAMA_DIBUANG'), 'LAMA_DIBUANG');
 }
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
 if (gagal > 0) process.exitCode = 1;
