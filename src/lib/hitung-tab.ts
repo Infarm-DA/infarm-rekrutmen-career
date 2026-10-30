@@ -19,6 +19,7 @@ import {
   keadaanBaris,
   keadaanMenungguHrd,
   masihBerjalan,
+  modePrescreeningKandidat,
   tahapLamaran,
   urutanKeadaan,
   type KeadaanBaris,
@@ -225,6 +226,8 @@ export function dasarTidakLolos(
     prescreeningWa: Boolean(l.prescreening?.lewatWa),
     prescreeningAplikasi: l.prescreening !== null && !l.prescreening.lewatWa,
     ujianDijawab: dijawab(l.ujian),
+    modeWa: modePrescreeningKandidat(l) === 'WHATSAPP',
+    dipetakan: l.paket !== null,
   };
 }
 

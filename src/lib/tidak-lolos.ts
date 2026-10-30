@@ -23,12 +23,6 @@ export type JalurTidakLolos =
   | 'TOLAK_SEBELUM_TES'
   /** Jawaban prescreening sudah masuk: keputusan tinjauannya TIDAK_LOLOS. */
   | 'TOLAK_PRESCREENING'
-  /**
-   * Prescreening lewat WhatsApp (20 Oktober 2026, siang): keputusannya dicatat
-   * HRD — jawabannya ada di WhatsApp — di baris PRESCREENING_WA, lewat pop-up
-   * "Catat keputusan".
-   */
-  | 'TOLAK_PRESCREENING_WA'
   /** Ada tes yang selesai: keputusan hasil psikotesnya REJECTED. */
   | 'TOLAK_HASIL_TES';
 
@@ -48,6 +42,13 @@ export type DasarTidakLolos = {
   prescreeningAplikasi: boolean;
   /** Tautan ujian/tes teknis terakhir sudah dijawab. */
   ujianDijawab: boolean;
+  /**
+   * Prescreening kandidat ini lewat WhatsApp — `modePrescreeningKandidat()`:
+   * jejak terbaru menang atas mode lowongan (K3, 22 Oktober 2026).
+   */
+  modeWa: boolean;
+  /** Lamaran sudah dipetakan ke lowongan (paket tahapnya terbaca). */
+  dipetakan: boolean;
 };
 
 export type PilihanTidakLolos =
@@ -64,18 +65,6 @@ export function adaHasilDitinjau(d: DasarTidakLolos): boolean {
   // Prescreening WhatsApp yang sudah dikirim dihitung punya hasil: jawabannya
   // mungkin sudah ada di WhatsApp HRD, dan aplikasi tidak bisa tahu sebaliknya.
   return d.prescreeningDijawab || d.prescreeningWa || d.tesSelesai > 0 || d.ujianDijawab;
-}
-
-/**
- * "Catat keputusan" prescreening WhatsApp boleh dibuka atau tidak (20 Oktober
- * 2026, siang). Di tab Lolos CV, untuk kandidat yang BELUM memegang tautan
- * prescreening aplikasi — termasuk yang belum dikirimi lewat aplikasi sama
- * sekali, karena HRD boleh mengirim dari ponselnya sendiri. Yang memegang
- * tautan `/s/` tetap mode aplikasi sampai keputusannya dicatat lewat "Tinjau
- * jawaban".
- */
-export function bolehCatatKeputusanWa(d: DasarTidakLolos): boolean {
-  return d.tab === 'LOLOS_CV' && !d.prescreeningAplikasi;
 }
 
 /** Tab sesudah psikotes — di sana hasil selalu sudah pernah dibaca orang. */
@@ -98,9 +87,9 @@ export function pilihTidakLolos(d: DasarTidakLolos): PilihanTidakLolos {
   if (d.tab === 'LOLOS_CV' && d.prescreeningDijawab) {
     return { boleh: true, jalur: 'TOLAK_PRESCREENING', alasanWajib: true };
   }
-  if (d.tab === 'LOLOS_CV' && d.prescreeningWa) {
-    return { boleh: true, jalur: 'TOLAK_PRESCREENING_WA', alasanWajib: true };
-  }
+  // Prescreening lewat WhatsApp: jalur ABAIKAN biasa (keputusan 9g, 30 Oktober
+  // 2026) — "Catat keputusan" dihapus, jadi tidak ada lagi keputusan atau
+  // catatan yang ditulis ke baris PRESCREENING_WA. Alasannya tetap wajib.
 
   if (d.tab === 'PSIKOTES' && d.adaSesi) {
     // Aturan lama (22 September 2026) tetap: link yang belum disentuh boleh
@@ -150,4 +139,29 @@ export function bolehCadangan(tab: TabLamaran): { boleh: true } | { boleh: false
   if (tab === 'TIDAK_LOLOS') return { boleh: false, sebab: 'Kandidat ini sudah tidak lolos.' };
   if (tab === 'MENGUNDURKAN_DIRI') return { boleh: false, sebab: 'Kandidat ini mengundurkan diri.' };
   return { boleh: true };
+}
+
+/**
+ * "Pindahkan ke Psikotes" dari tab Lolos CV (keputusan 9g, 30 Oktober 2026) —
+ * satu aturan untuk tombol baris, aksi massal, dan server.
+ *
+ * Mode WhatsApp: boleh tanpa keputusan "Lanjut" sebelumnya — perpindahannya
+ * sendiri yang mencatat keputusan itu (`putuskanPrescreeningWa()`), tanpa
+ * jawaban, sikap SoW, jam menjawab, maupun catatan. Yang belum dikirimi WA pun
+ * boleh: HRD bisa mengirim dari ponselnya sendiri.
+ */
+export type PilihanPindahPsikotes =
+  | { boleh: true; jalur: 'WA' }
+  | { boleh: false; sebab: string };
+
+export function bolehPindahPsikotes(d: DasarTidakLolos): PilihanPindahPsikotes {
+  if (d.tab !== 'LOLOS_CV') return { boleh: false, sebab: 'Kandidat ini sudah tidak di tab Lolos CV.' };
+  if (!d.dipetakan) {
+    return { boleh: false, sebab: 'Posisinya belum dipetakan — petakan dulu lewat Ubah data & posisi.' };
+  }
+  if (d.modeWa && !d.prescreeningAplikasi) return { boleh: true, jalur: 'WA' };
+  return {
+    boleh: false,
+    sebab: 'Prescreening lewat aplikasi — putuskan lewat "Tinjau jawaban" setelah kandidat menjawab.',
+  };
 }

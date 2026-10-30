@@ -31,9 +31,9 @@ import { catatanSunting, periksaSunting, ringkasPerubahan } from '@/lib/lamaran-
 import { bacaWaktuWib, tanggalWibJamSimpan } from '@/lib/kalender';
 import { setHiringDecision, tolakSebelumTes } from '@/lib/sessions';
 import { tinjauJawaban } from '@/lib/screening-link';
-import { bolehCadangan, bolehCatatKeputusanWa, pilihTidakLolos } from '@/lib/tidak-lolos';
+import { bolehCadangan, bolehPindahPsikotes, pilihTidakLolos } from '@/lib/tidak-lolos';
 import { KODE_ALASAN_TIDAK_LOLOS, teksAlasanTidakLolos } from '@/lib/alasan-tidak-lolos';
-import { catatKeputusanWa, PrescreeningWaError } from '@/lib/prescreening-wa';
+import { putuskanPrescreeningWa, PrescreeningWaError } from '@/lib/prescreening-wa';
 import type { HasilKirim } from '@/lib/mailer';
 import { emailKandidat } from '@/lib/profil-kandidat';
 import { denganRiwayat, RiwayatGagalError } from '@/lib/riwayat-tahap';
@@ -101,27 +101,13 @@ const bodySchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('TOLAK_PRESCREENING'), note: z.string().max(2000).optional(), ...kabarPenolakan }),
   z.object({ action: z.literal('TOLAK_HASIL_TES'), note: z.string().max(2000).optional(), ...kabarPenolakan }),
   /**
-   * Prescreening lewat WhatsApp (20 Oktober 2026, siang) — pop-up "Catat
-   * keputusan". Jawabannya ada di WhatsApp; yang dicatat hanya keputusan HRD,
-   * sikap SoW, dan catatan. Tidak lolos lewat `TOLAK_PRESCREENING_WA` supaya
-   * memakai jendela kabar yang sama dengan jalur lain.
+   * "Pindahkan ke Psikotes" dari tab Lolos CV (keputusan 9g, 30 Oktober 2026)
+   * — menggantikan pop-up "Catat keputusan" prescreening WhatsApp
+   * (`CATAT_PRESCREENING_WA` dan `TOLAK_PRESCREENING_WA` dibuang). Aturannya
+   * `bolehPindahPsikotes()`, satu untuk tombol baris, aksi massal, dan server.
+   * Tidak mengirim apa pun.
    */
-  z.object({
-    action: z.literal('TOLAK_PRESCREENING_WA'),
-    note: z.string().max(2000).optional(),
-    sow: z.enum(['SETUJU', 'TIDAK_SETUJU']).nullish(),
-    /** "Kandidat menjawab pada", `YYYY-MM-DDTHH:mm` WIB — opsional (M2a butir 3). */
-    menjawabPada: z.string().max(20).nullish(),
-    ...kabarPenolakan,
-  }),
-  z.object({
-    action: z.literal('CATAT_PRESCREENING_WA'),
-    hasil: z.enum(['LANJUT', 'CADANGAN']),
-    sow: z.enum(['SETUJU', 'TIDAK_SETUJU']).nullish(),
-    catatan: z.string().max(2000).nullish(),
-    /** "Kandidat menjawab pada", `YYYY-MM-DDTHH:mm` WIB — opsional (M2a butir 3). */
-    menjawabPada: z.string().max(20).nullish(),
-  }),
+  z.object({ action: z.literal('PINDAH_PSIKOTES') }),
   /**
    * Cadangan di tahap mana pun (21 Oktober 2026, keputusan HRD). Tidak
    * mengirim apa pun dan tidak menyentuh tautan yang masih hidup.
@@ -252,16 +238,6 @@ const bodySchema = z.discriminatedUnion('action', [
     telepon: z.string().max(60).optional(),
   }),
 ]);
-
-/**
- * "Kandidat menjawab pada" dari pop-up Catat keputusan (M2a butir 3).
- * Kosong = tidak diisi (sah); isi yang tidak terbaca ditolak, bukan dibuang
- * diam-diam — HRD mengira jamnya tercatat.
- */
-function bacaJamJawab(teks: string | null | undefined): Date | null | 'TIDAK_TERBACA' {
-  if (!teks?.trim()) return null;
-  return bacaWaktuWib(teks.trim()) ?? 'TIDAK_TERBACA';
-}
 
 /**
  * Isi email satu lamaran — dibaca jendela Rincian lamaran saat DIBUKA, bukan
@@ -462,7 +438,6 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       case 'ABAIKAN':
       case 'TOLAK_SEBELUM_TES':
       case 'TOLAK_PRESCREENING':
-      case 'TOLAK_PRESCREENING_WA':
       case 'TOLAK_HASIL_TES': {
         // Tahap tempat orangnya gugur, dibaca server SEBELUM apa pun berubah
         // (20 Oktober 2026) — sesudahnya tabnya sudah Tidak lolos.
@@ -484,16 +459,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
           dasarTidakLolos(posisiTab.lamaran, posisiTab.tab, posisiTab.keadaan, Boolean(sesiForm?.candidateId)),
         );
         if (!pilihan.boleh) return NextResponse.json({ message: pilihan.sebab }, { status: 409 });
-        // Prescreening WhatsApp boleh dicatat juga untuk kandidat yang belum
-        // dikirimi lewat aplikasi (HRD mengirim dari ponselnya sendiri) — di
-        // sana jalur bawaannya ABAIKAN, tapi "Catat keputusan" tetap sah.
-        const jalurCocok =
-          body.action === 'TOLAK_PRESCREENING_WA'
-            ? bolehCatatKeputusanWa(
-                dasarTidakLolos(posisiTab.lamaran, posisiTab.tab, posisiTab.keadaan, Boolean(sesiForm?.candidateId)),
-              )
-            : pilihan.jalur === body.action;
-        if (!jalurCocok) {
+        if (pilihan.jalur !== body.action) {
           return NextResponse.json(
             { message: 'Keadaan kandidat ini sudah berubah. Muat ulang halaman, lalu ulangi.' },
             { status: 409 },
@@ -537,10 +503,6 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         if (body.action === 'TOLAK_PRESCREENING' && !pre) {
           return NextResponse.json({ message: 'Tautan prescreening tidak ditemukan.' }, { status: 404 });
         }
-        const jamJawab = body.action === 'TOLAK_PRESCREENING_WA' ? bacaJamJawab(body.menjawabPada) : null;
-        if (jamJawab === 'TIDAK_TERBACA') {
-          return NextResponse.json({ message: 'Jam jawaban kandidat tidak terbaca.' }, { status: 400 });
-        }
 
         // Riwayat tahap (M2a): keputusan, tahap keluar, dan baris `tidak_lolos`
         // SATU transaksi (dulu 2–5 tulisan terpisah). Kabar menyusul sesudahnya.
@@ -573,20 +535,6 @@ export async function POST(req: Request, { params }: { params: { id: string } })
               await tinjauJawaban(
                 { id: pre!.id, hasil: HasilTinjauanScreening.TIDAK_LOLOS, catatan: alasan, olehId: user.id },
                 tx,
-              );
-              break;
-            case 'TOLAK_PRESCREENING_WA':
-              await catatKeputusanWa(
-                {
-                  lamaranId: lamaran.id,
-                  hasil: HasilTinjauanScreening.TIDAK_LOLOS,
-                  sow: body.sow ?? null,
-                  catatan: alasan,
-                  olehId: user.id,
-                  menjawabPada: jamJawab,
-                },
-                tx,
-                riwayat,
               );
               break;
             case 'TOLAK_HASIL_TES':
@@ -630,23 +578,26 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         return NextResponse.json({ ok: true, tahapKeluar, email: hasil.email, wa: hasil.wa, waAlasan: hasil.waAlasan });
       }
 
-      case 'CATAT_PRESCREENING_WA': {
-        // Lanjut ke psikotes / Cadangan — keputusan atas prescreening WhatsApp.
-        // Tidak mengirim apa pun; "Lanjut" hanya memindahkan kandidat ke tab
-        // Psikotes (pola "pindah dulu, kirim di tab tujuan").
-        const jamJawab = bacaJamJawab(body.menjawabPada);
-        if (jamJawab === 'TIDAK_TERBACA') {
-          return NextResponse.json({ message: 'Jam jawaban kandidat tidak terbaca.' }, { status: 400 });
-        }
-        await catatKeputusanWa({
-          lamaranId: lamaran.id,
-          hasil: body.hasil === 'LANJUT' ? HasilTinjauanScreening.LANJUT : HasilTinjauanScreening.CADANGAN,
-          sow: body.sow ?? null,
-          catatan: body.catatan ?? null,
-          olehId: user.id,
-          menjawabPada: jamJawab,
+      case 'PINDAH_PSIKOTES': {
+        // Tidak mengirim apa pun — "pindah dulu, kirim di tab tujuan". Aturan
+        // yang SAMA dengan tombol baris dan aksi massal; yang tidak memenuhi
+        // ditolak 409 beserta sebabnya, dan aksi massal mencatatnya sebagai
+        // "dilewati".
+        const posisiTab = await bacaTabSatuLamaran(lamaran.id);
+        if (!posisiTab) return NextResponse.json({ message: 'Lamaran tidak ditemukan.' }, { status: 404 });
+        const pilihan = bolehPindahPsikotes(
+          dasarTidakLolos(posisiTab.lamaran, posisiTab.tab, posisiTab.keadaan, false),
+        );
+        if (!pilihan.boleh) return NextResponse.json({ message: pilihan.sebab }, { status: 409 });
+        await denganRiwayat({ lamaranId: lamaran.id }, async (tx, riwayat) => {
+          if (riwayat.sebelum.get(lamaran.id)?.tab !== 'LOLOS_CV') {
+            throw new AksiLamaranError('Keadaan kandidat ini baru saja berubah. Muat ulang halaman, lalu ulangi.', 409);
+          }
+          await putuskanPrescreeningWa({ lamaranId: lamaran.id, olehId: user.id }, tx);
+          await riwayat.catat({ keadaan: 'diputuskan', olehId: user.id });
         });
-        return NextResponse.json({ ok: true });
+        const sesudah = await bacaTabSatuLamaran(lamaran.id);
+        return NextResponse.json({ ok: true, tab: sesudah?.tab ?? null });
       }
 
       case 'CADANGAN': {

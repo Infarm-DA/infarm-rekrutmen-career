@@ -50,7 +50,8 @@ export const dynamic = 'force-dynamic';
 /**
  * Keputusan prescreening yang boleh dibaca user (Tahap H2, 23 Oktober 2026).
  *
- * HANYA keputusan, sikap SoW, dan tanggalnya. `catatanTinjauan`, peninjaunya,
+ * HANYA keputusan, sikap SoW (mode aplikasi), dan tanggalnya. `sowDicatat`
+ * mode WhatsApp ikut tidak diambil sejak 30 Oktober 2026 (9g). `catatanTinjauan`, peninjaunya,
  * dan `jawaban` SENGAJA tidak ada di sini — saringannya di KUERI, bukan di
  * tampilan: yang tidak diambil tidak bisa ikut terserialisasi ke halaman ini.
  * `satisfies` memastikan tidak ada yang menambah kolom diam-diam.
@@ -61,7 +62,6 @@ const PRESCREENING_UNTUK_USER = {
   agreementId: true,
   hasilTinjauan: true,
   reviewedAt: true,
-  sowDicatat: true,
 } satisfies Prisma.ScreeningSubmissionSelect;
 
 const LABEL_KEPUTUSAN: Record<string, string> = {
@@ -70,19 +70,13 @@ const LABEL_KEPUTUSAN: Record<string, string> = {
   TIDAK_LOLOS: 'Tidak lolos',
 };
 
-/** Sikap SoW, dari dua sumber yang berbeda menurut modenya. */
-function sikapSow(p: {
-  jenis: string;
-  status: string;
-  agreementId: string | null;
-  sowDicatat: string | null;
-}): string {
-  if (p.jenis === 'PRESCREENING_WA') {
-    // Dicatat HRD dari percakapan WhatsApp — kandidat tidak mengeklik apa pun.
-    if (p.sowDicatat === 'SETUJU') return 'Setuju (dicatat HRD dari WhatsApp)';
-    if (p.sowDicatat === 'TIDAK_SETUJU') return 'Tidak setuju (dicatat HRD dari WhatsApp)';
-    return 'Belum menjawab';
-  }
+/**
+ * Sikap SoW mode aplikasi. Mode WhatsApp: null — sikap SoW tidak dicatat lagi,
+ * dan yang tercatat dari pop-up lama disembunyikan (keputusan 9g, 30 Oktober
+ * 2026), jadi barisnya tidak digambar.
+ */
+function sikapSow(p: { jenis: string; status: string; agreementId: string | null }): string | null {
+  if (p.jenis === 'PRESCREENING_WA') return null;
   if (!p.agreementId) return 'Tidak memakai SoW';
   if (p.status === 'SETUJU') return 'Setuju';
   if (p.status === 'TIDAK_BERSEDIA') return 'Tidak bersedia';
@@ -368,8 +362,12 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
                   <dd className="font-semibold text-tinta">
                     {LABEL_KEPUTUSAN[prescreening.hasilTinjauan ?? ''] ?? '—'}
                   </dd>
-                  <dt className="text-meta font-semibold text-tinta-redup">SoW</dt>
-                  <dd className="text-tinta">{sikapSow(prescreening)}</dd>
+                  {sikapSow(prescreening) !== null && (
+                    <>
+                      <dt className="text-meta font-semibold text-tinta-redup">SoW</dt>
+                      <dd className="text-tinta">{sikapSow(prescreening)}</dd>
+                    </>
+                  )}
                   <dt className="text-meta font-semibold text-tinta-redup">Diputuskan</dt>
                   <dd className="text-tinta">
                     {prescreening.reviewedAt

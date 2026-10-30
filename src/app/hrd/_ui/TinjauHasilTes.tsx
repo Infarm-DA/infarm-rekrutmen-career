@@ -100,14 +100,13 @@ export type HasilSesi = {
   /**
    * Prescreening lewat WhatsApp (20 Oktober 2026, siang) — null kalau
    * prescreening terakhir orang ini bukan lewat WhatsApp. Tidak ada jawaban
-   * yang dibaca; yang tampil keputusan HRD-nya.
+   * yang dibaca; yang tampil keputusan HRD-nya. Sikap SoW dan catatan baris
+   * lama TIDAK dikirim lagi (keputusan 9g, 30 Oktober 2026 — disembunyikan).
    */
   prescreeningWa?: {
     keputusan: 'LANJUT' | 'CADANGAN' | 'TIDAK_LOLOS' | null;
     oleh: string | null;
     pada: string | null;
-    sow: 'SETUJU' | 'TIDAK_SETUJU' | null;
-    catatan: string | null;
     waDibukaPada: string;
   } | null;
   tes: TesRingkas[];
@@ -152,8 +151,9 @@ const fmtWaktu = (iso: string) =>
 
 /**
  * Tab Prescreening untuk mode WhatsApp (keputusan HRD 20 Oktober 2026, siang,
- * bagian 5): keputusan & siapa/kapan, sikap SoW, catatan HRD — dan kalimat
- * yang mengatakan terang-terangan bahwa jawabannya tidak ada di sini.
+ * bagian 5): keputusan & siapa/kapan — dan kalimat yang mengatakan
+ * terang-terangan bahwa jawabannya tidak ada di sini. Sikap SoW dan catatan HRD
+ * dari pop-up lama disembunyikan (keputusan 9g, 30 Oktober 2026).
  */
 function PrescreeningWa({ p }: { p: NonNullable<HasilSesi['prescreeningWa']> }) {
   return (
@@ -174,26 +174,8 @@ function PrescreeningWa({ p }: { p: NonNullable<HasilSesi['prescreeningWa']> }) 
           </dd>
         </div>
         <div className="flex justify-between gap-3 py-2">
-          <dt className="text-tinta-redup">SoW (Google Docs)</dt>
-          <dd className="text-right">
-            {p.sow === 'SETUJU' ? (
-              'Setuju'
-            ) : p.sow === 'TIDAK_SETUJU' ? (
-              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-label font-semibold text-amber-800">
-                Tidak setuju
-              </span>
-            ) : (
-              'Belum menjawab'
-            )}
-          </dd>
-        </div>
-        <div className="flex justify-between gap-3 py-2">
           <dt className="text-tinta-redup">WA pertama dibuka</dt>
           <dd className="text-right text-tinta">{fmtWaktu(p.waDibukaPada)} WIB</dd>
-        </div>
-        <div className="py-2">
-          <dt className="text-tinta-redup">Catatan HRD</dt>
-          <dd className="mt-1 whitespace-pre-wrap text-tinta">{p.catatan?.trim() || '—'}</dd>
         </div>
       </dl>
     </div>
@@ -500,7 +482,7 @@ export default function TinjauHasilTes({
             kunci: TAB_PRE,
             teks: 'Prescreening',
             lencana:
-              hasil.prescreeningWa?.sow === 'TIDAK_SETUJU' || (!hasil.prescreeningWa && hasil.prescreeningSowDitolak)
+              !hasil.prescreeningWa && hasil.prescreeningSowDitolak
                 ? { teks: 'SoW tidak disetujui', nada: 'amber' as const }
                 : undefined,
           },

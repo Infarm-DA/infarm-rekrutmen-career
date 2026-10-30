@@ -45,7 +45,7 @@ import {
 import { tabLamaranLabel } from '../src/lib/labels';
 import {
   bolehCadangan,
-  bolehCatatKeputusanWa,
+  bolehPindahPsikotes,
   bolehTidakLolosMassal,
   pilihTidakLolos,
   type DasarTidakLolos,
@@ -1730,6 +1730,8 @@ console.log('\nTidak lolos di tab mana pun:');
     prescreeningWa: false,
     prescreeningAplikasi: false,
     ujianDijawab: false,
+    modeWa: false,
+    dipetakan: true,
     ...over,
   });
   const jalur = (d: DasarTidakLolos) => {
@@ -1791,28 +1793,38 @@ console.log('\nTidak lolos di tab mana pun:');
   );
   sesuai('massal: Interview TIDAK', bolehTidakLolosMassal(dasar({ tab: 'INTERVIEW', adaSesi: true })), false);
 
-  // Prescreening lewat WhatsApp (20 Oktober 2026, siang).
+  // Prescreening lewat WhatsApp — "Catat keputusan" dibuang (keputusan 9g,
+  // 30 Oktober 2026): Tidak lolos lewat jalur ABAIKAN biasa, alasan wajib.
   sesuai(
-    'WA sudah dibuka → TOLAK_PRESCREENING_WA, alasan wajib',
-    JSON.stringify(pilihTidakLolos(dasar({ tab: 'LOLOS_CV', keadaan: 'MENUNGGU_WA', prescreeningWa: true }))),
-    JSON.stringify({ boleh: true, jalur: 'TOLAK_PRESCREENING_WA', alasanWajib: true }),
+    'WA sudah dibuka → ABAIKAN, alasan wajib (tanpa catatan prescreening)',
+    JSON.stringify(pilihTidakLolos(dasar({ tab: 'LOLOS_CV', keadaan: 'MENUNGGU_WA', prescreeningWa: true, modeWa: true }))),
+    JSON.stringify({ boleh: true, jalur: 'ABAIKAN', alasanWajib: true }),
   );
   sesuai(
     'massal: WA sudah dibuka TIDAK (jawabannya mungkin sudah di WhatsApp)',
-    bolehTidakLolosMassal(dasar({ tab: 'LOLOS_CV', keadaan: 'MENUNGGU_WA', prescreeningWa: true })),
+    bolehTidakLolosMassal(dasar({ tab: 'LOLOS_CV', keadaan: 'MENUNGGU_WA', prescreeningWa: true, modeWa: true })),
     false,
   );
+  const pindah = (d: DasarTidakLolos) => {
+    const p = bolehPindahPsikotes(d);
+    return p.boleh ? p.jalur : 'DITOLAK';
+  };
   sesuai(
-    'Catat keputusan WA boleh untuk yang belum dikirim (HRD kirim dari ponselnya)',
-    bolehCatatKeputusanWa(dasar({ tab: 'LOLOS_CV', keadaan: 'BELUM_DIKIRIM' })),
-    true,
+    'Pindahkan ke Psikotes: mode WA belum dikirim boleh (HRD kirim dari ponselnya)',
+    pindah(dasar({ tab: 'LOLOS_CV', keadaan: 'BELUM_DIKIRIM', modeWa: true })),
+    'WA',
   );
   sesuai(
-    'Catat keputusan WA DITOLAK untuk pemegang tautan aplikasi',
-    bolehCatatKeputusanWa(dasar({ tab: 'LOLOS_CV', keadaan: 'MENUNGGU_KANDIDAT', prescreeningAplikasi: true })),
-    false,
+    'Pindahkan ke Psikotes: mode WA sudah dibuka boleh, tanpa "Lanjut" sebelumnya',
+    pindah(dasar({ tab: 'LOLOS_CV', keadaan: 'MENUNGGU_WA', modeWa: true, prescreeningWa: true })),
+    'WA',
   );
-  sesuai('Catat keputusan WA hanya di Lolos CV', bolehCatatKeputusanWa(dasar({ tab: 'PSIKOTES' })), false);
+  sesuai(
+    'Pindahkan ke Psikotes: posisi belum dipetakan DITOLAK',
+    pindah(dasar({ tab: 'LOLOS_CV', keadaan: 'BELUM_DIKIRIM', modeWa: true, dipetakan: false })),
+    'DITOLAK',
+  );
+  sesuai('Pindahkan ke Psikotes hanya dari Lolos CV', pindah(dasar({ tab: 'PSIKOTES', modeWa: true })), 'DITOLAK');
 
   sesuai('cadangan boleh di tab perjalanan', bolehCadangan('OFFERING').boleh, true);
   sesuai('cadangan tidak bisa dua kali', bolehCadangan('CADANGAN').boleh, false);

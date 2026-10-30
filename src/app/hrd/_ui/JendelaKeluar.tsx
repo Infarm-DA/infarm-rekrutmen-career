@@ -57,12 +57,6 @@ export type KandidatKeluar = {
   email: string;
   /** Dari `pilihTidakLolos()` — server memeriksanya ulang. */
   aksi: JalurTidakLolos;
-  /**
-   * Isian tambahan untuk aksinya — dipakai "Catat keputusan" prescreening
-   * WhatsApp untuk sikap SoW (20 Oktober 2026, siang) dan jam jawaban
-   * kandidat (`YYYY-MM-DDTHH:mm` WIB, M2a).
-   */
-  tambahan?: { sow?: 'SETUJU' | 'TIDAK_SETUJU' | null; menjawabPada?: string | null };
 };
 
 const labelBagian = 'text-label font-semibold uppercase tracking-label text-soil';
@@ -88,7 +82,7 @@ export default function JendelaTidakLolos({
   tahap: TabLamaran;
   /**
    * Catatan yang sudah diketik di jendela tinjauan (Tinjau jawaban / Tinjau
-   * hasil / Catat keputusan WA) — disimpan sebagai catatan TAMBAHAN di samping
+   * hasil) — disimpan sebagai catatan TAMBAHAN di samping
    * kode alasan.
    */
   alasanAwal?: string;
@@ -277,7 +271,6 @@ export default function JendelaTidakLolos({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          ...(k.tambahan ?? {}),
           action: k.aksi,
           alasanKode,
           note: catatanTambahan || undefined,

@@ -107,10 +107,8 @@ const isiHasil = {
           // jawaban, yang dibaca keputusan HRD-nya.
           createdAt: true,
           hasilTinjauan: true,
-          catatanTinjauan: true,
           reviewedAt: true,
           reviewedBy: { select: { name: true } },
-          sowDicatat: true,
         },
       },
     },
@@ -256,8 +254,8 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
         const s = sesi.applications[0]?.screenings.find((x) => x.id === id);
         return Boolean(s && s.status === 'TIDAK_BERSEDIA' && s.agreementId !== null);
       })(),
-      // Tab Prescreening untuk mode WhatsApp: keputusan + siapa/kapan, SoW,
-      // dan catatan — jawabannya ada di WhatsApp, tidak tercatat di aplikasi.
+      // Tab Prescreening untuk mode WhatsApp: keputusan + siapa/kapan (SoW dan
+      // catatan disembunyikan sejak 9g, 30 Oktober 2026) — jawabannya ada di WhatsApp.
       // Hanya kalau baris WhatsApp-lah prescreening TERAKHIR orang ini.
       prescreeningWa: (() => {
         const daftar = sesi.applications[0]?.screenings ?? [];
@@ -267,8 +265,6 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
           keputusan: terakhir.hasilTinjauan,
           oleh: terakhir.reviewedBy?.name ?? null,
           pada: terakhir.reviewedAt?.toISOString() ?? null,
-          sow: terakhir.sowDicatat,
-          catatan: terakhir.catatanTinjauan,
           waDibukaPada: terakhir.createdAt.toISOString(),
         };
       })(),

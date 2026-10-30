@@ -51,7 +51,6 @@ import {
   halanganKirimWa,
   pesanWaUntuk,
   PrescreeningWaError,
-  ringkasanPrescreeningWa,
 } from '@/lib/prescreening-wa';
 
 export const dynamic = 'force-dynamic';
@@ -175,8 +174,6 @@ const schema = z.discriminatedUnion('action', [
    * baca saja: email (template umum, atau naskah bawaan) dan versi WhatsApp aktif.
    */
   z.object({ action: z.literal('TEMPLATE_PSIKOTES'), jenis: z.enum(['PSIKOTES', 'UJIAN']).default('PSIKOTES') }),
-  /** Bahan pop-up "Catat keputusan" prescreening WhatsApp — baca saja. */
-  z.object({ action: z.literal('INFO_PRESCREENING_WA'), lamaranId: z.string().min(1).max(60) }),
 ]);
 
 const fmtTenggat = (d: Date) =>
@@ -317,9 +314,6 @@ export async function POST(req: Request) {
           wa: wa.map((v) => ({ id: v.id, sebutan: v.sebutan, isi: v.isi })),
         });
       }
-
-      case 'INFO_PRESCREENING_WA':
-        return NextResponse.json({ ok: true, ...(await ringkasanPrescreeningWa(body.lamaranId)) });
     }
   } catch (error) {
     if (error instanceof AksiLamaranError || error instanceof PrescreeningWaError) {

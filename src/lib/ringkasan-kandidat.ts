@@ -304,7 +304,14 @@ export async function bacaRingkasanKandidat(s: SaringKandidat, sekarang: Date = 
 export async function riwayatLamaran(ids: string[]): Promise<Map<string, BarisRiwayat[]>> {
   if (!ids.length) return new Map();
   const baris = await prisma.riwayatTahap.findMany({
-    where: { applicationId: { in: ids } },
+    where: {
+      applicationId: { in: ids },
+      // Jam "kandidat menjawab" yang diketik HRD di pop-up Catat keputusan WA
+      // (baris `menjawab` ber-`oleh`) disembunyikan sejak keputusan 9g,
+      // 30 Oktober 2026. Barisnya tetap tersimpan; `menjawab` dari kandidat
+      // sendiri (tautan /s/, tanpa `oleh`) tetap tampil.
+      NOT: { keadaan: 'menjawab', olehId: { not: null } },
+    },
     orderBy: [{ terjadiPada: 'asc' }, { dicatatPada: 'asc' }],
     select: { applicationId: true, keadaan: true, tahapAsal: true, tahapTujuan: true, terjadiPada: true, jadwalPada: true },
   });

@@ -9,7 +9,9 @@
  *    (`kiriman_kandidat`, `isi` selalu kosong);
  *  - satu baris `screening_submissions` jenis PRESCREENING_WA per kandidat —
  *    tanpa token, tanpa jawaban — yang memegang keputusan HRD di kolom tinjauan
- *    yang SAMA dengan mode aplikasi, ditambah sikap SoW yang dicatat HRD.
+ *    yang SAMA dengan mode aplikasi. Sejak 30 Oktober 2026 (9g) hanya
+ *    keputusannya — sikap SoW, catatan, dan jam menjawab tidak dicatat lagi
+ *    (kolomnya tetap untuk baris lama, dan tidak ditampilkan).
  *
  * Keputusan disimpan di tempat yang sama dengan mode aplikasi supaya `tahap.ts`
  * dan gerbang psikotes (`bolehKirimPsikotes()`) membaca SATU keputusan untuk
@@ -22,7 +24,6 @@ import {
   Prisma,
   JenisTautan,
   SaluranKiriman,
-  SikapSow,
   StatusKiriman,
   StatusScreening,
 } from '@prisma/client';
@@ -32,12 +33,12 @@ import { adalahJudul, teksPertanyaanWa } from './screening';
 import { sebutanPosisi } from './lowongan';
 import { bacaNomor } from './whatsapp';
 import { bacaTabSatuLamaran, dasarTidakLolos } from './hitung-tab';
-import { bolehCatatKeputusanWa } from './tidak-lolos';
+import { bolehPindahPsikotes } from './tidak-lolos';
 import { modePrescreeningKandidat } from './tahap';
 import { halanganPrescreeningWa, isiTemplateKiriman, judulTemplatePrescreeningWa } from './template-kiriman';
 import { versiWaAktif, versiWaDipakai, type VersiWa } from './kiriman';
-import { bukaRiwayat, type Pencatat } from './riwayat-tahap';
-import { periksaJamMenjawab, TRANSAKSI_RIWAYAT } from './riwayat-aturan';
+import { bukaRiwayat } from './riwayat-tahap';
+import { TRANSAKSI_RIWAYAT } from './riwayat-aturan';
 
 export class PrescreeningWaError extends Error {
   constructor(
@@ -224,7 +225,7 @@ export async function catatWaDibuka(a: { lamaranId: string; tujuan: string; judu
   if (!l) throw new PrescreeningWaError('Lamaran tidak ditemukan.', 404);
   const pada = new Date();
   await prisma.$transaction(async (tx) => {
-    // Kunci yang sama dengan `catatKeputusanWa()`: dua "Buka WhatsApp"
+    // Kunci yang sama dengan `putuskanPrescreeningWa()`: dua "Buka WhatsApp"
     // berbarengan tidak membuat dua baris terbuka. `bukaRiwayat` mengunci
     // baris lamaran yang sama sekaligus membaca tab sebelum (M2a).
     const riwayat = await bukaRiwayat(tx, { lamaranId: l.id });
@@ -289,79 +290,54 @@ function barisBaru(
 }
 
 /**
- * Mencatat keputusan prescreening WhatsApp. Dipakai pop-up "Catat keputusan"
- * (LANJUT / CADANGAN, lewat route lamaran) dan jalur Tidak lolos
- * (`TOLAK_PRESCREENING_WA`, yang lebih dulu memeriksa kabarnya).
+ * "Pindahkan ke Psikotes" untuk kandidat prescreening WhatsApp (keputusan 9g,
+ * 30 Oktober 2026 — menggantikan pop-up "Catat keputusan").
+ *
+ * Yang ditulis HANYA keputusannya (`hasilTinjauan = LANJUT`, siapa, kapan) —
+ * jawaban, sikap SoW, jam menjawab, dan catatan tidak disimpan. Keputusan itu
+ * tetap dibutuhkan: tab (`tahapLamaran()`) dan gerbang psikotes
+ * (`bolehKirimPsikotes()`) membacanya, jadi perpindahannya sendiri yang
+ * membuka gerbang. Cadangkan dan Tidak lolos memakai jalur umum route lamaran
+ * (`CADANGAN`, `ABAIKAN`), bukan baris ini.
  *
  * Boleh untuk kandidat yang belum pernah dikirimi lewat aplikasi — HRD bisa
  * mengirim dari ponselnya sendiri; barisnya dibuat saat itu juga.
  *
- * TIDAK mengirim apa pun dan TIDAK membuat link tes, sama seperti
- * `tinjauJawaban()`.
+ * TIDAK mengirim apa pun dan TIDAK membuat link tes.
  */
-export async function catatKeputusanWa(
-  a: {
-    lamaranId: string;
-    hasil: HasilTinjauanScreening;
-    sow: SikapSow | null;
-    catatan: string | null;
-    olehId: string;
-    /**
-     * "Kandidat menjawab pada" (M2a butir 3) — opsional, diketik HRD dari
-     * WhatsApp-nya. Isi jawabannya tetap TIDAK disimpan; yang tercatat cuma
-     * jamnya, sebagai baris riwayat `menjawab` sebelum keputusannya.
-     */
-    menjawabPada?: Date | null;
-  },
+export async function putuskanPrescreeningWa(
+  a: { lamaranId: string; olehId: string },
   /**
-   * Transaksi pemanggil (M2a). Diberikan = pemanggil yang mencatat riwayatnya
-   * (jalur "Tidak lolos", yang ikut menulis tahap keluar di transaksi yang
-   * sama). Tidak diberikan = transaksi sendiri + riwayat `diputuskan`.
+   * Transaksi pemanggil. Diberikan = pemanggil yang mencatat riwayatnya
+   * (route lamaran, di dalam `denganRiwayat()`). Tidak diberikan = transaksi
+   * sendiri + riwayat `diputuskan`.
    */
   db?: Prisma.TransactionClient,
-  /** Pencatat riwayat milik pemanggil — wajib kalau `db` diberikan bersama `menjawabPada`. */
-  riwayatPemanggil?: Pencatat,
 ) {
   const posisiTab = await bacaTabSatuLamaran(a.lamaranId);
   if (!posisiTab) throw new PrescreeningWaError('Lamaran tidak ditemukan.', 404);
-  if (!bolehCatatKeputusanWa(dasarTidakLolos(posisiTab.lamaran, posisiTab.tab, posisiTab.keadaan, false))) {
-    throw new PrescreeningWaError(
-      posisiTab.tab !== 'LOLOS_CV'
-        ? 'Kandidat ini sudah tidak di tab Lolos CV. Muat ulang halaman.'
-        : 'Kandidat ini memegang tautan prescreening aplikasi — putuskan lewat "Tinjau jawaban".',
-    );
-  }
-  const catatan = a.catatan?.trim() || null;
-  if (a.hasil === HasilTinjauanScreening.TIDAK_LOLOS && !catatan) {
-    throw new PrescreeningWaError('Catatan wajib diisi untuk keputusan Tidak lolos.', 400);
-  }
+  const boleh = bolehPindahPsikotes(dasarTidakLolos(posisiTab.lamaran, posisiTab.tab, posisiTab.keadaan, false));
+  if (!boleh.boleh) throw new PrescreeningWaError(boleh.sebab);
   const l = await bacaLamaran(a.lamaranId);
   if (!l) throw new PrescreeningWaError('Lamaran tidak ditemukan.', 404);
 
   const sekarang = new Date();
   const keputusan = {
-    hasilTinjauan: a.hasil,
-    catatanTinjauan: catatan,
-    sowDicatat: a.sow,
+    hasilTinjauan: HasilTinjauanScreening.LANJUT,
     reviewedAt: sekarang,
     reviewedById: a.olehId,
   };
   /**
    * Pemeriksaan ulang + penulisan di DALAM kunci (22 Oktober 2026, temuan
-   * audit 6 / N5). Pemeriksaan tab di atas dibaca sebelum kunci, jadi dua HRD
-   * yang menekan bersamaan sama-sama lolos di sana; di sini yang kedua
-   * menemukan keputusan yang pertama dan ditolak 409 — sebelum surat
-   * penolakan apa pun berangkat (route memanggil fungsi ini lebih dulu).
-   *
-   * "Batalkan cadangan" tetap bisa: ia mengosongkan `hasilTinjauan` baris yang
-   * sama, jadi baris terbarunya terbaca terbuka lagi.
+   * audit 6 / N5): dua HRD yang menekan bersamaan sama-sama lolos pemeriksaan
+   * di atas; di sini yang kedua menemukan keputusan yang pertama dan ditolak.
    */
   const tulis = async (tx: Prisma.TransactionClient) => {
     await kunciLamaran(tx, l.id);
     const terbaru = await tx.screeningSubmission.findFirst({
       where: { applicationId: l.id, jenis: { in: [JenisTautan.PRESCREENING, JenisTautan.PRESCREENING_WA] } },
       orderBy: { createdAt: 'desc' },
-      select: { id: true, jenis: true, hasilTinjauan: true, reviewedAt: true, reviewedById: true, createdAt: true },
+      select: { id: true, jenis: true, hasilTinjauan: true },
     });
     if (terbaru && terbaru.jenis !== JenisTautan.PRESCREENING_WA) {
       throw new PrescreeningWaError(
@@ -369,84 +345,25 @@ export async function catatKeputusanWa(
       );
     }
     if (terbaru && terbaru.hasilTinjauan !== null) {
-      const oleh = terbaru.reviewedById
-        ? await tx.hrdUser.findUnique({ where: { id: terbaru.reviewedById }, select: { name: true } })
-        : null;
-      const pukul = terbaru.reviewedAt
-        ? ` pukul ${terbaru.reviewedAt.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' })} WIB`
-        : '';
-      throw new PrescreeningWaError(
-        `Keputusan prescreening kandidat ini sudah dicatat${oleh ? ` oleh ${oleh.name}` : ''}${pukul}. ` +
-          'Muat ulang halaman — keputusan itu tidak ditimpa.',
-      );
-    }
-    // Jam jawaban diperiksa terhadap kapan WA PERTAMA dibuka (`createdAt`
-    // baris WA) — pemeriksa yang sama dengan layar.
-    if (a.menjawabPada) {
-      const salah = periksaJamMenjawab(a.menjawabPada, terbaru?.createdAt ?? null, new Date());
-      if (salah) throw new PrescreeningWaError(salah, 400);
+      throw new PrescreeningWaError('Keputusan prescreening kandidat ini sudah diambil. Muat ulang halaman.');
     }
     if (terbaru) {
       const { count } = await tx.screeningSubmission.updateMany({
         where: { id: terbaru.id, hasilTinjauan: null },
         data: keputusan,
       });
-      if (count === 0) throw new PrescreeningWaError('Keputusan prescreening kandidat ini sudah dicatat. Muat ulang halaman.');
+      if (count === 0) throw new PrescreeningWaError('Keputusan prescreening kandidat ini sudah diambil. Muat ulang halaman.');
     } else {
       await tx.screeningSubmission.create({ data: { ...barisBaru(l, a.olehId, sekarang), ...keputusan } });
     }
   };
-  // Baris `menjawab` ditulis di tab ASAL (Lolos CV), sebelum keputusannya.
-  // `olehId` = HRD yang mengetik jamnya: satu-satunya jejak bahwa jam ini
-  // datang dari orang, bukan dari kandidat yang menekan tombol.
-  const catatMenjawab = (r: Pencatat) =>
-    a.menjawabPada
-      ? r.catat({ keadaan: 'menjawab', olehId: a.olehId, terjadiPada: a.menjawabPada, diAsal: true })
-      : Promise.resolve();
   if (db) {
-    if (a.menjawabPada && !riwayatPemanggil) {
-      throw new Error('catatKeputusanWa: menjawabPada di transaksi pemanggil butuh pencatat riwayatnya.');
-    }
     await tulis(db);
-    if (riwayatPemanggil) await catatMenjawab(riwayatPemanggil);
     return;
   }
   await prisma.$transaction(async (tx) => {
     const riwayat = await bukaRiwayat(tx, { lamaranId: l.id });
     await tulis(tx);
-    await catatMenjawab(riwayat);
-    await riwayat.catat({ keadaan: a.hasil === 'CADANGAN' ? 'cadangan' : 'diputuskan', olehId: a.olehId });
+    await riwayat.catat({ keadaan: 'diputuskan', olehId: a.olehId });
   }, TRANSAKSI_RIWAYAT);
-}
-
-/**
- * Bahan pop-up "Catat keputusan" — BACA SAJA: posisi, kapan WA dibuka & oleh
- * siapa, dan template yang dipakai. Tanpa isi pesan, karena memang tidak
- * tersimpan.
- */
-export async function ringkasanPrescreeningWa(lamaranId: string) {
-  const l = await bacaLamaran(lamaranId);
-  if (!l) throw new PrescreeningWaError('Lamaran tidak ditemukan.', 404);
-  const [dibuka, baris] = await Promise.all([
-    prisma.kirimanKandidat.findFirst({
-      where: { applicationId: l.id, jenis: JenisKiriman.PRESCREENING_WA, status: StatusKiriman.DIBUKA_WA },
-      orderBy: { pada: 'desc' },
-      select: { pada: true, olehId: true, judulTemplate: true },
-    }),
-    prisma.screeningSubmission.findFirst({
-      where: { applicationId: l.id, jenis: JenisTautan.PRESCREENING_WA, hasilTinjauan: null },
-      orderBy: { createdAt: 'desc' },
-      select: { sowDicatat: true, catatanTinjauan: true },
-    }),
-  ]);
-  const oleh = dibuka?.olehId
-    ? await prisma.hrdUser.findUnique({ where: { id: dibuka.olehId }, select: { name: true } })
-    : null;
-  return {
-    nama: l.applicantName ?? l.applicantEmail,
-    posisi: sebutanPosisi(l.position, l.positionApplied).teks,
-    waDibuka: dibuka ? { pada: dibuka.pada.toISOString(), oleh: oleh?.name ?? null } : null,
-    judulTemplate: dibuka?.judulTemplate ?? null,
-    sow: baris?.sowDicatat ?? null,
-  };
 }
