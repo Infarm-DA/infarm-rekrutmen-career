@@ -1069,6 +1069,16 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       }
 
       case 'BUKA_LAGI':
+        // Hanya "Buka lagi" di tab Tidak lolos (keputusan 9h, 30 Oktober 2026).
+        // Tanpa penjaga ini satu panggilan langsung mengubah status lamaran
+        // yang sedang berjalan menjadi NEW, sementara tabnya tetap dihitung dari
+        // jejaknya — status dan tab berselisih tanpa satu pun error.
+        if (lamaran.status !== ApplicationStatus.IGNORED) {
+          return NextResponse.json(
+            { message: 'Hanya lamaran yang tidak lolos yang bisa dibuka lagi.' },
+            { status: 409 },
+          );
+        }
         await denganRiwayat({ lamaranId: lamaran.id }, async (tx, riwayat) => {
           await tx.application.update({
             where: { id: lamaran.id },

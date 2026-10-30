@@ -458,8 +458,7 @@ type Tindakan =
   | 'LIHAT_LINK'
   | 'KIRIM_ULANG'
   | 'SESUAIKAN_TES'
-  | 'RELINK'
-  | 'BUKA_LAGI';
+  | 'RELINK';
 // Cadangan · Mengundurkan diri · Tidak lolos TIDAK lagi diatur per tab di
 // sini (21 Oktober 2026): ketiganya ada di SETIAP tab, dipilih `tidakLolos`
 // per baris — lihat kelompok keputusan di `tindakanBaris()`.
@@ -482,6 +481,18 @@ type ButirTindakan = {
   grup: 'keputusan' | 'rincian' | 'lain';
   gambar: (kelas: string) => React.ReactNode;
 };
+
+/**
+ * Prescreening baris ini lewat WhatsApp. Kandidat yang sudah memegang tautan
+ * aplikasi tetap mode aplikasi sampai diputuskan; yang WhatsApp-nya sudah
+ * dibuka (`MENUNGGU_WA`) tetap mode WhatsApp walau sudah punya baris
+ * prescreening. SATU definisi untuk tombol baris DAN tindakan massal — dulu
+ * tindakan massal memakai `!prescreening` saja, sehingga kandidat
+ * `MENUNGGU_WA` terbaca "lewat aplikasi" (temuan audit 30 Oktober 2026).
+ */
+function prescreeningLewatWa(it: LamaranItem): boolean {
+  return it.modePrescreening === 'WHATSAPP' && (!it.prescreening || it.keadaan === 'MENUNGGU_WA');
+}
 
 const TINDAKAN_TAB: Record<TabLamaran, readonly Tindakan[]> = {
   BELUM_SCREENING: ['LOLOS_CV'],
@@ -518,7 +529,9 @@ const TINDAKAN_TAB: Record<TabLamaran, readonly Tindakan[]> = {
     // Prescreening lewat WhatsApp (20 Oktober 2026, siang).
     'CATAT_PRESCREENING_WA',
     'BUKA_KEMBALI_PRE',
-    'BUKA_LAGI',
+    // 'BUKA_LAGI' ("Batalkan lolos CV") DIBUANG (keputusan 9h, 30 Oktober 2026):
+    // kandidat yang sudah dikirimi prescreening tetap terbaca di Lolos CV walau
+    // statusnya kembali NEW. "Buka lagi" di tab Tidak lolos tetap ada.
   ],
   /**
    * Tab PSIKOTES memuat yang sedang mengerjakan DAN yang hasilnya menunggu
@@ -1519,7 +1532,7 @@ export default function LamaranList({
     }
     /* PRESCREENING LEWAT WHATSAPP (20 Oktober 2026, siang). Kandidat yang
        sudah memegang tautan aplikasi tetap mode aplikasi sampai diputuskan. */
-    const lewatWa = it.modePrescreening === 'WHATSAPP' && (!it.prescreening || it.keadaan === 'MENUNGGU_WA');
+    const lewatWa = prescreeningLewatWa(it);
     if (
       bolehDiTab('CATAT_PRESCREENING_WA') &&
       it.catatKeputusanWa &&
@@ -1658,16 +1671,6 @@ export default function LamaranList({
           className={kelas}
         >
           Kirim link psikotes
-        </button>
-      ));
-    }
-    /* "Batalkan lolos CV" — tindakan tahap, bukan keputusan; tetap di grup
-       bawah. Dulu tombol yang sama juga "Batalkan pertimbangkan" dan "Buka
-       lagi"; keduanya sekarang di kelompok keputusan di bawah. */
-    if (bolehDiTab('BUKA_LAGI') && it.status === 'LOLOS_CV') {
-      tambah('BUKA_LAGI', false, (kelas) => (
-        <button onClick={() => act(it.id, { action: 'BUKA_LAGI' })} disabled={sedang} className={kelas}>
-          Batalkan lolos CV
         </button>
       ));
     }
@@ -2782,8 +2785,8 @@ export default function LamaranList({
                       // Mode campuran DITOLAK, bukan ditebak (20 Oktober 2026,
                       // siang): WhatsApp dan tautan aplikasi dua jendela yang
                       // berbeda. Penolakannya menyebut nama-namanya.
-                      const wa = terpilih.filter((i) => i.modePrescreening === 'WHATSAPP' && !i.prescreening);
-                      const aplikasi = terpilih.filter((i) => !(i.modePrescreening === 'WHATSAPP' && !i.prescreening));
+                      const wa = terpilih.filter(prescreeningLewatWa);
+                      const aplikasi = terpilih.filter((i) => !prescreeningLewatWa(i));
                       if (wa.length > 0 && aplikasi.length > 0) {
                         setNotice(
                           `Yang dicentang mencampur dua cara prescreening — kirim terpisah. Lewat WhatsApp: ${wa
