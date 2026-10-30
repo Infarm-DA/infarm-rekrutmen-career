@@ -47,6 +47,7 @@ import {
   bolehCadangan,
   bolehCatatKeputusanWa,
   bolehTidakLolosMassal,
+  jalurLolosTes,
   pilihTidakLolos,
   type DasarTidakLolos,
 } from '../src/lib/tidak-lolos';
@@ -1984,6 +1985,34 @@ console.log('\nJejak prescreening menentukan mode & gerbang (K3, 22 Oktober 2026
     'WHATSAPP',
   );
   sesuai('tanpa jejak, belum dipetakan → null', modePrescreeningKandidat({ paket: null, prescreening: null }), null);
+}
+
+// ============================================================
+// JALAN "LOLOS" DI TINJAU HASIL — 9i butir 13 (30 Oktober 2026), alur lama
+//
+// Di tab Tes teknis keputusan sesi "lanjut interview" sudah tercatat sejak lolos
+// psikotes; yang meloloskan tes teknis adalah keputusan atas jawabannya.
+// ============================================================
+console.log('\nJalan "Lolos" di Tinjau hasil (9i butir 13):');
+{
+  const jalur = (tab: TabLamaran, ujianDijawab: boolean) => {
+    const j = jalurLolosTes({ tab, ujianDijawab });
+    return j.boleh ? j.jalur : 'DITOLAK';
+  };
+  sesuai('Psikotes → keputusan sesi', jalur('PSIKOTES', false), 'KEPUTUSAN_SESI');
+  sesuai('Tes teknis, jawaban masuk → keputusan atas jawaban ujian', jalur('TES_TEKNIS', true), 'JAWABAN_UJIAN');
+  sesuai('Tes teknis, jawaban belum masuk → ditolak', jalur('TES_TEKNIS', false), 'DITOLAK');
+  for (const tab of ['INTERVIEW', 'LOLOS_CV', 'CADANGAN', 'TIDAK_LOLOS'] as const) {
+    sesuai(`${tab} → ditolak`, jalur(tab, true), 'DITOLAK');
+  }
+  // Rantai lengkap: kandidat di Tes teknis yang sudah menjawab, diberi LANJUT
+  // atas jawabannya → Interview. Keputusan sesinya tidak disentuh.
+  const diTeknis = lam({ status: 'LINKED', sesi: lolosPsikotes, adaUjian: true, ujian: scr({ status: 'SETUJU' }) });
+  sesuai('rantai: kandidat ada di Tes teknis', tahapLamaran(diTeknis, SEKARANG_S), 'TES_TEKNIS');
+  sesuai('rantai: tombolnya memakai jawaban ujian', jalur(tahapLamaran(diTeknis, SEKARANG_S), true), 'JAWABAN_UJIAN');
+  const sesudah = { ...diTeknis, ujian: scr({ status: 'SETUJU', hasilTinjauan: 'LANJUT' }) };
+  sesuai('rantai: sesudah LANJUT atas jawaban → Interview', tahapLamaran(sesudah, SEKARANG_S), 'INTERVIEW');
+  sesuai('rantai: keputusan sesi tetap "lanjut interview" (tidak diulang)', sesudah.sesi?.hiringDecision, 'INTERVIEW');
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);

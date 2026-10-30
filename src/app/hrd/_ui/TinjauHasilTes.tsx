@@ -13,6 +13,8 @@ import IsiJawabanScreening from './IsiJawabanScreening';
 import { PanelKirimUser } from './KirimHasilUser';
 import KonfirmasiKirim from './KonfirmasiKirim';
 import Penegasan from './Penegasan';
+import type { TabLamaran } from '@/lib/tahap';
+import { jalurLolosTes } from '@/lib/tidak-lolos';
 import type { BarisJawaban } from '@/lib/screening-tampil';
 import { kelasTombol } from './Tombol';
 import { KELAS_ISIAN } from './Isian';
@@ -253,7 +255,13 @@ export default function TinjauHasilTes({
   penilai = null,
   keNilai = false,
   segarkan,
+  tahap = null,
 }: {
+  /**
+   * Tab kandidatnya — menentukan jalan "Lolos" (`jalurLolosTes()`, 9i butir 13):
+   * di tab Tes teknis yang diloloskan jawaban tes teknisnya.
+   */
+  tahap?: TabLamaran | null;
   hasil: HasilSesi;
   /** Ringkasan penilai dari baris Progress rekrutmen — tab muncul kalau ada penilai. */
   penilai?: { isi: number; total: number; berubah: number } | null;
@@ -428,6 +436,15 @@ export default function TinjauHasilTes({
    * penegasan pada tindakan yang tidak berakibat ke luar membuat orang berhenti
    * membaca penegasan yang berakibat.
    */
+  /**
+   * Jalan "Lolos" menurut tab kandidatnya (`jalurLolosTes()`, aturan yang sama
+   * dengan kedua route). Tanpa tab (sesi tanpa lamaran) = keputusan sesi seperti dulu.
+   */
+  const jalurLolos = tahap ? jalurLolosTes({ tab: tahap, ujianDijawab: Boolean(hasil.ujianId) }) : null;
+  /** Tes teknis yang diloloskan selalu menuju Interview. */
+  const tujuanTampil =
+    jalurLolos?.boleh && jalurLolos.jalur === 'JAWABAN_UJIAN' ? 'Interview' : (tujuanLolos ?? 'Interview');
+
   function mintaPutuskan(decision: 'INTERVIEW' | 'RESERVE' | 'REJECTED') {
     if (decision !== 'REJECTED') {
       void putuskan(decision);
@@ -449,33 +466,47 @@ export default function TinjauHasilTes({
     setTanyaTolak(true);
   }
 
-  async function putuskan(decision: 'INTERVIEW' | 'RESERVE' | 'REJECTED') {
+  async function putuskan(decision: 'INTERVIEW' | 'RESERVE' | 'REJECTED'): Promise<boolean> {
     // Alasan wajib untuk yang digugurkan. Dijaga juga di server
     // (`setHiringDecision`), tapi ditahan di sini supaya HRD tidak menekan
     // tombolnya lalu menerima penolakan tanpa tahu apa yang kurang.
     if (decision === 'REJECTED' && !alasanKode) {
       setError('Alasan tidak lolos wajib dipilih.');
-      return;
+      return false;
+    }
+
+    // 9i butir 13: di tab Tes teknis "lolos" dicatat atas JAWABAN tes teknis —
+    // keputusan sesi "lanjut interview" sudah ada sejak lolos psikotes.
+    const lewatUjian = decision === 'INTERVIEW' && jalurLolos?.boleh && jalurLolos.jalur === 'JAWABAN_UJIAN';
+    if (decision === 'INTERVIEW' && jalurLolos && !jalurLolos.boleh) {
+      setError(jalurLolos.sebab);
+      return false;
     }
 
     setSibuk(true);
     setError(null);
-    const res = await fetch(`/api/hrd/sessions/${hasil.sesiId}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        action: 'DECIDE',
-        decision,
-        note: catatan.trim() || undefined,
-        ...(decision === 'REJECTED' ? { alasanKode } : {}),
-      }),
-    });
+    const res = lewatUjian
+      ? await fetch(`/api/hrd/screening/jawaban/${hasil.ujianId}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ hasil: 'LANJUT', catatan: catatan.trim() || null }),
+        })
+      : await fetch(`/api/hrd/sessions/${hasil.sesiId}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'DECIDE',
+            decision,
+            note: catatan.trim() || undefined,
+            ...(decision === 'REJECTED' ? { alasanKode } : {}),
+          }),
+        });
     setSibuk(false);
 
     if (!res.ok) {
       const json = await res.json().catch(() => ({}));
       setError(json.message ?? 'Gagal menyimpan keputusan.');
-      return;
+      return false;
     }
 
     selesai(
@@ -483,11 +514,12 @@ export default function TinjauHasilTes({
         ? // Kalimatnya menyebut ke mana orangnya pindah. Tanpa itu, HRD yang
           // menekan "lanjut interview" akan mencarinya di tab yang sedang
           // dibuka dan menemukannya hilang.
-          `Ditandai lolos. Orangnya pindah ke tab “${tujuanLolos ?? 'Interview'}” — belum ada yang dikirim.`
+          `Ditandai lolos. Orangnya pindah ke tab “${tujuanTampil}” — belum ada yang dikirim.`
         : decision === 'RESERVE'
           ? 'Ditandai cadangan. Belum ada yang dikirim.'
           : 'Ditandai tidak lolos. Surat penolakan dikirim ke alamat emailnya.',
     );
+    return true;
   }
 
   const butirTab: ButirTab<string>[] = [
@@ -844,7 +876,7 @@ export default function TinjauHasilTes({
 
         <div className="mt-2.5 flex flex-wrap items-center gap-2.5">
           <p className="min-w-[18rem] flex-1 text-meta text-tinta-redup">
-            “Lolos” memindahkan kandidat ke tab <strong>{tujuanLolos ?? 'Interview'}</strong>, tidak
+            “Lolos” memindahkan kandidat ke tab <strong>{tujuanTampil}</strong>, tidak
             mengirim apa pun.{' '}
             {tidakLolos
               ? 'Tidak lolos mengirim kabar sesuai saluran yang dipilih.'
@@ -867,13 +899,18 @@ export default function TinjauHasilTes({
             </button>
             <button
               onClick={() => setTanyaLolos(true)}
-              disabled={sibuk}
+              disabled={sibuk || (jalurLolos !== null && !jalurLolos.boleh)}
+              title={jalurLolos && !jalurLolos.boleh ? jalurLolos.sebab : undefined}
               className={kelasTombol('utama', 'sedang')}
             >
-              Lolos, lanjut {(tujuanLolos ?? 'Interview').toLowerCase()}
+              Lolos, lanjut {tujuanTampil.toLowerCase()}
             </button>
           </div>
         </div>
+        {/* Sebab "Lolos" mati ditulis, bukan cuma tooltip — tooltip tidak ada di layar sentuh. */}
+        {jalurLolos && !jalurLolos.boleh && (
+          <p className="mt-2 text-meta text-amber-800">{jalurLolos.sebab}</p>
+        )}
       </div>
       )}
 
@@ -884,18 +921,18 @@ export default function TinjauHasilTes({
         <Penegasan
           judul="Tandai lolos?"
           keterangan={hasil.nama}
-          labelLanjut={`Ya, lanjut ${(tujuanLolos ?? 'Interview').toLowerCase()}`}
+          labelLanjut={`Ya, lanjut ${tujuanTampil.toLowerCase()}`}
           sedang={sibuk}
           galat={error}
           onBatal={() => setTanyaLolos(false)}
           onLanjut={async () => {
-            await putuskan('INTERVIEW');
-            setTanyaLolos(false);
+            if (await putuskan('INTERVIEW')) setTanyaLolos(false);
           }}
         >
           <p className="m-0">
-            <strong>{hasil.nama}</strong> dinyatakan lolos psikotes dan pindah ke tab{' '}
-            <strong>{tujuanLolos ?? 'Interview'}</strong>.
+            <strong>{hasil.nama}</strong> dinyatakan lolos{' '}
+            {jalurLolos?.boleh && jalurLolos.jalur === 'JAWABAN_UJIAN' ? 'tes teknis' : 'psikotes'} dan pindah
+            ke tab <strong>{tujuanTampil}</strong>.
           </p>
           <p className="m-0 text-meta text-tinta-redup">
             Belum ada yang dikirim ke kandidat. Langkah berikutnya (tautan tes teknis atau jadwal

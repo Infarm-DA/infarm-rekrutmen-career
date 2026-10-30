@@ -4686,6 +4686,8 @@ export default function LamaranList({
                 if (!it || !it.tidakLolos.boleh) return undefined;
                 return (catatan: string) => setKeluarFor({ ids: [it.id], tahap: it.tab, alasanAwal: catatan });
               })()}
+              // 9i butir 13: tab kandidat menentukan jalan "Lolos" (Tes teknis = jawaban ujian).
+              tahap={items.find((i) => i.testSessionId === hasilFor)?.tab ?? null}
               tutup={() => setHasilFor(null)}
               selesai={(kabar) => {
                 setHasilFor(null);

@@ -8,6 +8,7 @@ import {
 import { prisma } from './prisma';
 import { ScreeningError } from './screening-store';
 import { bukaRiwayat, denganRiwayat } from './riwayat-tahap';
+import { jalurLolosTes } from './tidak-lolos';
 import { TRANSAKSI_RIWAYAT } from './riwayat-aturan';
 import { paketScreening, pisahPaket } from './screening-paket';
 import { KUERI_LOWONGAN_DIBUKA } from './lowongan-pilihan';
@@ -982,10 +983,20 @@ export async function tinjauJawaban(
   if (!db) {
     const lamaran = await prisma.screeningSubmission.findUnique({
       where: { id: args.id },
-      select: { applicationId: true },
+      select: { applicationId: true, jenis: true },
     });
     if (lamaran?.applicationId) {
       return denganRiwayat({ lamaranId: lamaran.applicationId }, async (tx, riwayat) => {
+        // 9i butir 13: "lolos tes teknis" hanya dari tab Tes teknis — dibaca di
+        // bawah kunci baris lamaran, aturan yang sama dengan tombolnya.
+        if (lamaran.jenis === JenisTautan.UJIAN && args.hasil === HasilTinjauanScreening.LANJUT) {
+          for (const posisi of riwayat.sebelum.values()) {
+            const j = jalurLolosTes({ tab: posisi.tab, ujianDijawab: true });
+            if (!j.boleh || j.jalur !== 'JAWABAN_UJIAN') {
+              throw new ScreeningError('Tes teknis hanya bisa diloloskan selagi kandidatnya di tab Tes teknis.');
+            }
+          }
+        }
         const hasil = await tinjauJawaban(args, tx);
         await riwayat.catat({
           keadaan: args.hasil === HasilTinjauanScreening.CADANGAN ? 'cadangan' : 'diputuskan',

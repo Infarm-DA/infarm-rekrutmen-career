@@ -31,6 +31,7 @@ import { aturJejakKeputusan } from '@/lib/jejak-keluar';
 import { pesanKeputusanTerkunci, TAB_BOLEH_PUTUSKAN } from '@/lib/tahap';
 import { tabLamaranLabel } from '@/lib/labels';
 import { KODE_ALASAN_TIDAK_LOLOS, teksAlasanTidakLolos } from '@/lib/alasan-tidak-lolos';
+import { PESAN_LOLOS_TES_TEKNIS } from '@/lib/tidak-lolos';
 import { rebuildCandidateLink } from '@/lib/candidate-token';
 import { sebutanPosisi } from '@/lib/lowongan';
 import { teksEmailTerakhir, templateUntuk } from '@/lib/kiriman';
@@ -683,6 +684,12 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
           for (const posisi of riwayat.sebelum.values()) {
             if (!TAB_BOLEH_PUTUSKAN.includes(posisi.tab)) {
               throw new SessionActionError(pesanKeputusanTerkunci(tabLamaranLabel[posisi.tab].text));
+            }
+            // 9i butir 13: di tab Tes teknis "lanjut interview" sudah tercatat
+            // sejak lolos psikotes; yang meloloskan tes teknis adalah keputusan
+            // atas jawabannya (route jawaban screening), bukan DECIDE ulang.
+            if (posisi.tab === 'TES_TEKNIS' && body.decision === 'INTERVIEW') {
+              throw new SessionActionError(PESAN_LOLOS_TES_TEKNIS);
             }
           }
           const s = await setHiringDecision(
