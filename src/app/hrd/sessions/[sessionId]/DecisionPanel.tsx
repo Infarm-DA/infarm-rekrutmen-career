@@ -3,7 +3,8 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import type { HiringDecision } from '@prisma/client';
-import KonfirmasiKirim from '@/app/hrd/_ui/KonfirmasiKirim';
+import { JendelaKonfirmasiTidakLolos } from '@/app/hrd/_ui/JendelaKeluar';
+import type { TabLamaran } from '@/lib/tahap';
 import { kelasTombol } from '../../_ui/Tombol';
 import Penegasan from '../../_ui/Penegasan';
 import { KELAS_ISIAN, KELAS_LABEL } from '../../_ui/Isian';
@@ -56,6 +57,7 @@ export function DecisionPanel({
   tujuan,
   penolakanMenyala,
   terkunci = null,
+  tahap = null,
 }: {
   sessionId: string;
   decision: HiringDecision | null;
@@ -80,6 +82,8 @@ export function DecisionPanel({
    * mengubah atau mencabutnya — server juga menolaknya.
    */
   terkunci?: string | null;
+  /** Tab lamaran pemilik sesi — untuk kalimat konfirmasi akhir; kosong = sesi tanpa lamaran. */
+  tahap?: TabLamaran | null;
 }) {
   const router = useRouter();
   const [pilih, setPilih] = useState<HiringDecision | null>(decision);
@@ -87,7 +91,10 @@ export function DecisionPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [ubah, setUbah] = useState(decision === null);
-  /** Penegasan sebelum surat penolakan berangkat. Lihat `KonfirmasiKirim`. */
+  /**
+   * Konfirmasi akhir "tidak lolos" — yang SAMA dengan jendela Tidak lolos di
+   * Progress rekrutmen (9h, 30 Oktober 2026), surat menyala atau tidak.
+   */
   const [tanyaTolak, setTanyaTolak] = useState(false);
   /**
    * Penegasan "Cabut" (27 Oktober 2026, permintaan HRD): mencabut keputusan
@@ -258,12 +265,9 @@ export function DecisionPanel({
             <button
               onClick={() => {
                 if (!pilih) return;
-                /**
-                 * Hanya "tidak lolos" yang MENGIRIM surat, dan hanya kalau
-                 * pengirimannya memang menyala. Penegasan pada keputusan yang
-                 * tidak berakibat ke luar membuat orang berhenti membacanya.
-                 */
-                if (pilih === 'REJECTED' && penolakanMenyala) {
+                // "Tidak lolos" selalu lewat konfirmasi akhir (9h), dikabari
+                // atau tidak; keputusan lain langsung tersimpan.
+                if (pilih === 'REJECTED') {
                   setTanyaTolak(true);
                   return;
                 }
@@ -339,22 +343,17 @@ export function DecisionPanel({
       )}
 
       {tanyaTolak && (
-        <KonfirmasiKirim
-          judul="Kirim surat penolakan?"
-          jenisSurat="surat penolakan"
-          penerima={[{ nama, email: tujuan }]}
-          sedang={busy}
-          labelLanjut="Ya, simpan & kirim"
-          catatan={
-            <>
-              Alasan yang Anda tulis <strong>tidak</strong> ikut dikirim — ia hanya tersimpan untuk
-              HRD.
-            </>
-          }
+        <JendelaKonfirmasiTidakLolos
+          kandidat={{ id: sessionId, nama, email: tujuan }}
+          alasanKode={alasanKode}
+          tahap={tahap}
+          penolakanMenyala={penolakanMenyala}
+          catatanTambahan={alasan.trim()}
+          sibuk={busy}
+          error={error}
           onBatal={() => setTanyaTolak(false)}
-          onLanjut={() => {
-            setTanyaTolak(false);
-            void simpan('REJECTED');
+          onLanjut={async () => {
+            if (await simpan('REJECTED')) setTanyaTolak(false);
           }}
         />
       )}

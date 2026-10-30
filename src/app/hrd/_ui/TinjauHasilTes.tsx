@@ -11,7 +11,8 @@ import { KALIMAT_IPSATIF, ProfilHasil, bacaDeskripsiKepribadian } from './Profil
 import type { IsiTafsir } from '@/lib/tafsir';
 import IsiJawabanScreening from './IsiJawabanScreening';
 import { PanelKirimUser } from './KirimHasilUser';
-import KonfirmasiKirim from './KonfirmasiKirim';
+import { JendelaKonfirmasiTidakLolos } from './JendelaKeluar';
+import type { TabLamaran } from '@/lib/tahap';
 import Penegasan from './Penegasan';
 import type { BarisJawaban } from '@/lib/screening-tampil';
 import { kelasTombol } from './Tombol';
@@ -235,7 +236,17 @@ export default function TinjauHasilTes({
   penilai = null,
   keNilai = false,
   segarkan,
+  penolakanMenyala = true,
+  tahap = null,
 }: {
+  /**
+   * Jalur lama (DECIDE) saja: surat penolakan menyala? Untuk kalimat konfirmasi
+   * akhir. Bawaan `true` — yang tidak menyebutnya diperlakukan "akan dikabari",
+   * arah salah yang aman.
+   */
+  penolakanMenyala?: boolean;
+  /** Jalur lama saja: tab kandidatnya, untuk kalimat konfirmasi akhir. */
+  tahap?: TabLamaran | null;
   hasil: HasilSesi;
   /** Ringkasan penilai dari baris Progress rekrutmen — tab muncul kalau ada penilai. */
   penilai?: { isi: number; total: number; berubah: number } | null;
@@ -288,7 +299,7 @@ export default function TinjauHasilTes({
    * jendela kabar (`tidakLolos`), alasannya dipilih di sana.
    */
   const [alasanKode, setAlasanKode] = useState<KodeAlasanTidakLolos | ''>('');
-  /** Penegasan sebelum surat penolakan berangkat. Lihat `KonfirmasiKirim`. */
+  /** Konfirmasi akhir "tidak lolos" jalur lama — yang sama dengan jendela Tidak lolos (9h). */
   const [tanyaTolak, setTanyaTolak] = useState(false);
   /**
    * Penegasan "Lolos, lanjut …" (27 Oktober 2026, permintaan HRD). Tidak ada
@@ -431,13 +442,13 @@ export default function TinjauHasilTes({
     setTanyaTolak(true);
   }
 
-  async function putuskan(decision: 'INTERVIEW' | 'RESERVE' | 'REJECTED') {
+  async function putuskan(decision: 'INTERVIEW' | 'RESERVE' | 'REJECTED'): Promise<boolean> {
     // Alasan wajib untuk yang digugurkan. Dijaga juga di server
     // (`setHiringDecision`), tapi ditahan di sini supaya HRD tidak menekan
     // tombolnya lalu menerima penolakan tanpa tahu apa yang kurang.
     if (decision === 'REJECTED' && !alasanKode) {
       setError('Alasan tidak lolos wajib dipilih.');
-      return;
+      return false;
     }
 
     setSibuk(true);
@@ -457,7 +468,7 @@ export default function TinjauHasilTes({
     if (!res.ok) {
       const json = await res.json().catch(() => ({}));
       setError(json.message ?? 'Gagal menyimpan keputusan.');
-      return;
+      return false;
     }
 
     selesai(
@@ -468,8 +479,11 @@ export default function TinjauHasilTes({
           `Ditandai lolos. Orangnya pindah ke tab “${tujuanLolos ?? 'Interview'}” — belum ada yang dikirim.`
         : decision === 'RESERVE'
           ? 'Ditandai cadangan. Belum ada yang dikirim.'
-          : 'Ditandai tidak lolos. Surat penolakan dikirim ke alamat emailnya.',
+          : penolakanMenyala && hasil.email
+            ? 'Ditandai tidak lolos. Surat penolakan dikirim ke alamat emailnya.'
+            : 'Ditandai tidak lolos. Tidak ada kabar yang dikirim.',
     );
+    return true;
   }
 
   const butirTab: ButirTab<string>[] = [
@@ -887,22 +901,17 @@ export default function TinjauHasilTes({
       )}
 
       {tanyaTolak && (
-        <KonfirmasiKirim
-          judul="Kirim surat penolakan?"
-          jenisSurat="surat penolakan"
-          penerima={[{ nama: hasil.nama, email: hasil.email }]}
-          sedang={sibuk}
-          labelLanjut="Ya, tandai tidak lolos & kirim"
-          catatan={
-            <>
-              Keputusannya tercatat sebagai <strong>tidak lolos</strong>. Catatan alasan yang Anda
-              tulis <strong>tidak</strong> ikut dikirim — ia hanya tersimpan untuk HRD.
-            </>
-          }
+        <JendelaKonfirmasiTidakLolos
+          kandidat={{ id: hasil.sesiId, nama: hasil.nama, email: hasil.email }}
+          alasanKode={alasanKode}
+          tahap={tahap}
+          penolakanMenyala={penolakanMenyala}
+          catatanTambahan={catatan.trim()}
+          sibuk={sibuk}
+          error={error}
           onBatal={() => setTanyaTolak(false)}
-          onLanjut={() => {
-            setTanyaTolak(false);
-            void putuskan('REJECTED');
+          onLanjut={async () => {
+            if (await putuskan('REJECTED')) setTanyaTolak(false);
           }}
         />
       )}

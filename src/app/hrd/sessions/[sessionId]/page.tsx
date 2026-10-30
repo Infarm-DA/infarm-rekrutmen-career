@@ -140,6 +140,7 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
               tujuan={tujuanSurat}
               penolakanMenyala={statusPengiriman().penolakanMenyala}
               terkunci={keputusanTerkunci}
+              tahap={posisiTab?.tab ?? null}
             />
           </div>
 

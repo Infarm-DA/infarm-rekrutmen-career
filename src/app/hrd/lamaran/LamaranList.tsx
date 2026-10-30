@@ -4686,6 +4686,9 @@ export default function LamaranList({
                 if (!it || !it.tidakLolos.boleh) return undefined;
                 return (catatan: string) => setKeluarFor({ ids: [it.id], tahap: it.tab, alasanAwal: catatan });
               })()}
+              // Jalur lama (DECIDE): konfirmasi akhir yang sama, kalimatnya dari kabar dan tab.
+              penolakanMenyala={penolakanMenyala}
+              tahap={items.find((i) => i.testSessionId === hasilFor)?.tab ?? null}
               tutup={() => setHasilFor(null)}
               selesai={(kabar) => {
                 setHasilFor(null);
