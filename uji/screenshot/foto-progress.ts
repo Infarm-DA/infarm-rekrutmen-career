@@ -470,7 +470,7 @@ async function langkahTidakLolos(page: Page, tab: string, F: string, nama: strin
     if (pilih > 0) await sel.selectOption({ index: pilih }).catch(() => undefined);
   }
   await diam(page);
-  if (await klikTeks(d, /^Tidak lolos & kirim/)) await foto(page, `${tab}-${siput(label)}-tegas-email`, { ...ket('Tidak lolos & kirim N email'), jenis: 'tegas', tampak: 'Penegasan "Kirim surat penolakan…?" — Ya TIDAK ditekan' });
+  if (await klikTeks(d, /^Periksa sebelum menandai/)) await foto(page, `${tab}-${siput(label)}-tegas-email`, { ...ket('Periksa sebelum menandai…'), jenis: 'tegas', tampak: 'Konfirmasi terakhir Tidak lolos (daftar, alasan, kabar, centang) — TIDAK ditekan' });
 }
 
 async function tidakLolosDiAtas(page: Page, tab: string, F: string, nama: string, label: string) {

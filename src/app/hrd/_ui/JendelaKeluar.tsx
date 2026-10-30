@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Modal from './Modal';
 import { PeringatanDuaHrd } from './PeringatanDuaHrd';
 import { PeringatanCekNama } from './PeringatanCekNama';
-import KonfirmasiKirim from './KonfirmasiKirim';
+import { KotakPeringatan } from './KotakPeringatan';
 import { SaklarSegmen } from './SaklarSegmen';
 import { kelasTombol } from './Tombol';
 import { KELAS_ISIAN } from './Isian';
@@ -92,7 +92,8 @@ export default function JendelaTidakLolos({
   /** Surat penolakan dinyalakan lewat env — kalau mati, "Email" hanya mencatat. */
   penolakanMenyala: boolean;
   tutup: () => void;
-  selesai: (kabar: string, gagal: string[]) => void;
+  /** `dilewati` = ditolak aturan (409) — pemanggil menampilkannya di kotak AMBER, bukan galat. */
+  selesai: (kabar: string, gagal: string[], dilewati?: string[]) => void;
   /** Butir antrean WhatsApp — pemanggil memuat ulang antrean dari server (H7b). */
   onAntrean: (butir: ButirAntrean[]) => void;
 }) {
@@ -124,7 +125,14 @@ export default function JendelaTidakLolos({
       'yang belum diproses tidak ikut ditandai. Tetap tinggalkan?',
   );
   const [sibuk, setSibuk] = useState(false);
-  const [tanya, setTanya] = useState(false);
+  /**
+   * Konfirmasi terakhir (keputusan HRD atas laporan uji Tahap 1, 30 Oktober
+   * 2026): sesudah isian, HRD memeriksa daftar nama + alasan + cara mengabari,
+   * mencentang "Saya sudah memeriksa daftar ini", baru tombolnya hidup.
+   * Menggantikan `KonfirmasiKirim` khusus email — satu konfirmasi, bukan dua.
+   */
+  const [periksa, setPeriksa] = useState(false);
+  const [sudahDiperiksa, setSudahDiperiksa] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /** Menutup selama mengirim ditanyakan dulu, lalu berhenti sebelum kandidat berikutnya (H7b, S5). */
   const [tanyaTutup, setTanyaTutup] = useState(false);
@@ -224,7 +232,6 @@ export default function JendelaTidakLolos({
   const lewatBatasEmail = kabar === 'EMAIL' && penolakanMenyala && kandidat.length > BATAS_EMAIL_SEKALI;
 
   async function jalankan() {
-    setTanya(false);
     setSibuk(true);
     setError(null);
     if (simpanDefault && kabar !== 'TIDAK' && contohLowongan) {
@@ -338,7 +345,8 @@ export default function JendelaTidakLolos({
         (tidakDiproses.length > 0
           ? ` Dihentikan — BELUM ditandai (tetap di tabnya): ${tidakDiproses.join(', ')}.`
           : ''),
-      [...dilewati.map((d) => `dilewati — ${d}`), ...gagal],
+      gagal,
+      dilewati,
     );
   }
 
@@ -366,26 +374,66 @@ export default function JendelaTidakLolos({
         )
       }
       kaki={
-        <>
-          <button onClick={mintaTutup} className={kelasTombol('sekunder', 'sedang')}>
-            Batal
-          </button>
-          <button
-            onClick={() => (kabar === 'EMAIL' && penolakanMenyala ? setTanya(true) : void jalankan())}
-            disabled={sibuk || alasanKosong || lowongan === null || lewatBatasEmail || masalahPesan.tolak.length > 0}
-            className={kelasTombol('bahaya', 'sedang')}
-          >
-            {sibuk
-              ? `Mengerjakan${maju ? ` ${maju.selesai}/${maju.total}` : ''}…`
-              : kabar === 'EMAIL' && penolakanMenyala
-                ? `Tidak lolos & kirim ${kandidat.length} email`
-                : kabar === 'WHATSAPP'
-                  ? `Tidak lolos & siapkan antrean WhatsApp`
-                  : `Tandai ${kandidat.length} tidak lolos`}
-          </button>
-        </>
+        periksa ? (
+          <>
+            <button onClick={() => setPeriksa(false)} disabled={sibuk} className={kelasTombol('sekunder', 'sedang')}>
+              Kembali
+            </button>
+            <button
+              onClick={() => void jalankan()}
+              disabled={sibuk || !sudahDiperiksa}
+              className={kelasTombol('bahaya', 'sedang')}
+            >
+              {sibuk
+                ? `Mengerjakan${maju ? ` ${maju.selesai}/${maju.total}` : ''}…`
+                : `Tidak loloskan ${kandidat.length} kandidat`}
+            </button>
+          </>
+        ) : (
+          <>
+            <button onClick={mintaTutup} className={kelasTombol('sekunder', 'sedang')}>
+              Batal
+            </button>
+            <button
+              onClick={() => {
+                setSudahDiperiksa(false);
+                setPeriksa(true);
+              }}
+              disabled={sibuk || alasanKosong || lowongan === null || lewatBatasEmail || masalahPesan.tolak.length > 0}
+              className={kelasTombol('bahayaGaris', 'sedang')}
+            >
+              Periksa sebelum menandai…
+            </button>
+          </>
+        )
       }
     >
+      {periksa ? (
+        <KonfirmasiTidakLolos
+          kandidat={kandidat}
+          alasanUntuk={alasanUntuk}
+          kabar={kabar}
+          penolakanMenyala={penolakanMenyala}
+          tahap={tahap}
+          catatanTambahan={catatanTambahan}
+          sudahDiperiksa={sudahDiperiksa}
+          ubahDiperiksa={setSudahDiperiksa}
+          sibuk={sibuk}
+          error={error}
+          tanyaHentikan={
+            tanyaTutup && sibuk ? (
+              <TanyaHentikan
+                maju={maju}
+                lanjut={() => setTanyaTutup(false)}
+                hentikan={() => {
+                  berhentiRef.current = true;
+                  setTanyaTutup(false);
+                }}
+              />
+            ) : null
+          }
+        />
+      ) : (
       <div className="space-y-5">
         <PeringatanCekNama daftar={cekNama} ubahData={ubahData} />
         <PeringatanDuaHrd
@@ -588,20 +636,111 @@ export default function JendelaTidakLolos({
           </p>
         ))}
       </div>
-
-      {tanya && (
-        <KonfirmasiKirim
-          judul={`Kirim surat penolakan ke ${kandidat.length} kandidat?`}
-          jenisSurat="surat penolakan"
-          penerima={kandidat.map((k) => ({ nama: k.nama, email: k.email || null }))}
-          labelLanjut="Ya, tandai & kirim"
-          catatan={<>Satu email per kandidat. Alasan yang Anda pilih <strong>tidak</strong> ikut dikirim.</>}
-          sedang={sibuk}
-          onBatal={() => setTanya(false)}
-          onLanjut={() => void jalankan()}
-        />
       )}
     </Modal>
+  );
+}
+
+/**
+ * Langkah konfirmasi terakhir "Tidak lolos" (keputusan HRD atas laporan uji
+ * Tahap 1, 30 Oktober 2026) — satu kandidat maupun massal, di semua tab.
+ *
+ * Menyebut SETIAP nama beserta alasannya masing-masing dan cara mengabarinya,
+ * karena itulah yang diperiksa orang sebelum keputusan yang tidak bisa ditarik:
+ * kabar penolakan yang sudah sampai tidak bisa dibatalkan, dan "Buka lagi"
+ * memang tidak diperluas untuk mereka. Tombolnya baru hidup setelah HRD
+ * mencentang "Saya sudah memeriksa daftar ini".
+ */
+function KonfirmasiTidakLolos({
+  kandidat,
+  alasanUntuk,
+  kabar,
+  penolakanMenyala,
+  tahap,
+  catatanTambahan,
+  sudahDiperiksa,
+  ubahDiperiksa,
+  sibuk,
+  error,
+  tanyaHentikan,
+}: {
+  kandidat: KandidatKeluar[];
+  alasanUntuk: (id: string) => KodeAlasanTidakLolos | '';
+  kabar: 'EMAIL' | 'WHATSAPP' | 'TIDAK';
+  penolakanMenyala: boolean;
+  tahap: TabLamaran;
+  catatanTambahan: string;
+  sudahDiperiksa: boolean;
+  ubahDiperiksa: (v: boolean) => void;
+  sibuk: boolean;
+  error: string | null;
+  tanyaHentikan: React.ReactNode;
+}) {
+  const n = kandidat.length;
+  const emailBerangkat = kabar === 'EMAIL' && penolakanMenyala;
+  const kalimatKabar = emailBerangkat
+    ? `Kabar penolakan akan langsung dikirim ke ${n} kandidat lewat email.`
+    : kabar === 'WHATSAPP'
+      ? `Pesan penolakan WhatsApp untuk ${n} kandidat akan disiapkan sebagai antrean — Anda yang membuka dan menekan kirim satu per satu.`
+      : kabar === 'EMAIL'
+        ? `Surat penolakan sedang dimatikan, jadi tidak ada email yang berangkat ke ${n} kandidat — hanya dicatat di aplikasi.`
+        : `Tidak ada kabar yang dikirim ke ${n} kandidat — hanya dicatat di aplikasi.`;
+  const sebutanKabar = emailBerangkat ? 'Email' : kabar === 'WHATSAPP' ? 'WhatsApp' : 'Tidak dikabari';
+  return (
+    <div className="space-y-4">
+      {tanyaHentikan}
+      {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{error}</p>}
+      <KotakPeringatan>
+        <p className="m-0">
+          <strong>Keputusan ini tidak bisa dibatalkan.</strong> {kalimatKabar}
+        </p>
+      </KotakPeringatan>
+      <p className={labelBagian}>
+        Periksa daftar ini — {n} kandidat, gugur di {tabLamaranLabel[tahap].text}
+      </p>
+      <div className="max-h-72 overflow-y-auto rounded-xl border border-zinc-200">
+        <table className="w-full table-fixed border-collapse text-isi">
+          <thead className="sticky top-0 bg-zinc-50 text-left text-label uppercase tracking-kolom text-tinta-redup">
+            <tr>
+              <th className="w-[34%] px-3 py-2 font-semibold">Nama</th>
+              <th className="px-3 py-2 font-semibold">Alasan</th>
+              <th className="w-[22%] px-3 py-2 font-semibold">Dikabari lewat</th>
+            </tr>
+          </thead>
+          <tbody>
+            {kandidat.map((k) => {
+              const kode = alasanUntuk(k.id);
+              return (
+                <tr key={k.id} className="border-t border-zinc-100 align-top">
+                  <td className="px-3 py-2">
+                    <span className="block font-semibold text-tinta">{k.nama}</span>
+                    {emailBerangkat && <span className="block break-words text-meta text-tinta-redup">{k.email || '(tanpa email)'}</span>}
+                  </td>
+                  <td className="px-3 py-2 text-tinta">{kode ? LABEL_ALASAN_TIDAK_LOLOS[kode] : '—'}</td>
+                  <td className="px-3 py-2 text-tinta">{sebutanKabar}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      {catatanTambahan && (
+        <p className="text-meta text-tinta-redup">
+          Catatan tambahan (untuk semua, tidak dikirim ke kandidat): {catatanTambahan}
+        </p>
+      )}
+      <p className="text-meta text-tinta-redup">Alasan yang dipilih tidak pernah ikut dikirim ke kandidat.</p>
+      <label className="flex items-center gap-2 text-isi font-semibold text-tinta">
+        <input
+          type="checkbox"
+          checked={sudahDiperiksa}
+          onChange={(e) => ubahDiperiksa(e.target.checked)}
+          disabled={sibuk}
+          className="h-4 w-4 accent-rose-600"
+        />
+        Saya sudah memeriksa daftar ini
+      </label>
+    </div>
   );
 }
 

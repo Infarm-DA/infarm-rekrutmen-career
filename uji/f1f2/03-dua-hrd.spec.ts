@@ -1,5 +1,5 @@
 /** F2 temuan 6 — dua HRD: keputusan prescreening WA (N5) & Rincian lowongan (P17). */
-import { test, expect, prisma, tabDari } from '../bantu/uji';
+import { test, expect, prisma, tabDari, periksaTidakLolos } from '../bantu/uji';
 import { TEMPLATE, buatKandidat, buatLowongan, bukaLamaran, lolosCv, tindakanBaris, waDibuka } from './bantu';
 
 // Sejak keputusan 9g (30 Oktober 2026) "Catat keputusan" WA dibuang: kandidat
@@ -26,8 +26,7 @@ test('3a. Dua HRD: Pindahkan ke Psikotes vs Tidak lolos — peringatan; bersamaa
 
   await tl.getByLabel(/Alasan tidak lolos/).selectOption('TEKNIS_BELUM_SESUAI');
   await tl.getByRole('group', { name: 'Kabari kandidat lewat' }).getByRole('button', { name: 'Email', exact: true }).click();
-  await tl.getByRole('button', { name: /^Tidak lolos & kirim 1 email/ }).click();
-  const konfirm = hrd2.page.getByRole('button', { name: 'Ya, tandai & kirim' });
+  const konfirm = await periksaTidakLolos(hrd2.page, tl, 1);
   await expect(konfirm).toBeVisible();
 
   const r1 = hrd1.page.waitForResponse((x) => x.url().includes(`/api/hrd/lamaran/${k.id}`) && x.request().method() === 'POST');
@@ -65,7 +64,7 @@ test('3c. Prescreening WA → Tidak lolos lewat menu ⋯: tanpa catatan prescree
   await tl.getByLabel(/Alasan tidak lolos/).selectOption('TEKNIS_BELUM_SESUAI');
   await tl.getByRole('group', { name: 'Kabari kandidat lewat' }).getByRole('button', { name: 'Tidak dikabari', exact: true }).click();
   const r = admin.page.waitForResponse((x) => x.url().includes(`/api/hrd/lamaran/${k.id}`) && x.request().method() === 'POST');
-  await tl.getByRole('button', { name: /^Tandai 1 tidak lolos/ }).click();
+  await (await periksaTidakLolos(admin.page, tl, 1)).click();
   expect((await r).status()).toBe(200);
   await expect(tl).toHaveCount(0);
 

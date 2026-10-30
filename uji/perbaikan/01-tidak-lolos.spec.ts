@@ -8,7 +8,7 @@
  */
 import { mkdirSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { test, expect, prisma, kirim, ditolak, aksiLamaran, buatLinkTes, type KandidatUji } from '../bantu/uji';
+import { test, expect, prisma, kirim, ditolak, aksiLamaran, buatLinkTes, periksaTidakLolos, type KandidatUji } from '../bantu/uji';
 import { AWALAN, buatLowongan, kode, lolosCv } from '../f1f2/bantu';
 
 const KELUAR = process.env.UJI_TANGKAP ?? 'uji/hasil/tangkap-perbaikan';
@@ -95,7 +95,7 @@ test.describe.serial('Tidak lolos — posisi & alasan', () => {
     await expect(dlg.getByText('opsional di tahap ini')).toHaveCount(0);
     await expect(dlg.locator('textarea')).toHaveCount(0);
     await dlg.getByRole('button', { name: 'Tidak dikabari' }).click();
-    const tombol = dlg.getByRole('button', { name: /^Tandai 2 tidak lolos/ });
+    const tombol = dlg.getByRole('button', { name: 'Periksa sebelum menandai…' });
     await expect(tombol).toBeDisabled();
     await tangkap(page, 'tidak-lolos-inbox-massal-kosong');
 
@@ -105,7 +105,7 @@ test.describe.serial('Tidak lolos — posisi & alasan', () => {
     await dlg.getByLabel(/Alasan tidak lolos/).selectOption('BERKAS_TIDAK_LENGKAP');
     await expect(tombol).toBeEnabled();
     await tangkap(page, 'tidak-lolos-inbox-massal-terisi');
-    await tombol.click();
+    await (await periksaTidakLolos(page, dlg, 2)).click();
     await expect(dlg).toHaveCount(0, { timeout: 60_000 });
 
     for (const k of [k1, k2]) {
@@ -135,7 +135,7 @@ test.describe.serial('Tidak lolos — posisi & alasan', () => {
     await dlg.getByRole('button', { name: 'Tidak dikabari' }).click();
     await tangkap(page, 'tidak-lolos-lolos-cv-satu');
     await dlg.getByLabel(/Alasan tidak lolos/).selectOption('TEKNIS_BELUM_SESUAI');
-    await dlg.getByRole('button', { name: /^Tandai 1 tidak lolos/ }).click();
+    await (await periksaTidakLolos(page, dlg, 1)).click();
     await expect(dlg).toHaveCount(0, { timeout: 60_000 });
     const a = await prisma.application.findUniqueOrThrow({
       where: { id: k.id },

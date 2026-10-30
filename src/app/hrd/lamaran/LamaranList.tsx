@@ -14,6 +14,7 @@ import PanelWaInterview from '../_ui/PanelWaInterview';
 import KonfirmasiKirim, { type PenerimaSurat } from '../_ui/KonfirmasiKirim';
 import Penegasan from '../_ui/Penegasan';
 import { DaftarNamaMassal } from '../_ui/DaftarNamaMassal';
+import { KELAS_PERINGATAN } from '../_ui/KotakPeringatan';
 import { PeringatanDuaHrd } from '../_ui/PeringatanDuaHrd';
 import KirimHasilMassal from '../_ui/KirimHasilMassal';
 import PindahLolosCv, { type KandidatPindah } from '../_ui/PindahLolosCv';
@@ -918,6 +919,8 @@ export default function LamaranList({
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  /** Ringkasan "dilewati" aksi massal — kotak AMBER, bukan merah (keputusan HRD 30 Oktober 2026, §8.2). */
+  const [dilewati, setDilewati] = useState<string | null>(null);
   /**
    * Penegasan sebelum surat berangkat ke kandidat (8 September 2026, keputusan
    * HRD). SATU state untuk seluruh tombol di halaman ini, bukan satu per
@@ -2420,6 +2423,7 @@ export default function LamaranList({
     kabar: (n: number) => string,
   ) {
     setError(null);
+    setDilewati(null);
     setNotice(null);
     setMassalBusy({ selesai: 0, total: ids.length });
 
@@ -2471,11 +2475,12 @@ export default function LamaranList({
     // Ringkasan "X berhasil, Y dilewati" — yang dilewati dan yang gagal disebut
     // satu per satu beserta sebabnya. "3 dari 12 gagal" tanpa nama berarti HRD
     // harus menebak siapa yang perlu diulang.
-    const bagian = [
-      dilewati.length > 0 ? `${dilewati.length} dilewati — ${dilewati.join(' · ')}` : null,
-      gagal.length > 0 ? `${gagal.length} gagal — ${gagal.join(' · ')}` : null,
-    ].filter(Boolean);
-    if (bagian.length > 0) setError(`${berhasil} berhasil. ${bagian.join('. ')}`);
+    // "Dilewati" di kotak AMBER (bukan galat — kandidatnya memang tidak memenuhi
+    // syarat), "gagal" tetap merah (keputusan HRD 30 Oktober 2026, §8.2).
+    if (dilewati.length > 0) {
+      setDilewati(`${berhasil} berhasil, ${dilewati.length} dilewati — ${dilewati.join(' · ')}`);
+    }
+    if (gagal.length > 0) setError(`${gagal.length} gagal — ${gagal.join(' · ')}`);
     if (berhasil > 0) setNotice(kabar(berhasil));
   }
 
@@ -2949,6 +2954,11 @@ export default function LamaranList({
       {error && (
         <p className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-isi text-rose-700">
           {error}
+        </p>
+      )}
+      {dilewati && (
+        <p className={`${KELAS_PERINGATAN} px-3.5 py-3 text-isi`} role="status">
+          {dilewati}
         </p>
       )}
       {terputus && (
@@ -5002,7 +5012,7 @@ export default function LamaranList({
           }
           penolakanMenyala={penolakanMenyala}
           tutup={() => setKeluarFor(null)}
-          selesai={(kabar, gagal) => {
+          selesai={(kabar, gagal, dilewatiKeluar = []) => {
             setKeluarFor(null);
             // Kalau dibuka dari jendela tinjauan, jendela itu ikut ditutup —
             // keputusannya sudah diambil di sini.
@@ -5011,6 +5021,7 @@ export default function LamaranList({
             setPilih([]);
             setNotice(kabar);
             setError(gagal.length > 0 ? `${gagal.length} gagal — ${gagal.join(' · ')}` : null);
+            setDilewati(dilewatiKeluar.length > 0 ? `${dilewatiKeluar.length} dilewati — ${dilewatiKeluar.join(' · ')}` : null);
             router.refresh();
           }}
           onAntrean={(butir) => {

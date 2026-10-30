@@ -1,6 +1,6 @@
 /** F2 T2.8 (kotak "Yang terjadi setelah disimpan") & K2 (surat ke luar daftar izin ditahan). */
 import { readFileSync, existsSync } from 'node:fs';
-import { test, expect, prisma } from '../bantu/uji';
+import { test, expect, prisma, periksaTidakLolos } from '../bantu/uji';
 import { buatKandidat, buatLowongan, bukaLamaran, tindakanBaris } from './bantu';
 
 async function kotakPindah(page: import('@playwright/test').Page, positionId: string, nama: string) {
@@ -50,9 +50,10 @@ test('10. K2 — surat penolakan ke alamat di luar daftar izin DITAHAN dan terca
   await tindakanBaris(admin.page, k.nama, /^Tidak lolos/);
   const tl = admin.page.getByRole('dialog', { name: 'Tidak lolos' });
   await tl.getByRole('group', { name: 'Kabari kandidat lewat' }).getByRole('button', { name: 'Email', exact: true }).click();
-  await tl.getByRole('button', { name: /^Tidak lolos & kirim 1 email/ }).click();
+  await tl.getByLabel(/Alasan tidak lolos/).selectOption('TEKNIS_BELUM_SESUAI');
+  const tombolAkhir = await periksaTidakLolos(admin.page, tl, 1);
   const r = admin.page.waitForResponse((x) => x.url().includes(`/api/hrd/lamaran/${k.id}`) && x.request().method() === 'POST');
-  await admin.page.getByRole('button', { name: 'Ya, tandai & kirim' }).click();
+  await tombolAkhir.click();
   const jawab = await r;
   console.log('[10] respons:', jawab.status(), (await jawab.text()).slice(0, 300));
 

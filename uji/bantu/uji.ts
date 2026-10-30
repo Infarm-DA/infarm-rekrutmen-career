@@ -477,3 +477,18 @@ export async function hasilSesi(sessionId: string) {
 export const TEMPLATE_WA_UJI = CONTOH_PRESCREENING_WA.split('\n')
   .filter((b) => !b.includes('{{sow}}'))
   .join('\n');
+
+/**
+ * Konfirmasi terakhir jendela Tidak lolos (keputusan HRD 30 Oktober 2026):
+ * "Periksa sebelum menandai…" → centang "Saya sudah memeriksa daftar ini" →
+ * tombol "Tidak loloskan N kandidat" (dikembalikan, belum ditekan).
+ */
+export async function periksaTidakLolos(page: Page, dlg: import('@playwright/test').Locator, jumlah: number) {
+  await dlg.getByRole('button', { name: 'Periksa sebelum menandai…' }).click();
+  const tombol = dlg.getByRole('button', { name: `Tidak loloskan ${jumlah} kandidat` });
+  await expect(tombol, 'mati sebelum dicentang').toBeDisabled();
+  await dlg.getByLabel('Saya sudah memeriksa daftar ini').check();
+  await expect(tombol).toBeEnabled();
+  void page;
+  return tombol;
+}
