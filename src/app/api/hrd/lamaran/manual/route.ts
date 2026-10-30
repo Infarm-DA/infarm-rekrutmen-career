@@ -227,7 +227,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ message: 'Lamaran yang dipilih tidak ditemukan.' }, { status: 404 });
     }
     // G5 (24 Oktober 2026): ditolak SEBELUM apa pun ditulis — lamaran yang
-    // sudah keluar dibuka lewat "Buka lagi" / "Batalkan mengundurkan diri".
+    // sudah keluar tidak ditarik kembali (Tidak lolos final sejak 9i; Mundur lewat
+    // "Batalkan mengundurkan diri").
     const posisiTab = await bacaTabSatuLamaran(ada.id);
     const halangan = posisiTab
       ? halanganLolosCv({

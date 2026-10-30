@@ -43,6 +43,7 @@ import {
   type Tahap,
 } from '../src/lib/tahap';
 import { tabLamaranLabel } from '../src/lib/labels';
+import { readFileSync } from 'node:fs';
 import {
   bolehCadangan,
   bolehPindahPsikotes,
@@ -2052,12 +2053,8 @@ console.log('\nPeringatan konfirmasi Tidak lolos (9h):');
     peringatanTidakLolos({ tahap: 'PSIKOTES', kandidat: [K('A', 'WHATSAPP'), K('B', 'WHATSAPP')] }).map((k) => k.kalimat),
     [WA2],
   );
-  sama(
-    'tidak dikabari di Inbox → masih bisa dibuka lagi',
-    peringatanTidakLolos({ tahap: 'BELUM_SCREENING', kandidat: [K('A', null)] }).map((k) => k.kalimat),
-    ['Kandidat masih bisa dibuka lagi dari tab Tidak lolos.'],
-  );
-  for (const tahap of ['LOLOS_CV', 'PSIKOTES', 'TES_TEKNIS', 'CADANGAN'] as const) {
+  // "Buka lagi" dihapus (9i, 30 Oktober 2026): Inbox sama dengan tahap lain.
+  for (const tahap of ['BELUM_SCREENING', 'LOLOS_CV', 'PSIKOTES', 'TES_TEKNIS', 'CADANGAN'] as const) {
     sama(
       `tidak dikabari di ${tahap} → tidak bisa dibatalkan`,
       peringatanTidakLolos({ tahap, kandidat: [K('A', null)] }).map((k) => k.kalimat),
@@ -2070,7 +2067,7 @@ console.log('\nPeringatan konfirmasi Tidak lolos (9h):');
     ['TIDAK_BISA_DIBATALKAN'],
   );
   const campur = peringatanTidakLolos({ tahap: 'BELUM_SCREENING', kandidat: [K('A', 'EMAIL'), K('B', null), K('C', 'EMAIL')] });
-  sama('massal campur di Inbox → dua kelompok, email dulu', campur.map((k) => k.jenis), ['DIKABARI_EMAIL', 'BISA_DIBUKA_LAGI']);
+  sama('massal campur di Inbox → dua kelompok, email dulu', campur.map((k) => k.jenis), ['DIKABARI_EMAIL', 'TIDAK_BISA_DIBATALKAN']);
   sama('massal campur → nama per kelompok', campur.map((k) => k.nama), [['A', 'C'], ['B']]);
   sesuai('massal campur → angka di kalimat email = yang dikabari email saja', campur[0].kalimat, EMAIL2);
   const ew = peringatanTidakLolos({ tahap: 'LOLOS_CV', kandidat: [K('A', 'WHATSAPP'), K('B', 'EMAIL'), K('C', 'WHATSAPP'), K('D', 'EMAIL'), K('E', null)] });
@@ -2078,6 +2075,18 @@ console.log('\nPeringatan konfirmasi Tidak lolos (9h):');
   sama('campur Email + WhatsApp → kalimat per kelompok', ew.slice(0, 2).map((k) => k.kalimat), [EMAIL2, WA2]);
   sama('campur Email + WhatsApp → nama per kelompok', ew.map((k) => k.nama), [['B', 'D'], ['A', 'C'], ['E']]);
   sama('tanpa kandidat → tanpa kalimat', peringatanTidakLolos({ tahap: 'PSIKOTES', kandidat: [] }), []);
+  // Tidak ada kalimat yang menjanjikan "dibuka lagi" di tahap mana pun.
+  const semuaKalimat = (['BELUM_SCREENING', 'LOLOS_CV', 'PSIKOTES', 'TES_TEKNIS', 'CADANGAN', 'INTERVIEW'] as const).flatMap((tahap) =>
+    peringatanTidakLolos({ tahap, kandidat: [K('A', null), K('B', 'EMAIL'), K('C', 'WHATSAPP')] }).map((k) => k.kalimat),
+  );
+  sesuai('tidak ada kalimat "dibuka lagi" di tahap mana pun', semuaKalimat.some((k) => /dibuka lagi/i.test(k)), false);
+  // "Buka lagi" dihapus: tombolnya tidak ada, server menolak aksinya tanpa mengubah apa pun.
+  const daftar = readFileSync('src/app/hrd/lamaran/LamaranList.tsx', 'utf8');
+  const rute = readFileSync('src/app/api/hrd/lamaran/[id]/route.ts', 'utf8');
+  sesuai('LamaranList tidak lagi mengirim aksi BUKA_LAGI', daftar.includes("action: 'BUKA_LAGI'"), false);
+  const iBl = rute.indexOf("case 'BUKA_LAGI':");
+  const blok = rute.slice(iBl, rute.indexOf('case ', iBl + 20));
+  sesuai('route BUKA_LAGI menolak 409 tanpa menulis', iBl > 0 && blok.includes('status: 409') && !blok.includes('update('), true);
 }
 
 // ============================================================

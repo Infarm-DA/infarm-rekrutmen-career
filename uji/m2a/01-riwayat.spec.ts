@@ -102,10 +102,9 @@ test('C. Tidak lolos prescreening WA (jalur ABAIKAN, tanpa catatan prescreening)
   const k2 = await buatKandidat(admin, L.id, 'Inbox tolak', surel());
   await aksiLamaran(admin.api, k2.id, { action: 'ABAIKAN', note: '', kabar: 'TIDAK', alasanKode: 'TEKNIS_BELUM_SESUAI', positionId: L.id });
   expect(ringkas(await riwayat(k2.id))).toEqual(['diterima:->BELUM_SCREENING', 'tidak_lolos:BELUM_SCREENING>TIDAK_LOLOS']);
-  await aksiLamaran(admin.api, k2.id, { action: 'BUKA_LAGI' });
-  expect(ringkas(await riwayat(k2.id)).at(-1)).toBe('dibuka_lagi:TIDAK_LOLOS>BELUM_SCREENING');
-  // BUKA_LAGI dijaga status (9h): lamaran yang tidak "tidak lolos" ditolak.
+  // "Buka lagi" dihapus (9i, 30 Okt 2026): ditolak, riwayat tidak bertambah.
   await aksiLamaran(admin.api, k2.id, { action: 'BUKA_LAGI' }, 409);
+  expect(ringkas(await riwayat(k2.id)).at(-1)).toBe('tidak_lolos:BELUM_SCREENING>TIDAK_LOLOS');
 });
 
 test('D. Cadangan ↔ batal, Mengundurkan diri ↔ batal', async ({ admin }) => {

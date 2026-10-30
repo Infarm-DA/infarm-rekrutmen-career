@@ -420,14 +420,14 @@ sebelum kodenya terbit.
 | Tinjau hasil satu jendela (9g) | sebagian | Tinjau jawaban (Lolos CV) memakai aksi yang sama dengan baris (`PINDAH_PSIKOTES`, `CADANGAN`); penyatuan dengan Tinjau hasil psikotes & hasil interview belum |
 | Perpanjang link (9h) | belum | "Buka kembali" — tanggal saja (akhir hari WIB), alasan wajib ≥10 huruf (sesi tes), tanpa link |
 | Tab Psikotes & Tes teknis (9h) | belum | Buka sesi · Lihat link tes · Buat link baru masih ada; "Buka sesi" di Tes teknis baru dihapus **setelah** Tinjau hasil + "Pindahkan ke Interview" teruji |
-| Batalkan lolos CV (9h) | **dibangun (Tahap 1)** | dibuang dari Lolos CV; route `BUKA_LAGI` menolak (409) status selain IGNORED; "Buka lagi" di Tidak lolos tetap. `cek:konsistensi` §1 menyebut bekasnya (status NEW di tab lain) |
+| Batalkan lolos CV (9h) | **dibangun (Tahap 1)** | dibuang dari Lolos CV; route `BUKA_LAGI` menolak (409) status selain IGNORED; ~~"Buka lagi" di Tidak lolos tetap~~ — **dicabut 9i**: "Buka lagi" dihapus di semua tahap, route `BUKA_LAGI` selalu 409, Tidak lolos final. `cek:konsistensi` §1 menyebut bekasnya (status NEW di tab lain) |
 | Detail Kandidat (9h) | **dibangun (Tahap 1)** | satu butir "Detail kandidat" di menu ⋯ (semua tab), tombol **Edit** di kepala panel; "Rincian" di sel tanggal & "Ubah data & posisi" dibuang |
 | Mengundurkan diri (9h) | **dibangun (Tahap 1)** | dropdown wajib dari `prisma/data/alasan-mundur.json` (daftar sementara), "Lainnya" wajib catatan; kode di `applications.alasan_mundur` (migrasi `20261110090000_alasan_mundur`, teks bukan enum), label + catatan di `keluar_alasan`. `cek:masuk`, `cek:konsistensi` §12 |
 | "Dibuka kandidat" (9h) | belum | psikotes: mengisi data diri; `/s/`: jawaban pertama tersimpan (sampai dibangun: Terkirim → Dijawab) |
 | Mapping berubah sesudah link terbit (9h) | belum | link terbit = paket beku; Sesuaikan tes = link baru |
 | Label "Cadangkan" (9h) | **dibangun (Tahap 1)** | tombol & aksi (menu, massal, jendela, Tinjau jawaban, Tinjau hasil); nama tab & lencana tetap "Cadangan" |
 | Konfirmasi terakhir Tidak lolos (laporan uji Tahap 1) | **dibangun** | jendela Tidak lolos dua langkah di semua tab: isian → "Periksa sebelum menandai…" → daftar nama + alasan masing-masing + cara mengabari, kotak peringatan, centang "Saya sudah memeriksa daftar ini", tombol "Tidak loloskan N kandidat" (`KonfirmasiTidakLolos`, `JendelaKeluar.tsx`). `KonfirmasiKirim` email digabung ke langkah ini. "Buka lagi" TIDAK diperluas. **Halaman sesi** (`DecisionPanel`) dan jalur lama Tinjau hasil (`DECIDE`) memakai `JendelaKonfirmasiTidakLolos` yang sama, juga saat surat dimatikan |
-| Kalimat peringatan Tidak lolos (9h butir 5) | **dibangun** | dari KABAR, bukan status — `peringatanTidakLolos()` + `kabarTidakLolosUntuk()` (`tidak-lolos.ts`, `cek:tahap`): Email → "Kabar penolakan akan langsung dikirim … tidak bisa ditarik kembali"; WhatsApp → "Pesan penolakan WhatsApp disiapkan untuk N kandidat. Setelah Anda kirim, pesan tidak bisa ditarik kembali."; tidak dikabari di Inbox → "masih bisa dibuka lagi"; tahap lain → "tidak bisa dibatalkan"; massal campur (termasuk Email + WhatsApp) = per kelompok + nama. Email dihitung dikabari hanya kalau surat menyala DAN beralamat. Hasil interview Tidak lolos, penawaran Ditarik, dan Batalkan sesi di halaman sesi sengaja TANPA konfirmasi akhir — ditinjau saat tahap Interview diaudit (9h butir 8) |
+| Kalimat peringatan Tidak lolos (9h butir 5) | **dibangun** | dari KABAR, bukan status — `peringatanTidakLolos()` + `kabarTidakLolosUntuk()` (`tidak-lolos.ts`, `cek:tahap`): Email → "Kabar penolakan akan langsung dikirim … tidak bisa ditarik kembali"; WhatsApp → "Pesan penolakan WhatsApp disiapkan untuk N kandidat. Setelah Anda kirim, pesan tidak bisa ditarik kembali."; tidak dikabari, tahap mana pun → "Keputusan ini tidak bisa dibatalkan." (kalimat "masih bisa dibuka lagi" untuk Inbox dicabut bersama "Buka lagi", 9i); massal campur (termasuk Email + WhatsApp) = per kelompok + nama. Email dihitung dikabari hanya kalau surat menyala DAN beralamat. Hasil interview Tidak lolos, penawaran Ditarik, dan Batalkan sesi di halaman sesi sengaja TANPA konfirmasi akhir — ditinjau saat tahap Interview diaudit (9h butir 8) |
 | Ringkasan "dilewati" | **dibangun** | kotak AMBER (`KELAS_PERINGATAN`) terpisah dari galat merah — `massal()` dan jendela Tidak lolos (`selesai(kabar, gagal, dilewati)`) |
 
 Migrasi Tahap 1: `20261110090000_alasan_mundur` (hanya menambah) — **`npm run db:deploy` DAN
@@ -5338,7 +5338,7 @@ Yang memang sama — pesan per lowongan, antrean, batas email — dipakai bersam
   Oktober 2026** (lihat bagian tanggal itu). Alasan opsional
   di Inbox, **wajib kalau sudah ada hasil yang ditinjau** — dijaga server.
   `tahapKeluar` ikut dicatat (`ABAIKAN`, `TOLAK_SEBELUM_TES`) dan tampil
-  "gugur di …". `BUKA_LAGI` mengosongkannya.
+  "gugur di …". ~~`BUKA_LAGI` mengosongkannya~~ — "Buka lagi" dihapus 30 Okt 2026 (9i).
 - Tidak lolos **massal** hanya untuk yang belum punya hasil: Inbox, Lolos CV
   yang belum menjawab, Psikotes yang belum mulai. Yang tidak memenuhi disebut
   namanya.
@@ -5507,7 +5507,7 @@ route lamaran, jendelanya `JendelaCadangan` (`JendelaKeluar.tsx`).
 Tiga kelompok dipisah garis (`PemisahMenu`, `ButirTindakan.grup`): **Cadangan
 · Mengundurkan diri · Tidak lolos** | **Rincian lamaran · Ubah data & posisi**
 | tindakan tahap yang sudah ada. Di tab tertutup kelompok pertama berganti
-pembatalnya (Batalkan cadangan / Batalkan mengundurkan diri / Buka lagi).
+pembatalnya (Batalkan cadangan / Batalkan mengundurkan diri; "Buka lagi" dihapus 30 Okt 2026, 9i).
 Ketiganya tidak lagi diatur `TINDAKAN_TAB`.
 
 **Tidak lolos yang tidak berlaku tetap tampil, mati, beserta sebabnya** —

@@ -200,7 +200,7 @@ export function kabarTidakLolosUntuk(
 }
 
 export type KelompokPeringatanTidakLolos = {
-  jenis: 'DIKABARI_EMAIL' | 'DIKABARI_WA' | 'BISA_DIBUKA_LAGI' | 'TIDAK_BISA_DIBATALKAN';
+  jenis: 'DIKABARI_EMAIL' | 'DIKABARI_WA' | 'TIDAK_BISA_DIBATALKAN';
   nama: string[];
   kalimat: string;
 };
@@ -211,8 +211,8 @@ export type KelompokPeringatanTidakLolos = {
  *
  *   Email                          kabarnya langsung berangkat, tidak bisa ditarik
  *   WhatsApp                       disiapkan; setelah HRD kirim, tidak bisa ditarik
- *   tidak dikabari, tahap Inbox    masih bisa "Buka lagi" (lamaran IGNORED)
- *   tidak dikabari, tahap lain     tidak bisa dibatalkan
+ *   tidak dikabari                 tidak bisa dibatalkan — di tahap mana pun, termasuk
+ *                                  Inbox ("Buka lagi" dihapus 30 Oktober 2026, 9i)
  *
  * Pilihan massal yang mencampurnya mendapat satu kalimat per kelompok, beserta
  * namanya. Urutannya tetap: Email, WhatsApp, lalu yang tidak dikabari.
@@ -241,11 +241,7 @@ export function peringatanTidakLolos(args: {
     });
   }
   if (diam.length > 0) {
-    hasil.push(
-      args.tahap === 'BELUM_SCREENING'
-        ? { jenis: 'BISA_DIBUKA_LAGI', nama: diam, kalimat: 'Kandidat masih bisa dibuka lagi dari tab Tidak lolos.' }
-        : { jenis: 'TIDAK_BISA_DIBATALKAN', nama: diam, kalimat: 'Keputusan ini tidak bisa dibatalkan.' },
-    );
+    hasil.push({ jenis: 'TIDAK_BISA_DIBATALKAN', nama: diam, kalimat: 'Keputusan ini tidak bisa dibatalkan.' });
   }
   return hasil;
 }

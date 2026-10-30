@@ -33,9 +33,9 @@ test.describe('5. Tidak lolos di setiap tahap', () => {
     await ditolak(admin.api, `/api/hrd/lamaran/${k.id}`, { action: 'ABAIKAN', kabar: 'TIDAK' }, [400]);
     await aksiLamaran(admin.api, k.id, { action: 'ABAIKAN', kabar: 'TIDAK', ...ALASAN });
     await harapTab(k.id, 'TIDAK_LOLOS');
-    // Buka lagi mengembalikannya ke Inbox.
-    await aksiLamaran(admin.api, k.id, { action: 'BUKA_LAGI' });
-    await harapTab(k.id, 'BELUM_SCREENING');
+    // "Buka lagi" dihapus (9i, 30 Okt 2026): Tidak lolos final — server menolak.
+    await aksiLamaran(admin.api, k.id, { action: 'BUKA_LAGI' }, 409);
+    await harapTab(k.id, 'TIDAK_LOLOS');
   });
 
   test('Lolos CV, prescreening belum dikirim — alasan (kode) wajib', async ({ admin }) => {

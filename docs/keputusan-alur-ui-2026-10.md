@@ -841,8 +841,8 @@ test**, **Buat link baru**, termasuk fungsi **batalkan sesi** dan **tambah waktu
 - Halaman sesi **tetap ada** untuk Interview, Hasil interview, Offering, Bergabung.
 - Lihat link test digantikan Perpanjang link (yang menampilkan link + Salin).
 
-**3. Batalkan lolos CV dihapus** dari tab Lolos CV. **"Buka lagi" di tab Tidak lolos
-tetap.** Server menambah **penjaga status** pada aksi `BUKA_LAGI`.
+**3. Batalkan lolos CV dihapus** dari tab Lolos CV. ~~**"Buka lagi" di tab Tidak lolos
+tetap.**~~ *(dicabut 30 Okt 2026, 9i: "Buka lagi" dihapus di semua tahap — Tidak lolos final)* Server menambah **penjaga status** pada aksi `BUKA_LAGI` — sejak 9i aksinya selalu ditolak.
 
 **4. Detail Kandidat.** Rincian / Rincian lamaran / Ubah data & posisi digabung jadi
 **satu panel** (satu tombol). Ubah data & posisi menjadi tombol **Edit** di dalamnya.
@@ -932,7 +932,7 @@ diputuskan setelah penyelidikan.
 
 ### Keputusan HRD atas laporan uji Tahap 1 (30 Oktober 2026)
 
-1. **"Buka lagi" TIDAK ditambahkan** untuk kandidat yang ditolak setelah menjawab
+1. *(dicabut 30 Okt 2026, 9i: "Buka lagi" dihapus di semua tahap — Tidak lolos final)* **"Buka lagi" TIDAK ditambahkan** untuk kandidat yang ditolak setelah menjawab
    prescreening atau setelah tes — kabar penolakannya sudah sampai ke kandidat. Aturan
    "Buka lagi" yang sekarang tetap (hanya lamaran berstatus tidak lolos dari Inbox / tanpa
    hasil). Sebagai gantinya, **Tidak lolos — satu kandidat maupun massal, di semua tab —
@@ -968,9 +968,9 @@ diputuskan setelah penyelidikan.
    - dikabari lewat WhatsApp: **"Pesan penolakan WhatsApp disiapkan untuk N kandidat.
      Setelah Anda kirim, pesan tidak bisa ditarik kembali."** *(diganti 30 Oktober 2026,
      butir 9 — sebelumnya memakai kalimat email)*;
-   - tidak dikabari, tahap Inbox: **"Kandidat masih bisa dibuka lagi dari tab Tidak
-     lolos."**;
-   - tidak dikabari, tahap lain: **"Keputusan ini tidak bisa dibatalkan."**;
+   - ~~tidak dikabari, tahap Inbox: **"Kandidat masih bisa dibuka lagi dari tab Tidak
+     lolos."**~~ *(dicabut 30 Okt 2026, 9i: "Buka lagi" dihapus di semua tahap — Tidak lolos final)*;
+   - tidak dikabari, **tahap mana pun** (termasuk Inbox sejak 9i): **"Keputusan ini tidak bisa dibatalkan."**;
    - pilihan massal yang mencampur (termasuk Email dan WhatsApp): kalimat yang sesuai **per
      kelompok**, beserta namanya.
 
@@ -1139,7 +1139,8 @@ sebelum rilis.
 | 21 Okt 2026: alasan Tidak lolos opsional di Inbox, wajib setelah ada hasil (bagian 7) | **26 Okt 2026** (dikonfirmasi HRD 30 Okt 2026): alasan wajib di semua tahap termasuk Inbox, lewat dropdown |
 | "Buka kembali" — hanya tautan/sesi kedaluwarsa (prescreening), tanggal saja (akhir hari WIB), tanpa menampilkan link | **30 Okt 2026 (9h)**: **Perpanjang link** — link aktif & kedaluwarsa selama belum selesai, tanggal + jam WIB, link sama + Salin; tidak untuk prescreening WA |
 | Tab Psikotes & Tes teknis: Buka sesi · Lihat link tes · Buat link baru (+ batalkan sesi & tambah waktu tes di halaman sesi) | **30 Okt 2026 (9h)**: dihapus dari layar tab itu, kode server tetap; halaman sesi tetap untuk Interview s.d. Bergabung |
-| Batalkan lolos CV di tab Lolos CV, `BUKA_LAGI` tanpa penjaga status | **30 Okt 2026 (9h)**: dihapus dari Lolos CV; Buka lagi di Tidak lolos tetap; server menambah penjaga status |
+| Batalkan lolos CV di tab Lolos CV, `BUKA_LAGI` tanpa penjaga status | **30 Okt 2026 (9h)**: dihapus dari Lolos CV; ~~Buka lagi di Tidak lolos tetap~~; server menambah penjaga status |
+| "Buka lagi" di tab Tidak lolos (lamaran IGNORED kembali ke tab sebelumnya) | **30 Okt 2026 (9i)**: dihapus di semua tahap termasuk Inbox & Lolos CV; route `BUKA_LAGI` selalu 409; Tidak lolos final |
 | Rincian · Rincian lamaran · Ubah data & posisi (tiga tombol) | **30 Okt 2026 (9h)**: satu panel **Detail Kandidat** dengan tombol Edit |
 | Mengundurkan diri: alasan teks bebas, opsional | **30 Okt 2026 (9h)**: dropdown wajib + catatan opsional; teks lama tetap tampil |
 | Label tombol/aksi "Cadangan" | **30 Okt 2026 (9h)**: "Cadangkan"; nama tab tetap "Cadangan" |

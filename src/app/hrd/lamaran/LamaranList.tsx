@@ -540,7 +540,7 @@ const TINDAKAN_TAB: Record<TabLamaran, readonly Tindakan[]> = {
     'PERPANJANG_PRE',
     // 'BUKA_LAGI' ("Batalkan lolos CV") DIBUANG (keputusan 9h, 30 Oktober 2026):
     // kandidat yang sudah dikirimi prescreening tetap terbaca di Lolos CV walau
-    // statusnya kembali NEW. "Buka lagi" di tab Tidak lolos tetap ada.
+    // statusnya kembali NEW. "Buka lagi" di tab Tidak lolos ikut dihapus (9i, 30 Okt 2026).
   ],
   /**
    * Tab PSIKOTES memuat yang sedang mengerjakan DAN yang hasilnya menunggu
@@ -1803,19 +1803,9 @@ export default function LamaranList({
         'keputusan',
       );
     }
-    if (it.status === 'IGNORED') {
-      tambah(
-        'BUKA_LAGI_TOLAK',
-        false,
-        (kelas) => (
-          <button onClick={() => act(it.id, { action: 'BUKA_LAGI' })} disabled={sedang} className={kelas}>
-            Buka lagi
-          </button>
-        ),
-        'biasa',
-        'keputusan',
-      );
-    } else if (it.tab !== 'TIDAK_LOLOS' && it.tab !== 'MENGUNDURKAN_DIRI') {
+    // "Buka lagi" DIHAPUS (keputusan HRD 30 Oktober 2026, 9i): Tidak lolos final
+    // di semua tahap. Server juga menolak aksinya.
+    if (it.status !== 'IGNORED' && it.tab !== 'TIDAK_LOLOS' && it.tab !== 'MENGUNDURKAN_DIRI') {
       const p = it.tidakLolos;
       tambah(
         'TIDAK_LOLOS',

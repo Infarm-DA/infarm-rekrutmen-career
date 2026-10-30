@@ -521,7 +521,7 @@ console.log('\nMenyunting data lamaran\n');
   sama('Lolos CV tanpa sesi yang terbaca Psikotes boleh', halanganLolosCv(d({ status: 'LOLOS_CV', tab: 'PSIKOTES' })), null);
   sama('Cadangan di tahap CV boleh', halanganLolosCv(d({ status: 'ON_HOLD', tab: 'CADANGAN', tahapCadangan: 'BELUM_SCREENING' })), null);
   sama('ON_HOLD lama boleh', halanganLolosCv(d({ status: 'ON_HOLD', tab: 'CADANGAN' })), null);
-  benar('Tidak lolos ditolak → Buka lagi', (halanganLolosCv(d({ status: 'IGNORED', tab: 'TIDAK_LOLOS' })) ?? '').includes('Buka lagi'));
+  benar('Tidak lolos ditolak → final, tanpa menyuruh "Buka lagi" (9i)', ((m) => m.includes('final') && !m.includes('Buka lagi'))(halanganLolosCv(d({ status: 'IGNORED', tab: 'TIDAK_LOLOS' })) ?? ''));
   benar(
     'Mundur ditolak → Batalkan mengundurkan diri',
     (halanganLolosCv(d({ status: 'MENGUNDURKAN_DIRI', tab: 'MENGUNDURKAN_DIRI' })) ?? '').includes('Batalkan mengundurkan diri'),

@@ -1077,39 +1077,14 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       }
 
       case 'BUKA_LAGI':
-        // Hanya "Buka lagi" di tab Tidak lolos (keputusan 9h, 30 Oktober 2026).
-        // Tanpa penjaga ini satu panggilan langsung mengubah status lamaran
-        // yang sedang berjalan menjadi NEW, sementara tabnya tetap dihitung dari
-        // jejaknya — status dan tab berselisih tanpa satu pun error.
-        if (lamaran.status !== ApplicationStatus.IGNORED) {
-          return NextResponse.json(
-            { message: 'Hanya lamaran yang tidak lolos yang bisa dibuka lagi.' },
-            { status: 409 },
-          );
-        }
-        await denganRiwayat({ lamaranId: lamaran.id }, async (tx, riwayat) => {
-          await tx.application.update({
-            where: { id: lamaran.id },
-            data: {
-              status: ApplicationStatus.NEW,
-              handledById: user.id,
-              handledAt: new Date(),
-              // Dibuka lagi = tidak lagi gugur; jejak tahap gugurnya dibuang
-              // bersama statusnya, supaya baris tidak menyebut "gugur di X"
-              // untuk orang yang sedang diproses.
-              tahapKeluar: null,
-              keluarPada: null,
-              keluarAlasan: null,
-              alasanTidakLolos: null,
-              statusSebelumCadangan: null,
-              tahapCadangan: null,
-              cadanganPada: null,
-              cadanganAlasan: null,
-            },
-          });
-          await riwayat.catat({ keadaan: 'dibuka_lagi', olehId: user.id });
-        });
-        return NextResponse.json({ ok: true });
+        // "Buka lagi" DIHAPUS (keputusan HRD 30 Oktober 2026, 9i): Tidak lolos
+        // final di semua tahap, termasuk Inbox dan Lolos CV. Aksinya tetap dikenal
+        // supaya pemanggil lama mendapat penolakan yang terbaca, bukan "Data tidak
+        // valid"; tidak ada yang diubah.
+        return NextResponse.json(
+          { message: 'Keputusan Tidak lolos sudah final dan tidak bisa dibuka lagi.' },
+          { status: 409 },
+        );
 
       case 'INTERVIEW_LANGSUNG': {
         const mulai = bacaWaktuWib(body.mulai);

@@ -27,7 +27,7 @@ export const dynamic = 'force-dynamic';
  * keluar, riwayat `tidak_lolos`); route ini dulu mencatatnya tanpa satu pun
  * dari itu. "Cadangan" di sini hanya untuk jawaban prescreening/form — tes
  * teknis memakai Cadangan umum dari menu ⋯. Mengubah keputusan = batalkan
- * dulu (Batalkan cadangan / Buka lagi).
+ * dulu (Batalkan cadangan); Tidak lolos final sejak 9i.
  */
 const schema = z.object({
   hasil: z.enum([

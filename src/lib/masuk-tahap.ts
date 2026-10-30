@@ -259,12 +259,13 @@ export type DasarLolosCv = {
  * Lamaran yang sudah KELUAR (Tidak lolos, Mengundurkan diri, Bergabung, atau
  * sudah punya sesi) tidak ditarik kembali diam-diam: dulu "Pakai lamaran ini"
  * memindahkannya ke Lolos CV dan meninggalkan `tahap_keluar` yang basi. Jalan
- * kembali yang sah sudah ada — "Buka lagi" dan "Batalkan mengundurkan diri" —
- * dan keduanya membersihkan kolom keluar & menulis riwayatnya.
+ * kembali yang sah: "Batalkan mengundurkan diri". Tidak lolos FINAL sejak
+ * 30 Oktober 2026 (9i — "Buka lagi" dihapus); yang melamar lagi dicatat sebagai
+ * lamaran baru terpisah.
  */
 export function halanganLolosCv(d: DasarLolosCv): string | null {
   if (d.status === 'IGNORED') {
-    return 'Lamaran ini sudah Tidak lolos. Pakai "Buka lagi" dari menu ⋯ pada barisnya dulu.';
+    return 'Lamaran ini sudah Tidak lolos, dan keputusan itu final. Kalau orangnya melamar lagi, catat sebagai lamaran baru terpisah.';
   }
   if (d.status === 'MENGUNDURKAN_DIRI') {
     return 'Kandidat ini tercatat mengundurkan diri. Pakai "Batalkan mengundurkan diri" dari menu ⋯ dulu.';

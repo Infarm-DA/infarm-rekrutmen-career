@@ -143,7 +143,7 @@ test.describe.serial('Sesi akhir', () => {
       },
       [409],
     );
-    expect(r.teks).toContain('Buka lagi');
+    expect(r.teks).toContain('final'); // "Buka lagi" dihapus (9i, 30 Okt 2026)
     await harapTab(t.id, 'TIDAK_LOLOS', 'G5: tetap Tidak lolos');
   });
 

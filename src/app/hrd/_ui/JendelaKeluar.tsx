@@ -649,8 +649,8 @@ export default function JendelaTidakLolos({
  * Menyebut SETIAP nama beserta alasannya masing-masing dan cara mengabarinya.
  * Kalimat peringatannya dihitung dari KABAR, bukan status
  * (`peringatanTidakLolos()`, 9h): kabar email/WhatsApp tidak bisa ditarik;
- * yang tidak dikabari di Inbox masih bisa "Buka lagi"; di tahap lain tidak bisa
- * dibatalkan. Pilihan massal yang mencampur keduanya mendapat satu kalimat per
+ * yang tidak dikabari tidak bisa dibatalkan, di tahap mana pun ("Buka lagi" dihapus,
+ * 9i). Pilihan massal yang mencampur keduanya mendapat satu kalimat per
  * kelompok. Tombolnya baru hidup setelah HRD mencentang "Saya sudah memeriksa
  * daftar ini".
  */
