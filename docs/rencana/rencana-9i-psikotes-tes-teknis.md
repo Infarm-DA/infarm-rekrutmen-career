@@ -151,6 +151,12 @@ Server:
 - Perpanjang link (Tahap 1) untuk sesi `GABUNG` memajukan tautan ujiannya di transaksi yang
   sama.
 - Sesuaikan tes tidak menyentuh tautan ujian (sudah begitu; dikunci `cek:sesi`).
+- **Cadangan dari tahap tes ditarik kembali** (9i butir 6): "Batalkan cadangan" pada sesi
+  lama (`alur` NULL) menandainya `GABUNG`. Tes teknis belum dikerjakan → tautan ujian
+  tanpa token dibuat dan dikaitkan ke sesi lama (masa berlaku = sesi; kedaluwarsa →
+  Perpanjang link). Tes teknis lama sudah dijawab → tautan lamanya dikaitkan ke sesi.
+  Psikotes tidak diulang; lencana dihitung dari keadaan sebenarnya ("Psikotes selesai, tes
+  teknis belum", "Selesai"). Hasil lama tetap terbaca. Pengunci `cek:tahap`.
 
 Pengunci: `cek:sesi` (kunci tes teknis: semua kombinasi status attempt), `cek:screening`
 (isian baku dari data diri), `cek:tahap` (sesi tanpa tes bertanda GABUNG ≠ interview
@@ -220,10 +226,8 @@ langsung).
 - Sudah dibangun untuk keadaan sesudah rilis: "Buka lagi" dihapus di semua tahap (Tidak
   lolos final); "Batalkan mengundurkan diri" ditutup untuk yang mundur dari tahap tes;
   "Perpanjang masa berlaku" di halaman sesi dihapus dari layar.
-- **Cadangan dari tahap tes ditarik kembali** (keputusan 3) → masuk "Psikotes & Tes
-  teknis" sebagai Belum dikirim dan dikirimi link alur baru, hasil lama tetap terbaca —
-  **butuh kode, bentuknya menunggu keputusan** (satu lamaran sekarang hanya punya satu
-  sesi tes; lihat laporan 30 Oktober 2026). Dikerjakan bersama Tahap 6–7.
+- **Cadangan dari tahap tes ditarik kembali** (9i butir 6, 31 Okt 2026) — pilihan (a):
+  sesi lama dilanjutkan dengan alur baru. Dibangun di Tahap 6.
 - Migrasi tetap **dipasang lebih dulu** (produksi & staging), kode menyusul.
 
 ## Data lama

@@ -466,7 +466,7 @@ lebih dulu ke `main` lewat branch `perbaikan-lolos-tes-teknis`, supaya kandidat 
 Tes teknis produksi bisa dipindah ke Interview selama menunggu.
 
 Butir yang sekarang INFO (keputusan 30 Oktober 2026): Cadangan dari tahap tes (tetap bisa
-ditarik ke alur baru), Mengundurkan diri dari tahap tes (pembatalnya ditutup), Tidak lolos
+ditarik — sesi lama dilanjutkan dengan alur baru, 9i butir 6), Mengundurkan diri dari tahap tes (pembatalnya ditutup), Tidak lolos
 dari tahap tes ("Buka lagi" dihapus).
 
 Temuan tercatat, belum diperbaiki (9h butir 6): template email Undangan interview yang

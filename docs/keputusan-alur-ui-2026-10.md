@@ -1121,7 +1121,9 @@ sebelum rilis.
    - **Mengundurkan diri dari tahap tes**: pembatalnya **ditutup** (`bolehBatalMundur()`).
      Di skrip pra-rilis jadi INFO.
    - **Cadangan dari tahap tes**: **tetap bisa ditarik kembali**; kandidat masuk tab
-     "Psikotes & Tes teknis" sebagai **Belum dikirim** dan dikirimi link alur baru. Hasil
+     "Psikotes & Tes teknis" ~~sebagai **Belum dikirim** dan dikirimi link alur baru~~
+     *(diganti 31 Okt 2026, butir 6 di bawah: sesi lama dilanjutkan, lencana mengikuti
+     keadaan sebenarnya)*. Hasil
      lamanya tetap terbaca di Tinjau hasil sebagai riwayat. Di skrip pra-rilis jadi INFO.
      *Butuh kode — lihat laporan (satu lamaran sekarang hanya bisa punya satu sesi tes).*
 4. **"Buka lagi" DIHAPUS SAMA SEKALI**, di semua tahap termasuk Inbox dan Lolos CV.
@@ -1133,6 +1135,25 @@ sebelum rilis.
    kandidat" bisa ditekan. Di skrip pra-rilis, Tidak lolos dari tahap tes bukan penghalang.
 5. **"Perpanjang +N hari" di halaman sesi DIHAPUS dari layar** (aksi `EXTEND` tetap di
    server). Satu-satunya cara memperpanjang: **Perpanjang link** di tab.
+
+### Keputusan HRD 31 Oktober 2026
+
+6. **Cadangan dari tahap tes yang ditarik kembali sesudah rilis — pilihan (a): sesi lama
+   dilanjutkan dengan alur baru.** Psikotes **tidak diulang**.
+   - Tes teknis belum dikerjakan → tes teknis **ditambahkan ke link lama** (link
+     kedaluwarsa → HRD memakai Perpanjang link).
+   - Psikotes dan tes teknis sudah selesai → kandidat **langsung siap diputuskan**.
+   - **Lencana mengikuti keadaan sebenarnya** ("Psikotes selesai, tes teknis belum",
+     "Selesai", …), bukan "Belum dikirim" — menggantikan keputusan 3 di atas.
+   - Dibangun di Tahap 6 rencana (kolom kaitan sesi ↔ tes teknis).
+7. **"Tiket" server untuk Tidak lolos massal TIDAK dibangun.** Pengamannya daftar
+   konfirmasi di layar. Alasannya: Tidak lolos massal dikirim satu permintaan per
+   kandidat, jadi server tidak pernah bisa membuktikan daftar itu dilihat manusia —
+   tiket pun bisa diminta lalu dipakai oleh pemanggil yang sengaja. Yang bisa memanggil
+   server langsung hanya akun HRD yang sudah login, konfirmasi di layar wajib dan tidak
+   bisa dilewati, dan setiap penandaan tercatat beserta pelakunya.
+8. **Branch `perbaikan-lolos-tes-teknis`** (Tahap 0 untuk `main`) disiapkan untuk rilis;
+   merge dan push menunggu persetujuan HRD atas langkahnya.
 
 ## 10. Keputusan lama yang dibatalkan
 
@@ -1188,6 +1209,7 @@ sebelum rilis.
 | 9h jawaban 3 / 9i butir 10: Sesuaikan tes per kandidat untuk semua HRD | **30 Okt 2026 (9i, C7)**: hanya admin, hanya kandidat yang belum mulai, alasan wajib & tercatat |
 | Batalkan mengundurkan diri di tahap mana pun | **30 Okt 2026 (9i, laporan Tahap 1)**: ditutup untuk yang mundur dari Psikotes / Tes teknis; tahap lain tetap |
 | "Perpanjang masa berlaku" (+N hari, alasan wajib) di halaman sesi | **30 Okt 2026 (9i, laporan Tahap 1)**: dihapus dari layar; satu-satunya jalan Perpanjang link di tab (aksi EXTEND tetap di server) |
+| 9i laporan Tahap 1 butir 3: Cadangan dari tahap tes ditarik ke "Psikotes & Tes teknis" sebagai Belum dikirim, dikirimi link alur baru | **31 Okt 2026 (9i butir 6)**: sesi lama dilanjutkan, psikotes tidak diulang, tes teknis ditambahkan ke link lama; lencana mengikuti keadaan sebenarnya |
 | 4 Sep 2026 / 9b: jawaban ujian tulis di `/u` dibaca terkini (hanya psikotes yang dibekukan) | **30 Okt 2026 (9i)**: tes teknis ikut dibekukan saat dikirim |
 | Template "Undangan psikotes" dan template "Tes teknis" terpisah | **30 Okt 2026 (9i)**: satu template gabungan per saluran; template lama untuk kandidat alur lama |
 | Waktu per tahap: Psikotes dan Tes teknis dua tahap | **30 Okt 2026 (9i)**: alur baru = satu tahap "Psikotes & Tes teknis"; data lama tetap dua tahap |
