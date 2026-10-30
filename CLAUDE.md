@@ -426,7 +426,8 @@ sebelum kodenya terbit.
 | "Dibuka kandidat" (9h) | belum | psikotes: mengisi data diri; `/s/`: jawaban pertama tersimpan (sampai dibangun: Terkirim → Dijawab) |
 | Mapping berubah sesudah link terbit (9h) | belum | link terbit = paket beku; Sesuaikan tes = link baru |
 | Label "Cadangkan" (9h) | **dibangun (Tahap 1)** | tombol & aksi (menu, massal, jendela, Tinjau jawaban, Tinjau hasil); nama tab & lencana tetap "Cadangan" |
-| Konfirmasi terakhir Tidak lolos (laporan uji Tahap 1) | **dibangun** | jendela Tidak lolos dua langkah di semua tab: isian → "Periksa sebelum menandai…" → daftar nama + alasan masing-masing + cara mengabari, kotak peringatan "Keputusan ini tidak bisa dibatalkan…" (kalimatnya per kabar), centang "Saya sudah memeriksa daftar ini", tombol "Tidak loloskan N kandidat" (`KonfirmasiTidakLolos`, `JendelaKeluar.tsx`). `KonfirmasiKirim` email digabung ke langkah ini. "Buka lagi" TIDAK diperluas || Ringkasan "dilewati" | **dibangun** | kotak AMBER (`KELAS_PERINGATAN`) terpisah dari galat merah — `massal()` dan jendela Tidak lolos (`selesai(kabar, gagal, dilewati)`) |
+| Konfirmasi terakhir Tidak lolos (laporan uji Tahap 1) | **dibangun** | jendela Tidak lolos dua langkah di semua tab: isian → "Periksa sebelum menandai…" → daftar nama + alasan masing-masing + cara mengabari, kotak peringatan "Keputusan ini tidak bisa dibatalkan…" (kalimatnya per kabar), centang "Saya sudah memeriksa daftar ini", tombol "Tidak loloskan N kandidat" (`KonfirmasiTidakLolos`, `JendelaKeluar.tsx`). `KonfirmasiKirim` email digabung ke langkah ini. "Buka lagi" TIDAK diperluas |
+| Ringkasan "dilewati" | **dibangun** | kotak AMBER (`KELAS_PERINGATAN`) terpisah dari galat merah — `massal()` dan jendela Tidak lolos (`selesai(kabar, gagal, dilewati)`) |
 
 Migrasi Tahap 1: `20261110090000_alasan_mundur` (hanya menambah) — **`npm run db:deploy` DAN
 `npm run staging:migrasi` SEBELUM kodenya ter-deploy**: route `MUNDUR` menulis kolomnya.
