@@ -19,3 +19,13 @@ tsconfig.tsbuildinfo
 .next-dev-staging/
 .next-*/
 uji/hasil/
+
+# Gambar hanya disimpan di laptop, tidak di GitHub (30 Oktober 2026).
+# Riwayat lama tidak ditulis ulang — berkasnya masih ada di commit sebelum ini.
+docs/mockup/interview-lembar-kandidat/sebelum/*.png
+docs/mockup/interview-lembar-kandidat/banding/*.png
+docs/mockup/hasil-psikotes/*.png
+docs/panduan/gambar/*.png
+docs/referensi/*.png
+prisma/data/cfit/*.jpg
+prisma/data/cfit-contoh/*.jpg
