@@ -684,6 +684,7 @@ const MASSAL_TAB: Record<
     | 'KIRIM_UNDANGAN'
     | 'KIRIM_HASIL'
     | 'KIRIM_PRESCREENING'
+    | 'PINDAH_PSIKOTES'
   )[]
 > = {
   // 'TUNDA' = "Cadangan" massal sejak 21 Oktober 2026 (aksi CADANGAN).
@@ -708,11 +709,12 @@ const MASSAL_TAB: Record<
    * berarti dua belas undangan untuk jam yang sama. Jadwalnya diisi satu per
    * satu di tab Interview, dan di situlah emailnya berangkat.
    */
-  // 20 Oktober 2026: prescreening massal (email atau antrean WA), dan Tidak
-  // lolos hanya untuk yang BELUM menjawab — yang sudah menjawab diputuskan di
-  // jendela Tinjau jawaban (keputusan HRD bagian 7). "Pindahkan ke Interview"
-  // dibuang: perpindahannya sekarang otomatis.
-  LOLOS_CV: ['KIRIM_PRESCREENING', 'TIDAK_LOLOS'],
+  // 20 Oktober 2026: prescreening massal (email atau antrean WA).
+  // 30 Oktober 2026 (keputusan 9g): HRD meninjau satu per satu, keputusannya
+  // boleh massal — Pindahkan ke Psikotes, Cadangkan, dan Tidak lolos, termasuk
+  // yang sudah menjawab. Yang tidak memenuhi syarat dilewati beserta sebabnya;
+  // server memeriksa aturan yang sama per kandidat.
+  LOLOS_CV: ['KIRIM_PRESCREENING', 'PINDAH_PSIKOTES', 'TUNDA', 'TIDAK_LOLOS'],
   /**
    * Psikotes TIDAK punya tindakan massal, dan itu keputusan.
    *
@@ -2447,7 +2449,11 @@ export default function LamaranList({
      * sistem Infarm lain, dan terlalu banyak sambungan sekaligus lebih mudah
      * ditolak di tengah jalan.
      */
+    // "Dilewati" (keputusan 9g, 30 Oktober 2026) = server menolak karena aturan
+    // (409) — kandidatnya memang tidak memenuhi syarat. "Gagal" = sisanya
+    // (jaringan, galat server): yang itu perlu diulang, yang dilewati tidak.
     const gagal: string[] = [];
+    const dilewati: string[] = [];
     let selesai = 0;
     let berikut = 0;
     const pekerja = async () => {
@@ -2461,7 +2467,7 @@ export default function LamaranList({
         if (!res || !res.ok) {
           const json = res ? await res.json().catch(() => ({})) : {};
           const nama = items.find((it) => it.id === id);
-          gagal.push(
+          (res?.status === 409 ? dilewati : gagal).push(
             `${nama?.applicantName ?? nama?.applicantEmail ?? id}: ${json.message ?? (res ? 'gagal' : 'jaringan terputus')}`,
           );
         }
@@ -2475,12 +2481,15 @@ export default function LamaranList({
     setPilih([]);
     router.refresh();
 
-    const berhasil = ids.length - gagal.length;
-    if (gagal.length > 0) {
-      // Yang gagal disebut satu per satu. "3 dari 12 gagal" tanpa nama berarti
-      // HRD harus menebak siapa yang perlu diulang.
-      setError(`${gagal.length} gagal — ${gagal.join(' · ')}`);
-    }
+    const berhasil = ids.length - gagal.length - dilewati.length;
+    // Ringkasan "X berhasil, Y dilewati" — yang dilewati dan yang gagal disebut
+    // satu per satu beserta sebabnya. "3 dari 12 gagal" tanpa nama berarti HRD
+    // harus menebak siapa yang perlu diulang.
+    const bagian = [
+      dilewati.length > 0 ? `${dilewati.length} dilewati — ${dilewati.join(' · ')}` : null,
+      gagal.length > 0 ? `${gagal.length} gagal — ${gagal.join(' · ')}` : null,
+    ].filter(Boolean);
+    if (bagian.length > 0) setError(`${berhasil} berhasil. ${bagian.join('. ')}`);
     if (berhasil > 0) setNotice(kabar(berhasil));
   }
 
@@ -2894,6 +2903,14 @@ export default function LamaranList({
                   </button>
                 )}
 
+                {MASSAL_TAB[tab].includes('PINDAH_PSIKOTES') && (
+                  <button
+                    onClick={() => setTanyaPindah(terpilih.map((i) => i.id))}
+                    className={kelasTombol('utama', 'kecil')}
+                  >
+                    Pindahkan ke Psikotes…
+                  </button>
+                )}
                 {MASSAL_TAB[tab].includes('TUNDA') && (
                   <button
                     onClick={() =>

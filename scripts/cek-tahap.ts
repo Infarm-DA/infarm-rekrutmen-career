@@ -1773,13 +1773,14 @@ console.log('\nTidak lolos di tab mana pun:');
   sesuai('Tidak lolos tidak bisa ditolak lagi', jalur(dasar({ tab: 'TIDAK_LOLOS', keadaan: 'TERTUTUP' })), 'DITOLAK');
   sesuai('Mengundurkan diri tidak bisa ditolak', jalur(dasar({ tab: 'MENGUNDURKAN_DIRI', keadaan: 'TERTUTUP' })), 'DITOLAK');
 
-  // Massal hanya untuk yang belum punya hasil untuk ditinjau.
+  // Massal: Lolos CV termasuk yang sudah menjawab (keputusan 9g, 30 Oktober
+  // 2026); Psikotes & sesudahnya masih aturan lama sampai tahapnya dibangun.
   sesuai('massal: Inbox boleh', bolehTidakLolosMassal(dasar({})), true);
   sesuai('massal: Lolos CV belum menjawab boleh', bolehTidakLolosMassal(dasar({ tab: 'LOLOS_CV', keadaan: 'MENUNGGU_KANDIDAT' })), true);
   sesuai(
-    'massal: Lolos CV sudah menjawab TIDAK',
+    'massal: Lolos CV sudah menjawab BOLEH (9g)',
     bolehTidakLolosMassal(dasar({ tab: 'LOLOS_CV', keadaan: 'SIAP_DITINJAU', prescreeningDijawab: true })),
-    false,
+    true,
   );
   sesuai(
     'massal: Psikotes belum mulai boleh',
@@ -1801,9 +1802,9 @@ console.log('\nTidak lolos di tab mana pun:');
     JSON.stringify({ boleh: true, jalur: 'ABAIKAN', alasanWajib: true }),
   );
   sesuai(
-    'massal: WA sudah dibuka TIDAK (jawabannya mungkin sudah di WhatsApp)',
+    'massal: WA sudah dibuka BOLEH (9g — tinjau satu per satu, putuskan massal)',
     bolehTidakLolosMassal(dasar({ tab: 'LOLOS_CV', keadaan: 'MENUNGGU_WA', prescreeningWa: true, modeWa: true })),
-    false,
+    true,
   );
   const pindah = (d: DasarTidakLolos) => {
     const p = bolehPindahPsikotes(d);

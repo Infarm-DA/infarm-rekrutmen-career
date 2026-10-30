@@ -32,7 +32,7 @@ import { bacaWaktuWib, tanggalWibJamSimpan } from '@/lib/kalender';
 import { setHiringDecision, tolakSebelumTes } from '@/lib/sessions';
 import { tinjauJawaban } from '@/lib/screening-link';
 import { ScreeningError } from '@/lib/screening-store';
-import { bolehCadangan, bolehPindahPsikotes, pilihTidakLolos } from '@/lib/tidak-lolos';
+import { bolehCadangan, bolehPindahPsikotes, bolehTidakLolosMassal, pilihTidakLolos } from '@/lib/tidak-lolos';
 import { KODE_ALASAN_TIDAK_LOLOS, teksAlasanTidakLolos } from '@/lib/alasan-tidak-lolos';
 import { putuskanPrescreeningWa, PrescreeningWaError } from '@/lib/prescreening-wa';
 import type { HasilKirim } from '@/lib/mailer';
@@ -62,6 +62,12 @@ const kabarPenolakan = {
    * jendela tinjauan — dan boleh kosong.
    */
   alasanKode: z.enum(KODE_ALASAN_TIDAK_LOLOS),
+  /**
+   * Bagian dari aksi massal (keputusan 9g, 30 Oktober 2026). Server memeriksa
+   * aturan massal (`bolehTidakLolosMassal()`) — panggilan langsung tidak
+   * melewati layar yang menyaringnya.
+   */
+  massal: z.boolean().optional(),
 };
 
 const bodySchema = z.discriminatedUnion('action', [
@@ -460,10 +466,15 @@ export async function POST(req: Request, { params }: { params: { id: string } })
               select: { candidateId: true },
             })
           : null;
-        const pilihan = pilihTidakLolos(
-          dasarTidakLolos(posisiTab.lamaran, posisiTab.tab, posisiTab.keadaan, Boolean(sesiForm?.candidateId)),
-        );
+        const dasarTolak = dasarTidakLolos(posisiTab.lamaran, posisiTab.tab, posisiTab.keadaan, Boolean(sesiForm?.candidateId));
+        const pilihan = pilihTidakLolos(dasarTolak);
         if (!pilihan.boleh) return NextResponse.json({ message: pilihan.sebab }, { status: 409 });
+        if (body.massal && !bolehTidakLolosMassal(dasarTolak)) {
+          return NextResponse.json(
+            { message: 'Tidak lolos massal tidak berlaku untuk kandidat ini — putuskan lewat Tinjau hasil.' },
+            { status: 409 },
+          );
+        }
         if (pilihan.jalur !== body.action) {
           return NextResponse.json(
             { message: 'Keadaan kandidat ini sudah berubah. Muat ulang halaman, lalu ulangi.' },

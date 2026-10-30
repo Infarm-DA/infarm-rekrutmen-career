@@ -113,15 +113,20 @@ export function pilihTidakLolos(d: DasarTidakLolos): PilihanTidakLolos {
 }
 
 /**
- * Tidak lolos MASSAL hanya untuk yang belum punya hasil untuk ditinjau
- * (keputusan HRD bagian 7): Inbox, Lolos CV yang belum menjawab, Psikotes yang
- * belum mulai. Meninjau borongan bukan meninjau.
+ * Tidak lolos MASSAL. Aturan lama (keputusan HRD bagian 7): hanya untuk yang
+ * belum punya hasil untuk ditinjau. Sejak keputusan 9g (30 Oktober 2026) HRD
+ * meninjau satu per satu lalu menjalankan keputusannya secara massal — di Lolos
+ * CV termasuk yang sudah menjawab. Tab lain mengikuti aturan lama sampai
+ * tahapnya dibangun (Psikotes & Tes teknis: tahap berikutnya).
+ *
+ * Dipakai layar DAN server: route lamaran memeriksanya untuk setiap permintaan
+ * yang bertanda `massal`.
  */
 export function bolehTidakLolosMassal(d: DasarTidakLolos): boolean {
   const p = pilihTidakLolos(d);
   if (!p.boleh) return false;
   if (d.tab === 'BELUM_SCREENING') return true;
-  if (d.tab === 'LOLOS_CV') return p.jalur === 'ABAIKAN' && !adaHasilDitinjau(d);
+  if (d.tab === 'LOLOS_CV') return true;
   if (d.tab === 'PSIKOTES') return p.jalur === 'ABAIKAN' || p.jalur === 'TOLAK_SEBELUM_TES';
   // Cadangan yang belum punya hasil (ditahan di tahap CV) — aturan lama tab
   // Cadangan, tetap.

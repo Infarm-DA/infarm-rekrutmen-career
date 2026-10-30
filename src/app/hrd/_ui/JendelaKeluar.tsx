@@ -18,7 +18,7 @@ import {
   type KandidatPemetaan,
   type OpsiLowongan,
 } from './PemilihLowonganKandidat';
-import type { KodeAlasanTidakLolos } from '@/lib/alasan-tidak-lolos';
+import { KODE_ALASAN_TIDAK_LOLOS, LABEL_ALASAN_TIDAK_LOLOS, type KodeAlasanTidakLolos } from '@/lib/alasan-tidak-lolos';
 import { hapusCatatanKirim, tandaiCatatanKirim, tulisCatatanKirim } from './catatan-kirim';
 import { tabLamaranLabel } from '@/lib/labels';
 import { bagiVersi, BATAS_EMAIL_SEKALI, pesanBatasEmail, periksaTemplateKiriman } from '@/lib/template-kiriman';
@@ -97,6 +97,14 @@ export default function JendelaTidakLolos({
 }) {
   const [kabar, setKabar] = useState<'EMAIL' | 'WHATSAPP' | 'TIDAK'>(penolakanMenyala ? 'EMAIL' : 'TIDAK');
   const [alasanKode, setAlasanKode] = useState<KodeAlasanTidakLolos | ''>('');
+  /**
+   * Alasan per kandidat (keputusan 9g, 30 Oktober 2026): satu alasan untuk
+   * semua, atau ditentukan per kandidat — yang diisi di baris kandidat menang
+   * atas alasan untuk semua.
+   */
+  const [alasanPer, setAlasanPer] = useState<Record<string, KodeAlasanTidakLolos | ''>>({});
+  const alasanUntuk = (id: string): KodeAlasanTidakLolos | '' => alasanPer[id] || alasanKode;
+  const banyak = kandidat.length > 1;
   const catatanTambahan = alasanAwal?.trim() ?? '';
   const [posisiPilih, setPosisiPilih] = useState<Record<string, string>>(
     Object.fromEntries((pemetaan?.kandidat ?? []).map((k) => [k.id, posisiAwal(k)])),
@@ -209,7 +217,8 @@ export default function JendelaTidakLolos({
         )
       : { tolak: [] as string[], peringatan: [] as string[] };
 
-  const alasanKosong = alasanKode === '' || belumDipetakan.length > 0;
+  const tanpaAlasan = kandidat.filter((k) => alasanUntuk(k.id) === '');
+  const alasanKosong = tanpaAlasan.length > 0 || belumDipetakan.length > 0;
   /** Hanya kalau surat benar-benar berangkat — yang dimatikan tidak memakan jatah. */
   const lewatBatasEmail = kabar === 'EMAIL' && penolakanMenyala && kandidat.length > BATAS_EMAIL_SEKALI;
 
@@ -246,6 +255,7 @@ export default function JendelaTidakLolos({
     }
 
     const gagal: string[] = [];
+    const dilewati: string[] = [];
     const antrean: ButirAntrean[] = [];
     const tidakDiproses: string[] = [];
     let n = 0;
@@ -272,7 +282,9 @@ export default function JendelaTidakLolos({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: k.aksi,
-          alasanKode,
+          alasanKode: alasanUntuk(k.id),
+          // Server memeriksa aturan massal untuk permintaan bertanda ini (9g).
+          ...(banyak ? { massal: true } : {}),
           note: catatanTambahan || undefined,
           ...(pemetaan ? { positionId: posisiPilih[k.id] || null } : {}),
           kabar,
@@ -283,7 +295,8 @@ export default function JendelaTidakLolos({
       }).catch(() => null);
       const json = res ? await res.json().catch(() => ({})) : {};
       if (!res || !res.ok) {
-        gagal.push(`${k.nama}: ${json.message ?? (res ? 'gagal' : 'jaringan terputus')}`);
+        // 409 = ditolak aturan → "dilewati"; selain itu gagal dan perlu diulang.
+        (res?.status === 409 ? dilewati : gagal).push(`${k.nama}: ${json.message ?? (res ? 'gagal' : 'jaringan terputus')}`);
         continue;
       }
       n += 1;
@@ -319,11 +332,12 @@ export default function JendelaTidakLolos({
     }
     selesai(
       `${n} kandidat ditandai tidak lolos — tercatat “gugur di ${tabLamaranLabel[tahap].text}”.` +
+        (dilewati.length > 0 ? ` ${n} berhasil, ${dilewati.length} dilewati.` : '') +
         (kabar === 'TIDAK' ? ' Tidak ada kabar yang dikirim.' : '') +
         (tidakDiproses.length > 0
           ? ` Dihentikan — BELUM ditandai (tetap di tabnya): ${tidakDiproses.join(', ')}.`
           : ''),
-      gagal,
+      [...dilewati.map((d) => `dilewati — ${d}`), ...gagal],
     );
   }
 
@@ -342,8 +356,10 @@ export default function JendelaTidakLolos({
           <span className="font-semibold text-amber-800">
             Posisi belum dipilih: {belumDipetakan.map((k) => k.nama).join(', ')}
           </span>
-        ) : alasanKode === '' ? (
-          <span className="font-semibold text-amber-800">Alasan belum dipilih</span>
+        ) : tanpaAlasan.length > 0 ? (
+          <span className="font-semibold text-amber-800">
+            Alasan belum dipilih{banyak ? `: ${tanpaAlasan.map((k) => k.nama).join(', ')}` : ''}
+          </span>
         ) : (
           `Kandidat pindah ke tab Tidak lolos, tercatat “gugur di ${tabLamaranLabel[tahap].text}”.`
         )
@@ -391,6 +407,25 @@ export default function JendelaTidakLolos({
           {kandidat.map((k) => (
             <li key={k.id} className="flex items-center gap-1.5 rounded-full bg-zinc-100 px-2.5 py-0.5 text-isi text-tinta">
               {k.nama}
+              {/* Alasan kandidat ini (9g): kosong = ikut alasan untuk semua. */}
+              {banyak && (
+                <select
+                  value={alasanPer[k.id] ?? ''}
+                  onChange={(e) =>
+                    setAlasanPer((s) => ({ ...s, [k.id]: e.target.value as KodeAlasanTidakLolos | '' }))
+                  }
+                  disabled={sibuk}
+                  aria-label={`Alasan untuk ${k.nama}`}
+                  className="max-w-[12rem] rounded-full border border-zinc-300 bg-white px-1.5 py-0 text-meta"
+                >
+                  <option value="">alasan: ikut semua</option>
+                  {KODE_ALASAN_TIDAK_LOLOS.map((kode) => (
+                    <option key={kode} value={kode}>
+                      {LABEL_ALASAN_TIDAK_LOLOS[kode]}
+                    </option>
+                  ))}
+                </select>
+              )}
               {/* Versi WhatsApp kandidat ini — rotasi, boleh diganti. */}
               {kabar === 'WHATSAPP' && daftarVersi.length > 1 && (
                 <select
@@ -464,6 +499,11 @@ export default function JendelaTidakLolos({
         )}
 
         <PilihAlasanTidakLolos nilai={alasanKode} ubah={setAlasanKode} />
+        {banyak && (
+          <p className="-mt-3 text-meta text-tinta-redup">
+            Alasan ini berlaku untuk semua kandidat — boleh diganti per kandidat lewat pilihan di samping namanya.
+          </p>
+        )}
         {catatanTambahan && (
           <p className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-isi text-zinc-700">
             <span className={labelBagian}>Catatan dari jendela tinjauan</span>
