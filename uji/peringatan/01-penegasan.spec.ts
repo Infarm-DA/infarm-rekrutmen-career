@@ -21,6 +21,7 @@ import {
   lolosCv,
   buatLinkTes,
   kerjakanTes,
+  tokenDari,
   type Hrd,
 } from '../bantu/uji';
 
@@ -92,7 +93,9 @@ test('halaman sesi: Tambah waktu, Perpanjang, Cabut, Aktifkan kembali', async ({
   // satu-satunya jalan "Perpanjang link" di tab Progress rekrutmen.
   await expect(page.getByRole('button', { name: 'Perpanjang masa berlaku' })).toHaveCount(0);
 
-  // Cabut keputusan.
+  // Cabut keputusan. Tes yang barusan dibuka lagi dikirim ulang kandidat dulu —
+  // sejak 9i keputusan baru boleh diambil kalau SEMUA psikotes beres (sessions.ts).
+  await kirim(anon, `/api/candidate/${tokenDari(link!)}/attempt/${attempts[1].id}/submit`, {});
   await aksiSesi(admin.api, sessionId!, { action: 'DECIDE', decision: 'INTERVIEW' });
   await page.reload();
   await page.getByRole('button', { name: 'Cabut', exact: true }).click();

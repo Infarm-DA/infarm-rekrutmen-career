@@ -86,10 +86,10 @@ test('≥300 lamaran: Lolos CV massal, ubah paket, Tidak lolos massal — tiap p
     ).toBe(N);
   }
 
-  // 3. Tidak lolos massal — berurutan, seperti JendelaKeluar.
+  // 3. Tidak lolos massal — berurutan, seperti JendelaKeluar. Kode alasan wajib sejak 26 Oktober 2026.
   t0 = Date.now();
   const lamaTolak = await serentak(ids, 1, (id) =>
-    aksiLamaran(admin.api, id, { action: 'ABAIKAN', note: '', kabar: 'TIDAK' }).then(() => undefined),
+    aksiLamaran(admin.api, id, { action: 'ABAIKAN', note: '', kabar: 'TIDAK', alasanKode: 'TEKNIS_BELUM_SESUAI' }).then(() => undefined),
   );
   catat('Tidak lolos massal (berurutan)', lamaTolak, (Date.now() - t0) / 1000);
   expect(await prisma.riwayatTahap.count({ where: { applicationId: { in: ids }, keadaan: 'tidak_lolos', tahapTujuan: 'TIDAK_LOLOS' } })).toBe(N);
