@@ -2361,6 +2361,12 @@ console.log('\nTombol yang dibuang dari tab Psikotes & Tes teknis (9h butir 2):'
   sesuai('Tinjau hasil satu jendela: tab Tes teknis sesi gabung selalu ada (juga saat belum dijawab), sesudah tab psikotes', rh.includes('tesTeknisGabung:') && th.includes('...(hasil.tesTeknisGabung') && th.indexOf('...(hasil.tesTeknisGabung') > th.indexOf('...hasil.tes.map('), true);
   sesuai('Tinjau hasil: tes teknis belum dijawab ditulis terang, bukan kosong', th.includes("tab === TAB_UJIAN && hasil.tesTeknisGabung === 'BELUM'"), true);
   sesuai('Tinjau hasil: label versi paket tetap di kepala', th.includes('hasil.labelPaket &&'), true);
+  // Aksi massal tab gabungan: aturan yang sama per baris (keputusanTes dari server) + dilewati beserta sebab.
+  const dPending = dasarTidakLolos(L(sesiG({ dataDiri: true, status: 'IN_PROGRESS', attempts: [{ status: 'SUBMITTED' }] }), UJIAN_BELUM), 'PSIKOTES', 'MENUNGGU_KANDIDAT', true);
+  const dLewat = dasarTidakLolos(L(sesiG({ dataDiri: true, status: 'EXPIRED', attempts: [{ status: 'IN_PROGRESS' }] }), UJIAN_BELUM), 'PSIKOTES', 'KEDALUWARSA', true);
+  sesuai('massal Tidak lolos: gabung yang tes teknisnya belum → dilewati', bolehTidakLolosMassal(dPending), false);
+  sesuai('massal Tidak lolos: gabung kedaluwarsa → ikut', bolehTidakLolosMassal(dLewat), true);
+  sesuai('massal Pindahkan/Cadangkan memakai keputusanTes per baris (dilewati beserta sebab)', readFileSync('src/app/hrd/lamaran/LamaranList.tsx', 'utf8').includes('const b = pindah ? i.keputusanTes.pindah : i.keputusanTes.cadangkan;'), true);
   const llx = readFileSync('src/app/hrd/lamaran/LamaranList.tsx', 'utf8');
   sesuai('tab Tes teknis: tautan ujian tidak dikirim terpisah lagi (baris & massal)', llx.includes("TES_TEKNIS: ['KIRIM_TES', 'PERPANJANG', 'TINJAU_HASIL'],") && llx.includes("TES_TEKNIS: ['KIRIM_TES'],") && !llx.includes("TES_TEKNIS: ['KIRIM_UJIAN'"), true);
   const ppt = readFileSync('src/lib/perpanjang-tautan.ts', 'utf8');
