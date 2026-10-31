@@ -1,6 +1,6 @@
 import { AttemptStatus, HiringDecision, JenisTautan, Prisma as PrismaNS, SessionStatus, StatusScreening, type TestSession } from '@prisma/client';
 import { prisma } from './prisma';
-import { ALUR_GABUNG, sesiSelesai } from './alur-gabung';
+import { ALUR_GABUNG, PESAN_TES_TEKNIS_BELUM, sesiSelesai } from './alur-gabung';
 import { buildCandidateLink, issueCandidateToken, rebuildCandidateLink } from './candidate-token';
 import { catatPengaturan } from './catatan-pengaturan';
 import { isAttemptFinished } from './candidate-session';
@@ -853,6 +853,7 @@ export async function setHiringDecision(
       id: true,
       status: true,
       positionId: true,
+      expiresAt: true,
       attempts: { select: { status: true } },
       alur: true,
       tesTeknis: { where: { jenis: 'UJIAN' }, orderBy: { createdAt: 'desc' }, take: 1, select: { status: true } },
@@ -868,10 +869,26 @@ export async function setHiringDecision(
     });
   }
 
-  // Alur gabung tes teknis saja (9i): tes teknis yang dijawab juga hasil yang bisa dibaca.
+  const gabung = session.alur === ALUR_GABUNG;
+  const tt = ringkasTesTeknis(session.tesTeknis);
+  const kedaluwarsa = session.status === SessionStatus.EXPIRED || session.expiresAt.getTime() <= Date.now();
+  // Alur gabung (9i butir 2 & 17), dijaga di SERVER juga: "Pindahkan ke Interview"
+  // hanya kalau psikotes DAN tes teknis selesai.
+  if (gabung && decision === HiringDecision.INTERVIEW) {
+    const psikotesBeres = session.attempts.every((a) => isAttemptFinished(a.status));
+    if (!psikotesBeres || (tt !== null && !tt.dijawab)) {
+      throw new SessionActionError(
+        !psikotesBeres ? 'Sedang mengerjakan psikotes — tunggu selesai.' : PESAN_TES_TEKNIS_BELUM,
+      );
+    }
+  }
+  // Hasil yang bisa dibaca: tes yang selesai, tes teknis yang dijawab (sesi gabung
+  // tes teknis saja), ATAU sesi gabung yang kedaluwarsa (Cadangkan / Tidak lolos
+  // boleh walau belum ada tes yang selesai, 9i butir 2).
   const adaYangSelesai =
     session.attempts.some((a) => isAttemptFinished(a.status)) ||
-    (session.alur === ALUR_GABUNG && ringkasTesTeknis(session.tesTeknis)?.dijawab === true);
+    (gabung && tt?.dijawab === true) ||
+    (gabung && kedaluwarsa && decision !== HiringDecision.INTERVIEW);
   if (!adaYangSelesai) {
     throw new SessionActionError(
       'Kandidat ini belum menyelesaikan satu test pun. Keputusan lanjut/tidak sebaiknya diambil ' +
@@ -910,6 +927,15 @@ export async function setHiringDecision(
   });
   if (tertulis.count === 0) {
     throw new SessionActionError('Keputusan ini sudah tercatat. Muat ulang halaman untuk melihat keadaan terbarunya.');
+  }
+  // "Pindahkan ke Interview" sekaligus meloloskan tes teknis (9i Tahap 7): satu
+  // keputusan atas keduanya, di transaksi yang sama — tautan tes teknis sesi gabung
+  // yang sudah dijawab dicatat LANJUT atas nama yang memutuskan.
+  if (gabung && decision === HiringDecision.INTERVIEW) {
+    await q.screeningSubmission.updateMany({
+      where: { testSessionId: sessionId, jenis: JenisTautan.UJIAN, status: { not: StatusScreening.MENUNGGU } },
+      data: { hasilTinjauan: 'LANJUT', reviewedAt: new Date(), reviewedById: olehId },
+    });
   }
   return q.testSession.findUniqueOrThrow({ where: { id: sessionId } });
 }

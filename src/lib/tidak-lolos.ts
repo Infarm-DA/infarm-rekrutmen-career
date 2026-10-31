@@ -103,6 +103,8 @@ export function pilihTidakLolos(d: DasarTidakLolos): PilihanTidakLolos {
     // Alur gabung (9i butir 17): tidak diputuskan sebelum tes teknis dijawab,
     // kecuali link kedaluwarsa.
     if (menungguTesTeknis(d)) return { boleh: false, sebab: PESAN_TES_TEKNIS_BELUM };
+    // Kedaluwarsa sebelum selesai: Tidak lolos boleh walau belum ada tes yang selesai.
+    if (d.alurGabung && d.keadaan === 'KEDALUWARSA') return { boleh: true, jalur: 'TOLAK_HASIL_TES', alasanWajib: true };
     if (d.keadaan === 'SIAP_DITINJAU' || (d.tesSelesai > 0 && d.keadaan === 'KEDALUWARSA')) {
       return { boleh: true, jalur: 'TOLAK_HASIL_TES', alasanWajib: true };
     }
@@ -338,6 +340,9 @@ export function keputusanHasilTes(d: DasarTidakLolos): { pindah: BolehKeputusan;
       ? tolak('Link kedaluwarsa sebelum psikotes & tes teknis selesai — Tidak lolos, Cadangkan, atau Perpanjang link.')
       : null;
   const sedangMengerjakan = !selesaiSemua && !kedaluwarsa && !d.bolehTolakSebelumTes;
+  // Alur gabung kedaluwarsa sebelum selesai (9i butir 2 & 17): Cadangkan boleh
+  // walau belum ada tes yang selesai; Pindahkan tidak.
+  if (pindahGabungKedaluwarsa) return { pindah: pindahGabungKedaluwarsa, cadangkan: { boleh: true } };
   if (sedangMengerjakan) {
     const s = tolak('Sedang mengerjakan psikotes — tunggu selesai.');
     return { pindah: s, cadangkan: s };

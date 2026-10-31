@@ -43,6 +43,7 @@ import {
   type Tahap,
 } from '../src/lib/tahap';
 import { tabLamaranLabel } from '../src/lib/labels';
+import { dasarTidakLolos } from '../src/lib/hitung-tab';
 import { readFileSync } from 'node:fs';
 import {
   bolehBatalMundur,
@@ -2308,6 +2309,53 @@ console.log('\nTombol yang dibuang dari tab Psikotes & Tes teknis (9h butir 2):'
   sesuai('setiap baris tab Psikotes & Tes teknis jatuh ke salah satu chip', contohTab.every((l) => tahapLamaran(l, kini) === 'PSIKOTES' && (LENCANA_BERCHIP as readonly string[]).includes(lc(l))), true);
   sesuai('label tab gabungan', tabLamaranLabel.PSIKOTES.text, 'Psikotes & Tes teknis');
   sesuai('tab Tes teknis lama hanya digambar selama ada isinya', readFileSync('src/app/hrd/lamaran/LamaranList.tsx', 'utf8').includes("TABS.filter((k) => k !== 'TES_TEKNIS' || jumlah(k) > 0 || tab === k)"), true);
+  // Matriks keputusan tab gabungan (9i butir 2 & 17) lewat rantai yang SAMA dengan
+  // layar & route: dasarTidakLolos() → keputusanHasilTes() / pilihTidakLolos().
+  console.log('\nAlur gabung: matriks keputusan (psikotes × tes teknis × link)');
+  type Psi = 'BELUM_MULAI' | 'MENGERJAKAN' | 'SELESAI';
+  let cocokMatriks = true;
+  const salahMatriks: string[] = [];
+  for (const psi of ['BELUM_MULAI', 'MENGERJAKAN', 'SELESAI'] as Psi[]) {
+    for (const ttDijawab of [false, true]) {
+      for (const lewat of [false, true]) {
+        const attempts = [{ status: psi === 'SELESAI' ? 'SUBMITTED' : psi === 'MENGERJAKAN' ? 'IN_PROGRESS' : 'NOT_STARTED' }] as SesiUntukTahap['attempts'];
+        const keduanya = psi === 'SELESAI' && ttDijawab;
+        const status = keduanya ? 'COMPLETED' : lewat ? 'EXPIRED' : psi === 'BELUM_MULAI' ? 'PROFILE_COMPLETED' : 'IN_PROGRESS';
+        const sesi = sesiG({ dataDiri: true, status, attempts, expiresAt: lewat ? new Date('2026-10-01T00:00:00Z') : new Date('2099-01-01T00:00:00Z') });
+        const l = L(sesi, ttDijawab ? UJIAN_DIJAWAB : UJIAN_BELUM);
+        const tabIni = tahapLamaran(l, kini);
+        const d = dasarTidakLolos(l, tabIni, keadaanBaris(l, kini), true);
+        const k = keputusanHasilTes(d);
+        const t = pilihTidakLolos(d);
+        // Harapan dari 9i, bukan dari kode: keduanya selesai → semua boleh;
+        // kedaluwarsa sebelum selesai → Cadangkan & Tidak lolos boleh, Pindahkan tidak;
+        // selain itu (sedang berjalan) → semua dikunci.
+        const harus = keduanya
+          ? [true, true, true]
+          : lewat
+            ? [false, true, true]
+            : [false, false, false];
+        const dapat = [k.pindah.boleh, k.cadangkan.boleh, t.boleh];
+        if (tabIni !== 'PSIKOTES' || dapat.join() !== harus.join()) {
+          cocokMatriks = false;
+          salahMatriks.push(`${psi}/${ttDijawab ? 'tt dijawab' : 'tt belum'}/${lewat ? 'kedaluwarsa' : 'hidup'} tab ${tabIni}: ${dapat.join()} ≠ ${harus.join()}`);
+        }
+        if (!keduanya && !lewat && psi === 'SELESAI' && !ttDijawab) {
+          if (k.pindah.boleh || k.pindah.sebab !== 'Tes teknis belum dikerjakan.') { cocokMatriks = false; salahMatriks.push('pesan kunci tes teknis'); }
+        }
+      }
+    }
+  }
+  sesuai('12 kombinasi: Pindahkan hanya kalau keduanya selesai; kedaluwarsa → Cadangkan & Tidak lolos; berjalan → dikunci', salahMatriks.join(' | ') || 'cocok', 'cocok');
+  void cocokMatriks;
+  const ss = readFileSync('src/lib/sessions.ts', 'utf8');
+  const shd = ss.slice(ss.indexOf('export async function setHiringDecision('), ss.indexOf('\nexport ', ss.indexOf('export async function setHiringDecision(') + 10));
+  sesuai('server: Pindahkan sesi gabung dijaga setHiringDecision() juga', shd.includes('if (gabung && decision === HiringDecision.INTERVIEW) {') && shd.includes('PESAN_TES_TEKNIS_BELUM'), true);
+  sesuai('Pindahkan ke Interview sekaligus meloloskan tes teknis (LANJUT, transaksi yang sama)', shd.includes("data: { hasilTinjauan: 'LANJUT', reviewedAt: new Date(), reviewedById: olehId },"), true);
+  sesuai('server: Cadangkan / Tidak lolos sesi gabung kedaluwarsa boleh tanpa tes selesai', shd.includes('(gabung && kedaluwarsa && decision !== HiringDecision.INTERVIEW)'), true);
+  // Sesi lama (alur NULL) tetap aturan Tahap 3.
+  const lamaD = dasarTidakLolos(lam({ status: 'LINKED', sesi: { ...sesiBelumMulai, dataDiri: true, status: 'EXPIRED', attempts: [{ status: 'IN_PROGRESS' }] } }), 'PSIKOTES', 'KEDALUWARSA', true);
+  sesuai('sesi lama kedaluwarsa tanpa tes selesai → tetap tidak bisa diputuskan (aturan Tahap 3)', [keputusanHasilTes(lamaD).cadangkan.boleh, pilihTidakLolos(lamaD).boleh].join(), 'false,false');
   const llx = readFileSync('src/app/hrd/lamaran/LamaranList.tsx', 'utf8');
   sesuai('tab Tes teknis: tautan ujian tidak dikirim terpisah lagi (baris & massal)', llx.includes("TES_TEKNIS: ['KIRIM_TES', 'PERPANJANG', 'TINJAU_HASIL'],") && llx.includes("TES_TEKNIS: ['KIRIM_TES'],") && !llx.includes("TES_TEKNIS: ['KIRIM_UJIAN'"), true);
   const ppt = readFileSync('src/lib/perpanjang-tautan.ts', 'utf8');
