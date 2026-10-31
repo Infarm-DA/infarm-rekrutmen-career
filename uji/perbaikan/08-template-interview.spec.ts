@@ -19,7 +19,7 @@ test('13. Undangan interview: saklar di kartu penyunting, Email = umum, WhatsApp
   const { page } = admin;
 
   await page.goto('/hrd/template-pesan?tab=psikotes');
-  await expect(page.getByRole('heading', { name: /Undangan psikotes — Umum/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Undangan psikotes & tes teknis — Umum/ })).toBeVisible();
   await tangkap(page, 'template-psikotes');
 
   await page.goto('/hrd/template-pesan?tab=interview');

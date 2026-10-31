@@ -86,7 +86,8 @@ test.describe.serial('Cek nama', () => {
     await tangkap(page, 'cek-nama-jendela-kirim');
 
     // Ubah data dari peringatan → kirim ditutup, Ubah data terbuka.
-    await kotak.getByRole('button', { name: 'Ubah data' }).click();
+    // Tombolnya "Edit data" sejak panel Detail kandidat (30 Oktober 2026).
+    await kotak.getByRole('button', { name: 'Edit data' }).click();
     await expect(dlg).toHaveCount(0);
     const nama = page.getByRole('textbox', { name: 'Nama pelamar' });
     await expect(nama).toHaveValue(NAMA_AKUN);

@@ -133,7 +133,9 @@ export async function klikDanTunggu(page: Page, potongan: string, klik: () => Pr
 export async function tindakanBaris(page: Page, nama: string, teks: string | RegExp) {
   const baris = page.getByRole('row').filter({ hasText: nama });
   await expect(baris, `baris ${nama}`).toHaveCount(1);
-  const tombol = baris.getByRole('button', { name: teks });
+  // exact: nama tombol ⋯ memuat nama kandidat (mis. "… Tidak Lolos Layar") — tanpa ini
+  // pencocokan sebagian mengira tombol ⋯ adalah tombol "Tidak lolos".
+  const tombol = baris.getByRole('button', { name: teks, exact: typeof teks === 'string' });
   if ((await tombol.count()) > 0) {
     await tombol.first().click();
     return;
