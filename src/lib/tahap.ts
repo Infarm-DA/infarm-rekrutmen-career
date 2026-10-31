@@ -92,6 +92,8 @@ export type SesiUntukTahap = {
    * dilewati sesudah "Pindahkan ke Interview". WAJIB dimuat.
    */
   alur: string | null;
+  /** Kandidat sudah mengisi data diri (lencana "Dibuka", 9h jawaban 4). WAJIB dimuat. */
+  dataDiri: boolean;
   progress: {
     interviewOutcome: InterviewOutcome | null;
     offerStatus: OfferStatus | null;
@@ -106,7 +108,8 @@ export type SesiUntukTahap = {
  * COMPLETED dan keputusan INTERVIEW. Kalau dibaca dari awal, ia akan berhenti
  * di "sudah test" dan tidak pernah sampai ke "bergabung".
  */
-export function tahapRekrutmen(sesi: SesiUntukTahap): Tahap {
+// `dataDiri` hanya dibaca lencana — halaman sesi & dasbor memanggil fungsi ini dengan sesi utuh.
+export function tahapRekrutmen(sesi: Omit<SesiUntukTahap, 'dataDiri'>): Tahap {
   const p = sesi.progress;
 
   if (p?.onboardingStatus === OnboardingStatus.JOINED) return 'BERGABUNG';

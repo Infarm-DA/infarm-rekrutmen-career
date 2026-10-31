@@ -56,7 +56,7 @@ import {
   pilihTidakLolos,
   type DasarTidakLolos,
 } from '../src/lib/tidak-lolos';
-import { kanalKirim, LABEL_LENCANA, lencanaPsikotes, lencanaTautan } from '../src/lib/lencana-tes';
+import { kanalKirim, LABEL_LENCANA, LENCANA_BERCHIP, lencanaPsikotes, lencanaPsikotesLamaran, lencanaTautan } from '../src/lib/lencana-tes';
 
 let lolos = 0;
 let gagal = 0;
@@ -80,6 +80,7 @@ const TANPA_JADWAL = {
   linkBaruSejak: null,
   // Sesi lama (9i Tahap 6) — alur gabung diuji tersendiri.
   alur: null,
+  dataDiri: false,
 } as const;
 
 function periksa(judul: string, sesi: SesiUntukTahap, harusnya: Tahap) {
@@ -2186,11 +2187,11 @@ console.log('\nLencana keadaan (9h butir 6):');
   sesuai('kanal WhatsApp', kanalKirim({ email: false, whatsapp: true }), 'WhatsApp');
   sesuai('kanal keduanya', kanalKirim({ email: true, whatsapp: true }), 'Email & WhatsApp');
   sesuai('tanpa catatan kiriman → kanal kosong (tidak ditebak)', kanalKirim({ email: false, whatsapp: false }), null);
-  const urutan = ['BELUM_DIKIRIM', 'TERKIRIM', 'DIBUKA', 'MENGERJAKAN', 'SELESAI', 'KEDALUWARSA'] as const;
+  // Label 9i jawaban 7 (Tahap 7): urutan chip = urutan lencana.
   sesuai(
-    'label 9h: Belum dikirim · Terkirim · Dibuka · Mengerjakan · Selesai · Kedaluwarsa',
-    urutan.map((k) => LABEL_LENCANA[k]).join(' · '),
-    'Belum dikirim · Terkirim · Dibuka · Mengerjakan · Selesai · Kedaluwarsa',
+    'label 9i: Belum dikirim · Terkirim · Dibuka · Mengerjakan psikotes · Psikotes selesai, tes teknis belum · Selesai · Kedaluwarsa',
+    LENCANA_BERCHIP.filter((k) => k !== 'LINK_BARU_BELUM_DIKIRIM').map((k) => LABEL_LENCANA[k]).join(' · '),
+    'Belum dikirim · Terkirim · Dibuka · Mengerjakan psikotes · Psikotes selesai, tes teknis belum · Selesai · Kedaluwarsa',
   );
   // Akses halaman /s/ (firstAccessAt) tidak dipakai lencana (9h jawaban 9).
   const lencanaSumber = readFileSync('src/lib/lencana-tes.ts', 'utf8');
@@ -2280,6 +2281,33 @@ console.log('\nTombol yang dibuang dari tab Psikotes & Tes teknis (9h butir 2):'
   sesuai('sesi lama selesai → aturan lama, boleh', lama.pindah.boleh, true);
   const ll = pilihTidakLolos(d({ bolehTolakSebelumTes: true, tesSelesai: 0, psikotesSelesai: false }));
   sesuai('gabung belum disentuh → tetap boleh Tidak lolos sebelum tes', ll.boleh ? ll.jalur : 'DITOLAK', 'TOLAK_SEBELUM_TES');
+  console.log('\nAlur gabung: lencana & chip tab "Psikotes & Tes teknis"');
+  const kini = new Date('2026-11-01T03:00:00Z');
+  const lc = (l: LamaranUntukTab) => lencanaPsikotesLamaran(l, keadaanBaris(l, kini));
+  const sesiG = (over: Partial<SesiUntukTahap>): SesiUntukTahap => ({ ...sesiBelumMulai, alur: 'GABUNG', ...over });
+  const L = (sesi: SesiUntukTahap, ujian: LamaranUntukTab['ujian']) => lam({ status: 'LINKED', adaUjian: true, ujian, sesi });
+  sesuai('lencana: terkirim (data diri belum)', lc(L(sesiG({}), UJIAN_BELUM)), 'TERKIRIM');
+  sesuai('lencana: dibuka = data diri sudah diisi', lc(L(sesiG({ dataDiri: true, status: 'PROFILE_COMPLETED' }), UJIAN_BELUM)), 'DIBUKA');
+  sesuai('lencana: mengerjakan psikotes', lc(L(sesiG({ dataDiri: true, status: 'IN_PROGRESS', attempts: [{ status: 'IN_PROGRESS' }] }), UJIAN_BELUM)), 'MENGERJAKAN');
+  sesuai('lencana: psikotes selesai, tes teknis belum', lc(L(sesiG({ dataDiri: true, status: 'IN_PROGRESS', attempts: [{ status: 'SUBMITTED' }] }), UJIAN_BELUM)), 'PSIKOTES_SELESAI');
+  sesuai('lencana: waktu habis = selesai juga', lc(L(sesiG({ dataDiri: true, status: 'IN_PROGRESS', attempts: [{ status: 'EXPIRED' }] }), UJIAN_BELUM)), 'PSIKOTES_SELESAI');
+  sesuai('lencana: selesai = psikotes DAN tes teknis', lc(L(sesiG({ dataDiri: true, status: 'COMPLETED', attempts: [{ status: 'SUBMITTED' }] }), UJIAN_DIJAWAB)), 'SELESAI');
+  sesuai('lencana: kedaluwarsa', lc(L(sesiG({ dataDiri: true, status: 'EXPIRED', attempts: [{ status: 'SUBMITTED' }] }), UJIAN_BELUM)), 'KEDALUWARSA');
+  sesuai('lencana: tes teknis saja, data diri diisi → dibuka (bukan psikotes selesai)', lc(L(sesiG({ dataDiri: true, status: 'PROFILE_COMPLETED', attempts: [] }), UJIAN_BELUM)), 'DIBUKA');
+  sesuai('lencana: sesi lama mengerjakan tetap Mengerjakan', lc(lam({ status: 'LINKED', sesi: { ...sesiBelumMulai, dataDiri: true, status: 'IN_PROGRESS', attempts: [{ status: 'SUBMITTED' }, { status: 'NOT_STARTED' }] } })), 'MENGERJAKAN');
+  sesuai('lencana: belum dikirim', lc(lam({ status: 'LOLOS_CV', adaUjian: true })), 'BELUM_DIKIRIM');
+  // Setiap baris tab Psikotes & Tes teknis punya chip (tidak hilang saat chip dipilih).
+  const contohTab = [
+    L(sesiG({}), UJIAN_BELUM),
+    L(sesiG({ dataDiri: true, status: 'IN_PROGRESS', attempts: [{ status: 'SUBMITTED' }] }), UJIAN_BELUM),
+    L(sesiG({ dataDiri: true, status: 'COMPLETED', attempts: [{ status: 'SUBMITTED' }] }), UJIAN_DIJAWAB),
+    L(sesiG({ status: 'EXPIRED' }), UJIAN_BELUM),
+    L(sesiG({ linkBaruSejak: new Date('2026-10-30T00:00:00Z') }), UJIAN_BELUM),
+    lam({ status: 'LOLOS_CV', adaUjian: true }),
+  ];
+  sesuai('setiap baris tab Psikotes & Tes teknis jatuh ke salah satu chip', contohTab.every((l) => tahapLamaran(l, kini) === 'PSIKOTES' && (LENCANA_BERCHIP as readonly string[]).includes(lc(l))), true);
+  sesuai('label tab gabungan', tabLamaranLabel.PSIKOTES.text, 'Psikotes & Tes teknis');
+  sesuai('tab Tes teknis lama hanya digambar selama ada isinya', readFileSync('src/app/hrd/lamaran/LamaranList.tsx', 'utf8').includes("TABS.filter((k) => k !== 'TES_TEKNIS' || jumlah(k) > 0 || tab === k)"), true);
   const llx = readFileSync('src/app/hrd/lamaran/LamaranList.tsx', 'utf8');
   sesuai('tab Tes teknis: tautan ujian tidak dikirim terpisah lagi (baris & massal)', llx.includes("TES_TEKNIS: ['KIRIM_TES', 'PERPANJANG', 'TINJAU_HASIL'],") && llx.includes("TES_TEKNIS: ['KIRIM_TES'],") && !llx.includes("TES_TEKNIS: ['KIRIM_UJIAN'"), true);
   const ppt = readFileSync('src/lib/perpanjang-tautan.ts', 'utf8');

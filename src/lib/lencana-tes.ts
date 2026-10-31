@@ -15,15 +15,25 @@
  * sekali (jawaban 9): sampai tanda "mulai mengisi" dibangun, langsung Terkirim →
  * Dijawab. Akses halaman (`firstAccessAt`) TIDAK dipakai di sini.
  *
- * Alur gabung 9i menambah "Psikotes selesai, tes teknis belum" di sini juga.
+ * Alur gabung 9i (Tahap 7, 31 Oktober 2026) — tab "Psikotes & Tes teknis":
+ *
+ *   Belum dikirim · Terkirim · Dibuka · Mengerjakan psikotes ·
+ *   Psikotes selesai, tes teknis belum · Selesai · Kedaluwarsa
+ *
+ * "Selesai" sesi gabung = psikotes DAN tes teknis (`sesiSelesai()` — keadaan
+ * SIAP_DITINJAU). Chip penyaring tab ini memakai lencana yang SAMA
+ * (`LENCANA_BERCHIP`, dihitung server lewat `lencanaPsikotesLamaran()`).
  */
-import type { KeadaanBaris } from './tahap';
+import type { KeadaanBaris, LamaranUntukTab } from './tahap';
+import { isAttemptFinished } from './attempt-status';
 
 export type LencanaPsikotes =
   | 'BELUM_DIKIRIM'
   | 'TERKIRIM'
   | 'DIBUKA'
   | 'MENGERJAKAN'
+  /** Alur gabung: semua psikotes selesai, tes teknis belum dijawab. */
+  | 'PSIKOTES_SELESAI'
   | 'SELESAI'
   | 'KEDALUWARSA'
   | 'LINK_BARU_BELUM_DIKIRIM';
@@ -34,18 +44,21 @@ export const LABEL_LENCANA: Record<LencanaPsikotes | LencanaTautan, string> = {
   BELUM_DIKIRIM: 'Belum dikirim',
   TERKIRIM: 'Terkirim',
   DIBUKA: 'Dibuka',
-  MENGERJAKAN: 'Mengerjakan',
+  MENGERJAKAN: 'Mengerjakan psikotes',
+  PSIKOTES_SELESAI: 'Psikotes selesai, tes teknis belum',
   SELESAI: 'Selesai',
   KEDALUWARSA: 'Kedaluwarsa',
   LINK_BARU_BELUM_DIKIRIM: 'Link baru belum dikirim',
   DIJAWAB: 'Dijawab',
 };
 
-/** Psikotes: keadaan baris + data diri + ada tes yang sudah dimulai. */
+/** Psikotes: keadaan baris + data diri + ada tes yang sudah dimulai (+ alur gabung). */
 export function lencanaPsikotes(d: {
   keadaan: KeadaanBaris;
   dataDiriDiisi: boolean;
   tesDimulai: boolean;
+  /** Sesi alur gabung: keadaan psikotes & tes teknisnya. Kosong = sesi lama. */
+  gabung?: { adaPsikotes: boolean; psikotesSelesai: boolean; tesTeknis: 'TIDAK_ADA' | 'BELUM' | 'DIJAWAB' } | null;
 }): LencanaPsikotes {
   switch (d.keadaan) {
     case 'BELUM_DIKIRIM':
@@ -57,9 +70,44 @@ export function lencanaPsikotes(d: {
     case 'LINK_BARU_BELUM_DIKIRIM':
       return 'LINK_BARU_BELUM_DIKIRIM';
     default:
+      if (d.gabung && d.gabung.adaPsikotes && d.gabung.psikotesSelesai && d.gabung.tesTeknis === 'BELUM') {
+        return 'PSIKOTES_SELESAI';
+      }
       return d.tesDimulai ? 'MENGERJAKAN' : d.dataDiriDiisi ? 'DIBUKA' : 'TERKIRIM';
   }
 }
+
+/**
+ * Lencana baris tab "Psikotes & Tes teknis" langsung dari bahan tab — SATU
+ * penyusun untuk baris, chip penyaring (server), dan `cek:tahap`.
+ */
+export function lencanaPsikotesLamaran(l: LamaranUntukTab, keadaan: KeadaanBaris): LencanaPsikotes {
+  const s = l.sesi;
+  return lencanaPsikotes({
+    keadaan,
+    dataDiriDiisi: s?.dataDiri ?? false,
+    tesDimulai: s?.attempts.some((a) => a.status !== 'NOT_STARTED') ?? false,
+    gabung: s && s.alur === 'GABUNG'
+      ? {
+          adaPsikotes: s.attempts.length > 0,
+          psikotesSelesai: s.attempts.every((a) => isAttemptFinished(a.status)),
+          tesTeknis: l.ujian === null ? 'TIDAK_ADA' : l.ujian.status === 'MENUNGGU' ? 'BELUM' : 'DIJAWAB',
+        }
+      : null,
+  });
+}
+
+/** Chip penyaring tab "Psikotes & Tes teknis" — urut seperti lencananya (9i jawaban 7). */
+export const LENCANA_BERCHIP = [
+  'BELUM_DIKIRIM',
+  'TERKIRIM',
+  'DIBUKA',
+  'MENGERJAKAN',
+  'PSIKOTES_SELESAI',
+  'SELESAI',
+  'KEDALUWARSA',
+  'LINK_BARU_BELUM_DIKIRIM',
+] as const satisfies readonly LencanaPsikotes[];
 
 /** Tautan `/s/` (prescreening mode aplikasi, tes teknis). */
 export function lencanaTautan(d: { keadaan: KeadaanBaris; dijawab: boolean }): LencanaTautan {

@@ -226,14 +226,16 @@ export const tabLamaranLabel: Record<
     keterangan:
       'Posisi sudah dipetakan. Kirim prescreening (beserta SoW) dari sini. Lewat aplikasi: tinjau jawabannya dulu; lewat WhatsApp: putuskan langsung dari barisnya. “Pindahkan ke Psikotes” hanya memindahkan kandidat — tidak mengirim apa pun.',
   },
+  // Satu tab untuk alur gabung (9i butir 5, Tahap 7). Kunci tetap PSIKOTES.
   PSIKOTES: {
-    text: 'Psikotes',
+    text: 'Psikotes & Tes teknis',
     urut: 3,
     keterangan:
-      'Kandidat yang lolos prescreening, atau yang lowongannya tanpa prescreening. Link dikirim dari sini; paket tes mengikuti pemetaan lowongan masing-masing.',
+      'Satu link: data diri, psikotes, lalu tes teknis (terbuka setelah psikotes selesai). Link dikirim dari sini; paketnya mengikuti lowongan masing-masing. Keputusan diambil setelah keduanya selesai.',
   },
+  // Alur lama saja (9i Tahap 7): tab ini hanya digambar selama masih ada isinya.
   TES_TEKNIS: {
-    text: 'Tes teknis',
+    text: 'Tes teknis (alur lama)',
     urut: 4,
     keterangan:
       'Lolos psikotes. Kirim tautan tes teknisnya di sini; yang sudah selesai naik ke atas.',

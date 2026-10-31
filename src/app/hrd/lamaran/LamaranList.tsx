@@ -50,7 +50,7 @@ import {
   type TabLamaran,
 } from '@/lib/tahap';
 import JendelaPerpanjang, { type SasaranPerpanjang } from '../_ui/JendelaPerpanjang';
-import { kanalKirim, LABEL_LENCANA, lencanaPsikotes, lencanaTautan } from '@/lib/lencana-tes';
+import { kanalKirim, LABEL_LENCANA, LENCANA_BERCHIP, lencanaPsikotes, lencanaTautan, type LencanaPsikotes } from '@/lib/lencana-tes';
 import { tabLamaranLabel } from '@/lib/labels';
 import { BilahTab } from '../_ui/Tab';
 import { bacaNomor, naskahScreeningWa, tautanWa } from '@/lib/whatsapp';
@@ -111,6 +111,8 @@ export type LamaranItem = {
   emailTerkirim: boolean;
   /** Psikotes: data diri sudah diisi = "Dibuka" (9h jawaban 4). */
   dataDiriDiisi: boolean;
+  /** Lencana tab "Psikotes & Tes teknis" dari server (9i Tahap 7); null di tab lain. */
+  lencana: LencanaPsikotes | null;
   /** Psikotes: ada tes yang sudah dimulai = "Mengerjakan". */
   tesDimulai: boolean;
   /** Punya keputusan prescreening lewat WhatsApp (baris PRESCREENING_WA) — putaran 6. */
@@ -824,6 +826,8 @@ export default function LamaranList({
   urutDibuka,
   perKeadaan,
   keadaanDipilih,
+  perLencana = null,
+  lencanaDipilih = null,
   perAlasan,
   alasanDipilih,
   adminSaya = false,
@@ -930,6 +934,9 @@ export default function LamaranList({
   perKeadaan: Record<KeadaanBaris, number> | null;
   /** Chip keadaan yang sedang dipilih, dari alamat `?keadaan=`. */
   keadaanDipilih: KeadaanBaris | null;
+  /** Tab "Psikotes & Tes teknis": angka per lencana (server) & chip lencana terpilih (`?lencana=`). */
+  perLencana?: Record<LencanaPsikotes, number> | null;
+  lencanaDipilih?: LencanaPsikotes | null;
   /** Angka per alasan tidak lolos (26 Oktober 2026) — tab Tidak lolos saja, dari server. */
   perAlasan: Record<SaringAlasan, number> | null;
   /** Saringan alasan yang sedang dipilih, dari alamat `?alasan=`. */
@@ -1244,6 +1251,8 @@ export default function LamaranList({
     dibuka?: 'baru' | 'lama' | null;
     /** Chip keadaan (20 Oktober 2026). `null` = Semua. */
     keadaan?: KeadaanBaris | null;
+    /** Chip lencana tab "Psikotes & Tes teknis" (9i Tahap 7). `null` = Semua. */
+    lencana?: LencanaPsikotes | null;
     /** Saringan alasan tidak lolos (26 Oktober 2026). `null` = Semua. */
     alasan?: SaringAlasan | null;
   }) => {
@@ -1288,6 +1297,14 @@ export default function LamaranList({
     if (keadaanTujuan && (TAB_BERCHIP as readonly string[]).includes(tabTujuan)) {
       q.set('keadaan', keadaanTujuan);
     }
+    // Chip lencana: aturan yang sama — tab "Psikotes & Tes teknis" saja.
+    const lencanaTujuan =
+      ubah.lencana !== undefined
+        ? ubah.lencana
+        : (ubah.tab && ubah.tab !== tab) || ubah.posisi !== undefined
+          ? null
+          : lencanaDipilih;
+    if (lencanaTujuan && tabTujuan === 'PSIKOTES') q.set('lencana', lencanaTujuan);
     // Saringan alasan: aturan yang sama dengan chip keadaan — tidak terbawa ke
     // tab lain, lepas saat posisi diganti.
     const alasanTujuan =
@@ -1314,7 +1331,9 @@ export default function LamaranList({
    * sedikit, dan kalau ikut dihitung halaman terakhir bisa kosong.
    */
   const jumlahDitampilkan =
-    keadaanDipilih && perKeadaan
+    lencanaDipilih && perLencana
+      ? perLencana[lencanaDipilih]
+      : keadaanDipilih && perKeadaan
       ? perKeadaan[keadaanDipilih]
       : alasanDipilih && perAlasan
         ? perAlasan[alasanDipilih]
@@ -2675,9 +2694,11 @@ export default function LamaranList({
              * tertutup. Pemisah "|" di depan tab tertutup pertama yang
              * menjaga keduanya tetap terbaca sebagai dua kelompok.
              */
-            butir={TABS.map((k, i) => ({
+            // Tab Tes teknis lama hanya selama masih ada isinya (9i Tahap 7) —
+            // sesi alur gabung tidak pernah masuk ke sana.
+            butir={TABS.filter((k) => k !== 'TES_TEKNIS' || jumlah(k) > 0 || tab === k).map((k, i, daftar) => ({
               kunci: k,
-              pemisahSebelum: TERTUTUP.has(k) && (i === 0 || !TERTUTUP.has(TABS[i - 1])),
+              pemisahSebelum: TERTUTUP.has(k) && (i === 0 || !TERTUTUP.has(daftar[i - 1])),
               teks: tabLamaranLabel[k].text,
               href: alamatDengan({ tab: k }),
               jumlah: jumlah(k),
@@ -3147,6 +3168,37 @@ export default function LamaranList({
                     <span className="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-brand-600" aria-hidden />
                   )}
                   {LABEL_CHIP[tab === 'PSIKOTES' ? 'PSIKOTES' : 'LOLOS_CV'][k]} {perKeadaan[k]}
+                </ChipSaring>
+              ))}
+            </>
+          )}
+          {/* CHIP LENCANA tab "Psikotes & Tes teknis" (9i Tahap 7) — sama dengan
+              lencana baris, dihitung server. "Link baru belum dikirim" hanya
+              kalau ada isinya. */}
+          {perLencana && tab === 'PSIKOTES' && (
+            <>
+              <ChipSaring
+                aktif={lencanaDipilih === null}
+                onClick={() => {
+                  setPilih([]);
+                  if (lencanaDipilih !== null) router.push(alamatDengan({ lencana: null, hal: 1 }));
+                }}
+              >
+                Semua {jumlah(tab)}
+              </ChipSaring>
+              {LENCANA_BERCHIP.filter((k) => k !== 'LINK_BARU_BELUM_DIKIRIM' || perLencana[k] > 0 || lencanaDipilih === k).map((k) => (
+                <ChipSaring
+                  key={k}
+                  aktif={lencanaDipilih === k}
+                  onClick={() => {
+                    setPilih([]);
+                    if (lencanaDipilih !== k) router.push(alamatDengan({ lencana: k, hal: 1 }));
+                  }}
+                >
+                  {k === 'SELESAI' && (
+                    <span className="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-brand-600" aria-hidden />
+                  )}
+                  {LABEL_LENCANA[k]} {perLencana[k]}
                 </ChipSaring>
               ))}
             </>
@@ -6106,6 +6158,7 @@ function lencanaKeadaan(it: LamaranItem): { teks: string; nada: 'hijau' | 'netra
     TERKIRIM: 'amber',
     DIBUKA: 'netral',
     MENGERJAKAN: 'netral',
+    PSIKOTES_SELESAI: 'netral',
     SELESAI: 'hijau',
     DIJAWAB: 'hijau',
     KEDALUWARSA: 'merah',
@@ -6152,7 +6205,7 @@ function lencanaKeadaan(it: LamaranItem): { teks: string; nada: 'hijau' | 'netra
   }
 
   // PSIKOTES
-  const l = lencanaPsikotes({ keadaan: it.keadaan, dataDiriDiisi: it.dataDiriDiisi, tesDimulai: it.tesDimulai });
+  const l = it.lencana ?? lencanaPsikotes({ keadaan: it.keadaan, dataDiriDiisi: it.dataDiriDiisi, tesDimulai: it.tesDimulai });
   switch (l) {
     case 'BELUM_DIKIRIM':
       return {
@@ -6186,6 +6239,8 @@ function lencanaKeadaan(it: LamaranItem): { teks: string; nada: 'hijau' | 'netra
         nada: 'netral',
         sub: 'tidak bisa ditolak sampai selesai',
       };
+    case 'PSIKOTES_SELESAI':
+      return { teks: LABEL_LENCANA.PSIKOTES_SELESAI, nada: 'netral', sub: 'menunggu tes teknis · belum bisa diputuskan' };
     case 'DIBUKA':
       return { teks: denganKanal(LABEL_LENCANA.DIBUKA), nada: 'netral', sub: 'data diri sudah diisi · belum mulai tes' };
     case 'TERKIRIM':

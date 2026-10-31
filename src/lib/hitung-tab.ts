@@ -27,6 +27,7 @@ import {
   type PaketTahap,
   type TabLamaran,
 } from '@/lib/tahap';
+import { LENCANA_BERCHIP, lencanaPsikotesLamaran, type LencanaPsikotes } from '@/lib/lencana-tes';
 
 /**
  * Menghitung angka tab TANPA memuat barisnya.
@@ -104,6 +105,7 @@ const RINGKAS_CORONG = {
       ujianSaatLolos: true,
       linkBaruSejak: true,
       alur: true,
+      candidateId: true,
       progress: {
         select: { interviewOutcome: true, offerStatus: true, onboardingStatus: true },
       },
@@ -363,6 +365,7 @@ export type BarisUntukTab = {
     ujianSaatLolos: boolean | null;
     linkBaruSejak: Date | null;
     alur: string | null;
+    candidateId: string | null;
     progress: {
       interviewOutcome: InterviewOutcome | null;
       offerStatus: OfferStatus | null;
@@ -417,6 +420,7 @@ export function untukTab(a: BarisUntukTab, paketPer: ReadonlyMap<string, PaketTa
           ujianSaatLolos: a.testSession.ujianSaatLolos,
           linkBaruSejak: a.testSession.linkBaruSejak,
           alur: a.testSession.alur,
+          dataDiri: a.testSession.candidateId !== null,
           progress: a.testSession.progress,
         }
       : null,
@@ -439,6 +443,12 @@ export type RingkasTab = {
    * menerima satu halaman).
    */
   idPerKeadaan: Record<TabLamaran, Partial<Record<KeadaanBaris, string[]>>>;
+  /**
+   * Tab "Psikotes & Tes teknis" (9i Tahap 7): angka & id per LENCANA, sudah urut —
+   * chip penyaringnya mengikuti lencana baris (`lencanaPsikotesLamaran()`).
+   */
+  perLencana: Record<LencanaPsikotes, number>;
+  idPerLencana: Partial<Record<LencanaPsikotes, string[]>>;
   /** Berapa di tiap tab yang benar-benar menunggu HRD — untuk titik hijau. */
   perluTinjau: HitunganTab;
   /**
@@ -484,7 +494,7 @@ export function ringkasTabCorong(
    */
   const kumpul: Record<
     TabLamaran,
-    { id: string; urut: number; pada: number; keadaan: KeadaanBaris }[]
+    { id: string; urut: number; pada: number; keadaan: KeadaanBaris; lencana: LencanaPsikotes | null }[]
   > = {
     BELUM_SCREENING: [],
     LOLOS_CV: [],
@@ -511,6 +521,7 @@ export function ringkasTabCorong(
       urut: urutanKeadaan(keadaan),
       pada: a.receivedAt.getTime(),
       keadaan,
+      lencana: tab === 'PSIKOTES' ? lencanaPsikotesLamaran(l, keadaan) : null,
     });
   }
 
@@ -528,5 +539,13 @@ export function ringkasTabCorong(
     }
   }
 
-  return { jumlah: hasil, perluTinjau: menunggu, idPerTab, perKeadaan, idPerKeadaan };
+  const perLencana = Object.fromEntries(LENCANA_BERCHIP.map((k) => [k, 0])) as Record<LencanaPsikotes, number>;
+  const idPerLencana: Partial<Record<LencanaPsikotes, string[]>> = {};
+  for (const x of kumpul.PSIKOTES.sort((a, b) => a.urut - b.urut || b.pada - a.pada)) {
+    if (!x.lencana) continue;
+    perLencana[x.lencana] = (perLencana[x.lencana] ?? 0) + 1;
+    (idPerLencana[x.lencana] ??= []).push(x.id);
+  }
+
+  return { jumlah: hasil, perluTinjau: menunggu, idPerTab, perKeadaan, idPerKeadaan, perLencana, idPerLencana };
 }

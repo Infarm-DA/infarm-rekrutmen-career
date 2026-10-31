@@ -1,5 +1,6 @@
 import { ApplicationStatus, JenisSurat, JenisTautan, Prisma, SessionStatus } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
+import { LENCANA_BERCHIP, lencanaPsikotesLamaran, type LencanaPsikotes } from '@/lib/lencana-tes';
 import { ringkasPenilaianSesi } from '@/lib/lembar-kandidat';
 import { SARING_ALASAN, golonganAlasan, type SaringAlasan, type KodeAlasanTidakLolos } from '@/lib/alasan-tidak-lolos';
 import { requireHrd } from '@/lib/guards';
@@ -202,6 +203,7 @@ const ISI_LAMARAN = {
       linkBaruSejak: true,
       // Alur gabung (9i Tahap 6) — dibaca tahap.ts.
       alur: true,
+      candidateId: true,
       // Masa berlaku link — keadaan "Kedaluwarsa" di tab Psikotes (20 Oktober
       // 2026). Link yang tidak pernah dibuka tetap PENDING walau sudah lewat.
       expiresAt: true,
@@ -321,6 +323,7 @@ export default async function LamaranPage({
     posisi?: string;
     dibuka?: string;
     keadaan?: string;
+    lencana?: string;
     alasan?: string;
   };
 }) {
@@ -619,8 +622,13 @@ export default async function LamaranPage({
    * hanya nilai yang memang punya chip. Yang lain diabaikan, bukan dipakai
    * menyaring: saringan atas nilai karangan mengosongkan tabnya.
    */
+  // Tab "Psikotes & Tes teknis" (9i Tahap 7): chipnya LENCANA, bukan keadaan.
+  const lencanaDipilih: LencanaPsikotes | null =
+    tab === 'PSIKOTES' && (LENCANA_BERCHIP as readonly string[]).includes(searchParams?.lencana ?? '')
+      ? (searchParams!.lencana as LencanaPsikotes)
+      : null;
   const keadaanDipilih: KeadaanBaris | null =
-    (TAB_BERCHIP as readonly string[]).includes(tab) &&
+    (TAB_BERCHIP as readonly string[]).includes(tab) && tab !== 'PSIKOTES' &&
     (KEADAAN_BERCHIP as readonly string[]).includes(searchParams?.keadaan ?? '')
       ? (searchParams!.keadaan as KeadaanBaris)
       : null;
@@ -652,9 +660,11 @@ export default async function LamaranPage({
       : null;
   // Saringan chip dipotong dari daftar id SEBELUM dibagi per halaman — sama
   // seperti urutan "terakhir dibuka".
-  const idDasar = keadaanDipilih
-    ? (ringkas.idPerKeadaan[tab][keadaanDipilih] ?? [])
-    : ringkas.idPerTab[tab];
+  const idDasar = lencanaDipilih
+    ? (ringkas.idPerLencana[lencanaDipilih] ?? [])
+    : keadaanDipilih
+      ? (ringkas.idPerKeadaan[tab][keadaanDipilih] ?? [])
+      : ringkas.idPerTab[tab];
   // Saringan alasan juga SEBELUM dipotong per halaman; urutannya tetap urutan
   // `ringkasTabCorong()`.
   const idLolosAlasan =
@@ -996,6 +1006,8 @@ export default async function LamaranPage({
     // "Dibuka" psikotes = data diri sudah diisi (9h jawaban 4); "Mengerjakan" =
     // ada tes yang sudah dimulai.
     dataDiriDiisi: Boolean(a.testSession?.candidate),
+    // Lencana tab "Psikotes & Tes teknis" (9i Tahap 7) — penyusun yang sama dengan chipnya.
+    lencana: tab === 'PSIKOTES' ? lencanaPsikotesLamaran(untukTab, keadaan) : null,
     tesDimulai: a.testSession?.attempts.some((t) => t.status !== 'NOT_STARTED') ?? false,
     prescreeningLewatWa: Boolean(barisPreWa),
     tesSelesai:
@@ -1341,8 +1353,10 @@ export default async function LamaranPage({
           sesiTanpaLamaran={sesiTanpaLamaran}
           dibukaTerakhir={dibukaTerakhir}
           urutDibuka={urutDibuka}
-          perKeadaan={(TAB_BERCHIP as readonly string[]).includes(tab) ? ringkas.perKeadaan[tab] : null}
+          perKeadaan={(TAB_BERCHIP as readonly string[]).includes(tab) && tab !== 'PSIKOTES' ? ringkas.perKeadaan[tab] : null}
           keadaanDipilih={keadaanDipilih}
+          perLencana={tab === 'PSIKOTES' ? ringkas.perLencana : null}
+          lencanaDipilih={lencanaDipilih}
           perAlasan={perAlasan}
           alasanDipilih={alasanDipilih}
         />
