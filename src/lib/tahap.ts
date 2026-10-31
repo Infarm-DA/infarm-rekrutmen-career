@@ -86,6 +86,12 @@ export type SesiUntukTahap = {
    * keadaan "Link baru belum dikirim" di tab Psikotes. WAJIB dimuat.
    */
   linkBaruSejak: Date | null;
+  /**
+   * Alur gabung psikotes + tes teknis (9i Tahap 6): 'GABUNG' = tes teknis sudah ikut
+   * link ini dan diputuskan bersama psikotesnya, jadi tahap Tes teknis lama
+   * dilewati sesudah "Pindahkan ke Interview". WAJIB dimuat.
+   */
+  alur: string | null;
   progress: {
     interviewOutcome: InterviewOutcome | null;
     offerStatus: OfferStatus | null;
@@ -841,8 +847,11 @@ export function tahapLamaran(lamaran: LamaranUntukTab, sekarang: Date): TabLamar
         // lowongannya memang tanpa tes teknis — `ujianSaatLolos`). Tautan ujian
         // yang sudah terkirim tetap menang: jejak menang atas pemetaan.
         const sesi = lamaran.sesi;
+        // Alur gabung (9i Tahap 6): tes teknisnya sudah dikerjakan & diputuskan
+        // bersama psikotes — tab Tes teknis lama tidak dipakai sama sekali.
         const teknisDilewati =
-          lamaran.ujian === null && (sesi.interviewAt !== null || sesi.ujianSaatLolos === false);
+          sesi.alur === 'GABUNG' ||
+          (lamaran.ujian === null && (sesi.interviewAt !== null || sesi.ujianSaatLolos === false));
         if (sesi.progress?.interviewOutcome == null && sesi.attempts.length > 0 && !teknisDilewati) {
           const teknis = tabTeknis(lamaran.ujian, lamaran.paket?.ujian ?? false, sekarang);
           if (teknis !== null) return teknis;

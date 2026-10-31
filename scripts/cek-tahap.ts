@@ -78,6 +78,8 @@ const TANPA_JADWAL = {
   // H7c: keputusan lama (sebelum kolomnya ada) dan link yang belum pernah diganti.
   ujianSaatLolos: null,
   linkBaruSejak: null,
+  // Sesi lama (9i Tahap 6) — alur gabung diuji tersendiri.
+  alur: null,
 } as const;
 
 function periksa(judul: string, sesi: SesiUntukTahap, harusnya: Tahap) {
@@ -1739,6 +1741,8 @@ console.log('\nTidak lolos di tab mana pun:');
     ujianDijawab: false,
     modeWa: false,
     dipetakan: true,
+    alurGabung: false,
+    psikotesSelesai: false,
     ...over,
   });
   const jalur = (d: DasarTidakLolos) => {
@@ -2230,6 +2234,52 @@ console.log('\nTombol yang dibuang dari tab Psikotes & Tes teknis (9h butir 2):'
   sesuai('Tinjau hasil: tautan Hitung ulang hanya kalau admin', th.includes('{admin && tesAktif.resultId && (') && th.includes('Hitung ulang ↗'), true);
   sesuai('Tinjau hasil: admin bawaan false', th.includes('admin = false,'), true);
   sesuai('Progress rekrutmen meneruskan peran dari guard', ll.includes('admin={adminSaya}'), true);
+}
+// --- Alur gabung psikotes + tes teknis (9i Tahap 6) ---
+{
+  console.log('\nAlur gabung: tab & kunci keputusan');
+  const UJIAN_BELUM = { status: 'MENUNGGU' as const, expiresAt: new Date('2099-01-01T00:00:00Z'), hasilTinjauan: null };
+  const UJIAN_DIJAWAB = { ...UJIAN_BELUM, status: 'SETUJU' as const };
+  const gabungBerjalan: SesiUntukTahap = { ...sesiBelumMulai, alur: 'GABUNG', status: 'IN_PROGRESS', attempts: [{ status: 'SUBMITTED' }] };
+  periksaTab(
+    'gabung: psikotes selesai, tes teknis belum → tetap tab Psikotes (bukan Tes teknis)',
+    lam({ status: 'LINKED', adaUjian: true, ujian: UJIAN_BELUM, sesi: gabungBerjalan }),
+    'PSIKOTES',
+  );
+  periksaTab(
+    'gabung tes teknis saja (sesi tanpa tes, tanpa keputusan) → tab Psikotes, BUKAN langsung Interview',
+    lam({ status: 'LINKED', adaUjian: true, ujian: UJIAN_BELUM, sesi: { ...sesiBelumMulai, alur: 'GABUNG', attempts: [] } }),
+    'PSIKOTES',
+  );
+  periksaTab(
+    'gabung diputuskan interview: tes teknis yang sudah dijawab tidak menarik ke tab Tes teknis',
+    lam({ status: 'LINKED', adaUjian: true, ujian: UJIAN_DIJAWAB, sesi: sesiInterview({ alur: 'GABUNG' }) }),
+    'INTERVIEW',
+  );
+  periksaTab(
+    'sesi lama diputuskan interview, lowongan bertes teknis → tetap tab Tes teknis (alur lama tidak berubah)',
+    lam({ status: 'LINKED', adaUjian: true, sesi: sesiInterview() }),
+    'TES_TEKNIS',
+  );
+  const d = (over: Partial<DasarTidakLolos>): DasarTidakLolos => ({
+    tab: 'PSIKOTES', keadaan: 'MENUNGGU_KANDIDAT', adaSesi: true, bolehTolakSebelumTes: false, tesSelesai: 1,
+    prescreeningDijawab: false, prescreeningWa: false, prescreeningAplikasi: false, ujianDijawab: false,
+    modeWa: false, dipetakan: true, alurGabung: true, psikotesSelesai: true, ...over,
+  });
+  const kunci = keputusanHasilTes(d({}));
+  sesuai('gabung: tes teknis belum → Pindahkan & Cadangkan dikunci "Tes teknis belum dikerjakan."', [kunci.pindah, kunci.cadangkan].map((k) => (k.boleh ? 'boleh' : k.sebab)).join(' | '), 'Tes teknis belum dikerjakan. | Tes teknis belum dikerjakan.');
+  const tl = pilihTidakLolos(d({}));
+  sesuai('gabung: tes teknis belum → Tidak lolos juga dikunci', tl.boleh ? 'boleh' : tl.sebab, 'Tes teknis belum dikerjakan.');
+  const kd = keputusanHasilTes(d({ keadaan: 'KEDALUWARSA' }));
+  sesuai('gabung kedaluwarsa: Pindahkan ditolak, Cadangkan boleh', [kd.pindah.boleh, kd.cadangkan.boleh].join(' | '), 'false | true');
+  const tk = pilihTidakLolos(d({ keadaan: 'KEDALUWARSA' }));
+  sesuai('gabung kedaluwarsa: Tidak lolos boleh', tk.boleh, true);
+  const ok = keputusanHasilTes(d({ keadaan: 'SIAP_DITINJAU', ujianDijawab: true }));
+  sesuai('gabung keduanya selesai → Pindahkan & Cadangkan boleh', [ok.pindah.boleh, ok.cadangkan.boleh].join(' | '), 'true | true');
+  const lama = keputusanHasilTes(d({ alurGabung: false, keadaan: 'SIAP_DITINJAU' }));
+  sesuai('sesi lama selesai → aturan lama, boleh', lama.pindah.boleh, true);
+  const ll = pilihTidakLolos(d({ bolehTolakSebelumTes: true, tesSelesai: 0, psikotesSelesai: false }));
+  sesuai('gabung belum disentuh → tetap boleh Tidak lolos sebelum tes', ll.boleh ? ll.jalur : 'DITOLAK', 'TOLAK_SEBELUM_TES');
 }
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
 if (gagal > 0) process.exitCode = 1;

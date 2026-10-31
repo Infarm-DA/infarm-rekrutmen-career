@@ -200,6 +200,8 @@ const ISI_LAMARAN = {
       // H7c — P10 & lencana "link baru belum dikirim"; dibaca tahap.ts.
       ujianSaatLolos: true,
       linkBaruSejak: true,
+      // Alur gabung (9i Tahap 6) — dibaca tahap.ts.
+      alur: true,
       // Masa berlaku link — keadaan "Kedaluwarsa" di tab Psikotes (20 Oktober
       // 2026). Link yang tidak pernah dibuka tetap PENDING walau sudah lewat.
       expiresAt: true,

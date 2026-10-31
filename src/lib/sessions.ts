@@ -849,7 +849,14 @@ export async function setHiringDecision(
 
   const session = await q.testSession.findUnique({
     where: { id: sessionId },
-    select: { id: true, status: true, positionId: true, attempts: { select: { status: true } } },
+    select: {
+      id: true,
+      status: true,
+      positionId: true,
+      attempts: { select: { status: true } },
+      alur: true,
+      tesTeknis: { where: { jenis: 'UJIAN' }, orderBy: { createdAt: 'desc' }, take: 1, select: { status: true } },
+    },
   });
   if (!session) throw new SessionActionError('Sesi tidak ditemukan.');
 
@@ -861,7 +868,10 @@ export async function setHiringDecision(
     });
   }
 
-  const adaYangSelesai = session.attempts.some((a) => isAttemptFinished(a.status));
+  // Alur gabung tes teknis saja (9i): tes teknis yang dijawab juga hasil yang bisa dibaca.
+  const adaYangSelesai =
+    session.attempts.some((a) => isAttemptFinished(a.status)) ||
+    (session.alur === ALUR_GABUNG && ringkasTesTeknis(session.tesTeknis)?.dijawab === true);
   if (!adaYangSelesai) {
     throw new SessionActionError(
       'Kandidat ini belum menyelesaikan satu test pun. Keputusan lanjut/tidak sebaiknya diambil ' +

@@ -103,6 +103,7 @@ const RINGKAS_CORONG = {
       interviewMinutes: true,
       ujianSaatLolos: true,
       linkBaruSejak: true,
+      alur: true,
       progress: {
         select: { interviewOutcome: true, offerStatus: true, onboardingStatus: true },
       },
@@ -228,6 +229,8 @@ export function dasarTidakLolos(
     ujianDijawab: dijawab(l.ujian),
     modeWa: modePrescreeningKandidat(l) === 'WHATSAPP',
     dipetakan: l.paket !== null,
+    alurGabung: s?.alur === 'GABUNG',
+    psikotesSelesai: s ? s.attempts.every((a) => isAttemptFinished(a.status)) : false,
   };
 }
 
@@ -359,6 +362,7 @@ export type BarisUntukTab = {
     interviewMinutes: number;
     ujianSaatLolos: boolean | null;
     linkBaruSejak: Date | null;
+    alur: string | null;
     progress: {
       interviewOutcome: InterviewOutcome | null;
       offerStatus: OfferStatus | null;
@@ -412,6 +416,7 @@ export function untukTab(a: BarisUntukTab, paketPer: ReadonlyMap<string, PaketTa
           interviewMinutes: a.testSession.interviewMinutes,
           ujianSaatLolos: a.testSession.ujianSaatLolos,
           linkBaruSejak: a.testSession.linkBaruSejak,
+          alur: a.testSession.alur,
           progress: a.testSession.progress,
         }
       : null,

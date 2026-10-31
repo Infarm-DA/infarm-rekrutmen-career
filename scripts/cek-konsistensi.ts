@@ -316,6 +316,7 @@ async function main() {
             interviewAt: true,
             interviewMinutes: true,
             ujianSaatLolos: true,
+            alur: true,
             linkBaruSejak: true,
             progress: { select: { interviewOutcome: true, offerStatus: true, onboardingStatus: true } },
           },

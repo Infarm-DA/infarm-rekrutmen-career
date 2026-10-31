@@ -14,6 +14,7 @@
  * menerima yang layar sembunyikan. Diuji `npm run cek:tahap`.
  */
 import type { KeadaanBaris, TabLamaran } from './tahap';
+import { PESAN_TES_TEKNIS_BELUM } from './alur-gabung';
 
 /** Jalan yang ditempuh "Tidak lolos" untuk satu kandidat. */
 export type JalurTidakLolos =
@@ -49,6 +50,10 @@ export type DasarTidakLolos = {
   modeWa: boolean;
   /** Lamaran sudah dipetakan ke lowongan (paket tahapnya terbaca). */
   dipetakan: boolean;
+  /** Sesi alur gabung psikotes + tes teknis (9i). */
+  alurGabung: boolean;
+  /** Semua tes psikotes selesai (termasuk waktu habis); sesi tanpa psikotes = true. */
+  psikotesSelesai: boolean;
 };
 
 export type PilihanTidakLolos =
@@ -95,6 +100,9 @@ export function pilihTidakLolos(d: DasarTidakLolos): PilihanTidakLolos {
     // Aturan lama (22 September 2026) tetap: link yang belum disentuh boleh
     // dibatalkan, dan alasannya wajib — sesinya ikut dibatalkan.
     if (d.bolehTolakSebelumTes) return { boleh: true, jalur: 'TOLAK_SEBELUM_TES', alasanWajib: true };
+    // Alur gabung (9i butir 17): tidak diputuskan sebelum tes teknis dijawab,
+    // kecuali link kedaluwarsa.
+    if (menungguTesTeknis(d)) return { boleh: false, sebab: PESAN_TES_TEKNIS_BELUM };
     if (d.keadaan === 'SIAP_DITINJAU' || (d.tesSelesai > 0 && d.keadaan === 'KEDALUWARSA')) {
       return { boleh: true, jalur: 'TOLAK_HASIL_TES', alasanWajib: true };
     }
@@ -318,6 +326,17 @@ export function keputusanHasilTes(d: DasarTidakLolos): { pindah: BolehKeputusan;
   }
   const selesaiSemua = d.keadaan === 'SIAP_DITINJAU';
   const kedaluwarsa = d.keadaan === 'KEDALUWARSA';
+  // Alur gabung (9i butir 17): psikotes selesai, tes teknis belum dijawab →
+  // dikunci dengan kalimatnya sendiri. Kedaluwarsa sebelum selesai: Pindahkan
+  // tidak boleh (yang boleh Tidak lolos / Cadangkan / Perpanjang link).
+  if (menungguTesTeknis(d)) {
+    const s = tolak(PESAN_TES_TEKNIS_BELUM);
+    return { pindah: s, cadangkan: s };
+  }
+  const pindahGabungKedaluwarsa =
+    d.alurGabung && kedaluwarsa && !selesaiSemua
+      ? tolak('Link kedaluwarsa sebelum psikotes & tes teknis selesai — Tidak lolos, Cadangkan, atau Perpanjang link.')
+      : null;
   const sedangMengerjakan = !selesaiSemua && !kedaluwarsa && !d.bolehTolakSebelumTes;
   if (sedangMengerjakan) {
     const s = tolak('Sedang mengerjakan psikotes — tunggu selesai.');
@@ -327,5 +346,10 @@ export function keputusanHasilTes(d: DasarTidakLolos): { pindah: BolehKeputusan;
     const s = tolak('Belum menyelesaikan satu tes pun.');
     return { pindah: s, cadangkan: s };
   }
-  return { pindah: { boleh: true }, cadangkan: { boleh: true } };
+  return { pindah: pindahGabungKedaluwarsa ?? { boleh: true }, cadangkan: { boleh: true } };
+}
+
+/** Sesi gabung yang psikotesnya selesai tapi tes teknisnya belum dijawab, link masih hidup. */
+function menungguTesTeknis(d: DasarTidakLolos): boolean {
+  return d.alurGabung && d.psikotesSelesai && !d.ujianDijawab && d.keadaan !== 'KEDALUWARSA' && d.keadaan !== 'SIAP_DITINJAU';
 }
