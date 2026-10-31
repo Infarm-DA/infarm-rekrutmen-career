@@ -1213,6 +1213,12 @@ model ScreeningSubmission {
   applicationId String?      @map("application_id")
   application   Application? @relation(fields: [applicationId], references: [id], onDelete: SetNull)
 
+  /// Sesi gabung pemilik tautan TES TEKNIS ini (9i, 31 Oktober 2026). Terisi =
+  /// tanpa token sendiri, dibuka lewat link `/t/` sesinya, masa berlaku mengikuti
+  /// sesi. NULL = tautan bertoken biasa (`/s/`).
+  testSessionId String?      @map("test_session_id")
+  testSession   TestSession? @relation("TesTeknisSesi", fields: [testSessionId], references: [id], onDelete: SetNull)
+
   /// Lowongan yang terbaca sistem saat tautan dibuat. Dibandingkan dengan
   /// pilihan kandidat, dan kalau berbeda itu bukan kesalahan — justru temuan:
   /// "melamar sebagai X, memilih Y" adalah hal yang perlu diperiksa orang.
@@ -1324,6 +1330,7 @@ model ScreeningSubmission {
   @@index([status])
   @@index([applicationId])
   @@index([agreementId])
+  @@index([testSessionId])
   @@index([hasilTinjauan])
   @@map("screening_submissions")
 }
@@ -1681,6 +1688,14 @@ model TestSession {
   /// terkirim, atau WhatsApp dibuka di antrean. Dibaca jadi lencana merah
   /// "link baru belum dikirim" di tab Psikotes.
   linkBaruSejak DateTime? @map("link_baru_sejak")
+
+  /// Alur gabung psikotes + tes teknis (9i, 31 Oktober 2026): 'GABUNG' = satu link,
+  /// data diri -> psikotes -> tes teknis (terkunci sampai psikotes selesai, dijaga
+  /// server). NULL = sesi lama. Teks, bukan enum. Lihat `alur-gabung.ts`.
+  alur String? @map("alur")
+
+  /// Tautan tes teknis milik sesi gabung (tanpa token sendiri).
+  tesTeknis ScreeningSubmission[] @relation("TesTeknisSesi")
 
   // --- Jadwal interview (hanya untuk keputusan INTERVIEW) ---
   //
