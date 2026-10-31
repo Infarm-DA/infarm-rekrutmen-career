@@ -2223,5 +2223,13 @@ console.log('\nTombol yang dibuang dari tab Psikotes & Tes teknis (9h butir 2):'
   sesuai('server: LIHAT_LINK & RELINK tetap ada', rSesi.includes("case 'LIHAT_LINK':") && rSesi.includes("case 'RELINK':"), true);
 }
 
+// --- Tautan Hitung ulang di Tinjau hasil, hanya admin (9i butir 11) ---
+{
+  const th = readFileSync('src/app/hrd/_ui/TinjauHasilTes.tsx', 'utf8');
+  const ll = readFileSync('src/app/hrd/lamaran/LamaranList.tsx', 'utf8');
+  sesuai('Tinjau hasil: tautan Hitung ulang hanya kalau admin', th.includes('{admin && tesAktif.resultId && (') && th.includes('Hitung ulang ↗'), true);
+  sesuai('Tinjau hasil: admin bawaan false', th.includes('admin = false,'), true);
+  sesuai('Progress rekrutmen meneruskan peran dari guard', ll.includes('admin={adminSaya}'), true);
+}
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
 if (gagal > 0) process.exitCode = 1;

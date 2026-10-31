@@ -242,7 +242,15 @@ export default function TinjauHasilTes({
   penolakanMenyala = true,
   keputusan,
   tahap = null,
+  admin = false,
 }: {
+  /**
+   * Peran dari guard (diteruskan halaman). Admin melihat tautan "Hitung ulang" ke
+   * halaman hasil (9i butir 11) — pengecualian sadar atas "tanpa tautan keluar";
+   * dibuka di tab baru supaya antrean peninjauan tidak hilang. Route hitung ulang
+   * tetap menolak non-admin (403).
+   */
+  admin?: boolean;
   /**
    * Jalur lama (DECIDE) saja: surat penolakan menyala? Untuk kalimat konfirmasi
    * akhir. Bawaan `true` — yang tidak menyebutnya diperlakukan "akan dikabari",
@@ -701,6 +709,17 @@ export default function TinjauHasilTes({
                 status={statusHitungUlang}
                 satuan={tesAktif.metodeScoring === 'KRAEPELIN_GRID_ACCURACY' ? 'soal tersimpan' : 'jawaban'}
               />
+            )}
+            {admin && tesAktif.resultId && (
+              <a
+                href={`/hrd/results/${tesAktif.resultId}`}
+                target="_blank"
+                rel="noreferrer noopener"
+                title="Khusus admin — pilih versi norma dan tulis alasannya di halaman hasil"
+                className="font-medium text-brand-700 hover:text-brand-750"
+              >
+                Hitung ulang ↗
+              </a>
             )}
           </div>
         </div>

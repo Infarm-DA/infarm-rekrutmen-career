@@ -122,7 +122,13 @@ Rancangan awalnya:
 - Hanya dari layar tab Psikotes (& Tes teknis). Kode server tetap. Sesudah Tahap 0 dan 3
   teruji (9h jawaban 8), dan Perpanjang link (Tahap 1) sudah menggantikan Lihat link.
 
-## Tahap 4b — pengganti yang tertinggal dari Tahap 4 (9i butir 9–11, 31 Oktober 2026)
+## Tahap 4b — pengganti yang tertinggal dari Tahap 4 (9i butir 9–11, 31 Oktober 2026) — **SELESAI**
+
+> **Dibangun 31 Oktober 2026** (typecheck, `cek:sesi`, `cek:tahap`). Ganti link = aksi
+> baru `GANTI_LINK` (RELINK + admin + alasan, link baru selalu dikembalikan untuk Salin);
+> RELINK lama tidak diubah. Riwayat = route baca `GET …/sessions/[id]/riwayat`, disusun
+> `riwayat-sesi.ts`, bagian tertutup yang dimuat saat dibuka; hanya kalau lamaran punya sesi.
+> Hitung ulang = tautan ke `/hrd/results/[id]` di bilah tab tes, dibuka di tab baru.
 
 Tahap kecil tersendiri, sesudah Tahap 5 (memakai Detail kandidat yang sudah ada):
 

@@ -4634,6 +4634,7 @@ export default function LamaranList({
           ) : hasilSesi ? (
             <TinjauHasilTes
               hasil={hasilSesi}
+              admin={adminSaya}
               penilai={items.find((i) => i.testSessionId === hasilFor)?.penilaian ?? null}
               keNilai={hasilKeNilai}
               segarkan={() => router.refresh()}
