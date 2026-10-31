@@ -7,27 +7,27 @@ ditulis **tebal**, persis seperti di layar.
 Semua gambar diambil dari server percobaan, dengan nama dan alamat contoh
 (berawalan "UJI-PANDUAN —"). Di layar Anda, isinya data pelamar sungguhan.
 
-Keadaan per 23 Oktober 2026.
+Keadaan sesudah rilis **psikotes & tes teknis satu link** (keputusan HRD 9g–9i,
+disusun 31 Oktober 2026).
 
-> **Sudah diputuskan 30 Oktober 2026, BELUM ada di aplikasi.** Panduan di bawah masih
-> menerangkan layar yang sekarang. Setelah perubahan ini terpasang, bagian yang
-> bertanda "akan berubah" diperbarui:
+> **Yang baru di rilis ini, ringkasnya:**
 >
-> - Keputusan bisa dijalankan **sekaligus untuk banyak kandidat** — di Lolos CV
->   (Pindahkan ke Psikotes, Cadangkan, Tidak lolos) dan di Psikotes & Tes teknis
->   (Pindahkan ke Interview, Cadangkan, Tidak lolos). Kandidat yang sedang mengerjakan
->   tes tidak ikut diproses dan disebut namanya.
-> - Prescreening lewat WhatsApp: **Catat keputusan dihapus**. Kandidat langsung
->   dipindahkan, dicadangkan, atau tidak diloloskan dari barisnya.
-> - **Tinjau hasil** jadi satu jendela untuk Lolos CV, Psikotes & Tes teknis, dan
->   Interview.
-> - **Perpanjang link** menggantikan "Buka kembali": tanggal + jam, alasan boleh
->   kosong, link yang sama ditampilkan dengan tombol Salin.
-> - Di tab Psikotes & Tes teknis, **Buka sesi, Lihat link tes, dan Buat link baru**
->   dihilangkan dari layar.
-> - **Rincian lamaran** dan **Ubah data & posisi** jadi satu panel **Detail Kandidat**.
-> - **Mengundurkan diri** wajib memilih alasan.
-> - Tombol **Cadangan** berganti tulisan jadi **Cadangkan**.
+> - Psikotes dan tes teknis dikirim dalam **satu link**, di satu tab **Psikotes & Tes
+>   teknis**, dan diputuskan **sekali**: Pindahkan ke Interview · Cadangkan · Tidak lolos
+>   (bagian 5–6).
+> - Prescreening WhatsApp **tidak dicatat lagi** — langsung Pindahkan ke Psikotes ·
+>   Cadangkan · Tidak lolos, juga untuk banyak kandidat sekaligus (bagian 4).
+> - **Tidak lolos final**: "Buka lagi" tidak ada lagi, dan ada langkah konfirmasi akhir
+>   (bagian 8).
+> - **Perpanjang link** menggantikan "Buka kembali" dan "Lihat link tes" (bagian 5).
+> - **Paket tes lowongan terkunci** setelah link pertama terkirim (bagian 1).
+> - **Detail kandidat** menggantikan Rincian / Rincian lamaran / Ubah data & posisi.
+> - **Mengundurkan diri** wajib memilih alasan; tombol Cadangan menjadi **Cadangkan**.
+> - Template undangan perlu disunting sekali dengan `{{isi_tes}}` dan `{{aturan_waktu}}`
+>   (bagian 2).
+>
+> Sebagian gambar di panduan ini masih menunjukkan layar sebelum rilis; yang sudah tidak
+> berlaku dibuang, dan gambar baru menyusul.
 
 ---
 
@@ -39,8 +39,8 @@ Keadaan per 23 Oktober 2026.
 3. [Menyiapkan soal prescreening dan template pesan](#2-menyiapkan-soal-prescreening-dan-template-pesan)
 4. [Lamaran masuk dan Inbox](#3-lamaran-masuk-dan-inbox)
 5. [Lolos CV: prescreening lewat WhatsApp](#4-lolos-cv-prescreening-lewat-whatsapp)
-6. [Psikotes: mengirim link dan membantu kandidat](#5-psikotes-mengirim-link-dan-membantu-kandidat)
-7. [Membaca hasil psikotes dan memutuskan](#6-membaca-hasil-psikotes-dan-memutuskan)
+6. [Psikotes & Tes teknis: mengirim link dan membantu kandidat](#5-psikotes--tes-teknis-mengirim-link-dan-membantu-kandidat)
+7. [Membaca hasil psikotes & tes teknis dan memutuskan](#6-membaca-hasil-psikotes--tes-teknis-dan-memutuskan)
 8. [Mengirim hasil ke user peminta](#7-mengirim-hasil-ke-user-peminta)
    - [Norma & tafsir (administrator)](#7a-norma--tafsir-administrator)
 9. [Tidak lolos, Mengundurkan diri, Cadangan](#8-tidak-lolos-mengundurkan-diri-cadangan)
@@ -118,8 +118,7 @@ Kerjakan daftar ini sekali, sebelum meloloskan pelamar pertama.
   membaca ketentuan kerja. Pastikan akses dokumennya "Siapa saja yang memiliki
   link".
 - [ ] *Isi user peminta* di setiap lowongan: siapa yang ikut interview dan
-  siapa yang menerima hasil — dan hasil apa saja (Prescreening, Psikotes, Tes
-  teknis). Tanpa user peminta, hasil tes tidak bisa dikirim ke siapa pun. Di
+  siapa yang menerima hasil — dan hasil apa saja (**Prescreening**, **Hasil tes**). Tanpa user peminta, hasil tes tidak bisa dikirim ke siapa pun. Di
   lowongan TRIAL, baru satu dari tiga user yang dicentang menerima hasil
   psikotes.
 - [ ] *Satu akun per orang.* Saat ini HRD memakai akun bersama. Minta
@@ -173,8 +172,8 @@ menunjukkan tahap mana yang akan dilalui pelamar.*
 **Tambah user**. Atur centangnya:
 
 - **Ikut interview** — otomatis diundang sebagai tamu interview.
-- **Terima hasil**: **Prescreening** / **Psikotes** / **Tes teknis** — bagian mana yang
-  boleh dibaca orang itu.
+- **Terima hasil**: **Prescreening** / **Hasil tes** — bagian mana yang boleh dibaca
+  orang itu. **Hasil tes** mencakup psikotes dan tes teknis sekaligus.
 
 **Yang diterima pelamar**, urut sesuai tahapnya:
 
@@ -183,8 +182,9 @@ menunjukkan tahap mana yang akan dilalui pelamar.*
 2. **Tautan SoW (Google Docs)** — tempel tautan dokumennya. Kosong = tidak
    memakai SoW.
 3. **Paket psikotes** — tekan tes yang dipakai, sesuai urutan dikerjakan.
-   Tidak memilih satu pun = tahap Psikotes dilewati.
-4. **Tes teknis** — dikirim sesudah lolos psikotes. Opsional.
+4. **Tes teknis** — dikerjakan lewat **link yang sama** dengan psikotes, dan baru terbuka
+   setelah semua psikotesnya selesai. Opsional. Lowongan boleh memakai psikotes saja, tes
+   teknis saja, atau keduanya. Tanpa keduanya, tahap Psikotes & Tes teknis dilewati.
 5. **Formulir data diri** — ikut undangan interview. Opsional.
 
 Tekan **Simpan perubahan**. Tunggu sampai muncul tulisan "Perubahan
@@ -202,9 +202,13 @@ tersimpan."
 > **Cara mengatasi:** setiap kali memasang soal prescreening, langsung tulis
 > templatenya juga (bagian 2).
 
-> **Perlu diingat — mengubah paket tes tidak mengubah link yang sudah
-> terkirim.** Pelamar yang sudah memegang link tetap mengerjakan paket lama.
-> Halaman ini menyebut berapa orang yang terdampak sebelum Anda menyimpan.
+> **Perlu diingat — paket tes terkunci setelah link pertama terkirim.** Sebelum link
+> pertama lowongan dikirim, jendela kirim menampilkan ringkasan paket psikotes dan tes
+> teknisnya. Sesudahnya, isian tes di halaman ini terkunci dengan keterangan "Dikunci
+> karena N kandidat sudah menerima link". Kalau benar-benar perlu diubah, minta
+> administrator — perubahannya hanya berlaku untuk kandidat berikutnya; yang sudah
+> menerima link tetap memakai isi lama. Tinjau hasil menyebut versi paket yang dipakai
+> tiap kandidat.
 
 ---
 
@@ -234,6 +238,10 @@ data diri, jenis form harus ada lebih dulu (**+ Tambah jenis**).
 > soal yang sudah terbit membuat versi baru. Pelamar yang sudah dikirimi tetap
 > memakai versi lama.
 
+> **Perlu diingat — dokumen tes teknis ikut terkunci.** Dokumen tes teknis yang dipakai
+> lowongan yang sudah mengirim link tidak bisa disimpan sebagai versi baru. Pakai
+> **Gandakan dokumen**, sunting salinannya, lalu pasang di lowongan lain.
+
 ### Template prescreening WhatsApp (wajib kalau memakai prescreening)
 
 1. **Template pesan** → **Prescreening** → pilih lowongannya di kiri.
@@ -249,18 +257,25 @@ data diri, jenis form harus ada lebih dulu (**+ Tambah jenis**).
 ![Template prescreening WhatsApp](panduan/gambar/03-template-prescreening.png)
 *Pratinjau di kanan sudah terisi soal dan tautan SoW lowongan itu.*
 
-### Template undangan psikotes dan Tidak lolos (opsional)
+### Template undangan psikotes & tes teknis, dan Tidak lolos (opsional)
 
 Keduanya satu bunyi untuk semua lowongan, terpisah untuk **Email** dan
-**WhatsApp**. Kalau belum disimpan, aplikasi memakai naskah bawaan — dan naskah
-itu sudah sah dipakai.
+**WhatsApp** (WhatsApp boleh beberapa versi, dipakai bergiliran). Kalau belum
+disimpan, aplikasi memakai naskah bawaan — dan naskah itu sudah sah dipakai.
 
 ![Template undangan psikotes](panduan/gambar/03-template-psikotes.png)
-*Template undangan psikotes. Baris `{{link}}` wajib ada.*
+*Template undangan. Baris `{{link}}` wajib ada. (Gambar sebelum rilis; penanda baru
+belum tampil.)*
 
-Aturan template undangan psikotes:
+Aturan template **Undangan psikotes & tes teknis**:
 
-- `{{link}}` **wajib ada** — di situlah link tes kandidat disisipkan.
+- `{{link}}` **wajib ada** — di situlah link kandidat disisipkan.
+- `{{isi_tes}}` — diisi otomatis menurut lowongan kandidat: "tes psikotes dan tes
+  teknis", "tes psikotes", atau "tes teknis". Pakai di kalimat "lolos ke tahap
+  `{{isi_tes}}`".
+- `{{aturan_waktu}}` — diisi "Setiap tes psikotes memiliki batas waktu yang berjalan
+  sejak Anda menekan tombol Mulai." kalau link memuat psikotes; untuk tes teknis saja
+  barisnya hilang. Tulis di barisnya sendiri.
 - **Nama asli tes tidak boleh disebut** (PAPI, DISC, CFIT, dan seterusnya).
   Kandidat hanya melihat nama samaran "Tes A", "Tes Kerja B".
 - **Jangan menulis lama berlaku dalam hari/minggu.** Tulis "24 jam". Link
@@ -268,9 +283,21 @@ Aturan template undangan psikotes:
   mengulur.
 - Pertahankan kalimat "mohon tidak diteruskan kepada orang lain".
 
+Di pratinjau, pilih **Lowongan kandidat contoh** (Psikotes + tes teknis · Psikotes saja ·
+Tes teknis saja) untuk melihat bunyi ketiganya.
+
+> **Sesaat setelah rilis — sunting template yang tersimpan.** Template lama tidak
+> berubah sendiri dan masih berbunyi "tes psikotes" untuk semua lowongan. Di saluran
+> **Email** dan **setiap versi WhatsApp**: ganti "tes psikotes" pada kalimat "lolos ke
+> tahap …" dengan `{{isi_tes}}`; potong kalimat "… pastikan sambungan internet stabil,
+> karena waktunya berjalan sejak Anda menekan tombol Mulai." menjadi "… pastikan
+> sambungan internet stabil." lalu tulis `{{aturan_waktu}}` di baris baru; periksa
+> pratinjau ketiga kombinasi; simpan. **Kirim ulang undangan** untuk kandidat lama tetap
+> memakai bunyi surat yang dulu terkirim.
+
 > **Perlu diingat — tombol {{tenggat}} jangan dipakai.** Di template undangan
-> psikotes masih ada tombol sisipan `{{tenggat}}`, tetapi template yang
-> memakainya akan ditolak saat disimpan.
+> masih ada tombol sisipan `{{tenggat}}`, tetapi template yang memakainya akan
+> ditolak saat disimpan.
 > **Cara mengatasi:** tulis "24 jam" sebagai kalimat biasa.
 
 ![Template Tidak lolos](panduan/gambar/03-template-tidak-lolos.png)
@@ -282,9 +309,12 @@ Aturan template undangan psikotes:
 
 Semua pelamar ada di **Progress rekrutmen**. Tab di bagian atas adalah tahapnya:
 
-**Inbox** · **Lolos CV** · **Psikotes** · **Tes teknis** · **Interview** ·
+**Inbox** · **Lolos CV** · **Psikotes & Tes teknis** · **Interview** ·
 **Hasil interview** · **Offering** · **Bergabung**, lalu tab penutup
 **Cadangan** · **Mengundurkan diri** · **Tidak lolos**.
+
+Tab **Tes teknis (alur lama)** hanya muncul kalau masih ada kandidat dari sebelum rilis
+di sana.
 
 Titik hijau di depan nama tab = ada yang menunggu Anda. Kotak **Posisi** di atas
 tabel menyaring satu lowongan.
@@ -316,10 +346,10 @@ tes langsung terbit dan dikirim setelah Anda menekan **Simpan & jalankan** lalu
 > dengan Tes Kraepelin. Tidak perlu diubah.
 
 > **Perlu diingat — salah ketik bisa dibetulkan.** Jangan mencatat lamaran
-> baru. Tekan **Rincian** di baris orangnya, lalu **Ubah data**.
+> baru. Buka menu **⋯** di baris orangnya → **Detail kandidat** → **Edit**.
 
 ![Tab Inbox](panduan/gambar/04-inbox.png)
-*Tab Inbox. Tombol utama tiap baris: Lolos CV.*
+*Tab Inbox. Tombol utama tiap baris: Pindahkan ke Lolos CV.*
 
 ---
 
@@ -327,9 +357,9 @@ tes langsung terbit dan dikirim setelah Anda menekan **Simpan & jalankan** lalu
 
 ### Memindahkan pelamar ke Lolos CV
 
-- **Satu orang:** tekan **Lolos CV** di barisnya.
-- **Banyak orang:** centang barisnya, lalu tekan **Lolos CV & petakan posisi**
-  di bilah yang muncul.
+- **Satu orang:** tekan **Pindahkan ke Lolos CV** di barisnya.
+- **Banyak orang:** centang barisnya, lalu tekan **Pindahkan ke Lolos CV…** di bilah
+  yang muncul.
 
 Di jendela **Pindahkan ke Lolos CV**, pastikan **Posisi** tiap orang benar dan
 nomor WhatsApp-nya terbaca (di bawah kotak tertulis "terbaca +62 …"). Kotak
@@ -376,70 +406,78 @@ Tekan **Simpan & pindahkan**. **Tidak ada pesan yang dikirim** dari langkah ini.
 > belum masuk antrean dan siapkan ulang. Antrean yang sudah tersimpan bisa
 > dilanjutkan lewat tombol **Antrean WhatsApp: … lanjutkan** di atas tabel.
 
-### Mencatat keputusan
-
-> **Akan berubah (30 Oktober 2026):** pop-up Catat keputusan dihapus. Setelah membaca
-> jawaban di WhatsApp, pilih langsung **Pindahkan ke Psikotes**, **Cadangkan**, atau
-> **Tidak lolos** di baris kandidat — boleh untuk banyak kandidat sekaligus. Sikap SoW
-> dan catatan tidak dicatat lagi.
+### Memutuskan setelah prescreening
 
 Setelah WhatsApp dibuka, barisnya berbunyi "Dikirim lewat WA · menunggu
-jawaban". Begitu kandidat membalas, tekan **Catat keputusan**:
+jawaban". Baca jawaban kandidat di WhatsApp, lalu putuskan langsung dari barisnya
+— atau centang banyak kandidat dan pakai bilah tindakan:
 
-![Menunggu jawaban WhatsApp](panduan/gambar/06-menunggu-jawaban-wa.png)
-*Tab Lolos CV: tombol utamanya berganti jadi Catat keputusan.*
+- **Pindahkan ke Psikotes** — kandidat pindah ke tab **Psikotes & Tes teknis**. Tidak
+  mengirim apa pun.
+- **Cadangkan** — ditahan dulu (bagian 8).
+- **Tidak lolos** — alasan dari daftar, cara mengabari, lalu konfirmasi akhir (bagian 8).
 
+Jawaban, sikap SoW, dan catatan **tidak dicatat** di aplikasi; jawabannya tetap ada di
+WhatsApp. Keputusan massal boleh untuk siapa saja, termasuk yang sudah menjawab.
 
-1. Catat sikap kandidat terhadap SoW: **Setuju**, **Tidak setuju**, atau
-   **Belum menjawab**.
-2. Tulis catatan (wajib kalau tidak lolos; tidak pernah sampai ke kandidat).
-3. Pilih:
-   - **Lanjut ke psikotes** — pindah ke tab Psikotes. Tidak mengirim apa pun.
-   - **Cadangan** — ditahan dulu.
-   - **Tidak lolos** — membuka jendela kabar (lihat bagian 8).
-
-![Catat keputusan prescreening](panduan/gambar/06-catat-keputusan.png)
-*Jawaban kandidat ada di WhatsApp dan tidak disimpan di aplikasi.*
+Untuk prescreening **lewat aplikasi**, jawabannya tersimpan: tekan **Tinjau hasil**, baca
+jawabannya, lalu pakai tombol keputusan yang sama di bawah jendela. Kalau tautannya
+kedaluwarsa sebelum dijawab, pakai **Perpanjang link** (bagian 5). "Batalkan lolos CV"
+tidak ada lagi.
 
 ---
 
-## 5. Psikotes: mengirim link dan membantu kandidat
+## 5. Psikotes & Tes teknis: mengirim link dan membantu kandidat
 
-### Mengirim link psikotes
+Satu kandidat menerima **satu link** untuk psikotes dan tes teknis lowongannya, dengan
+**satu masa berlaku**. Urutan di dalam link: data diri (sekali saja) → psikotes → tes
+teknis. Tes teknis terkunci sampai semua psikotes selesai.
 
-1. Tab **Psikotes**. Chip **Belum dikirim link** menyaring yang belum dikirimi.
-2. Tekan **Kirim link psikotes** di barisnya (atau centang banyak orang).
+### Mengirim link
+
+1. Tab **Psikotes & Tes teknis**. Chip **Belum dikirim** menyaring yang belum dikirimi.
+2. Tekan **Kirim link psikotes** di barisnya (untuk lowongan tes teknis saja tombolnya
+   **Kirim link tes teknis**), atau centang banyak orang.
 3. Pilih saluran:
    - **Email** (bawaan) — tercatat terkirim/gagal, yang gagal muncul di
      **Surat belum terkirim**.
    - **WhatsApp** — antrean seperti prescreening, tanpa catatan terkirim.
-4. Periksa paket tes dan pesannya. Tekan **Kirim 1 email**, lalu pada
-   penegasan, periksa nama dan alamat sekali lagi dan tekan **Ya, kirim
-   sekarang**.
+4. Kalau ini **link pertama** lowongan itu, jendelanya menampilkan ringkasan paket
+   psikotes dan tes teknis beserta keterangan "Setelah link pertama terkirim, isian ini
+   dikunci". Periksa paketnya sungguh-sungguh.
+5. Periksa pesannya. Tekan **Kirim 1 email**, lalu pada penegasan, periksa nama dan
+   alamat sekali lagi dan tekan **Ya, kirim sekarang**.
 
 ![Kirim link psikotes](panduan/gambar/07-kirim-link-psikotes.png)
-*Paket tes mengikuti Rincian lowongan. Kandidat hanya melihat nama samaran.*
+*Paket tes mengikuti Rincian lowongan. Kandidat hanya melihat nama samaran. (Gambar
+sebelum rilis.)*
 
 ![Penegasan sebelum email berangkat](panduan/gambar/07-penegasan-email.png)
 *Penegasan menyebut siapa dan ke alamat mana.*
 
 > **Perlu diingat — link berlaku 7 hari, pesan menyebut 24 jam.** Disengaja,
 > supaya kandidat tidak menunda. Kandidat yang terlambat sehari masih bisa
-> mengerjakan.
-
-> **Perlu diingat — keterangan baris bisa keliru.** Kandidat yang sudah lolos
-> prescreening kadang berketerangan "langsung dari Lolos CV — lowongan tanpa
-> prescreening". Abaikan; keputusan prescreening-nya tetap tercatat.
+> mengerjakan. Halaman kandidat sengaja tidak menyebut tanggal berlakunya.
 
 ### Yang dilihat kandidat
 
-Kandidat membuka link, mengisi data diri, lalu mengerjakan tes satu per satu.
-Waktu tes baru berjalan saat kandidat menekan **Mulai tes sekarang**. Pada
-Tes Kerja B (CFIT), tiap bagian punya video instruksi dan baru dimulai saat
-kandidat menekan **Mulai bagian 1**, **Mulai bagian 2**, dan seterusnya.
+Kandidat membuka link, mengisi data diri, lalu mengerjakan tes satu per satu dari
+daftar tes. Waktu tiap tes psikotes baru berjalan saat kandidat menekan **Mulai tes
+sekarang**. Pada Tes Kerja B (CFIT), tiap bagian punya video instruksi dan baru dimulai
+saat kandidat menekan **Mulai bagian 1**, **Mulai bagian 2**, dan seterusnya.
+
+Setelah psikotes terakhir selesai, kandidat kembali ke daftar tes. Tes teknis sekarang
+terbuka dengan tombol **Lanjut ke Tes teknis** dan keterangan "Satu tes lagi: Tes
+teknis. Selesaikan sebelum masa berlaku link habis." Tes teknis tidak punya batas waktu
+selain masa berlaku link, jawabannya tersimpan otomatis selama diketik, dan hanya bisa
+dikirim satu kali. Namanya di layar kandidat tetap "Tes teknis".
+
+Panel informasi di daftar tes menyesuaikan lowongannya: psikotes saja, psikotes + tes
+teknis ("Informasi penting pelaksanaan tes"), atau tes teknis saja ("Informasi penting
+pelaksanaan tes teknis", tanpa poin batas waktu).
 
 ![Halaman pembuka kandidat](panduan/gambar/08-kandidat-pembuka.png)
-*Kandidat melihat "Tes A", "Tes B", … bukan nama asli tesnya.*
+*Kandidat melihat "Tes A", "Tes B", … bukan nama asli tesnya. (Gambar sebelum rilis.)*
 
 ![Formulir data diri kandidat](panduan/gambar/08-kandidat-data-diri.png)
 *Email dan nomor sudah terisi dari lamaran; posisi tidak bisa diubah kandidat.*
@@ -453,81 +491,44 @@ kandidat menekan **Mulai bagian 1**, **Mulai bagian 2**, dan seterusnya.
 ![Soal CFIT](panduan/gambar/08-tes-cfit-soal.png)
 *Soal bergambar, dengan tombol Perbesar gambar.*
 
-![Selesai](panduan/gambar/08-kandidat-selesai.png)
-*Setelah semua tes selesai.*
-
 ### Memantau
 
-Chip di tab Psikotes: **Belum dikirim link** · **Menunggu / mengerjakan** ·
-**Perlu ditinjau** · **Kedaluwarsa** · **Link baru belum dikirim**.
+Setiap baris berlencana keadaan, beserta kanal pengirimannya (Email/WA):
 
-![Tab Psikotes](panduan/gambar/07-tab-psikotes.png)
-*Chip saringan di atas tabel, lengkap dengan jumlahnya.*
+**Belum dikirim** · **Terkirim** · **Dibuka** · **Mengerjakan psikotes** · **Psikotes
+selesai, tes teknis belum** · **Selesai** · **Kedaluwarsa**.
+
+"Dibuka" berarti kandidat sudah **mengisi data diri** — sekadar membuka halaman tidak
+dihitung, karena pemindai antivirus juga membuka tautan. Chip di atas tabel menyaring
+menurut lencana yang sama.
 
 ### Membantu kandidat yang bermasalah
 
-> **Akan berubah (30 Oktober 2026):** "Buka kembali" dan "Lihat link tes" diganti satu
-> tombol **Perpanjang link** (tanggal + jam, link sama + Salin). Buat link baru, Buka
-> sesinya, batalkan sesi, dan tambah waktu tes tidak tampil lagi di tab ini.
-
-Semua tombol di bawah ada di menu **⋯** pada baris kandidat di tab **Psikotes**,
-kecuali **Buat link baru**.
-
-![Menu ⋯ di tab Psikotes](panduan/gambar/11-menu-psikotes.png)
-*Menu ⋯: Cadangan, Mengundurkan diri, Tidak lolos, lalu tombol bantuan.*
+Tombol bantuan ada di menu **⋯** pada baris kandidat. Buka sesi, Lihat link tes, Buat
+link baru, Batalkan sesi, dan Tambah waktu **tidak ada lagi** di tab ini.
 
 | Masalah | Tombol | Yang terjadi |
 |---|---|---|
-| Kandidat kehilangan pesannya | **Lihat link tes** → **Salin link** | Link yang **sama** ditampilkan, untuk dikirim ulang lewat WhatsApp. Pembukaannya tercatat atas nama Anda |
-| Email tidak sampai / alamat salah ketik | **Rincian** → **Ubah data** (betulkan alamat), lalu **Kirim ulang undangan** | Email dikirim ulang dengan link yang sama |
-| Link sudah kedaluwarsa, tes belum dikerjakan | **Buka kembali** | Link lama berlaku lagi sampai tanggal yang Anda pilih. Alasan wajib. Tidak ada surat — kabari kandidat sendiri |
-| Link diduga bocor ke orang lain | **Buat link baru** (di halaman sesi) | Link lama **langsung mati**, link baru harus dikirim |
+| Kandidat kehilangan pesannya | **Perpanjang link** → **Salin** | Link yang **sama** ditampilkan untuk dikirim ulang lewat WhatsApp. Pembukaannya tercatat atas nama Anda |
+| Link hampir/sudah kedaluwarsa, tes belum selesai | **Perpanjang link** | Pilih tanggal + jam baru (bawaan 23.59 WIB), alasan boleh kosong. Psikotes dan tes teknis diperpanjang sekaligus, linknya tetap sama. Tidak ada surat — kabari kandidat sendiri |
+| Email tidak sampai / alamat salah ketik | **Detail kandidat** → **Edit** (betulkan alamat), lalu **Kirim ulang undangan** | Email dikirim ulang dengan link yang sama dan bunyi surat yang dulu |
+| Link diduga bocor ke orang lain | **Ganti link** di **Detail kandidat** — **khusus administrator**, alasan wajib | Link lama **langsung mati**; link baru ditampilkan dengan **Salin** dan pilihan kirim ulang |
 
-![Buka kembali](panduan/gambar/11-buka-kembali.png)
-*Buka kembali: pilih tanggal berlaku dan tulis alasannya.*
-
-![Kirim ulang undangan](panduan/gambar/11-kirim-ulang-undangan.png)
-*Kirim ulang undangan memakai link yang sama.*
-
-> **Perlu diingat — Buka kembali hanya untuk tes yang belum dikerjakan.** Tes
-> yang sudah dikirim tidak bisa diulang dengan tombol ini, supaya waktunya sama
-> untuk semua kandidat.
-
-> **Perlu diingat — "Buat link baru" sulit dicari.** Tombolnya ada di **halaman
-> sesi**, dan halaman itu tidak tertaut dari tab Psikotes.
-> **Cara mengatasi:** untuk sebagian besar masalah, **Lihat link tes**,
-> **Kirim ulang undangan**, atau **Buka kembali** sudah cukup. Kalau link
-> memang harus diganti, minta administrator membukakan halaman sesi kandidat
-> itu, lalu tekan **Buat link baru** → **Ya, buat link baru**.
-
-![Halaman sesi](panduan/gambar/11-halaman-sesi.png)
-*Halaman sesi: Perpanjang masa berlaku, Buat link baru, Batalkan sesi.*
+> **Perlu diingat — Perpanjang link hanya untuk yang belum selesai.** Tes yang sudah
+> dikirim kandidat tidak bisa diulang, supaya waktunya sama untuk semua kandidat.
 
 > **Perlu diingat — lencana merah "Link baru belum dikirim".** Muncul kalau link
 > sudah diganti tetapi link barunya belum dikirim ke kandidat. Link lama sudah
 > mati, jadi kandidat tidak bisa masuk.
-> **Cara mengatasi:** buka menu **⋯** pada barisnya dan tekan **Kirim link
-> baru** — tombol utama di baris itu justru **Buka kembali**, jangan tertukar.
-> Lencananya hilang sendiri setelah email terkirim atau WhatsApp dibuka.
-
-![Lencana link baru belum dikirim](panduan/gambar/11-lencana-link-baru.png)
-*Baris berlencana merah. "Kirim link baru" ada di menu ⋯.*
-
-> **Perlu diingat — sesudah "Kirim link baru", Kirim ulang undangan tidak
-> muncul.** Untuk kandidat itu, tombol **Kirim ulang undangan** tidak tampil
-> lagi.
-> **Cara mengatasi:** pakai **Lihat link tes** lalu kirim lewat WhatsApp, atau
-> kirim lagi lewat **Kirim link baru**.
+> **Cara mengatasi:** tekan **Kirim link baru** di barisnya. Lencananya hilang sendiri
+> setelah email terkirim atau WhatsApp dibuka.
 
 ---
 
-## 6. Membaca hasil psikotes dan memutuskan
+## 6. Membaca hasil psikotes & tes teknis dan memutuskan
 
-Begitu kandidat selesai, barisnya pindah ke chip **Perlu ditinjau**. Tekan
-**Tinjau hasil**.
-
-![Perlu ditinjau](panduan/gambar/09-perlu-ditinjau.png)
-*Chip "Perlu ditinjau" bertitik hijau.*
+Begitu kandidat menyelesaikan psikotes **dan** tes teknisnya, lencananya **Selesai**.
+Tekan **Tinjau hasil**.
 
 ### Cara membaca jendela Tinjau hasil
 
@@ -535,10 +536,12 @@ Begitu kandidat selesai, barisnya pindah ke chip **Perlu ditinjau**. Tekan
   **Lowongan**, email, dan kapan tesnya **Selesai**. Di bawahnya keadaan
   keputusan — "Menunggu keputusan HRD", atau "Diputuskan **Lanjut interview** ·
   tanggal · nama". Di kanan: tombol **Kirim hasil ke user** dan ✕.
-- **Tab:** **Prescreening**, lalu satu tab per tes, dengan nama asli dan nama
-  samarannya ("Tes CFIT Tes Kerja B"). Lencana kuning **"1 catatan"** (atau
-  "perlu diperiksa") di sebelah nama tab = ada catatan yang perlu dibaca di tab
-  itu.
+- **Tab:** **Prescreening**, lalu satu tab per tes psikotes, dengan nama asli dan nama
+  samarannya ("Tes CFIT Tes Kerja B"), lalu tab **Tes teknis** berisi jawabannya.
+  Lencana kuning **"1 catatan"** (atau "perlu diperiksa") di sebelah nama tab = ada
+  catatan yang perlu dibaca di tab itu.
+- **Label versi paket** menyebut paket yang dipakai kandidat itu, misalnya "PAPI · DISC ·
+  CFIT + Tes teknis 'Excel dasar' v2".
 - **Bilah tipis di bawah tab** menyebut tabel penilaian yang dipakai
   ("Dihitung dengan norma … versi …") dan mengingatkan: skor DISC, PAPI, dan
   Belbin hanya bermakna untuk orang itu sendiri — *jangan dibandingkan antar
@@ -631,24 +634,33 @@ tombol **Tampilkan jawaban per soal**).
 
 ### Memutuskan
 
-> **Akan berubah (30 Oktober 2026):** tombolnya jadi **Pindahkan ke [tahap berikutnya]**,
-> **Cadangkan**, dan **Tidak lolos**, dan keputusan yang sama bisa dijalankan untuk
-> banyak kandidat sekaligus dari daftar.
+Satu keputusan untuk psikotes dan tes teknis sekaligus. Di bagian bawah jendela, tulis
+catatan bila perlu, lalu pilih:
 
-Di bagian bawah jendela, tulis alasan atau catatan, lalu pilih:
+- **Pindahkan ke Interview** — kandidat dinyatakan lolos psikotes dan tes teknis, dan
+  pindah ke tab Interview. Tidak mengirim apa pun.
+- **Cadangkan** — ditahan dulu.
+- **Tidak lolos** — alasan dari daftar, cara mengabari, lalu konfirmasi akhir (bagian 8).
 
-- **Lolos, lanjut …** (tes teknis atau interview, tergantung lowongan) —
-  memindahkan kandidat. Tidak mengirim apa pun.
-- **Cadangan** — ditahan dulu.
-- **Tidak lolos** — alasan wajib, lalu jendela kabar (bagian 8).
+Keputusan yang sama bisa dijalankan untuk **banyak kandidat** dari daftar: centang
+barisnya, lalu pakai bilah tindakan. Dialog konfirmasinya menyebut nama semua kandidat
+yang dipilih.
 
-Sebaiknya kirim hasil ke user peminta (bagian 7) **sebelum** menekan Lolos,
-selagi jendelanya terbuka.
+> **Perlu diingat — keputusan baru bisa diambil setelah psikotes DAN tes teknis
+> selesai.** Kandidat yang sedang mengerjakan tidak bisa diputuskan; pada aksi massal ia
+> dilewati, dan nama serta alasannya disebut dalam kotak kuning. Pengecualiannya link yang
+> sudah **kedaluwarsa**: kandidat boleh Tidak lolos, Cadangkan, atau Anda perpanjang
+> linknya. Mengundurkan diri tetap bisa kapan saja.
 
-Bilah keputusan ini hanya ada kalau jendelanya dibuka dari tab **Psikotes**
-atau **Tes teknis**. Dari tab lain (Interview, Offering, …) hasilnya **hanya
-dibaca**: keputusan yang sudah diambil tertulis di bagian atas jendela, dan
-tombol keputusannya tidak ada.
+> **Perlu diingat — keputusan atas hasil tes hanya di tab Psikotes & Tes teknis.**
+> Sesudah kandidat pindah ke Interview, keputusannya tidak bisa diubah dari halaman sesi.
+> Kalau orangnya ternyata tidak dilanjutkan, pakai **Tidak lolos** di Progress
+> rekrutmen.
+
+Sebaiknya kirim hasil ke user peminta (bagian 7) **sebelum** memindahkan, selagi
+jendelanya terbuka. Dari tab lain (Interview, Offering, …) hasilnya **hanya dibaca**.
+
+---
 
 ---
 
@@ -657,8 +669,8 @@ tombol keputusannya tidak ada.
 1. Di jendela **Tinjau hasil**, tekan **Kirim hasil ke user** di kanan atas.
    Jendela kecil **Kirim hasil ke user departemen pengguna** terbuka di atasnya.
 2. Centang user yang akan dikirimi, dan bagian yang boleh dibacanya
-   (**Prescreening**, **Psikotes**). Centangnya terisi dari pengaturan Rincian
-   lowongan.
+   (**Prescreening**, **Hasil tes (psikotes & tes teknis)**). Centangnya terisi dari
+   pengaturan Rincian lowongan.
 3. Atur **Tautan berlaku** (bawaan 30 hari).
 4. Tekan **Kirim ke 1 user** (angkanya sesuai jumlah yang dicentang).
 
@@ -683,11 +695,12 @@ setiap halaman kertas memuat nama kandidat serta tulisan "Rahasia".
 > catatan HRD, dan jawaban prescreening tidak ikut. Dari prescreening, user
 > hanya membaca keputusan dan sikap SoW.
 
-> **Perlu diingat — hasil yang sudah dikirim membeku.** User membaca hasil
-> persis seperti saat dikirim. Kalau ada tes baru yang selesai, kirim lagi.
-> Tautannya tetap sama.
+> **Perlu diingat — hasil yang sudah dikirim membeku**, termasuk jawaban tes teknis.
+> User membaca hasil persis seperti saat dikirim. Tes teknis yang dijawab sesudah
+> kiriman terakhir baru tampil setelah Anda mengirim lagi — jadi kirim hasil sesudah
+> psikotes dan tes teknis lengkap. Tautannya tetap sama.
 
-> **Perlu diingat — banyak kandidat sekaligus.** Di tab Psikotes, saring satu
+> **Perlu diingat — banyak kandidat sekaligus.** Di tab Psikotes & Tes teknis, saring satu
 > lowongan lewat **Posisi**, centang kandidatnya, lalu pakai **Kirim hasil ke
 > user…** di bilah tindakan. Yang sudah pernah menerima semuanya dilewati.
 
@@ -788,76 +801,74 @@ ini hanya tampilan; hasilnya tidak diubah.
 
 ## 8. Tidak lolos, Mengundurkan diri, Cadangan
 
-Ketiganya ada di menu **⋯** di setiap tab.
+Ketiganya ada di menu **⋯** di setiap tab, dan Tidak lolos serta Cadangkan juga di bilah
+tindakan massal.
 
 ![Menu tindakan](panduan/gambar/05-menu-tindakan.png)
-*Menu ⋯: Cadangan · Mengundurkan diri · Tidak lolos di kelompok pertama.*
+*Menu ⋯: kelompok pertama berisi Cadangkan · Mengundurkan diri · Tidak lolos. (Gambar
+sebelum rilis.)*
 
 ### Tidak lolos
 
+**Tidak lolos final, di semua tab.** Tombol "Buka lagi" tidak ada lagi.
+
 Jendela **Tidak lolos** meminta:
 
-- **Alasan** — catatan internal, tidak pernah sampai ke kandidat. Boleh kosong
-  di Inbox; **wajib** kalau sudah ada hasil yang ditinjau.
+- **Alasan** — wajib dipilih dari daftar, di semua tahap; catatan tambahan boleh.
+  Alasan tidak pernah sampai ke kandidat. Untuk banyak kandidat, alasan boleh satu
+  untuk semua atau ditentukan per kandidat. Di Inbox, posisi tiap kandidat wajib
+  dipilih.
 - **Kabari kandidat lewat**:
   - **Email** — surat penolakan dikirim aplikasi, tercatat terkirim atau gagal.
   - **WhatsApp** — masuk antrean, Anda yang mengirim.
   - **Tidak dikabari** — hanya dicatat.
 
-Lalu tekan tombol di kanan bawah (bunyinya mengikuti pilihan, mis. **Tidak
-lolos & kirim 1 email** atau **Tandai 1 tidak lolos**), dan pada penegasan
-email tekan **Ya, tandai & kirim**.
+Lalu **konfirmasi akhir**: daftar nama, alasan masing-masing, dan cara mengabari, dengan
+kotak peringatan (mis. "Kabar penolakan akan langsung dikirim ke N kandidat dan tidak bisa
+ditarik kembali."). Centang **Saya sudah memeriksa daftar ini**, lalu tekan **Tidak
+loloskan N kandidat**.
 
 ![Tidak lolos di Inbox](panduan/gambar/08-tidak-lolos-inbox.png)
-*Tidak lolos di Inbox, kabar lewat email.*
-
-![Tidak lolos setelah prescreening](panduan/gambar/08-tidak-lolos-prescreening.png)
-*Dari Catat keputusan: catatan otomatis jadi alasan.*
-
-![Tidak lolos di tab Psikotes](panduan/gambar/08-tidak-lolos-psikotes.png)
-*Di tab Psikotes, hanya untuk yang belum mulai mengerjakan.*
+*Tidak lolos di Inbox. (Gambar sebelum rilis — konfirmasi akhir belum tampil.)*
 
 > **Perlu diingat — kandidat yang sedang mengerjakan tes tidak bisa ditolak.**
 > Tunggu sampai selesai, lalu putuskan lewat **Tinjau hasil**.
 
-> **Perlu diingat — surat penolakan tidak bisa ditarik.** Pastikan pilihan
-> kabarnya benar sebelum menekan.
+> **Perlu diingat — keputusan ini tidak bisa dibatalkan, dan surat penolakan tidak
+> bisa ditarik.** Periksa daftar konfirmasinya sungguh-sungguh, terutama pada pilihan
+> massal.
 
 ### Mengundurkan diri
 
-> **Akan berubah (30 Oktober 2026):** alasan wajib dipilih dari daftar (Menerima tawaran
-> kerja lain · Gaji/benefit tidak sesuai · Lokasi atau jarak · Jadwal tidak bisa diikuti
-> · Alasan pribadi/keluarga · Lainnya — untuk "Lainnya" catatan wajib diisi).
-
-Untuk kandidat yang menyatakan tidak melanjutkan. Pilih **Mengundurkan diri**,
-isi alasan (opsional), tekan **Catat mengundurkan diri**. Tidak ada kabar yang
-dikirim, dan link yang masih hidup tidak dimatikan.
+Untuk kandidat yang menyatakan tidak melanjutkan. Pilih **Mengundurkan diri**, pilih
+**alasan** (wajib): Menerima tawaran kerja lain · Gaji/benefit tidak sesuai · Lokasi atau
+jarak · Jadwal tidak bisa diikuti · Alasan pribadi/keluarga · Lainnya. Untuk "Lainnya"
+catatan wajib diisi; untuk yang lain boleh kosong. Tekan **Catat mengundurkan diri**.
+Tidak ada kabar yang dikirim, dan link yang masih hidup tidak dimatikan.
 
 Salah tekan? Buka tab **Mengundurkan diri**, menu **⋯** → **Batalkan
-mengundurkan diri**. Kandidat kembali ke tempat semula.
+mengundurkan diri**. Kandidat kembali ke tempat semula — **kecuali** yang mundur dari
+tahap **Psikotes & Tes teknis**: untuk mereka pembatalannya tidak tersedia.
 
 ![Mengundurkan diri](panduan/gambar/11-mengundurkan-diri.png)
-*Mengundurkan diri: tidak ada kabar yang dikirim.*
+*Mengundurkan diri: tidak ada kabar yang dikirim. (Gambar sebelum rilis — daftar alasan
+belum tampil.)*
 
 ### Cadangan
 
-> **Akan berubah (30 Oktober 2026):** tombolnya bertuliskan **Cadangkan**, dan bisa
-> untuk banyak kandidat sekaligus di Lolos CV, Psikotes, dan Tes teknis. Nama tab tetap
-> **Cadangan**.
-
-Untuk kandidat yang ditahan dulu (mis. kuota sudah penuh). Pilih **Cadangan**,
-isi alasan, tekan **Jadikan cadangan**. Kandidat pindah ke tab **Cadangan** dan
-tidak menerima kabar apa pun.
+Untuk kandidat yang ditahan dulu (mis. kuota sudah penuh). Pilih **Cadangkan**, isi
+alasan, tekan **Cadangkan**. Kandidat pindah ke tab **Cadangan** (nama tab tetap) dan
+tidak menerima kabar apa pun. Bisa untuk banyak kandidat sekaligus di Lolos CV dan
+Psikotes & Tes teknis.
 
 Untuk mengembalikannya: tab **Cadangan**, menu **⋯** → **Batalkan cadangan**.
-Kandidat kembali ke tahap asalnya.
+Kandidat kembali ke tahap asalnya. Kandidat yang dicadangkan dari tahap tes kembali ke
+tab Psikotes & Tes teknis dengan link lamanya: psikotes **tidak diulang**, tes teknis
+ditambahkan kalau belum dikerjakan, dan lencananya mengikuti keadaan sebenarnya. Kalau
+linknya sudah kedaluwarsa, pakai **Perpanjang link**.
 
 ![Tab Cadangan](panduan/gambar/11-tab-cadangan.png)
 *Tab Cadangan.*
-
-Yang sudah **Tidak lolos** bisa dikembalikan lewat **Buka lagi** di menu ⋯
-pada tab Tidak lolos — tetapi surat penolakan yang sudah terkirim tidak bisa
-ditarik.
 
 ---
 
@@ -874,7 +885,8 @@ Menu **Kandidat** sekarang membuka ringkasan:
 - **Waktu per tahap** — median dan P90 (9 dari 10 kandidat selesai dalam
   waktu ini). Waktu HRD dihitung dalam hari kerja (Senin–Jumat 08.00–17.00,
   tanpa hari libur); waktu kandidat dalam hari kalender. Angka baru muncul
-  kalau datanya minimal 5.
+  kalau datanya minimal 5. Kandidat sesudah rilis dihitung dalam satu tahap
+  **Psikotes & Tes teknis**; angka kandidat lama tidak berubah.
 - **Perjalanan kandidat** — urutan kejadian satu orang, dari lamaran sampai
   sekarang.
 
@@ -889,8 +901,8 @@ waktu.
   (mis. riwayat pekerjaan), dengan batas jumlah baris.
 - Formulir memuat **Nomor WhatsApp**. Kalau kandidat mengoreksi nomornya, di
   Tinjau hasil muncul tanda **"kandidat mengoreksi nomor"**. Tekan **Pakai
-  nomor ini…** untuk membuka **Ubah data** — nomornya baru berubah setelah
-  Anda menyimpan.
+  nomor ini…** untuk membuka **Edit** di Detail kandidat — nomornya baru berubah
+  setelah Anda menyimpan.
 
 ## 9. Yang sering ditanyakan & kalau ada masalah
 
@@ -904,9 +916,8 @@ lalu tekan **Kirim ulang** (satu) atau **Kirim ulang semua**.
 **Kandidat bilang tidak menerima link, padahal tercatat terkirim.**
 "Terkirim" artinya diterima server email tujuan, belum tentu dibaca. Alamat
 salah ketik dengan domain yang benar (mis. `budii@gmail.com`) tetap tercatat
-terkirim. Periksa ejaan alamat lewat **Rincian** → **Ubah data**, lalu **Kirim
-ulang undangan**. Atau **Lihat link tes** → **Salin link**, kirim lewat
-WhatsApp.
+terkirim. Periksa ejaan alamat lewat **Detail kandidat** → **Edit**, lalu **Kirim
+ulang undangan**. Atau **Perpanjang link** → **Salin**, kirim lewat WhatsApp.
 
 **Kandidat tertahan di Lolos CV dengan tanda "template prescreening belum
 ada".**
@@ -920,21 +931,29 @@ kedua yang bertabrakan. Peringatan ini hanya bekerja kalau tiap orang memakai
 akunnya sendiri.
 
 **Lencana merah "Link baru belum dikirim".**
-Lihat bagian 5 — **Kirim link baru** ada di menu ⋯.
+Lihat bagian 5 — tekan **Kirim link baru** di barisnya.
 
 **Link kandidat kedaluwarsa.**
-Tes belum dikerjakan → **Buka kembali**. Tes sudah dikerjakan sebagian → yang
-belum dikerjakan saja yang dibuka lagi.
+Selama kandidat belum selesai → **Perpanjang link**. Psikotes dan tes teknis
+diperpanjang sekaligus; yang sudah dikirim tidak dibuka lagi.
+
+**Tombol keputusan tidak bisa ditekan, atau kandidat "dilewati".**
+Psikotes atau tes teknisnya belum selesai. Tunggu sampai lencananya **Selesai**, atau
+— kalau linknya sudah kedaluwarsa — Tidak lolos, Cadangkan, atau Perpanjang link.
+
+**Isian tes di Rincian lowongan tidak bisa diubah.**
+Paketnya terkunci karena link pertama sudah terkirim. Minta administrator kalau memang
+harus diubah (bagian 1).
 
 **Lamaran baru tidak muncul.**
 Tekan **Tarik email**. Penarikan otomatis belum berjalan (bagian 0).
 
 **Posisi pelamar "belum dipetakan".**
 Subjek emailnya tidak cocok dengan nama lowongan mana pun. Posisinya dipilih
-saat Anda menekan **Lolos CV**.
+saat Anda menekan **Pindahkan ke Lolos CV**.
 
 **Salah ketik nama/email/nomor.**
-**Rincian** → **Ubah data**. Jangan mencatat lamaran baru.
+Menu **⋯** → **Detail kandidat** → **Edit**. Jangan mencatat lamaran baru.
 
 ---
 
@@ -947,6 +966,8 @@ saat Anda menekan **Lolos CV**.
   tautan video (menu **Psikotes**). HRD biasa bisa melihat, tapi tidak bisa
   mengubah.
 - Mengelola akun di **Pengguna**.
+- **Ganti link** kandidat, **Sesuaikan tes** per kandidat (hanya yang belum mulai), dan
+  membuka kunci paket tes lowongan — semuanya beralasan dan tercatat.
 
 ![Psikotes — tab Tes](panduan/gambar/12-psikotes-tes.png)
 *Menu Psikotes: saklar aktif dan panel Kelengkapan hanya bisa diubah
@@ -958,9 +979,11 @@ administrator.*
   sekarang**, **Ya, tandai & kirim**, **Ya, simpan & kirim**, **Kirim ulang
   undangan**, **Kirim ke … user**. Email yang sudah berangkat tidak bisa ditarik.
   Aplikasi selalu menampilkan penegasan berisi nama dan alamat — bacalah.
-- *Tidak lolos dengan kabar Email* — surat penolakan langsung berangkat.
-- **Buat link baru** — link lama langsung mati, termasuk kalau kandidat sedang
-  mengerjakan. Pakai hanya kalau link benar-benar bocor.
+- **Tidak lolos** — final di semua tab; dengan kabar Email surat penolakan langsung
+  berangkat.
+- **Ganti link** (administrator) — link lama langsung mati, termasuk kalau kandidat
+  sedang mengerjakan. Pakai hanya kalau link benar-benar bocor.
+- **Mengirim link pertama sebuah lowongan** — paket tesnya terkunci sesudahnya.
 - **Mengirim hasil ke user** — hasil psikometri seseorang sudah terbaca orang
   lain. Pastikan user dan lowongannya benar.
 
@@ -970,5 +993,5 @@ administrator.*
   boleh dibandingkan.
 - Menyebut nama asli tes (PAPI, DISC, Kraepelin, CFIT) kepada kandidat. Kandidat
   hanya mengenal "Tes A", "Tes Kerja B", dan seterusnya.
-- Mencatat ulang pelamar karena salah ketik. Pakai **Ubah data**.
+- Mencatat ulang pelamar karena salah ketik. Pakai **Detail kandidat** → **Edit**.
 - Memakai satu akun bersama.
