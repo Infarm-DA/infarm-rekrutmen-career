@@ -88,9 +88,13 @@ export const PESAN_TOLAK_TES_TEKNIS: Record<TolakTesTeknis, string> = {
   DIBATALKAN: 'Link ini sudah tidak berlaku.',
 };
 
-/** Keterangan di daftar tes saat tes teknis terbuka (9i butir 19). */
-export function keteranganTesTeknis(tenggatTeks: string): string {
-  return `Satu tes lagi: Tes teknis. Selesaikan sebelum ${tenggatTeks}.`;
+/**
+ * Keterangan di daftar tes saat tes teknis terbuka (9i butir 19). TANPA tanggal
+ * (31 Oktober 2026, keputusan user): email menyebut "24 jam" berapa pun masa
+ * berlaku sebenarnya, jadi tanggal di layar kandidat akan membantahnya.
+ */
+export function keteranganTesTeknis(): string {
+  return 'Satu tes lagi: Tes teknis. Selesaikan sebelum masa berlaku link habis.';
 }
 
 /** Pesan kunci keputusan sesi gabung (9i butir 17). */

@@ -85,11 +85,9 @@ export default async function SessionLandingPage({ params }: { params: { token: 
         sekarang: new Date(),
       })
     : null;
-  const tenggatTeks = `${new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Asia/Jakarta' }).format(session.expiresAt)} WIB`;
   // Isi panel & teks bawah mengikuti kombinasi sesi (9i butir 27).
   const info = infoPelaksanaan(
     kombinasiSesi({ psikotes: session.attempts.length > 0, tesTeknis: tesTeknis !== null }),
-    tenggatTeks,
   );
 
   return (
@@ -97,7 +95,7 @@ export default async function SessionLandingPage({ params }: { params: { token: 
       <LogoKandidat className="mb-6" />
       <PemberitahuanVersi className="mb-6" />
       {/* DUA KOLOM SAMA LEBAR (15 September 2026, permintaan HRD): daftar tes di
-          kiri, "Informasi Penting Pelaksanaan Psikotest" di kanan. Sempat 26rem
+          kiri, "Informasi Penting Pelaksanaan Psikotes" di kanan. Sempat 26rem
           untuk panelnya — terlalu sempit, kalimatnya terlipat hampir tiap tiga
           kata.
 
@@ -207,7 +205,7 @@ export default async function SessionLandingPage({ params }: { params: { token: 
               )}
             </div>
             {gerbangTT.boleh ? (
-              <p className="mt-2 rounded-lg bg-brand-50 p-2.5 text-meta text-tinta">{keteranganTesTeknis(tenggatTeks)}</p>
+              <p className="mt-2 rounded-lg bg-brand-50 p-2.5 text-meta text-tinta">{keteranganTesTeknis()}</p>
             ) : gerbangTT.alasan !== 'SUDAH_DIJAWAB' ? (
               <p className="mt-2 rounded-lg bg-zinc-50 p-2.5 text-meta text-tinta-redup">
                 {PESAN_TOLAK_TES_TEKNIS[gerbangTT.alasan]}
@@ -237,10 +235,12 @@ export default async function SessionLandingPage({ params }: { params: { token: 
 }
 
 /**
- * "Informasi Penting Pelaksanaan Psikotest" — naskah HRD (15 September 2026),
- * dipasang APA ADANYA termasuk emojinya.
+ * "Informasi Penting Pelaksanaan Psikotes" — naskah HRD (15 September 2026),
+ * dipasang apa adanya termasuk emojinya — kecuali ejaan "Psikotest" / "Mulai test
+ * sekarang" yang diseragamkan jadi "psikotes" / "Mulai tes sekarang" (31 Oktober 2026,
+ * keputusan user; tombol StartPanel ikut diganti).
  *
- * Sebutan tombol "Mulai Sekarang" di naskah aslinya DIGANTI "Mulai test sekarang /
+ * Sebutan tombol "Mulai Sekarang" di naskah aslinya DIGANTI "Mulai tes sekarang /
  * Mulai bagian 1" (permintaan HRD, 15 September 2026) — persis tulisan tombol yang
  * menjalankan waktu: `StartPanel` untuk tes biasa, layar instruksi bagian CFIT.
  * Kalau salah satu tombol itu diganti tulisannya, kalimat di sini ikut diganti;
@@ -269,7 +269,7 @@ function InfoPelaksanaan({ info }: { info: InfoPelaksanaanTes }) {
       <p className="mt-3">Halo, Peserta! 👋</p>
       <p className="mt-2">
         {info.judul === JUDUL_NASKAH_PSIKOTES
-          ? 'Sebelum memulai Psikotest, mohon diperhatikan beberapa hal berikut:'
+          ? 'Sebelum memulai psikotes, mohon diperhatikan beberapa hal berikut:'
           : info.naskahPsikotes
             ? 'Sebelum memulai tes, mohon diperhatikan beberapa hal berikut:'
             : 'Sebelum memulai tes teknis, mohon diperhatikan beberapa hal berikut:'}
@@ -283,11 +283,11 @@ function InfoPelaksanaan({ info }: { info: InfoPelaksanaanTes }) {
             <li>Sisa waktu pengerjaan tidak akan ditampilkan selama proses tes berlangsung{psi}.</li>
             <li>
               Pastikan Anda sudah siap dan memiliki waktu yang cukup sebelum menekan tombol{' '}
-              <strong>“Mulai test sekarang” / “Mulai bagian 1”</strong>
+              <strong>“Mulai tes sekarang” / “Mulai bagian 1”</strong>
               {psi}.
             </li>
             <li>
-              Setelah tombol “Mulai test sekarang” / “Mulai bagian 1” ditekan{psi},{' '}
+              Setelah tombol “Mulai tes sekarang” / “Mulai bagian 1” ditekan{psi},{' '}
               <strong>waktu pengerjaan akan langsung berjalan secara otomatis.</strong>
             </li>
             <li>
@@ -302,7 +302,7 @@ function InfoPelaksanaan({ info }: { info: InfoPelaksanaanTes }) {
 
           <p className="mt-4 rounded-lg bg-brand-50 p-3 text-tinta">
             ⏱️ Pastikan Anda benar-benar siap sebelum menekan{' '}
-            <strong>“Mulai test sekarang” / “Mulai bagian 1”</strong>
+            <strong>“Mulai tes sekarang” / “Mulai bagian 1”</strong>
             {psi}, karena setelah tombol ditekan, proses pengerjaan langsung dimulai dan waktu tidak
             dapat dihentikan.
           </p>

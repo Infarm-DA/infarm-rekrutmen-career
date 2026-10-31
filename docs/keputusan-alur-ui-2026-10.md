@@ -1256,6 +1256,14 @@ Keempat pilihan pelaksanaan Tahap 5 (konsistensi mapping) **disetujui**:
     saat uji manual Tahap 8): bukan template terbaru. Kandidat menerima bunyi yang sama
     dengan surat pertamanya; template baru (`{{isi_tes}}`, `{{aturan_waktu}}`) berlaku untuk
     link yang baru dikirim. Sesi yang belum pernah dikirimi surat tetap memakai template.
+29. **Halaman kandidat tidak menyebut TANGGAL masa berlaku link** (31 Oktober 2026): email
+    sudah menyebut "24 jam" berapa pun masa berlaku sebenarnya, jadi tanggal di layar akan
+    membantahnya. Menggantikan "[tenggat]" pada butir 19 — kalimatnya kini "Satu tes lagi:
+    Tes teknis. Selesaikan sebelum masa berlaku link habis." (daftar tes & halaman selesai);
+    poin panel jadi "Tes teknis tidak punya batas waktu pengerjaan selain masa berlaku link."
+30. **Ejaan diseragamkan di layar kandidat**: "Psikotest" → "Psikotes" (judul & pembuka
+    panel naskah HRD), tombol "Mulai test sekarang" → "Mulai tes sekarang" beserta ketiga
+    kutipannya di panel. "Mulai bagian 1" (CFIT) dan "Lanjut ke Tes teknis" tetap.
 
 ## 10. Keputusan lama yang dibatalkan
 

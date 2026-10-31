@@ -117,7 +117,7 @@ export default function StartPanel({
           disabled={busy}
           className={kelasTombol('utama', 'besar', 'mt-6 w-full text-dasar')}
         >
-          {busy ? 'Memulai…' : 'Mulai test sekarang'}
+          {busy ? 'Memulai…' : 'Mulai tes sekarang'}
         </button>
       </div>
     </main>

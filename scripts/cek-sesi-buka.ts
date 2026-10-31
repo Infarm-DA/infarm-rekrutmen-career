@@ -845,7 +845,7 @@ void ujiAntreanSimpan().then(ujiAntreanUrut).then(() => {
   sama('selesai: gabung tes teknis saja, dijawab → selesai', sesiSelesai({ gabung: true, attempts: [], tesTeknis: { dijawab: true } }), true);
   sama('selesai: gabung tanpa tes teknis → aturan lama', sesiSelesai({ gabung: true, attempts: [{ status: A.SUBMITTED }], tesTeknis: null }), true);
   sama('selesai: sesi lama tanpa tes tidak pernah COMPLETED', sesiSelesai({ gabung: false, attempts: [], tesTeknis: null }), false);
-  sama('keterangan daftar tes', keteranganTesTeknis('7 Nov 2026 23.59 WIB'), 'Satu tes lagi: Tes teknis. Selesaikan sebelum 7 Nov 2026 23.59 WIB.');
+  sama('keterangan daftar tes', keteranganTesTeknis(), 'Satu tes lagi: Tes teknis. Selesaikan sebelum masa berlaku link habis.');
   sama('isian baku dari data diri', isianBakuDariDataDiri({ nama: ' Ani ', email: 'ANI@X.ID', jabatan: 'Staff', posisi: null }), { nama: 'Ani', email: 'ani@x.id', jabatan: 'Staff', posisi: '' });
   console.log('\nAlur gabung: sesi selesai & satu masa berlaku di server');
   const ss = readFileSync('src/lib/sessions.ts', 'utf8');

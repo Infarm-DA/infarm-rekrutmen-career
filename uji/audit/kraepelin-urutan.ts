@@ -125,7 +125,7 @@ async function main() {
       await r.continue();
     });
     await page.goto(`${BASE}${new URL(s.link).pathname}/test/${s.attempt.id}`, { waitUntil: 'networkidle', timeout: 180_000 });
-    const tombol = page.getByRole('button', { name: /Mulai test sekarang/ });
+    const tombol = page.getByRole('button', { name: /Mulai tes sekarang/ });
     for (let j = 0; ; j++) {
       const mulai = page.waitForResponse((r) => r.url().endsWith('/start'), { timeout: 10_000 });
       await tombol.click({ timeout: 120_000 }).catch(() => undefined);

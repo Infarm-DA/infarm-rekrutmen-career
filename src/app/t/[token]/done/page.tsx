@@ -44,9 +44,6 @@ export default async function DonePage({
         })
       : null;
   const tesTeknisMenunggu = tesTeknis?.status === 'MENUNGGU' && session !== null && session.expiresAt.getTime() > Date.now();
-  const tenggatTeks = session
-    ? `${new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Asia/Jakarta' }).format(session.expiresAt)} WIB`
-    : '';
 
   return (
     <main className="mx-auto flex min-h-screen max-w-lg items-center p-6">
@@ -58,13 +55,13 @@ export default async function DonePage({
         </h1>
         <p className="mt-2 text-zinc-600">
           {timeUp
-            ? 'Batas waktu test telah tercapai dan jawaban Anda otomatis tersimpan.'
+            ? 'Batas waktu tes telah tercapai dan jawaban Anda otomatis tersimpan.'
             : 'Terima kasih, jawaban Anda sudah tersimpan.'}
         </p>
 
         {tesTeknisMenunggu ? (
           <>
-            <p className="mt-4 text-dasar text-zinc-600">{keteranganTesTeknis(tenggatTeks)}</p>
+            <p className="mt-4 text-dasar text-zinc-600">{keteranganTesTeknis()}</p>
             <Link href={`/t/${params.token}`} className={kelasTombol('utama', 'sedang', 'mt-4')}>
               Kembali ke daftar tes
             </Link>

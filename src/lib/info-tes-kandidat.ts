@@ -2,9 +2,9 @@
  * Isi halaman daftar tes kandidat (`/t/[token]`) menurut KOMBINASI sesi —
  * keputusan HRD atas laporan Tahap 8 (9i butir 27, 31 Oktober 2026).
  *
- * Sebelumnya panel "Informasi Penting Pelaksanaan Psikotest" dan teks di bawah
+ * Sebelumnya panel "Informasi Penting Pelaksanaan Psikotes" dan teks di bawah
  * daftar tes selalu khusus psikotes: lowongan tes teknis saja menampilkan batas
- * waktu dan tombol "Mulai test sekarang" yang tidak ada, dan lowongan gabungan
+ * waktu dan tombol "Mulai tes sekarang" yang tidak ada, dan lowongan gabungan
  * tidak menjelaskan tes teknis sama sekali.
  *
  * MURNI — dipakai halaman dan dikunci `npm run cek:profil`. Naskah psikotes HRD
@@ -36,10 +36,11 @@ export type InfoPelaksanaan = {
   teksBawah: string[];
 };
 
-/** Judul naskah HRD 15 September 2026 — ejaannya isi HRD, tidak disamakan. */
-export const JUDUL_NASKAH_PSIKOTES = 'Informasi Penting Pelaksanaan Psikotest';
+/** Judul naskah HRD 15 September 2026 — ejaan diseragamkan jadi "Psikotes" (31 Oktober 2026). */
+export const JUDUL_NASKAH_PSIKOTES = 'Informasi Penting Pelaksanaan Psikotes';
 
-export function infoPelaksanaan(k: KombinasiSesi, tenggatTeks: string): InfoPelaksanaan {
+/** Tanpa tanggal masa berlaku sama sekali — email menyebut "24 jam" (31 Oktober 2026). */
+export function infoPelaksanaan(k: KombinasiSesi): InfoPelaksanaan {
   const poinTesTeknis = [
     // TANPA tanggal (31 Oktober 2026, keputusan user): email menyebut "24 jam" berapa pun
     // masa berlaku sebenarnya — tanggal di sini akan membantahnya.
