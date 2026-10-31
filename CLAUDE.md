@@ -457,8 +457,15 @@ Aturan murninya `src/lib/alur-gabung.ts` (`cek:sesi`):
   kecuali link kedaluwarsa (`keputusanHasilTes()` / `pilihTidakLolos()`, `cek:tahap`).
   `SesiUntukTahap.alur` WAJIB; sesi GABUNG tidak pernah masuk tab Tes teknis lama.
 - "Batalkan cadangan" dari tahap tes → `tarikKeAlurGabung()` (9i butir 6).
-- Tab gabungan, lencana, Tinjau hasil satu jendela (Tahap 7), template gabungan (Tahap 8),
-  dan izin user gabung (Tahap 9) BELUM — sampai itu tab Psikotes yang menampung sesi GABUNG.
+- **Tahap 7 DIBANGUN 31 Oktober 2026**: tab kunci `PSIKOTES` berlabel **"Psikotes & Tes
+  teknis"**; tab `TES_TEKNIS` jadi "Tes teknis (alur lama)" dan hanya digambar selama ada
+  isinya. Lencana & chip (`?lencana=`) dari satu penyusun `lencanaPsikotesLamaran()`:
+  Belum dikirim · Terkirim · Dibuka · Mengerjakan psikotes · Psikotes selesai, tes teknis
+  belum · Selesai · Kedaluwarsa (+ Link baru belum dikirim), beserta kanal. Satu keputusan:
+  Pindahkan ke Interview hanya kalau keduanya selesai (dan sekaligus mencatat tes teknis
+  `LANJUT`); kedaluwarsa → Cadangkan / Tidak lolos walau belum ada tes selesai; berjalan →
+  dikunci — `keputusanHasilTes()` + `setHiringDecision()`, matriks di `cek:tahap`.
+- Template gabungan (Tahap 8) dan izin user gabung (Tahap 9) BELUM.
 
 **SYARAT MERGE branch `progress-rekrutmen-ringkas` ke `main` (strategi rilis 9i A):**
 masa peralihan dua alur TIDAK dibangun, jadi merge hanya boleh ketika **tidak ada

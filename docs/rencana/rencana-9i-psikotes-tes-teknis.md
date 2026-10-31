@@ -262,7 +262,23 @@ Pengunci: `cek:sesi` (kunci tes teknis: semua kombinasi status attempt), `cek:sc
 (isian baku dari data diri), `cek:tahap` (sesi tanpa tes bertanda GABUNG ≠ interview
 langsung).
 
-## Tahap 7 — tab, keadaan, Tinjau hasil, keputusan untuk alur gabung (9i butir 5–7)
+## Tahap 7 — tab, keadaan, Tinjau hasil, keputusan untuk alur gabung (9i butir 5–7) — **SELESAI**
+
+> **Dibangun 31 Oktober 2026** (typecheck, `cek:tahap` 426). Pilihan pelaksanaan:
+> - Lencana dihitung SERVER (`lencanaPsikotesLamaran()` di `lencana-tes.ts`) untuk baris
+>   DAN chip (`?lencana=`, dipotong sebelum dibagi per halaman); `SesiUntukTahap.dataDiri`
+>   wajib. Chip tab ini tidak lagi memakai keadaan baris.
+> - Tab `TES_TEKNIS` tetap ada sebagai "Tes teknis (alur lama)", digambar hanya selama ada
+>   isinya (bukan dibuang): data lama tetap terbaca kalau suatu hari ada isinya.
+> - Server ikut menjaga: `setHiringDecision()` menolak Pindahkan sesi gabung sebelum
+>   psikotes & tes teknis selesai, dan menerima Cadangkan / Tidak lolos sesi gabung yang
+>   kedaluwarsa tanpa tes selesai. "Pindahkan ke Interview" mencatat tes teknisnya
+>   `LANJUT` di transaksi yang sama (riwayat tetap satu baris `diputuskan`).
+> - Tinjau hasil: tab "Tes teknis" sesi gabung di belakang tab psikotes, selalu ada (lencana
+>   "belum dijawab" + keterangan). Tab sesi lama kini juga bernama "Tes teknis".
+> - Matriks `cek:tahap`: psikotes belum/mengerjakan/selesai × tes teknis belum/dijawab ×
+>   link hidup/kedaluwarsa (12) untuk Pindahkan, Cadangkan, Tidak lolos — lewat
+>   `dasarTidakLolos()` yang sama dengan layar; sesi lama tetap aturan Tahap 3.
 
 - Tab kunci `PSIKOTES` berlabel "Psikotes & Tes teknis"; sesi `GABUNG` tidak pernah
   masuk `TES_TEKNIS`. Tab `TES_TEKNIS` tidak lagi digambar (tidak ada kandidat alur lama
