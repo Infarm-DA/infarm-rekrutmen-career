@@ -36,6 +36,7 @@ import {
   periksaTanggalBuka,
   periksaTenggatBaru,
   periksaSesuaikanTes,
+  periksaGantiLink,
   rencanaSesuaikanTes,
   tenggatWib,
   type PengerjaanUntukBuka,
@@ -588,6 +589,16 @@ console.log('\nPerpanjang link (9h):');
   benar('route: Sesuaikan tes memakai periksaSesuaikanTes() dengan peran dari guard', rS.includes("admin: user.role === 'ADMIN'") && rS.includes('periksaSesuaikanTes({'));
   const ll = readFileSync('src/app/hrd/lamaran/LamaranList.tsx', 'utf8');
   benar('layar: tombol Sesuaikan tes hanya untuk admin & yang belum mulai', ll.includes('it.tesTidakCocok && adminSaya && !it.tesDimulai'));
+  // Ganti link di Detail kandidat (9i butir 9): khusus admin, alasan wajib.
+  sama('ganti link: admin beralasan → boleh', periksaGantiLink({ admin: true, alasan: 'link bocor ke grup WA' }), null);
+  benar('ganti link: HRD biasa → ditolak', periksaGantiLink({ admin: false, alasan: 'link bocor ke grup WA' }) !== null);
+  benar('ganti link: alasan kosong → ditolak', periksaGantiLink({ admin: true, alasan: '' }) !== null);
+  benar('ganti link: alasan pendek → ditolak', periksaGantiLink({ admin: true, alasan: 'bocor' }) !== null);
+  benar('route: GANTI_LINK diperiksa peran guard sebelum menulis', rS.includes("periksaGantiLink({ admin: user.role === 'ADMIN'") && rS.indexOf('periksaGantiLink({') < rS.indexOf("case 'GANTI_LINK'"));
+  { const g = rS.slice(rS.indexOf("case 'GANTI_LINK'"), rS.indexOf("case 'LIHAT_LINK'")); benar('route: GANTI_LINK memakai reissueSessionLink (link lama mati, lencana menyala) dan mencatat alasan', g.includes('reissueSessionLink(') && g.includes('Alasan:')); }
+  benar('Detail kandidat: Ganti link hanya untuk admin', ll.includes('adminSaya && rincianLamaran.testSessionId && ('));
+  const gl = readFileSync('src/app/hrd/_ui/GantiLink.tsx', 'utf8');
+  benar('Ganti link: konfirmasi sebelum jalan, Salin, kirim ulang', gl.includes('Ya, ganti link') && gl.includes("'Salin'") && gl.includes('Kirim ulang ke kandidat'));
 }
 
 async function ujiAntreanSimpan() {

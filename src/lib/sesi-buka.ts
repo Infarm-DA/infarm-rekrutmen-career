@@ -307,6 +307,16 @@ export function rencanaSesuaikanTes(sesi: TesSesi[], paket: TesPaket[]): Rencana
 // dikunci setelah link pertama (9i C1), jadi ini jalan darurat per kandidat.
 // ============================================================
 
+/**
+ * "Ganti link" di Detail kandidat (9i butir 9, 31 Oktober 2026) — untuk link yang
+ * bocor atau salah kirim. KHUSUS ADMIN, alasan wajib. Link lama langsung mati;
+ * kandidat harus dikirimi link baru. `null` = boleh.
+ */
+export function periksaGantiLink(d: { admin: boolean; alasan: string | null | undefined }): string | null {
+  if (!d.admin) return 'Ganti link hanya untuk admin.';
+  return periksaAlasanBuka(d.alasan ?? '');
+}
+
 export function periksaSesuaikanTes(d: {
   admin: boolean;
   attempts: { status: AttemptStatus }[];

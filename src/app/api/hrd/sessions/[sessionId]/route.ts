@@ -39,7 +39,7 @@ import { sebutanPosisi } from '@/lib/lowongan';
 import { teksEmailTerakhir, templateUntuk } from '@/lib/kiriman';
 import { isiTemplateKiriman } from '@/lib/template-kiriman';
 import { naskahEmailInterview, PESAN_TEMPLATE_EMAIL_BELUM } from '@/lib/naskah-interview';
-import { periksaSesuaikanTes, periksaAlasanBuka } from '@/lib/sesi-buka';
+import { periksaGantiLink, periksaSesuaikanTes, periksaAlasanBuka } from '@/lib/sesi-buka';
 import { isAttemptFinished } from '@/lib/attempt-status';
 
 // Pengiriman surat: satu surat paling lama 45 dtk (BATAS_SMTP, smtp-ulang.ts) — 60 dtk sah di Vercel Hobby.
@@ -92,6 +92,13 @@ const bodySchema = z.discriminatedUnion('action', [
     alasan: z.string().max(2000).optional(),
   }),
   z.object({ action: z.literal('RELINK') }),
+  /**
+   * "Ganti link" dari Detail kandidat (9i butir 9) — RELINK dengan dua syarat
+   * tambahan: KHUSUS ADMIN dan alasan wajib (masuk `review_logs`). Berbeda dari
+   * RELINK, link barunya SELALU dikembalikan supaya bisa disalin; lencana "link
+   * baru belum dikirim" tetap menyala sampai benar-benar terkirim.
+   */
+  z.object({ action: z.literal('GANTI_LINK'), alasan: z.string().max(2000) }),
   /**
    * Menampilkan ulang link yang SUDAH ADA — bukan menerbitkan yang baru.
    *
@@ -387,6 +394,11 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
   // di review_logs seperti tindakan lain di bawah.
   // Sesuaikan tes KHUSUS ADMIN, hanya untuk yang belum mulai (9i C7, 31 Oktober
   // 2026). Peran dibaca dari guard (database), bukan dari layar.
+  // Ganti link KHUSUS ADMIN, alasan wajib (9i butir 9) — sebelum apa pun ditulis.
+  if (body.action === 'GANTI_LINK') {
+    const salah = periksaGantiLink({ admin: user.role === 'ADMIN', alasan: body.alasan });
+    if (salah) return NextResponse.json({ message: salah }, { status: user.role === 'ADMIN' ? 400 : 403 });
+  }
   if (body.action === 'PRATINJAU_SESUAIKAN' || body.action === 'SESUAIKAN_TES') {
     const sesiCek = await prisma.testSession.findUniqueOrThrow({
       where: { id: params.sessionId },
@@ -506,6 +518,16 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
         payload = lamaran
           ? { lamaranId: lamaran.id, expiresAt: out.expiresAt, expired: out.expired }
           : { link: out.link, expiresAt: out.expiresAt, expired: out.expired };
+        break;
+      }
+      case 'GANTI_LINK': {
+        const out = await reissueSessionLink(params.sessionId, user.id);
+        note = `Mengganti link (link lama tidak berlaku lagi). Alasan: ${body.alasan.trim()}`;
+        const lamaran = await prisma.application.findFirst({
+          where: { testSessionId: params.sessionId },
+          select: { id: true },
+        });
+        payload = { link: out.link, lamaranId: lamaran?.id ?? null, expiresAt: out.expiresAt };
         break;
       }
       case 'LIHAT_LINK': {

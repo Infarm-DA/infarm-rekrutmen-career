@@ -7,6 +7,7 @@ import { Pil } from '../_ui/Panel';
 import { KELAS_LENCANA } from '@/lib/lencana';
 import { IconUnduh } from '../_ui/Icons';
 import Modal, { KakiModal } from '../_ui/Modal';
+import { GantiLink } from '../_ui/GantiLink';
 import TinjauJawaban from '../_ui/TinjauJawaban';
 import TinjauHasilTes, { type HasilSesi } from '../_ui/TinjauHasilTes';
 import JadwalInterview, { type JadwalSesi } from '../_ui/JadwalInterview';
@@ -4467,6 +4468,24 @@ export default function LamaranList({
               </Baris>
             </dl>
             </div>
+
+            {/* Ganti link (9i butir 9) — khusus admin, hanya kalau ada link psikotes. */}
+            {adminSaya && rincianLamaran.testSessionId && (
+              <section>
+                <p className="mb-1 text-label font-semibold uppercase tracking-label text-soil">Link psikotes</p>
+                <GantiLink
+                  key={rincianLamaran.testSessionId}
+                  sesiId={rincianLamaran.testSessionId}
+                  nama={rincianLamaran.applicantName ?? rincianLamaran.applicantEmail}
+                  sesudah={() => router.refresh()}
+                  kirimUlang={() => {
+                    const it = rincianLamaran;
+                    setRincianFor(null);
+                    setKirimFor({ jenis: 'PSIKOTES', ids: [it.id], ulang: { nama: it.applicantName ?? it.applicantEmail } });
+                  }}
+                />
+              </section>
+            )}
 
             {/* Skema sudah disaring saat disimpan; diperiksa lagi di sini
                 supaya baris lama atau yang masuk lewat jalur lain tetap tidak
