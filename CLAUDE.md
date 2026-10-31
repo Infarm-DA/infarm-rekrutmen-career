@@ -484,6 +484,8 @@ Aturan murninya `src/lib/alur-gabung.ts` (`cek:sesi`):
   (`sesiTesTeknisSaja()`, opsi `selangLamaran(…, { tesTeknisSaja })`) — data lama tidak
   bergeser (dibanding di staging: identik). `cek:durasi`; `cek:konsistensi` bagian 13.
 
+**Daftar persiapan rilis lengkap (urutan, centang, pembagian tugas): `docs/rencana/persiapan-rilis-9i.md`.** Migrasi produksi dipasang SEBELUM `pra-rilis-9i.ts` dijalankan — skrip branch ini membaca kolom `test_sessions.alur`.
+
 **SYARAT MERGE branch `progress-rekrutmen-ringkas` ke `main` (strategi rilis 9i A):**
 masa peralihan dua alur TIDAK dibangun, jadi merge hanya boleh ketika **tidak ada
 kandidat yang masih memakai alur lama** psikotes/tes teknis. Sebelum merge, jalankan ke
