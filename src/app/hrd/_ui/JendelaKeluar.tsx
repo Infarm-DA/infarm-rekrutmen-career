@@ -73,7 +73,10 @@ export default function JendelaTidakLolos({
   onAntrean,
   cekNama = [],
   ubahData,
+  dilewati = [],
 }: {
+  /** Massal: yang tidak memenuhi syarat ("nama: sebab") — tidak ikut ditandai, disebut di jendela (9g). */
+  dilewati?: string[];
   /** Penerima bertanda "cek nama" (26 Oktober 2026) — peringatan, tidak menghalangi. */
   cekNama?: { id: string; nama: string }[];
   /** Tautan "Ubah data" di peringatan cek nama. */
@@ -408,6 +411,13 @@ export default function JendelaTidakLolos({
         )
       }
     >
+      {dilewati.length > 0 && (
+        <KotakPeringatan>
+          <p className="m-0">
+            <strong>{dilewati.length} dilewati</strong> — tidak ikut ditandai: {dilewati.join(' · ')}
+          </p>
+        </KotakPeringatan>
+      )}
       {periksa ? (
         <KonfirmasiTidakLolos
           kandidat={kandidat}

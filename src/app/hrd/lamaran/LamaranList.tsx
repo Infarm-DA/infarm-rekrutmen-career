@@ -33,7 +33,7 @@ import { bacaCatatanKirim, hapusCatatanKirim, type CatatanKirim } from '../_ui/c
 import JendelaSesuaikanTes from '../_ui/JendelaSesuaikanTes';
 import JendelaTidakLolos, { JendelaCadangan, JendelaMundur } from '../_ui/JendelaKeluar';
 import { useTahanKeluar } from '../_ui/useTahanKeluar';
-import { bolehBatalMundur, type PilihanPindahPsikotes, type PilihanTidakLolos } from '@/lib/tidak-lolos';
+import { bolehBatalMundur, type BolehKeputusan, type PilihanPindahPsikotes, type PilihanTidakLolos } from '@/lib/tidak-lolos';
 import type { ButirAntreanTersimpan } from '@/lib/kiriman';
 import { satuLowonganSaja } from '@/lib/hasil-user';
 import type { BarisJawaban } from '@/lib/screening-tampil';
@@ -123,6 +123,8 @@ export type LamaranItem = {
   modePrescreening: 'WHATSAPP' | 'APLIKASI' | null;
   /** "Pindahkan ke Psikotes" dari Lolos CV — `bolehPindahPsikotes()` (keputusan 9g). */
   pindahPsikotes: PilihanPindahPsikotes;
+  /** Pindahkan ke Interview & Cadangkan atas hasil tes (9g, `keputusanHasilTes()`). */
+  keputusanTes: { pindah: BolehKeputusan; cadangkan: BolehKeputusan };
   /** Psikotes: berapa tes selesai dari berapa. */
   tesSelesai: number;
   tesTotal: number;
@@ -695,6 +697,8 @@ const MASSAL_TAB: Record<
     | 'KIRIM_HASIL'
     | 'KIRIM_PRESCREENING'
     | 'PINDAH_PSIKOTES'
+    | 'PINDAH_INTERVIEW'
+    | 'CADANGKAN_TES'
   )[]
 > = {
   // 'TUNDA' = "Cadangan" massal sejak 21 Oktober 2026 (aksi CADANGAN).
@@ -747,7 +751,9 @@ const MASSAL_TAB: Record<
    */
   // 20 Oktober 2026: "Kirim link psikotes" massal pindah ke sini, dan Tidak
   // lolos massal HANYA untuk yang belum mulai (aturan lama, tetap).
-  PSIKOTES: ['KIRIM_TES', 'TIDAK_LOLOS', 'KIRIM_HASIL'],
+  // 9g (Tahap 3 rencana 9i): keputusan atas hasil tes juga massal — aturan,
+  // tombol, dan route DECIDE sama dengan Tinjau hasil.
+  PSIKOTES: ['KIRIM_TES', 'PINDAH_INTERVIEW', 'CADANGKAN_TES', 'TIDAK_LOLOS', 'KIRIM_HASIL'],
   TES_TEKNIS: ['KIRIM_UJIAN'],
   /**
    * Undangan interview boleh dikirim massal — TAPI jadwalnya tidak.
@@ -1958,6 +1964,8 @@ export default function LamaranList({
    * jendela untuk tombol baris DAN aksi massal; bedanya cuma jumlah kandidat.
    */
   const [tanyaPindah, setTanyaPindah] = useState<string[] | null>(null);
+  /** Pindahkan ke Interview / Cadangkan atas hasil tes, massal (9g) — tab Psikotes. */
+  const [tanyaKeputusanTes, setTanyaKeputusanTes] = useState<{ jenis: 'INTERVIEW' | 'RESERVE'; ids: string[] } | null>(null);
   /** Jendela Tidak lolos dengan pilihan kabar (20 Oktober 2026). */
   /**
    * `alasanAwal` = catatan yang sudah diketik di jendela Tinjau jawaban /
@@ -1968,6 +1976,8 @@ export default function LamaranList({
     ids: string[];
     tahap: TabLamaran;
     alasanAwal?: string;
+    /** Massal: yang tidak memenuhi syarat — "nama: sebab", tidak ikut dikirim (9g). */
+    dilewati?: string[];
   } | null>(null);
   /** Jendela Mengundurkan diri. */
   const [mundurFor, setMundurFor] = useState<LamaranItem | null>(null);
@@ -2392,6 +2402,10 @@ export default function LamaranList({
     /** Satu badan untuk semua, atau per kandidat (pop-up Pindahkan — posisi per orang). */
     body: Record<string, unknown> | ((id: string) => Record<string, unknown>),
     kabar: (n: number) => string,
+    /** Route per kandidat — bawaannya route lamaran; keputusan hasil tes memakai route sesi (DECIDE). */
+    alamat: (id: string) => string = (id) => `/api/hrd/lamaran/${id}`,
+    /** Sudah ditolak aturan sebelum dikirim ("nama: sebab") — ikut ringkasan "dilewati". */
+    dilewatiAwal: string[] = [],
   ) {
     setError(null);
     setDilewati(null);
@@ -2414,13 +2428,13 @@ export default function LamaranList({
     // (409) — kandidatnya memang tidak memenuhi syarat. "Gagal" = sisanya
     // (jaringan, galat server): yang itu perlu diulang, yang dilewati tidak.
     const gagal: string[] = [];
-    const dilewati: string[] = [];
+    const dilewati: string[] = [...dilewatiAwal];
     let selesai = 0;
     let berikut = 0;
     const pekerja = async () => {
       while (berikut < ids.length) {
         const id = ids[berikut++];
-        const res = await fetch(`/api/hrd/lamaran/${id}`, {
+        const res = await fetch(alamat(id), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(typeof body === 'function' ? body(id) : body),
@@ -2442,7 +2456,7 @@ export default function LamaranList({
     setPilih([]);
     router.refresh();
 
-    const berhasil = ids.length - gagal.length - dilewati.length;
+    const berhasil = ids.length - gagal.length - (dilewati.length - dilewatiAwal.length);
     // Ringkasan "X berhasil, Y dilewati" — yang dilewati dan yang gagal disebut
     // satu per satu beserta sebabnya. "3 dari 12 gagal" tanpa nama berarti HRD
     // harus menebak siapa yang perlu diulang.
@@ -2873,6 +2887,22 @@ export default function LamaranList({
                     Pindahkan ke Psikotes…
                   </button>
                 )}
+                {MASSAL_TAB[tab].includes('PINDAH_INTERVIEW') && (
+                  <button
+                    onClick={() => setTanyaKeputusanTes({ jenis: 'INTERVIEW', ids: terpilih.map((i) => i.id) })}
+                    className={kelasTombol('utama', 'kecil')}
+                  >
+                    Pindahkan ke tahap berikutnya…
+                  </button>
+                )}
+                {MASSAL_TAB[tab].includes('CADANGKAN_TES') && (
+                  <button
+                    onClick={() => setTanyaKeputusanTes({ jenis: 'RESERVE', ids: terpilih.map((i) => i.id) })}
+                    className={kelasTombol('cadangan', 'kecil')}
+                  >
+                    Cadangkan…
+                  </button>
+                )}
                 {MASSAL_TAB[tab].includes('TUNDA') && (
                   <button
                     onClick={() =>
@@ -2893,17 +2923,18 @@ export default function LamaranList({
                     onClick={() => {
                       // Aturan yang SAMA dengan server (`bolehTidakLolosMassal()`),
                       // dihitung per baris di `page.tsx`.
-                      const ditolak = terpilih.filter((i) => !i.tidakLolosMassal);
-                      if (ditolak.length > 0) {
-                        setError(
-                          `Tidak lolos massal hanya untuk yang belum punya hasil. Tinjau dulu: ${ditolak
-                            .map((i) => i.applicantName ?? i.applicantEmail)
-                            .join(', ')}.`,
-                        );
+                      // Yang tidak memenuhi syarat DILEWATI beserta sebabnya (9g),
+                      // bukan menghentikan seluruh pilihan.
+                      const jalan = terpilih.filter((i) => i.tidakLolosMassal);
+                      const lewat = terpilih
+                        .filter((i) => !i.tidakLolosMassal)
+                        .map((i) => `${i.applicantName ?? i.applicantEmail}: ${i.tidakLolos.boleh ? 'tinjau satu per satu dulu' : i.tidakLolos.sebab}`);
+                      if (jalan.length === 0) {
+                        setError(`Tidak ada yang bisa ditandai tidak lolos — ${lewat.join(' · ')}`);
                         return;
                       }
                       setError(null);
-                      setKeluarFor({ ids: terpilih.map((i) => i.id), tahap: tab });
+                      setKeluarFor({ ids: jalan.map((i) => i.id), tahap: tab, dilewati: lewat });
                     }}
                     className={kelasTombol('bahayaGaris', 'kecil')}
                   >
@@ -4625,6 +4656,16 @@ export default function LamaranList({
                 return (catatan: string) => setKeluarFor({ ids: [it.id], tahap: it.tab, alasanAwal: catatan });
               })()}
               // Jalur lama (DECIDE): konfirmasi akhir yang sama, kalimatnya dari kabar dan tab.
+              // Pindahkan / Cadangkan / Tidak lolos memakai aturan yang sama dengan aksi massal (9g).
+              keputusan={(() => {
+                const it = items.find((i) => i.testSessionId === hasilFor);
+                return it
+                  ? {
+                      ...it.keputusanTes,
+                      tolak: it.tidakLolos.boleh ? ({ boleh: true } as const) : ({ boleh: false, sebab: it.tidakLolos.sebab } as const),
+                    }
+                  : undefined;
+              })()}
               penolakanMenyala={penolakanMenyala}
               tahap={items.find((i) => i.testSessionId === hasilFor)?.tab ?? null}
               tutup={() => setHasilFor(null)}
@@ -4906,6 +4947,64 @@ export default function LamaranList({
         );
       })()}
 
+      {/* Pindahkan ke Interview / Cadangkan atas hasil tes, MASSAL (9g, Tahap 3 rencana
+          9i). Route yang sama dengan Tinjau hasil (sesi DECIDE). Yang tidak memenuhi
+          syarat — sedang mengerjakan, belum menyelesaikan satu tes pun — ditandai
+          "dilewati" beserta sebabnya; server memeriksanya ulang. */}
+      {tanyaKeputusanTes && (() => {
+        const daftar = tanyaKeputusanTes.ids
+          .map((id) => items.find((i) => i.id === id))
+          .filter((i): i is LamaranItem => Boolean(i));
+        const pindah = tanyaKeputusanTes.jenis === 'INTERVIEW';
+        const sebab = (i: LamaranItem) => {
+          const b = pindah ? i.keputusanTes.pindah : i.keputusanTes.cadangkan;
+          return b.boleh ? (i.testSessionId ? null : 'Belum punya sesi tes.') : b.sebab;
+        };
+        const tujuan = (i: LamaranItem) => (i.tabSesudahLolosTes ? tabLamaranLabel[i.tabSesudahLolosTes].text : 'Interview');
+        const jalan = daftar.filter((i) => sebab(i) === null);
+        const lewat = daftar.filter((i) => sebab(i) !== null).map((i) => `${i.applicantName ?? i.applicantEmail}: ${sebab(i)}`);
+        return (
+          <Penegasan
+            judul={pindah ? `Pindahkan ${jalan.length} kandidat ke tahap berikutnya?` : `Cadangkan ${jalan.length} kandidat?`}
+            labelLanjut={pindah ? `Ya, pindahkan ${jalan.length}` : `Ya, cadangkan ${jalan.length}`}
+            varian={pindah ? 'utama' : 'cadangan'}
+            lanjutMati={jalan.length === 0}
+            onBatal={() => setTanyaKeputusanTes(null)}
+            onLanjut={() => {
+              setTanyaKeputusanTes(null);
+              const sesiDari = new Map(jalan.map((i) => [i.id, i.testSessionId!]));
+              void massal(
+                jalan.map((i) => i.id),
+                { action: 'DECIDE', decision: pindah ? 'INTERVIEW' : 'RESERVE' },
+                (n) =>
+                  pindah
+                    ? `${n} kandidat dipindahkan ke tahap berikutnya. Belum ada yang dikirim — kirim dari tab tujuannya.`
+                    : `${n} kandidat dicadangkan. Belum ada yang dikirim.`,
+                (id) => `/api/hrd/sessions/${sesiDari.get(id)}`,
+                lewat,
+              );
+            }}
+          >
+            <PeringatanDuaHrd
+              lamaranIds={daftar.map((i) => i.id)}
+              jendela="PINDAH"
+              namaKandidat={new Map(daftar.map((i) => [i.id, i.applicantName ?? i.applicantEmail]))}
+            />
+            <DaftarNamaMassal
+              baris={daftar.map((i) => ({
+                id: i.id,
+                nama: i.applicantName ?? i.applicantEmail,
+                sebab: sebab(i),
+                tujuan: sebab(i) === null ? (pindah ? tujuan(i) : 'Cadangan') : null,
+              }))}
+            />
+            <p className="m-0 text-meta text-tinta-redup">
+              Keputusan atas hasil tesnya — sama dengan tombol di Tinjau hasil. Tidak ada pesan yang dikirim.
+            </p>
+          </Penegasan>
+        );
+      })()}
+
       {/*
         URUTAN DI SINI = URUTAN TUMPUKAN (22 Oktober 2026, temuan uji F1/F2).
         `Modal` tidak memakai portal: setiap jendela `fixed z-50` tergambar di
@@ -4953,7 +5052,9 @@ export default function LamaranList({
           }
           penolakanMenyala={penolakanMenyala}
           tutup={() => setKeluarFor(null)}
+          dilewati={keluarFor.dilewati}
           selesai={(kabar, gagal, dilewatiKeluar = []) => {
+            const lewatAwal = keluarFor.dilewati ?? [];
             setKeluarFor(null);
             // Kalau dibuka dari jendela tinjauan, jendela itu ikut ditutup —
             // keputusannya sudah diambil di sini.
@@ -4962,7 +5063,8 @@ export default function LamaranList({
             setPilih([]);
             setNotice(kabar);
             setError(gagal.length > 0 ? `${gagal.length} gagal — ${gagal.join(' · ')}` : null);
-            setDilewati(dilewatiKeluar.length > 0 ? `${dilewatiKeluar.length} dilewati — ${dilewatiKeluar.join(' · ')}` : null);
+            const semuaLewat = [...lewatAwal, ...dilewatiKeluar];
+            setDilewati(semuaLewat.length > 0 ? `${semuaLewat.length} dilewati — ${semuaLewat.join(' · ')}` : null);
             router.refresh();
           }}
           onAntrean={(butir) => {

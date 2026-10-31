@@ -27,7 +27,7 @@ import {
   KOTAK_MASUK,
 } from '@/lib/hitung-tab';
 import { KUERI_LOWONGAN_DIBUKA, POSISI_DITUTUP } from '@/lib/lowongan-pilihan';
-import { bolehPindahPsikotes, bolehTidakLolosMassal, pilihTidakLolos } from '@/lib/tidak-lolos';
+import { bolehPindahPsikotes, keputusanHasilTes, bolehTidakLolosMassal, pilihTidakLolos } from '@/lib/tidak-lolos';
 import { nilaiPilihanGanda } from '@/lib/screening';
 
 /**
@@ -1017,6 +1017,9 @@ export default async function LamaranPage({
     // Mode KANDIDAT, bukan mode lowongan: jejak pengirimannya menang (K3, 22 Oktober 2026).
     modePrescreening: modePrescreeningKandidat(untukTab),
     pindahPsikotes: bolehPindahPsikotes(dasarTolak),
+    // Pindahkan ke Interview & Cadangkan atas hasil tes (9g) — aturan yang sama
+    // dengan route DECIDE.
+    keputusanTes: keputusanHasilTes(dasarTolak),
     tahapCadangan: (a.tahapCadangan as TabLamaran | null) ?? null,
     cadanganAlasan: a.cadanganAlasan,
     diamSejak: diamSejak?.toISOString() ?? null,

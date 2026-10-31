@@ -32,7 +32,8 @@ import { aturJejakKeputusan } from '@/lib/jejak-keluar';
 import { pesanKeputusanTerkunci, TAB_BOLEH_PUTUSKAN } from '@/lib/tahap';
 import { tabLamaranLabel } from '@/lib/labels';
 import { KODE_ALASAN_TIDAK_LOLOS, teksAlasanTidakLolos } from '@/lib/alasan-tidak-lolos';
-import { PESAN_LOLOS_TES_TEKNIS } from '@/lib/tidak-lolos';
+import { keputusanHasilTes, PESAN_LOLOS_TES_TEKNIS, pilihTidakLolos } from '@/lib/tidak-lolos';
+import { bacaTabSatuLamaran, dasarTidakLolos } from '@/lib/hitung-tab';
 import { rebuildCandidateLink } from '@/lib/candidate-token';
 import { sebutanPosisi } from '@/lib/lowongan';
 import { teksEmailTerakhir, templateUntuk } from '@/lib/kiriman';
@@ -724,6 +725,31 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
             // atas jawabannya (route jawaban screening), bukan DECIDE ulang.
             if (posisi.tab === 'TES_TEKNIS' && body.decision === 'INTERVIEW') {
               throw new SessionActionError(PESAN_LOLOS_TES_TEKNIS);
+            }
+          }
+          // 9g (Tahap 3 rencana 9i): "Pindahkan ke Interview" & "Cadangkan" memakai
+          // aturan yang sama dengan tombol dan aksi massal — yang sedang
+          // mengerjakan dikunci, yang belum menyelesaikan satu tes pun ditolak
+          // (massal: dilewati). Dibaca di bawah kunci baris yang sama.
+          if (body.decision === 'INTERVIEW' || body.decision === 'RESERVE' || body.decision === 'REJECTED') {
+            const sesiForm = await tx.testSession.findUnique({
+              where: { id: params.sessionId },
+              select: { candidateId: true },
+            });
+            for (const lamaranId of riwayat.sebelum.keys()) {
+              const pos = await bacaTabSatuLamaran(lamaranId, new Date(), tx);
+              if (!pos) continue;
+              const dasar = dasarTidakLolos(pos.lamaran, pos.tab, pos.keadaan, Boolean(sesiForm?.candidateId));
+              if (body.decision === 'REJECTED') {
+                // Yang sedang mengerjakan tidak bisa ditolak (9g) — aturan yang
+                // sama dengan menu Tidak lolos (pilihTidakLolos()).
+                const p = pilihTidakLolos(dasar);
+                if (!p.boleh) throw new SessionActionError(p.sebab);
+                continue;
+              }
+              const k = keputusanHasilTes(dasar);
+              const b = body.decision === 'INTERVIEW' ? k.pindah : k.cadangkan;
+              if (!b.boleh) throw new SessionActionError(b.sebab);
             }
           }
           const s = await setHiringDecision(

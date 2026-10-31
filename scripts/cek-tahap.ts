@@ -50,6 +50,7 @@ import {
   bolehPindahPsikotes,
   bolehTidakLolosMassal,
   jalurLolosTes,
+  keputusanHasilTes,
   kabarTidakLolosUntuk,
   peringatanTidakLolos,
   pilihTidakLolos,
@@ -1793,11 +1794,40 @@ console.log('\nTidak lolos di tab mana pun:');
     bolehTidakLolosMassal(dasar({ tab: 'PSIKOTES', keadaan: 'MENUNGGU_KANDIDAT', adaSesi: true, bolehTolakSebelumTes: true })),
     true,
   );
+  // 9g (Tahap 3 rencana 9i, 31 Oktober 2026): Psikotes yang sudah punya hasil
+  // BOLEH massal; yang sedang mengerjakan tetap tidak.
   sesuai(
-    'massal: Psikotes selesai TIDAK',
+    'massal: Psikotes selesai BOLEH (9g)',
     bolehTidakLolosMassal(dasar({ tab: 'PSIKOTES', keadaan: 'SIAP_DITINJAU', adaSesi: true, tesSelesai: 5 })),
+    true,
+  );
+  sesuai(
+    'massal: Psikotes sedang mengerjakan TIDAK',
+    bolehTidakLolosMassal(dasar({ tab: 'PSIKOTES', keadaan: 'MENUNGGU_KANDIDAT', adaSesi: true, tesSelesai: 1 })),
     false,
   );
+  // Keputusan atas hasil tes (9g): Pindahkan ke Interview & Cadangkan.
+  {
+    const K = (o: Partial<DasarTidakLolos>) => keputusanHasilTes(dasar({ tab: 'PSIKOTES', adaSesi: true, ...o }));
+    sesuai('putuskan: selesai semua → boleh pindah', K({ keadaan: 'SIAP_DITINJAU', tesSelesai: 5 }).pindah.boleh, true);
+    sesuai('putuskan: selesai semua → boleh cadangkan', K({ keadaan: 'SIAP_DITINJAU', tesSelesai: 5 }).cadangkan.boleh, true);
+    sesuai('putuskan: sedang mengerjakan → pindah dikunci', K({ keadaan: 'MENUNGGU_KANDIDAT', tesSelesai: 2 }).pindah.boleh, false);
+    sesuai('putuskan: sedang mengerjakan → cadangkan dikunci', K({ keadaan: 'MENUNGGU_KANDIDAT', tesSelesai: 2 }).cadangkan.boleh, false);
+    sesuai('putuskan: data diri diisi, belum mulai (Dibuka) → dikunci', K({ keadaan: 'MENUNGGU_KANDIDAT', tesSelesai: 0, bolehTolakSebelumTes: false }).pindah.boleh, false);
+    sesuai('putuskan: link belum disentuh → tidak bisa (belum ada tes selesai)', K({ keadaan: 'MENUNGGU_KANDIDAT', tesSelesai: 0, bolehTolakSebelumTes: true }).pindah.boleh, false);
+    const kosong = K({ keadaan: 'MENUNGGU_KANDIDAT', tesSelesai: 0, bolehTolakSebelumTes: true }).pindah;
+    sesuai('putuskan: sebabnya "belum menyelesaikan satu tes pun"', !kosong.boleh && kosong.sebab.includes('satu tes pun'), true);
+    sesuai('putuskan: kedaluwarsa dengan 1 tes selesai → boleh', K({ keadaan: 'KEDALUWARSA', tesSelesai: 1 }).pindah.boleh, true);
+    sesuai('putuskan: kedaluwarsa tanpa tes selesai → tidak', K({ keadaan: 'KEDALUWARSA', tesSelesai: 0 }).pindah.boleh, false);
+    sesuai('putuskan: tab Interview → tidak', keputusanHasilTes(dasar({ tab: 'INTERVIEW', adaSesi: true, tesSelesai: 5 })).pindah.boleh, false);
+    sesuai('putuskan: Tes teknis, jawaban masuk → boleh pindah', keputusanHasilTes(dasar({ tab: 'TES_TEKNIS', adaSesi: true, ujianDijawab: true })).pindah.boleh, true);
+    sesuai('putuskan: Tes teknis, jawaban belum → pindah tidak', keputusanHasilTes(dasar({ tab: 'TES_TEKNIS', adaSesi: true, ujianDijawab: false })).pindah.boleh, false);
+    sesuai('putuskan: Tes teknis → cadangkan boleh', keputusanHasilTes(dasar({ tab: 'TES_TEKNIS', adaSesi: true })).cadangkan.boleh, true);
+    // Satu aturan untuk tombol, massal, dan server: route DECIDE memanggilnya.
+    const rDecide = readFileSync('src/app/api/hrd/sessions/[sessionId]/route.ts', 'utf8');
+    sesuai('route DECIDE memakai keputusanHasilTes()', rDecide.includes('keputusanHasilTes(dasar)'), true);
+    sesuai('route DECIDE REJECTED memakai pilihTidakLolos()', rDecide.includes('const p = pilihTidakLolos(dasar);'), true);
+  }
   sesuai('massal: Interview TIDAK', bolehTidakLolosMassal(dasar({ tab: 'INTERVIEW', adaSesi: true })), false);
 
   // Prescreening lewat WhatsApp — "Catat keputusan" dibuang (keputusan 9g,

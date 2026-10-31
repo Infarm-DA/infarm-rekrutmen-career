@@ -132,7 +132,7 @@ test('halaman sesi: Tambah waktu, Perpanjang, Cabut, Aktifkan kembali', async ({
     .poll(async () => (await prisma.testResult.findUniqueOrThrow({ where: { id: hasil.id }, select: { status: true } })).status)
     .toBe('FLAGGED_FOR_PSYCHOLOGIST');
 
-  // Tinjau hasil: "Lolos, lanjut …" bertanya dulu; Kirim hasil ke user bertanya dulu.
+  // Tinjau hasil: "Pindahkan ke …" bertanya dulu (9g, 31 Okt 2026 — dulu "Lolos, lanjut …"); Kirim hasil ke user bertanya dulu.
   await kirim(admin.api, `/api/hrd/lowongan/${low.id}`, {
     action: 'USER_TAMBAH',
     nama: 'Contoh Manajer Uji',
@@ -141,8 +141,8 @@ test('halaman sesi: Tambah waktu, Perpanjang, Cabut, Aktifkan kembali', async ({
   });
   await page.goto(`/hrd/lamaran?tab=PSIKOTES&posisi=${low.id}`);
   await page.getByRole('button', { name: 'Tinjau hasil' }).first().click();
-  await page.getByRole('button', { name: /^Lolos, lanjut/ }).click();
-  const lolos = dialog(page, 'Tandai lolos?');
+  await page.getByRole('button', { name: /^Pindahkan ke / }).click();
+  const lolos = dialog(page, 'Pindahkan ke Interview?');
   await expect(lolos).toBeVisible();
   await foto(page, '09-tinjau-hasil-lolos');
   await lolos.getByRole('button', { name: 'Batal' }).click();

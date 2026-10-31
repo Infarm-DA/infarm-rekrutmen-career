@@ -116,8 +116,7 @@ export function pilihTidakLolos(d: DasarTidakLolos): PilihanTidakLolos {
  * Tidak lolos MASSAL. Aturan lama (keputusan HRD bagian 7): hanya untuk yang
  * belum punya hasil untuk ditinjau. Sejak keputusan 9g (30 Oktober 2026) HRD
  * meninjau satu per satu lalu menjalankan keputusannya secara massal — di Lolos
- * CV termasuk yang sudah menjawab. Tab lain mengikuti aturan lama sampai
- * tahapnya dibangun (Psikotes & Tes teknis: tahap berikutnya).
+ * CV dan Psikotes termasuk yang sudah punya hasil. Tab lain mengikuti aturan lama.
  *
  * Dipakai layar DAN server: route lamaran memeriksanya untuk setiap permintaan
  * yang bertanda `massal`.
@@ -127,7 +126,9 @@ export function bolehTidakLolosMassal(d: DasarTidakLolos): boolean {
   if (!p.boleh) return false;
   if (d.tab === 'BELUM_SCREENING') return true;
   if (d.tab === 'LOLOS_CV') return true;
-  if (d.tab === 'PSIKOTES') return p.jalur === 'ABAIKAN' || p.jalur === 'TOLAK_SEBELUM_TES';
+  // Psikotes (9g, Tahap 3 rencana 9i, 31 Oktober 2026): termasuk yang sudah punya
+  // hasil. Yang sedang mengerjakan sudah ditolak `pilihTidakLolos()` di atas.
+  if (d.tab === 'PSIKOTES') return true;
   // Cadangan yang belum punya hasil (ditahan di tahap CV) — aturan lama tab
   // Cadangan, tetap.
   if (d.tab === 'CADANGAN') return p.jalur === 'ABAIKAN' && !adaHasilDitinjau(d);
@@ -285,4 +286,46 @@ export function bolehBatalMundur(tahapKeluar: string | null): { boleh: true } | 
   return tahapKeluar === 'PSIKOTES' || tahapKeluar === 'TES_TEKNIS'
     ? { boleh: false, sebab: 'Mundur dari tahap Psikotes / Tes teknis tidak bisa dibatalkan.' }
     : { boleh: true };
+}
+
+/**
+ * Keputusan atas HASIL TES — "Pindahkan ke Interview" dan "Cadangkan" di kaki
+ * Tinjau hasil dan aksi massal tab Psikotes (keputusan 9g, 30 Oktober 2026).
+ * Satu aturan untuk tombol, aksi massal, dan route `DECIDE` — beda keduanya
+ * hanya jumlah kandidat. "Tidak lolos" tetap lewat `pilihTidakLolos()`.
+ *
+ *   Psikotes   sedang dikerjakan (data diri sudah diisi / tes sudah dimulai, link
+ *              hidup, belum semua selesai) → DIKUNCI sampai selesai; belum
+ *              menyelesaikan satu tes pun → tidak bisa diputuskan (massal:
+ *              dilewati beserta sebabnya). Kedaluwarsa dengan ≥1 tes selesai boleh.
+ *   Tes teknis (alur lama) Pindahkan = keputusan atas jawaban tes teknis
+ *              (`jalurLolosTes()`); Cadangkan = keputusan sesi, selalu boleh.
+ *
+ * Alur gabung 9i (Tahap 7) mengetatnya: setelah psikotes DAN tes teknis selesai,
+ * kecuali link kedaluwarsa.
+ */
+export type BolehKeputusan = { boleh: true } | { boleh: false; sebab: string };
+
+export function keputusanHasilTes(d: DasarTidakLolos): { pindah: BolehKeputusan; cadangkan: BolehKeputusan } {
+  const tolak = (sebab: string): BolehKeputusan => ({ boleh: false, sebab });
+  if (d.tab === 'TES_TEKNIS') {
+    const j = jalurLolosTes({ tab: d.tab, ujianDijawab: d.ujianDijawab });
+    return { pindah: j.boleh ? { boleh: true } : tolak(j.sebab), cadangkan: { boleh: true } };
+  }
+  if (d.tab !== 'PSIKOTES' || !d.adaSesi) {
+    const s = tolak('Keputusan atas hasil tes hanya di tab Psikotes atau Tes teknis.');
+    return { pindah: s, cadangkan: s };
+  }
+  const selesaiSemua = d.keadaan === 'SIAP_DITINJAU';
+  const kedaluwarsa = d.keadaan === 'KEDALUWARSA';
+  const sedangMengerjakan = !selesaiSemua && !kedaluwarsa && !d.bolehTolakSebelumTes;
+  if (sedangMengerjakan) {
+    const s = tolak('Sedang mengerjakan psikotes — tunggu selesai.');
+    return { pindah: s, cadangkan: s };
+  }
+  if (d.tesSelesai === 0) {
+    const s = tolak('Belum menyelesaikan satu tes pun.');
+    return { pindah: s, cadangkan: s };
+  }
+  return { pindah: { boleh: true }, cadangkan: { boleh: true } };
 }

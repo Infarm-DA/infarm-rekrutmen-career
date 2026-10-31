@@ -379,8 +379,8 @@ async function dalamPopup(page: Page, tab: string, F: string, nama: string, labe
       if ((await dialog(page).count()) > 1) await page.keyboard.press('Escape');
       await tunggu(300);
     }
-    if (await klikTeks(atas(page), /^Lolos, lanjut/)) {
-      await foto(page, `${tab}-${siput(label)}-tegas-lolos`, { ...ket('Lolos, lanjut …'), folder: sub, jenis: 'tegas', tampak: 'Penegasan "Tandai lolos?" — Ya TIDAK ditekan' });
+    if (await klikTeks(atas(page), /^Pindahkan ke /)) {
+      await foto(page, `${tab}-${siput(label)}-tegas-lolos`, { ...ket('Pindahkan ke …'), folder: sub, jenis: 'tegas', tampak: 'Penegasan "Pindahkan ke …?" — Ya TIDAK ditekan' });
       await page.keyboard.press('Escape');
       await tunggu(300);
     }

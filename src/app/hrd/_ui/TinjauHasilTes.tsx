@@ -13,7 +13,7 @@ import IsiJawabanScreening from './IsiJawabanScreening';
 import { PanelKirimUser } from './KirimHasilUser';
 import { JendelaKonfirmasiTidakLolos } from './JendelaKeluar';
 import type { TabLamaran } from '@/lib/tahap';
-import { jalurLolosTes } from '@/lib/tidak-lolos';
+import { jalurLolosTes, type BolehKeputusan } from '@/lib/tidak-lolos';
 import Penegasan from './Penegasan';
 import type { BarisJawaban } from '@/lib/screening-tampil';
 import { kelasTombol } from './Tombol';
@@ -238,6 +238,7 @@ export default function TinjauHasilTes({
   keNilai = false,
   segarkan,
   penolakanMenyala = true,
+  keputusan,
   tahap = null,
 }: {
   /**
@@ -246,6 +247,13 @@ export default function TinjauHasilTes({
    * arah salah yang aman.
    */
   penolakanMenyala?: boolean;
+  /**
+   * Aturan keputusan dari baris Progress rekrutmen (9g, `keputusanHasilTes()` +
+   * `pilihTidakLolos()`) — yang sedang mengerjakan dikunci, yang belum
+   * menyelesaikan satu tes pun tidak bisa dipindahkan / dicadangkan. Server
+   * memeriksanya ulang. Tidak disebut = seperti dulu.
+   */
+  keputusan?: { pindah: BolehKeputusan; cadangkan: BolehKeputusan; tolak: BolehKeputusan };
   /** Jalur lama saja: tab kandidatnya, untuk kalimat konfirmasi akhir. */
   tahap?: TabLamaran | null;
   hasil: HasilSesi;
@@ -864,7 +872,7 @@ export default function TinjauHasilTes({
 
         <div className="mt-2.5 flex flex-wrap items-center gap-2.5">
           <p className="min-w-[18rem] flex-1 text-meta text-tinta-redup">
-            “Lolos” memindahkan kandidat ke tab <strong>{tujuanTampil}</strong>, tidak
+            “Pindahkan” memindahkan kandidat ke tab <strong>{tujuanTampil}</strong>, tidak
             mengirim apa pun.{' '}
             {tidakLolos
               ? 'Tidak lolos mengirim kabar sesuai saluran yang dipilih.'
@@ -873,32 +881,38 @@ export default function TinjauHasilTes({
           <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={() => mintaPutuskan('REJECTED')}
-              disabled={sibuk}
+              disabled={sibuk || (keputusan !== undefined && !keputusan.tolak.boleh)}
               className={kelasTombol('bahaya', 'sedang')}
             >
               Tidak lolos
             </button>
             <button
               onClick={() => putuskan('RESERVE')}
-              disabled={sibuk}
+              disabled={sibuk || (keputusan !== undefined && !keputusan.cadangkan.boleh)}
               className={kelasTombol('cadangan', 'sedang')}
             >
               Cadangkan
             </button>
             <button
               onClick={() => setTanyaLolos(true)}
-              disabled={sibuk || (jalurLolos !== null && !jalurLolos.boleh)}
+              disabled={sibuk || (jalurLolos !== null && !jalurLolos.boleh) || (keputusan !== undefined && !keputusan.pindah.boleh)}
               title={jalurLolos && !jalurLolos.boleh ? jalurLolos.sebab : undefined}
               className={kelasTombol('utama', 'sedang')}
             >
-              Lolos, lanjut {tujuanTampil.toLowerCase()}
+              Pindahkan ke {tujuanTampil}
             </button>
           </div>
         </div>
         {/* Sebab "Lolos" mati ditulis, bukan cuma tooltip — tooltip tidak ada di layar sentuh. */}
-        {jalurLolos && !jalurLolos.boleh && (
-          <p className="mt-2 text-meta text-amber-800">{jalurLolos.sebab}</p>
-        )}
+        {(() => {
+          // Satu kalimat sebab untuk tombol yang mati (9g): sedang mengerjakan,
+          // belum ada tes selesai, atau jawaban tes teknis belum masuk.
+          const sebab =
+            (jalurLolos && !jalurLolos.boleh ? jalurLolos.sebab : null) ??
+            (keputusan && !keputusan.pindah.boleh ? keputusan.pindah.sebab : null) ??
+            (keputusan && !keputusan.tolak.boleh ? keputusan.tolak.sebab : null);
+          return sebab ? <p className="mt-2 text-meta text-amber-800">{sebab}</p> : null;
+        })()}
       </div>
       )}
 
@@ -907,9 +921,9 @@ export default function TinjauHasilTes({
           masih bisa ketahuan sebelum suratnya tidak bisa ditarik lagi. */}
       {tanyaLolos && (
         <Penegasan
-          judul="Tandai lolos?"
+          judul={`Pindahkan ke ${tujuanTampil}?`}
           keterangan={hasil.nama}
-          labelLanjut={`Ya, lanjut ${tujuanTampil.toLowerCase()}`}
+          labelLanjut="Ya, pindahkan"
           sedang={sibuk}
           galat={error}
           onBatal={() => setTanyaLolos(false)}
