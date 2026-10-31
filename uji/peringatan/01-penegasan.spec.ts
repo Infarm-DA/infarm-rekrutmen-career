@@ -93,6 +93,20 @@ test('halaman sesi: Tambah waktu, Perpanjang, Cabut, Aktifkan kembali', async ({
   // satu-satunya jalan "Perpanjang link" di tab Progress rekrutmen.
   await expect(page.getByRole('button', { name: 'Perpanjang masa berlaku' })).toHaveCount(0);
 
+  // Batalkan lalu Aktifkan kembali — selagi tes yang dibuka lagi masih berjalan
+  // (sesi yang semua tesnya selesai tidak bisa dibatalkan).
+  await aksiSesi(admin.api, sessionId!, { action: 'CANCEL', note: 'uji penegasan' });
+  await page.reload();
+  await page.getByRole('button', { name: 'Aktifkan kembali' }).click();
+  const akt = dialog(page, 'Aktifkan kembali sesi ini?');
+  await expect(akt).toBeVisible();
+  await foto(page, '07-aktifkan-kembali');
+  await akt.getByRole('button', { name: 'Ya, aktifkan kembali' }).click();
+  await expect(akt).toBeHidden();
+  await expect
+    .poll(async () => (await prisma.testSession.findUniqueOrThrow({ where: { id: sessionId! }, select: { status: true } })).status)
+    .not.toBe('CANCELLED');
+
   // Cabut keputusan. Tes yang barusan dibuka lagi dikirim ulang kandidat dulu —
   // sejak 9i keputusan baru boleh diambil kalau SEMUA psikotes beres (sessions.ts).
   const terbuka = await prisma.testAttempt.findMany({
@@ -109,19 +123,6 @@ test('halaman sesi: Tambah waktu, Perpanjang, Cabut, Aktifkan kembali', async ({
   await expect(page.getByRole('button', { name: 'Cabut', exact: true })).toHaveCount(0);
   await expect(page.getByText(/kandidat ini sudah di tahap Interview/)).toBeVisible();
   await foto(page, '06-cabut-tidak-ada');
-
-  // Batalkan lalu Aktifkan kembali.
-  await aksiSesi(admin.api, sessionId!, { action: 'CANCEL', note: 'uji penegasan' });
-  await page.reload();
-  await page.getByRole('button', { name: 'Aktifkan kembali' }).click();
-  const akt = dialog(page, 'Aktifkan kembali sesi ini?');
-  await expect(akt).toBeVisible();
-  await foto(page, '07-aktifkan-kembali');
-  await akt.getByRole('button', { name: 'Ya, aktifkan kembali' }).click();
-  await expect(akt).toBeHidden();
-  await expect
-    .poll(async () => (await prisma.testSession.findUniqueOrThrow({ where: { id: sessionId! }, select: { status: true } })).status)
-    .not.toBe('CANCELLED');
 
   // Halaman hasil: Tandai untuk review SPV HRD — jendela, bukan window.prompt.
   const hasil = await prisma.testResult.findFirstOrThrow({ where: { testAttemptId: attempts[0].id }, select: { id: true } });
