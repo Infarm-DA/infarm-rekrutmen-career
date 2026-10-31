@@ -15,7 +15,7 @@
  */
 
 import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { KETERANGAN_LINK_PERTAMA, periksaUbahPaket, pesanKunciPaket, samaUrutan } from '../src/lib/kunci-paket';
+import { KETERANGAN_LINK_PERTAMA, labelVersiPaket, periksaUbahPaket, pesanKunciPaket, samaUrutan } from '../src/lib/kunci-paket';
 import { join } from 'node:path';
 import { periksaNamaDepartemen, slugDepartemen } from '../src/lib/departemen';
 import { KUERI_LOWONGAN_DIBUKA, lowonganDitutup, opsiLowongan, pisahLowongan } from '../src/lib/lowongan-pilihan';
@@ -538,6 +538,13 @@ console.log('\nLowongan ditutup disembunyikan dari daftar pilihan (M1)');
   benar('kiriman SIAPKAN: linkPertama hanya kalau belum ada penerima & bukan link baru', rK.includes('if (!ulang && (await jumlahPenerimaLink(pid)) === 0)'));
   const rJ = readFileSync(join(AKAR, 'src/app/hrd/_ui/JendelaKirim.tsx'), 'utf8');
   benar('jendela kirim menampilkan keterangan link pertama', rJ.includes('{KETERANGAN_LINK_PERTAMA}') && rJ.includes('l.linkPertama &&'));
+  // C4: label versi paket dari isi beku.
+  sama('label paket: tes + tes teknis', labelVersiPaket({ tes: ['Tes PAPI Kostick', 'Tes DISC', 'Tes CFIT'], ujian: [{ judul: 'Excel dasar', versi: 2 }] }), 'PAPI Kostick · DISC · CFIT + Tes teknis ‘Excel dasar’ v2');
+  sama('label paket: tes saja', labelVersiPaket({ tes: ['Tes DISC'], ujian: [] }), 'DISC');
+  sama('label paket: tes teknis saja', labelVersiPaket({ tes: [], ujian: [{ judul: 'Excel', versi: 1 }] }), 'Tes teknis ‘Excel’ v1');
+  sama('label paket: kosong', labelVersiPaket({ tes: [], ujian: [] }), null);
+  const rH = readFileSync(join(AKAR, 'src/app/api/hrd/sessions/[sessionId]/hasil/route.ts'), 'utf8');
+  benar('Tinjau hasil: label dari attempt & form beku tautan', rH.includes('labelPaket: labelVersiPaket({') && rH.includes('forms: { orderBy'));
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);

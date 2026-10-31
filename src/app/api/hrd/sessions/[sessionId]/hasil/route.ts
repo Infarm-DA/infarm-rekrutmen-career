@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { labelVersiPaket } from '@/lib/kunci-paket';
 import { sebutanVersi, sebutanVersiNorma } from '@/lib/norma';
 import { kunciTafsir, tafsirUntukHasil } from '@/lib/tafsir-simpan';
 import { Prisma, ResultStatus } from '@prisma/client';
@@ -109,6 +110,8 @@ const isiHasil = {
           hasilTinjauan: true,
           reviewedAt: true,
           reviewedBy: { select: { name: true } },
+          // Label versi paket (9i C4): form tes teknis yang DIBEKUKAN tautannya.
+          forms: { orderBy: { sequence: 'asc' }, select: { form: { select: { judul: true, version: true } } } },
         },
       },
     },
@@ -228,6 +231,15 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
         const s = sebutanPosisi(sesi.position, sesi.candidate?.positionApplied);
         return { posisi: s.teks, posisiDipetakan: s.dipetakan };
       })(),
+      // Label versi paket yang dipakai kandidat ini (9i C4) — dari isi beku:
+      // tes per attempt + form tes teknis tautan UJIAN terakhir yang diterbitkan.
+      labelPaket: labelVersiPaket({
+        tes: sesi.attempts.map((a) => a.testDefinition.name),
+        ujian: (sesi.applications[0]?.screenings.find((s) => s.jenis === 'UJIAN')?.forms ?? []).map((f) => ({
+          judul: f.form.judul,
+          versi: f.form.version,
+        })),
+      }),
       selesaiPada: sesi.completedAt?.toISOString() ?? null,
       keputusan: sesi.hiringDecision as string | null,
       catatanKeputusan: sesi.decisionNote,

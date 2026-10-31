@@ -72,3 +72,21 @@ export function judulSalinan(judul: string): string {
   const bersih = judul.trim().replace(/\s+/g, ' ');
   return (bersih ? `Salinan — ${bersih}` : 'Salinan dokumen tanpa judul').slice(0, 200);
 }
+
+/**
+ * Label versi paket di Tinjau hasil (9i C4) — dari isi yang DIBEKUKAN untuk
+ * kandidat ini: tes per attempt (urut) + form tes teknis yang dibekukan tautannya.
+ * Mis. "PAPI Kostick · DISC · CFIT + Tes teknis ‘Excel dasar’ v2". Tanpa migrasi.
+ * `null` = tidak ada yang bisa disebut.
+ */
+export function labelVersiPaket(d: {
+  tes: readonly string[];
+  ujian: readonly { judul: string; versi: number | null }[];
+}): string | null {
+  const tes = d.tes.map((n) => n.trim().replace(/^Tes\s+/i, '')).filter(Boolean).join(' · ');
+  const ujian = d.ujian
+    .map((u) => `Tes teknis ‘${u.judul.trim() || '(tanpa judul)'}’${u.versi !== null ? ` v${u.versi}` : ''}`)
+    .join(' · ');
+  if (tes && ujian) return `${tes} + ${ujian}`;
+  return tes || ujian || null;
+}

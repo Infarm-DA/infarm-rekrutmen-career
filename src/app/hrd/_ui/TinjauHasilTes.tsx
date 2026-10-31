@@ -79,6 +79,8 @@ export type HasilSesi = {
   posisi: string | null;
   /** `false` = `posisi` masih ketikan pelamar, ditandai "belum dipetakan". */
   posisiDipetakan?: boolean;
+  /** Label versi paket dari isi yang dibekukan (9i C4) — `labelVersiPaket()`. */
+  labelPaket?: string | null;
   selesaiPada: string | null;
   keputusan: string | null;
   catatanKeputusan: string | null;
@@ -635,6 +637,11 @@ export default function TinjauHasilTes({
                   </Lencana>
                 )}
               </span>
+              {hasil.labelPaket && (
+                <span title="Paket yang diterima kandidat ini — tidak ikut berubah walau paket lowongannya diubah.">
+                  <span className="text-meta text-tinta-redup">Paket</span> {hasil.labelPaket}
+                </span>
+              )}
               {hasil.email && <span>{hasil.email}</span>}
               {hasil.selesaiPada && (
                 <span>
