@@ -145,8 +145,14 @@ test('halaman sesi: Tambah waktu, Perpanjang, Cabut, Aktifkan kembali', async ({
     email: `uji-pr.manajer.${Date.now().toString(36)}@contoh.test`,
     terimaPsikotes: true,
   });
+  // Kandidat pertama sudah di Interview (keputusannya tidak bisa dicabut, BUG-006) —
+  // Tinjau hasil memakai kandidat kedua yang tesnya selesai dan belum diputuskan.
+  const k2 = await buatKandidat(admin, low.id, 'Penegasan Dua');
+  await lolosCv(admin, k2);
+  const { link: link2 } = await buatLinkTes(admin, k2);
+  await kerjakanTes(anon, link2!, { nama: k2.nama, email: k2.email });
   await page.goto(`/hrd/lamaran?tab=PSIKOTES&posisi=${low.id}`);
-  await page.getByRole('button', { name: 'Tinjau hasil' }).first().click();
+  await page.getByRole('row').filter({ hasText: k2.nama }).getByRole('button', { name: 'Tinjau hasil' }).click();
   await page.getByRole('button', { name: /^Pindahkan ke / }).click();
   const lolos = dialog(page, 'Pindahkan ke Interview?');
   await expect(lolos).toBeVisible();
