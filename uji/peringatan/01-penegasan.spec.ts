@@ -103,15 +103,12 @@ test('halaman sesi: Tambah waktu, Perpanjang, Cabut, Aktifkan kembali', async ({
   for (const a of terbuka) await kirim(anon, `/api/candidate/${tokenDari(link!)}/attempt/${a.id}/submit`, {});
   await aksiSesi(admin.api, sessionId!, { action: 'DECIDE', decision: 'INTERVIEW' });
   await page.reload();
-  await page.getByRole('button', { name: 'Cabut', exact: true }).click();
-  const cabut = dialog(page, 'Cabut keputusan?');
-  await expect(cabut).toBeVisible();
-  await foto(page, '06-cabut-keputusan');
-  await cabut.getByRole('button', { name: 'Ya, cabut keputusan' }).click();
-  await expect(cabut).toBeHidden();
-  await expect
-    .poll(async () => (await prisma.testSession.findUniqueOrThrow({ where: { id: sessionId! }, select: { hiringDecision: true } })).hiringDecision)
-    .toBeNull();
+  // Sejak BUG-006 (29 Oktober 2026) keputusan atas hasil tes hanya bisa diubah selama
+  // kandidat di tab Psikotes/Tes teknis; "lanjut interview" memindahkannya ke Interview,
+  // jadi Cabut sengaja tidak ada lagi di sini (dikunci uji/audit/keputusan-tahap.ts).
+  await expect(page.getByRole('button', { name: 'Cabut', exact: true })).toHaveCount(0);
+  await expect(page.getByText(/kandidat ini sudah di tahap Interview/)).toBeVisible();
+  await foto(page, '06-cabut-tidak-ada');
 
   // Batalkan lalu Aktifkan kembali.
   await aksiSesi(admin.api, sessionId!, { action: 'CANCEL', note: 'uji penegasan' });
