@@ -40,6 +40,7 @@ import type { HasilKirim } from '@/lib/mailer';
 import { emailKandidat } from '@/lib/profil-kandidat';
 import { denganRiwayat, RiwayatGagalError } from '@/lib/riwayat-tahap';
 import { bersihkanCadanganSesi } from '@/lib/jejak-keluar';
+import { tarikKeAlurGabung } from '@/lib/screening-link';
 
 export const dynamic = 'force-dynamic';
 // Pengiriman surat: satu surat paling lama 45 dtk (BATAS_SMTP, smtp-ulang.ts) — 60 dtk sah di Vercel Hobby.
@@ -699,6 +700,23 @@ export async function POST(req: Request, { params }: { params: { id: string } })
          * ke Lolos CV dan diputuskan ulang lewat alur biasa. Catatannya tidak
          * dihapus; jejak pembatalan ditulis di depannya.
          */
+        /**
+         * CADANGAN KEPUTUSAN SESI dari tahap tes ("Cadangkan" di Tinjau hasil /
+         * massal, hiringDecision RESERVE) — 9i butir 6: ditarik kembali ke alur
+         * gabung; keputusannya dikosongkan di `tarikKeAlurGabung()`.
+         */
+        if (lamaran.status === ApplicationStatus.LINKED && lamaran.testSessionId) {
+          const posisiTab = await bacaTabSatuLamaran(lamaran.id);
+          if (posisiTab?.tab !== 'CADANGAN') {
+            return NextResponse.json({ message: 'Lamaran ini tidak sedang cadangan.' }, { status: 409 });
+          }
+          await denganRiwayat({ lamaranId: lamaran.id }, async (tx, riwayat) => {
+            await tarikKeAlurGabung(tx, { lamaranId: lamaran.id, olehId: user.id });
+            await bersihkanCadanganSesi(tx, [lamaran.id]);
+            await riwayat.catat({ keadaan: 'batal_cadangan', olehId: user.id });
+          });
+          return NextResponse.json({ ok: true });
+        }
         if (lamaran.status !== ApplicationStatus.ON_HOLD) {
           const posisiTab = await bacaTabSatuLamaran(lamaran.id);
           const keputusan =
@@ -747,6 +765,10 @@ export async function POST(req: Request, { params }: { params: { id: string } })
               handledAt: new Date(),
             },
           });
+          // Dicadangkan dari tahap tes (9i butir 6): sesi lama lanjut dengan alur gabung.
+          if (lamaran.tahapCadangan === 'PSIKOTES' || lamaran.tahapCadangan === 'TES_TEKNIS') {
+            await tarikKeAlurGabung(tx, { lamaranId: lamaran.id, olehId: user.id });
+          }
           await riwayat.catat({ keadaan: 'batal_cadangan', olehId: user.id });
         });
         return NextResponse.json({ ok: true });

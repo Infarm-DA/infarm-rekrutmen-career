@@ -1790,7 +1790,10 @@ export default function LamaranList({
       it.tab === 'CADANGAN' &&
       // Cadangan umum (ON_HOLD), ATAU cadangan keputusan prescreening yang belum
       // punya link tes (H7b) — keduanya kembali lewat tombol yang sama.
-      (it.status === 'ON_HOLD' || (it.status === 'LOLOS_CV' && !it.testSessionId))
+      (it.status === 'ON_HOLD' ||
+        (it.status === 'LOLOS_CV' && !it.testSessionId) ||
+        // Cadangan keputusan sesi dari tahap tes (9i butir 6): ditarik ke alur gabung.
+        (it.status === 'LINKED' && Boolean(it.testSessionId)))
     ) {
       tambah(
         'BATAL_CADANGAN',

@@ -501,6 +501,106 @@ export async function buatTesTeknisSesi(
   return { id: baru.id, judul: ujian.map((f) => f.judul) };
 }
 
+/**
+ * CADANGAN DARI TAHAP TES DITARIK KEMBALI (9i butir 6, pilihan a) — sesi LAMA
+ * dilanjutkan dengan alur gabung. Psikotes TIDAK diulang. Dipanggil di transaksi
+ * "Batalkan cadangan" (`tx` milik pemanggil).
+ *
+ *  - Sesi ditandai GABUNG; keputusan sesi lama (lanjut interview / cadangan) DIKOSONGKAN
+ *    — keduanya diputuskan bersama sekarang, lalu dicatat di `review_logs`.
+ *  - Tes teknis lama yang sudah DIJAWAB dikaitkan ke sesi. Yang BELUM dijawab
+ *    (bertoken `/s/`) dimatikan, lalu tes teknis tanpa token dibuat di link lama
+ *    (masa berlaku = sesi; kedaluwarsa → HRD memakai Perpanjang link).
+ *  - Status sesi dihitung ulang dengan `sesiSelesai()`: psikotes & tes teknis
+ *    selesai → siap diputuskan; tes teknis belum → sesi terbuka lagi.
+ *
+ * Sesi yang sudah GABUNG, atau tanpa sesi sama sekali, tidak disentuh.
+ */
+export async function tarikKeAlurGabung(
+  tx: Prisma.TransactionClient,
+  d: { lamaranId: string; olehId: string },
+): Promise<{ ditarik: boolean }> {
+  const lamaran = await tx.application.findUnique({
+    where: { id: d.lamaranId },
+    select: { id: true, applicantName: true, applicantEmail: true, phone: true, positionId: true, testSessionId: true },
+  });
+  if (!lamaran?.testSessionId) return { ditarik: false };
+  const sesi = await tx.testSession.findUnique({
+    where: { id: lamaran.testSessionId },
+    select: {
+      id: true, alur: true, status: true, candidateId: true, expiresAt: true, positionId: true,
+      hiringDecision: true, attempts: { select: { status: true } },
+    },
+  });
+  if (!sesi || sesi.alur === 'GABUNG') return { ditarik: false };
+
+  const lama = await tx.screeningSubmission.findFirst({
+    where: { applicationId: lamaran.id, jenis: JenisTautan.UJIAN },
+    orderBy: { createdAt: 'desc' },
+    select: { id: true, status: true, expiresAt: true },
+  });
+  let tesTeknis: { dijawab: boolean } | null = null;
+  if (lama && lama.status !== StatusScreening.MENUNGGU) {
+    await tx.screeningSubmission.update({ where: { id: lama.id }, data: { testSessionId: sesi.id } });
+    tesTeknis = { dijawab: true };
+  } else {
+    if (lama && lama.expiresAt.getTime() > Date.now()) {
+      await tx.screeningSubmission.update({ where: { id: lama.id }, data: { expiresAt: new Date() } });
+    }
+    const baru = await buatTesTeknisSesi(tx, {
+      testSessionId: sesi.id,
+      applicationId: lamaran.id,
+      positionId: sesi.positionId ?? lamaran.positionId,
+      expiresAt: sesi.expiresAt,
+      nama: lamaran.applicantName,
+      email: lamaran.applicantEmail,
+      telepon: lamaran.phone,
+      olehId: d.olehId,
+    });
+    if (baru) tesTeknis = { dijawab: false };
+  }
+
+  const selesai = sesiSelesai({ gabung: true, attempts: sesi.attempts, tesTeknis });
+  const lewat = sesi.status === SessionStatus.EXPIRED || sesi.expiresAt.getTime() <= Date.now();
+  const status =
+    sesi.status === SessionStatus.CANCELLED
+      ? SessionStatus.CANCELLED
+      : selesai
+        ? SessionStatus.COMPLETED
+        : lewat
+          ? SessionStatus.EXPIRED
+          : sesi.attempts.some((a) => a.status !== 'NOT_STARTED')
+            ? SessionStatus.IN_PROGRESS
+            : sesi.candidateId
+              ? SessionStatus.PROFILE_COMPLETED
+              : SessionStatus.PENDING;
+  await tx.testSession.update({
+    where: { id: sesi.id },
+    data: {
+      alur: 'GABUNG',
+      status,
+      ...(selesai ? {} : { completedAt: null }),
+      hiringDecision: null,
+      decisionNote: null,
+      decidedById: null,
+      decidedAt: null,
+      ujianSaatLolos: null,
+    },
+  });
+  await tx.reviewLog.create({
+    data: {
+      testSessionId: sesi.id,
+      reviewerId: d.olehId,
+      action: 'COMMENT',
+      note:
+        'Cadangan dibatalkan — dilanjutkan dengan alur gabung psikotes + tes teknis (9i). ' +
+        (sesi.hiringDecision ? `Keputusan lama "${sesi.hiringDecision}" dikosongkan; diputuskan bersama tes teknis. ` : '') +
+        (tesTeknis === null ? 'Lowongannya tanpa tes teknis.' : tesTeknis.dijawab ? 'Tes teknis lama yang sudah dijawab dikaitkan.' : 'Tes teknis ditambahkan ke link yang sama.'),
+    },
+  });
+  return { ditarik: true };
+}
+
 // ============================================================
 // MEMBUKA
 // ============================================================

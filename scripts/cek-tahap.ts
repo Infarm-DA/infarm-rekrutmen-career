@@ -2287,6 +2287,14 @@ console.log('\nTombol yang dibuang dari tab Psikotes & Tes teknis (9h butir 2):'
   const slx = readFileSync('src/lib/screening-link.ts', 'utf8');
   sesuai('Kirim ulang surat tautan menolak tautan tanpa token', slx.includes('if (!baris || !baris.tokenId) return null;'), true);
   sesuai('halaman /s/ menolak tautan tanpa token', /tokenHash/.test(slx.slice(slx.indexOf('export async function bukaTautan('), slx.indexOf('export async function catatAkses('))), true);
+  // Cadangan dari tahap tes ditarik kembali (9i butir 6, pilihan a).
+  const tarik = slx.slice(slx.indexOf('export async function tarikKeAlurGabung('), slx.indexOf('// MEMBUKA', slx.indexOf('export async function tarikKeAlurGabung(')));
+  sesuai('tarik ke alur gabung: psikotes TIDAK diulang (attempt tidak disentuh)', !tarik.includes('testAttempt'), true);
+  sesuai('tarik ke alur gabung: keputusan lama dikosongkan, sesi ditandai GABUNG, status dari sesiSelesai()', tarik.includes('hiringDecision: null') && tarik.includes("alur: 'GABUNG'") && tarik.includes('sesiSelesai({ gabung: true'), true);
+  sesuai('tarik ke alur gabung: tes teknis lama yang belum dijawab dimatikan, yang baru tanpa token', tarik.includes('data: { expiresAt: new Date() }') && tarik.includes('await buatTesTeknisSesi(tx'), true);
+  const rl = readFileSync('src/app/api/hrd/lamaran/[id]/route.ts', 'utf8');
+  sesuai('Batalkan cadangan: cadangan sesi (LINKED) & cadangan umum dari tahap tes memakai penarik yang sama', (rl.match(/await tarikKeAlurGabung\(tx, /g) ?? []).length, 2);
+  sesuai('Batalkan cadangan umum hanya menarik yang dicadangkan dari Psikotes / Tes teknis', rl.includes("if (lamaran.tahapCadangan === 'PSIKOTES' || lamaran.tahapCadangan === 'TES_TEKNIS') {"), true);
 }
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
 if (gagal > 0) process.exitCode = 1;
