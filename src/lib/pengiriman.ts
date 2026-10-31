@@ -1,5 +1,6 @@
 import { JenisSurat, StatusKirim } from '@prisma/client';
 import { prisma } from './prisma';
+import { isiTesSesi } from './isi-tes-db';
 import { env, readSmtpEnv } from './env';
 import {
   type HasilJadwal,
@@ -260,7 +261,10 @@ export async function kirimUlang(deliveryId: string, olehId: string | null = nul
         nama: sesi.candidate?.fullName ?? null,
         link: terbit.link,
         posisi: sebutanPosisi(sesi.position, lamaran?.positionApplied).teks,
-        ...(dulu ? { pesan: dulu.isi, perihal: dulu.perihal } : {}),
+        // `teks`, bukan `pesan` (galat lama, ditemukan Tahap 8): dulu teks yang ditinjau
+        // HRD diam-diam tidak dipakai dan surat ulang selalu naskah bawaan kode.
+        ...(dulu ? { teks: dulu.isi, perihal: dulu.perihal } : {}),
+        isiTes: await isiTesSesi(sesi.id),
       });
 
       // Masa berlaku baru mulai berjalan sekarang — sama seperti pengiriman

@@ -10,6 +10,7 @@ import { namaUntukKandidat, sebutanTesHrd } from '@/lib/nama-tes';
 import { paketScreening, pisahPaket } from '@/lib/screening-paket';
 import { paketLowongan } from '@/lib/posisi';
 import { jumlahPenerimaLink } from '@/lib/kunci-paket-db';
+import { isiTesLowongan, isiTesSesi } from '@/lib/isi-tes-db';
 import { terbitkanTautan } from '@/lib/screening-link';
 import { ScreeningError } from '@/lib/screening-store';
 import { kirimTautanScreening, kirimUndanganTest } from '@/lib/mailer';
@@ -666,8 +667,11 @@ async function kirimSatu(
   // ---- PSIKOTES ----
   // Isinya diisi lebih dulu (nama & posisi), {{link}} tetap — `terbitkanLinkTes()`
   // yang memasang tautannya. Gerbang Lolos CV dijaga di sana.
-  const terisi = isiTemplateKiriman(b.isi, { nama, posisi });
-  const perihal = b.perihal ? isiTemplateKiriman(b.perihal, { nama, posisi }).teks : null;
+  // Template gabungan (9i Tahap 8): {{isi_tes}} diisi server — link baru dari sesi
+  // yang sudah ada membaca SESINYA, link pertama membaca paket lowongan.
+  const isiTes = b.ulang && l.testSessionId ? await isiTesSesi(l.testSessionId) : await isiTesLowongan(l.positionId);
+  const terisi = isiTemplateKiriman(b.isi, { nama, posisi, isi_tes: isiTes });
+  const perihal = b.perihal ? isiTemplateKiriman(b.perihal, { nama, posisi, isi_tes: isiTes }).teks : null;
 
   // ---- PSIKOTES, LINK BARU untuk sesi yang sudah ada (21 Oktober 2026) ----
   // Tidak ada yang diterbitkan di sini: link barunya sudah diterbitkan
@@ -685,7 +689,7 @@ async function kirimSatu(
       // Alamat yang benar-benar dipakai — aturan yang sama dengan jendela ini
       // menampilkannya: yang dikatakan kandidat menang atas yang diketik HRD.
       const tujuan = (l.testSession ? emailKandidat(l.testSession) : null) ?? l.applicantEmail;
-      const email = await kirimUndanganTest({ ke: tujuan, nama, link, posisi, teks: terisi.teks, perihal });
+      const email = await kirimUndanganTest({ ke: tujuan, nama, link, posisi, teks: terisi.teks, perihal, isiTes });
       await catatKirim({
         jenis: JenisSurat.UNDANGAN_TEST,
         sasaranId: sesi.id,

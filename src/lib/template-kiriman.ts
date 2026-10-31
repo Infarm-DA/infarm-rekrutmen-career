@@ -69,7 +69,8 @@ export type SaluranKiriman = 'EMAIL' | 'WHATSAPP';
 
 export const LABEL_JENIS_KIRIMAN: Record<JenisKiriman, string> = {
   PRESCREENING: 'Prescreening',
-  PSIKOTES: 'Undangan psikotes',
+  // Template GABUNGAN psikotes + tes teknis (9i butir 9, Tahap 8) — kunci tetap PSIKOTES.
+  PSIKOTES: 'Undangan psikotes & tes teknis',
   PENOLAKAN: 'Penolakan',
   PRESCREENING_WA: 'Prescreening WhatsApp',
   UNDANGAN_INTERVIEW: 'Undangan interview',
@@ -105,6 +106,11 @@ export const PENANDA_KIRIMAN = [
   // data diri SELALU ikut undangan interview, dan versi WhatsApp menulis
   // kalimatnya sendiri — tidak ada yang ditempel diam-diam (aturan {{rincian}}).
   { kunci: 'link_formulir', keterangan: 'Tautan formulir data diri kandidat — wajib di WhatsApp undangan interview' },
+  // Template gabungan (9i butir 9, Tahap 8): isi link menurut lowongan kandidatnya.
+  {
+    kunci: 'isi_tes',
+    keterangan: 'Isi link menurut lowongan: "tes psikotes", "tes teknis", atau "tes psikotes dan tes teknis" — hanya undangan psikotes & tes teknis',
+  },
   { kunci: 'batas_formulir', keterangan: 'Batas mengisi formulir, mis. 12 November 2026 — opsional' },
 ] as const;
 export type KunciPenandaKiriman = (typeof PENANDA_KIRIMAN)[number]['kunci'];
@@ -125,8 +131,28 @@ export function penandaUntuk(jenis: JenisKiriman, saluran?: SaluranKiriman): Kun
       ? [...PENANDA_UNDANGAN_INTERVIEW, 'rincian']
       : [...PENANDA_UNDANGAN_INTERVIEW, 'link_formulir', 'batas_formulir'];
   }
+  // Template gabungan (Tahap 8): {{isi_tes}} hanya di undangan psikotes & tes teknis.
+  if (jenis === 'PSIKOTES') return ['nama', 'posisi', 'link', 'tenggat', 'isi_tes'];
   return ['nama', 'posisi', 'link', 'tenggat'];
 }
+
+/**
+ * Isi `{{isi_tes}}` menurut lowongan / sesi kandidat (9i butir 4 & 9): satu
+ * template gabungan menyesuaikan isinya — psikotes saja, tes teknis saja, atau
+ * keduanya. Murni; yang membaca lowongan/sesi `isi-tes-db.ts`.
+ */
+export function isiTesUntuk(d: { psikotes: boolean; tesTeknis: boolean }): string {
+  if (d.psikotes && d.tesTeknis) return 'tes psikotes dan tes teknis';
+  if (d.tesTeknis) return 'tes teknis';
+  return 'tes psikotes';
+}
+
+/** Tiga kombinasi lowongan untuk pratinjau template gabungan, urut seperti 9i. */
+export const KOMBINASI_ISI_TES = [
+  { kunci: 'KEDUANYA', label: 'Psikotes + tes teknis', isi: isiTesUntuk({ psikotes: true, tesTeknis: true }) },
+  { kunci: 'PSIKOTES', label: 'Psikotes saja', isi: isiTesUntuk({ psikotes: true, tesTeknis: false }) },
+  { kunci: 'TES_TEKNIS', label: 'Tes teknis saja', isi: isiTesUntuk({ psikotes: false, tesTeknis: true }) },
+] as const;
 
 /** Template prescreening WhatsApp memakai soal dari pustaka atau tidak. */
 export function memakaiPertanyaan(isi: string): boolean {
@@ -457,6 +483,15 @@ export function periksaTemplateKiriman(
   }
 
   if (t.jenis === 'PSIKOTES') {
+    // Template gabungan (Tahap 8): tanpa {{isi_tes}}, kalimatnya sama untuk ketiga
+    // kombinasi lowongan — boleh, tapi diperingatkan.
+    if (semua.includes('isi_tes')) {
+      terpenuhi.push('{{isi_tes}} ada — isi link (psikotes / tes teknis / keduanya) mengikuti lowongan kandidat.');
+    } else {
+      peringatan.push(
+        '{{isi_tes}} tidak dipakai — pesannya berbunyi sama untuk lowongan psikotes saja, tes teknis saja, dan keduanya. Boleh disimpan, tapi kandidat lowongan tes teknis saja bisa membaca kata "psikotes" yang tidak ia kerjakan.',
+      );
+    }
     const kecil = isi.toLowerCase();
     if (kecil.includes('mohon tidak diteruskan kepada orang lain')) {
       terpenuhi.push('"Mohon tidak diteruskan kepada orang lain" ada.');
@@ -557,7 +592,8 @@ export function naskahBawaan(t: {
     case 'PSIKOTES':
       return {
         perihal: perihal('Undangan Mengerjakan Tes Rekrutmen — Infarm'),
-        isi: naskahTesWa(penanda),
+        // Template gabungan (Tahap 8): {{isi_tes}} diisi menurut lowongan kandidat.
+        isi: naskahTesWa({ ...penanda, isiTes: '{{isi_tes}}' }),
       };
     case 'PRESCREENING': {
       const adaSow = t.adaSow !== false;

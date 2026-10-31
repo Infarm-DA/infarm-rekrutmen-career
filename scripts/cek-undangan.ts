@@ -43,6 +43,9 @@ import {
   sebutanVersi,
   judulTemplatePrescreeningWa,
   BATAS_VERSI_WA,
+  isiTesUntuk,
+  KOMBINASI_ISI_TES,
+  penandaUntuk,
 } from '../src/lib/template-kiriman';
 
 /** Penolakan naskah undangan psikotes yang disunting — `null` = boleh (Tahap H3). */
@@ -241,12 +244,39 @@ console.log('\n== Template kiriman ==');
 
   // Template umum psikotes, diisi untuk satu kandidat, SAMA PERSIS dengan
   // naskahTesWa() — template umum bukan teks baru, ia naskah yang sudah ada.
-  const terisi = isiTemplateKiriman(psikotes.isi, { nama: CONTOH.nama, posisi: CONTOH.posisi });
+  // Template gabungan (9i Tahap 8): {{isi_tes}} diisi menurut lowongan. Untuk
+  // "psikotes saja" bunyinya SAMA PERSIS dengan naskah lama.
+  const isiPsikotes = isiTesUntuk({ psikotes: true, tesTeknis: false });
+  const terisi = isiTemplateKiriman(psikotes.isi, { nama: CONTOH.nama, posisi: CONTOH.posisi, isi_tes: isiPsikotes });
   sama(
     'template umum psikotes terisi = naskahTesWa() apa adanya',
     pasangTautan(terisi.teks, tautan),
     naskahTesWa({ ...CONTOH, tautan }),
   );
+  for (const k of KOMBINASI_ISI_TES) {
+    const t = isiTemplateKiriman(psikotes.isi, { nama: CONTOH.nama, posisi: CONTOH.posisi, isi_tes: k.isi });
+    sama(
+      `template gabungan (${k.label}) = naskahTesWa({ isiTes })`,
+      pasangTautan(t.teks, tautan),
+      naskahTesWa({ ...CONTOH, tautan, isiTes: k.isi }),
+    );
+    benar(`template gabungan (${k.label}) tidak menyisakan {{isi_tes}}`, !t.teks.includes('{{isi_tes}}'));
+  }
+  sama('isiTesUntuk keduanya', isiTesUntuk({ psikotes: true, tesTeknis: true }), 'tes psikotes dan tes teknis');
+  sama('isiTesUntuk tes teknis saja', isiTesUntuk({ psikotes: false, tesTeknis: true }), 'tes teknis');
+  sama('isiTesUntuk psikotes saja', isiPsikotes, 'tes psikotes');
+  benar('{{isi_tes}} sah di PSIKOTES', penandaUntuk('PSIKOTES').includes('isi_tes'));
+  benar('{{isi_tes}} TIDAK sah di UJIAN', !penandaUntuk('UJIAN').includes('isi_tes'));
+  benar('{{isi_tes}} TIDAK sah di PENOLAKAN', !penandaUntuk('PENOLAKAN').includes('isi_tes'));
+  benar(
+    'template psikotes tanpa {{isi_tes}} diperingatkan, tidak ditolak',
+    (() => {
+      const isi = psikotes.isi.replace('{{isi_tes}}', 'tes psikotes');
+      const h = periksaTemplateKiriman({ jenis: 'PSIKOTES', saluran: 'WHATSAPP', perihal: null, isi });
+      return h.tolak.length === 0 && h.peringatan.some((m) => m.includes('{{isi_tes}}'));
+    })(),
+  );
+  benar('naskah bawaan memakai {{isi_tes}}', psikotes.isi.includes('{{isi_tes}}'));
   sama('{{link}} tidak diganti sebelum tautannya terbit', terisi.teks.includes(PENANDA_LINK), true);
 
   const buang = (teks: string, kalimat: string) => teks.split('\n').filter((b) => !b.includes(kalimat)).join('\n');

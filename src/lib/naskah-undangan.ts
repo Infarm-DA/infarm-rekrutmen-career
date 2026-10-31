@@ -77,6 +77,8 @@ export function naskahUndanganTesEmail(args: {
   posisi: string | null;
   /** Tautan sungguhan, atau `PENANDA_LINK` kalau ini pratinjau. */
   tautan: string;
+  /** Isi link menurut lowongan (Tahap 8) — `isiTesUntuk()`. */
+  isiTes?: string;
 }): string {
   return naskahTesWa(args);
 }

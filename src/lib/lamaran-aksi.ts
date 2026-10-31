@@ -32,6 +32,7 @@ import { bacaTabSatuLamaran } from '@/lib/hitung-tab';
 import { halanganLolosCv } from '@/lib/masuk-tahap';
 import { denganRiwayat } from '@/lib/riwayat-tahap';
 import { ALUR_GABUNG } from '@/lib/alur-gabung';
+import { isiTesUntuk } from '@/lib/template-kiriman';
 import { buatTesTeknisSesi } from '@/lib/screening-link';
 import { naskahEmailInterview, PESAN_TEMPLATE_EMAIL_BELUM } from '@/lib/naskah-interview';
 
@@ -154,6 +155,8 @@ export type HasilLinkTes = {
   expiresAt: Date;
   /** `null` = memang tidak diminta dikirim, bukan gagal. */
   terkirim: boolean | null;
+  /** Isi link (template gabungan, Tahap 8) — layar WhatsApp mengisi `{{isi_tes}}` dengannya. */
+  isiTes: string;
   email: HasilKirim | null;
 };
 
@@ -327,7 +330,7 @@ export async function terbitkanLinkTes(args: {
 
   // Riwayat tahap (M2a): sesi, penautan ke lamaran, dan baris `link_terbit`
   // satu transaksi. Surat menyusul SESUDAH transaksinya selesai.
-  const { session, link, expiresAt } = await denganRiwayat({ lamaranId: lamaran.id }, async (tx, riwayat) => {
+  const { session, link, expiresAt, isiTes } = await denganRiwayat({ lamaranId: lamaran.id }, async (tx, riwayat) => {
     const terbit = await createTestSession(
       {
         testCodes: kodeTes,
@@ -381,8 +384,9 @@ export async function terbitkanLinkTes(args: {
     // Tes teknis ikut link yang sama (9i butir 2), di transaksi yang sama: link
     // psikotes yang terbit tanpa tes teknisnya berarti kandidat tidak pernah
     // menerimanya, tanpa satu pun error.
+    let adaTesTeknis = false;
     if (positionId) {
-      await buatTesTeknisSesi(tx, {
+      adaTesTeknis = (await buatTesTeknisSesi(tx, {
         testSessionId: session.id,
         applicationId: lamaran.id,
         positionId,
@@ -391,10 +395,10 @@ export async function terbitkanLinkTes(args: {
         email: lamaran.applicantEmail,
         telepon: args.telepon ?? lamaran.phone,
         olehId: args.olehId,
-      });
+      })) !== null;
     }
     await riwayat.catat({ keadaan: 'link_terbit', olehId: args.olehId, testSessionId: session.id });
-    return terbit;
+    return { ...terbit, isiTes: isiTesUntuk({ psikotes: kodeTes.length > 0, tesTeknis: adaTesTeknis }) };
   });
 
   // Undangan dikirim SETELAH sesi tersimpan, dan kegagalannya tidak membatalkan
@@ -435,6 +439,7 @@ export async function terbitkanLinkTes(args: {
         posisi: sebutanLowonganOrang,
         teks: args.pesan ?? null,
         perihal: args.perihal ?? null,
+        isiTes,
       })
     : null;
 
@@ -478,6 +483,7 @@ export async function terbitkanLinkTes(args: {
   });
 
   return {
+    isiTes,
     sessionId: session.id,
     link,
     expiresAt: berlakuSampai,

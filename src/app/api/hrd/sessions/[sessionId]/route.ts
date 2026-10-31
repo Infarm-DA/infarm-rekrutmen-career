@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { isiTesSesi } from '@/lib/isi-tes-db';
 import { galatKlien } from '@/lib/galat-klien';
 import { HiringDecision, JenisSurat, ReviewAction } from '@prisma/client';
 import { z } from 'zod';
@@ -628,12 +629,14 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
               testSessionId: params.sessionId,
             })
           : null;
+        // Template gabungan (Tahap 8): isi link dari yang BENAR-BENAR ada di sesi ini.
+        const isiTesUlang = await isiTesSesi(params.sessionId);
         let naskahUlang: { perihal: string; isi: string };
         if (dulu) {
           naskahUlang = dulu;
         } else {
           const t = await templateUntuk({ jenis: 'PSIKOTES', saluran: 'EMAIL', tahap: null, positionId: null });
-          const data = { nama: namaUlang, posisi: posisiUlang };
+          const data = { nama: namaUlang, posisi: posisiUlang, isi_tes: isiTesUlang };
           naskahUlang = {
             perihal: isiTemplateKiriman(t.perihal ?? '', data).teks,
             isi: isiTemplateKiriman(t.isi, data).teks,
@@ -648,6 +651,7 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
           // bisa memakainya.
           link: rebuildCandidateLink(sesi.tokenId),
           posisi: posisiUlang,
+          isiTes: isiTesUlang,
           teks: naskahUlang.isi,
           perihal: naskahUlang.perihal || null,
         });

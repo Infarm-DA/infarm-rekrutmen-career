@@ -103,6 +103,8 @@ type Hasil = {
    * disusun ulang di sana, suntingan HRD hilang tanpa ada yang menyebutkannya.
    */
   pesan: string;
+  /** Isi link dari server (template gabungan, Tahap 8) — mengisi `{{isi_tes}}` di naskah WhatsApp. */
+  isiTes: string | null;
 };
 
 /**
@@ -397,6 +399,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
       // ketikan bebas yang bisa berselisih dengannya.
       posisi: dipilih ? sebutanLowongan(dipilih) : '',
       pesan,
+      isiTes: typeof json.isiTes === 'string' ? json.isiTes : null,
     });
     // Sumber & tahap dipertahankan supaya HRD bisa mencatat beberapa pelamar
     // berturut-turut dari sumber dan tahap yang sama tanpa memilih ulang.
@@ -1083,12 +1086,17 @@ function SetelahSimpan({ hasil, tutup }: { hasil: Hasil; tutup: () => void }) {
    */
   const naskah = hasil.link
     ? pasangTautan(
-        hasil.pesan ||
+        // {{isi_tes}} diisi dari yang BENAR-BENAR terbit (server), bukan ditebak di layar.
+        isiTemplateKiriman(
+          hasil.pesan ||
           naskahTesWa({
             nama: hasil.nama,
             posisi: hasil.posisi,
             tautan: PENANDA_LINK,
+            ...(hasil.isiTes ? { isiTes: hasil.isiTes } : {}),
           }),
+          { isi_tes: hasil.isiTes ?? undefined },
+        ).teks,
         hasil.link,
       )
     : '';

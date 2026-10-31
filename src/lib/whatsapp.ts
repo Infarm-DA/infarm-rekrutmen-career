@@ -198,6 +198,13 @@ export function naskahTesWa(args: {
   nama: string | null;
   posisi: string | null;
   tautan: string;
+  /**
+   * Isi link menurut lowongan (alur gabung 9i, Tahap 8): "tes psikotes", "tes
+   * teknis", atau "tes psikotes dan tes teknis" — `isiTesUntuk()`. Template
+   * gabungan memakai penanda `{{isi_tes}}` di sini. Bawaannya "tes psikotes",
+   * jadi bunyi lamanya tidak berubah untuk pemanggil yang tidak menyebutnya.
+   */
+  isiTes?: string;
 }): string {
   const sapaan = args.nama?.trim() ? `Halo ${args.nama.trim()},` : 'Halo,';
   /**
@@ -214,7 +221,7 @@ export function naskahTesWa(args: {
   return [
     sapaan,
     '',
-    `Selamat, lamaran Anda${posisi} di Infarm lolos ke tahap tes psikotes.`,
+    `Selamat, lamaran Anda${posisi} di Infarm lolos ke tahap ${args.isiTes?.trim() || 'tes psikotes'}.`,
     '',
     /**
      * BARIS "Tes yang dikerjakan: …" DIBUANG (7 September 2026).
