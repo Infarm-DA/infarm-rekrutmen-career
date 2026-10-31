@@ -32,7 +32,8 @@ const dialog = (page: Page, judul: string | RegExp) =>
   page.getByRole('dialog').filter({ has: page.getByText(judul) }).last();
 
 async function lowongan(admin: Hrd, nama: string, tes: string[], templateWa = false) {
-  const posisi = `Uji ${nama} ${Date.now().toString(36)}`;
+  // Berawalan UJI_AWALAN supaya uji/f1f2/bersihkan.ts menemukannya (dan lamarannya).
+  const posisi = `${process.env.UJI_AWALAN ?? 'UJI-PR —'} ${nama} ${Date.now().toString(36)}`;
   const r = await kirim<{ posisi: { id: string } }>(admin.api, '/api/hrd/lowongan', { jabatan: 'Staff', posisi });
   const id = r.posisi.id;
   await aksiLowongan(admin.api, id, { action: 'PAKET', testCodes: tes });

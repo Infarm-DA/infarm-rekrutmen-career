@@ -24,7 +24,9 @@ const EMAIL = EMAIL_UJI;
 async function sasaran() {
   const pos = (await prisma.position.findMany({ where: { posisi: { startsWith: AWALAN } }, select: { id: true } })).map((p) => p.id);
   const lamaran = await prisma.application.findMany({
-    where: { applicantName: { startsWith: AWALAN } },
+    // Lamaran di lowongan uji ikut — lowongannya sudah dipilih lewat awalan, jadi isinya
+    // pasti data uji (spek yang memakai buatKandidat() menamai pelamarnya "Contoh …").
+    where: { OR: [{ applicantName: { startsWith: AWALAN } }, { positionId: { in: pos } }] },
     select: { id: true, testSessionId: true },
   });
   const lam = lamaran.map((l) => l.id);
