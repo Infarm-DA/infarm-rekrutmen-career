@@ -60,7 +60,7 @@ async function hitung(s: Awaited<ReturnType<typeof sasaran>>) {
     template: await prisma.templateKiriman.count({ where: { positionId: { in: s.pos } } }),
     form: s.form.length,
     screeningSubmission: await prisma.screeningSubmission.count({
-      where: { OR: [{ applicationId: { in: s.lam } }, { positionId: { in: s.pos } }] },
+      where: { OR: [{ applicationId: { in: s.lam } }, { positionId: { in: s.pos } }, { testSessionId: { in: s.sesi } }] },
     }),
     kirimanKandidat: await prisma.kirimanKandidat.count({ where: { applicationId: { in: s.lam } } }),
     suratTercatat: await prisma.mailDelivery.count({
@@ -100,7 +100,7 @@ async function main() {
       await tx.mailDelivery.deleteMany({
         where: { OR: [{ applicationId: { in: s.lam } }, { testSessionId: { in: s.sesi } }, { tujuan: { startsWith: EMAIL } }] },
       });
-      await tx.screeningSubmission.deleteMany({ where: { OR: [{ applicationId: { in: s.lam } }, { positionId: { in: s.pos } }] } });
+      await tx.screeningSubmission.deleteMany({ where: { OR: [{ applicationId: { in: s.lam } }, { positionId: { in: s.pos } }, { testSessionId: { in: s.sesi } }] } });
       await tx.application.deleteMany({ where: { id: { in: s.lam } } }); // kiriman, lamaran_dibuka, jendela_dibuka ikut (Cascade)
       await tx.testSession.deleteMany({ where: { id: { in: s.sesi } } }); // attempt, hasil, review_logs, hiring ikut (Cascade)
       await tx.position.deleteMany({ where: { id: { in: s.pos } } }); // paket tes, template, user peminta, pemetaan form ikut
