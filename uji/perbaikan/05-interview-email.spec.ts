@@ -14,7 +14,7 @@
  * Template email interview UMUM yang ada di staging disimpan dulu, dihapus
  * selama uji, lalu DIKEMBALIKAN apa adanya di langkah terakhir.
  */
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { test, expect, prisma, kirim, ditolak, suratTertahan, suratUntuk, type KandidatUji } from '../bantu/uji';
 import { AWALAN, buatLowongan, kode, lolosCv, tambahUser } from '../f1f2/bantu';
@@ -70,13 +70,45 @@ function besok(jam = 24) {
   return new Date(Date.now() + 7 * 3600_000 + jam * 3600_000).toISOString().slice(0, 10);
 }
 
-test.describe.serial('Undangan interview — satu jendela', () => {
-  test('1. siapkan: lowongan tanpa tahap lain + user "ikut interview", tiga kandidat di Interview', async ({ admin }) => {
-    // Template email umum yang ada disimpan untuk dikembalikan di akhir.
-    const ada = await prisma.templateKiriman.findFirst({
-      where: kunciEmail,
-      select: { perihal: true, isi: true, sasaran: true, diubahOlehId: true },
+/**
+ * Salinan template email umum yang ASLI disimpan di BERKAS, bukan hanya di memori
+ * (31 Oktober 2026): putaran yang terputus sebelum pengembalian dulu menghapus
+ * template staging untuk selamanya, dan putaran berikutnya mencatat "tidak ada"
+ * sebagai keadaan asli. Berkas ini dipakai lebih dulu kalau masih ada.
+ */
+const BERKAS_ASLI = 'uji/hasil/perbaikan-template-interview-asli.json';
+function bacaAsliBerkas(): TemplateAsli | undefined {
+  return existsSync(BERKAS_ASLI) ? (JSON.parse(readFileSync(BERKAS_ASLI, 'utf8')) as { asli: TemplateAsli }).asli : undefined;
+}
+async function kembalikanAsli() {
+  const asli = ctx.asli !== undefined ? ctx.asli : bacaAsliBerkas();
+  if (asli === undefined) return;
+  await prisma.templateKiriman.deleteMany({ where: kunciEmail });
+  if (asli) {
+    await prisma.templateKiriman.create({
+      data: { ...kunciEmail, tahap: null, perihal: asli.perihal, isi: asli.isi, sasaran: asli.sasaran, diubahOlehId: asli.diubahOlehId },
     });
+  }
+  if (existsSync(BERKAS_ASLI)) unlinkSync(BERKAS_ASLI);
+}
+
+test.describe.serial('Undangan interview — satu jendela', () => {
+  // Selalu jalan, juga kalau ada uji yang gagal di tengah.
+  test.afterAll(async () => {
+    await kembalikanAsli();
+  });
+
+  test('1. siapkan: lowongan tanpa tahap lain + user "ikut interview", tiga kandidat di Interview', async ({ admin }) => {
+    // Template email umum yang ada disimpan (berkas + memori) untuk dikembalikan di akhir.
+    const dariBerkas = bacaAsliBerkas();
+    const ada =
+      dariBerkas !== undefined
+        ? dariBerkas
+        : await prisma.templateKiriman.findFirst({
+            where: kunciEmail,
+            select: { perihal: true, isi: true, sasaran: true, diubahOlehId: true },
+          });
+    if (dariBerkas === undefined) writeFileSync(BERKAS_ASLI, JSON.stringify({ asli: ada }));
     ctx.asli = ada;
     await prisma.templateKiriman.deleteMany({ where: kunciEmail });
 
