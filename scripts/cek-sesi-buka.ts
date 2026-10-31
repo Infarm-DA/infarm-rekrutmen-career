@@ -42,6 +42,8 @@ import {
   type PengerjaanUntukBuka,
 } from '../src/lib/sesi-buka';
 import { susunRiwayatSesi, teksPerpanjang } from '../src/lib/riwayat-sesi';
+import { isAttemptFinished } from '../src/lib/attempt-status';
+import { gerbangTesTeknis, isianBakuDariDataDiri, keteranganTesTeknis, sesiSelesai } from '../src/lib/alur-gabung';
 import {
   BATAS_JENDELA_MENIT,
   kalimatDuaHrd,
@@ -812,6 +814,40 @@ async function ujiAntreanUrut() {
 }
 
 void ujiAntreanSimpan().then(ujiAntreanUrut).then(() => {
-  console.log(`\n${lolos} lolos, ${gagal} gagal.`);
+  // --- Alur gabung psikotes + tes teknis (9i Tahap 6) ---
+{
+  console.log('\nAlur gabung: gerbang tes teknis');
+  const A = AttemptStatus;
+  const kini = new Date('2026-11-01T03:00:00Z');
+  const besok = new Date('2026-11-02T03:00:00Z');
+  const kemarin = new Date('2026-10-31T03:00:00Z');
+  const dasar = { sesiStatus: SessionStatus.IN_PROGRESS, sesiExpiresAt: besok, dataDiri: true, tautan: { dijawab: false }, sekarang: kini };
+  const semua = [A.NOT_STARTED, A.IN_PROGRESS, A.SUBMITTED, A.AUTO_SUBMITTED, A.EXPIRED];
+  // Semua kombinasi dua attempt: terbuka hanya kalau KEDUANYA selesai.
+  let cocok = true;
+  for (const x of semua) for (const y of semua) {
+    const g = gerbangTesTeknis({ ...dasar, attempts: [{ status: x }, { status: y }] });
+    const harus = isAttemptFinished(x) && isAttemptFinished(y);
+    if (g.boleh !== harus) cocok = false;
+    if (!g.boleh && !harus && g.alasan !== 'PSIKOTES_BELUM_SELESAI') cocok = false;
+  }
+  benar('gerbang: 25 kombinasi status — terbuka hanya kalau semua psikotes selesai (waktu habis = selesai)', cocok);
+  sama('gerbang: tanpa psikotes (tes teknis saja) → terbuka', gerbangTesTeknis({ ...dasar, attempts: [] }), { boleh: true });
+  sama('gerbang: data diri belum', gerbangTesTeknis({ ...dasar, dataDiri: false, attempts: [] }), { boleh: false, alasan: 'BELUM_DATA_DIRI' });
+  sama('gerbang: masa berlaku SESI lewat → terkunci', gerbangTesTeknis({ ...dasar, sesiExpiresAt: kemarin, attempts: [{ status: A.SUBMITTED }] }), { boleh: false, alasan: 'KEDALUWARSA' });
+  sama('gerbang: status EXPIRED → terkunci', gerbangTesTeknis({ ...dasar, sesiStatus: SessionStatus.EXPIRED, attempts: [] }), { boleh: false, alasan: 'KEDALUWARSA' });
+  sama('gerbang: dibatalkan', gerbangTesTeknis({ ...dasar, sesiStatus: SessionStatus.CANCELLED, attempts: [] }), { boleh: false, alasan: 'DIBATALKAN' });
+  sama('gerbang: sudah dijawab → satu kali kirim', gerbangTesTeknis({ ...dasar, tautan: { dijawab: true }, attempts: [] }), { boleh: false, alasan: 'SUDAH_DIJAWAB' });
+  sama('gerbang: tanpa tautan', gerbangTesTeknis({ ...dasar, tautan: null, attempts: [] }), { boleh: false, alasan: 'TIDAK_ADA' });
+  console.log('\nAlur gabung: sesi selesai');
+  sama('selesai: gabung, psikotes selesai, tes teknis belum → BELUM', sesiSelesai({ gabung: true, attempts: [{ status: A.SUBMITTED }], tesTeknis: { dijawab: false } }), false);
+  sama('selesai: gabung, keduanya selesai → selesai', sesiSelesai({ gabung: true, attempts: [{ status: A.EXPIRED }], tesTeknis: { dijawab: true } }), true);
+  sama('selesai: gabung tes teknis saja, dijawab → selesai', sesiSelesai({ gabung: true, attempts: [], tesTeknis: { dijawab: true } }), true);
+  sama('selesai: gabung tanpa tes teknis → aturan lama', sesiSelesai({ gabung: true, attempts: [{ status: A.SUBMITTED }], tesTeknis: null }), true);
+  sama('selesai: sesi lama tanpa tes tidak pernah COMPLETED', sesiSelesai({ gabung: false, attempts: [], tesTeknis: null }), false);
+  sama('keterangan daftar tes', keteranganTesTeknis('7 Nov 2026 23.59 WIB'), 'Satu tes lagi: Tes teknis. Selesaikan sebelum 7 Nov 2026 23.59 WIB.');
+  sama('isian baku dari data diri', isianBakuDariDataDiri({ nama: ' Ani ', email: 'ANI@X.ID', jabatan: 'Staff', posisi: null }), { nama: 'Ani', email: 'ani@x.id', jabatan: 'Staff', posisi: '' });
+}
+console.log(`\n${lolos} lolos, ${gagal} gagal.`);
   if (gagal > 0) process.exitCode = 1;
 });
