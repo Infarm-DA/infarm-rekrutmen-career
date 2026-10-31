@@ -457,6 +457,11 @@ Butir INFO dibaca, tidak menghalangi. Data lama yang
 sudah lewat tahap tes tetap harus terbaca; yang dihapus hanya jalan memprosesnya.
 Migrasinya tetap dipasang lebih dulu (`db:deploy` + `staging:migrasi`).
 
+**Migrasi produksi sebelum merge (keputusan HRD 31 Oktober 2026)**: pasang ke produksi
+DUA migrasi branch ini, **berurutan** — `20261110090000_alasan_mundur` lalu
+`20261111090000_alur_gabung` (`npm run db:deploy`, dijalankan HRD sendiri). Staging
+dipasang lewat `npm run staging:migrasi`. Keduanya hanya menambah kolom yang boleh kosong.
+
 **Jeda pengiriman link psikotes** menjelang rilis dijadwalkan bersama HRD (9i, laporan
 Tahap 1): paling sedikit **sepanjang masa berlaku link** (bawaan 7 hari) **ditambah waktu
 meninjau hasilnya**, supaya butir "link psikotes belum selesai" dan tab Psikotes / Tes

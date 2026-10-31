@@ -1182,6 +1182,25 @@ Keempat pilihan pelaksanaan Tahap 5 (konsistensi mapping) **disetujui**:
 15. **Ringkasan link pertama** cukup di jendela kirim **psikotes** dulu; lowongan tes
     teknis saja menyusul saat jalur kirimnya digabung (Tahap 8).
 
+### Keputusan HRD atas rencana Tahap 6 (31 Oktober 2026)
+
+16. **Migrasi `20261111090000_alur_gabung` disetujui**: `test_sessions.alur` dan
+    `screening_submissions.test_session_id`, keduanya boleh kosong, tanpa tabel baru.
+    Staging lewat `staging:migrasi`; produksi dipasang HRD sendiri sebelum merge, sesudah
+    `alasan_mundur`.
+17. **Sesi GABUNG tidak bisa diputuskan sebelum tes teknis dijawab** — pesan "Tes teknis
+    belum dikerjakan" — kecuali link kedaluwarsa (Tidak lolos / Cadangkan / Perpanjang
+    link). Mengundurkan diri tetap bisa kapan saja.
+18. **Tes teknis tanpa batas waktu** (batasnya masa berlaku link), bisa disimpan sementara.
+19. **Setelah psikotes terakhir selesai kandidat kembali ke daftar tes.** Tes teknis tampil
+    terbuka dengan tombol "Lanjut ke Tes teknis" dan keterangan "Satu tes lagi: Tes
+    teknis. Selesaikan sebelum [tenggat]."
+20. **Keenam benturan rencana Tahap 6 ditangani sesuai usulan**: kunci paket menghitung
+    tautan tes teknis sesi GABUNG; kunci keputusan sementara (butir 17); jalur bertoken
+    menolak tautan tanpa token dan mengarahkan ke sesinya; isian baku diisi server dari
+    data diri & lowongan sesi; riwayat "menjawab" tes teknis tetap tercatat; simulasi tanpa
+    tes teknis.
+
 ## 10. Keputusan lama yang dibatalkan
 
 | Keputusan lama (CLAUDE.md) | Diganti dengan |
