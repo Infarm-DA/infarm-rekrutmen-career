@@ -512,7 +512,11 @@ function prescreeningLewatWa(it: LamaranItem): boolean {
 }
 
 /** "Pindahkan ke …" menurut tab tujuan dalam pemetaan lowongannya (`tujuanSetelahLolosCv()`). */
-function labelPindah(it: LamaranItem): string {
+function labelPindah(it: LamaranItem, pendek = false): string {
+  // Tombol BARIS memakai sebutan pendek "Psikotes" (31 Oktober 2026, keputusan user): nama
+  // tab lengkap "Psikotes & Tes teknis" mendorong tombol ⋯ keluar layar laptop 1280–1366 px,
+  // dan menu ⋯ menutup sendiri begitu tabel digulir ke samping. Jendela penegasan tetap lengkap.
+  if (pendek && it.tabSesudahLanjut === 'PSIKOTES') return 'Pindahkan ke Psikotes';
   return `Pindahkan ke ${it.tabSesudahLanjut ? tabLamaranLabel[it.tabSesudahLanjut].text : 'Psikotes'}`;
 }
 
@@ -1646,7 +1650,7 @@ export default function LamaranList({
     if (bolehDiTab('PINDAH_PSIKOTES') && it.pindahPsikotes.boleh) {
       tambah('PINDAH_PSIKOTES', it.keadaan === 'MENUNGGU_WA', (kelas) => (
         <button onClick={() => setTanyaPindah([it.id])} disabled={sedang} className={kelas}>
-          {labelPindah(it)}
+          {labelPindah(it, true)}
         </button>
       ));
     }
