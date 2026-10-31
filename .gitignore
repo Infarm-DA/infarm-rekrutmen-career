@@ -16,7 +16,7 @@ tsconfig.tsbuildinfo
 .env.staging.*
 !.env.staging.example
 .next-uji/
-.next-dev-staging/
+.next-dev-staging*/
 .next-*/
 uji/hasil/
 

@@ -53,7 +53,9 @@ async function main() {
     APP_BASE_URL: BASE,
     NEXTAUTH_URL: BASE,
     SURAT_UJI_BERKAS: resolve(AKAR, 'uji', 'hasil', 'surat-dev-staging.jsonl'),
-    NEXT_DIST_DIR: '.next-dev-staging',
+    // Port uji tambahan (mis. 3400 untuk uji menyeluruh di samping server 3300 milik
+    // pemilik) memakai folder build SENDIRI: dua next dev pada satu folder saling merusak.
+    NEXT_DIST_DIR: PORT === 3200 || PORT === 3300 ? '.next-dev-staging' : `.next-dev-staging-${PORT}`,
     NEXT_TELEMETRY_DISABLED: '1',
     // Pengulang sambungan Prisma — sama dengan server uji; kode aplikasi tidak berubah.
     NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --require "${PRISMA_ULANG}"`.trim(),
