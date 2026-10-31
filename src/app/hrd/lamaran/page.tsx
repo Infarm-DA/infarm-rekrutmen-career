@@ -1303,6 +1303,7 @@ export default async function LamaranPage({
       <div className="mt-3.5">
         <LamaranList
           items={items}
+          adminSaya={pengguna.role === 'ADMIN'}
           sekarangMs={sekarang.getTime()}
           // Hanya lowongan yang masih dibuka yang diusulkan. Yang sudah ditutup
           // tetap ada di database untuk laporan lama, tapi mengusulkannya di

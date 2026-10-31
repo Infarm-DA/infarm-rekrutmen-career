@@ -822,7 +822,10 @@ export default function LamaranList({
   keadaanDipilih,
   perAlasan,
   alasanDipilih,
+  adminSaya = false,
 }: {
+  /** Pengguna ini admin — Sesuaikan tes khusus admin (9i C7). */
+  adminSaya?: boolean;
   /** Jam server saat halaman disusun (BUG-030) — dasar "diam N hari" & "dibuka hari ini". */
   sekarangMs: number;
   items: LamaranItem[];
@@ -1522,7 +1525,8 @@ export default function LamaranList({
         </button>
       ));
     }
-    if (it.testSessionId && it.tesTidakCocok && bolehDiTab('SESUAIKAN_TES')) {
+    // Khusus admin, hanya yang belum mulai (9i C7) — server menolak selainnya.
+    if (it.testSessionId && it.tesTidakCocok && adminSaya && !it.tesDimulai && bolehDiTab('SESUAIKAN_TES')) {
       tambah('SESUAIKAN_TES', false, (kelas) => (
         <button
           onClick={() => sesuaikanTes(it)}

@@ -299,3 +299,22 @@ export function rencanaSesuaikanTes(sesi: TesSesi[], paket: TesPaket[]): Rencana
     sudahCocok: ditambah.length === 0 && keluar.length === 0,
   };
 }
+
+// ============================================================
+// SESUAIKAN TES — KHUSUS ADMIN (keputusan HRD 30–31 Oktober 2026, 9i C7)
+// Disembunyikan untuk HRD biasa; admin hanya untuk kandidat yang BELUM MULAI tes
+// (belum ada attempt yang dimulai), alasan wajib dan tercatat. Paket lowongan
+// dikunci setelah link pertama (9i C1), jadi ini jalan darurat per kandidat.
+// ============================================================
+
+export function periksaSesuaikanTes(d: {
+  admin: boolean;
+  attempts: { status: AttemptStatus }[];
+  alasan: string | null | undefined;
+}): string | null {
+  if (!d.admin) return 'Sesuaikan tes hanya untuk admin.';
+  if (d.attempts.some((a) => a.status !== AttemptStatus.NOT_STARTED)) {
+    return 'Kandidat sudah mulai mengerjakan — paket tesnya tidak bisa disesuaikan lagi.';
+  }
+  return periksaAlasanBuka(d.alasan ?? '');
+}

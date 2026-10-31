@@ -39,7 +39,7 @@ import { sebutanPosisi } from '@/lib/lowongan';
 import { teksEmailTerakhir, templateUntuk } from '@/lib/kiriman';
 import { isiTemplateKiriman } from '@/lib/template-kiriman';
 import { naskahEmailInterview, PESAN_TEMPLATE_EMAIL_BELUM } from '@/lib/naskah-interview';
-import { periksaAlasanBuka } from '@/lib/sesi-buka';
+import { periksaSesuaikanTes, periksaAlasanBuka } from '@/lib/sesi-buka';
 import { isAttemptFinished } from '@/lib/attempt-status';
 
 // Pengiriman surat: satu surat paling lama 45 dtk (BATAS_SMTP, smtp-ulang.ts) — 60 dtk sah di Vercel Hobby.
@@ -129,7 +129,12 @@ const bodySchema = z.discriminatedUnion('action', [
    * dibuang. `sidik` = sidik link yang dibaca jendela pratinjau; kalau sudah
    * berganti, ditolak (penjaga dua HRD).
    */
-  z.object({ action: z.literal('SESUAIKAN_TES'), sidik: z.string().min(1).max(64).optional() }),
+  z.object({
+    action: z.literal('SESUAIKAN_TES'),
+    sidik: z.string().min(1).max(64).optional(),
+    /** Wajib (9i C7) — diperiksa `periksaSesuaikanTes()`. */
+    alasan: z.string().max(2000).optional(),
+  }),
   /** Pratinjau jendela "Sesuaikan tes" — BACA saja, tidak tercatat. */
   z.object({ action: z.literal('PRATINJAU_SESUAIKAN') }),
   z.object({
@@ -380,6 +385,20 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
 
   // Pratinjau hanya membaca — tidak menulis apa pun, jadi tidak ikut tercatat
   // di review_logs seperti tindakan lain di bawah.
+  // Sesuaikan tes KHUSUS ADMIN, hanya untuk yang belum mulai (9i C7, 31 Oktober
+  // 2026). Peran dibaca dari guard (database), bukan dari layar.
+  if (body.action === 'PRATINJAU_SESUAIKAN' || body.action === 'SESUAIKAN_TES') {
+    const sesiCek = await prisma.testSession.findUniqueOrThrow({
+      where: { id: params.sessionId },
+      select: { attempts: { select: { status: true } } },
+    });
+    const salah = periksaSesuaikanTes({
+      admin: user.role === 'ADMIN',
+      attempts: sesiCek.attempts,
+      alasan: body.action === 'SESUAIKAN_TES' ? body.alasan : 'pratinjau — alasan diisi saat menyimpan',
+    });
+    if (salah) return NextResponse.json({ message: salah }, { status: user.role === 'ADMIN' ? 409 : 403 });
+  }
   if (body.action === 'PRATINJAU_SESUAIKAN') {
     try {
       const { session, rencana, lowongan } = await bacaSesuaikanTes(params.sessionId);
@@ -647,7 +666,8 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
           ? 'Memeriksa paket tes sesi ini — sudah sesuai dengan lowongannya.'
           : 'Menyesuaikan tes dengan paket lowongan dan menerbitkan LINK BARU — link lama tidak berlaku lagi.' +
             (out.ditambah.length > 0 ? ` Ditambahkan: ${out.ditambah.join(', ')}.` : '') +
-            (out.dibuang.length > 0 ? ` Dikeluarkan: ${out.dibuang.join(', ')}.` : '');
+            (out.dibuang.length > 0 ? ` Dikeluarkan: ${out.dibuang.join(', ')}.` : '') +
+            ` Alasan (admin): ${(body.alasan ?? '').trim()}`;
         // Link barunya TIDAK ikut dikirim ke layar: ia disusun ulang di server
         // saat dikirim lewat jendela kirim (`PSIKOTES_ULANG`), atau dibuka lewat
         // "Lihat link tes" yang tercatat — aturan yang sama dengan link lain.

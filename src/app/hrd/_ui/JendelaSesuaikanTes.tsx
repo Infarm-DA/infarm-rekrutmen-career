@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import type { RencanaSesuaikan } from '@/lib/sesi-buka';
+import { MIN_ALASAN_BUKA, type RencanaSesuaikan } from '@/lib/sesi-buka';
+import { KELAS_ISIAN } from './Isian';
 import Modal from './Modal';
 import { kelasTombol } from './Tombol';
 import { Lencana } from './Lencana';
@@ -42,6 +43,8 @@ export default function JendelaSesuaikanTes({
   const [data, setData] = useState<{ lowongan: string; rencana: RencanaSesuaikan; sidik: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [paham, setPaham] = useState(false);
+  /** Wajib (khusus admin, 9i C7) — tercatat apa adanya. */
+  const [alasan, setAlasan] = useState('');
   const [sibuk, setSibuk] = useState(false);
 
   useEffect(() => {
@@ -70,7 +73,7 @@ export default function JendelaSesuaikanTes({
     const res = await fetch(`/api/hrd/sessions/${sesiId}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'SESUAIKAN_TES', sidik: data.sidik }),
+      body: JSON.stringify({ action: 'SESUAIKAN_TES', sidik: data.sidik, alasan: alasan.trim() }),
     }).catch(() => null);
     const json = res ? await res.json().catch(() => ({})) : { message: 'Jaringan terputus.' };
     setSibuk(false);
@@ -99,7 +102,7 @@ export default function JendelaSesuaikanTes({
             <button
               type="button"
               onClick={() => void jalankan()}
-              disabled={!paham || sibuk}
+              disabled={!paham || sibuk || alasan.trim().length < MIN_ALASAN_BUKA}
               className={kelasTombol('utama')}
             >
               {sibuk ? 'Menyesuaikan…' : 'Sesuaikan & terbitkan link baru'}
@@ -162,10 +165,23 @@ export default function JendelaSesuaikanTes({
               <KotakPeringatan>
                 <p>
                   Sesudah ini jendela kirim terbuka untuk link barunya (email, atau antrean
-                  WhatsApp). Kalau ditutup tanpa mengirim, link baru tetap bisa dibuka lewat “Lihat
-                  link tes” di barisnya.
+                  WhatsApp). Kalau ditutup tanpa mengirim, link baru tetap bisa dikirim lewat “Kirim
+                  link baru” di barisnya.
                 </p>
               </KotakPeringatan>
+              <label className="block text-isi text-tinta">
+                <span className="font-semibold">Alasan (wajib, khusus admin — tercatat)</span>
+                <textarea
+                  value={alasan}
+                  onChange={(e) => setAlasan(e.target.value)}
+                  rows={2}
+                  placeholder="mis. lowongan keliru dipetakan saat link dibuat"
+                  className={`${KELAS_ISIAN} mt-1 w-full`}
+                />
+                {alasan.trim().length < MIN_ALASAN_BUKA && (
+                  <span className="mt-1 block text-meta text-tinta-redup">Minimal {MIN_ALASAN_BUKA} huruf.</span>
+                )}
+              </label>
               <label className="flex items-start gap-2 text-isi text-tinta">
                 <input
                   type="checkbox"

@@ -35,6 +35,7 @@ import {
   periksaBukaKembali,
   periksaTanggalBuka,
   periksaTenggatBaru,
+  periksaSesuaikanTes,
   rencanaSesuaikanTes,
   tenggatWib,
   type PengerjaanUntukBuka,
@@ -574,6 +575,19 @@ console.log('\nPerpanjang link (9h):');
   // 9i: 'Perpanjang +N hari' di halaman sesi dihapus dari layar — satu-satunya jalan Perpanjang link di tab.
   const sa = readFileSync('src/app/hrd/sessions/[sessionId]/SessionActions.tsx', 'utf8');
   benar('halaman sesi tidak lagi mengirim EXTEND', !sa.includes("action: 'EXTEND'"));
+  // Sesuaikan tes khusus admin, hanya yang belum mulai, alasan wajib (9i C7).
+  const BELUM = [{ status: AttemptStatus.NOT_STARTED }, { status: AttemptStatus.NOT_STARTED }];
+  const MULAI = [{ status: AttemptStatus.SUBMITTED }, { status: AttemptStatus.NOT_STARTED }];
+  const ALASAN = 'lowongan keliru dipetakan';
+  sama('sesuaikan: admin, belum mulai, beralasan → boleh', periksaSesuaikanTes({ admin: true, attempts: BELUM, alasan: ALASAN }), null);
+  benar('sesuaikan: HRD biasa → ditolak', periksaSesuaikanTes({ admin: false, attempts: BELUM, alasan: ALASAN }) !== null);
+  benar('sesuaikan: sudah mulai → ditolak', periksaSesuaikanTes({ admin: true, attempts: MULAI, alasan: ALASAN }) !== null);
+  benar('sesuaikan: alasan kosong → ditolak', periksaSesuaikanTes({ admin: true, attempts: BELUM, alasan: '' }) !== null);
+  benar('sesuaikan: alasan terlalu pendek → ditolak', periksaSesuaikanTes({ admin: true, attempts: BELUM, alasan: 'salah' }) !== null);
+  const rS = readFileSync('src/app/api/hrd/sessions/[sessionId]/route.ts', 'utf8');
+  benar('route: Sesuaikan tes memakai periksaSesuaikanTes() dengan peran dari guard', rS.includes("admin: user.role === 'ADMIN'") && rS.includes('periksaSesuaikanTes({'));
+  const ll = readFileSync('src/app/hrd/lamaran/LamaranList.tsx', 'utf8');
+  benar('layar: tombol Sesuaikan tes hanya untuk admin & yang belum mulai', ll.includes('it.tesTidakCocok && adminSaya && !it.tesDimulai'));
 }
 
 async function ujiAntreanSimpan() {
