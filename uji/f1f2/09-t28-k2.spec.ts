@@ -5,7 +5,8 @@ import { buatKandidat, buatLowongan, bukaLamaran, tindakanBaris } from './bantu'
 
 async function kotakPindah(page: import('@playwright/test').Page, positionId: string, nama: string) {
   await bukaLamaran(page, 'BELUM_SCREENING', positionId);
-  await tindakanBaris(page, nama, /^Lolos CV$/);
+  // Tombol baris Inbox sekarang "Pindahkan ke Lolos CV" (bukan butir ⋯ "Lolos CV").
+  await tindakanBaris(page, nama, /^(Pindahkan ke )?Lolos CV$/);
   const dlg = page.getByRole('dialog', { name: 'Pindahkan ke Lolos CV' });
   const kotak = dlg.locator('div', { has: page.getByText('Yang terjadi setelah disimpan', { exact: true }) }).last();
   await expect(kotak).toBeVisible();
@@ -41,6 +42,9 @@ test('9. T2.8 — kotak Pindahkan ke Lolos CV menyebut mode WhatsApp, template, 
 });
 
 test('10. K2 — surat penolakan ke alamat di luar daftar izin DITAHAN dan tercatat', async ({ admin }) => {
+  // Daftar izin tujuan hanya bekerja saat surat staging DIKIRIM LANGSUNG; server yang
+  // menahan semua surat (.env.staging.audit, uji:alur) mencatatnya terkirim-ditahan.
+  test.skip(process.env.MAIL_UJI_KIRIM_LANGSUNG !== 'true', 'butuh MAIL_UJI_KIRIM_LANGSUNG=true di server uji');
   const J = await buatLowongan(admin, { nama: 'K2', tes: ['PAPI'] });
   const email = 'uji-otomatis.k2@example.invalid';
   const k = await buatKandidat(admin, J.id, 'K2', email);
