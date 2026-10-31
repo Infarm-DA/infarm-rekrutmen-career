@@ -41,7 +41,9 @@ export const JUDUL_NASKAH_PSIKOTES = 'Informasi Penting Pelaksanaan Psikotest';
 
 export function infoPelaksanaan(k: KombinasiSesi, tenggatTeks: string): InfoPelaksanaan {
   const poinTesTeknis = [
-    `Tes teknis tidak punya batas waktu selain masa berlaku link (sampai ${tenggatTeks}).`,
+    // TANPA tanggal (31 Oktober 2026, keputusan user): email menyebut "24 jam" berapa pun
+    // masa berlaku sebenarnya — tanggal di sini akan membantahnya.
+    'Tes teknis tidak punya batas waktu pengerjaan selain masa berlaku link.',
     'Jawaban tes teknis tersimpan otomatis selama Anda mengetik.',
     'Jawaban tes teknis hanya bisa dikirim satu kali.',
     'Selesaikan tes teknis sebelum masa berlaku link habis.',

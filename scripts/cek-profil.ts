@@ -220,7 +220,7 @@ console.log('\n== Halaman daftar tes /t: menurut kombinasi sesi (9i butir 27) ==
 
   for (const kom of ['KEDUANYA', 'TES_TEKNIS'] as const) {
     const poin = infoPelaksanaan(kom, tenggat).poinTesTeknis.join(' ');
-    benar(`${kom}: poin tes teknis — masa berlaku link & tenggat`, poin.includes('masa berlaku link') && poin.includes(tenggat));
+    benar(`${kom}: poin tes teknis — masa berlaku link, TANPA tanggal`, poin.includes('masa berlaku link') && !poin.includes(tenggat) && !/d{4}/.test(poin));
     benar(`${kom}: poin tes teknis — tersimpan otomatis`, poin.includes('tersimpan otomatis'));
     benar(`${kom}: poin tes teknis — dikirim satu kali`, poin.includes('satu kali'));
   }
