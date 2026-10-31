@@ -5,6 +5,9 @@ import { defineConfig } from '@playwright/test';
  * Tidak di-commit. Jalankan: npx playwright test -c uji/f1f2/playwright.config.ts
  * Pengamannya di persiapan.ts (staging, lencana, snapshot) dan zz-akhir.spec.ts.
  */
+// Surat tertahan dibaca dari berkas dev:staging — sama dengan kelompok psikotes/rilis9i.
+process.env.SURAT_UJI_BERKAS ??= 'uji/hasil/surat-dev-staging.jsonl';
+
 export default defineConfig({
   testDir: '.',
   outputDir: '../hasil/f1f2-artefak',
