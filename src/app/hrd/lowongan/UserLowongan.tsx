@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { kelasTombol } from '../_ui/Tombol';
 import { KELAS_ISIAN } from '../_ui/Isian';
 import { KELAS_TABEL } from '../_ui/Tabel';
-import { BAGIAN_TERIMA, LABEL_BAGIAN_PENDEK, sempitkanIzin } from '@/lib/hasil-user';
+import { BAGIAN_TERIMA, LABEL_HASIL_TES, LABEL_BAGIAN_PENDEK, sempitkanIzin, terimaHasilTes, type BagianHasil } from '@/lib/hasil-user';
 
 /**
  * Daftar user departemen pengguna ("user peminta") pada satu lowongan.
@@ -82,12 +82,20 @@ const ATUR_BAWAAN: Atur = {
 
 type KunciTerima = 'terimaPrescreening' | 'terimaPsikotes' | 'terimaUjian';
 
+/** Izin gabungan (9i butir 8): centang "Hasil tes" mewakili psikotes DAN tes teknis. */
+function bagianDariTerima(kunci: KunciTerima): BagianHasil[] {
+  return kunci === 'terimaPrescreening' ? [BAGIAN_TERIMA[kunci]] : ['PSIKOTES', 'UJIAN'];
+}
+function centangTerima(u: Pick<Atur, KunciTerima>, kunci: KunciTerima): boolean {
+  return kunci === 'terimaPrescreening' ? u.terimaPrescreening : terimaHasilTes(u);
+}
+
 /** Tautan yang ikut berubah kalau satu izin bagian dicabut. */
 function dampakCabut(u: UserLowonganBaris, kunci: KunciTerima) {
   let disempitkan = 0;
   let dicabut = 0;
   for (const b of u.bagianTautan) {
-    const h = sempitkanIzin(b, [BAGIAN_TERIMA[kunci]]);
+    const h = sempitkanIzin(b, bagianDariTerima(kunci));
     if (h.cabut) dicabut += 1;
     else if (h.berubah) disempitkan += 1;
   }
@@ -96,8 +104,8 @@ function dampakCabut(u: UserLowonganBaris, kunci: KunciTerima) {
 
 const TERIMA: { kunci: KunciTerima; teks: string }[] = [
   { kunci: 'terimaPrescreening', teks: 'Prescreening' },
-  { kunci: 'terimaPsikotes', teks: 'Psikotes' },
-  { kunci: 'terimaUjian', teks: 'Tes teknis' },
+  // Satu centang untuk psikotes & tes teknis (9i butir 8); server menulis kedua kolomnya sama.
+  { kunci: 'terimaPsikotes', teks: LABEL_HASIL_TES },
 ];
 
 const kotak = `${KELAS_ISIAN} w-full`;
@@ -230,7 +238,7 @@ export function UserLowongan({
                             <input
                               type="checkbox"
                               className={centang}
-                              checked={u[t.kunci]}
+                              checked={centangTerima(u, t.kunci)}
                               disabled={!u.aktif || busy === tag}
                               onChange={(e) => {
                                 const d = dampakCabut(u, t.kunci);
@@ -251,7 +259,8 @@ export function UserLowongan({
                       {tanyaCabut?.userId === u.id &&
                         (() => {
                           const d = dampakCabut(u, tanyaCabut.kunci);
-                          const bagian = LABEL_BAGIAN_PENDEK[BAGIAN_TERIMA[tanyaCabut.kunci]];
+                          const bagian =
+                            tanyaCabut.kunci === 'terimaPrescreening' ? LABEL_BAGIAN_PENDEK.PRESCREENING : LABEL_HASIL_TES;
                           return (
                             <div className="mt-2 max-w-sm rounded-lg border border-amber-200 bg-amber-50 p-2 text-meta text-amber-900">
                               <p>
@@ -434,8 +443,14 @@ export function UserLowongan({
                 <input
                   type="checkbox"
                   className={centang}
-                  checked={aturBaru[t.kunci]}
-                  onChange={(e) => setAturBaru({ ...aturBaru, [t.kunci]: e.target.checked })}
+                  checked={centangTerima(aturBaru, t.kunci)}
+                  onChange={(e) =>
+                    setAturBaru(
+                      t.kunci === 'terimaPrescreening'
+                        ? { ...aturBaru, terimaPrescreening: e.target.checked }
+                        : { ...aturBaru, terimaPsikotes: e.target.checked, terimaUjian: e.target.checked },
+                    )
+                  }
                 />
                 {t.teks}
               </label>

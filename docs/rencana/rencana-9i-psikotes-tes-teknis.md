@@ -361,6 +361,20 @@ langsung).
 - K1: mencabut izin gabungan menyempitkan kedua bagian.
 - Pengunci: `cek:hasil-user`.
 
+> **DIBANGUN 31 Oktober 2026** (tanpa migrasi):
+> - Satu centang **"Hasil tes (psikotes & tes teknis)"** di Rincian lowongan; prescreening
+>   tetap sendiri. Kolom `terima_psikotes` & `terima_ujian` tetap ada dan SELALU ditulis
+>   sama (`satukanTerima()` di route lowongan & `aturUserPeminta()`). Kalau tetap ada data
+>   yang berbeda, dibaca **tidak menerima** (`terimaHasilTes()` = keduanya) — arah aman.
+> - Panel kirim per kandidat: centang "Prescreening" · "Hasil tes" (`kelompokBagian()`);
+>   server menyatukan pilihan (`satukanBagianTes()`) — psikotes atau tes teknis dipilih =
+>   keduanya diizinkan, lalu dipotong ke yang tersedia.
+> - K1: mencabut "Hasil tes" menyempitkan psikotes DAN tes teknis sekaligus.
+> - Tes teknis dibekukan: di tautan `/u` beku hanya yang dijawab (`agreed_at`) sebelum
+>   kiriman terakhir (`ujianTampilDiTautan()`); tautan lama yang belum beku tetap terkini.
+>   Sepakat dengan `bagianSudahSampai()` — tes teknis sesudah kiriman terhitung "baru".
+> - Pengunci: `cek:hasil-user` (146/0). Ulangi `scripts/hitung-izin-hasil.ts` sebelum rilis.
+
 ## Tahap 10 — waktu per tahap, riwayat, konsistensi (9i butir 11)
 
 - `durasi-tahap.ts`: sesi `GABUNG` diukur satu tahap "Psikotes & Tes teknis"; data lama

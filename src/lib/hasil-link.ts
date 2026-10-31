@@ -22,6 +22,8 @@ import {
   bagianTersedia,
   bolehKirimHasil,
   periksaHari,
+  satukanBagianTes,
+  satukanTerima,
   type BagianHasil,
 } from './hasil-user';
 
@@ -206,9 +208,9 @@ export async function kirimHasilKeSatuUser(args: {
    * pernah dilihat siapa pun saat menekan tombolnya.
    */
   const tersedia = bagianTersedia(bahanHasilDari(sesi));
-  const bagian = args.bagian
-    ? tersedia.filter((b) => args.bagian!.includes(b))
-    : bagianBawaanUser(user, tersedia);
+  // Izin gabungan (9i butir 8): psikotes ATAU tes teknis dipilih = keduanya.
+  const dipilih = args.bagian ? satukanBagianTes(args.bagian) : null;
+  const bagian = dipilih ? tersedia.filter((b) => dipilih.includes(b)) : bagianBawaanUser(user, tersedia);
   if (bagian.length === 0) {
     throw new HasilLinkError(
       `Tidak ada hasil yang dipilih untuk ${user.nama}. Centang minimal satu bagian, atau atur "Terima hasil"-nya di Rincian lowongan.`,
@@ -426,6 +428,8 @@ export async function aturUserPeminta(
   olehId: string,
 ): Promise<{ disempitkan: number; dicabut: number }> {
   const sekarang = new Date();
+  // Izin gabungan (9i butir 8): mencabut "Hasil tes" menyempitkan psikotes DAN tes teknis.
+  data = satukanTerima(data);
   return prisma.$transaction(async (tx) => {
     const lama = await tx.positionUser.findUniqueOrThrow({
       where: { id: userId },

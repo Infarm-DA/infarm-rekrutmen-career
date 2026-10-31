@@ -43,6 +43,12 @@ import {
   gabungBagian,
   punyaInterview,
   tautanIkutProsesHidup,
+  terimaHasilTes,
+  satukanTerima,
+  satukanBagianTes,
+  kelompokBagian,
+  sebutanIzin,
+  ujianTampilDiTautan,
   type BagianHasil,
 } from '../src/lib/hasil-user';
 import {
@@ -540,12 +546,13 @@ console.log('\n== Izin per bagian: tautan lama TIDAK berubah isinya ==');
   const semua = { terimaPrescreening: true, terimaPsikotes: true, terimaUjian: true };
   sama('bawaan user: hanya yang tersedia', bagianBawaanUser(semua, ['PSIKOTES']), ['PSIKOTES']);
   sama(
-    'bawaan user: yang tidak diterima tidak tercentang',
+    // Izin gabungan (Tahap 9): izin tes yang separuh dibaca TIDAK menerima.
+    'bawaan user: yang tidak diterima tidak tercentang (izin tes separuh = tidak)',
     bagianBawaanUser(
       { terimaPrescreening: false, terimaPsikotes: false, terimaUjian: true },
       ['PRESCREENING', 'PSIKOTES', 'UJIAN'],
     ),
-    ['UJIAN'],
+    [],
   );
   sama(
     'prescreening tersedia, tampil paling depan',
@@ -612,9 +619,10 @@ console.log('\n== rencanaKirimMassal mengikuti "Terima hasil" ==');
   const r3 = rencanaKirimMassal(
     [{ sessionId: 's1', nama: 'Ani', positionId: 'p1', bagian: ['PSIKOTES', 'UJIAN'], sudahDikirim: {} }],
     ['u1'],
-    { u1: hanyaUjian },
+    { u1: { terimaPrescreening: true, terimaPsikotes: true, terimaUjian: true } },
   );
-  sama('bagian yang dikirim = irisan tersedia × diterima', r3.kirim[0]?.bagian, { u1: ['UJIAN'] });
+  // Prescreening tidak tersedia → yang dikirim hanya hasil tes (psikotes + tes teknis).
+  sama('bagian yang dikirim = irisan tersedia × diterima', r3.kirim[0]?.bagian, { u1: ['PSIKOTES', 'UJIAN'] });
 }
 
 console.log('\n== Tautan BEKU (21 Oktober 2026): psikotes sampai = tidak ada yang belum beku ==');
@@ -761,6 +769,52 @@ console.log('\nLembar Kandidat');
   benar(
     'rekomendasi berganti = perubahan',
     penilaianBerubah({ rekomendasi: 'PASSED', catatan: 'a' }, { rekomendasi: 'FAILED', catatan: 'a' }),
+  );
+}
+
+console.log('\n== Izin gabungan "Hasil tes" & tes teknis dibekukan (9i butir 8, Tahap 9) ==');
+{
+  // Satu izin: kedua kolom harus menyala; yang separuh = tidak menerima (arah aman).
+  benar('terima hasil tes: keduanya menyala', terimaHasilTes({ terimaPsikotes: true, terimaUjian: true }));
+  benar('terima hasil tes: separuh = tidak', !terimaHasilTes({ terimaPsikotes: true, terimaUjian: false }));
+  sama('satukanTerima: psikotes disebut → tes teknis ikut', satukanTerima({ terimaPsikotes: false }), { terimaPsikotes: false, terimaUjian: false });
+  sama('satukanTerima: tes teknis disebut → psikotes ikut', satukanTerima({ terimaUjian: true }), { terimaUjian: true, terimaPsikotes: true });
+  sama('satukanTerima: prescreening saja tidak menyentuh tes', satukanTerima({ terimaPrescreening: true }), { terimaPrescreening: true });
+  sama('satukanBagianTes: psikotes → psikotes + tes teknis', satukanBagianTes(['PSIKOTES']), ['PSIKOTES', 'UJIAN']);
+  sama('satukanBagianTes: tes teknis + prescreening', satukanBagianTes(['UJIAN', 'PRESCREENING']), ['PRESCREENING', 'PSIKOTES', 'UJIAN']);
+  sama('satukanBagianTes: prescreening saja tetap', satukanBagianTes(['PRESCREENING']), ['PRESCREENING']);
+
+  const t = { terimaPrescreening: false, terimaPsikotes: true, terimaUjian: true };
+  sama('bawaan user gabungan: psikotes & tes teknis bersama', bagianBawaanUser(t, ['PSIKOTES', 'UJIAN']), ['PSIKOTES', 'UJIAN']);
+  sama(
+    'bawaan user separuh: tidak menerima keduanya',
+    bagianBawaanUser({ ...t, terimaUjian: false }, ['PSIKOTES', 'UJIAN']),
+    [],
+  );
+  sama('panel: satu centang "Hasil tes" untuk keduanya', kelompokBagian(['PRESCREENING', 'PSIKOTES', 'UJIAN']).map((k) => k.label), ['Prescreening', 'Hasil tes']);
+  sama('panel: tes teknis saja tetap "Hasil tes"', kelompokBagian(['UJIAN']).map((k) => k.bagian), [['UJIAN']]);
+  sama('sebutan izin tidak menyebut psikotes & tes teknis terpisah', sebutanIzin(['PSIKOTES', 'UJIAN']), 'Hasil tes');
+
+  // K1 untuk izin gabungan: mencabut "Hasil tes" menyempitkan KEDUA bagian.
+  sama('K1 gabungan: psikotes + tes teknis dicabut bersama', sempitkanIzin(['PRESCREENING', 'PSIKOTES', 'UJIAN'], ['PSIKOTES', 'UJIAN']).bagian, ['PRESCREENING']);
+  benar('K1 gabungan: tautan tanpa sisa ikut dicabut', sempitkanIzin(['PSIKOTES', 'UJIAN'], ['PSIKOTES', 'UJIAN']).cabut);
+
+  // Tes teknis dibekukan: di tautan beku hanya yang dijawab sebelum kiriman terakhir.
+  const kirim = new Date('2026-11-01T10:00:00Z');
+  benar('tautan lama (belum beku): tes teknis terkini tampil', ujianTampilDiTautan({ dibekukanPada: null, lastSentAt: null, dijawabPada: new Date('2026-11-05T00:00:00Z') }));
+  benar('tautan beku: dijawab sebelum kiriman → tampil', ujianTampilDiTautan({ dibekukanPada: kirim, lastSentAt: kirim, dijawabPada: new Date('2026-11-01T09:00:00Z') }));
+  benar('tautan beku: dijawab SESUDAH kiriman → belum tampil', !ujianTampilDiTautan({ dibekukanPada: kirim, lastSentAt: kirim, dijawabPada: new Date('2026-11-02T09:00:00Z') }));
+  benar('tautan beku: tanpa jam jawab → tidak tampil', !ujianTampilDiTautan({ dibekukanPada: kirim, lastSentAt: kirim, dijawabPada: null }));
+  // Sepakat dengan "apa yang sudah sampai": tes teknis sesudah kiriman = baru.
+  sama(
+    'tes teknis sesudah kiriman terhitung belum sampai (dikirim lagi = ada yang baru)',
+    bagianSudahSampai({
+      lastSentAt: kirim,
+      hasilDihitungPada: [],
+      ujianDijawabPada: [new Date('2026-11-02T09:00:00Z')],
+      izin: ['PSIKOTES', 'UJIAN'],
+    }),
+    [],
   );
 }
 

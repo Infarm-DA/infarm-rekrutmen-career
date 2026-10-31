@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { kelasTombol } from './Tombol';
 import { KELAS_ISIAN } from './Isian';
 import Penegasan from './Penegasan';
-import { LABEL_BAGIAN_PENDEK, type BagianHasil } from '@/lib/hasil-user';
+import { kelompokBagian, sebutanIzin, type BagianHasil } from '@/lib/hasil-user';
 
 /**
  * Mengirim hasil tes satu kandidat ke user departemen pengguna.
@@ -226,12 +226,14 @@ export function PanelKirimUser({ sessionId }: { sessionId: string }) {
     (u) => pilih.includes(u.id) && (bagianUser[u.id] ?? []).length === 0,
   );
 
-  function ubahBagian(userId: string, b: BagianHasil) {
+  // Satu centang per KELOMPOK (9i butir 8): "Hasil tes" = psikotes + tes teknis.
+  function ubahBagian(userId: string, kelompok: readonly BagianHasil[]) {
     setBagianUser((m) => {
       const ada = m[userId] ?? [];
+      const nyala = kelompok.some((b) => ada.includes(b));
       return {
         ...m,
-        [userId]: ada.includes(b) ? ada.filter((x) => x !== b) : [...ada, b],
+        [userId]: nyala ? ada.filter((x) => !kelompok.includes(x)) : [...ada, ...kelompok.filter((b) => !ada.includes(b))],
       };
     });
   }
@@ -352,21 +354,19 @@ export function PanelKirimUser({ sessionId }: { sessionId: string }) {
                 {dicentang && (
                   <div className="ml-9 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
                     <span className="text-label text-tinta-redup">Bisa membaca:</span>
-                    {isi.bagian.map((b) => (
-                      <label key={b} className="inline-flex items-center gap-1.5 text-meta text-zinc-700">
+                    {kelompokBagian(isi.bagian).map((k) => (
+                      <label key={k.kunci} className="inline-flex items-center gap-1.5 text-meta text-zinc-700">
                         <input
                           type="checkbox"
-                          checked={(bagianUser[u.id] ?? []).includes(b)}
-                          onChange={() => ubahBagian(u.id, b)}
+                          checked={k.bagian.some((b) => (bagianUser[u.id] ?? []).includes(b))}
+                          onChange={() => ubahBagian(u.id, k.bagian)}
                           className="h-3.5 w-3.5 accent-brand-600"
                         />
-                        {LABEL_BAGIAN_PENDEK[b]}
+                        {k.label}
                       </label>
                     ))}
                     {u.izin.length > 0 && (
-                      <span className="text-label text-tinta-redup">
-                        · sekarang: {u.izin.map((b) => LABEL_BAGIAN_PENDEK[b]).join(', ')}
-                      </span>
+                      <span className="text-label text-tinta-redup">· sekarang: {sebutanIzin(u.izin)}</span>
                     )}
                   </div>
                 )}
@@ -446,7 +446,7 @@ export function PanelKirimUser({ sessionId }: { sessionId: string }) {
                   <span className="font-semibold">{u.nama}</span>{' '}
                   <span className="text-tinta-redup">&lt;{u.email}&gt;</span>
                   <span className="text-meta text-tinta-redup">
-                    {' '}— {(bagianUser[u.id] ?? []).map((b) => LABEL_BAGIAN_PENDEK[b]).join(', ')}
+                    {' '}— {sebutanIzin(bagianUser[u.id] ?? [])}
                   </span>
                 </li>
               ))}

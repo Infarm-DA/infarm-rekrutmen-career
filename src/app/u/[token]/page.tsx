@@ -5,7 +5,7 @@ import {
   verifyResultHash,
   verifyResultSignature,
 } from '@/lib/hasil-token';
-import { bagianIzin, punyaInterview } from '@/lib/hasil-user';
+import { bagianIzin, punyaInterview, ujianTampilDiTautan } from '@/lib/hasil-user';
 import { hasilHrdSesi, penilaiSesi, tautanLembarHidup } from '@/lib/lembar-kandidat';
 import { penilaianTerkunci } from '@/lib/penilaian-interview';
 import PenilaianInterview from './PenilaianInterview';
@@ -193,9 +193,12 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
               screenings: {
                 where: { jenis: 'UJIAN', status: 'SETUJU' },
                 orderBy: { agreedAt: 'desc' },
-                take: 1,
+                // Lebih dari satu: yang terbaru bisa saja dijawab SESUDAH kiriman
+                // terakhir dan belum boleh tampil (`ujianTampilDiTautan()`).
+                take: 5,
                 select: {
                   id: true,
+                  agreedAt: true,
                   jawaban: true,
                   forms: {
                     orderBy: { sequence: 'asc' },
@@ -298,8 +301,18 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
       scoringMethod: a.testDefinition.scoringMethod,
     })),
   );
+  // Tes teknis ikut DIBEKUKAN (9i butir 8, Tahap 9): di tautan beku hanya yang
+  // dijawab sebelum kiriman terakhir; yang sesudahnya tampil setelah HRD mengirim lagi.
   const kiriman = izin.includes('UJIAN')
-    ? (sesi.applications.flatMap((a) => a.screenings)[0] ?? null)
+    ? (sesi.applications
+        .flatMap((a) => a.screenings)
+        .find((s) =>
+          ujianTampilDiTautan({
+            dibekukanPada: tautan.dibekukanPada,
+            lastSentAt: tautan.lastSentAt,
+            dijawabPada: s.agreedAt,
+          }),
+        ) ?? null)
     : null;
 
   // Keputusan prescreening terakhir yang sudah dicatat, mode apa pun. Dibaca

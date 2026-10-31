@@ -916,8 +916,8 @@ export default function RincianLowongan({
                   .map((u) => {
                     const b = [
                       u.terimaPrescreening && 'prescreening',
-                      u.terimaPsikotes && 'psikotes',
-                      u.terimaUjian && 'tes teknis',
+                      // Izin gabungan (9i butir 8): satu centang untuk keduanya.
+                      u.terimaPsikotes && u.terimaUjian && 'tes (psikotes & tes teknis)',
                     ].filter(Boolean);
                     return `Hasil ${b.join(', ')} bisa dikirim ke ${u.nama}.`;
                   })

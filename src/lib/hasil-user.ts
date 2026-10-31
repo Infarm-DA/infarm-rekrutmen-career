@@ -166,12 +166,72 @@ export function sempitkanIzin(
  * Bawaan saja — HRD masih bisa mengubahnya saat mengirim.
  */
 export function bagianBawaanUser(user: TerimaHasil, tersedia: readonly BagianHasil[]): BagianHasil[] {
+  const tes = terimaHasilTes(user);
   return tersedia.filter(
-    (b) =>
-      (b === 'PRESCREENING' && user.terimaPrescreening) ||
-      (b === 'PSIKOTES' && user.terimaPsikotes) ||
-      (b === 'UJIAN' && user.terimaUjian),
+    (b) => (b === 'PRESCREENING' && user.terimaPrescreening) || ((b === 'PSIKOTES' || b === 'UJIAN') && tes),
   );
+}
+
+/* ────────────────────────────────────────────────────────────────────────────
+ * IZIN GABUNGAN "Terima hasil tes" (9i butir 8 + keputusan B, Tahap 9 — 31
+ * Oktober 2026). Psikotes dan tes teknis satu alur, jadi satu izin. Prescreening
+ * tetap sendiri.
+ *
+ * TANPA migrasi: kolom `terima_psikotes` & `terima_ujian` tetap ada dan SELALU
+ * ditulis sama (`satukanTerima()`, di satu-satunya penulis: `aturUserPeminta()`
+ * dan penambah user). Produksi 30 Oktober 2026: 0 user bercentang berbeda.
+ * Kalau tetap ada yang berbeda, dibaca sebagai TIDAK menerima (AND) — arah aman:
+ * hasil tidak terkirim ke orang yang izinnya separuh.
+ * ──────────────────────────────────────────────────────────────────────────── */
+
+export const LABEL_HASIL_TES = 'Hasil tes (psikotes & tes teknis)';
+
+export function terimaHasilTes(u: Pick<TerimaHasil, 'terimaPsikotes' | 'terimaUjian'>): boolean {
+  return u.terimaPsikotes && u.terimaUjian;
+}
+
+/** Perubahan centang: menyebut salah satu kolom tes = keduanya ikut, nilainya sama. */
+export function satukanTerima<T extends Partial<TerimaHasil>>(d: T): T {
+  const tes = d.terimaPsikotes ?? d.terimaUjian;
+  if (tes === undefined) return d;
+  return { ...d, terimaPsikotes: tes, terimaUjian: tes };
+}
+
+/** Bagian pilihan HRD: psikotes ATAU tes teknis dipilih = keduanya diizinkan. */
+export function satukanBagianTes(b: readonly BagianHasil[]): BagianHasil[] {
+  const tes = b.includes('PSIKOTES') || b.includes('UJIAN');
+  return URUTAN_BAGIAN.filter((x) => (x === 'PRESCREENING' ? b.includes(x) : tes));
+}
+
+/** Centang di panel kirim: Prescreening · Hasil tes — hanya yang ada isinya. */
+export type KelompokBagian = { kunci: 'PRESCREENING' | 'TES'; label: string; bagian: BagianHasil[] };
+export function kelompokBagian(tersedia: readonly BagianHasil[]): KelompokBagian[] {
+  const hasil: KelompokBagian[] = [];
+  if (tersedia.includes('PRESCREENING')) hasil.push({ kunci: 'PRESCREENING', label: LABEL_BAGIAN_PENDEK.PRESCREENING, bagian: ['PRESCREENING'] });
+  const tes = tersedia.filter((b) => b === 'PSIKOTES' || b === 'UJIAN');
+  if (tes.length > 0) hasil.push({ kunci: 'TES', label: 'Hasil tes', bagian: tes });
+  return hasil;
+}
+
+/** Sebutan izin untuk dibaca orang: "Prescreening, Hasil tes". */
+export function sebutanIzin(izin: readonly BagianHasil[]): string {
+  return kelompokBagian(izin).map((k) => k.label).join(', ');
+}
+
+/**
+ * Tes teknis di tautan BEKU (9i butir 8): tampil hanya kalau dijawab SEBELUM
+ * kiriman terakhir — aturan yang sama dengan psikotes ("yang selesai sesudah
+ * kiriman terakhir belum tampil"). Jawaban tes teknis tidak bisa diubah sesudah
+ * dikirim kandidat, jadi waktu jawabnya cukup sebagai pembekunya; tanpa tabel
+ * salinan. Tautan lama yang belum beku tetap dibaca terkini.
+ */
+export function ujianTampilDiTautan(a: {
+  dibekukanPada: Date | null;
+  lastSentAt: Date | null;
+  dijawabPada: Date | null;
+}): boolean {
+  if (!a.dibekukanPada) return true;
+  return a.lastSentAt !== null && a.dijawabPada !== null && a.dijawabPada.getTime() <= a.lastSentAt.getTime();
 }
 
 /**

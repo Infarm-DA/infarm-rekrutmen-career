@@ -472,7 +472,12 @@ Aturan murninya `src/lib/alur-gabung.ts` (`cek:sesi`):
   `kirimUndanganTest()` mewajibkan `isiTes`, jadi penanda tidak pernah berangkat mentah.
   Template tanpa `{{isi_tes}}` = peringatan, bukan tolak; template tersimpan lama tidak
   diubah. Template `UJIAN` tetap ada untuk tautan `/s/` alur lama saja. `cek:undangan`.
-- Izin user gabung (Tahap 9) BELUM.
+- **Tahap 9 DIBANGUN 31 Oktober 2026**: izin kirim hasil ke user = satu centang "Hasil tes
+  (psikotes & tes teknis)"; `terima_psikotes`/`terima_ujian` selalu ditulis sama
+  (`satukanTerima()`), dibaca AND (`terimaHasilTes()`), tanpa migrasi. Panel kirim:
+  Prescreening · Hasil tes (`kelompokBagian()`, server `satukanBagianTes()`). K1 menyempitkan
+  keduanya. Tes teknis di `/u` beku: hanya yang dijawab sebelum kiriman terakhir
+  (`ujianTampilDiTautan()`). `cek:hasil-user`.
 
 **SYARAT MERGE branch `progress-rekrutmen-ringkas` ke `main` (strategi rilis 9i A):**
 masa peralihan dua alur TIDAK dibangun, jadi merge hanya boleh ketika **tidak ada

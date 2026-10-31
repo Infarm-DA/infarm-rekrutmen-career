@@ -21,6 +21,7 @@ import { denganRiwayatLowongan } from '@/lib/riwayat-tahap';
 import { ScreeningError } from '@/lib/screening-store';
 import { KirimanError } from '@/lib/kiriman';
 import { aturUserPeminta, nonaktifkanUserPeminta } from '@/lib/hasil-link';
+import { satukanTerima } from '@/lib/hasil-user';
 
 export const dynamic = 'force-dynamic';
 
@@ -264,12 +265,13 @@ function bidangAturUser(b: {
   terimaPsikotes?: boolean;
   terimaUjian?: boolean;
 }) {
-  return {
+  // Izin gabungan "Hasil tes" (9i butir 8): psikotes & tes teknis selalu ditulis sama.
+  return satukanTerima({
     ...(b.ikutInterview !== undefined ? { ikutInterview: b.ikutInterview } : {}),
     ...(b.terimaPrescreening !== undefined ? { terimaPrescreening: b.terimaPrescreening } : {}),
     ...(b.terimaPsikotes !== undefined ? { terimaPsikotes: b.terimaPsikotes } : {}),
     ...(b.terimaUjian !== undefined ? { terimaUjian: b.terimaUjian } : {}),
-  };
+  });
 }
 
 export async function POST(req: Request, { params }: { params: { id: string } }) {

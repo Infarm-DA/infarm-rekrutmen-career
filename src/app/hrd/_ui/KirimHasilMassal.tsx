@@ -9,6 +9,7 @@ import {
   LABEL_BAGIAN_PENDEK,
   periksaHari,
   rencanaKirimMassal,
+  terimaHasilTes,
   type KandidatMassal,
   type TerimaHasil,
 } from '@/lib/hasil-user';
@@ -270,8 +271,7 @@ export default function KirimHasilMassal({
                                 {(
                                   [
                                     u.terimaPrescreening && LABEL_BAGIAN_PENDEK.PRESCREENING,
-                                    u.terimaPsikotes && LABEL_BAGIAN_PENDEK.PSIKOTES,
-                                    u.terimaUjian && LABEL_BAGIAN_PENDEK.UJIAN,
+                                    terimaHasilTes(u) && 'Hasil tes',
                                   ].filter(Boolean) as string[]
                                 ).join(', ') || 'tidak ada'}
                               </span>
