@@ -167,11 +167,9 @@ test.describe.serial('Sesi akhir', () => {
     expect(t1.getTime(), 'answeredAt tidak bergeser').toBe(t0.getTime());
     await ditolak(anon, `${api}/answer`, { testItemId: item.id, answer: { angka: 4 } }, [409]);
 
-    // Putaran 3: menu ⋯ tab Psikotes → "Buat link baru…" (jalur RELINK).
-    const { page } = admin;
-    await bukaLamaran(page, 'PSIKOTES', low.id);
-    await tindakanBaris(page, c.nama, 'Buat link baru…');
-    await page.getByRole('button', { name: 'Ya, buat link baru' }).click();
+    // Putaran 3: jalur RELINK. Tombol "Buat link baru…" DIBUANG dari tab Psikotes
+    // (Tahap 4 rencana 9i, 9h butir 2) — kode servernya tetap, diuji lewat API.
+    await kirim(admin.api, `/api/hrd/sessions/${sessionId}`, { action: 'RELINK' });
     await expect
       .poll(async () => (await prisma.testSession.findUniqueOrThrow({ where: { id: sessionId! } })).linkBaruSejak !== null)
       .toBe(true);

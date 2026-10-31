@@ -600,15 +600,18 @@ const TINDAKAN_TAB: Record<TabLamaran, readonly Tindakan[]> = {
    * yang sama dengan halaman sesi (penegasan → link lama mati → jendela kirim
    * link baru), riwayat `link_diganti` ditulis server.
    */
+  // Tahap 4 rencana 9i (keputusan 9h butir 2, 31 Oktober 2026): "Buka sesi",
+  // "Lihat link tes", dan "Buat link baru" DIBUANG dari layar tab ini. Gantinya:
+  // keputusan & hasil di Tinjau hasil, link yang sama + Salin di Perpanjang link,
+  // surat ulang lewat Kirim ulang undangan. Kode server (LIHAT_LINK, RELINK) dan
+  // halaman sesi tetap ada. SESUAIKAN_TES tetap — kuncinya juga membuka
+  // "Kirim link baru".
   PSIKOTES: [
     'KIRIM_TES',
     'TINJAU_HASIL',
     'PERPANJANG',
-    'LIHAT_LINK',
     'KIRIM_ULANG',
     'SESUAIKAN_TES',
-    'RELINK',
-    'BUKA_SESI',
   ],
   /**
    * Tab TES TEKNIS — TOMBOL KIRIM & TINJAUNYA MENYUSUL di langkah 2 & 3.
@@ -627,7 +630,9 @@ const TINDAKAN_TAB: Record<TabLamaran, readonly Tindakan[]> = {
   // dan form kandidat sekarang baru berangkat bersama undangan interview — jadi
   // di tab ini tautannya belum ada sama sekali. Yang menggantikannya
   // 'TINJAU_HASIL', yang memang memuat semuanya.
-  TES_TEKNIS: ['KIRIM_UJIAN', 'PERPANJANG', 'TINJAU_HASIL', 'BUKA_SESI'],
+  // "Buka sesi" DIBUANG (Tahap 4 rencana 9i, 9h butir 2 & jawaban 8): keputusan
+  // "Pindahkan ke Interview" sudah di Tinjau hasil (Tahap 0 & 3).
+  TES_TEKNIS: ['KIRIM_UJIAN', 'PERPANJANG', 'TINJAU_HASIL'],
   /**
    * Tab INTERVIEW punya SATU tombol pengiriman, bukan dua (29 Agustus 2026).
    *

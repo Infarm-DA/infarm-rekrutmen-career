@@ -1,8 +1,8 @@
 # Rencana 9i — psikotes + tes teknis satu link (pilihan B), digabung dengan sisa 9h
 
 Disusun 30 Oktober 2026; diperbarui sesudah jawaban HRD atas benturan (9i, hari yang sama).
-**Tahap 0–3 sudah dibangun** (commit `9f04a19`, `ec4c2c5`, `242958d`, `059bfe6`); sisanya
-belum. Tahap 0 juga sudah dirilis ke produksi (`main` @ `e6bae39`, 31 Oktober 2026).
+**Tahap 0–4 sudah dibangun** (commit `9f04a19`, `ec4c2c5`, `242958d`, `059bfe6`, Tahap 4
+31 Oktober 2026); sisanya belum. Tahap 0 juga sudah dirilis ke produksi (`main` @ `e6bae39`, 31 Oktober 2026).
 Keputusan atas laporan Tahap 0 (A strategi rilis, B izin, C konsistensi mapping) sudah masuk. Keputusan: `docs/keputusan-alur-ui-2026-10.md`
 bagian 9h & 9i. Kalau berkas ini berselisih dengan dokumen keputusan, dokumen keputusan
 yang menang.
@@ -102,7 +102,22 @@ Rancangan awalnya:
   Mengundurkan diri — disiapkan di fungsi yang sama.
 - Migrasi: tidak ada. Pengunci: `cek:tahap`.
 
-## Tahap 4 — buang Buka sesi · Lihat link tes · Buat link baru dari tab (9h butir 2)
+## Tahap 4 — buang Buka sesi · Lihat link tes · Buat link baru dari tab (9h butir 2) — **SELESAI**
+
+Dibuang dari `TINDAKAN_TAB` tab Psikotes (Buka sesi, Lihat link tes, Buat link baru) dan Tes
+teknis (Buka sesi); `cek:tahap` menguncinya. Server (`LIHAT_LINK`, `RELINK`) dan halaman sesi
+tetap; tab Interview dan sesudahnya tetap punya "Buka sesi".
+
+Yang belum punya jalan lain di tab (dilaporkan 31 Oktober 2026, menunggu keputusan):
+- **Mematikan link yang bocor / salah kirim** (dulu "Buat link baru"). Kirim ulang undangan
+  dan Perpanjang link memakai link yang sama.
+- **Riwayat tindakan sesi** (siapa membuka link, perpanjang, keputusan) — hanya terbaca di
+  halaman sesi.
+- **Hitung ulang satu hasil** (admin) — di halaman hasil, yang dulu dicapai lewat halaman
+  sesi.
+- **Aktifkan kembali sesi yang dibatalkan** — tab Tidak lolos masih punya "Buka sesi".
+
+Rancangan awalnya:
 
 - Hanya dari layar tab Psikotes (& Tes teknis). Kode server tetap. Sesudah Tahap 0 dan 3
   teruji (9h jawaban 8), dan Perpanjang link (Tahap 1) sudah menggantikan Lihat link.

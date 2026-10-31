@@ -2193,5 +2193,35 @@ console.log('\nLencana keadaan (9h butir 6):');
   sesuai('lencana tidak membaca firstAccessAt', /firstAccessAt\s*[!=:?]/.test(lencanaSumber), false);
 }
 
+
+// ============================================================
+// TAHAP 4 RENCANA 9i (9h butir 2, 31 Oktober 2026): "Buka sesi", "Lihat link
+// tes", "Buat link baru" tidak ada di layar tab Psikotes & Tes teknis. Kode
+// server dan halaman sesi (Interview dan sesudahnya) tetap.
+// ============================================================
+console.log('\nTombol yang dibuang dari tab Psikotes & Tes teknis (9h butir 2):');
+{
+  const daftarTab = readFileSync('src/app/hrd/lamaran/LamaranList.tsx', 'utf8');
+  const awal = daftarTab.indexOf('const TINDAKAN_TAB');
+  const isi = daftarTab.slice(awal, daftarTab.indexOf('\n};', awal));
+  const daftarUntuk = (tab: string) => {
+    const i = isi.indexOf(`  ${tab}: [`);
+    return i < 0 ? '' : isi.slice(i, isi.indexOf(']', i));
+  };
+  for (const tab of ['PSIKOTES', 'TES_TEKNIS']) {
+    const d = daftarUntuk(tab);
+    sesuai(`${tab}: daftar tindakannya terbaca`, d.length > 0, true);
+    for (const kunci of ['BUKA_SESI', 'LIHAT_LINK', 'RELINK']) {
+      sesuai(`${tab}: tanpa ${kunci}`, d.includes(`'${kunci}'`), false);
+    }
+    sesuai(`${tab}: Perpanjang link ada (pengganti Lihat link)`, d.includes("'PERPANJANG'"), true);
+    sesuai(`${tab}: Tinjau hasil ada (pengganti Buka sesi)`, d.includes("'TINJAU_HASIL'"), true);
+  }
+  sesuai('PSIKOTES: Kirim ulang undangan ada (link sama, alamat terkini)', daftarUntuk('PSIKOTES').includes("'KIRIM_ULANG'"), true);
+  sesuai('INTERVIEW: Buka sesi tetap', daftarUntuk('INTERVIEW').includes("'BUKA_SESI'"), true);
+  const rSesi = readFileSync('src/app/api/hrd/sessions/[sessionId]/route.ts', 'utf8');
+  sesuai('server: LIHAT_LINK & RELINK tetap ada', rSesi.includes("case 'LIHAT_LINK':") && rSesi.includes("case 'RELINK':"), true);
+}
+
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
 if (gagal > 0) process.exitCode = 1;
