@@ -55,6 +55,7 @@ import {
   pilihTidakLolos,
   type DasarTidakLolos,
 } from '../src/lib/tidak-lolos';
+import { kanalKirim, LABEL_LENCANA, lencanaPsikotes, lencanaTautan } from '../src/lib/lencana-tes';
 
 let lolos = 0;
 let gagal = 0;
@@ -2120,6 +2121,46 @@ console.log('\nJalan "Lolos" di Tinjau hasil (9i butir 13):');
   const sesudah = { ...diTeknis, ujian: scr({ status: 'SETUJU', hasilTinjauan: 'LANJUT' }) };
   sesuai('rantai: sesudah LANJUT atas jawaban → Interview', tahapLamaran(sesudah, SEKARANG_S), 'INTERVIEW');
   sesuai('rantai: keputusan sesi tetap "lanjut interview" (tidak diulang)', sesudah.sesi?.hiringDecision, 'INTERVIEW');
+}
+
+
+// ============================================================
+// LENCANA KEADAAN — 9h butir 6 + jawaban 4 & 9 (30 Oktober 2026)
+//
+// Psikotes: Belum dikirim · Terkirim · Dibuka (data diri diisi) · Mengerjakan ·
+// Selesai · Kedaluwarsa. Tautan /s/: Terkirim → Dijawab (akses halaman tidak
+// dihitung). Kanal hanya dari catatan pengiriman, tidak ditebak.
+// ============================================================
+console.log('\nLencana keadaan (9h butir 6):');
+{
+  const P = (keadaan: KeadaanBaris, dataDiriDiisi: boolean, tesDimulai: boolean) =>
+    lencanaPsikotes({ keadaan, dataDiriDiisi, tesDimulai });
+  sesuai('psikotes belum ada sesi → Belum dikirim', P('BELUM_DIKIRIM', false, false), 'BELUM_DIKIRIM');
+  sesuai('link terbit, data diri belum → Terkirim', P('MENUNGGU_KANDIDAT', false, false), 'TERKIRIM');
+  sesuai('data diri diisi, tes belum dimulai → Dibuka', P('MENUNGGU_KANDIDAT', true, false), 'DIBUKA');
+  sesuai('ada tes dimulai → Mengerjakan', P('MENUNGGU_KANDIDAT', true, true), 'MENGERJAKAN');
+  sesuai('semua tes selesai → Selesai', P('SIAP_DITINJAU', true, true), 'SELESAI');
+  sesuai('kedaluwarsa menang atas Dibuka', P('KEDALUWARSA', true, false), 'KEDALUWARSA');
+  sesuai('link baru belum dikirim tetap tampil', P('LINK_BARU_BELUM_DIKIRIM', true, true), 'LINK_BARU_BELUM_DIKIRIM');
+  const T = (keadaan: KeadaanBaris, dijawab: boolean) => lencanaTautan({ keadaan, dijawab });
+  sesuai('/s/ belum dikirim', T('BELUM_DIKIRIM', false), 'BELUM_DIKIRIM');
+  sesuai('/s/ terkirim, belum dijawab → Terkirim (tanpa "Dibuka")', T('MENUNGGU_KANDIDAT', false), 'TERKIRIM');
+  sesuai('/s/ dijawab → Dijawab', T('SIAP_DITINJAU', true), 'DIJAWAB');
+  sesuai('/s/ dijawab menang atas kedaluwarsa', T('KEDALUWARSA', true), 'DIJAWAB');
+  sesuai('/s/ kedaluwarsa belum dijawab', T('KEDALUWARSA', false), 'KEDALUWARSA');
+  sesuai('kanal email', kanalKirim({ email: true, whatsapp: false }), 'Email');
+  sesuai('kanal WhatsApp', kanalKirim({ email: false, whatsapp: true }), 'WhatsApp');
+  sesuai('kanal keduanya', kanalKirim({ email: true, whatsapp: true }), 'Email & WhatsApp');
+  sesuai('tanpa catatan kiriman → kanal kosong (tidak ditebak)', kanalKirim({ email: false, whatsapp: false }), null);
+  const urutan = ['BELUM_DIKIRIM', 'TERKIRIM', 'DIBUKA', 'MENGERJAKAN', 'SELESAI', 'KEDALUWARSA'] as const;
+  sesuai(
+    'label 9h: Belum dikirim · Terkirim · Dibuka · Mengerjakan · Selesai · Kedaluwarsa',
+    urutan.map((k) => LABEL_LENCANA[k]).join(' · '),
+    'Belum dikirim · Terkirim · Dibuka · Mengerjakan · Selesai · Kedaluwarsa',
+  );
+  // Akses halaman /s/ (firstAccessAt) tidak dipakai lencana (9h jawaban 9).
+  const lencanaSumber = readFileSync('src/lib/lencana-tes.ts', 'utf8');
+  sesuai('lencana tidak membaca firstAccessAt', /firstAccessAt\s*[!=:?]/.test(lencanaSumber), false);
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);

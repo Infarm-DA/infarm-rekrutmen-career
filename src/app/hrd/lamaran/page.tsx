@@ -870,17 +870,24 @@ export default async function LamaranPage({
    * dibuka HRD · tanpa catatan terkirim" (mockup). Baris di halaman ini saja.
    */
   const waDibuka = new Map<string, Date>();
-  if (applications.length > 0 && (tab === 'LOLOS_CV' || tab === 'PSIKOTES')) {
+  // Lencana kanal (9h butir 6, 30 Oktober 2026): email yang TERKIRIM juga dibaca,
+  // bukan hanya WhatsApp — dan tab Tes teknis ikut (tautan ujian).
+  const emailTerkirim = new Set<string>();
+  if (applications.length > 0 && (tab === 'LOLOS_CV' || tab === 'PSIKOTES' || tab === 'TES_TEKNIS')) {
     const baris = await prisma.kirimanKandidat.findMany({
       where: {
         applicationId: { in: applications.map((a) => a.id) },
-        status: 'DIBUKA_WA',
-        jenis: tab === 'LOLOS_CV' ? { in: ['PRESCREENING', 'PRESCREENING_WA'] } : 'PSIKOTES',
+        status: { in: ['DIBUKA_WA', 'TERKIRIM'] },
+        jenis:
+          tab === 'LOLOS_CV' ? { in: ['PRESCREENING', 'PRESCREENING_WA'] } : tab === 'PSIKOTES' ? 'PSIKOTES' : 'UJIAN',
       },
       orderBy: { pada: 'desc' },
-      select: { applicationId: true, pada: true },
+      select: { applicationId: true, pada: true, status: true, saluran: true },
     });
-    for (const b of baris) if (!waDibuka.has(b.applicationId)) waDibuka.set(b.applicationId, b.pada);
+    for (const b of baris) {
+      if (b.status === 'DIBUKA_WA' && !waDibuka.has(b.applicationId)) waDibuka.set(b.applicationId, b.pada);
+      if (b.status === 'TERKIRIM' && b.saluran === 'EMAIL') emailTerkirim.add(b.applicationId);
+    }
   }
   const lowonganPer = new Map(lowongan.map((l) => [l.id, l]));
 
@@ -983,6 +990,11 @@ export default async function LamaranPage({
     pilihanGanda: tautanPre ? (nilaiPre.get(tautanPre.id) ?? null) : null,
     adaSow: Boolean(tautanPre?.agreementId),
     waDibukaPada: waDibuka.get(a.id)?.toISOString() ?? null,
+    emailTerkirim: emailTerkirim.has(a.id),
+    // "Dibuka" psikotes = data diri sudah diisi (9h jawaban 4); "Mengerjakan" =
+    // ada tes yang sudah dimulai.
+    dataDiriDiisi: Boolean(a.testSession?.candidate),
+    tesDimulai: a.testSession?.attempts.some((t) => t.status !== 'NOT_STARTED') ?? false,
     prescreeningLewatWa: Boolean(barisPreWa),
     tesSelesai:
       a.testSession?.attempts.filter((t) => t.status === 'SUBMITTED' || t.status === 'AUTO_SUBMITTED').length ?? 0,

@@ -1,7 +1,8 @@
 # Rencana 9i — psikotes + tes teknis satu link (pilihan B), digabung dengan sisa 9h
 
 Disusun 30 Oktober 2026; diperbarui sesudah jawaban HRD atas benturan (9i, hari yang sama).
-**Tahap 0 dan 1 sudah dibangun** (commit `9f04a19`, `ec4c2c5`); sisanya belum.
+**Tahap 0, 1, dan 2 sudah dibangun** (commit `9f04a19`, `ec4c2c5`, Tahap 2 31 Oktober
+2026); sisanya belum.
 Keputusan atas laporan Tahap 0 (A strategi rilis, B izin, C konsistensi mapping) sudah masuk. Keputusan: `docs/keputusan-alur-ui-2026-10.md`
 bagian 9h & 9i. Kalau berkas ini berselisih dengan dokumen keputusan, dokumen keputusan
 yang menang.
@@ -65,7 +66,14 @@ Rancangan awalnya:
   memajukan keduanya dalam **satu transaksi** (dipakai mulai Tahap 6).
 - Migrasi: tidak ada.
 
-## Tahap 2 — status "Dibuka" & lencana keadaan (9h butir 6, jawaban 4 & 9)
+## Tahap 2 — status "Dibuka" & lencana keadaan (9h butir 6, jawaban 4 & 9) — **SELESAI**
+
+Dibangun: `src/lib/lencana-tes.ts` (murni, `cek:tahap`) — `lencanaPsikotes()`,
+`lencanaTautan()`, `kanalKirim()`; lencana di baris Lolos CV (mode aplikasi), Psikotes,
+dan Tes teknis; kanal dari catatan kiriman (email TERKIRIM, WhatsApp DIBUKA_WA). Akses
+halaman `/s/` tidak lagi dibaca sebagai "Dibuka".
+
+Rancangan awalnya:
 
 - Psikotes: "dibuka" = data diri sudah diisi (`candidateId` terisi, sudah ada).
 - `/s/`: Terkirim → Dijawab (tanda "mulai mengisi" belum dibangun).

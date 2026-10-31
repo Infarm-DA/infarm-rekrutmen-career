@@ -48,7 +48,8 @@ import {
   type TabLamaran,
 } from '@/lib/tahap';
 import JendelaPerpanjang, { type SasaranPerpanjang } from '../_ui/JendelaPerpanjang';
-import { keadaanBarisLabel, tabLamaranLabel } from '@/lib/labels';
+import { kanalKirim, LABEL_LENCANA, lencanaPsikotes, lencanaTautan } from '@/lib/lencana-tes';
+import { tabLamaranLabel } from '@/lib/labels';
 import { BilahTab } from '../_ui/Tab';
 import { bacaNomor, naskahScreeningWa, tautanWa } from '@/lib/whatsapp';
 import {
@@ -104,6 +105,12 @@ export type LamaranItem = {
   adaSow: boolean;
   /** Kapan HRD terakhir membuka WhatsApp untuk kiriman tahap ini (bukan "terkirim"). */
   waDibukaPada: string | null;
+  /** Email kiriman tahap ini TERKIRIM (kanal lencana, 9h butir 6). */
+  emailTerkirim: boolean;
+  /** Psikotes: data diri sudah diisi = "Dibuka" (9h jawaban 4). */
+  dataDiriDiisi: boolean;
+  /** Psikotes: ada tes yang sudah dimulai = "Mengerjakan". */
+  tesDimulai: boolean;
   /** Punya keputusan prescreening lewat WhatsApp (baris PRESCREENING_WA) — putaran 6. */
   prescreeningLewatWa: boolean;
   /**
@@ -3503,7 +3510,7 @@ export default function LamaranList({
                     }
                     // Lolos CV & Psikotes (20 Oktober 2026, mockup): keadaan
                     // tautannya, dengan kata — bukan warna saja.
-                    if (it.tab === 'LOLOS_CV' || it.tab === 'PSIKOTES') {
+                    if (it.tab === 'LOLOS_CV' || it.tab === 'PSIKOTES' || it.tab === 'TES_TEKNIS') {
                       const k = lencanaKeadaan(it);
                       return (
                         <>
@@ -3564,12 +3571,6 @@ export default function LamaranList({
                       return it.status === 'LINKED' ? null : <Pil {...badge} />;
                     }
 
-                    // Psikotes & Tes teknis: yang dicari cuma satu — hasilnya
-                    // sudah bisa dibaca atau masih ditunggu.
-                    if (it.tab === 'TES_TEKNIS') {
-                      const k = keadaanBarisLabel[it.keadaan];
-                      return k ? <Pil {...k} /> : null;
-                    }
 
                     // Sesudah tes: `keadaanSesudahTes()` di bawah sudah
                     // menyebutkan keadaannya dengan kalimat yang benar-benar
@@ -5943,88 +5944,113 @@ function chipTampil(
 }
 
 /**
- * Lencana keadaan baris di tab Lolos CV & Psikotes (mockup 20 Oktober 2026).
- * Keadaannya dihitung server (`keadaanBaris()`); yang di sini cuma kalimatnya,
- * dari data baris yang sudah ada. Status selalu ditulis dengan kata.
+ * Lencana keadaan baris di tab Lolos CV, Psikotes, dan Tes teknis.
+ *
+ * Tahapnya dari `lencana-tes.ts` (9h butir 6, 30 Oktober 2026; murni, `cek:tahap`):
+ * Psikotes Belum dikirim · Terkirim · Dibuka · Mengerjakan · Selesai · Kedaluwarsa,
+ * tautan `/s/` Belum dikirim · Terkirim · Dijawab · Kedaluwarsa — beserta kanalnya
+ * (Email / WhatsApp) kalau tercatat. Keadaannya sendiri dihitung server
+ * (`keadaanBaris()`); yang di sini cuma kalimatnya. Status selalu ditulis dengan kata.
  */
 function lencanaKeadaan(it: LamaranItem): { teks: string; nada: 'hijau' | 'netral' | 'amber' | 'merah'; sub: string | null } {
   const tgl = (iso: string | null) =>
     iso
       ? new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', timeZone: 'Asia/Jakarta' }).format(new Date(iso))
       : '';
+  const kanal = kanalKirim({ email: it.emailTerkirim, whatsapp: it.waDibukaPada !== null });
+  const denganKanal = (teks: string) => (kanal ? `${teks} · ${kanal}` : teks);
+  const NADA: Record<string, 'hijau' | 'netral' | 'amber' | 'merah'> = {
+    BELUM_DIKIRIM: 'netral',
+    TERKIRIM: 'amber',
+    DIBUKA: 'netral',
+    MENGERJAKAN: 'netral',
+    SELESAI: 'hijau',
+    DIJAWAB: 'hijau',
+    KEDALUWARSA: 'merah',
+    LINK_BARU_BELUM_DIKIRIM: 'merah',
+  };
+
   if (it.tab === 'LOLOS_CV') {
     const p = it.prescreening;
-    switch (it.keadaan) {
-      case 'BELUM_DIKIRIM':
-        return { teks: 'Belum dikirim', nada: 'netral', sub: null };
-      // Prescreening lewat WhatsApp (20 Oktober 2026, siang).
-      case 'MENUNGGU_WA':
-        return {
-          teks: 'Dikirim lewat WA · menunggu jawaban',
-          nada: 'netral',
-          sub: it.waDibukaPada
-            ? `WA dibuka ${new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }).format(new Date(it.waDibukaPada))} · jawaban ada di WhatsApp`
-            : 'jawaban ada di WhatsApp',
-        };
-      case 'KEDALUWARSA':
-        return { teks: 'Tautan kedaluwarsa · belum dijawab', nada: 'merah', sub: p ? `habis ${tgl(p.expiresAt)}` : null };
-      case 'SIAP_DITINJAU': {
-        const pg = it.pilihanGanda ? `pilihan ganda ${it.pilihanGanda.benar}/${it.pilihanGanda.dari}` : null;
-        if (p?.status === 'TIDAK_BERSEDIA') {
-          return { teks: 'Dijawab · SoW tidak disetujui', nada: 'amber', sub: ['keputusan tetap di HRD', pg].filter(Boolean).join(' · ') };
-        }
-        return {
-          teks: 'Dijawab · perlu ditinjau',
-          nada: 'hijau',
-          sub: [it.adaSow ? 'SoW disetujui' : null, pg].filter(Boolean).join(' · ') || null,
-        };
-      }
-      default:
-        if (it.waDibukaPada) return { teks: 'WhatsApp dibuka HRD · belum dijawab', nada: 'netral', sub: 'tanpa catatan terkirim' };
-        return {
-          teks: p?.firstAccessAt ? 'Dibuka · belum dijawab' : 'Email terkirim · belum dibuka',
-          nada: p?.firstAccessAt ? 'netral' : 'amber',
-          sub: null,
-        };
+    // Prescreening lewat WhatsApp (20 Oktober 2026, siang) — tanpa tautan, jadi
+    // bukan bagian lencana /s/.
+    if (it.keadaan === 'MENUNGGU_WA') {
+      return {
+        teks: 'Dikirim lewat WA · menunggu jawaban',
+        nada: 'netral',
+        sub: it.waDibukaPada
+          ? `WA dibuka ${new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }).format(new Date(it.waDibukaPada))} · jawaban ada di WhatsApp`
+          : 'jawaban ada di WhatsApp',
+      };
     }
+    const l = lencanaTautan({ keadaan: it.keadaan, dijawab: p !== null && p.status !== 'MENUNGGU' });
+    if (l === 'DIJAWAB') {
+      const pg = it.pilihanGanda ? `pilihan ganda ${it.pilihanGanda.benar}/${it.pilihanGanda.dari}` : null;
+      if (p?.status === 'TIDAK_BERSEDIA') {
+        return { teks: 'Dijawab · SoW tidak disetujui', nada: 'amber', sub: ['keputusan tetap di HRD', pg].filter(Boolean).join(' · ') };
+      }
+      return {
+        teks: 'Dijawab · perlu ditinjau',
+        nada: 'hijau',
+        sub: [it.adaSow ? 'SoW disetujui' : null, pg].filter(Boolean).join(' · ') || null,
+      };
+    }
+    if (l === 'KEDALUWARSA') return { teks: LABEL_LENCANA.KEDALUWARSA, nada: 'merah', sub: p ? `habis ${tgl(p.expiresAt)} · belum dijawab` : null };
+    if (l === 'BELUM_DIKIRIM') return { teks: LABEL_LENCANA.BELUM_DIKIRIM, nada: 'netral', sub: null };
+    return { teks: denganKanal(LABEL_LENCANA.TERKIRIM), nada: NADA.TERKIRIM, sub: 'belum dijawab' };
   }
+
+  if (it.tab === 'TES_TEKNIS') {
+    const u = it.ujian;
+    const l = lencanaTautan({ keadaan: it.keadaan, dijawab: u !== null && u.status !== 'MENUNGGU' });
+    if (l === 'DIJAWAB') return { teks: 'Dijawab · perlu ditinjau', nada: 'hijau', sub: null };
+    if (l === 'KEDALUWARSA') return { teks: LABEL_LENCANA.KEDALUWARSA, nada: 'merah', sub: u ? `habis ${tgl(u.expiresAt)} · belum dijawab` : null };
+    if (l === 'BELUM_DIKIRIM') return { teks: LABEL_LENCANA.BELUM_DIKIRIM, nada: 'netral', sub: null };
+    return { teks: denganKanal(LABEL_LENCANA.TERKIRIM), nada: NADA.TERKIRIM, sub: 'belum dijawab' };
+  }
+
   // PSIKOTES
-  switch (it.keadaan) {
+  const l = lencanaPsikotes({ keadaan: it.keadaan, dataDiriDiisi: it.dataDiriDiisi, tesDimulai: it.tesDimulai });
+  switch (l) {
     case 'BELUM_DIKIRIM':
       return {
-        teks: 'Belum dikirim link',
+        teks: LABEL_LENCANA.BELUM_DIKIRIM,
         nada: 'netral',
-        // Putaran 6: yang lolos prescreening lewat WhatsApp ("Catat keputusan")
-        // tidak punya tautan aplikasi — dulu terbaca "lowongan tanpa prescreening".
+        // Putaran 6: yang lolos prescreening lewat WhatsApp tidak punya tautan
+        // aplikasi — dulu terbaca "lowongan tanpa prescreening".
         sub:
           it.prescreening || it.prescreeningLewatWa
             ? 'lolos prescreening'
             : 'langsung dari Lolos CV — lowongan tanpa prescreening',
       };
     case 'KEDALUWARSA':
-      return { teks: it.tesSelesai > 0 ? 'Kedaluwarsa · sebagian dikerjakan' : 'Kedaluwarsa · belum mulai', nada: 'merah', sub: null };
-    case 'SIAP_DITINJAU':
+      return {
+        teks: LABEL_LENCANA.KEDALUWARSA,
+        nada: 'merah',
+        sub: it.tesSelesai > 0 ? `${it.tesSelesai} dari ${it.tesTotal} tes selesai` : 'belum mulai',
+      };
+    case 'SELESAI':
       return { teks: 'Selesai · perlu ditinjau', nada: 'hijau', sub: null };
     // H7c: menggantikan aturan sementara HRD nomor 8.
     case 'LINK_BARU_BELUM_DIKIRIM':
       return {
-        teks: 'Link baru belum dikirim',
+        teks: LABEL_LENCANA.LINK_BARU_BELUM_DIKIRIM,
         nada: 'merah',
         sub: 'link lama sudah mati · kirim lewat email atau WhatsApp',
       };
-    default:
-      if (it.tesSelesai > 0 || (it.tesTotal > 0 && !it.bolehTolakSebelumTes)) {
-        return {
-          teks: `Mengerjakan · ${it.tesSelesai} dari ${it.tesTotal} selesai`,
-          nada: 'netral',
-          sub: 'tidak bisa ditolak sampai selesai',
-        };
-      }
-      if (it.waDibukaPada) return { teks: 'WhatsApp dibuka HRD · belum mulai', nada: 'netral', sub: 'tanpa catatan terkirim' };
+    case 'MENGERJAKAN':
       return {
-        teks: 'Email terkirim · belum mulai',
-        nada: 'amber',
-        sub: it.linkDikirimPada ? `dikirim ${tgl(it.linkDikirimPada)}` : null,
+        teks: `${LABEL_LENCANA.MENGERJAKAN} · ${it.tesSelesai} dari ${it.tesTotal} selesai`,
+        nada: 'netral',
+        sub: 'tidak bisa ditolak sampai selesai',
+      };
+    case 'DIBUKA':
+      return { teks: denganKanal(LABEL_LENCANA.DIBUKA), nada: 'netral', sub: 'data diri sudah diisi · belum mulai tes' };
+    case 'TERKIRIM':
+      return {
+        teks: denganKanal(LABEL_LENCANA.TERKIRIM),
+        nada: NADA.TERKIRIM,
+        sub: it.linkDikirimPada ? `dikirim ${tgl(it.linkDikirimPada)} · belum dibuka` : 'belum dibuka',
       };
   }
 }
