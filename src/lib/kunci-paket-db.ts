@@ -32,3 +32,19 @@ export async function paketTersimpan(positionId: string, db: Prisma.TransactionC
   ]);
   return { tes: tes.map((t) => t.testCode), ujian: ujian.map((u) => u.formId) };
 }
+
+/**
+ * Nama lowongan TERKUNCI (sudah ada penerima link) yang memasang dokumen tes
+ * teknis ini. Kosong = dokumen bebas diterbitkan. Hanya berarti untuk peran UJIAN.
+ */
+export async function lowonganTerkunciDokumen(akarId: string, db: Prisma.TransactionClient = prisma): Promise<string[]> {
+  const pasang = await db.positionScreeningForm.findMany({
+    where: { formId: akarId },
+    select: { positionId: true, position: { select: { name: true } } },
+  });
+  const terkunci: string[] = [];
+  for (const p of pasang) {
+    if ((await jumlahPenerimaLink(p.positionId, db)) > 0) terkunci.push(p.position.name);
+  }
+  return terkunci;
+}

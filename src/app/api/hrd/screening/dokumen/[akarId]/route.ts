@@ -39,6 +39,8 @@ const schema = z.object({
   dariVersiId: z.string().min(1).max(60).nullable(),
   drafDiubahPada: z.number().int().nonnegative().nullable(),
   terbitkan: z.boolean(),
+  /** Jalan darurat admin atas dokumen tes teknis terkunci (9i 6c, C5). */
+  darurat: z.object({ alasan: z.string().max(2000) }).optional(),
 });
 
 export async function POST(req: Request, { params }: { params: { akarId: string } }) {
@@ -70,6 +72,8 @@ export async function POST(req: Request, { params }: { params: { akarId: string 
       dariVersiId: b.dariVersiId,
       drafDiubahPada: b.drafDiubahPada,
       terbitkan: b.terbitkan,
+      // Peran dari guard (database), bukan dari layar.
+      darurat: b.darurat ? { admin: user.role === 'ADMIN', alasan: b.darurat.alasan } : null,
     });
     return NextResponse.json({ ok: true, ...hasil });
   } catch (error) {

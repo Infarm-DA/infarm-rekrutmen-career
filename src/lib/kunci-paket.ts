@@ -45,3 +45,21 @@ export function periksaUbahPaket(d: {
 
 /** Kalimat ringkasan sebelum link pertama sebuah lowongan dikirim (9i 6a). */
 export const KETERANGAN_LINK_PERTAMA = 'Setelah link pertama terkirim, isian ini dikunci.';
+
+/**
+ * Dokumen TES TEKNIS yang dipasang di lowongan terkunci ikut terkunci (9i 6c):
+ * tidak bisa jadi versi berlaku baru. "Simpan draf" tetap boleh — draf tidak
+ * dikirim ke siapa pun. `lowongan` = nama lowongan terkunci yang memasangnya.
+ */
+export function pesanKunciDokumen(lowongan: readonly string[]): string {
+  return `Dikunci karena dipakai lowongan yang sudah mengirim link: ${lowongan.join(', ')}.`;
+}
+
+export function periksaUbahDokumen(d: { lowongan: readonly string[]; darurat: DaruratPaket | null }): string | null {
+  if (d.lowongan.length === 0) return null;
+  if (!d.darurat) {
+    return `${pesanKunciDokumen(d.lowongan)} Simpan draf tetap boleh; untuk isi baru, gandakan dokumen ini lalu pasang salinannya di lowongan yang belum terkunci.`;
+  }
+  if (!d.darurat.admin) return 'Jalan darurat membuka kunci dokumen hanya untuk admin.';
+  return periksaAlasanBuka(d.darurat.alasan);
+}

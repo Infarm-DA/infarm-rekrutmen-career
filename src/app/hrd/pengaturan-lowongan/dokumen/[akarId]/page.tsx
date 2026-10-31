@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import { requireHrd } from '@/lib/guards';
+import { lowonganTerkunciDokumen } from '@/lib/kunci-paket-db';
 import { isianBakuUntuk } from '@/lib/screening';
 import { susunPustakaDokumen } from '../../../screening/pustaka-dokumen';
 import PenyuntingDokumen from './PenyuntingDokumen';
@@ -20,17 +21,21 @@ export const dynamic = 'force-dynamic';
  * dengan yang tertulis di daftar.
  */
 export default async function HalamanPenyuntingDokumen({ params }: { params: { akarId: string } }) {
-  await requireHrd();
+  const user = await requireHrd();
 
   const pustaka = await susunPustakaDokumen();
   const keluarga = [...pustaka.keluargaPrescreening, ...pustaka.keluargaUjian, ...pustaka.keluargaFormBiasa].find(
     (k) => k.akarId === params.akarId,
   );
   if (!keluarga) notFound();
+  // Kunci dokumen tes teknis (9i 6c) — aturan yang sama dengan `simpanDokumen()`.
+  const terkunciDi = keluarga.peran === 'UJIAN' ? await lowonganTerkunciDokumen(keluarga.akarId) : [];
 
   return (
     <PenyuntingDokumen
       keluarga={keluarga}
+      terkunciDi={terkunciDi}
+      admin={user.role === 'ADMIN'}
       jenis={pustaka.pilihanJenis}
       isianBaku={isianBakuUntuk(keluarga.peran).map((i) => ({ kunci: i.kunci, label: i.label, keterangan: i.keterangan }))}
     />

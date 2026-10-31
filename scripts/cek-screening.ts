@@ -10,6 +10,8 @@
  */
 
 import { bacaPilihanJawaban, ringkasJawaban, tautanAman } from '../src/lib/screening-tampil';
+import { readFileSync } from 'node:fs';
+import { periksaUbahDokumen, pesanKunciDokumen } from '../src/lib/kunci-paket';
 import {
   ISIAN_BAKU,
   LABEL_BENTUK,
@@ -1352,6 +1354,26 @@ console.log('\nM1 — bulan & tahun, tautan bahan, petunjuk:');
   sama('tanpa judul: satu langkah', langkahForm([{ bentuk: 'TEKS_SINGKAT', label: 'a' }]), [{ judul: null, dari: 0, sampai: 1 }]);
 }
 
+// --- Dokumen tes teknis ikut terkunci (9i 6c, 31 Oktober 2026) ---
+{
+  console.log('\nKunci dokumen tes teknis');
+  const A = 'dokumen tes perlu diganti';
+  sama('dokumen: tidak dipasang lowongan terkunci → boleh', periksaUbahDokumen({ lowongan: [], darurat: null }), null);
+  const tolak = periksaUbahDokumen({ lowongan: ['Staff Data Analyst'], darurat: null }) ?? '';
+  sama('dokumen: terkunci tanpa darurat → ditolak & menyebut lowongannya', tolak.startsWith(pesanKunciDokumen(['Staff Data Analyst'])), true);
+  sama('dokumen: penolakan menyarankan gandakan', tolak.includes('gandakan'), true);
+  sama('dokumen: darurat HRD biasa → ditolak', periksaUbahDokumen({ lowongan: ['X'], darurat: { admin: false, alasan: A } }) !== null, true);
+  sama('dokumen: darurat admin tanpa alasan → ditolak', periksaUbahDokumen({ lowongan: ['X'], darurat: { admin: true, alasan: '' } }) !== null, true);
+  sama('dokumen: darurat admin beralasan → boleh', periksaUbahDokumen({ lowongan: ['X'], darurat: { admin: true, alasan: A } }), null);
+  const st = readFileSync('src/lib/screening-store.ts', 'utf8');
+  const potong = (nama: string) => st.slice(st.indexOf(`export async function ${nama}(`), st.indexOf('\nexport ', st.indexOf(`export async function ${nama}(`) + 10));
+  sama('simpanDokumen memeriksa kunci dokumen', potong('simpanDokumen').includes('periksaUbahDokumen('), true);
+  sama('terbitkanForm memeriksa kunci dokumen', potong('terbitkanForm').includes('periksaUbahDokumen('), true);
+  sama('aktifkanForm (Pakai versi lama) memeriksa kunci dokumen', potong('aktifkanForm').includes('periksaUbahDokumen('), true);
+  sama('naskah TIDAK ikut dikunci (C2)', potong('terbitkanNaskah').includes('periksaUbahDokumen('), false);
+  const rD = readFileSync('src/app/api/hrd/screening/dokumen/[akarId]/route.ts', 'utf8');
+  sama('route dokumen: peran darurat dari guard', rD.includes("admin: user.role === 'ADMIN'"), true);
+}
 console.log('');
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
 if (gagal > 0) process.exitCode = 1;

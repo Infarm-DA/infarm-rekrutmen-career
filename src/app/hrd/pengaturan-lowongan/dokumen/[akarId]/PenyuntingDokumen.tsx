@@ -37,6 +37,8 @@ import { useTahanKeluar } from '../../../_ui/useTahanKeluar';
 import { waktuTampil } from '../../../screening/_ui';
 import type { KeluargaForm, VersiForm } from '../../../screening/pustaka-dokumen';
 import { Pilihan } from '@/app/hrd/_ui/Pilihan';
+import { pesanKunciDokumen } from '@/lib/kunci-paket';
+import { MIN_ALASAN_BUKA, periksaAlasanBuka } from '@/lib/sesi-buka';
 
 /**
  * Penyunting satu dokumen — halaman penuh, tiga kolom (M1, 23 Oktober 2026).
@@ -134,10 +136,16 @@ function pindahRentang<T>(daftar: T[], dari: number, sampai: number, ke: number)
 
 export default function PenyuntingDokumen({
   keluarga,
+  terkunciDi,
+  admin,
   jenis,
   isianBaku,
 }: {
   keluarga: KeluargaForm;
+  /** Lowongan terkunci yang memasang dokumen tes teknis ini (9i 6c); kosong = bebas. */
+  terkunciDi: string[];
+  /** Peran dari guard — jalan darurat hanya untuk admin. */
+  admin: boolean;
   jenis: JenisFormPilihan[];
   isianBaku: { kunci: string; label: string; keterangan: string }[];
 }) {
@@ -186,6 +194,10 @@ export default function PenyuntingDokumen({
   const [busy, setBusy] = useState<'DRAF' | 'VERSI' | null>(null);
   const [error, setError] = useState<{ pesan: string; konflik: boolean } | null>(null);
   const [kabar, setKabar] = useState<string | null>(null);
+  // Jalan darurat admin atas dokumen terkunci — satu simpanan, lalu terkunci lagi.
+  const [darurat, setDarurat] = useState(false);
+  const [alasanDarurat, setAlasanDarurat] = useState('');
+  const terkunci = terkunciDi.length > 0 && !darurat;
   const [tampilMasalah, setTampilMasalah] = useState(false);
 
   const [tempel, setTempel] = useState('');
@@ -299,6 +311,13 @@ export default function PenyuntingDokumen({
       setTampilMasalah(true);
       return;
     }
+    if (terbitkan && terkunciDi.length > 0) {
+      const salah = darurat ? periksaAlasanBuka(alasanDarurat) : pesanKunciDokumen(terkunciDi);
+      if (salah) {
+        setError({ pesan: salah, konflik: false });
+        return;
+      }
+    }
     setBusy(terbitkan ? 'VERSI' : 'DRAF');
     setError(null);
     setKabar(null);
@@ -314,6 +333,7 @@ export default function PenyuntingDokumen({
         dariVersiId,
         drafDiubahPada,
         terbitkan,
+        ...(terbitkan && darurat && terkunciDi.length > 0 ? { darurat: { alasan: alasanDarurat.trim() } } : {}),
       }),
     });
     const out = await res.json().catch(() => ({}));
@@ -325,6 +345,8 @@ export default function PenyuntingDokumen({
     setTersimpan(JSON.stringify(kirim));
     setTanyaDraf(false);
     if (terbitkan) {
+      setDarurat(false);
+      setAlasanDarurat('');
       setIsiBerlaku(JSON.stringify(kirim));
       setDariVersiId(out.id);
       setVersiBerlaku(out.versi);
@@ -419,9 +441,11 @@ export default function PenyuntingDokumen({
             <button
               type="button"
               onClick={() => simpan(true)}
-              disabled={busy !== null || samaDenganBerlaku}
+              disabled={busy !== null || samaDenganBerlaku || terkunci}
               title={
-                samaDenganBerlaku
+                terkunci
+                  ? pesanKunciDokumen(terkunciDi)
+                  : samaDenganBerlaku
                   ? `Isinya sama persis dengan versi ${versiBerlaku} yang berlaku — tidak ada yang perlu disimpan`
                   : masalah.length > 0
                     ? `${masalah.length} hal perlu dibetulkan dulu`
@@ -434,6 +458,52 @@ export default function PenyuntingDokumen({
           </div>
         </div>
       </div>
+
+      {terkunciDi.length > 0 && (
+        <div className={`${KELAS_KARTU} p-3 text-isi leading-relaxed text-tinta`}>
+          <p className="m-0 flex items-start gap-2">
+            <IconGembok className="mt-0.5 h-4 w-4 shrink-0 text-zinc-500" />
+            <span>
+              <strong>{pesanKunciDokumen(terkunciDi)}</strong> Kandidat yang sudah menerima link tetap memakai
+              versi yang mereka terima. Simpan draf tetap boleh; untuk isi baru, gandakan dokumen ini lalu
+              pasang salinannya di lowongan yang belum terkunci.
+            </span>
+          </p>
+          {admin && !darurat && (
+            <button type="button" onClick={() => setDarurat(true)} className={`mt-2 ${kelasTombol('bahayaGaris', 'kecil')}`}>
+              Buka kunci (darurat)
+            </button>
+          )}
+          {darurat && (
+            <div className="mt-2">
+              <label className={`block ${KELAS_LABEL}`}>
+                Alasan membuka kunci <span className="text-rose-600">*</span>
+                <textarea
+                  value={alasanDarurat}
+                  onChange={(e) => setAlasanDarurat(e.target.value)}
+                  rows={2}
+                  maxLength={2000}
+                  className={`mt-1 w-full ${KELAS_ISIAN}`}
+                />
+              </label>
+              <p className="mt-1 text-meta text-tinta-redup">
+                Minimal {MIN_ALASAN_BUKA} huruf. Berlaku untuk satu kali “Simpan sebagai versi”, tercatat atas nama
+                Anda; sesudahnya terkunci lagi. Hanya link yang dibuat sesudahnya memakai isi baru.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setDarurat(false);
+                  setAlasanDarurat('');
+                }}
+                className={`mt-2 ${kelasTombol('sekunder', 'kecil')}`}
+              >
+                Batalkan & kunci lagi
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Keterangan jenis dokumen. */}
       <p className={`${KELAS_KARTU} flex items-start gap-2 p-3 text-isi text-zinc-700`}>

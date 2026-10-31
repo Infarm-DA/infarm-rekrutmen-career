@@ -1,5 +1,8 @@
 import { Prisma } from '@prisma/client';
 import { prisma } from './prisma';
+import { periksaUbahDokumen, type DaruratPaket } from './kunci-paket';
+import { lowonganTerkunciDokumen } from './kunci-paket-db';
+import { catatPengaturan } from './catatan-pengaturan';
 import { denganRiwayatLowongan } from './riwayat-tahap';
 import {
   periksaFormTerbit,
@@ -1012,6 +1015,10 @@ export async function terbitkanForm(id: string, berlakukan: boolean, olehId?: st
       where: { ...seKeluarga(akar), isActive: true, publishedAt: { not: null } },
     });
     const jadiBerlaku = berlakukan || sudahAda === 0;
+    if (jadiBerlaku && draf.peran === 'UJIAN') {
+      const salah = periksaUbahDokumen({ lowongan: await lowonganTerkunciDokumen(akar, tx), darurat: null });
+      if (salah) throw new ScreeningError(salah);
+    }
 
     if (jadiBerlaku) {
       await tx.screeningForm.updateMany({
@@ -1064,6 +1071,8 @@ export async function simpanDokumen(
     /** `updatedAt` draf yang dilihat layar (ms); null = layar tidak melihat draf. */
     drafDiubahPada: number | null;
     terbitkan: boolean;
+    /** Jalan darurat admin atas dokumen tes teknis yang terkunci (9i 6c, C5). */
+    darurat?: DaruratPaket | null;
   },
 ) {
   return prisma.$transaction(
@@ -1088,6 +1097,11 @@ export async function simpanDokumen(
       if ((draf ? draf.updatedAt.getTime() : null) !== input.drafDiubahPada) throw new KonflikDokumenError(BERUBAH);
 
       const bersih = rapikanDraf({ ...input.draf, peran: akar.peran });
+
+      // Kunci dokumen tes teknis (9i 6c) — dibaca di transaksi yang sama, sesudah baris akar dikunci.
+      const terkunciDi = input.terbitkan && akar.peran === 'UJIAN' ? await lowonganTerkunciDokumen(akarId, tx) : [];
+      const salahKunci = periksaUbahDokumen({ lowongan: terkunciDi, darurat: input.darurat ?? null });
+      if (salahKunci) throw new ScreeningError(salahKunci);
 
       if (input.terbitkan) {
         const masalah = periksaFormTerbit(bersih);
@@ -1146,6 +1160,15 @@ export async function simpanDokumen(
         where: { id },
         data: { version: versi, publishedAt: new Date(), isActive: true },
       });
+      if (terkunciDi.length > 0 && input.darurat) {
+        await catatPengaturan(tx, {
+          jenis: 'BUKA_KUNCI_PAKET',
+          sasaran: `dokumen:${akarId}`,
+          sebelum: { berlakuId: berlaku?.id ?? null, lowongan: terkunciDi },
+          sesudah: { versi, alasan: input.darurat.alasan.trim() },
+          olehId,
+        });
+      }
       return { id, versi, drafDiubahPada: null as number | null };
     },
     { timeout: 20_000 },
@@ -1158,7 +1181,7 @@ export class KonflikDokumenError extends ScreeningError {}
 export async function aktifkanForm(id: string) {
   const form = await prisma.screeningForm.findUnique({
     where: { id },
-    select: { id: true, akarId: true, publishedAt: true, isActive: true },
+    select: { id: true, akarId: true, publishedAt: true, isActive: true, peran: true },
   });
   if (!form) throw new ScreeningError('Form tidak ditemukan.');
   if (form.publishedAt === null) throw new ScreeningError('Draf belum bisa dipakai. Terbitkan dulu.');
@@ -1167,6 +1190,11 @@ export async function aktifkanForm(id: string) {
   const akar = kunciKeluarga(form);
 
   return prisma.$transaction(async (tx) => {
+    // Memakai versi lama = isi lain yang dikirim; dokumen tes teknis terkunci menolaknya (9i 6c).
+    if (form.peran === 'UJIAN') {
+      const salah = periksaUbahDokumen({ lowongan: await lowonganTerkunciDokumen(akar, tx), darurat: null });
+      if (salah) throw new ScreeningError(salah);
+    }
     await tx.screeningForm.updateMany({
       where: { ...seKeluarga(akar), isActive: true },
       data: { isActive: false },
