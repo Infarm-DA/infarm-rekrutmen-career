@@ -61,7 +61,9 @@ async function isiDanKirim(page: Page) {
     const tipe = (await i.getAttribute('type')) ?? 'text';
     if (tipe === 'radio' || tipe === 'checkbox' || tipe === 'hidden') continue;
     if ((await i.inputValue()) !== '') continue;
-    if (tipe === 'url' || /tautan|link|url/i.test((await i.getAttribute('placeholder')) ?? '')) await i.fill('https://contoh.test/portofolio');
+    // Bentuk TAUTAN berupa kotak teks biasa — dikenali dari bunyi pertanyaannya.
+    const konteks = await i.evaluate((el) => el.parentElement?.parentElement?.textContent ?? '');
+    if (tipe === 'url' || /tautan|link|url/i.test(`${(await i.getAttribute('placeholder')) ?? ''} ${konteks}`)) await i.fill('https://contoh.test/portofolio');
     else if (tipe === 'email') await i.fill(`${EM}isi@contoh.test`);
     else if (tipe === 'date') await i.fill('2026-11-01');
     else if ((await i.getAttribute('inputmode')) === 'numeric') await i.fill('1000000');
@@ -84,6 +86,8 @@ async function isiDanKirim(page: Page) {
       }
     }
   }
+  // Bentuk YA_TIDAK berupa dua tombol, bukan radio.
+  for (const b of await page.getByRole('button', { name: 'Ya', exact: true }).all()) await b.click();
   await page.getByRole('button', { name: 'Kirim jawaban' }).click();
 }
 
@@ -206,7 +210,9 @@ test('6. Kirim hasil gabung ke user lalu K1: cabut "Hasil tes" mematikan tautan 
   const html = await (await anon.get(u)).text();
   expect(html, '/u memuat tes teknis').toContain('Jawaban ujian tulis');
 
-  // K1 lewat layar: cabut centang gabungan → penegasan → tautan mati.
+  // K1 lewat layar: cabut centang gabungan → penegasan → tautan mati. Halaman dimuat
+  // ULANG sesudah hasil dikirim — hitungan tautan terdampak dibaca saat halaman dimuat.
+  await admin.page.goto(`/hrd/pengaturan-lowongan/${L.id}`);
   await baris.getByLabel('Hasil tes (psikotes & tes teknis)').click();
   await expect(admin.page.getByText(/tautan hasil milik/), 'penegasan menyebut tautan').toBeVisible();
   const r = admin.page.waitForResponse((x) => x.url().includes('/api/hrd/lowongan/') && x.request().method() === 'POST');
@@ -224,12 +230,13 @@ test('7. Gulir halaman tidak tersangkut sesudah Tinjau hasil → Tidak lolos dit
   const page = admin.page;
   await bukaLamaran(page, 'PSIKOTES', L.id);
   await tindakanBaris(page, k.nama, 'Tinjau hasil');
-  const tinjau = page.getByRole('dialog', { name: k.nama });
+  const tinjau = page.getByRole('dialog', { name: 'Hasil psikotes' });
   await expect(tinjau).toBeVisible();
   await tinjau.getByRole('button', { name: 'Tidak lolos', exact: true }).click();
   const dlg = page.getByRole('dialog', { name: 'Tidak lolos' });
   await expect(dlg).toBeVisible();
-  await dlg.getByLabel(`Alasan untuk ${k.nama}`).selectOption({ index: 1 });
+  // Satu kandidat: pilihan alasan tanpa label per nama (beda dari jendela massal).
+  await dlg.locator("select").first().selectOption({ index: 1 });
   await dlg.getByRole('button', { name: 'Tidak dikabari' }).click();
   await dlg.getByRole('button', { name: 'Periksa sebelum menandai…' }).click().catch(() => undefined);
   const centang = dlg.getByLabel('Saya sudah memeriksa daftar ini');
