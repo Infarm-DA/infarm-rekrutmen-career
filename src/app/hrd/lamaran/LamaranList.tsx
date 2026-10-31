@@ -634,7 +634,9 @@ const TINDAKAN_TAB: Record<TabLamaran, readonly Tindakan[]> = {
   // 'TINJAU_HASIL', yang memang memuat semuanya.
   // "Buka sesi" DIBUANG (Tahap 4 rencana 9i, 9h butir 2 & jawaban 8): keputusan
   // "Pindahkan ke Interview" sudah di Tinjau hasil (Tahap 0 & 3).
-  TES_TEKNIS: ['KIRIM_UJIAN', 'PERPANJANG', 'TINJAU_HASIL'],
+  // Alur gabung (9i Tahap 6): tautan tes teknis tidak dikirim terpisah lagi —
+  // kandidat lowongan tes teknis saja dikirimi LINK (sesi GABUNG) dari sini.
+  TES_TEKNIS: ['KIRIM_TES', 'PERPANJANG', 'TINJAU_HASIL'],
   /**
    * Tab INTERVIEW punya SATU tombol pengiriman, bukan dua (29 Agustus 2026).
    *
@@ -761,7 +763,7 @@ const MASSAL_TAB: Record<
   // 9g (Tahap 3 rencana 9i): keputusan atas hasil tes juga massal — aturan,
   // tombol, dan route DECIDE sama dengan Tinjau hasil.
   PSIKOTES: ['KIRIM_TES', 'PINDAH_INTERVIEW', 'CADANGKAN_TES', 'TIDAK_LOLOS', 'KIRIM_HASIL'],
-  TES_TEKNIS: ['KIRIM_UJIAN'],
+  TES_TEKNIS: ['KIRIM_TES'],
   /**
    * Undangan interview boleh dikirim massal — TAPI jadwalnya tidak.
    *
@@ -1753,7 +1755,7 @@ export default function LamaranList({
           disabled={sedang}
           className={kelas}
         >
-          Kirim link psikotes
+          {it.tab === 'TES_TEKNIS' ? 'Kirim link tes teknis' : 'Kirim link psikotes'}
         </button>
       ));
     }

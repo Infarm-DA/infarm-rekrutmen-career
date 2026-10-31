@@ -103,6 +103,8 @@ export type LowonganKirim = {
    * paket; null = lowongan sudah pernah mengirim link (paketnya terkunci).
    */
   linkPertama?: { ujian: string[] } | null;
+  /** Tes teknis yang ikut link ini (alur gabung, 9i Tahap 6). */
+  tesTeknis?: string[];
   template: Record<SaluranKiriman, TemplateKirim>;
   /**
    * Versi WhatsApp aktif (27 Oktober 2026), urut A, B, C — dibagi ke kandidat
@@ -828,7 +830,10 @@ export default function JendelaKirim({
                             {!t.aktif && <span className="text-rose-700"> · dimatikan — link tidak bisa terbit</span>}
                           </span>
                         ))}
-                        {(l.paketTes ?? []).length === 0 && (
+                        {(l.paketTes ?? []).length === 0 && (l.tesTeknis ?? []).length > 0 && (
+                          <span className="text-meta text-tinta-redup">Tanpa psikotes — tes teknis saja.</span>
+                        )}
+                        {(l.paketTes ?? []).length === 0 && (l.tesTeknis ?? []).length === 0 && (
                           <span className="text-meta text-amber-800">Belum ada paket tes.</span>
                         )}
                       </div>

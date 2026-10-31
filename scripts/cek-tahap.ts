@@ -2280,6 +2280,13 @@ console.log('\nTombol yang dibuang dari tab Psikotes & Tes teknis (9h butir 2):'
   sesuai('sesi lama selesai → aturan lama, boleh', lama.pindah.boleh, true);
   const ll = pilihTidakLolos(d({ bolehTolakSebelumTes: true, tesSelesai: 0, psikotesSelesai: false }));
   sesuai('gabung belum disentuh → tetap boleh Tidak lolos sebelum tes', ll.boleh ? ll.jalur : 'DITOLAK', 'TOLAK_SEBELUM_TES');
+  const llx = readFileSync('src/app/hrd/lamaran/LamaranList.tsx', 'utf8');
+  sesuai('tab Tes teknis: tautan ujian tidak dikirim terpisah lagi (baris & massal)', llx.includes("TES_TEKNIS: ['KIRIM_TES', 'PERPANJANG', 'TINJAU_HASIL'],") && llx.includes("TES_TEKNIS: ['KIRIM_TES'],") && !llx.includes("TES_TEKNIS: ['KIRIM_UJIAN'"), true);
+  const ppt = readFileSync('src/lib/perpanjang-tautan.ts', 'utf8');
+  sesuai('Perpanjang tautan menolak tes teknis milik sesi (diarahkan ke link psikotesnya)', ppt.includes('if (tautan.testSessionId) {'), true);
+  const slx = readFileSync('src/lib/screening-link.ts', 'utf8');
+  sesuai('Kirim ulang surat tautan menolak tautan tanpa token', slx.includes('if (!baris || !baris.tokenId) return null;'), true);
+  sesuai('halaman /s/ menolak tautan tanpa token', /tokenHash/.test(slx.slice(slx.indexOf('export async function bukaTautan('), slx.indexOf('export async function catatAkses('))), true);
 }
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
 if (gagal > 0) process.exitCode = 1;

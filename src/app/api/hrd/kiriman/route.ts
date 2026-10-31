@@ -430,6 +430,8 @@ async function siapkan(
     // Link PERTAMA lowongan ini (9i 6a): jendela kirim menampilkan ringkasan paket
     // psikotes + tes teknis dan bahwa sesudahnya paket terkunci.
     let linkPertama: { ujian: string[] } | null = null;
+    // Alur gabung (9i Tahap 6): tes teknis ikut link ini.
+    let tesTeknis: string[] = [];
     let nama = 'Belum dipetakan';
     if (pid) {
       const pos = await prisma.position.findUnique({
@@ -456,9 +458,10 @@ async function siapkan(
         samaran: namaUntukKandidat(t.kode, i + 1),
         aktif: t.aktif,
       }));
+      const ujian = pisahPaket((await paketScreening(pid)).forms).ujian;
+      tesTeknis = ujian.map((f) => `${f.judul || '(tanpa judul)'} v${f.version ?? '?'}`);
       if (!ulang && (await jumlahPenerimaLink(pid)) === 0) {
-        const ujian = pisahPaket((await paketScreening(pid)).forms).ujian;
-        linkPertama = { ujian: ujian.map((f) => `${f.judul || '(tanpa judul)'} v${f.version ?? '?'}`) };
+        linkPertama = { ujian: tesTeknis };
       }
     }
     const adaSow = isiTautan ? isiTautan.sow !== null : true;
@@ -471,6 +474,7 @@ async function siapkan(
       nama,
       isiTautan,
       paketTes,
+      tesTeknis,
       linkPertama,
       prescreeningWa,
       /**

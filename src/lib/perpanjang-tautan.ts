@@ -39,9 +39,13 @@ export async function perpanjangTautan(args: {
 
   const tautan = await prisma.screeningSubmission.findUnique({
     where: { id: args.tautanId },
-    select: { id: true, status: true, jenis: true, expiresAt: true, applicationId: true, tokenId: true },
+    select: { id: true, status: true, jenis: true, expiresAt: true, applicationId: true, tokenId: true, testSessionId: true },
   });
   if (!tautan) throw new PerpanjangTautanError('Tautan tidak ditemukan.', 404);
+  // Tes teknis alur gabung (9i Tahap 6): satu masa berlaku dengan link psikotesnya.
+  if (tautan.testSessionId) {
+    throw new PerpanjangTautanError('Tes teknis ini ikut link psikotes kandidat — perpanjang link psikotesnya.', 409);
+  }
   if (tautan.jenis === JenisTautan.PRESCREENING_WA || !tautan.tokenId) {
     throw new PerpanjangTautanError('Prescreening lewat WhatsApp tidak punya link untuk diperpanjang.', 409);
   }
