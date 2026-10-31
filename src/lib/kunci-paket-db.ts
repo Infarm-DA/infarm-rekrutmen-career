@@ -12,7 +12,10 @@ import { prisma } from './prisma';
  */
 export async function jumlahPenerimaLink(positionId: string, db: Prisma.TransactionClient = prisma): Promise<number> {
   const [sesi, ujianTanpaSesi] = await Promise.all([
-    db.testSession.count({ where: { positionId, simulasi: false, attempts: { some: {} } } }),
+    // Sesi bertes, ATAU sesi gabung tanpa psikotes (lowongan tes teknis saja, 9i).
+    db.testSession.count({
+      where: { positionId, simulasi: false, OR: [{ attempts: { some: {} } }, { alur: 'GABUNG' }] },
+    }),
     db.screeningSubmission.count({
       where: { positionId, jenis: 'UJIAN', application: { testSessionId: null } },
     }),

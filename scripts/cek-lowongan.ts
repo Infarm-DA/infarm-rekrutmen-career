@@ -545,6 +545,8 @@ console.log('\nLowongan ditutup disembunyikan dari daftar pilihan (M1)');
   sama('label paket: kosong', labelVersiPaket({ tes: [], ujian: [] }), null);
   const rH = readFileSync(join(AKAR, 'src/app/api/hrd/sessions/[sessionId]/hasil/route.ts'), 'utf8');
   benar('Tinjau hasil: label dari attempt & form beku tautan', rH.includes('labelPaket: labelVersiPaket({') && rH.includes('forms: { orderBy'));
+  const kd = readFileSync(join(AKAR, 'src/lib/kunci-paket-db.ts'), 'utf8');
+  benar('kunci paket: sesi gabung tanpa psikotes (tes teknis saja) ikut dihitung', kd.includes("{ alur: 'GABUNG' }"));
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);

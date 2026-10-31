@@ -31,6 +31,8 @@ import { bolehKirimPsikotes } from '@/lib/tahap';
 import { bacaTabSatuLamaran } from '@/lib/hitung-tab';
 import { halanganLolosCv } from '@/lib/masuk-tahap';
 import { denganRiwayat } from '@/lib/riwayat-tahap';
+import { ALUR_GABUNG } from '@/lib/alur-gabung';
+import { buatTesTeknisSesi } from '@/lib/screening-link';
 import { naskahEmailInterview, PESAN_TEMPLATE_EMAIL_BELUM } from '@/lib/naskah-interview';
 
 /** Bentuk hasil pengiriman dari `src/lib/mailer.ts`. */
@@ -313,9 +315,11 @@ export async function terbitkanLinkTes(args: {
     const tolak = tolakTesMati(lowongan?.name ?? 'ini', paket);
     if (tolak) throw new AksiLamaranError(tolak, 409);
     kodeTes = paket.map((t) => t.kode);
-    if (kodeTes.length === 0) {
+    // Lowongan tes teknis saja (9i butir 4): sesi tanpa tes bertanda GABUNG +
+    // tautan tes teknis. Ditolak hanya kalau lowongannya juga tanpa tes teknis.
+    if (kodeTes.length === 0 && !(await paketTahapLowongan(positionId))?.ujian) {
       throw new AksiLamaranError(
-        'Lowongan untuk lamaran ini belum punya paket tes yang aktif. Susun paketnya di Rincian lowongan — link tanpa tes adalah sesi yang tidak bisa diselesaikan siapa pun.',
+        'Lowongan untuk lamaran ini belum punya paket psikotes maupun tes teknis. Susun paketnya di Rincian lowongan — link tanpa tes adalah sesi yang tidak bisa diselesaikan siapa pun.',
         400,
       );
     }
@@ -330,6 +334,8 @@ export async function terbitkanLinkTes(args: {
         invitedEmail: lamaran.applicantEmail,
         validForDays: args.validForDays,
         createdById: args.olehId,
+        // Setiap link baru = alur gabung (9i, strategi rilis A: tanpa masa peralihan).
+        alur: ALUR_GABUNG,
       },
       tx,
     );
@@ -372,6 +378,21 @@ export async function terbitkanLinkTes(args: {
       where: { id: session.id },
       data: { applicationId: lamaran.id, ...(positionId ? { positionId } : {}) },
     });
+    // Tes teknis ikut link yang sama (9i butir 2), di transaksi yang sama: link
+    // psikotes yang terbit tanpa tes teknisnya berarti kandidat tidak pernah
+    // menerimanya, tanpa satu pun error.
+    if (positionId) {
+      await buatTesTeknisSesi(tx, {
+        testSessionId: session.id,
+        applicationId: lamaran.id,
+        positionId,
+        expiresAt: session.expiresAt,
+        nama: lamaran.applicantName,
+        email: lamaran.applicantEmail,
+        telepon: args.telepon ?? lamaran.phone,
+        olehId: args.olehId,
+      });
+    }
     await riwayat.catat({ keadaan: 'link_terbit', olehId: args.olehId, testSessionId: session.id });
     return terbit;
   });

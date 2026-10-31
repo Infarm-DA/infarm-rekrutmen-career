@@ -318,15 +318,18 @@ export async function terbitkanTautan(input: TerbitkanTautanInput) {
   // Lowongan yang punya SoW tanpa prescreening tetap menerbitkan tautan
   // PRESCREENING — isinya SoW saja. Tautan FORM yang terbit sebelum tanggal itu
   // tetap memegang naskahnya yang dibekukan; yang berubah cuma tautan baru.
+  // Diperlebar lagi sesudah penolakan UJIAN di bawah: cabang UJIAN yang tersisa di
+  // fungsi ini tinggal untuk dibaca, bukan dijalankan.
   const jenis = input.jenis ?? JenisTautan.FORM;
+  // Alur gabung (9i Tahap 6): tes teknis ikut link psikotes, tanpa token sendiri.
+  // Tautan tes teknis bertoken (`/s/`) tidak diterbitkan lagi.
+  if (jenis === JenisTautan.UJIAN) {
+    throw new ScreeningError('Tes teknis sekarang ikut link psikotes kandidat — tidak dikirim terpisah lagi.');
+  }
   const naskah = jenis === JenisTautan.PRESCREENING ? paket.naskah : null;
   const bagian = pisahPaket(paket.forms);
   const isiKiriman =
-    jenis === JenisTautan.UJIAN
-      ? bagian.ujian
-      : jenis === JenisTautan.PRESCREENING
-        ? bagian.prescreening
-        : bagian.form;
+    jenis === JenisTautan.PRESCREENING ? bagian.prescreening : bagian.form;
 
   const token = issueScreeningToken();
   const expiresAt = new Date(Date.now() + hari * HARI);
@@ -340,15 +343,11 @@ export async function terbitkanTautan(input: TerbitkanTautanInput) {
     // Dulu pemeriksanya STATUS lamaran: kandidat Psikotes di lowongan tanpa
     // prescreening bisa ditarik kembali ke Lolos CV, dan tautan ujian bisa
     // memindahkan orang dari Interview atau Lolos CV ke Tes teknis.
-    const tabWajib = jenis === JenisTautan.UJIAN ? 'TES_TEKNIS' : jenis === JenisTautan.PRESCREENING ? 'LOLOS_CV' : null;
+    const tabWajib = jenis === JenisTautan.PRESCREENING ? 'LOLOS_CV' : null;
     if (tabWajib) {
       const asal = input.applicationId ? riwayat?.sebelum.get(input.applicationId) : undefined;
       if (!asal || asal.tab !== tabWajib) {
-        throw new ScreeningError(
-          jenis === JenisTautan.UJIAN
-            ? 'Tautan tes teknis hanya untuk kandidat di tab Tes teknis.'
-            : 'Prescreening hanya dikirim ke kandidat di tab Lolos CV.',
-        );
+        throw new ScreeningError('Prescreening hanya dikirim ke kandidat di tab Lolos CV.');
       }
     }
     // BUG-011 (audit 28 Oktober 2026): dua "Kirim prescreening" serentak —
@@ -442,14 +441,60 @@ export async function terbitkanTautan(input: TerbitkanTautanInput) {
     /** Judul form yang ikut terkirim. Dipakai layar HRD menuliskan apa yang
      *  benar-benar diterima orangnya — "tautan terkirim" tanpa keterangan isinya
      *  tidak bisa diperiksa siapa pun. */
-    formJudul: jenis === JenisTautan.UJIAN ? [] : isiKiriman.map((f) => f.judul),
+    formJudul: isiKiriman.map((f) => f.judul),
     /** Judul ujian tulis yang ikut terkirim. Disebut terpisah dari form karena
      *  itulah yang ditanyakan HRD sesudahnya: "orang ini dapat ujian atau
      *  tidak". Kosong berarti lowongannya memang tidak memakai ujian. */
-    ujianJudul: jenis === JenisTautan.UJIAN ? isiKiriman.map((f) => f.judul) : [],
+    ujianJudul: [] as string[],
     /** Form yang ada di paket tapi belum punya versi terbit, jadi DILEWATI. */
     formDilewati: paket.dilewati,
   };
+}
+
+/**
+ * Tautan TES TEKNIS milik sesi gabung (9i Tahap 6, 31 Oktober 2026).
+ *
+ * Dibuat di transaksi PENERBITAN LINK psikotes (`tx` milik pemanggil), dan
+ * berbeda dari `terbitkanTautan()` dalam tiga hal yang disengaja:
+ *  - **tanpa token** — dibuka lewat link `/t/` sesinya, tidak pernah lewat `/s/`;
+ *  - **masa berlakunya disalin dari sesi** dan ikut dimajukan setiap kali masa
+ *    berlaku sesi berubah (satu masa berlaku, 9i butir 3);
+ *  - tidak mencatat riwayat sendiri — `link_terbit` sesinya sudah mewakili.
+ *
+ * Isinya DIBEKUKAN dari paket lowongan saat ini, sama seperti tautan biasa.
+ * Lowongan tanpa form tes teknis yang terbit = `null` (tidak ada yang dibuat).
+ */
+export async function buatTesTeknisSesi(
+  tx: Prisma.TransactionClient,
+  d: {
+    testSessionId: string;
+    applicationId: string | null;
+    positionId: string | null;
+    expiresAt: Date;
+    nama: string | null;
+    email: string | null;
+    telepon?: string | null;
+    olehId: string | null;
+  },
+): Promise<{ id: string; judul: string[] } | null> {
+  const ujian = pisahPaket((await paketScreening(d.positionId)).forms).ujian;
+  if (ujian.length === 0) return null;
+  const baru = await tx.screeningSubmission.create({
+    data: {
+      jenis: JenisTautan.UJIAN,
+      forms: { create: ujian.map((f, i) => ({ formId: f.id, sequence: i + 1 })) },
+      testSessionId: d.testSessionId,
+      applicationId: d.applicationId,
+      positionId: d.positionId,
+      namaTujuan: d.nama?.trim() || null,
+      emailTujuan: d.email?.trim().toLowerCase() || null,
+      teleponTujuan: d.telepon?.trim() || null,
+      expiresAt: d.expiresAt,
+      issuedById: d.olehId,
+    },
+    select: { id: true },
+  });
+  return { id: baru.id, judul: ujian.map((f) => f.judul) };
 }
 
 // ============================================================

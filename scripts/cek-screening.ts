@@ -1382,6 +1382,14 @@ console.log('\nM1 — bulan & tahun, tautan bahan, petunjuk:');
   sama('gandakanForm membuat keluarga baru (tanpa akarId) dan tidak menyentuh sumber', !/akarId:\s*akarId|akarId,\s*$/m.test(g.slice(g.indexOf('prisma.screeningForm.create'))) && !g.includes('.update('), true);
   const rF = readFileSync('src/app/api/hrd/screening/form/route.ts', 'utf8');
   sama('route form: aksi GANDAKAN', rF.includes("z.literal('GANDAKAN')") && rF.includes('gandakanForm('), true);
+  // Alur gabung (9i Tahap 6): tautan tes teknis bertoken tidak diterbitkan lagi; tes teknis ikut link psikotes.
+  const tl = readFileSync('src/lib/screening-link.ts', 'utf8');
+  const tt = tl.slice(tl.indexOf('export async function terbitkanTautan('), tl.indexOf('export async function buatTesTeknisSesi('));
+  sama('terbitkanTautan menolak jenis UJIAN', tt.includes('if (jenis === JenisTautan.UJIAN) {') && tt.includes('ikut link psikotes'), true);
+  const bts = tl.slice(tl.indexOf('export async function buatTesTeknisSesi('), tl.indexOf('// MEMBUKA'));
+  sama('tes teknis sesi gabung: tanpa token, terikat sesi, masa berlaku dari sesi', !bts.includes('tokenId') && bts.includes('testSessionId: d.testSessionId') && bts.includes('expiresAt: d.expiresAt'), true);
+  const la = readFileSync('src/lib/lamaran-aksi.ts', 'utf8');
+  sama('link psikotes: alur GABUNG + tes teknis di transaksi yang sama', la.includes('alur: ALUR_GABUNG') && la.indexOf('await buatTesTeknisSesi(tx') > 0 && la.indexOf('await buatTesTeknisSesi(tx') < la.indexOf("keadaan: 'link_terbit', olehId: args.olehId, testSessionId: session.id"), true);
 }
 console.log('');
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);

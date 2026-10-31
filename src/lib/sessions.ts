@@ -1,5 +1,6 @@
 import { AttemptStatus, HiringDecision, Prisma as PrismaNS, SessionStatus, type TestSession } from '@prisma/client';
 import { prisma } from './prisma';
+import { ALUR_GABUNG } from './alur-gabung';
 import { buildCandidateLink, issueCandidateToken, rebuildCandidateLink } from './candidate-token';
 import { catatPengaturan } from './catatan-pengaturan';
 import { isAttemptFinished } from './candidate-session';
@@ -69,6 +70,8 @@ export type CreateSessionInput = {
    * Yang mengisinya cuma halaman "Simulasi psikotes".
    */
   simulasi?: boolean;
+  /** `'GABUNG'` = alur gabung psikotes + tes teknis (9i). Kosong = sesi lama/simulasi. */
+  alur?: string | null;
   /**
    * Simulasi REKAM VIDEO: waktunya tidak berjalan. Hanya berarti kalau
    * `simulasi` juga `true` — kandidat tidak pernah bisa sampai ke sini.
@@ -90,7 +93,9 @@ export async function createTestSession(
   /** Transaksi pemanggil — penerbitan link dari lamaran mencatat riwayatnya (M2a). */
   q: Prisma.TransactionClient = prisma,
 ) {
-  if (input.testCodes.length === 0) throw new Error('Minimal satu test harus dipilih.');
+  // Sesi gabung boleh TANPA psikotes (lowongan tes teknis saja, 9i butir 4):
+  // tes teknisnya dibuat pemanggil di transaksi yang sama.
+  if (input.testCodes.length === 0 && input.alur !== ALUR_GABUNG) throw new Error('Minimal satu test harus dipilih.');
 
   /**
    * `isActive` biasanya MENGIKAT: test yang dimatikan benar-benar tidak bisa
@@ -138,6 +143,8 @@ export async function createTestSession(
       createdById: input.createdById ?? null,
       positionId: input.positionId ?? null,
       simulasi: input.simulasi ?? false,
+      // Simulasi tidak pernah alur gabung — tanpa tes teknis (9i Tahap 6).
+      alur: input.simulasi ? null : (input.alur ?? null),
       attempts: {
         create: input.testCodes.map((code, i) => {
           const def = byCode.get(code)!;
