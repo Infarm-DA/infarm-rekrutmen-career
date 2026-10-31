@@ -1,8 +1,8 @@
 # Rencana 9i — psikotes + tes teknis satu link (pilihan B), digabung dengan sisa 9h
 
 Disusun 30 Oktober 2026; diperbarui sesudah jawaban HRD atas benturan (9i, hari yang sama).
-**Tahap 0, 1, dan 2 sudah dibangun** (commit `9f04a19`, `ec4c2c5`, Tahap 2 31 Oktober
-2026); sisanya belum.
+**Tahap 0–3 sudah dibangun** (commit `9f04a19`, `ec4c2c5`, `242958d`, `059bfe6`); sisanya
+belum. Tahap 0 juga sudah dirilis ke produksi (`main` @ `e6bae39`, 31 Oktober 2026).
 Keputusan atas laporan Tahap 0 (A strategi rilis, B izin, C konsistensi mapping) sudah masuk. Keputusan: `docs/keputusan-alur-ui-2026-10.md`
 bagian 9h & 9i. Kalau berkas ini berselisih dengan dokumen keputusan, dokumen keputusan
 yang menang.
@@ -82,7 +82,15 @@ Rancangan awalnya:
   "Psikotes selesai · tes teknis belum".
 - Migrasi: tidak ada. Pengunci: `cek:tahap` (keadaan per kombinasi).
 
-## Tahap 3 — keputusan di Tinjau hasil + aksi massal tab Psikotes (9g)
+## Tahap 3 — keputusan di Tinjau hasil + aksi massal tab Psikotes (9g) — **SELESAI**
+
+Dibangun: `keputusanHasilTes()` (`tidak-lolos.ts`, `cek:tahap`) dipakai tombol Tinjau hasil,
+aksi massal, dan route `DECIDE`; Tinjau hasil "Pindahkan ke …" · Cadangkan · Tidak lolos
+dengan sebab tertulis; massal tab Psikotes "Pindahkan ke tahap berikutnya…" · "Cadangkan…"
+· "Tidak lolos…" (yang tidak memenuhi syarat dilewati beserta sebabnya, Tidak lolos tetap
+lewat konfirmasi akhir); `DECIDE REJECTED` menolak yang sedang mengerjakan.
+
+Rancangan awalnya:
 
 - Kaki Tinjau hasil: Pindahkan ke Interview · Cadangkan · Tidak lolos (konfirmasi akhir
   yang sudah ada). Aksi massal yang sama, dengan "dilewati" (sedang mengerjakan; belum
@@ -184,6 +192,10 @@ langsung).
   label versi paket (Tahap 5).
 - Lencana: Belum dikirim · Terkirim · Dibuka (data diri sudah diisi) · Mengerjakan
   psikotes · Psikotes selesai, tes teknis belum · Selesai · Kedaluwarsa (9i jawaban 7).
+- **Chip penyaring tab "Psikotes & Tes teknis" disesuaikan dengan lencana di atas**
+  (keputusan 31 Oktober 2026 — sengaja tidak diubah di Tahap 2). Sekarang chip Psikotes
+  masih memakai kelompok lama ("Menunggu / mengerjakan" untuk Terkirim, Dibuka, dan
+  Mengerjakan sekaligus).
 - Pengunci: `cek:tahap` (tab & keadaan alur gabung; sesi lama yang sudah lewat tahap tes
   tetap jatuh ke tab yang sama).
 
