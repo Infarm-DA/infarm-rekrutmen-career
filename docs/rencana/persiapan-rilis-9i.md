@@ -73,6 +73,48 @@ uji milik masing-masing skrip (`uji:alur` membangun & menjalankan sendiri di :31
 **Syarat lanjut:** semua di atas lolos atau temuannya sudah diperbaiki & diuji ulang; laporan
 uji diserahkan ke Anda.
 
+### Hasil uji menyeluruh — DITERIMA pemilik, 31 Oktober 2026
+
+Dijalankan ke staging dari worktree "- ringkas" (`dev:staging` port 3400, surat ditahan,
+`.env.staging.audit`).
+
+| Kelompok | Hasil |
+|---|---|
+| `uji/rilis9i` (spek baru alur gabung) | lolos |
+| `uji/psikotes` | lolos (07 & 09 sempat terkendala jaringan/env) |
+| `uji/f1f2` | lolos; **K2 dilewati** (butuh `MAIL_UJI_KIRIM_LANGSUNG=true`) |
+| `uji/perbaikan` | lolos |
+| `uji/m2a` (riwayat + ≥300 lamaran massal) | lolos — permintaan terlama 5,6 dtk |
+| `uji/peringatan` | lolos |
+| `uji/audit`: keputusan-tahap, jatah-ujian, tolak-ganda | lolos |
+
+- Galat aplikasi yang ditemukan: 1 — tombol baris "Pindahkan ke Psikotes & Tes teknis"
+  menutupi menu ⋯ di 1280px (`c9eb476`). Sisanya galat spek, disesuaikan (lihat commit
+  `859593f`…`e3e3da3`).
+- Uji manual 1d: tercakup `uji/rilis9i` (K1, daftar tes terbaru, pita judul, halaman Terkirim)
+  dan `17a7dfb` (gulir terkunci).
+- Data uji staging sudah dibersihkan (bagian 2): UJI-OTOMATIS, UJI-PB, UJI-RILIS9I,
+  UJI-PSIKOTES, UJI-M2A, UJI-PR, UJI-AUDIT, dan sisa spek peringatan ("Uji Penegasan …").
+  Data psikotes staging tidak berubah (sidik sama). Tertinggal: ±18 baris data diri
+  kandidat uji tanpa lamaran, 2 baris `catatan_pengaturan`.
+
+**DILEWATI atas keputusan pemilik (31 Oktober 2026):**
+- [x] ~~Katalog screenshot sebelum/sesudah & perbandingan (1c)~~ — dilewati.
+- [x] ~~`npm run uji:alur` (lowongan contoh A–F)~~ — dilewati; staging tidak punya lowongan
+      contoh A–F dan tidak diisi ulang.
+- [x] ~~`npm run uji:e2e` (e2e lama, masih alur tautan ujian terpisah)~~ — dilewati.
+- Juga tidak dijalankan: `uji/m1`, `uji/m3c`, `uji/papi` (selain 01), `uji/akhir`, dan skrip
+  `uji/audit` selain tiga di atas.
+
+**Tidak teruji di putaran ini:** K2 (TAHAN_TUJUAN), dan jendela "Cabut keputusan?" di
+halaman sesi — tombolnya tidak bisa dicapai lagi; dicatat sebagai kode mati di rencana 9i
+("Dibereskan setelah rilis").
+
+**Ringkasan untuk HRD** (perubahan per tab, hal yang perlu diperhatikan, tugas template,
+jadwal jeda, skenario coba staging): dokumen Claude "Perubahan Rekrutmen untuk HRD —
+Psikotes & Tes Teknis Satu Link" (https://claude.ai/artifact/7Q9SEeea4QmHBR9Ejh4eWr), dan
+`docs/panduan-hrd.md`.
+
 ---
 
 ## 2. Bersihkan data uji staging — CC (atas izin Anda)

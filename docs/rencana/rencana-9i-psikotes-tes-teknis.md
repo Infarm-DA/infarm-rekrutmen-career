@@ -418,6 +418,30 @@ langsung).
   sesi lama dilanjutkan dengan alur baru. Dibangun di Tahap 6.
 - Migrasi tetap **dipasang lebih dulu** (produksi & staging), kode menyusul.
 
+## Dibereskan setelah rilis — kode mati
+
+- **"Cabut" dan "Ubah keputusan" di halaman sesi** (`DecisionPanel.tsx`, aksi `DECIDE` dengan
+  `decision: null` / keputusan lain). Ditelusuri 31 Oktober 2026 atas permintaan pemilik:
+  keduanya hanya tampil kalau sesi **sudah punya keputusan** DAN lamarannya di tab
+  **Psikotes** atau **Tes teknis** (`TAB_BOLEH_PUTUSKAN`, BUG-006). Sesudah rilis keadaan itu
+  tidak terjadi lagi:
+  - alur gabung: setiap keputusan memindahkan kandidat keluar dari tab Psikotes & Tes teknis
+    (Interview · Cadangan · Tidak lolos), dan "Batalkan cadangan" mengosongkan keputusannya
+    (`screening-link.ts`, sesi dilanjutkan sebagai GABUNG);
+  - alur lama: satu-satunya keadaan yang memenuhi = "lanjut interview" sementara tes teknis
+    belum dijawab → tab "Tes teknis (alur lama)"; strategi rilis A mensyaratkan tab itu
+    kosong (`pra-rilis-9i.ts`);
+  - tab Psikotes & Tes teknis maupun Tes teknis (alur lama) **tidak** menautkan ke halaman
+    sesi (`BUKA_SESI` tidak ada di `TINDAKAN_TAB`-nya), jadi yang tersisa hanya alamat
+    yang diketik tangan.
+- **Jangan dihapus sebelum rilis.** Setelah rilis dan `pra-rilis-9i` produksi bersih, buang
+  kedua tombol beserta jendela "Cabut keputusan?"-nya, ATAU putuskan ulang bersama HRD
+  apakah koreksi keputusan perlu jalan sendiri (misalnya khusus admin, beralasan). Cabang
+  `decision === null` di `setHiringDecision()` (mengosongkan keputusan tes teknis sesi
+  GABUNG) dipakai juga pemanggil lain — periksa dulu sebelum dibuang.
+- Spek `uji/peringatan/01-penegasan.spec.ts` sudah memeriksa bahwa Cabut TIDAK tampil
+  sesudah kandidat pindah ke Interview; jendela penegasannya sendiri tidak teruji lagi.
+
 ## Data lama
 
 - Tidak ada baris yang diubah oleh migrasi. Sesi lama = `alur` NULL; tautan ujian lama
