@@ -668,7 +668,12 @@ function tabSesudahLolosCv(lamaran: LamaranUntukTab, sekarang: Date): TabLamaran
   // adalah "belum dikirim link". Lowongan yang belum dipetakan juga berhenti
   // di sini — paket tesnya memang tidak bisa dibaca, dan tombol kirim di tab
   // Psikotes yang akan menerangkannya.
-  if (u === null && (paket === null || paket.tes)) return 'PSIKOTES';
+  //
+  // Alur gabung (9i butir 4 & 5): lowongan TES TEKNIS SAJA juga berangkat dari
+  // tab "Psikotes & Tes teknis" — linknya satu link gabung (sesi tanpa tes
+  // psikotes + tes teknis). Hanya tautan ujian bertoken LAMA (`u` terisi) yang
+  // masih dibaca di tab Tes teknis (alur lama).
+  if (u === null && (paket === null || paket.tes || paket.ujian)) return 'PSIKOTES';
 
   // --- Tes teknis, lalu interview ---
   // Tautan ujian yang SUDAH ADA tetap dibaca walau lowongannya kemudian

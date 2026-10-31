@@ -1776,7 +1776,14 @@ export default function LamaranList({
           disabled={sedang}
           className={kelas}
         >
-          {it.tab === 'TES_TEKNIS' ? 'Kirim link tes teknis' : 'Kirim link psikotes'}
+          {/* Lowongan tes teknis saja (9i butir 4) kini juga di tab Psikotes & Tes teknis. */}
+          {it.tab === 'TES_TEKNIS' ||
+          (() => {
+            const m = lowongan.find((l) => l.id === it.positionId)?.memakai;
+            return m !== undefined && !m.tes && m.ujian;
+          })()
+            ? 'Kirim link tes teknis'
+            : 'Kirim link psikotes'}
         </button>
       ));
     }

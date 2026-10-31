@@ -1056,9 +1056,9 @@ periksaTab(
   'PSIKOTES',
 );
 periksaTab(
-  'tanpa SoW, prescreening, psikotes; ada ujian → Tes teknis',
+  'tanpa SoW, prescreening, psikotes; ada ujian → tab Psikotes & Tes teknis (alur gabung 9i)',
   lam({ status: 'LOLOS_CV', paket: paket({ prescreening: false, tes: false }) }),
-  'TES_TEKNIS',
+  'PSIKOTES',
 );
 periksaTab(
   'tanpa apa pun → langsung Interview (pengganti "Jadwalkan interview langsung")',
@@ -1069,13 +1069,13 @@ periksaTab(
   'INTERVIEW',
 );
 periksaTab(
-  'prescreening LANJUT, lowongan tanpa psikotes → Tes teknis',
+  'prescreening LANJUT, lowongan tanpa psikotes → tab Psikotes & Tes teknis (alur gabung 9i)',
   lam({
     status: 'LOLOS_CV',
     paket: paket({ tes: false }),
     prescreening: scr({ status: 'SETUJU', hasilTinjauan: 'LANJUT' }),
   }),
-  'TES_TEKNIS',
+  'PSIKOTES',
 );
 periksaTab(
   'tanpa psikotes, ujian LANJUT → Interview',
@@ -1171,7 +1171,9 @@ console.log('\nTujuan di jendela "Pindahkan ke Lolos CV" = tab sesungguhnya:');
     if (p === null) return false;
     const langkah = perjalananLowongan(p, SEKARANG_S);
     const pertama = langkah.slice(1).find((x) => x.dipakai)?.tahap;
-    return pertama !== tujuanSetelahLolosCv(p, SEKARANG_S);
+    // Kartu menyebut ISI (Psikotes, Tes teknis); tabnya satu — 'Psikotes & Tes teknis' (9i).
+    const tab = pertama === 'TES_TEKNIS' ? 'PSIKOTES' : pertama;
+    return tab !== tujuanSetelahLolosCv(p, SEKARANG_S);
   });
   sesuai('16 pemetaan, kartu perjalanan dan corong sepakat', bedaKartu.length, 0);
   sesuai(
