@@ -141,7 +141,8 @@ test.describe.serial('Undangan interview — satu jendela', () => {
       saluran: 'EMAIL',
       positionId: null,
       perihal: 'Undangan Interview — Infarm',
-      isi: PEMBUKA,
+      // {{rincian}} WAJIB sejak 27 Oktober 2026; penutup ditulis HRD sesudahnya.
+      isi: `${PEMBUKA}\n\n{{rincian}}\n\nHormat kami,\nTim Rekrutmen Infarm`,
     });
     const { page } = admin;
     const k = ctx.email!;
