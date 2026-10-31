@@ -185,9 +185,23 @@ langsung).
   saat rilis); kuncinya tetap ada supaya data lama terbaca.
 - "Pindahkan ke Interview" = keputusan sesi `INTERVIEW` **dan** tautan ujian `LANJUT`
   dalam satu transaksi (riwayat satu baris). Cadangkan / Tidak lolos = jalur sesi.
-- Keputusan hanya setelah psikotes DAN tes teknis selesai; link kedaluwarsa → Tidak lolos ·
-  Cadangkan · Perpanjang; Mengundurkan diri kapan saja (9i jawaban 2). Massal: yang belum
-  memenuhi syarat dilewati beserta alasannya.
+- **Aturan keputusan tab gabungan WAJIB mengikuti 9i butir 2 (jawaban benturan 2), BUKAN
+  aturan Tahap 3 alur lama** (keputusan 31 Oktober 2026). `keputusanHasilTes()` diberi cabang
+  alur gabung (sesi `alur = GABUNG`):
+  - **Pindahkan ke Interview** hanya jika psikotes **DAN** tes teknis selesai.
+  - **Link kedaluwarsa sebelum selesai**: hanya **Tidak lolos**, **Cadangkan**, atau
+    **Perpanjang link** — **Cadangkan boleh walau belum ada tes yang selesai**; Pindahkan
+    tidak boleh.
+  - **Sedang mengerjakan** (psikotes atau tes teknis, link hidup): dikunci.
+  - **Mengundurkan diri**: kapan saja.
+  - Massal: yang belum memenuhi syarat dilewati beserta alasannya.
+  - Perlu disesuaikan bersama: `setHiringDecision()` sekarang menolak keputusan apa pun
+    sebelum ada tes yang selesai — untuk "Cadangkan saat kedaluwarsa tanpa tes selesai"
+    syarat itu dilonggarkan khusus sesi `GABUNG` yang kedaluwarsa.
+  - **Pengunci `cek:tahap` ditambah saat dibangun**: kombinasi psikotes selesai/belum ×
+    tes teknis dijawab/belum × link hidup/kedaluwarsa × sedang mengerjakan, untuk
+    Pindahkan, Cadangkan, Tidak lolos; dan bahwa sesi alur lama tetap memakai aturan
+    Tahap 3.
 - Tinjau hasil: tab tes teknis sudah ada; ditambah keadaan "terkunci / belum dijawab" dan
   label versi paket (Tahap 5).
 - Lencana: Belum dikirim · Terkirim · Dibuka (data diri sudah diisi) · Mengerjakan
