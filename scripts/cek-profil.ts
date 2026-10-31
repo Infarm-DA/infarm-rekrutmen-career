@@ -30,6 +30,8 @@ import {
   perluKeteranganPendidikan,
 } from '../src/lib/profil-kandidat';
 import { namaUntukKandidat, punyaNamaKandidat, sebutanTesHrd } from '../src/lib/nama-tes';
+import { infoPelaksanaan, kombinasiSesi, KUNCI_DATA_DIRI } from '../src/lib/info-tes-kandidat';
+import { PESAN_TOLAK_TES_TEKNIS } from '../src/lib/alur-gabung';
 
 let lolos = 0;
 let gagal = 0;
@@ -190,6 +192,45 @@ console.log('\n== Nama test: kandidat lihat samarannya, HRD lihat keduanya ==');
     'Tes Kraepelin (Tes Kerja A)',
   );
   sama('kode asing: nama aslinya saja', sebutanTesHrd('Tes Wartegg', 'WARTEGG'), 'Tes Wartegg');
+}
+
+console.log('\n== Halaman daftar tes /t: menurut kombinasi sesi (9i butir 27) ==');
+{
+  const tenggat = '7 November 2026 13.00 WIB';
+  sama('kombinasi: psikotes saja', kombinasiSesi({ psikotes: true, tesTeknis: false }), 'PSIKOTES');
+  sama('kombinasi: keduanya', kombinasiSesi({ psikotes: true, tesTeknis: true }), 'KEDUANYA');
+  sama('kombinasi: tes teknis saja', kombinasiSesi({ psikotes: false, tesTeknis: true }), 'TES_TEKNIS');
+
+  const p = infoPelaksanaan('PSIKOTES', tenggat);
+  sama('psikotes saja: judul naskah HRD apa adanya', p.judul, 'Informasi Penting Pelaksanaan Psikotest');
+  benar('psikotes saja: naskah batas waktu & tombol Mulai tampil', p.naskahPsikotes && !p.tandaiUntukPsikotes);
+  sama('psikotes saja: tanpa poin tes teknis', p.poinTesTeknis, []);
+
+  const k = infoPelaksanaan('KEDUANYA', tenggat);
+  sama('keduanya: judul', k.judul, 'Informasi penting pelaksanaan tes');
+  benar('keduanya: naskah psikotes tampil & ditandai "untuk tes psikotes"', k.naskahPsikotes && k.tandaiUntukPsikotes);
+  benar('keduanya: poin tes teknis menyebut terbuka setelah psikotes', k.poinTesTeknis.some((x) => x.includes('terbuka setelah semua tes psikotes selesai')));
+  benar('keduanya: teks bawah menyebut tes teknis', k.teksBawah.some((x) => x.includes('Tes teknis terbuka')));
+
+  const t = infoPelaksanaan('TES_TEKNIS', tenggat);
+  sama('tes teknis saja: judul', t.judul, 'Informasi penting pelaksanaan tes teknis');
+  benar('tes teknis saja: TANPA naskah batas waktu & tombol Mulai', !t.naskahPsikotes && !t.tandaiUntukPsikotes);
+  benar('tes teknis saja: tidak menyebut "terbuka setelah psikotes"', !t.poinTesTeknis.some((x) => x.includes('psikotes')));
+  benar('tes teknis saja: teks bawah tidak menyebut tombol Mulai / batas waktu server', !t.teksBawah.some((x) => /Mulai|server/.test(x)));
+
+  for (const kom of ['KEDUANYA', 'TES_TEKNIS'] as const) {
+    const poin = infoPelaksanaan(kom, tenggat).poinTesTeknis.join(' ');
+    benar(`${kom}: poin tes teknis — masa berlaku link & tenggat`, poin.includes('masa berlaku link') && poin.includes(tenggat));
+    benar(`${kom}: poin tes teknis — tersimpan otomatis`, poin.includes('tersimpan otomatis'));
+    benar(`${kom}: poin tes teknis — dikirim satu kali`, poin.includes('satu kali'));
+  }
+  for (const kom of ['PSIKOTES', 'KEDUANYA', 'TES_TEKNIS'] as const) {
+    const i = infoPelaksanaan(kom, tenggat);
+    const tulisanAplikasi = [...i.teksBawah, ...i.poinTesTeknis, kom === 'PSIKOTES' ? '' : i.judul].join(' ');
+    benar(`${kom}: ejaan "tes", bukan "test"/"Psikotest" (teks aplikasi)`, !/\btest\b|Psikotest/i.test(tulisanAplikasi));
+  }
+  sama('keterangan terkunci seragam', KUNCI_DATA_DIRI, 'Isi formulir data diri dulu.');
+  sama('tes teknis terkunci data diri = keterangan yang sama', PESAN_TOLAK_TES_TEKNIS.BELUM_DATA_DIRI, KUNCI_DATA_DIRI);
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);

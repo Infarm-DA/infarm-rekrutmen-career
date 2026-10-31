@@ -14,6 +14,13 @@ import { cariTesTeknisSesi } from '@/lib/screening-link';
 import { LogoKandidat } from '@/app/_ui/LogoKandidat';
 import PemberitahuanVersi from '@/app/_ui/PemberitahuanVersi';
 import { kelasTombol } from '@/app/hrd/_ui/Tombol';
+import {
+  infoPelaksanaan,
+  JUDUL_NASKAH_PSIKOTES,
+  kombinasiSesi,
+  KUNCI_DATA_DIRI,
+  type InfoPelaksanaan as InfoPelaksanaanTes,
+} from '@/lib/info-tes-kandidat';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,8 +28,8 @@ const messages: Record<SessionGuardError, string> = {
   INVALID_TOKEN: 'Link tidak valid. Pastikan Anda membuka link lengkap dari email undangan.',
   NOT_FOUND: 'Link tidak ditemukan. Silakan hubungi tim rekrutmen Infarm.',
   EXPIRED: 'Masa berlaku link ini sudah habis. Silakan hubungi tim rekrutmen Infarm.',
-  CANCELLED: 'Sesi test ini dibatalkan. Silakan hubungi tim rekrutmen Infarm.',
-  ALREADY_COMPLETED: 'Test Anda sudah selesai. Terima kasih.',
+  CANCELLED: 'Sesi tes ini dibatalkan. Silakan hubungi tim rekrutmen Infarm.',
+  ALREADY_COMPLETED: 'Tes Anda sudah selesai. Terima kasih.',
 };
 
 export default async function SessionLandingPage({ params }: { params: { token: string } }) {
@@ -36,7 +43,7 @@ export default async function SessionLandingPage({ params }: { params: { token: 
       <main className="mx-auto flex min-h-screen max-w-lg items-center p-6">
         <div className="w-full rounded-xl border border-zinc-100 bg-white p-6 shadow-kartu text-center">
           <LogoKandidat className="mx-auto mb-4" />
-          <h1 className="mb-2 text-judul-modal font-bold text-tinta">Seluruh test sudah selesai</h1>
+          <h1 className="mb-2 text-judul-modal font-bold text-tinta">Seluruh tes sudah selesai</h1>
           <p className="text-zinc-600">
             Jawaban Anda sudah tersimpan. Tim rekrutmen Infarm akan menghubungi Anda untuk tahap
             selanjutnya. Halaman ini boleh ditutup.
@@ -79,6 +86,11 @@ export default async function SessionLandingPage({ params }: { params: { token: 
       })
     : null;
   const tenggatTeks = `${new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Asia/Jakarta' }).format(session.expiresAt)} WIB`;
+  // Isi panel & teks bawah mengikuti kombinasi sesi (9i butir 27).
+  const info = infoPelaksanaan(
+    kombinasiSesi({ psikotes: session.attempts.length > 0, tesTeknis: tesTeknis !== null }),
+    tenggatTeks,
+  );
 
   return (
     <main className="mx-auto min-h-screen max-w-7xl p-6">
@@ -96,7 +108,7 @@ export default async function SessionLandingPage({ params }: { params: { token: 
           layar lebar ia tetap di kolom kanan. */}
       <div className="grid gap-8 lg:grid-cols-2 lg:items-start">
       <div className="min-w-0">
-      <h1 className="text-judul font-bold text-tinta">Test Rekrutmen Infarm</h1>
+      <h1 className="text-judul font-bold text-tinta">Tes Rekrutmen Infarm</h1>
       <p className="mt-1 text-zinc-600">
         {session.candidate ? `Halo, ${session.candidate.fullName}.` : 'Selamat datang.'} Ikuti
         tahapan di bawah secara berurutan.
@@ -128,7 +140,7 @@ export default async function SessionLandingPage({ params }: { params: { token: 
           // Urutan test bebas — yang mengunci hanya formulir yang belum diisi,
           // dan test lain yang timernya sedang berjalan.
           const alasanKunci = !profileDone
-            ? 'Isi formulir data diri dulu.'
+            ? KUNCI_DATA_DIRI
             : izin.boleh || finished
               ? null
               : izin.pesan;
@@ -210,18 +222,15 @@ export default async function SessionLandingPage({ params }: { params: { token: 
           berurutan" di atas daftar. HRD memilih meminta urut — lewat kalimat
           saja; aplikasinya tetap tidak mengunci urutan, jadi kandidat yang
           terlanjur mulai dari tengah tidak terhalang. */}
-      <p className="mt-6 text-dasar text-tinta-redup">
-        Kerjakan test secara <strong>berurutan</strong>, dari nomor paling atas. Begitu sebuah test
-        dimulai, waktunya berjalan terus sampai habis, jadi selesaikan dulu sebelum berpindah ke
-        test berikutnya.
-      </p>
-      <p className="mt-2 text-dasar text-tinta-redup">
-        Batas waktu dihitung di server. Begitu waktu habis, jawaban Anda otomatis terkirim dan test
-        tidak dapat dibuka lagi. Jangan menutup browser saat mengerjakan.
-      </p>
+      {/* Mengikuti kombinasi sesi (9i butir 27) — `infoPelaksanaan()`. */}
+      {info.teksBawah.map((t, i) => (
+        <p key={i} className={`${i === 0 ? 'mt-6' : 'mt-2'} text-dasar text-tinta-redup`}>
+          {t.split('**').map((bagian, j) => (j % 2 === 1 ? <strong key={j}>{bagian}</strong> : bagian))}
+        </p>
+      ))}
       </div>
 
-      <InfoPsikotes />
+      <InfoPelaksanaan info={info} />
       </div>
     </main>
   );
@@ -244,60 +253,90 @@ export default async function SessionLandingPage({ params }: { params: { token: 
  *
  * `lg:sticky`: di layar lebar ia tetap terlihat walau daftar tesnya panjang.
  */
-function InfoPsikotes() {
+function InfoPelaksanaan({ info }: { info: InfoPelaksanaanTes }) {
+  // Keduanya (9i butir 27): poin batas waktu & tombol Mulai naskah HRD diberi
+  // keterangan "untuk tes psikotes"; naskahnya sendiri tidak diubah.
+  const psi = info.tandaiUntukPsikotes ? ' (untuk tes psikotes)' : '';
   return (
     <aside
       aria-labelledby="info-psikotes"
       className="order-first rounded-xl border border-brand-200 bg-white p-5 text-dasar leading-relaxed text-tinta shadow-kartu lg:order-none lg:sticky lg:top-6"
     >
       <h2 id="info-psikotes" className="text-dasar font-semibold text-tinta">
-        📢 Informasi Penting Pelaksanaan Psikotest
+        📢 {info.judul}
       </h2>
 
       <p className="mt-3">Halo, Peserta! 👋</p>
-      <p className="mt-2">Sebelum memulai Psikotest, mohon diperhatikan beberapa hal berikut:</p>
-
-      <ol className="mt-2 list-decimal space-y-1.5 pl-5">
-        <li>Setiap tes sudah memiliki batas waktu pengerjaan yang telah ditentukan oleh sistem.</li>
-        <li>Sisa waktu pengerjaan tidak akan ditampilkan selama proses tes berlangsung.</li>
-        <li>
-          Pastikan Anda sudah siap dan memiliki waktu yang cukup sebelum menekan tombol{' '}
-          <strong>“Mulai test sekarang” / “Mulai bagian 1”.</strong>
-        </li>
-        <li>
-          Setelah tombol “Mulai test sekarang” / “Mulai bagian 1” ditekan,{' '}
-          <strong>waktu pengerjaan akan langsung berjalan secara otomatis.</strong>
-        </li>
-        <li>
-          Tes yang sudah dimulai tidak dapat diulang kembali, sehingga mohon pastikan koneksi
-          internet dan kondisi Anda sudah siap sebelum memulai.
-        </li>
-        <li>
-          Silakan ikuti seluruh instruksi pada masing-masing tes dan kerjakan sesuai dengan
-          ketentuan yang diberikan.
-        </li>
-      </ol>
-
-      <p className="mt-4 rounded-lg bg-brand-50 p-3 text-tinta">
-        ⏱️ Pastikan Anda benar-benar siap sebelum menekan{' '}
-        <strong>“Mulai test sekarang” / “Mulai bagian 1”</strong>, karena
-        setelah tombol ditekan, proses pengerjaan langsung dimulai dan waktu tidak dapat dihentikan.
+      <p className="mt-2">
+        {info.judul === JUDUL_NASKAH_PSIKOTES
+          ? 'Sebelum memulai Psikotest, mohon diperhatikan beberapa hal berikut:'
+          : info.naskahPsikotes
+            ? 'Sebelum memulai tes, mohon diperhatikan beberapa hal berikut:'
+            : 'Sebelum memulai tes teknis, mohon diperhatikan beberapa hal berikut:'}
       </p>
+
+      {info.naskahPsikotes && (
+        <>
+          {info.tandaiUntukPsikotes && <p className="mt-3 font-semibold">Tes psikotes</p>}
+          <ol className="mt-2 list-decimal space-y-1.5 pl-5">
+            <li>Setiap tes sudah memiliki batas waktu pengerjaan yang telah ditentukan oleh sistem{psi}.</li>
+            <li>Sisa waktu pengerjaan tidak akan ditampilkan selama proses tes berlangsung{psi}.</li>
+            <li>
+              Pastikan Anda sudah siap dan memiliki waktu yang cukup sebelum menekan tombol{' '}
+              <strong>“Mulai test sekarang” / “Mulai bagian 1”</strong>
+              {psi}.
+            </li>
+            <li>
+              Setelah tombol “Mulai test sekarang” / “Mulai bagian 1” ditekan{psi},{' '}
+              <strong>waktu pengerjaan akan langsung berjalan secara otomatis.</strong>
+            </li>
+            <li>
+              Tes yang sudah dimulai tidak dapat diulang kembali, sehingga mohon pastikan koneksi
+              internet dan kondisi Anda sudah siap sebelum memulai.
+            </li>
+            <li>
+              Silakan ikuti seluruh instruksi pada masing-masing tes dan kerjakan sesuai dengan
+              ketentuan yang diberikan.
+            </li>
+          </ol>
+
+          <p className="mt-4 rounded-lg bg-brand-50 p-3 text-tinta">
+            ⏱️ Pastikan Anda benar-benar siap sebelum menekan{' '}
+            <strong>“Mulai test sekarang” / “Mulai bagian 1”</strong>
+            {psi}, karena setelah tombol ditekan, proses pengerjaan langsung dimulai dan waktu tidak
+            dapat dihentikan.
+          </p>
+        </>
+      )}
+
+      {info.poinTesTeknis.length > 0 && (
+        <>
+          {info.naskahPsikotes && <p className="mt-4 font-semibold">Tes teknis</p>}
+          <ul className={`${info.naskahPsikotes ? 'mt-2' : 'mt-3'} list-disc space-y-1.5 pl-5`}>
+            {info.poinTesTeknis.map((p) => (
+              <li key={p}>{p}</li>
+            ))}
+          </ul>
+        </>
+      )}
 
       {/* Tambahan di luar naskah 15 September (21 September 2026, tanggapan HRD
           atas masukan uji coba no. 11 & 14). Ditaruh sesudah kotak hijau,
           bukan disisipkan ke daftar bernomor HRD, supaya naskah aslinya tetap
           terbaca utuh. Aplikasi tidak mengunci urutan maupun mencatat peserta
-          yang keluar-masuk aplikasi — keduanya hanya permintaan. */}
-      <ul className="mt-3 list-disc space-y-1.5 pl-5">
-        <li>
-          Kerjakan test <strong>secara berurutan</strong>, dari nomor paling atas.
-        </li>
-        <li>
-          Selama pengerjaan, mohon <strong>tidak keluar-masuk ke aplikasi lain</strong> (misalnya
-          membalas pesan).
-        </li>
-      </ul>
+          yang keluar-masuk aplikasi — keduanya hanya permintaan. Hanya kalau
+          ada psikotes: keduanya soal tes yang dihitung waktunya. */}
+      {info.naskahPsikotes && (
+        <ul className="mt-3 list-disc space-y-1.5 pl-5">
+          <li>
+            Kerjakan tes <strong>secara berurutan</strong>, dari nomor paling atas.
+          </li>
+          <li>
+            Selama pengerjaan, mohon <strong>tidak keluar-masuk ke aplikasi lain</strong> (misalnya
+            membalas pesan).
+          </li>
+        </ul>
+      )}
 
       <p className="mt-3">Semangat mengerjakan dan semoga lancar! ✨</p>
     </aside>

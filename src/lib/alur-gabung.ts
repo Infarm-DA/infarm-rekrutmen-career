@@ -1,5 +1,6 @@
 import { AttemptStatus, SessionStatus } from '@prisma/client';
 import { isAttemptFinished } from './attempt-status';
+import { KUNCI_DATA_DIRI } from './info-tes-kandidat';
 
 /**
  * Alur gabung psikotes + tes teknis (9i, keputusan HRD 30–31 Oktober 2026).
@@ -79,7 +80,8 @@ export function gerbangTesTeknis(d: {
 
 export const PESAN_TOLAK_TES_TEKNIS: Record<TolakTesTeknis, string> = {
   TIDAK_ADA: 'Tidak ada tes teknis untuk link ini.',
-  BELUM_DATA_DIRI: 'Isi data diri lebih dulu.',
+  // Disamakan dengan baris tes lain di daftar tes (9i butir 27).
+  BELUM_DATA_DIRI: KUNCI_DATA_DIRI,
   PSIKOTES_BELUM_SELESAI: 'Tes teknis terbuka setelah semua tes sebelumnya selesai.',
   SUDAH_DIJAWAB: 'Tes teknis sudah dikirim. Terima kasih.',
   KEDALUWARSA: 'Masa berlaku link ini sudah habis. Hubungi tim rekrutmen kalau Anda masih ingin melanjutkan.',
