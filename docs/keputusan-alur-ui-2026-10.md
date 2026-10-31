@@ -1264,6 +1264,10 @@ Keempat pilihan pelaksanaan Tahap 5 (konsistensi mapping) **disetujui**:
 30. **Ejaan diseragamkan di layar kandidat**: "Psikotest" → "Psikotes" (judul & pembuka
     panel naskah HRD), tombol "Mulai test sekarang" → "Mulai tes sekarang" beserta ketiga
     kutipannya di panel. "Mulai bagian 1" (CFIT) dan "Lanjut ke Tes teknis" tetap.
+31. **Hasil tes di `/u` TETAP dibekukan per kiriman** (31 Oktober 2026, uji manual Tahap 9):
+    tes teknis yang dijawab sesudah kiriman terakhir baru tampil setelah HRD mengirim lagi.
+    Usulan "langsung terbarui" (hemat kuota email) DITUNDA — HRD cukup mengirim hasil
+    sesudah psikotes & tes teknis lengkap.
 
 ## 10. Keputusan lama yang dibatalkan
 

@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { bukaTesTeknisKandidat } from '@/lib/tes-teknis-kandidat';
 import { bacaSementara } from '@/lib/isian-sementara';
 import FormScreeningKandidat from '@/app/s/[token]/FormScreeningKandidat';
@@ -31,9 +30,9 @@ export default async function HalamanTesTeknis({ params }: { params: { token: st
           </h1>
           <p className="text-zinc-600">{buka.pesan}</p>
           {buka.alasan !== 'KEDALUWARSA' && buka.alasan !== 'DIBATALKAN' && (
-            <Link href={kembali} className={kelasTombol('sekunder', 'sedang', 'mt-4')}>
+            <a href={kembali} className={kelasTombol('sekunder', 'sedang', 'mt-4')}>
               Kembali ke daftar tes
-            </Link>
+            </a>
           )}
         </div>
       </main>

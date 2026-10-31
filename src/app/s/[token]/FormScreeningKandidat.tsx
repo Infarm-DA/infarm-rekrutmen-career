@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { LogoKandidat } from '@/app/_ui/LogoKandidat';
 import {
   adalahJudul,
   bacaRupiah,
@@ -390,7 +391,10 @@ export default function FormScreeningKandidat({
   if (selesai) {
     return (
       <main className="mx-auto flex min-h-screen max-w-lg items-center p-6">
-        <div className="w-full rounded-xl border border-zinc-100 bg-white p-6 shadow-kartu">
+        {/* Logo & rata tengah (31 Oktober 2026, uji manual 9i) — sama dengan halaman
+            "Jawaban terkirim" psikotes. */}
+        <div className="w-full rounded-xl border border-zinc-100 bg-white p-6 text-center shadow-kartu">
+          <LogoKandidat className="mx-auto mb-4" />
           <h1 className="mb-2 text-judul-modal font-bold text-tinta">Terkirim</h1>
           <p className="text-zinc-600">{selesai}</p>
           {tesTeknis && (

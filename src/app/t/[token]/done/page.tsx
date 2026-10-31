@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { prisma } from '@/lib/prisma';
 import { parsePublicToken, verifySignature } from '@/lib/candidate-token';
 import { LogoKandidat } from '@/app/_ui/LogoKandidat';
@@ -62,26 +61,26 @@ export default async function DonePage({
         {tesTeknisMenunggu ? (
           <>
             <p className="mt-4 text-dasar text-zinc-600">{keteranganTesTeknis()}</p>
-            <Link href={`/t/${params.token}`} className={kelasTombol('utama', 'sedang', 'mt-4')}>
+            <a href={`/t/${params.token}`} className={kelasTombol('utama', 'sedang', 'mt-4')}>
               Kembali ke daftar tes
-            </Link>
+            </a>
           </>
         ) : pending.length > 0 ? (
           <>
             <p className="mt-4 text-dasar text-zinc-600">
-              Masih ada {pending.length} test yang harus Anda kerjakan.
+              Masih ada {pending.length} tes yang harus Anda kerjakan.
             </p>
-            <Link
+            <a
               href={`/t/${params.token}`}
               className={kelasTombol('utama', 'sedang', 'mt-4')}
             >
-              Lanjut ke test berikutnya
-            </Link>
+              Lanjut ke tes berikutnya
+            </a>
           </>
         ) : (
           <>
             <p className="mt-4 text-dasar text-tinta-redup">
-              Seluruh rangkaian test sudah selesai dan semua jawaban Anda sudah tersimpan. Tim
+              Seluruh rangkaian tes sudah selesai dan semua jawaban Anda sudah tersimpan. Tim
               rekrutmen Infarm akan menghubungi Anda untuk tahap selanjutnya. Halaman ini boleh
               ditutup.
             </p>
@@ -89,12 +88,12 @@ export default async function DonePage({
                 yang cuma berisi "terima kasih" tanpa jalan ke mana pun membuat
                 peserta ragu jawabannya benar-benar terkirim. Halaman utama sesi yang
                 sudah selesai menyebut hal yang sama, bukan pesan gagal. */}
-            <Link
+            <a
               href={`/t/${params.token}`}
               className={kelasTombol('sekunder', 'sedang', 'mt-4')}
             >
               Kembali ke halaman utama
-            </Link>
+            </a>
           </>
         )}
       </div>

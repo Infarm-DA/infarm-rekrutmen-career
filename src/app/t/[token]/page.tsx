@@ -253,6 +253,15 @@ export default async function SessionLandingPage({ params }: { params: { token: 
  *
  * `lg:sticky`: di layar lebar ia tetap terlihat walau daftar tesnya panjang.
  */
+/** Judul bagian panel (psikotes / tes teknis) — pita berwarna, bukan teks tebal biasa. */
+function JudulBagianInfo({ children }: { children: string }) {
+  return (
+    <h3 className="mt-3 rounded-lg bg-brand-100 px-3 py-1.5 text-dasar font-bold uppercase tracking-label text-brand-800">
+      {children}
+    </h3>
+  );
+}
+
 function InfoPelaksanaan({ info }: { info: InfoPelaksanaanTes }) {
   // Keduanya (9i butir 27): poin batas waktu & tombol Mulai naskah HRD diberi
   // keterangan "untuk tes psikotes"; naskahnya sendiri tidak diubah.
@@ -277,7 +286,9 @@ function InfoPelaksanaan({ info }: { info: InfoPelaksanaanTes }) {
 
       {info.naskahPsikotes && (
         <>
-          {info.tandaiUntukPsikotes && <p className="mt-3 font-semibold">Tes psikotes</p>}
+          {/* Judul bagian menonjol (31 Oktober 2026, uji manual 9i): tanpa itu instruksi
+              psikotes dan tes teknis terbaca menyaru jadi satu daftar. */}
+          {info.tandaiUntukPsikotes && <JudulBagianInfo>Tes psikotes</JudulBagianInfo>}
           <ol className="mt-2 list-decimal space-y-1.5 pl-5">
             <li>Setiap tes sudah memiliki batas waktu pengerjaan yang telah ditentukan oleh sistem{psi}.</li>
             <li>Sisa waktu pengerjaan tidak akan ditampilkan selama proses tes berlangsung{psi}.</li>
@@ -311,8 +322,12 @@ function InfoPelaksanaan({ info }: { info: InfoPelaksanaanTes }) {
 
       {info.poinTesTeknis.length > 0 && (
         <>
-          {info.naskahPsikotes && <p className="mt-4 font-semibold">Tes teknis</p>}
-          <ul className={`${info.naskahPsikotes ? 'mt-2' : 'mt-3'} list-disc space-y-1.5 pl-5`}>
+          {info.naskahPsikotes && (
+            <div className="mt-5 border-t border-zinc-200 pt-1">
+              <JudulBagianInfo>Tes teknis</JudulBagianInfo>
+            </div>
+          )}
+          <ul className="mt-3 list-disc space-y-1.5 pl-5">
             {info.poinTesTeknis.map((p) => (
               <li key={p}>{p}</li>
             ))}

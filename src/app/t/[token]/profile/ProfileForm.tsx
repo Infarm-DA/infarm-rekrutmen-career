@@ -1,6 +1,5 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { PENDIDIKAN, perluKeteranganPendidikan, periksaPendidikan } from '@/lib/profil-kandidat';
 import { kelasTombol } from '@/app/hrd/_ui/Tombol';
@@ -55,7 +54,6 @@ export default function ProfileForm({
   /** Yang ditulis pelamar sendiri, dipakai sebagai bawaan kalau belum dipetakan. */
   posisiKetikan: string;
 }) {
-  const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [pendidikan, setPendidikan] = useState('');
@@ -112,9 +110,13 @@ export default function ProfileForm({
      * `refresh()` dipanggil LEBIH DULU supaya pembaruan datanya sudah berjalan
      * saat halaman tujuannya digambar; kalau sesudah `push()`, kandidat sempat
      * melihat halaman lama sekejap lalu isinya berubah sendiri.
+     *
+     * DIGANTI muat penuh (31 Oktober 2026, uji manual 9i): `refresh()` + `push()`
+     * TETAP kadang menggambar salinan lama — `refresh()` menyegarkan halaman
+     * profil ini, bukan salinan daftar tes yang sudah tersimpan. Muat penuh selalu
+     * membaca server; ongkosnya satu muat ulang, sekali per kandidat.
      */
-    router.refresh();
-    router.push(`/t/${token}`);
+    window.location.assign(`/t/${token}`);
   }
 
   return (
