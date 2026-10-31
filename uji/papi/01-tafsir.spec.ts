@@ -68,6 +68,8 @@ test('PAPI: 20 faktor bertafsir di Tinjau hasil dan /u, I 8–9 empat butir, X 6
   if (!(await pilihU.isChecked())) await pilihU.check();
   const r = admin.page.waitForResponse((x) => x.url().includes(`/api/hrd/sessions/${sesiId}/kirim-hasil`) && x.request().method() === 'POST');
   await dlg.getByRole('button', { name: /^Kirim ke 1 user/ }).click();
+  // Penegasan sebelum surat hasil berangkat (27 Oktober 2026, c8af9d3).
+  await dlg.page().getByRole('button', { name: 'Ya, kirim ke 1 user' }).click();
   expect((await r).status()).toBe(200);
   await expect.poll(() => prisma.mailDelivery.findFirst({ where: { tujuan: emailU }, select: { status: true } }).then((d) => d?.status)).toBeTruthy();
 

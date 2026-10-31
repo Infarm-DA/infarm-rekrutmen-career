@@ -87,11 +87,14 @@ test('CFIT dua huruf tampil di halaman hasil; /u: deskripsi DISC + kalimat Line 
     select: { optionKey: true },
   });
   const harap15 = k14.map((o) => o.optionKey.toLowerCase());
-  const baris15 = p.locator('tr', { has: p.locator('td', { hasText: /^15$/ }) }).first();
-  // Tabel jawaban mentah ada di bagian lipat — textContent, bukan innerText.
-  const teks15 = ((await baris15.textContent()) ?? '').toLowerCase();
-  for (const h of harap15) expect(teks15, 'soal 15 (bagian 2) menampilkan kedua huruf').toContain(h);
-  expect(teks15).toContain(' + ');
+  // Sejak M4 (23 Oktober 2026) tabel "jawaban mentah" halaman hasil diganti tampilan
+  // Jawaban yang dimuat lewat route-nya sendiri — yang diperiksa pembaca jawaban di sana.
+  const audit = (await (await admin.api.get(`/api/hrd/hasil/${cfit.id}/jawaban`)).json()) as {
+    jawaban: { jenis: string; soal?: { nomor: number; jawaban: string[] }[] };
+  };
+  const soal15 = audit.jawaban.soal?.find((s) => s.nomor === 15);
+  const jawab15 = (soal15?.jawaban ?? []).map((h) => h.toLowerCase()).sort();
+  expect(jawab15, 'soal 15 (bagian 2) terbaca dua huruf').toEqual([...harap15].sort());
   await p.screenshot({ path: 'uji/hasil/psikotes-hasil-cfit.png', fullPage: true });
   await p.close();
 
@@ -109,6 +112,8 @@ test('CFIT dua huruf tampil di halaman hasil; /u: deskripsi DISC + kalimat Line 
   if (!(await pilihU.isChecked())) await pilihU.check();
   const r = admin.page.waitForResponse((x) => x.url().includes(`/api/hrd/sessions/${sesiId}/kirim-hasil`) && x.request().method() === 'POST');
   await dlg.getByRole('button', { name: /^Kirim ke 1 user/ }).click();
+  // Penegasan sebelum surat hasil berangkat (27 Oktober 2026, c8af9d3).
+  await admin.page.getByRole('button', { name: 'Ya, kirim ke 1 user' }).click();
   await r;
   const tl = await prisma.resultLink.findFirstOrThrow({ where: { testSessionId: sesiId }, select: { tokenId: true } });
   const u = await admin.page.context().browser()!.newPage();

@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import { test, expect, prisma, aksiLamaran, buatLinkTes, kerjakanTes, sesiDari, tautanTerakhir } from '../bantu/uji';
 import { TEMPLATE, buatKandidat, buatLowongan, bukaLamaran, kode, lolosCv, tambahUser, tindakanBaris, waDibuka } from './bantu';
 
-async function cabut(page: Page, namaUser: string, centang: 'Prescreening' | 'Psikotes') {
+async function cabut(page: Page, namaUser: string, centang: 'Prescreening' | 'Hasil tes (psikotes & tes teknis)') {
   const baris = page.getByRole('row', { name: new RegExp(namaUser) });
   const r = page.waitForResponse((x) => x.url().includes('/api/hrd/lowongan/') && x.request().method() === 'POST');
   await baris.getByLabel(centang, { exact: true }).click();
@@ -38,6 +38,8 @@ test('5 & 6. Hasil ke user beku + versi norma; K1 cabut izin menyempitkan lalu m
   if (!(await pilih.isChecked())) await pilih.check();
   const kirimR = admin.page.waitForResponse((x) => x.url().includes(`/api/hrd/sessions/${sesiId}/kirim-hasil`) && x.request().method() === 'POST');
   await dlg.getByRole('button', { name: /^Kirim ke 1 user/ }).click();
+  // Penegasan sebelum surat hasil berangkat (27 Oktober 2026, c8af9d3).
+  await admin.page.getByRole('button', { name: 'Ya, kirim ke 1 user' }).click();
   expect((await kirimR).status()).toBe(200);
   await expect(dlg.getByText(/terkirim ke|GAGAL/).first()).toBeVisible();
 
@@ -72,7 +74,7 @@ test('5 & 6. Hasil ke user beku + versi norma; K1 cabut izin menyempitkan lalu m
 
   // 6. K1 — cabut "Psikotes": penegasan menyebut jumlah, /u/ tinggal Prescreening.
   await admin.page.goto(`/hrd/pengaturan-lowongan/${H.id}`);
-  const c1 = await cabut(admin.page, U.nama, 'Psikotes');
+  const c1 = await cabut(admin.page, U.nama, 'Hasil tes (psikotes & tes teknis)');
   console.log('[6] penegasan psikotes:', c1.teks, '→', c1.json);
   expect(c1.teks).toMatch(/1 tautan hasil/);
   expect(c1.json).toMatchObject({ disempitkan: 1, dicabut: 0 });
@@ -96,7 +98,7 @@ test('5 & 6. Hasil ke user beku + versi norma; K1 cabut izin menyempitkan lalu m
   // Mencentang lagi TIDAK memulihkan tautan lama.
   await admin.page.reload();
   const r = admin.page.waitForResponse((x) => x.url().includes('/api/hrd/lowongan/') && x.request().method() === 'POST');
-  await admin.page.getByRole('row', { name: new RegExp(U.nama) }).getByLabel('Psikotes', { exact: true }).click();
+  await admin.page.getByRole('row', { name: new RegExp(U.nama) }).getByLabel('Hasil tes (psikotes & tes teknis)', { exact: true }).click();
   expect((await r).status()).toBe(200);
   t = await prisma.resultLink.findFirstOrThrow({ where: { positionUserId: U.id } });
   expect(t.revokedAt, 'tetap dicabut').not.toBeNull();
