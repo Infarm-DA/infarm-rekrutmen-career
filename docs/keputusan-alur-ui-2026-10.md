@@ -1155,6 +1155,18 @@ sebelum rilis.
 8. **Branch `perbaikan-lolos-tes-teknis`** (Tahap 0 untuk `main`) disiapkan untuk rilis;
    merge dan push menunggu persetujuan HRD atas langkahnya.
 
+### Keputusan HRD atas laporan Tahap 4 (31 Oktober 2026)
+
+9. **Mematikan link bocor / salah kirim: tombol "Ganti link" di dalam Detail kandidat**
+   (bukan menu baris), **khusus admin**, **alasan wajib**, tercatat siapa dan kapan. Link
+   lama langsung mati; link baru ditampilkan dengan tombol **Salin** dan pilihan **kirim
+   ulang**. Berlaku untuk link psikotes (dan nanti link gabungan). **Konfirmasi sebelum
+   dijalankan**, karena kandidat harus dikirimi link baru.
+10. **Riwayat tindakan per sesi** (siapa membuka link, memperpanjang, memutuskan)
+    ditampilkan di **Detail kandidat, bagian Riwayat**, terbaca semua HRD.
+11. **Hitung ulang satu hasil**: tautan di Tinjau hasil yang **hanya terlihat admin**,
+    menuju halaman hasil yang sudah ada.
+
 ## 10. Keputusan lama yang dibatalkan
 
 | Keputusan lama (CLAUDE.md) | Diganti dengan |

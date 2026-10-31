@@ -122,6 +122,23 @@ Rancangan awalnya:
 - Hanya dari layar tab Psikotes (& Tes teknis). Kode server tetap. Sesudah Tahap 0 dan 3
   teruji (9h jawaban 8), dan Perpanjang link (Tahap 1) sudah menggantikan Lihat link.
 
+## Tahap 4b — pengganti yang tertinggal dari Tahap 4 (9i butir 9–11, 31 Oktober 2026)
+
+Tahap kecil tersendiri, sesudah Tahap 5 (memakai Detail kandidat yang sudah ada):
+
+- **Ganti link** di Detail kandidat — khusus admin (`getApiAdminUser()`), alasan wajib,
+  konfirmasi dulu ("kandidat harus dikirimi link baru"). Memakai jalur server `RELINK`
+  yang sudah ada (`reissueSessionLink()`: link lama mati, `linkBaruSejak` menyala); alasan
+  dan pelaku masuk `review_logs`. Sesudahnya: link baru + Salin + pilihan kirim ulang
+  (jendela kirim link baru yang sudah ada). Link psikotes; link gabungan ikut setelah
+  Tahap 6.
+- **Riwayat** di Detail kandidat — `review_logs` sesi + `catatan_pengaturan`
+  `PERPANJANG_LINK`: siapa membuka link, memperpanjang, memutuskan, kapan. Semua HRD.
+- **Hitung ulang satu hasil** — tautan di Tinjau hasil, hanya untuk admin, ke halaman hasil
+  `/hrd/results/[id]` yang sudah ada (pengecualian sadar atas "tanpa tautan keluar").
+- Pengunci: `cek:sesi` (Ganti link khusus admin, alasan wajib), `cek:tahap` (tautan
+  hanya admin).
+
 ## Tahap 5 — konsistensi mapping (9i jawaban benturan 6, keputusan C)
 
 Sebelum alur gabung: dengan paket terkunci, alur gabung tidak perlu menangani "paket
