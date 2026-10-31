@@ -4,6 +4,13 @@ import { createContext, useContext, useEffect, useId, useRef } from 'react';
 import { IconTutup } from './Icons';
 import { kelasTombol } from './Tombol';
 
+/** Jumlah jendela yang sedang terbuka — gulir halaman dikunci selama > 0. */
+let jendelaTerbuka = 0;
+function kunciGulir(langkah: 1 | -1) {
+  jendelaTerbuka = Math.max(0, jendelaTerbuka + langkah);
+  document.body.style.overflow = jendelaTerbuka > 0 ? 'hidden' : '';
+}
+
 /**
  * Id judul jendela, untuk `aria-labelledby` (BUG-013). Lewat context supaya
  * `KepalaModal` yang disusun pemakai sendiri (TinjauHasilTes, dsb.) ikut
@@ -195,15 +202,15 @@ export default function Modal({
     window.addEventListener('keydown', tekan);
 
     // Halaman di belakangnya dikunci supaya dua bidang tidak bergulir sekaligus.
-    // Nilai aslinya disimpan, bukan diasumsikan kosong: kalau ada jendela lain
-    // yang juga menguncinya, mengembalikannya ke '' akan membuka kunci yang
-    // masih dibutuhkan yang lain.
-    const asli = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    // PENGHITUNG, bukan "simpan nilai asli lalu kembalikan" (31 Oktober 2026):
+    // pada jendela bertumpuk yang tertutup tidak berurutan (mis. Tinjau hasil →
+    // Tidak lolos, keduanya ditutup bersama), jendela atas mengembalikan nilai
+    // asli-nya — 'hidden' — dan halaman tetap terkunci setelah semuanya tertutup.
+    kunciGulir(1);
 
     return () => {
       window.removeEventListener('keydown', tekan);
-      document.body.style.overflow = asli;
+      kunciGulir(-1);
     };
   }, [tutup]);
 
