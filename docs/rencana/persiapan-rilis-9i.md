@@ -99,9 +99,11 @@ alur lama psikotes/tes teknis.
       (bawaan 7 hari) + waktu meninjau hasilnya**.
 - [ ] Selama jeda: **tidak** mengirim link psikotes maupun tautan tes teknis alur lama —
       termasuk lewat Input lamaran tahap Psikotes.
-- [ ] Kandidat baru yang lolos CV **ditahan di Lolos CV atau Cadangan**, bukan di tab Psikotes:
-      skrip pra-rilis menghitung SEMUA isi tab Psikotes (termasuk "Belum dikirim") sebagai
-      penghalang. Sesudah rilis mereka langsung dikirimi link gabung.
+- [ ] Kandidat boleh dipindahkan seperti biasa, **termasuk ke tab Psikotes**: yang di sana
+      "Belum dikirim" (tanpa sesi tes & tanpa tautan `/s/`) hanya INFO di skrip pra-rilis
+      (keputusan 31 Oktober 2026) — mereka tidak membawa data alur lama dan sesudah rilis
+      cukup dikirimi link gabung. Yang **tidak** boleh: mengirim link. Kandidat di tab
+      "Tes teknis (alur lama)" — termasuk yang belum dikirimi tautan — tetap penghalang.
 - [ ] HRD menuntaskan semua kandidat di tab Psikotes dan Tes teknis produksi: tinjau hasil →
       Pindahkan ke Interview / Cadangan / Tidak lolos; putuskan jawaban tes teknis yang masuk;
       buka atau buang antrean WhatsApp undangan psikotes/tes teknis.

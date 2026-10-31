@@ -71,7 +71,22 @@ async function main() {
   // Sesi ALUR BARU (gabung) bukan alur lama — tidak menghalangi. Di produksi sebelum
   // rilis jumlahnya 0; dikecualikan supaya skrip ini juga benar untuk gladi di staging.
   const gabung = new Set(corong.filter((a) => untukTab(a, paketPer).sesi?.alur === 'GABUNG').map((a) => a.id));
+  // "Belum dikirim" di tab Psikotes (keputusan 31 Oktober 2026): tanpa sesi tes dan
+  // tanpa tautan /s/ — tidak membawa data alur lama, sesudah rilis cukup dikirimi link
+  // gabung. INFO, bukan penghalang, supaya HRD tetap bisa memindahkan kandidat selama
+  // jeda. LINKED tanpa sesi terbaca (janggal: dulu sudah dikirimi link) TETAP penghalang.
+  // Tes teknis (alur lama) tidak dikecualikan.
+  const belumDikirim = new Set(
+    corong
+      .filter((a) => {
+        const u = untukTab(a, paketPer);
+        return u.sesi === null && u.ujian === null && u.status !== 'LINKED';
+      })
+      .map((a) => a.id),
+  );
   const hitungTab = (t: string) => [...tab].filter(([id, x]) => x === t && !gabung.has(id)).length;
+  const psikotesLama = [...tab].filter(([id, x]) => x === 'PSIKOTES' && !gabung.has(id) && !belumDikirim.has(id)).length;
+  const psikotesBelumDikirim = [...tab].filter(([id, x]) => x === 'PSIKOTES' && belumDikirim.has(id)).length;
 
   // Cadangan dari tahap tes: cadangan umum di tab Psikotes/Tes teknis, keputusan
   // sesi RESERVE, atau keputusan CADANGAN atas jawaban tes teknis.
@@ -133,7 +148,7 @@ async function main() {
   });
 
   const penghalang: [string, number][] = [
-    ['Tab Psikotes (alur lama)', hitungTab('PSIKOTES')],
+    ['Tab Psikotes (alur lama: sudah punya link/sesi)', psikotesLama],
     ['Tab Tes teknis (alur lama)', hitungTab('TES_TEKNIS')],
     ['Link psikotes sudah dibuat, belum selesai, masih berlaku', sesiBelumSelesaiHidup],
     ['Tautan tes teknis /s/ masih bisa dibuka (belum dijawab, belum kedaluwarsa)', ujianHidup],
@@ -141,6 +156,11 @@ async function main() {
     ['Antrean WhatsApp undangan psikotes / tes teknis yang belum dibuka (7 hari)', antreanWa],
   ];
   const info: [string, number, string][] = [
+    [
+      'Tab Psikotes — Belum dikirim (tanpa sesi & tanpa tautan /s/)',
+      psikotesBelumDikirim,
+      'tidak membawa data alur lama — sesudah rilis cukup dikirimi link gabung',
+    ],
     [
       'Link psikotes belum selesai di tab LAIN (Tidak lolos, Interview, …)',
       sesiBelumSelesaiLuar,
