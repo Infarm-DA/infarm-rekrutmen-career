@@ -44,9 +44,10 @@ test('13. Undangan interview: saklar di kartu penyunting, Email = umum, WhatsApp
   const asal = await perihal.inputValue();
   await perihal.fill(`${asal} (uji)`);
   await saklar.getByRole('button', { name: 'WhatsApp' }).click();
-  await expect(page.getByText('Variasi WhatsApp', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: '+ Tambah' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: /Undangan interview — variasi WhatsApp/ })).toBeVisible();
+  // Sisi WhatsApp memakai penyunting berversi yang sama dengan psikotes (27 Oktober 2026).
+  await expect(page.getByText('Versi WhatsApp · semua lowongan', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '+ Tambah versi' }).locator('visible=true')).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Undangan interview — Umum/ }).locator('visible=true')).toHaveCount(1);
   await expect(perihal, 'sisi email disembunyikan').toBeHidden();
   await tangkap(page, 'template-interview-wa');
   await page.getByRole('group', { name: 'Saluran' }).locator('visible=true').getByRole('button', { name: 'Email' }).click();
