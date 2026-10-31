@@ -1252,6 +1252,10 @@ Keempat pilihan pelaksanaan Tahap 5 (konsistensi mapping) **disetujui**:
     hanya bisa dikirim satu kali; selesaikan sebelum tenggat; (gabungan) terbuka setelah
     semua tes psikotes selesai. Keterangan terkunci seragam "Isi formulir data diri
     dulu.". Ejaan "psikotes"/"tes", kecuali isi yang ditulis HRD (dilaporkan).
+28. **Kirim ulang undangan TETAP mengirim teks surat yang dulu terkirim** (31 Oktober 2026,
+    saat uji manual Tahap 8): bukan template terbaru. Kandidat menerima bunyi yang sama
+    dengan surat pertamanya; template baru (`{{isi_tes}}`, `{{aturan_waktu}}`) berlaku untuk
+    link yang baru dikirim. Sesi yang belum pernah dikirimi surat tetap memakai template.
 
 ## 10. Keputusan lama yang dibatalkan
 
