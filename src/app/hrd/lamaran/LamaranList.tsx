@@ -8,6 +8,7 @@ import { KELAS_LENCANA } from '@/lib/lencana';
 import { IconUnduh } from '../_ui/Icons';
 import Modal, { KakiModal } from '../_ui/Modal';
 import { GantiLink } from '../_ui/GantiLink';
+import { RiwayatSesi } from '../_ui/RiwayatSesi';
 import TinjauJawaban from '../_ui/TinjauJawaban';
 import TinjauHasilTes, { type HasilSesi } from '../_ui/TinjauHasilTes';
 import JadwalInterview, { type JadwalSesi } from '../_ui/JadwalInterview';
@@ -4485,6 +4486,11 @@ export default function LamaranList({
                   }}
                 />
               </section>
+            )}
+
+            {/* Riwayat tindakan per sesi (9i butir 10) — semua HRD. */}
+            {rincianLamaran.testSessionId && (
+              <RiwayatSesi key={`riwayat-${rincianLamaran.testSessionId}`} sesiId={rincianLamaran.testSessionId} />
             )}
 
             {/* Skema sudah disaring saat disimpan; diperiksa lagi di sini

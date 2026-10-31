@@ -41,6 +41,7 @@ import {
   tenggatWib,
   type PengerjaanUntukBuka,
 } from '../src/lib/sesi-buka';
+import { susunRiwayatSesi, teksPerpanjang } from '../src/lib/riwayat-sesi';
 import {
   BATAS_JENDELA_MENIT,
   kalimatDuaHrd,
@@ -599,6 +600,21 @@ console.log('\nPerpanjang link (9h):');
   benar('Detail kandidat: Ganti link hanya untuk admin', ll.includes('adminSaya && rincianLamaran.testSessionId && ('));
   const gl = readFileSync('src/app/hrd/_ui/GantiLink.tsx', 'utf8');
   benar('Ganti link: konfirmasi sebelum jalan, Salin, kirim ulang', gl.includes('Ya, ganti link') && gl.includes("'Salin'") && gl.includes('Kirim ulang ke kandidat'));
+  // Riwayat per sesi di Detail kandidat (9i butir 10).
+  const rw = susunRiwayatSesi({
+    log: [
+      { pada: '2026-10-30T02:00:00.000Z', oleh: 'Ani', action: 'COMMENT', note: 'Menampilkan ulang link tes.' },
+      { pada: '2026-10-31T02:00:00.000Z', oleh: 'Budi', action: 'RECALCULATED', note: null },
+    ],
+    perpanjang: [{ pada: '2026-10-30T09:00:00.000Z', oleh: 'Ani', sasaran: 'sesi:x', sebelum: { tenggat: '2026-10-31T16:59:59.999Z' }, sesudah: { tenggat: '2026-11-07T16:59:59.999Z', alasan: 'sakit', linkDitampilkan: true } }],
+  });
+  sama('riwayat: terbaru dulu, dua sumber digabung', rw.map((b) => b.oleh + ':' + b.sumber), ['Budi:TINDAKAN', 'Ani:PERPANJANG', 'Ani:TINDAKAN']);
+  sama('riwayat: aksi tanpa catatan pakai labelnya', rw[0].teks, 'Menghitung ulang hasil.');
+  benar('riwayat: perpanjang menyebut tenggat baru, link tampil, alasan', rw[1].teks.includes('sampai 7 Nov 2026') && rw[1].teks.includes('Link ditampilkan') && rw[1].teks.includes('Alasan: sakit'));
+  sama('riwayat: perpanjang tautan disebut tautan', teksPerpanjang('tautan:y', {}, {}), 'Memperpanjang tautan.');
+  const rr = readFileSync('src/app/api/hrd/sessions/[sessionId]/riwayat/route.ts', 'utf8');
+  benar('route riwayat: semua HRD (getApiHrdUser), baca saja', rr.includes('getApiHrdUser()') && !['.create(', '.update(', '.delete(', '.upsert('].some((x) => rr.includes(x)));
+  benar('Detail kandidat: bagian Riwayat untuk semua HRD', ll.includes('<RiwayatSesi'));
 }
 
 async function ujiAntreanSimpan() {
