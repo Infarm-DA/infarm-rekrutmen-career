@@ -440,6 +440,26 @@ dibekukan. Rencana bertahap: `docs/rencana/rencana-9i-psikotes-tes-teknis.md` (T
 "Lolos" di tab Tes teknis dan Tahap 1 Perpanjang link sudah dibangun). Sampai dibangun,
 seluruh aturan "tes teknis sesudah lolos psikotes" di berkas ini tetap berlaku.
 
+**Tahap 6 (data & server alur gabung) DIBANGUN 31 Oktober 2026** — migrasi
+`20261111090000_alur_gabung` (`test_sessions.alur`, `screening_submissions.test_session_id`).
+Aturan murninya `src/lib/alur-gabung.ts` (`cek:sesi`):
+
+- Setiap link psikotes baru = sesi `alur = 'GABUNG'`; kalau lowongan memakai tes teknis,
+  tautan tes teknis **tanpa token** ikut dibuat di transaksi yang sama (`buatTesTeknisSesi()`).
+  Lowongan tes teknis saja = sesi GABUNG tanpa psikotes. Tautan ujian bertoken (`/s/`) tidak
+  diterbitkan lagi (`terbitkanTautan()` menolak UJIAN).
+- Kandidat mengerjakan tes teknis di `/t/[token]/tes-teknis` — gerbang `gerbangTesTeknis()`:
+  data diri, semua psikotes selesai (waktu habis = selesai), masa berlaku SESI. Isian baku
+  diisi server dari data diri. Satu kali kirim, simpan sementara, tanpa batas waktu sendiri.
+- **Sesi GABUNG baru COMPLETED kalau psikotes DAN tes teknis selesai** (`sesiSelesai()`).
+  Masa berlaku tes teknis disamakan dengan sesi di setiap penulis masa berlaku sesi.
+- Keputusan sesi GABUNG dikunci "Tes teknis belum dikerjakan." sampai tes teknis dijawab,
+  kecuali link kedaluwarsa (`keputusanHasilTes()` / `pilihTidakLolos()`, `cek:tahap`).
+  `SesiUntukTahap.alur` WAJIB; sesi GABUNG tidak pernah masuk tab Tes teknis lama.
+- "Batalkan cadangan" dari tahap tes → `tarikKeAlurGabung()` (9i butir 6).
+- Tab gabungan, lencana, Tinjau hasil satu jendela (Tahap 7), template gabungan (Tahap 8),
+  dan izin user gabung (Tahap 9) BELUM — sampai itu tab Psikotes yang menampung sesi GABUNG.
+
 **SYARAT MERGE branch `progress-rekrutmen-ringkas` ke `main` (strategi rilis 9i A):**
 masa peralihan dua alur TIDAK dibangun, jadi merge hanya boleh ketika **tidak ada
 kandidat yang masih memakai alur lama** psikotes/tes teknis. Sebelum merge, jalankan ke

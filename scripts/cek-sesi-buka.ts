@@ -854,6 +854,9 @@ void ujiAntreanSimpan().then(ujiAntreanUrut).then(() => {
   benar('status sesi dihitung ulang dengan sesiSelesai() (aktifkan / perpanjang / buka kembali)', ss.includes('if (sesiSelesai({ gabung: session.alur === ALUR_GABUNG, attempts, tesTeknis: tt })) {'));
   sama('masa berlaku tes teknis ikut sesi di 4 tempat (perpanjang +N, buka kembali, Perpanjang link, undangan terkirim)', (ss.match(/await samakanMasaTesTeknis\((db|tx), /g) ?? []).length, 4);
   sama('tes teknis belum dijawab dibaca sebagai pengerjaan yang belum selesai (3 pemeriksa buka kembali)', (ss.match(/pengerjaanGabung\(/g) ?? []).length, 3);
+  const sesuai = ss.slice(ss.indexOf('export async function sesuaikanTesDenganLowongan('), ss.indexOf('\nexport ', ss.indexOf('export async function sesuaikanTesDenganLowongan(') + 10));
+  benar('Sesuaikan tes tidak menyentuh tes teknis (9i butir 10)', sesuai.length > 0 && !sesuai.includes('screeningSubmission'));
+  benar('simulasi tidak pernah alur gabung', ss.includes('alur: input.simulasi ? null : (input.alur ?? null),'));
 }
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
   if (gagal > 0) process.exitCode = 1;

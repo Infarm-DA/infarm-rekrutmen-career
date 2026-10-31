@@ -202,7 +202,28 @@ berubah di tengah jalan" sama sekali.
   terkunci/tidak; darurat admin sekali pakai), `cek:screening` (dokumen terkunci,
   gandakan dokumen), `cek:sesi` (Sesuaikan tes khusus admin).
 
-## Tahap 6 — alur gabung: data & server (9i butir 1–4, 10)
+## Tahap 6 — alur gabung: data & server (9i butir 1–4, 10) — **SELESAI**
+
+> **Dibangun 31 Oktober 2026** (typecheck, `cek:sesi`, `cek:tahap`, `cek:screening`,
+> `cek:lowongan`; migrasi `20261111090000_alur_gabung` sudah di STAGING). Keputusan HRD 9i
+> butir 16–20. Pilihan pelaksanaan:
+> - **Sesi gabung baru COMPLETED kalau psikotes DAN tes teknis selesai** (`sesiSelesai()`
+>   di `alur-gabung.ts`) — supaya kandidat masih bisa membuka link yang sama untuk tes
+>   teknis. Riwayat `selesai` ditulis saat itu (satu tahap, 9i butir 11).
+> - Masa berlaku tes teknis DISAMAKAN dengan sesi di setiap penulisnya (Perpanjang link,
+>   Buka kembali, Perpanjang +N, undangan terkirim); gerbangnya membaca masa berlaku sesi.
+> - Halaman tes teknis memakai `FormScreeningKandidat` mode `tesTeknis` (tanpa isian baku,
+>   simpan sementara otomatis 2,5 detik setelah ketikan terakhir). Skema isian & pembaca
+>   isian sementara dipindah ke `src/lib/` supaya `/s/` dan tes teknis satu sumber.
+> - **Benturan tambahan** yang ditemukan saat membangun: sesudah "Pindahkan ke Interview",
+>   tautan tes teknis yang sudah dijawab akan menarik kandidat ke tab Tes teknis lama —
+>   `SesiUntukTahap.alur` jadi wajib dan `tahap.ts` melewati tahap itu untuk sesi GABUNG.
+> - **Batalkan cadangan** kini juga muncul untuk cadangan keputusan sesi (Cadangkan di
+>   Tinjau hasil / massal); sebelumnya hanya dari halaman sesi.
+> - Tab Tes teknis: tombol jadi "Kirim link tes teknis" (sesi GABUNG lewat jendela kirim
+>   link); template naskahnya masih undangan psikotes sampai Tahap 8.
+> - Spek lama yang menerbitkan tautan ujian terpisah (`uji/e2e/alur-lengkap.ts`,
+>   `uji/screenshot/isi-data.ts`) belum disesuaikan — ikut pengujian akhir.
 
 Migrasi `2026111109xxxx_alur_gabung` (hanya menambah, nama sesudah `20261110090000`):
 - `test_sessions.alur` TEXT NULL — `'GABUNG'` untuk sesi alur baru. Tetap perlu walau masa
