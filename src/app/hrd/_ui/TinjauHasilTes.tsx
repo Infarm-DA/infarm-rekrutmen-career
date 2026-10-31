@@ -97,6 +97,8 @@ export type HasilSesi = {
    * dikerjakan orang terbaca seolah tidak pernah ada, tanpa satu pun error.
    */
   ujianId: string | null;
+  /** Sesi alur gabung: tes teknis ikut link ini (9i Tahap 7). null = sesi lama / tanpa tes teknis. */
+  tesTeknisGabung?: 'BELUM' | 'DIJAWAB' | null;
   /** Jawaban PRESCREENING (tahap Lolos CV) yang sudah masuk (20 Oktober 2026). */
   prescreeningId: string | null;
   /** Prescreening dijawab tapi SoW-nya tidak disetujui — lencana amber pada tabnya. */
@@ -346,7 +348,7 @@ export default function TinjauHasilTes({
       ? TAB_PRE
       : hasil.screeningId
       ? TAB_FORM
-      : hasil.ujianId
+      : hasil.ujianId && !hasil.tesTeknisGabung
         ? TAB_UJIAN
         : (hasil.tes[0]?.attemptId ?? TAB_FORM),
   );
@@ -545,7 +547,9 @@ export default function TinjauHasilTes({
         ]
       : []),
     ...(hasil.screeningId ? [{ kunci: TAB_FORM, teks: 'Hasil form' }] : []),
-    ...(hasil.ujianId ? [{ kunci: TAB_UJIAN, teks: 'Ujian tulis' }] : []),
+    // Sesi lama: tab tes teknis di depan (seperti dulu). Alur gabung: di BELAKANG tab
+    // psikotes — urutan pengerjaannya — dan selalu ada, juga saat belum dijawab.
+    ...(hasil.ujianId && !hasil.tesTeknisGabung ? [{ kunci: TAB_UJIAN, teks: 'Tes teknis' }] : []),
     ...hasil.tes.map((t, i) => ({
       kunci: t.attemptId,
       teks: t.nama,
@@ -554,6 +558,15 @@ export default function TinjauHasilTes({
       // keputusan — catatan engine, atau hasil yang belum bisa dibaca.
       lencana: lencanaTes(t),
     })),
+    ...(hasil.tesTeknisGabung
+      ? [
+          {
+            kunci: TAB_UJIAN,
+            teks: 'Tes teknis',
+            lencana: hasil.tesTeknisGabung === 'BELUM' ? { teks: 'belum dijawab', nada: 'amber' as const } : undefined,
+          },
+        ]
+      : []),
     ...(adaPenilai
       ? [
           {
@@ -730,6 +743,11 @@ export default function TinjauHasilTes({
       <div className="min-h-0 flex-1 overflow-y-auto bg-zinc-50 px-6 py-5">
         {tab === TAB_NILAI ? (
           <PanelPenilaian sesiId={hasil.sesiId} onDilihat={segarkan} />
+        ) : tab === TAB_UJIAN && hasil.tesTeknisGabung === 'BELUM' ? (
+          <p className="rounded-xl border border-zinc-200 bg-white p-4 text-isi text-tinta-redup">
+            Tes teknis belum dikerjakan kandidat. Tes ini terbuka setelah semua psikotes selesai, lewat link
+            yang sama. Keputusan baru bisa diambil setelah tes teknisnya dijawab — kecuali link kedaluwarsa.
+          </p>
         ) : tab === TAB_PRE && hasil.prescreeningWa ? (
           <PrescreeningWa p={hasil.prescreeningWa} />
         ) : tab === TAB_FORM || tab === TAB_UJIAN || tab === TAB_PRE ? (

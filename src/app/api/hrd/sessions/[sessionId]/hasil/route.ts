@@ -34,6 +34,9 @@ const isiHasil = {
   candidate: { select: { fullName: true, email: true, positionApplied: true } },
   position: { select: { name: true, jabatan: true, posisi: true } },
   decidedBy: { select: { name: true } },
+  // Alur gabung (9i Tahap 7): tab "Tes teknis" juga saat belum dijawab (terkunci / belum).
+  alur: true,
+  tesTeknis: { where: { jenis: 'UJIAN' }, orderBy: { createdAt: 'desc' }, take: 1, select: { status: true } },
   attempts: {
     orderBy: { sequence: 'asc' },
     select: {
@@ -255,6 +258,9 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
       // ulang mematikan yang lama, jadi yang lama bukan jawaban yang dicari.
       screeningId: jawabanTerakhir(sesi.applications[0]?.screenings ?? [], 'FORM'),
       ujianId: jawabanTerakhir(sesi.applications[0]?.screenings ?? [], 'UJIAN'),
+      // Sesi alur gabung: keadaan tes teknis yang ikut link ini — tab-nya selalu ada
+      // (9i butir 7), termasuk saat masih terkunci / belum dijawab.
+      tesTeknisGabung: sesi.alur === 'GABUNG' && sesi.tesTeknis[0] ? (sesi.tesTeknis[0].status === 'MENUNGGU' ? 'BELUM' : 'DIJAWAB') : null,
       // Tab "Prescreening" (20 Oktober 2026, keputusan HRD bagian 5).
       prescreeningId: jawabanTerakhir(sesi.applications[0]?.screenings ?? [], 'PRESCREENING'),
       // Lencana amber "SoW tidak disetujui" pada tab Prescreening (mockup

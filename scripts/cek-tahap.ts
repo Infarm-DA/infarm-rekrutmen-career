@@ -2356,6 +2356,11 @@ console.log('\nTombol yang dibuang dari tab Psikotes & Tes teknis (9h butir 2):'
   // Sesi lama (alur NULL) tetap aturan Tahap 3.
   const lamaD = dasarTidakLolos(lam({ status: 'LINKED', sesi: { ...sesiBelumMulai, dataDiri: true, status: 'EXPIRED', attempts: [{ status: 'IN_PROGRESS' }] } }), 'PSIKOTES', 'KEDALUWARSA', true);
   sesuai('sesi lama kedaluwarsa tanpa tes selesai → tetap tidak bisa diputuskan (aturan Tahap 3)', [keputusanHasilTes(lamaD).cadangkan.boleh, pilihTidakLolos(lamaD).boleh].join(), 'false,false');
+  const th = readFileSync('src/app/hrd/_ui/TinjauHasilTes.tsx', 'utf8');
+  const rh = readFileSync('src/app/api/hrd/sessions/[sessionId]/hasil/route.ts', 'utf8');
+  sesuai('Tinjau hasil satu jendela: tab Tes teknis sesi gabung selalu ada (juga saat belum dijawab), sesudah tab psikotes', rh.includes('tesTeknisGabung:') && th.includes('...(hasil.tesTeknisGabung') && th.indexOf('...(hasil.tesTeknisGabung') > th.indexOf('...hasil.tes.map('), true);
+  sesuai('Tinjau hasil: tes teknis belum dijawab ditulis terang, bukan kosong', th.includes("tab === TAB_UJIAN && hasil.tesTeknisGabung === 'BELUM'"), true);
+  sesuai('Tinjau hasil: label versi paket tetap di kepala', th.includes('hasil.labelPaket &&'), true);
   const llx = readFileSync('src/app/hrd/lamaran/LamaranList.tsx', 'utf8');
   sesuai('tab Tes teknis: tautan ujian tidak dikirim terpisah lagi (baris & massal)', llx.includes("TES_TEKNIS: ['KIRIM_TES', 'PERPANJANG', 'TINJAU_HASIL'],") && llx.includes("TES_TEKNIS: ['KIRIM_TES'],") && !llx.includes("TES_TEKNIS: ['KIRIM_UJIAN'"), true);
   const ppt = readFileSync('src/lib/perpanjang-tautan.ts', 'utf8');
