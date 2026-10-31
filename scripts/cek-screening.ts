@@ -1390,6 +1390,17 @@ console.log('\nM1 — bulan & tahun, tautan bahan, petunjuk:');
   sama('tes teknis sesi gabung: tanpa token, terikat sesi, masa berlaku dari sesi', !bts.includes('tokenId') && bts.includes('testSessionId: d.testSessionId') && bts.includes('expiresAt: d.expiresAt'), true);
   const la = readFileSync('src/lib/lamaran-aksi.ts', 'utf8');
   sama('link psikotes: alur GABUNG + tes teknis di transaksi yang sama', la.includes('alur: ALUR_GABUNG') && la.indexOf('await buatTesTeknisSesi(tx') > 0 && la.indexOf('await buatTesTeknisSesi(tx') < la.indexOf("keadaan: 'link_terbit', olehId: args.olehId, testSessionId: session.id"), true);
+  // Tes teknis alur gabung lewat link /t/ (9i Tahap 6).
+  const rt = readFileSync('src/app/api/candidate/[token]/tes-teknis/route.ts', 'utf8');
+  const pt = readFileSync('src/app/t/[token]/tes-teknis/page.tsx', 'utf8');
+  const tk = readFileSync('src/lib/tes-teknis-kandidat.ts', 'utf8');
+  sama('halaman & route tes teknis memakai gerbang yang SAMA', rt.includes('bukaTesTeknisKandidat(params.token)') && pt.includes('bukaTesTeknisKandidat(params.token)') && tk.includes('gerbangTesTeknis({'), true);
+  sama('isian baku dari data diri: kiriman browser ditimpa server', rt.includes('isian: { ...buka.baku, jawaban: body.jawaban }'), true);
+  sama('isian baku tidak ditanyakan di halaman tes teknis', pt.includes('isianBaku={[]}') && readFileSync('src/app/s/[token]/FormScreeningKandidat.tsx', 'utf8').includes('const tampilBaku = langkahKe === 0 && !tesTeknis;'), true);
+  sama('pemeriksa jawaban yang sama dengan /s/ (periksaIsianKandidat)', tl.slice(tl.indexOf('export async function kirimTesTeknisSesi(')).includes('periksaIsianKandidat(pertanyaanTautan(d.tautan), bersih, d.pilihan)'), true);
+  sama('satu kali kirim: hanya tautan MENUNGGU milik sesi ini', tl.includes('where: { id: d.tautan.id, testSessionId: d.testSessionId, status: StatusScreening.MENUNGGU },'), true);
+  sama('pilihan jenjang/posisi = lowongan sesi sendiri (lowongan ditutup tidak menghalangi)', tk.includes('jabatan: baku.jabatan ? [baku.jabatan] : []'), true);
+  sama('skema isian SATU untuk /s/ dan tes teknis', readFileSync('src/app/api/screening/[token]/route.ts', 'utf8').includes("from '@/lib/isian-kandidat-skema'") && rt.includes("from '@/lib/isian-kandidat-skema'"), true);
 }
 console.log('');
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);

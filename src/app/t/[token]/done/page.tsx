@@ -4,6 +4,7 @@ import { parsePublicToken, verifySignature } from '@/lib/candidate-token';
 import { LogoKandidat } from '@/app/_ui/LogoKandidat';
 import PemberitahuanVersi from '@/app/_ui/PemberitahuanVersi';
 import { kelasTombol } from '@/app/hrd/_ui/Tombol';
+import { alurGabung, keteranganTesTeknis } from '@/lib/alur-gabung';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,6 +32,22 @@ export default async function DonePage({
     (a) => a.status === 'NOT_STARTED' || a.status === 'IN_PROGRESS',
   ) ?? [];
 
+  // Alur gabung (9i butir 19): psikotes terakhir selesai → kembali ke daftar tes,
+  // tes teknis menunggu di sana. Dibaca langsung karena halaman ini tidak memakai
+  // resolveCandidateSession().
+  const tesTeknis =
+    session && alurGabung(session) && pending.length === 0
+      ? await prisma.screeningSubmission.findFirst({
+          where: { testSessionId: session.id, jenis: 'UJIAN' },
+          orderBy: { createdAt: 'desc' },
+          select: { status: true },
+        })
+      : null;
+  const tesTeknisMenunggu = tesTeknis?.status === 'MENUNGGU' && session !== null && session.expiresAt.getTime() > Date.now();
+  const tenggatTeks = session
+    ? `${new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Asia/Jakarta' }).format(session.expiresAt)} WIB`
+    : '';
+
   return (
     <main className="mx-auto flex min-h-screen max-w-lg items-center p-6">
       <div className="w-full rounded-xl border border-zinc-100 bg-white p-6 shadow-kartu text-center">
@@ -45,7 +62,14 @@ export default async function DonePage({
             : 'Terima kasih, jawaban Anda sudah tersimpan.'}
         </p>
 
-        {pending.length > 0 ? (
+        {tesTeknisMenunggu ? (
+          <>
+            <p className="mt-4 text-dasar text-zinc-600">{keteranganTesTeknis(tenggatTeks)}</p>
+            <Link href={`/t/${params.token}`} className={kelasTombol('utama', 'sedang', 'mt-4')}>
+              Kembali ke daftar tes
+            </Link>
+          </>
+        ) : pending.length > 0 ? (
           <>
             <p className="mt-4 text-dasar text-zinc-600">
               Masih ada {pending.length} test yang harus Anda kerjakan.

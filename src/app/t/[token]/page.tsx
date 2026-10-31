@@ -9,6 +9,8 @@ import {
   type SessionGuardError,
 } from '@/lib/candidate-session';
 import { namaUntukKandidat } from '@/lib/nama-tes';
+import { PESAN_TOLAK_TES_TEKNIS, alurGabung, gerbangTesTeknis, keteranganTesTeknis } from '@/lib/alur-gabung';
+import { cariTesTeknisSesi } from '@/lib/screening-link';
 import { LogoKandidat } from '@/app/_ui/LogoKandidat';
 import PemberitahuanVersi from '@/app/_ui/PemberitahuanVersi';
 import { kelasTombol } from '@/app/hrd/_ui/Tombol';
@@ -61,6 +63,22 @@ export default async function SessionLandingPage({ params }: { params: { token: 
   await touchAccess(session.id, h.get('x-forwarded-for'), h.get('user-agent'));
 
   const profileDone = Boolean(session.candidateId);
+
+  // Tes teknis alur gabung (9i Tahap 6) — butir terakhir daftar, terbuka setelah
+  // semua psikotes selesai. Keadaannya dari `gerbangTesTeknis()`, sama dengan
+  // halaman & route-nya.
+  const tesTeknis = alurGabung(session) ? await cariTesTeknisSesi(session.id) : null;
+  const gerbangTT = tesTeknis
+    ? gerbangTesTeknis({
+        sesiStatus: session.status,
+        sesiExpiresAt: session.expiresAt,
+        dataDiri: profileDone,
+        attempts: session.attempts,
+        tautan: { dijawab: tesTeknis.status !== 'MENUNGGU' },
+        sekarang: new Date(),
+      })
+    : null;
+  const tenggatTeks = `${new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Asia/Jakarta' }).format(session.expiresAt)} WIB`;
 
   return (
     <main className="mx-auto min-h-screen max-w-7xl p-6">
@@ -159,6 +177,32 @@ export default async function SessionLandingPage({ params }: { params: { token: 
             </li>
           );
         })}
+
+        {tesTeknis && gerbangTT && (
+          <li className="rounded-xl border border-zinc-100 bg-white p-4 shadow-kartu">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
+                {/* Nama di layar kandidat tetap "Tes teknis" — tidak disamarkan (9i butir 5). */}
+                <p className="font-medium">{session.attempts.length + 2}. Tes teknis</p>
+                <p className="text-dasar text-tinta-redup">
+                  {tesTeknis.status !== 'MENUNGGU' ? 'Selesai' : gerbangTT.boleh ? 'Terbuka' : 'Belum dimulai'}
+                </p>
+              </div>
+              {gerbangTT.boleh && (
+                <Link href={`/t/${params.token}/tes-teknis`} className={kelasTombol('utama', 'sedang')}>
+                  Lanjut ke Tes teknis
+                </Link>
+              )}
+            </div>
+            {gerbangTT.boleh ? (
+              <p className="mt-2 rounded-lg bg-brand-50 p-2.5 text-meta text-tinta">{keteranganTesTeknis(tenggatTeks)}</p>
+            ) : gerbangTT.alasan !== 'SUDAH_DIJAWAB' ? (
+              <p className="mt-2 rounded-lg bg-zinc-50 p-2.5 text-meta text-tinta-redup">
+                {PESAN_TOLAK_TES_TEKNIS[gerbangTT.alasan]}
+              </p>
+            ) : null}
+          </li>
+        )}
       </ol>
 
       {/* "Boleh dikerjakan dalam urutan mana pun" DIGANTI (21 September 2026,

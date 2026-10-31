@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   adalahJudul,
   bacaRupiah,
@@ -101,6 +101,13 @@ type Props = {
   dataDiri?: boolean;
   /** Isian sementara milik tautan ini — melanjutkan dari langkah terakhir (K-I). */
   sementara?: { isian: IsianKandidat; langkah: number } | null;
+  /**
+   * Tes teknis ALUR GABUNG (9i Tahap 6): dibuka lewat link `/t/`, dikirim ke
+   * route kandidat sendiri, TANPA isian baku (diisi server dari data diri), tanpa
+   * pilihan "tidak bersedia", dan disimpan sementara otomatis (9i butir 18).
+   * `kembali` = alamat daftar tes.
+   */
+  tesTeknis?: { alamat: string; kembali: string } | null;
 };
 
 const kotak =
@@ -120,7 +127,9 @@ export default function FormScreeningKandidat({
   berlakuSampai,
   dataDiri = false,
   sementara = null,
+  tesTeknis = null,
 }: Props) {
+  const alamat = tesTeknis?.alamat ?? `/api/screening/${token}`;
   const s0 = sementara?.isian;
   const [nama, setNama] = useState(s0?.nama ?? awal.nama);
   const [email, setEmail] = useState(s0?.email ?? awal.email);
@@ -275,7 +284,7 @@ export default function FormScreeningKandidat({
    */
   async function simpanSementaraKe(ke: number) {
     try {
-      const res = await fetch(`/api/screening/${token}`, {
+      const res = await fetch(alamat, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ aksi: 'SIMPAN_SEMENTARA', langkah: ke, isian }),
@@ -285,6 +294,20 @@ export default function FormScreeningKandidat({
       setSimpanKabar('Isian belum tersimpan sementara — jangan tutup halaman ini.');
     }
   }
+
+  // Tes teknis disimpan sementara otomatis, 2,5 detik setelah ketikan terakhir
+  // (9i butir 18) — tanpa langkah, jadi tanpa tombol Lanjut yang memicunya.
+  const isianAwalRef = useRef(true);
+  useEffect(() => {
+    if (!tesTeknis) return;
+    if (isianAwalRef.current) {
+      isianAwalRef.current = false;
+      return;
+    }
+    const t = setTimeout(() => void simpanSementaraKe(0), 2500);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isian, tesTeknis]);
 
   function pindahLangkah(ke: number) {
     if (ke > langkahKe && !periksaLangkah(langkahKe)) return;
@@ -306,7 +329,7 @@ export default function FormScreeningKandidat({
     setSibuk(true);
     setKabar(null);
     try {
-      const res = await fetch(`/api/screening/${token}`, {
+      const res = await fetch(alamat, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ aksi: 'SETUJU', ...isian }),
@@ -337,7 +360,7 @@ export default function FormScreeningKandidat({
     setSibuk(true);
     setKabar(null);
     try {
-      const res = await fetch(`/api/screening/${token}`, {
+      const res = await fetch(alamat, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(
@@ -370,6 +393,11 @@ export default function FormScreeningKandidat({
         <div className="w-full rounded-xl border border-zinc-100 bg-white p-6 shadow-kartu">
           <h1 className="mb-2 text-judul-modal font-bold text-tinta">Terkirim</h1>
           <p className="text-zinc-600">{selesai}</p>
+          {tesTeknis && (
+            <a href={tesTeknis.kembali} className={kelasTombol('utama', 'sedang', 'mt-4')}>
+              Kembali ke daftar tes
+            </a>
+          )}
           <p className="mt-4 text-dasar text-tinta-redup">
             Halaman ini sudah tidak perlu dibuka lagi. Jawaban yang sudah dikirim tidak bisa diubah
             dari sini — hubungi tim rekrutmen kalau ada yang perlu dikoreksi.
@@ -379,7 +407,7 @@ export default function FormScreeningKandidat({
     );
   }
 
-  const tampilBaku = langkahKe === 0;
+  const tampilBaku = langkahKe === 0 && !tesTeknis;
   const isiLangkah = langkah[langkahKe] ?? langkah[0];
 
   return (
@@ -391,7 +419,7 @@ export default function FormScreeningKandidat({
           {/* Formulir data diri berjudul sendiri (30 Oktober 2026, keputusan
               pemilik): "Form screening" terbaca seperti tahap seleksi yang
               sudah lewat bagi orang yang baru diundang interview. */}
-          <h1 className="text-judul-modal font-bold text-tinta">{dataDiri ? JUDUL_DATA_DIRI : TANPA_NASKAH.judul}</h1>
+          <h1 className="text-judul-modal font-bold text-tinta">{tesTeknis ? 'Tes teknis' : dataDiri ? JUDUL_DATA_DIRI : TANPA_NASKAH.judul}</h1>
           <p className="mt-1 text-dasar text-tinta-redup">
             Isi paling lambat <strong>{berlakuSampai}</strong>. Sesudah itu tautan ini tidak bisa
             dibuka lagi.
@@ -617,7 +645,7 @@ export default function FormScreeningKandidat({
             </>
           )}
 
-          {simpanKabar && langkah.length > 1 && (
+          {simpanKabar && (langkah.length > 1 || tesTeknis) && (
             <p className="text-center text-meta text-tinta-redup">{simpanKabar}</p>
           )}
 
@@ -625,7 +653,7 @@ export default function FormScreeningKandidat({
               yang di atas: keputusannya tidak bisa dibatalkan kandidat, dan beda
               ukuran itu sendiri mengurangi salah tekan di layar sempit.
               Penekanan pertama hanya membuka konfirmasi, tidak mengeksekusi. */}
-          {terakhir && !menolak ? (
+          {tesTeknis ? null : terakhir && !menolak ? (
             <button
               onClick={() => setMenolak(true)}
               disabled={sibuk}
@@ -678,7 +706,7 @@ export default function FormScreeningKandidat({
           jadi ajakan membalas WhatsApp di sana menunjuk pesan yang tidak ada.
           Prescreening memang datang lewat WhatsApp — kalimatnya tetap. */}
       <p className="mx-auto mt-4 max-w-2xl text-center text-meta text-tinta-redup">
-        {dataDiri ? KAKI_DATA_DIRI : 'Kalau ada yang tidak jelas, balas saja pesan WhatsApp dari tim rekrutmen Infarm.'}
+        {dataDiri || tesTeknis ? KAKI_DATA_DIRI : 'Kalau ada yang tidak jelas, balas saja pesan WhatsApp dari tim rekrutmen Infarm.'}
       </p>
     </main>
   );

@@ -379,6 +379,7 @@ console.log('\nAnggaran tidak termuat di jalur kandidat / user / surat:');
     'src/lib/pengiriman.ts',
     'src/lib/prescreening-wa.ts',
     'src/lib/candidate-session.ts',
+    'src/lib/tes-teknis-kandidat.ts',
     'src/lib/undangan-interview.ts',
     // Lembar Kandidat (Oktober 2026): dibaca halaman /u tanpa login.
     'src/lib/lembar-kandidat.ts',

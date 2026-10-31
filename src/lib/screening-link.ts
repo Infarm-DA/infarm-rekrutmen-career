@@ -2,6 +2,7 @@ import {
   HasilTinjauanScreening,
   JenisTautan,
   Prisma,
+  SessionStatus,
   StatusScreening,
   type BentukJawaban as BentukJawabanDb,
 } from '@prisma/client';
@@ -10,6 +11,7 @@ import { ScreeningError } from './screening-store';
 import { bukaRiwayat, denganRiwayat } from './riwayat-tahap';
 import { jalurLolosTes } from './tidak-lolos';
 import { TRANSAKSI_RIWAYAT } from './riwayat-aturan';
+import { sesiSelesai } from './alur-gabung';
 import { paketScreening, pisahPaket } from './screening-paket';
 import { KUERI_LOWONGAN_DIBUKA } from './lowongan-pilihan';
 import {
@@ -78,6 +80,8 @@ export type AlasanTolakTautan =
  * benar-benar terjadi pada kolom `jenis` (27 Agustus 2026).
  */
 const isiTautan = {
+  // Server saja (riwayat tes teknis alur gabung) — tidak ikut ke props halaman.
+  applicationId: true,
   id: true,
   // Jenis tautan (M1b): formulir data diri berlangkah, ber-WhatsApp, dan boleh
   // disimpan sementara — dibedakan dari sini, bukan dari peran form-nya.
@@ -768,6 +772,89 @@ async function tulisJawabanKandidat(
   }, TRANSAKSI_RIWAYAT);
 }
 
+// ============================================================
+// TES TEKNIS ALUR GABUNG (9i Tahap 6) — lewat link `/t/` sesinya
+// ============================================================
+
+/**
+ * Tautan tes teknis TERBARU milik sesi gabung, dengan isi yang sama dengan
+ * halaman `/s/` (`isiTautan`). Null = sesinya tidak punya tes teknis.
+ */
+export async function cariTesTeknisSesi(testSessionId: string) {
+  return prisma.screeningSubmission.findFirst({
+    where: { testSessionId, jenis: JenisTautan.UJIAN },
+    orderBy: { createdAt: 'desc' },
+    select: isiTautan,
+  });
+}
+
+/** Simpan sementara tes teknis (9i butir 18) — BUKAN mengirim; status tidak berubah. */
+export async function simpanTesTeknisSementara(tautanId: string, isian: unknown) {
+  const hasil = await prisma.screeningSubmission.updateMany({
+    where: { id: tautanId, status: StatusScreening.MENUNGGU },
+    data: { isianSementara: isian as Prisma.InputJsonValue, disimpanSementaraPada: new Date() },
+  });
+  if (hasil.count === 0) throw new JawabanError('Tes teknis sudah dikirim.');
+}
+
+/**
+ * Mengirim tes teknis sesi gabung — SATU kali kirim. Isian baku datang dari data
+ * diri (disusun route), diperiksa `periksaIsianKandidat()` yang sama dengan `/s/`.
+ *
+ * Satu transaksi: jawaban, lalu sesinya ditutup COMPLETED kalau psikotesnya sudah
+ * selesai semua (`sesiSelesai()`). Riwayat tahap mencatat SATU kejadian: `selesai`
+ * kalau sesinya selesai (alur gabung diukur sebagai satu tahap, 9i butir 11),
+ * selain itu `menjawab`.
+ */
+export async function kirimTesTeknisSesi(d: {
+  tautan: TautanTerbuka;
+  testSessionId: string;
+  isian: IsianKandidat;
+  pilihan: PilihanLowongan;
+  jejak: JejakPenekan;
+}) {
+  const bersih = rapikanIsianKandidat(d.isian);
+  const masalah = periksaIsianKandidat(pertanyaanTautan(d.tautan), bersih, d.pilihan);
+  if (masalah.length > 0) throw new JawabanError('Ada isian yang belum benar.', masalah);
+
+  return prisma.$transaction(async (tx) => {
+    const riwayat = d.tautan.applicationId ? await bukaRiwayat(tx, { lamaranId: d.tautan.applicationId }) : null;
+    const sekarang = new Date();
+    const tulis = await tx.screeningSubmission.updateMany({
+      where: { id: d.tautan.id, testSessionId: d.testSessionId, status: StatusScreening.MENUNGGU },
+      data: {
+        status: StatusScreening.SETUJU,
+        namaDiisi: bersih.nama,
+        emailDiisi: bersih.email,
+        jabatanDiisi: bersih.jabatan || null,
+        posisiDiisi: bersih.posisi || null,
+        jawaban: bersih.jawaban,
+        isianSementara: Prisma.DbNull,
+        agreedAt: sekarang,
+        agreedIp: d.jejak.ip?.slice(0, 100) ?? null,
+        agreedUserAgent: d.jejak.userAgent?.slice(0, 300) ?? null,
+      },
+    });
+    if (tulis.count === 0) throw new JawabanError('Tes teknis sudah dikirim.');
+    const sesi = await tx.testSession.findUniqueOrThrow({
+      where: { id: d.testSessionId },
+      select: { status: true, attempts: { select: { status: true } } },
+    });
+    const selesai =
+      sesi.status !== SessionStatus.CANCELLED &&
+      sesiSelesai({ gabung: true, attempts: sesi.attempts, tesTeknis: { dijawab: true } });
+    if (selesai) {
+      await tx.testSession.update({
+        where: { id: d.testSessionId },
+        data: { status: SessionStatus.COMPLETED, completedAt: sekarang },
+      });
+      await riwayat?.catat({ keadaan: 'selesai', olehId: null, terjadiPada: sekarang, testSessionId: d.testSessionId });
+    } else {
+      await riwayat?.catat({ keadaan: 'menjawab', olehId: null });
+    }
+    return { selesai };
+  }, TRANSAKSI_RIWAYAT);
+}
 // ============================================================
 // KALIMAT UNTUK LAYAR
 // ============================================================
