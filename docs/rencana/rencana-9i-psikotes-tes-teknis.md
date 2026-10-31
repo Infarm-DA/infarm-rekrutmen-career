@@ -383,6 +383,21 @@ langsung).
   tidak pernah punya tautan ujian bertoken; tautan ujian bersesi milik lamaran yang
   sama dengan sesinya.
 
+> **DIBANGUN 31 Oktober 2026**:
+> - Sesi gabung memakai bagian Psikotes yang sudah ada, karena `selesai` ditulis saat
+>   psikotes DAN tes teknis selesai. Tahapnya berlabel "Psikotes & Tes teknis"; baris
+>   "Tes teknis (alur lama)" hanya berisi data lama.
+> - Lowongan tes teknis saja tidak pernah punya baris `mulai`: bagian baru
+>   `PSIKOTES_TEKNIS_SAJA` ("Link terbit → tes teknis dikirim (tanpa psikotes)"), dua
+>   bagian psikotes biasa dilewati. Ditentukan dari SESInya (`sesiTesTeknisSaja()`),
+>   bukan ditebak dari riwayat — sesi lama (alur NULL) selalu aturan lama.
+> - Riwayat jalur baru tidak perlu baris baru: link_terbit · mulai · selesai ·
+>   diputuskan sudah ditulis jalur gabung (Tahap 6–7).
+> - `cek:konsistensi` bagian 13 (4 pemeriksaan); staging 31 Okt: bersih (13 sesi gabung).
+> - Banding staging (baca saja, 77 lamaran berriwayat): selang & ringkasan "Waktu per
+>   tahap" aturan lama vs baru IDENTIK — tidak ada angka data lama yang berubah.
+> - `cek:durasi` 49/0.
+
 ~~Tahap "versi mapping" (9h butir 8)~~ — dihapus (9i jawaban benturan 6g): diganti Tahap 5.
 
 ## Strategi rilis (keputusan A — menggantikan "Masa peralihan")

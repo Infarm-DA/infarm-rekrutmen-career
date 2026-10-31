@@ -478,6 +478,11 @@ Aturan murninya `src/lib/alur-gabung.ts` (`cek:sesi`):
   Prescreening · Hasil tes (`kelompokBagian()`, server `satukanBagianTes()`). K1 menyempitkan
   keduanya. Tes teknis di `/u` beku: hanya yang dijawab sebelum kiriman terakhir
   (`ujianTampilDiTautan()`). `cek:hasil-user`.
+- **Tahap 10 DIBANGUN 31 Oktober 2026**: waktu per tahap sesi gabung = satu tahap
+  "Psikotes & Tes teknis" (bagian psikotes yang ada; `selesai` = keduanya selesai).
+  Lowongan tes teknis saja: bagian `PSIKOTES_TEKNIS_SAJA`, dipilih dari sesinya
+  (`sesiTesTeknisSaja()`, opsi `selangLamaran(…, { tesTeknisSaja })`) — data lama tidak
+  bergeser (dibanding di staging: identik). `cek:durasi`; `cek:konsistensi` bagian 13.
 
 **SYARAT MERGE branch `progress-rekrutmen-ringkas` ke `main` (strategi rilis 9i A):**
 masa peralihan dua alur TIDAK dibangun, jadi merge hanya boleh ketika **tidak ada

@@ -757,6 +757,49 @@ async function main() {
     );
   });
 
+  await bagian('13. Tes teknis alur gabung (9i Tahap 10)', async () => {
+    // Sebelum migrasi alur_gabung terpasang, kolomnya belum ada — cukup diberi tahu.
+    const [kolom] = await prisma.$queryRaw<{ ada: boolean }[]>`
+      SELECT EXISTS (SELECT 1 FROM information_schema.columns
+        WHERE table_name = 'test_sessions' AND column_name = 'alur') AS ada`;
+    if (!kolom.ada) {
+      lapor('info', 'kolom test_sessions.alur belum terpasang (migrasi 20261111090000_alur_gabung)', ['—'], 1);
+      return;
+    }
+    const [jumlah] = await prisma.$queryRaw<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM test_sessions WHERE alur = 'GABUNG' AND simulasi = false`;
+    console.log(`  · sesi alur gabung: ${jumlah.n}`);
+
+    // (a) Masa berlaku tes teknis bersesi = masa berlaku sesinya (satu masa berlaku, 9i butir 3).
+    const masa = await prisma.$queryRaw<{ id: string; sesi: string }[]>`
+      SELECT p.id, s.id AS sesi FROM screening_submissions p JOIN test_sessions s ON s.id = p.test_session_id
+      WHERE p.jenis = 'UJIAN' AND abs(EXTRACT(EPOCH FROM (p.expires_at - s.expires_at))) > 1`;
+    lapor('salah', 'tes teknis bersesi yang masa berlakunya berbeda dari sesinya', masa.map((r) => `tautan ${pendek(r.id)} · sesi ${pendek(r.sesi)}`));
+
+    // (b) Sesi gabung tidak pernah punya tautan ujian BERTOKEN (jalur /s/ lama).
+    const bertoken = await prisma.$queryRaw<{ id: string; sesi: string }[]>`
+      SELECT p.id, s.id AS sesi FROM screening_submissions p
+      JOIN applications a ON a.id = p.application_id
+      JOIN test_sessions s ON s.id = a.test_session_id
+      WHERE p.jenis = 'UJIAN' AND p.token_hash IS NOT NULL AND s.alur = 'GABUNG'
+        AND (p.test_session_id = s.id OR p.created_at >= s.created_at)`;
+    lapor('salah', 'sesi gabung yang punya tautan tes teknis bertoken (/s/)', bertoken.map((r) => `tautan ${pendek(r.id)} · sesi ${pendek(r.sesi)}`));
+
+    // (c) Tes teknis bersesi milik lamaran yang SAMA dengan sesinya.
+    const lain = await prisma.$queryRaw<{ id: string; sesi: string }[]>`
+      SELECT p.id, p.test_session_id AS sesi FROM screening_submissions p
+      WHERE p.jenis = 'UJIAN' AND p.test_session_id IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM applications a
+                        WHERE a.id = p.application_id AND a.test_session_id = p.test_session_id)`;
+    lapor('salah', 'tes teknis bersesi yang lamarannya bukan lamaran sesi itu', lain.map((r) => `tautan ${pendek(r.id)} · sesi ${pendek(r.sesi)}`));
+
+    // (d) Sesi gabung SELESAI padahal tes teknisnya belum dijawab (`sesiSelesai()`).
+    const terlalu = await prisma.$queryRaw<{ sesi: string }[]>`
+      SELECT DISTINCT s.id AS sesi FROM test_sessions s JOIN screening_submissions p ON p.test_session_id = s.id
+      WHERE s.alur = 'GABUNG' AND s.status = 'COMPLETED' AND p.jenis = 'UJIAN' AND p.status = 'MENUNGGU'`;
+    lapor('salah', 'sesi gabung selesai padahal tes teknisnya belum dijawab', terlalu.map((r) => `sesi ${pendek(r.sesi)}`));
+  });
+
   console.log(
     kesalahan === 0
       ? '\nBERES — tidak ada temuan bertanda ✗.'
