@@ -260,6 +260,7 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
       ujianId: jawabanTerakhir(sesi.applications[0]?.screenings ?? [], 'UJIAN'),
       // Sesi alur gabung: keadaan tes teknis yang ikut link ini — tab-nya selalu ada
       // (9i butir 7), termasuk saat masih terkunci / belum dijawab.
+      alurGabung: sesi.alur === 'GABUNG',
       tesTeknisGabung: sesi.alur === 'GABUNG' && sesi.tesTeknis[0] ? (sesi.tesTeknis[0].status === 'MENUNGGU' ? 'BELUM' : 'DIJAWAB') : null,
       // Tab "Prescreening" (20 Oktober 2026, keputusan HRD bagian 5).
       prescreeningId: jawabanTerakhir(sesi.applications[0]?.screenings ?? [], 'PRESCREENING'),

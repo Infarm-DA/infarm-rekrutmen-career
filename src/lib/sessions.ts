@@ -863,6 +863,14 @@ export async function setHiringDecision(
 
   // Mencabut keputusan selalu boleh — HRD bisa salah tekan.
   if (decision === null) {
+    // Alur gabung (9i butir 22): "Pindahkan" meloloskan tes teknis sekaligus, jadi
+    // mencabutnya ikut mengosongkan keputusan tes teknis — keduanya diputuskan ulang.
+    if (session.alur === ALUR_GABUNG) {
+      await q.screeningSubmission.updateMany({
+        where: { testSessionId: sessionId, jenis: JenisTautan.UJIAN, hasilTinjauan: 'LANJUT' },
+        data: { hasilTinjauan: null, reviewedAt: null, reviewedById: null },
+      });
+    }
     return q.testSession.update({
       where: { id: sessionId },
       data: { hiringDecision: null, decisionNote: null, decidedById: olehId, decidedAt: new Date() },

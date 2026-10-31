@@ -1211,6 +1211,18 @@ Keempat pilihan pelaksanaan Tahap 5 (konsistensi mapping) **disetujui**:
     - tab Tes teknis mengirim LINK ("Kirim link tes teknis"); bunyi pesannya masih
       template undangan psikotes sampai template gabungan (Tahap 8).
 
+### Keputusan HRD atas laporan Tahap 7 (31 Oktober 2026)
+
+22. **Kalimat jendela "Pindahkan ke Interview?" untuk sesi gabung** (Tinjau hasil dan aksi
+    massal): kandidat "dinyatakan lolos psikotes dan tes teknis". Kalimat tentang tautan
+    tes teknis yang dikirim dari tab tujuan dihapus. "Masih bisa dicabut dari halaman sesi"
+    dihapus hanya kalau tidak berlaku lagi. Sesi alur lama tetap kalimat lama.
+23. **Penegasan terakhir kirim TIDAK mengulang** "Setelah link pertama terkirim, isian ini
+    dikunci." — cukup di jendela kirim.
+24. **Data uji "UJI-AUDIT-B6 —" di staging DIBIARKAN** untuk uji manual berikutnya.
+    Pembersihan hanya di akhir, sebelum uji menyeluruh, atau ikut terhapus kalau staging
+    diisi ulang.
+
 ## 10. Keputusan lama yang dibatalkan
 
 | Keputusan lama (CLAUDE.md) | Diganti dengan |

@@ -1008,6 +1008,7 @@ export default async function LamaranPage({
     dataDiriDiisi: Boolean(a.testSession?.candidate),
     // Lencana tab "Psikotes & Tes teknis" (9i Tahap 7) — penyusun yang sama dengan chipnya.
     lencana: tab === 'PSIKOTES' ? lencanaPsikotesLamaran(untukTab, keadaan) : null,
+    alurGabung: untukTab.sesi?.alur === 'GABUNG',
     tesDimulai: a.testSession?.attempts.some((t) => t.status !== 'NOT_STARTED') ?? false,
     prescreeningLewatWa: Boolean(barisPreWa),
     tesSelesai:

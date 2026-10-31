@@ -112,6 +112,8 @@ export type LamaranItem = {
   /** Psikotes: data diri sudah diisi = "Dibuka" (9h jawaban 4). */
   dataDiriDiisi: boolean;
   /** Lencana tab "Psikotes & Tes teknis" dari server (9i Tahap 7); null di tab lain. */
+  /** Sesi alur gabung psikotes + tes teknis (9i). */
+  alurGabung: boolean;
   lencana: LencanaPsikotes | null;
   /** Psikotes: ada tes yang sudah dimulai = "Mengerjakan". */
   tesDimulai: boolean;
@@ -5091,7 +5093,10 @@ export default function LamaranList({
               }))}
             />
             <p className="m-0 text-meta text-tinta-redup">
-              Keputusan atas hasil tesnya — sama dengan tombol di Tinjau hasil. Tidak ada pesan yang dikirim.
+              {pindah && jalan.length > 0 && jalan.every((i) => i.alurGabung)
+                ? // Alur gabung (9i butir 22): psikotes & tes teknis diputuskan bersama.
+                  'Kandidat dinyatakan lolos psikotes dan tes teknis, lalu pindah ke tab Interview — sama dengan tombol di Tinjau hasil. Tidak ada pesan yang dikirim.'
+                : 'Keputusan atas hasil tesnya — sama dengan tombol di Tinjau hasil. Tidak ada pesan yang dikirim.'}
             </p>
           </Penegasan>
         );

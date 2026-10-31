@@ -99,6 +99,8 @@ export type HasilSesi = {
   ujianId: string | null;
   /** Sesi alur gabung: tes teknis ikut link ini (9i Tahap 7). null = sesi lama / tanpa tes teknis. */
   tesTeknisGabung?: 'BELUM' | 'DIJAWAB' | null;
+  /** Sesi alur gabung psikotes + tes teknis (9i). */
+  alurGabung?: boolean;
   /** Jawaban PRESCREENING (tahap Lolos CV) yang sudah masuk (20 Oktober 2026). */
   prescreeningId: string | null;
   /** Prescreening dijawab tapi SoW-nya tidak disetujui — lencana amber pada tabnya. */
@@ -975,15 +977,34 @@ export default function TinjauHasilTes({
             if (await putuskan('INTERVIEW')) setTanyaLolos(false);
           }}
         >
-          <p className="m-0">
-            <strong>{hasil.nama}</strong> dinyatakan lolos{' '}
-            {jalurLolos?.boleh && jalurLolos.jalur === 'JAWABAN_UJIAN' ? 'tes teknis' : 'psikotes'} dan pindah
-            ke tab <strong>{tujuanTampil}</strong>.
-          </p>
-          <p className="m-0 text-meta text-tinta-redup">
-            Belum ada yang dikirim ke kandidat. Langkah berikutnya (tautan tes teknis atau jadwal
-            interview) dikirim dari tab tujuan. Keputusan ini masih bisa dicabut dari halaman sesi.
-          </p>
+          {hasil.alurGabung ? (
+            // Alur gabung (9i butir 22): satu keputusan atas keduanya — tes teknis
+            // sudah dikerjakan dan ikut diloloskan. "Cabut keputusan" di halaman
+            // sesi tetap ada dan ikut mengosongkan lolos tes teknisnya.
+            <>
+              <p className="m-0">
+                <strong>{hasil.nama}</strong> dinyatakan lolos{' '}
+                {hasil.tes.length > 0 && hasil.tesTeknisGabung ? 'psikotes dan tes teknis' : hasil.tesTeknisGabung ? 'tes teknis' : 'psikotes'}{' '}
+                dan pindah ke tab <strong>Interview</strong>.
+              </p>
+              <p className="m-0 text-meta text-tinta-redup">
+                Belum ada yang dikirim ke kandidat. Jadwal interview diatur dan dikirim dari tab Interview.
+                Keputusan ini masih bisa dicabut dari halaman sesi.
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="m-0">
+                <strong>{hasil.nama}</strong> dinyatakan lolos{' '}
+                {jalurLolos?.boleh && jalurLolos.jalur === 'JAWABAN_UJIAN' ? 'tes teknis' : 'psikotes'} dan pindah
+                ke tab <strong>{tujuanTampil}</strong>.
+              </p>
+              <p className="m-0 text-meta text-tinta-redup">
+                Belum ada yang dikirim ke kandidat. Langkah berikutnya (tautan tes teknis atau jadwal
+                interview) dikirim dari tab tujuan. Keputusan ini masih bisa dicabut dari halaman sesi.
+              </p>
+            </>
+          )}
         </Penegasan>
       )}
 
