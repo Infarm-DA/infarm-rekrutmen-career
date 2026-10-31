@@ -38,8 +38,13 @@ type Tab = 'prescreening' | 'psikotes' | 'tes-teknis' | 'interview' | 'tidak-lol
  */
 const JENIS_PESAN: { kunci: Tab; judul: string; keterangan: string }[] = [
   { kunci: 'prescreening', judul: 'Prescreening', keterangan: 'WhatsApp · versi per lowongan, dirotasi' },
-  { kunci: 'psikotes', judul: 'Undangan psikotes', keterangan: 'Email · WhatsApp beberapa versi, dirotasi' },
-  { kunci: 'tes-teknis', judul: 'Tes teknis', keterangan: 'Email · WhatsApp beberapa versi, dirotasi' },
+  {
+    kunci: 'psikotes',
+    judul: 'Undangan psikotes & tes teknis',
+    keterangan: 'Email · WhatsApp beberapa versi, dirotasi · isinya mengikuti lowongan',
+  },
+  // Alur lama (tautan /s/ dari tab "Tes teknis (alur lama)") — sesi gabung memakai template di atas.
+  { kunci: 'tes-teknis', judul: 'Tes teknis (alur lama)', keterangan: 'Email · WhatsApp · tautan ujian alur lama' },
   { kunci: 'interview', judul: 'Undangan interview', keterangan: 'Email · WhatsApp beberapa variasi, dirotasi' },
   { kunci: 'tidak-lolos', judul: 'Tidak lolos', keterangan: 'Email · WhatsApp beberapa versi · semua tahap' },
 ];
@@ -313,17 +318,17 @@ async function TabUmum({ jenis }: { jenis: 'PSIKOTES' | 'PENOLAKAN' | 'UJIAN' })
       <KartuUmum
         judul={
           jenis === 'PSIKOTES'
-            ? 'Template undangan psikotes'
+            ? 'Template undangan psikotes & tes teknis'
             : jenis === 'UJIAN'
-              ? 'Template tes teknis'
+              ? 'Template tes teknis (alur lama)'
               : 'Template tidak lolos'
         }
         dipakai={jenis === 'PENOLAKAN' ? 'dipakai semua lowongan & semua tahap' : 'dipakai semua lowongan'}
         keterangan={
           jenis === 'PSIKOTES'
-            ? 'Nama posisi dan paket tes sudah berbeda per kandidat lewat penanda, jadi tidak perlu template per lowongan.'
+            ? 'Satu template untuk link psikotes dan tes teknis. {{isi_tes}} terisi menurut lowongan kandidat: psikotes saja, tes teknis saja, atau keduanya — jadi tidak perlu template per lowongan. Dipakai juga untuk "Kirim link tes teknis" dan Kirim ulang.'
             : jenis === 'UJIAN'
-              ? 'Pesan tautan ujian tulis dari tab Tes teknis. Soal ujiannya sendiri diambil dari lowongan masing-masing.'
+              ? 'Hanya untuk tautan ujian ALUR LAMA (tab "Tes teknis (alur lama)"). Kandidat alur gabung menerima tes teknisnya lewat template undangan psikotes & tes teknis.'
               : 'Satu bunyi untuk tahap mana pun. Template per tahap belum tersedia.'
         }
       />

@@ -24,6 +24,7 @@ import {
   BATAS_EMAIL_SEKALI,
   cakupanTemplate,
   halanganPrescreeningWa,
+  isiTesUntuk,
   memakaiPertanyaan,
   pesanBatasEmail,
   periksaTemplateKiriman,
@@ -837,6 +838,19 @@ export default function JendelaKirim({
                           <span className="text-meta text-amber-800">Belum ada paket tes.</span>
                         )}
                       </div>
+                    )}
+                    {jenis === 'PSIKOTES' && !ulang && ((l.paketTes ?? []).length > 0 || (l.tesTeknis ?? []).length > 0) && (
+                      // Template gabungan (9i Tahap 8): bunyi {{isi_tes}} untuk lowongan ini —
+                      // fungsi yang SAMA dengan yang dipakai server saat mengirim. Link baru
+                      // (`ulang`) membaca isi sesinya sendiri di server, jadi tidak disebut di sini.
+                      <p className="m-0 mt-1 text-meta text-tinta-redup">
+                        {'{{isi_tes}}'} di pesan berbunyi: &ldquo;
+                        {isiTesUntuk({
+                          psikotes: (l.paketTes ?? []).length > 0,
+                          tesTeknis: (l.tesTeknis ?? []).length > 0,
+                        })}
+                        &rdquo;
+                      </p>
                     )}
                     {jenis === 'PSIKOTES' && l.linkPertama && (
                       <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-meta leading-relaxed text-amber-900">

@@ -13,6 +13,7 @@ import {
   BATAS_VERSI_WA,
   halanganPrescreeningWa,
   hurufVersi,
+  KOMBINASI_ISI_TES,
   PENANDA_KIRIMAN,
   penandaUntuk,
   periksaTemplateKiriman,
@@ -77,7 +78,7 @@ type Jenis = 'PRESCREENING_WA' | 'PSIKOTES' | 'PENOLAKAN' | 'UNDANGAN_INTERVIEW'
 
 const JUDUL_JENIS: Record<Jenis, string> = {
   PRESCREENING_WA: 'Prescreening',
-  PSIKOTES: 'Undangan psikotes',
+  PSIKOTES: 'Undangan psikotes & tes teknis',
   PENOLAKAN: 'Tidak lolos',
   UNDANGAN_INTERVIEW: 'Undangan interview',
   UJIAN: 'Tes teknis',
@@ -203,6 +204,9 @@ export default function PenyuntingTemplate({
   const [kabar, setKabar] = useState<{ ok: boolean; teks: string } | null>(null);
   const [tanyaHapus, setTanyaHapus] = useState(false);
   const [salinBuka, setSalinBuka] = useState(false);
+  // Template gabungan (9i Tahap 8): pratinjau untuk ketiga kombinasi lowongan.
+  const [kombinasi, setKombinasi] = useState<(typeof KOMBINASI_ISI_TES)[number]['kunci']>('KEDUANYA');
+  const isiTesContoh = KOMBINASI_ISI_TES.find((k) => k.kunci === kombinasi)?.isi ?? null;
   const kotak = useRef<PenyuntingPesanRef>(null);
 
   const isian = draf[kunciDraf] ?? awal();
@@ -224,7 +228,7 @@ export default function PenyuntingTemplate({
       : null;
   const pratinjauPembuka = pratinjauTemplate(
     { perihal: saluran === 'EMAIL' ? isian.perihal : null, isi: isian.isi },
-    contoh,
+    jenis === 'PSIKOTES' ? { ...contoh, isi_tes: isiTesContoh } : contoh,
   );
   // Email undangan interview: yang ditulis HRD cuma pembukanya — pratinjau
   // menampilkan surat utuh lewat penyusun yang SAMA dengan pengirimnya.
@@ -789,6 +793,17 @@ export default function PenyuntingTemplate({
         <p className={labelBagian}>Pratinjau · kandidat contoh</p>
         {mulai ? (
           <>
+            {jenis === 'PSIKOTES' && (
+              <div className="mt-2">
+                <p className="m-0 mb-1 text-meta text-tinta-redup">Lowongan kandidat contoh:</p>
+                <SaklarSegmen
+                  pilihan={KOMBINASI_ISI_TES.map((k) => ({ kunci: k.kunci, teks: k.label }))}
+                  nilai={kombinasi}
+                  onPilih={setKombinasi}
+                  label="Lowongan kandidat contoh"
+                />
+              </div>
+            )}
             {saluran === 'EMAIL' && pratinjau.perihal !== null && (
               <p className="mt-2 text-isi">
                 <span className="text-meta text-tinta-redup">Perihal: </span>
@@ -819,7 +834,9 @@ export default function PenyuntingTemplate({
                   ? /\{\{\s*rincian\s*\}\}/.test(isian.isi)
                     ? 'Tabel rincian (hari & waktu, tempat, catatan) dan tautan formulir disisipkan di tempat {{rincian}} — jadwalnya contoh, saat dikirim dibaca dari jadwal kandidat. Selebihnya persis seperti yang ditulis di template.'
                     : 'Tanpa {{rincian}}, surat ini tidak memuat jadwal — sisipkan penandanya di tempat rincian jadwal seharusnya muncul.'
-                  : 'Tautan kandidat baru diterbitkan saat dikirim.'}
+                  : jenis === 'PSIKOTES'
+                    ? `{{isi_tes}} terisi "${isiTesContoh ?? ''}" untuk lowongan ini — saat dikirim, isinya mengikuti lowongan (atau isi link) kandidat. Tautan kandidat baru diterbitkan saat dikirim.`
+                    : 'Tautan kandidat baru diterbitkan saat dikirim.'}
             </p>
           </>
         ) : (
