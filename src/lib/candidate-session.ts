@@ -4,6 +4,7 @@ import { benihBaru } from './kraepelin-soal';
 import { parsePublicToken, verifySignature, verifyTokenHash } from './candidate-token';
 import { calculateAttemptResult } from './scoring/run';
 import { isAttemptFinished } from './attempt-status';
+import { alurGabung } from './alur-gabung';
 import { bukaRiwayat } from './riwayat-tahap';
 import { TRANSAKSI_RIWAYAT } from './riwayat-aturan';
 
@@ -408,7 +409,16 @@ export async function closeAttempt(attemptId: string, reason: 'MANUAL' | 'TIMEOU
         status: { in: [AttemptStatus.NOT_STARTED, AttemptStatus.IN_PROGRESS] },
       },
     });
-    if (remaining === 0) {
+    // Alur gabung (9i Tahap 6): psikotes selesai belum berarti sesinya selesai —
+    // kandidat masih harus membuka link yang sama untuk tes teknis. Sesinya baru
+    // COMPLETED saat tes teknisnya dijawab (`sesiSelesai()`).
+    const sesiIni = await tx.testSession.findUniqueOrThrow({
+      where: { id: attempt.testSessionId },
+      select: { alur: true, tesTeknis: { where: { jenis: 'UJIAN' }, orderBy: { createdAt: 'desc' }, take: 1, select: { status: true } } },
+    });
+    const tt = sesiIni.tesTeknis[0];
+    const menungguTesTeknis = alurGabung(sesiIni) && tt !== undefined && tt.status === 'MENUNGGU';
+    if (remaining === 0 && !menungguTesTeknis) {
       const selesai = new Date();
       await tx.testSession.update({
         where: { id: attempt.testSessionId },

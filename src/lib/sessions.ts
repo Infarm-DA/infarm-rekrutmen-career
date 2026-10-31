@@ -1,6 +1,6 @@
-import { AttemptStatus, HiringDecision, Prisma as PrismaNS, SessionStatus, type TestSession } from '@prisma/client';
+import { AttemptStatus, HiringDecision, JenisTautan, Prisma as PrismaNS, SessionStatus, StatusScreening, type TestSession } from '@prisma/client';
 import { prisma } from './prisma';
-import { ALUR_GABUNG } from './alur-gabung';
+import { ALUR_GABUNG, sesiSelesai } from './alur-gabung';
 import { buildCandidateLink, issueCandidateToken, rebuildCandidateLink } from './candidate-token';
 import { catatPengaturan } from './catatan-pengaturan';
 import { isAttemptFinished } from './candidate-session';
@@ -249,7 +249,38 @@ type SessionForAction = {
   candidateId: string | null;
   expiresAt: Date;
   attempts: { status: AttemptStatus }[];
+  /** Alur gabung (9i) — sesi baru COMPLETED kalau tes teknisnya juga dijawab. */
+  alur: string | null;
+  tesTeknis: { status: StatusScreening }[];
 };
+
+/** Tautan tes teknis terbaru sesi gabung → `{ dijawab }` untuk `sesiSelesai()`; null = tidak ada. */
+function ringkasTesTeknis(t: readonly { status: StatusScreening }[]): { dijawab: boolean } | null {
+  return t[0] ? { dijawab: t[0].status !== StatusScreening.MENUNGGU } : null;
+}
+
+/**
+ * Tes teknis sesi gabung yang BELUM dijawab dibaca sebagai satu pengerjaan yang
+ * belum selesai (9i Tahap 6) — supaya `periksaBukaKembali()` tidak menganggap sesi
+ * yang psikotesnya selesai sebagai "seluruh tesnya selesai", dan Perpanjang link
+ * tetap bisa untuk tes teknis yang tertinggal.
+ */
+function pengerjaanGabung<T extends { nama: string; status: AttemptStatus }>(
+  pengerjaan: T[],
+  sesi: { alur: string | null; tesTeknis: readonly { status: StatusScreening }[] },
+): { nama: string; status: AttemptStatus }[] {
+  const tt = ringkasTesTeknis(sesi.tesTeknis);
+  if (sesi.alur !== ALUR_GABUNG || !tt || tt.dijawab) return pengerjaan;
+  return [...pengerjaan, { nama: 'Tes teknis', status: AttemptStatus.NOT_STARTED }];
+}
+
+/** Satu masa berlaku (9i butir 3): tautan tes teknis yang belum dijawab ikut tanggal sesinya. */
+async function samakanMasaTesTeknis(db: Prisma.TransactionClient, sessionId: string, expiresAt: Date) {
+  await db.screeningSubmission.updateMany({
+    where: { testSessionId: sessionId, jenis: JenisTautan.UJIAN, status: StatusScreening.MENUNGGU },
+    data: { expiresAt },
+  });
+}
 
 async function loadForAction(sessionId: string): Promise<SessionForAction> {
   const session = await prisma.testSession.findUnique({
@@ -260,6 +291,8 @@ async function loadForAction(sessionId: string): Promise<SessionForAction> {
       candidateId: true,
       expiresAt: true,
       attempts: { select: { status: true } },
+      alur: true,
+      tesTeknis: { where: { jenis: 'UJIAN' }, orderBy: { createdAt: 'desc' }, take: 1, select: { status: true } },
     },
   });
   if (!session) throw new SessionActionError('Sesi tidak ditemukan.');
@@ -271,9 +304,16 @@ async function loadForAction(sessionId: string): Promise<SessionForAction> {
  * keadaan attempt-nya, bukan dikembalikan ke status sebelum dibatalkan.
  * Status sebelumnya bisa saja sudah basi.
  */
-function statusFromAttempts(session: SessionForAction): SessionStatus {
+function statusFromAttempts(session: {
+  candidateId: string | null;
+  attempts: { status: AttemptStatus }[];
+  alur: string | null;
+  tesTeknis: { dijawab: boolean } | SessionForAction['tesTeknis'] | null;
+}): SessionStatus {
   const attempts = session.attempts;
-  if (attempts.length > 0 && attempts.every((a) => isAttemptFinished(a.status))) {
+  const tt = Array.isArray(session.tesTeknis) ? ringkasTesTeknis(session.tesTeknis) : session.tesTeknis;
+  // Alur gabung: selesai = psikotes DAN tes teknis (`sesiSelesai()`, 9i Tahap 6).
+  if (sesiSelesai({ gabung: session.alur === ALUR_GABUNG, attempts, tesTeknis: tt })) {
     return SessionStatus.COMPLETED;
   }
   if (attempts.some((a) => a.status !== AttemptStatus.NOT_STARTED)) {
@@ -347,8 +387,9 @@ export async function extendSession(sessionId: string, days: number, olehId: str
   const base = Math.max(Date.now(), session.expiresAt.getTime());
   const expiresAt = new Date(base + days * 24 * 60 * 60 * 1000);
 
-  return denganRiwayatSesi(sessionId, { keadaan: 'diperpanjang', olehId, hanyaJikaBerubah: true }, (db) =>
-    db.testSession.update({
+  return denganRiwayatSesi(sessionId, { keadaan: 'diperpanjang', olehId, hanyaJikaBerubah: true }, async (db) => {
+    await samakanMasaTesTeknis(db, sessionId, expiresAt);
+    return db.testSession.update({
       where: { id: sessionId },
       data: {
         expiresAt,
@@ -357,8 +398,8 @@ export async function extendSession(sessionId: string, days: number, olehId: str
         status:
           session.status === SessionStatus.EXPIRED ? statusFromAttempts(session) : session.status,
       },
-    }),
-  );
+    });
+  });
 }
 
 /**
@@ -381,6 +422,8 @@ export async function ringkasBukaKembali(sessionId: string) {
       expiresAt: true,
       invitedEmail: true,
       candidate: { select: { fullName: true } },
+      alur: true,
+      tesTeknis: { where: { jenis: 'UJIAN' }, orderBy: { createdAt: 'desc' }, take: 1, select: { status: true } },
       attempts: {
         orderBy: { sequence: 'asc' },
         select: { status: true, testDefinition: { select: { name: true } } },
@@ -389,10 +432,10 @@ export async function ringkasBukaKembali(sessionId: string) {
   });
   if (!session) throw new SessionActionError('Sesi tidak ditemukan.');
 
-  const pengerjaan = session.attempts.map((a) => ({
-    nama: a.testDefinition.name,
-    status: a.status,
-  }));
+  const pengerjaan = pengerjaanGabung(
+    session.attempts.map((a) => ({ nama: a.testDefinition.name, status: a.status })),
+    session,
+  );
 
   return {
     nama: session.candidate?.fullName ?? session.invitedEmail,
@@ -444,6 +487,8 @@ export async function bukaKembaliSesi(args: {
         orderBy: { sequence: 'asc' },
         select: { status: true, testDefinition: { select: { name: true } } },
       },
+      alur: true,
+      tesTeknis: { where: { jenis: 'UJIAN' }, orderBy: { createdAt: 'desc' }, take: 1, select: { status: true } },
     },
   });
   if (!session) throw new SessionActionError('Sesi tidak ditemukan.');
@@ -453,10 +498,10 @@ export async function bukaKembaliSesi(args: {
 
   const periksa = periksaBukaKembali({
     status: session.status,
-    pengerjaan: session.attempts.map((a) => ({
-      nama: a.testDefinition.name,
-      status: a.status,
-    })),
+    pengerjaan: pengerjaanGabung(
+      session.attempts.map((a) => ({ nama: a.testDefinition.name, status: a.status })),
+      session,
+    ),
   });
   if (!periksa.bisa) throw new SessionActionError(periksa.pesan);
 
@@ -469,8 +514,9 @@ export async function bukaKembaliSesi(args: {
   const updated = await denganRiwayatSesi(
     sessionId,
     { keadaan: 'diperpanjang', olehId: args.olehId ?? null, hanyaJikaBerubah: true },
-    (db) =>
-      db.testSession.update({
+    async (db) => {
+      await samakanMasaTesTeknis(db, sessionId, tanggalnya.berlakuSampai);
+      return db.testSession.update({
         where: { id: sessionId },
         data: {
           expiresAt: tanggalnya.berlakuSampai,
@@ -479,15 +525,15 @@ export async function bukaKembaliSesi(args: {
           status:
             session.status === SessionStatus.EXPIRED
               ? statusFromAttempts({
-                  id: session.id,
-                  status: session.status,
                   candidateId: session.candidateId,
-                  expiresAt: session.expiresAt,
                   attempts: session.attempts.map((a) => ({ status: a.status })),
+                  alur: session.alur,
+                  tesTeknis: ringkasTesTeknis(session.tesTeknis),
                 })
               : session.status,
         },
-      }),
+      });
+    },
   );
 
   return {
@@ -537,6 +583,8 @@ export async function perpanjangSesi(args: {
       tokenId: true,
       simulasi: true,
       attempts: { orderBy: { sequence: 'asc' }, select: { status: true, testDefinition: { select: { name: true } } } },
+      alur: true,
+      tesTeknis: { where: { jenis: 'UJIAN' }, orderBy: { createdAt: 'desc' }, take: 1, select: { status: true } },
     },
   });
   if (!session) throw new SessionActionError('Sesi tidak ditemukan.');
@@ -544,7 +592,10 @@ export async function perpanjangSesi(args: {
 
   const periksa = periksaBukaKembali({
     status: session.status,
-    pengerjaan: session.attempts.map((a) => ({ nama: a.testDefinition.name, status: a.status })),
+    pengerjaan: pengerjaanGabung(
+      session.attempts.map((a) => ({ nama: a.testDefinition.name, status: a.status })),
+      session,
+    ),
   });
   if (!periksa.bisa) throw new SessionActionError(periksa.pesan);
 
@@ -561,11 +612,10 @@ export async function perpanjangSesi(args: {
           status:
             session.status === SessionStatus.EXPIRED
               ? statusFromAttempts({
-                  id: session.id,
-                  status: session.status,
                   candidateId: session.candidateId,
-                  expiresAt: session.expiresAt,
                   attempts: session.attempts.map((a) => ({ status: a.status })),
+                  alur: session.alur,
+                  tesTeknis: ringkasTesTeknis(session.tesTeknis),
                 })
               : session.status,
         },
@@ -573,6 +623,8 @@ export async function perpanjangSesi(args: {
       if (tertulis.count === 0) {
         throw new SessionActionError('Tenggat link ini baru saja diubah orang lain. Muat ulang lalu coba lagi.');
       }
+      // Satu masa berlaku (9i butir 3): tes teknis sesi gabung ikut diperpanjang.
+      await samakanMasaTesTeknis(db, args.sessionId, tenggat.berlakuSampai);
       await catatPengaturan(db, {
         jenis: 'PERPANJANG_LINK',
         sasaran: `sesi:${args.sessionId}`,
@@ -940,7 +992,11 @@ export async function tandaiUndanganTerkirim(sessionId: string) {
   });
 
   const expiresAt = new Date(sekarang.getTime() + session.validForDays * 24 * 60 * 60 * 1000);
-  await prisma.testSession.update({ where: { id: sessionId }, data: { expiresAt } });
+  await prisma.$transaction(async (tx) => {
+    await tx.testSession.update({ where: { id: sessionId }, data: { expiresAt } });
+    // Satu masa berlaku (9i butir 3): tes teknis sesi gabung ikut tanggal ini.
+    await samakanMasaTesTeknis(tx, sessionId, expiresAt);
+  });
 
   return expiresAt;
 }

@@ -847,6 +847,13 @@ void ujiAntreanSimpan().then(ujiAntreanUrut).then(() => {
   sama('selesai: sesi lama tanpa tes tidak pernah COMPLETED', sesiSelesai({ gabung: false, attempts: [], tesTeknis: null }), false);
   sama('keterangan daftar tes', keteranganTesTeknis('7 Nov 2026 23.59 WIB'), 'Satu tes lagi: Tes teknis. Selesaikan sebelum 7 Nov 2026 23.59 WIB.');
   sama('isian baku dari data diri', isianBakuDariDataDiri({ nama: ' Ani ', email: 'ANI@X.ID', jabatan: 'Staff', posisi: null }), { nama: 'Ani', email: 'ani@x.id', jabatan: 'Staff', posisi: '' });
+  console.log('\nAlur gabung: sesi selesai & satu masa berlaku di server');
+  const ss = readFileSync('src/lib/sessions.ts', 'utf8');
+  const cs = readFileSync('src/lib/candidate-session.ts', 'utf8');
+  benar('psikotes terakhir selesai TIDAK menutup sesi gabung yang tes teknisnya belum dijawab', cs.includes('if (remaining === 0 && !menungguTesTeknis) {'));
+  benar('status sesi dihitung ulang dengan sesiSelesai() (aktifkan / perpanjang / buka kembali)', ss.includes('if (sesiSelesai({ gabung: session.alur === ALUR_GABUNG, attempts, tesTeknis: tt })) {'));
+  sama('masa berlaku tes teknis ikut sesi di 4 tempat (perpanjang +N, buka kembali, Perpanjang link, undangan terkirim)', (ss.match(/await samakanMasaTesTeknis\((db|tx), /g) ?? []).length, 4);
+  sama('tes teknis belum dijawab dibaca sebagai pengerjaan yang belum selesai (3 pemeriksa buka kembali)', (ss.match(/pengerjaanGabung\(/g) ?? []).length, 3);
 }
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
   if (gagal > 0) process.exitCode = 1;
