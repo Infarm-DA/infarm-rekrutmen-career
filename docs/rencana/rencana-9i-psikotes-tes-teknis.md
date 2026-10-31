@@ -139,7 +139,32 @@ Tahap kecil tersendiri, sesudah Tahap 5 (memakai Detail kandidat yang sudah ada)
 - Pengunci: `cek:sesi` (Ganti link khusus admin, alasan wajib), `cek:tahap` (tautan
   hanya admin).
 
-## Tahap 5 — konsistensi mapping (9i jawaban benturan 6, keputusan C)
+## Tahap 5 — konsistensi mapping (9i jawaban benturan 6, keputusan C) — **SELESAI**
+
+> **Dibangun 31 Oktober 2026** (diuji lewat kode: typecheck, `cek:lowongan`, `cek:screening`,
+> `cek:sesi`; spek lama `03-perubahan` & `m2a/01-riwayat` disesuaikan, belum dijalankan).
+> Pilihan pelaksanaan yang perlu diketahui:
+> - **"Sudah menerima link"** = `jumlahPenerimaLink()` (`kunci-paket-db.ts`): sesi bukan
+>   simulasi yang punya tes, **ditambah** tautan tes teknis milik lamaran tanpa sesi
+>   (lowongan tanpa psikotes) — supaya lowongan tes-teknis-saja ikut terkunci.
+> - **Darurat satu kali simpan** dikerjakan sebagai isian `darurat: { alasan }` di
+>   permintaan simpan itu sendiri (PAKET / SCREENING / dokumen), bukan catatan yang
+>   "belum terpakai": kuncinya dihitung ulang dari data setiap kali, jadi sesudah
+>   tersimpan lowongan/dokumen terkunci lagi. Tetap tanpa migrasi. Jejaknya
+>   `catatan_pengaturan` jenis `BUKA_KUNCI_PAKET` (sasaran `lowongan:<id>` atau
+>   `dokumen:<akar>`; sebelum → sesudah + alasan), di transaksi yang sama.
+> - **Dokumen terkunci** = dokumen tes teknis yang **dipasang** di lowongan terkunci.
+>   Ditolak: "Simpan sebagai versi baru", Terbitkan yang memberlakukan, dan "Pakai" versi
+>   lama (route lama `form/[id]`, tanpa jalan darurat — lewat penyunting). Simpan draf
+>   tetap boleh. Terbitkan TANPA memberlakukan juga tetap boleh (tidak dikirim ke siapa pun).
+> - **Gandakan dokumen**: menu ⋯ di daftar Dokumen (tes teknis) dan kotak kunci di
+>   penyunting; salinan dari versi berlaku jadi dokumen baru berupa draf
+>   ("Salinan — <judul>").
+> - **Ringkasan link pertama** (6a) hanya di jendela kirim **psikotes**: lowongan tanpa
+>   psikotes (tes teknis saja) dikirim dari tab Tes teknis lewat jalur lama, yang
+>   berganti di Tahap 8.
+> - **Label versi paket** di kepala Tinjau hasil: nama tes per attempt (awalan "Tes"
+>   dibuang) + form dari tautan tes teknis TERAKHIR yang diterbitkan.
 
 Sebelum alur gabung: dengan paket terkunci, alur gabung tidak perlu menangani "paket
 berubah di tengah jalan" sama sekali.
