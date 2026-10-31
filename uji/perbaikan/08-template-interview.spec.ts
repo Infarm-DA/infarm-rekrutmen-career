@@ -32,7 +32,8 @@ test('13. Undangan interview: saklar di kartu penyunting, Email = umum, WhatsApp
   const kartuEmail = judulEmail.locator('xpath=ancestor::div[contains(@class,"rounded")][1]');
   const saklar = kartuEmail.getByRole('group', { name: 'Saluran' });
   await expect(saklar, 'saklar di kartu penyunting').toBeVisible();
-  await expect(page.getByText('Template undangan interview')).toBeVisible();
+  // Judul daftar ada di sisi Email DAN WhatsApp (yang lain disembunyikan) — periksa yang tampil.
+  await expect(page.getByText('Template undangan interview').locator('visible=true')).toHaveCount(1);
   const perihal = page.getByRole('textbox', { name: 'Perihal email' });
   await expect(perihal).toBeVisible();
   await expect(page.getByText(/^Perihal: ?$/).first()).toBeVisible();
