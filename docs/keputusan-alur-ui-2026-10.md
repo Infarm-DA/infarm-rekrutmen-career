@@ -1167,6 +1167,21 @@ sebelum rilis.
 11. **Hitung ulang satu hasil**: tautan di Tinjau hasil yang **hanya terlihat admin**,
     menuju halaman hasil yang sudah ada.
 
+
+### Keputusan HRD atas laporan Tahap 5 (31 Oktober 2026)
+
+Keempat pilihan pelaksanaan Tahap 5 (konsistensi mapping) **disetujui**:
+
+12. **Jalan darurat admin dikirim bersama permintaan simpan** (`darurat: { alasan }`),
+    bukan catatan darurat yang menunggu dipakai. Kunci dihitung ulang dari data setiap
+    kali, jadi sesudah tersimpan langsung terkunci lagi.
+13. **Lowongan yang hanya punya tes teknis ikut terkunci** begitu tautan tes teknisnya
+    terkirim (dihitung sebagai "sudah menerima link").
+14. **Terbitkan versi dokumen tanpa memberlakukan tetap boleh** walau dokumennya
+    terkunci — versi itu tidak dikirim ke siapa pun.
+15. **Ringkasan link pertama** cukup di jendela kirim **psikotes** dulu; lowongan tes
+    teknis saja menyusul saat jalur kirimnya digabung (Tahap 8).
+
 ## 10. Keputusan lama yang dibatalkan
 
 | Keputusan lama (CLAUDE.md) | Diganti dengan |

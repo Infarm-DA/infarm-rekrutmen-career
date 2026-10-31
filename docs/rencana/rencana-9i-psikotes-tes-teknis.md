@@ -143,7 +143,7 @@ Tahap kecil tersendiri, sesudah Tahap 5 (memakai Detail kandidat yang sudah ada)
 
 > **Dibangun 31 Oktober 2026** (diuji lewat kode: typecheck, `cek:lowongan`, `cek:screening`,
 > `cek:sesi`; spek lama `03-perubahan` & `m2a/01-riwayat` disesuaikan, belum dijalankan).
-> Pilihan pelaksanaan yang perlu diketahui:
+> Pilihan pelaksanaan — **disetujui HRD 31 Oktober 2026** (9i butir 12–15):
 > - **"Sudah menerima link"** = `jumlahPenerimaLink()` (`kunci-paket-db.ts`): sesi bukan
 >   simulasi yang punya tes, **ditambah** tautan tes teknis milik lamaran tanpa sesi
 >   (lowongan tanpa psikotes) — supaya lowongan tes-teknis-saja ikut terkunci.
