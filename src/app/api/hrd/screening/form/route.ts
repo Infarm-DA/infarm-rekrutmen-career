@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server';
 import { galatKlien } from '@/lib/galat-klien';
 import { z } from 'zod';
 import { getApiHrdUser } from '@/lib/guards';
-import { ScreeningError, buatDrafForm, buatForm } from '@/lib/screening-store';
+import { ScreeningError, buatDrafForm, buatForm, gandakanForm } from '@/lib/screening-store';
 
 export const dynamic = 'force-dynamic';
 
@@ -46,6 +46,8 @@ const schema = z.discriminatedUnion('action', [
     peran: z.enum(['FORM', 'UJIAN', 'PRESCREENING']).default('FORM'),
   }),
   z.object({ action: z.literal('VERSI'), akarId: z.string().min(1).max(60) }),
+  // "Gandakan dokumen" tes teknis (9i C3) — salinan jadi keluarga baru berupa draf.
+  z.object({ action: z.literal('GANDAKAN'), akarId: z.string().min(1).max(60) }),
 ]);
 
 export async function POST(req: Request) {
@@ -72,7 +74,9 @@ export async function POST(req: Request) {
             judul: parsed.data.judul,
             peran: parsed.data.peran,
           })
-        : await buatDrafForm(parsed.data.akarId, user.id);
+        : parsed.data.action === 'GANDAKAN'
+          ? await gandakanForm(parsed.data.akarId, user.id)
+          : await buatDrafForm(parsed.data.akarId, user.id);
     return NextResponse.json({ ok: true, id: form.id });
   } catch (error) {
     if (error instanceof ScreeningError) {

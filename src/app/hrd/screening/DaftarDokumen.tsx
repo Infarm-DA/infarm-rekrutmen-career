@@ -465,6 +465,24 @@ export default function DaftarDokumen({
             >
               Riwayat versi
             </button>
+            {menuK.peran === 'UJIAN' && (
+              <button
+                type="button"
+                role="menuitem"
+                className={kelasButirMenu()}
+                onClick={async () => {
+                  setMenu(null);
+                  const out = await panggil(
+                    '/api/hrd/screening/form',
+                    { method: 'POST', body: JSON.stringify({ action: 'GANDAKAN', akarId: menuK.akarId }) },
+                    `gandakan-${menuK.akarId}`,
+                  );
+                  if (out && typeof out.id === 'string') router.push(`/hrd/pengaturan-lowongan/dokumen/${out.id}`);
+                }}
+              >
+                Gandakan dokumen
+              </button>
+            )}
             <PemisahMenu />
             <button
               type="button"

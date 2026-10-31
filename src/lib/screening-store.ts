@@ -1,6 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { prisma } from './prisma';
-import { periksaUbahDokumen, type DaruratPaket } from './kunci-paket';
+import { judulSalinan, periksaUbahDokumen, type DaruratPaket } from './kunci-paket';
 import { lowonganTerkunciDokumen } from './kunci-paket-db';
 import { catatPengaturan } from './catatan-pengaturan';
 import { denganRiwayatLowongan } from './riwayat-tahap';
@@ -746,6 +746,58 @@ export async function buatDrafForm(akarId: string, olehId: string) {
       },
     },
     select: isiForm,
+  });
+}
+
+/**
+ * "Gandakan dokumen" (9i C3, 31 Oktober 2026) — HANYA tes teknis. Isi versi yang
+ * berlaku (atau versi tertinggi kalau belum ada yang berlaku) disalin jadi
+ * KELUARGA BARU berupa draf: bebas disunting dan dipasang di lowongan yang belum
+ * terkunci. Dokumen sumbernya tidak disentuh, jadi kandidat yang sudah menerima
+ * link tetap memakai isi yang beku.
+ */
+export async function gandakanForm(akarId: string, olehId: string) {
+  const akar = await prisma.screeningForm.findUnique({
+    where: { id: akarId },
+    select: { akarId: true, peran: true, arsipPada: true },
+  });
+  if (!akar || akar.akarId !== null) throw new ScreeningError('Dokumen tidak ditemukan.');
+  if (akar.peran !== 'UJIAN') throw new ScreeningError('Gandakan dokumen hanya untuk tes teknis.');
+  if (akar.arsipPada !== null) throw new ScreeningError('Dokumen ini sudah dihapus dari pustaka.');
+
+  const sumber =
+    (await formAktif(akarId)) ??
+    (await prisma.screeningForm.findFirst({
+      where: seKeluarga(akarId),
+      orderBy: [{ version: { sort: 'desc', nulls: 'last' } }, { updatedAt: 'desc' }],
+      select: isiForm,
+    }));
+  if (!sumber) throw new ScreeningError('Dokumen tidak ditemukan.');
+
+  return prisma.screeningForm.create({
+    data: {
+      judul: judulSalinan(sumber.judul),
+      jenisId: null,
+      peran: 'UJIAN',
+      petunjuk: sumber.petunjuk,
+      createdById: olehId,
+      diubahOlehId: olehId,
+      pertanyaan: {
+        create: sumber.pertanyaan.map((p) => ({
+          sequence: p.sequence,
+          label: p.label,
+          bentuk: p.bentuk,
+          hint: p.hint,
+          pilihan: p.pilihan,
+          kunci: p.kunci,
+          wajib: p.wajib,
+          tautanBahan: p.tautanBahan,
+          berulang: p.berulang ?? false,
+          maksBaris: p.maksBaris ?? null,
+        })),
+      },
+    },
+    select: { id: true },
   });
 }
 

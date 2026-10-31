@@ -306,6 +306,22 @@ export default function PenyuntingDokumen({
     setKabar(`${baru.length} baris ditambahkan di ujung daftar.`);
   }
 
+  /** "Gandakan dokumen" (9i C3): salinan jadi dokumen baru berupa draf, lalu dibuka. */
+  async function gandakanDokumen() {
+    setError(null);
+    const res = await fetch('/api/hrd/screening/form', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'GANDAKAN', akarId: keluarga.akarId }),
+    });
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok || typeof out.id !== 'string') {
+      setError({ pesan: out.message ?? 'Gagal menggandakan dokumen.', konflik: false });
+      return;
+    }
+    router.push(`/hrd/pengaturan-lowongan/dokumen/${out.id}`);
+  }
+
   async function simpan(terbitkan: boolean) {
     if (terbitkan && masalah.length > 0) {
       setTampilMasalah(true);
@@ -469,6 +485,14 @@ export default function PenyuntingDokumen({
               pasang salinannya di lowongan yang belum terkunci.
             </span>
           </p>
+          <button
+            type="button"
+            onClick={() => void gandakanDokumen()}
+            disabled={busy !== null}
+            className={`mt-2 mr-2 ${kelasTombol('sekunder', 'kecil')}`}
+          >
+            Gandakan dokumen
+          </button>
           {admin && !darurat && (
             <button type="button" onClick={() => setDarurat(true)} className={`mt-2 ${kelasTombol('bahayaGaris', 'kecil')}`}>
               Buka kunci (darurat)

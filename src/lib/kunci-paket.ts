@@ -63,3 +63,12 @@ export function periksaUbahDokumen(d: { lowongan: readonly string[]; darurat: Da
   if (!d.darurat.admin) return 'Jalan darurat membuka kunci dokumen hanya untuk admin.';
   return periksaAlasanBuka(d.darurat.alasan);
 }
+
+/**
+ * Judul salinan "Gandakan dokumen" (9i C3). Diberi awalan supaya dua dokumen
+ * berisi sama tidak berjajar dengan judul kembar di pemilih Rincian lowongan.
+ */
+export function judulSalinan(judul: string): string {
+  const bersih = judul.trim().replace(/\s+/g, ' ');
+  return (bersih ? `Salinan — ${bersih}` : 'Salinan dokumen tanpa judul').slice(0, 200);
+}

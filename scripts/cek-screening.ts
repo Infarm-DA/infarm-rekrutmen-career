@@ -11,7 +11,7 @@
 
 import { bacaPilihanJawaban, ringkasJawaban, tautanAman } from '../src/lib/screening-tampil';
 import { readFileSync } from 'node:fs';
-import { periksaUbahDokumen, pesanKunciDokumen } from '../src/lib/kunci-paket';
+import { judulSalinan, periksaUbahDokumen, pesanKunciDokumen } from '../src/lib/kunci-paket';
 import {
   ISIAN_BAKU,
   LABEL_BENTUK,
@@ -1373,6 +1373,15 @@ console.log('\nM1 — bulan & tahun, tautan bahan, petunjuk:');
   sama('naskah TIDAK ikut dikunci (C2)', potong('terbitkanNaskah').includes('periksaUbahDokumen('), false);
   const rD = readFileSync('src/app/api/hrd/screening/dokumen/[akarId]/route.ts', 'utf8');
   sama('route dokumen: peran darurat dari guard', rD.includes("admin: user.role === 'ADMIN'"), true);
+  // Gandakan dokumen (9i C3).
+  sama('gandakan: judul berawalan Salinan', judulSalinan('  Excel   dasar '), 'Salinan — Excel dasar');
+  sama('gandakan: judul kosong', judulSalinan(''), 'Salinan dokumen tanpa judul');
+  sama('gandakan: judul dipotong 200 huruf', judulSalinan('x'.repeat(300)).length, 200);
+  const g = potong('gandakanForm');
+  sama('gandakanForm hanya untuk tes teknis', g.includes("akar.peran !== 'UJIAN'"), true);
+  sama('gandakanForm membuat keluarga baru (tanpa akarId) dan tidak menyentuh sumber', !/akarId:\s*akarId|akarId,\s*$/m.test(g.slice(g.indexOf('prisma.screeningForm.create'))) && !g.includes('.update('), true);
+  const rF = readFileSync('src/app/api/hrd/screening/form/route.ts', 'utf8');
+  sama('route form: aksi GANDAKAN', rF.includes("z.literal('GANDAKAN')") && rF.includes('gandakanForm('), true);
 }
 console.log('');
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
