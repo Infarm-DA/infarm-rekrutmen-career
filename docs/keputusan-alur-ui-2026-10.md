@@ -1180,7 +1180,8 @@ Keempat pilihan pelaksanaan Tahap 5 (konsistensi mapping) **disetujui**:
 14. **Terbitkan versi dokumen tanpa memberlakukan tetap boleh** walau dokumennya
     terkunci — versi itu tidak dikirim ke siapa pun.
 15. **Ringkasan link pertama** cukup di jendela kirim **psikotes** dulu; lowongan tes
-    teknis saja menyusul saat jalur kirimnya digabung (Tahap 8).
+    teknis saja menyusul saat jalur kirimnya digabung (Tahap 8). **Selesai Tahap 8:**
+    lowongan tes teknis saja juga lewat jendela kirim psikotes, jadi ringkasannya tampil.
 
 ### Keputusan HRD atas rencana Tahap 6 (31 Oktober 2026)
 

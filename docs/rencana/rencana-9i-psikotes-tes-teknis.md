@@ -322,6 +322,31 @@ langsung).
   menambah kasus template gabungan.
 - Kirim ulang undangan, Surat belum terkirim, antrean WA: satu link.
 
+> **DIBANGUN 31 Oktober 2026** (commit `7c0808d`, `f6d3b0d`):
+> - Template gabungan = template undangan psikotes yang SUDAH ADA (kunci `PSIKOTES`,
+>   label "Undangan psikotes & tes teknis"), ditambah penanda **`{{isi_tes}}`** — hanya
+>   di jenis ini — yang diisi SERVER: "tes psikotes", "tes teknis", atau "tes psikotes
+>   dan tes teknis" (`isiTesUntuk()`). Link pertama membaca paket lowongan, link baru /
+>   Kirim ulang / Surat belum terkirim membaca isi SESINYA (`isi-tes-db.ts`).
+> - Naskah bawaan memakai `{{isi_tes}}`; untuk "psikotes saja" bunyinya sama persis
+>   dengan naskah lama (`cek:undangan`). Template tanpa `{{isi_tes}}` boleh disimpan,
+>   tapi diperingatkan.
+> - **Template tersimpan lama tidak diubah.** Yang tersimpan tanpa `{{isi_tes}}` tetap
+>   berbunyi apa adanya ("lolos ke tahap tes psikotes") untuk ketiga kombinasi sampai
+>   HRD menyisipkan penandanya.
+> - Template "Tes teknis" (`UJIAN`) **tetap dipakai, hanya untuk alur lama** (tautan
+>   `/s/` dari tab "Tes teknis (alur lama)") — menyimpang dari kalimat rencana "tidak
+>   dipakai mengirim lagi", karena sesi alur lama masih bisa dikirimi sampai syarat
+>   merge terpenuhi. Di Template pesan ia berlabel "Tes teknis (alur lama)".
+> - Template pesan: pratinjau punya pemilih tiga kombinasi lowongan. Jendela kirim
+>   menyebut bunyi `{{isi_tes}}` per lowongan; ringkasan "isian ini dikunci" sebelum
+>   link pertama juga untuk lowongan tes teknis saja (jalurnya memang jenis PSIKOTES).
+> - Galat lama ikut dibetulkan: kirim ulang dari Surat belum terkirim mengirim
+>   `pesan` alih-alih `teks`, jadi teks yang ditinjau HRD tidak pernah dipakai.
+> - **Belum diputuskan HRD** (dilaporkan, tidak dipilih sendiri): kalimat "Tautan
+>   berlaku sampai 24 jam kedepan" dan "waktunya berjalan sejak Anda menekan tombol
+>   Mulai" ikut terkirim untuk lowongan tes teknis saja, yang tidak dihitung waktunya.
+
 ## Tahap 9 — kirim ke user: izin gabung & tes teknis dibekukan (9i butir 8, keputusan B)
 
 - Izin langsung digabung (produksi 30 Okt: 0 user bercentang berbeda): satu centang

@@ -465,7 +465,14 @@ Aturan murninya `src/lib/alur-gabung.ts` (`cek:sesi`):
   Pindahkan ke Interview hanya kalau keduanya selesai (dan sekaligus mencatat tes teknis
   `LANJUT`); kedaluwarsa → Cadangkan / Tidak lolos walau belum ada tes selesai; berjalan →
   dikunci — `keputusanHasilTes()` + `setHiringDecision()`, matriks di `cek:tahap`.
-- Template gabungan (Tahap 8) dan izin user gabung (Tahap 9) BELUM.
+- **Tahap 8 DIBANGUN 31 Oktober 2026**: template undangan psikotes = template GABUNGAN
+  ("Undangan psikotes & tes teknis", kunci `PSIKOTES` tetap). Penanda `{{isi_tes}}` (hanya
+  jenis ini) diisi SERVER lewat `isiTesUntuk()` — link pertama dari paket lowongan,
+  link baru / Kirim ulang / Surat belum terkirim dari isi sesi (`isi-tes-db.ts`);
+  `kirimUndanganTest()` mewajibkan `isiTes`, jadi penanda tidak pernah berangkat mentah.
+  Template tanpa `{{isi_tes}}` = peringatan, bukan tolak; template tersimpan lama tidak
+  diubah. Template `UJIAN` tetap ada untuk tautan `/s/` alur lama saja. `cek:undangan`.
+- Izin user gabung (Tahap 9) BELUM.
 
 **SYARAT MERGE branch `progress-rekrutmen-ringkas` ke `main` (strategi rilis 9i A):**
 masa peralihan dua alur TIDAK dibangun, jadi merge hanya boleh ketika **tidak ada
