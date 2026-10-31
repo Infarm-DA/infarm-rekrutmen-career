@@ -15,6 +15,7 @@
  */
 
 import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { periksaUbahPaket, pesanKunciPaket, samaUrutan } from '../src/lib/kunci-paket';
 import { join } from 'node:path';
 import { periksaNamaDepartemen, slugDepartemen } from '../src/lib/departemen';
 import { KUERI_LOWONGAN_DIBUKA, lowonganDitutup, opsiLowongan, pisahLowongan } from '../src/lib/lowongan-pilihan';
@@ -511,6 +512,26 @@ console.log('\nLowongan ditutup disembunyikan dari daftar pilihan (M1)');
     /\[\.\.\.lowongan\]\.sort/.test(readFileSync(join(AKAR, f), 'utf8')),
   );
   sama('tidak ada pemilih yang mengurutkan daftar lowongan mentah', pemilihMentah, []);
+}
+
+// --- Kunci paket psikotes & tes teknis (9i keputusan C, 31 Oktober 2026) ---
+{
+  const AKAR = join(__dirname, '..');
+  const ALASAN = 'lowongan salah dipetakan tes';
+  sama('kunci: belum ada penerima → boleh diubah', periksaUbahPaket({ jumlahPenerima: 0, berubah: true, darurat: null }), null);
+  sama('kunci: tidak berubah → boleh (simpanan biasa)', periksaUbahPaket({ jumlahPenerima: 4, berubah: false, darurat: null }), null);
+  benar('kunci: berubah tanpa darurat → ditolak, menyebut jumlah', (periksaUbahPaket({ jumlahPenerima: 4, berubah: true, darurat: null }) ?? '').startsWith(pesanKunciPaket(4)));
+  sama('kunci: kalimat kunci', pesanKunciPaket(4), 'Dikunci karena 4 kandidat sudah menerima link.');
+  benar('kunci: darurat oleh HRD biasa → ditolak', periksaUbahPaket({ jumlahPenerima: 4, berubah: true, darurat: { admin: false, alasan: ALASAN } }) !== null);
+  benar('kunci: darurat admin tanpa alasan → ditolak', periksaUbahPaket({ jumlahPenerima: 4, berubah: true, darurat: { admin: true, alasan: ' ' } }) !== null);
+  sama('kunci: darurat admin beralasan → boleh', periksaUbahPaket({ jumlahPenerima: 4, berubah: true, darurat: { admin: true, alasan: ALASAN } }), null);
+  benar('kunci: urutan dihitung', !samaUrutan(['PAPI', 'DISC'], ['DISC', 'PAPI']) && samaUrutan(['PAPI'], ['PAPI']));
+  const rL = readFileSync(join(AKAR, 'src/app/api/hrd/lowongan/[id]/route.ts'), 'utf8');
+  benar('route lowongan: PAKET & SCREENING memeriksa kunci dengan peran dari guard', rL.includes('periksaUbahPaket({') && rL.includes("admin: user.role === 'ADMIN'"));
+  benar('route lowongan: kunci diperiksa SEBELUM klaim', rL.indexOf('periksaUbahPaket({') > 0 && rL.indexOf('periksaUbahPaket({') < rL.indexOf('await klaimLowongan('));
+  benar('route lowongan: jalan darurat dicatat BUKA_KUNCI_PAKET', rL.includes("jenis: 'BUKA_KUNCI_PAKET'"));
+  const rR = readFileSync(join(AKAR, 'src/app/hrd/pengaturan-lowongan/[id]/RincianLowongan.tsx'), 'utf8');
+  benar('Rincian lowongan: paket terkunci di layar', rR.includes('<fieldset disabled={terkunci}') && rR.includes('Buka kunci (darurat)'));
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);

@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { requireHrd } from '@/lib/guards';
+import { jumlahPenerimaLink } from '@/lib/kunci-paket-db';
 import { LABEL_STATUS_LOWONGAN, statusLowongan, tandaLowonganTutup } from '@/lib/lowongan';
 import { lolosCvTanpaJejak, sesiBerjalanLowongan } from '@/lib/lowongan-berjalan';
 import { hitungBerjalanPerLowongan } from '@/lib/hitung-tab';
@@ -83,7 +84,7 @@ const ISI_RINCIAN = {
 export default async function RincianLowonganPage({ params }: { params: { id: string } }) {
   const user = await requireHrd();
 
-  const [p, departemen, pustaka, sesiBerjalan, tanpaJejak, paket, tautanBerlaku, tautanBelumDicabut, semuaLowongan] = await Promise.all([
+  const [p, departemen, pustaka, sesiBerjalan, tanpaJejak, paket, tautanBerlaku, tautanBelumDicabut, semuaLowongan, penerimaLink] = await Promise.all([
     prisma.position.findUnique({ where: { id: params.id }, select: ISI_RINCIAN }),
     daftarDepartemen(),
     susunPustakaDokumen(),
@@ -118,6 +119,8 @@ export default async function RincianLowonganPage({ params }: { params: { id: st
       orderBy: { name: 'asc' },
       select: { id: true, name: true, isActive: true, openAt: true, closeAt: true },
     }),
+    // Kunci paket psikotes & tes teknis (9i keputusan C) — aturan yang sama dengan route.
+    jumlahPenerimaLink(params.id),
   ]);
   if (!p) notFound();
   const jumlahTautan = new Map(tautanBerlaku.map((t) => [t.positionUserId, t._count._all]));
@@ -208,6 +211,8 @@ export default async function RincianLowonganPage({ params }: { params: { id: st
       />
 
       <RincianLowongan
+        penerimaLink={penerimaLink}
+        admin={user.role === 'ADMIN'}
         sesiBerjalan={sesiBerjalan}
         tanpaJejak={tanpaJejak}
         diubahPada={p.updatedAt.toISOString()}

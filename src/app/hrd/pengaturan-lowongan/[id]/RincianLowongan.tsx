@@ -25,6 +25,8 @@ import { PilihDepartemen } from '../../lowongan/PilihDepartemen';
 import { UserLowongan, type UserLowonganBaris } from '../../lowongan/UserLowongan';
 import type { PilihanDokumen, PilihanTest } from '../../screening/pustaka-dokumen';
 import { Pilihan } from '@/app/hrd/_ui/Pilihan';
+import { pesanKunciPaket } from '@/lib/kunci-paket';
+import { MIN_ALASAN_BUKA, periksaAlasanBuka } from '@/lib/sesi-buka';
 
 /** Satu lowongan seperti yang tersimpan sekarang. */
 export type LowonganRinci = {
@@ -131,6 +133,8 @@ const geserKecil =
  * `UserLowongan`), karena ia pengaturan orangnya, bukan pemetaan lowongan.
  */
 export default function RincianLowongan({
+  penerimaLink,
+  admin,
   sesiBerjalan,
   tanpaJejak,
   diubahPada,
@@ -143,6 +147,13 @@ export default function RincianLowongan({
   pilihanPrescreening,
   pilihanTest,
 }: {
+  /**
+   * Kandidat yang sudah menerima link lowongan ini — `jumlahPenerimaLink()`. > 0 =
+   * paket psikotes & tes teknis TERKUNCI (9i keputusan C); yang dijaga route-nya.
+   */
+  penerimaLink: number;
+  /** Peran dari guard (database) — jalan darurat membuka kunci hanya untuk admin. */
+  admin: boolean;
   /** Kandidat yang linknya sudah terbit dan tesnya belum selesai — `sesiBerjalanLowongan()`. */
   sesiBerjalan: { jumlah: number; nama: string[] };
   /** Kandidat Lolos CV tanpa jejak — `lolosCvTanpaJejak()` (P15). */
@@ -176,6 +187,11 @@ export default function RincianLowongan({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [kabar, setKabar] = useState<string | null>(null);
+  // Jalan darurat admin (9i C5): membuka kunci untuk SATU simpanan. Sesudah
+  // tersimpan halaman disegarkan dan kuncinya dihitung ulang dari data.
+  const [darurat, setDarurat] = useState(false);
+  const [alasanDarurat, setAlasanDarurat] = useState('');
+  const terkunci = penerimaLink > 0 && !darurat;
 
   const berubahRinci =
     draf.jabatan !== awal.jabatan ||
@@ -295,6 +311,15 @@ export default function RincianLowongan({
       setError(anggaran.alasan);
       return;
     }
+    const paketTerkunciBerubah = penerimaLink > 0 && (berubahPaket || !sama(draf.ujianIds, awal.ujianIds));
+    if (paketTerkunciBerubah) {
+      const salahAlasan = darurat ? periksaAlasanBuka(alasanDarurat) : pesanKunciPaket(penerimaLink);
+      if (salahAlasan) {
+        setError(salahAlasan);
+        return;
+      }
+    }
+    const bawaDarurat = darurat && paketTerkunciBerubah ? { darurat: { alasan: alasanDarurat.trim() } } : {};
 
     setBusy(true);
     async function kirim(body: unknown): Promise<string | null> {
@@ -327,7 +352,7 @@ export default function RincianLowongan({
           anggaranMax: anggaran.ok ? anggaran.max : null,
         }),
       },
-      { nama: 'paket psikotes', jalan: berubahPaket, body: () => ({ action: 'PAKET', testCodes: draf.testCodes }) },
+      { nama: 'paket psikotes', jalan: berubahPaket, body: () => ({ action: 'PAKET', testCodes: draf.testCodes, ...bawaDarurat }) },
       {
         nama: 'prescreening, tes teknis & formulir',
         jalan: berubahScreening,
@@ -338,6 +363,7 @@ export default function RincianLowongan({
           ujianIds: draf.ujianIds,
           prescreeningIds: draf.prescreeningIds,
           modePrescreening: draf.modePrescreening,
+          ...bawaDarurat,
         }),
       },
     ];
@@ -364,6 +390,8 @@ export default function RincianLowongan({
     }
 
     setBusy(false);
+    setDarurat(false);
+    setAlasanDarurat('');
     setKabar(
       gantiNama
         ? `Tersimpan. Nama lowongan sekarang “${namaBaru}” — email baru yang subjeknya masih menulis “${lowongan.nama}” berhenti cocok.`
@@ -761,9 +789,25 @@ export default function RincianLowongan({
 
             {/* 3 · Psikotes */}
             <Langkah nomor={3} judul="Paket psikotes · urutan dikerjakan">
+              {penerimaLink > 0 && (
+                <KotakKunci
+                  jumlah={penerimaLink}
+                  admin={admin}
+                  darurat={darurat}
+                  alasan={alasanDarurat}
+                  ubahAlasan={setAlasanDarurat}
+                  buka={() => setDarurat(true)}
+                  batal={() => {
+                    setDarurat(false);
+                    setAlasanDarurat('');
+                    ubah({ testCodes: awal.testCodes, ujianIds: awal.ujianIds });
+                  }}
+                />
+              )}
               {pilihanTest.length === 0 ? (
                 <p className={kotakKosong}>Belum ada test yang terdaftar.</p>
               ) : (
+                <fieldset disabled={terkunci} className="m-0 min-w-0 border-0 p-0 disabled:opacity-60">
                 <PilihUrut
                   pilihan={pilihanTest.map((t) => ({
                     kunci: t.kode,
@@ -776,6 +820,7 @@ export default function RincianLowongan({
                   ubah={(ids) => ubah({ testCodes: ids })}
                   geser={geser}
                 />
+                </fieldset>
               )}
               <p className={catatan}>Tidak memilih satu pun = tahap Psikotes dilewati.</p>
               {draf.testCodes.some((k) => pilihanTest.find((t) => t.kode === k)?.aktif === false) && (
@@ -795,6 +840,8 @@ export default function RincianLowongan({
                   lowongan ini memang perlu diuji.
                 </p>
               ) : (
+                <fieldset disabled={terkunci} className="m-0 min-w-0 border-0 p-0 disabled:opacity-60">
+                {terkunci && <p className={catatan}>{pesanKunciPaket(penerimaLink)} Lihat langkah 3.</p>}
                 <PilihUrut
                   pilihan={pilihanUjian.map((f) => ({
                     kunci: f.akarId,
@@ -806,6 +853,7 @@ export default function RincianLowongan({
                   ubah={(ids) => ubah({ ujianIds: ids })}
                   geser={geser}
                 />
+                </fieldset>
               )}
             </Langkah>
 
@@ -890,6 +938,65 @@ export default function RincianLowongan({
         ))}
       </datalist>
     </>
+  );
+}
+
+/**
+ * Kunci paket psikotes & tes teknis (9i keputusan C). Kandidat yang sudah
+ * menerima link memakai paket yang beku; mengubahnya hanya lewat jalan darurat
+ * admin beralasan, untuk satu simpanan.
+ */
+function KotakKunci({
+  jumlah,
+  admin,
+  darurat,
+  alasan,
+  ubahAlasan,
+  buka,
+  batal,
+}: {
+  jumlah: number;
+  admin: boolean;
+  darurat: boolean;
+  alasan: string;
+  ubahAlasan: (s: string) => void;
+  buka: () => void;
+  batal: () => void;
+}) {
+  return (
+    <div className="mb-2 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-meta leading-relaxed text-tinta">
+      <p className="m-0">
+        <strong>{pesanKunciPaket(jumlah)}</strong> Paket psikotes dan tes teknis tidak bisa diubah —
+        kandidat yang sudah menerima link tetap memakai paket yang mereka terima.
+      </p>
+      {!darurat && admin && (
+        <button type="button" onClick={buka} className={`mt-2 ${kelasTombol('bahayaGaris', 'kecil')}`}>
+          Buka kunci (darurat)
+        </button>
+      )}
+      {!darurat && !admin && <p className="m-0 mt-1 text-tinta-redup">Hanya admin yang bisa membukanya.</p>}
+      {darurat && (
+        <div className="mt-2">
+          <label className={labelIsian}>
+            Alasan membuka kunci <span className="text-rose-600">*</span>
+            <textarea
+              value={alasan}
+              onChange={(e) => ubahAlasan(e.target.value)}
+              rows={2}
+              maxLength={2000}
+              className={`mt-1 ${kotakIsian}`}
+            />
+          </label>
+          <p className={catatan}>
+            Minimal {MIN_ALASAN_BUKA} huruf. Berlaku untuk simpanan ini saja, tercatat atas nama Anda;
+            sesudah disimpan, paketnya terkunci lagi. Yang berubah hanya link yang dibuat sesudahnya.
+          </p>
+          <button type="button" onClick={batal} className={`mt-2 ${kelasTombol('sekunder', 'kecil')}`}>
+            Batalkan & kunci lagi
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
 

@@ -4,6 +4,9 @@ import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { getApiAdminUser, getApiHrdUser } from '@/lib/guards';
+import { periksaUbahPaket, samaUrutan } from '@/lib/kunci-paket';
+import { jumlahPenerimaLink, paketTersimpan } from '@/lib/kunci-paket-db';
+import { catatPengaturan } from '@/lib/catatan-pengaturan';
 import {
   PosisiError,
   gabungPosisi,
@@ -115,6 +118,8 @@ const schema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('PAKET'),
     testCodes: z.array(z.string().min(1)).max(20),
+    /** Jalan darurat admin saat paket terkunci (9i C5): alasan wajib, berlaku untuk simpanan ini saja. */
+    darurat: z.object({ alasan: z.string().max(2000) }).optional(),
   }),
   /**
    * Naskah perjanjian & paket form screening.
@@ -143,6 +148,8 @@ const schema = z.discriminatedUnion('action', [
     // Prescreening (20 Oktober 2026) — aturan yang sama dengan ujian: tidak
     // disebut berarti jangan disentuh, bukan kosongkan.
     prescreeningIds: z.array(z.string().min(1).max(60)).max(10).optional(),
+    /** Jalan darurat admin saat paket terkunci (9i C5): alasan wajib, berlaku untuk simpanan ini saja. */
+    darurat: z.object({ alasan: z.string().max(2000) }).optional(),
     // Prescreening lewat WhatsApp (20 Oktober 2026, siang). Tidak disebut =
     // jangan sentuh. Templatenya TIDAK disimpan di sini — ia ditulis di halaman
     // Template pesan (aksi `TEMPLATE` route kiriman), satu jalan tulis saja.
@@ -203,6 +210,22 @@ async function sentuhLowongan(id: string) {
  * yang kedua menemukan `updated_at` sudah maju dan mendapat 0 baris. Pemeriksaan
  * baca-lalu-banding sebelumnya meloloskan keduanya.
  */
+/** Jalan darurat admin membuka kunci paket — siapa, kapan, sebelum → sesudah, alasan (9i C5). */
+async function catatKunciDibuka(
+  tx: Prisma.TransactionClient,
+  positionId: string,
+  olehId: string,
+  d: { sebelum: string[]; sesudah: string[]; bagian: 'PSIKOTES' | 'TES_TEKNIS'; alasan: string },
+) {
+  await catatPengaturan(tx, {
+    jenis: 'BUKA_KUNCI_PAKET',
+    sasaran: `lowongan:${positionId}`,
+    sebelum: { bagian: d.bagian, isi: d.sebelum },
+    sesudah: { bagian: d.bagian, isi: d.sesudah, alasan: d.alasan },
+    olehId,
+  });
+}
+
 async function klaimLowongan(id: string, diubahPada: Date): Promise<boolean> {
   const { count } = await prisma.position.updateMany({
     where: { id, updatedAt: diubahPada },
@@ -292,6 +315,30 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     }
     jagaPada = new Date(diubahPada.data.diubahPada);
     if (jagaPada.getTime() !== posisi.updatedAt.getTime()) return tolakDiubahOrangLain(posisi.id);
+  }
+
+  /**
+   * KUNCI PAKET (9i keputusan C, 31 Oktober 2026): paket psikotes & tes teknis
+   * terkunci begitu link pertama lowongan ini dibuat. Diperiksa SEBELUM klaim,
+   * jadi penolakan tidak menulis apa pun. Jalan darurat admin dicatat di
+   * transaksi penyimpanannya (`BUKA_KUNCI_PAKET`).
+   */
+  let kunciDibuka: { sebelum: string[]; sesudah: string[]; bagian: 'PSIKOTES' | 'TES_TEKNIS'; alasan: string } | null = null;
+  if (body.action === 'PAKET' || (body.action === 'SCREENING' && body.ujianIds !== undefined)) {
+    const tersimpan = await paketTersimpan(posisi.id);
+    const sebelum = body.action === 'PAKET' ? tersimpan.tes : tersimpan.ujian;
+    const sesudah = body.action === 'PAKET' ? body.testCodes : (body.ujianIds ?? []);
+    const berubah = !samaUrutan(sebelum, sesudah);
+    const jumlahPenerima = berubah ? await jumlahPenerimaLink(posisi.id) : 0;
+    const salah = periksaUbahPaket({
+      jumlahPenerima,
+      berubah,
+      darurat: body.darurat ? { admin: user.role === 'ADMIN', alasan: body.darurat.alasan } : null,
+    });
+    if (salah) return NextResponse.json({ message: salah, jumlahPenerima }, { status: 409 });
+    if (berubah && jumlahPenerima > 0 && body.darurat) {
+      kunciDibuka = { sebelum, sesudah, bagian: body.action === 'PAKET' ? 'PSIKOTES' : 'TES_TEKNIS', alasan: body.darurat.alasan.trim() };
+    }
   }
 
   try {
@@ -443,9 +490,11 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         diklaim = true;
         // Riwayat tahap (M2a): kandidat tanpa jejak bisa berpindah tab karena
         // paket tesnya berubah — `pemetaan_berubah`, satu transaksi.
-        const paket = await denganRiwayatLowongan([posisi.id], user.id, (tx) =>
-          simpanPaketLowongan(posisi.id, body.testCodes, tx),
-        );
+        const paket = await denganRiwayatLowongan([posisi.id], user.id, async (tx) => {
+          const hasil = await simpanPaketLowongan(posisi.id, body.testCodes, tx);
+          if (kunciDibuka) await catatKunciDibuka(tx, posisi.id, user.id, kunciDibuka);
+          return hasil;
+        });
         await sentuhLowongan(posisi.id);
         return NextResponse.json({ ok: true, jumlah: paket.length, diubahPada: await diubahPadaKini(posisi.id) });
       }
@@ -562,7 +611,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
               select: { id: true },
             });
           }
-          return simpanPaketScreening(
+          const tersimpan = await simpanPaketScreening(
             posisi.id,
             {
               naskahAkarId: body.naskahId,
@@ -572,6 +621,8 @@ export async function POST(req: Request, { params }: { params: { id: string } })
             },
             tx,
           );
+          if (kunciDibuka) await catatKunciDibuka(tx, posisi.id, user.id, kunciDibuka);
+          return tersimpan;
         });
         await sentuhLowongan(posisi.id);
         return NextResponse.json({

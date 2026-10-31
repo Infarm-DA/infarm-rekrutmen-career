@@ -40,7 +40,13 @@ export type JenisCatatan =
    * (siapa yang melihatnya). Tautan prescreening tidak punya sesi tempat
    * `review_logs` menempel, jadi catatannya di sini (9h jawaban 10).
    */
-  | 'PERPANJANG_LINK';
+  | 'PERPANJANG_LINK'
+  /**
+   * Jalan darurat admin membuka kunci paket psikotes / tes teknis lowongan yang
+   * sudah mengirim link (9i C5) — sasaran `lowongan:<id>`; berlaku untuk simpanan
+   * itu saja. Juga dipakai dokumen tes teknis yang terkunci (sasaran `dokumen:<akar>`).
+   */
+  | 'BUKA_KUNCI_PAKET';
 
 export async function catatPengaturan(
   tx: Prisma.TransactionClient,
