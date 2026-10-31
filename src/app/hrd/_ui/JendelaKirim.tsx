@@ -1,5 +1,6 @@
 'use client';
 
+import { KETERANGAN_LINK_PERTAMA } from '@/lib/kunci-paket';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Modal from './Modal';
 import KonfirmasiKirim from './KonfirmasiKirim';
@@ -97,6 +98,11 @@ export type LowonganKirim = {
   nama: string;
   isiTautan: { sow: string | null; prescreening: string[]; dilewati: string[] } | null;
   paketTes: { kode: string; nama: string; samaran: string; aktif: boolean }[] | null;
+  /**
+   * Link psikotes PERTAMA lowongan ini (9i 6a) — ringkasan tes teknis yang ikut
+   * paket; null = lowongan sudah pernah mengirim link (paketnya terkunci).
+   */
+  linkPertama?: { ujian: string[] } | null;
   template: Record<SaluranKiriman, TemplateKirim>;
   /**
    * Versi WhatsApp aktif (27 Oktober 2026), urut A, B, C — dibagi ke kandidat
@@ -825,6 +831,15 @@ export default function JendelaKirim({
                         {(l.paketTes ?? []).length === 0 && (
                           <span className="text-meta text-amber-800">Belum ada paket tes.</span>
                         )}
+                      </div>
+                    )}
+                    {jenis === 'PSIKOTES' && l.linkPertama && (
+                      <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-meta leading-relaxed text-amber-900">
+                        <p className="m-0">
+                          Tes teknis:{' '}
+                          {l.linkPertama.ujian.length > 0 ? l.linkPertama.ujian.join(' · ') : 'tidak ada'}
+                        </p>
+                        <p className="m-0 mt-0.5 font-semibold">{KETERANGAN_LINK_PERTAMA}</p>
                       </div>
                     )}
                   </div>

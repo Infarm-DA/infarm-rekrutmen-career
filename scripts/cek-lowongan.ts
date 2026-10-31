@@ -15,7 +15,7 @@
  */
 
 import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { periksaUbahPaket, pesanKunciPaket, samaUrutan } from '../src/lib/kunci-paket';
+import { KETERANGAN_LINK_PERTAMA, periksaUbahPaket, pesanKunciPaket, samaUrutan } from '../src/lib/kunci-paket';
 import { join } from 'node:path';
 import { periksaNamaDepartemen, slugDepartemen } from '../src/lib/departemen';
 import { KUERI_LOWONGAN_DIBUKA, lowonganDitutup, opsiLowongan, pisahLowongan } from '../src/lib/lowongan-pilihan';
@@ -532,6 +532,12 @@ console.log('\nLowongan ditutup disembunyikan dari daftar pilihan (M1)');
   benar('route lowongan: jalan darurat dicatat BUKA_KUNCI_PAKET', rL.includes("jenis: 'BUKA_KUNCI_PAKET'"));
   const rR = readFileSync(join(AKAR, 'src/app/hrd/pengaturan-lowongan/[id]/RincianLowongan.tsx'), 'utf8');
   benar('Rincian lowongan: paket terkunci di layar', rR.includes('<fieldset disabled={terkunci}') && rR.includes('Buka kunci (darurat)'));
+  // 6a: ringkasan paket di jendela kirim link PERTAMA lowongan.
+  sama('kunci: keterangan link pertama', KETERANGAN_LINK_PERTAMA, 'Setelah link pertama terkirim, isian ini dikunci.');
+  const rK = readFileSync(join(AKAR, 'src/app/api/hrd/kiriman/route.ts'), 'utf8');
+  benar('kiriman SIAPKAN: linkPertama hanya kalau belum ada penerima & bukan link baru', rK.includes('if (!ulang && (await jumlahPenerimaLink(pid)) === 0)'));
+  const rJ = readFileSync(join(AKAR, 'src/app/hrd/_ui/JendelaKirim.tsx'), 'utf8');
+  benar('jendela kirim menampilkan keterangan link pertama', rJ.includes('{KETERANGAN_LINK_PERTAMA}') && rJ.includes('l.linkPertama &&'));
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);

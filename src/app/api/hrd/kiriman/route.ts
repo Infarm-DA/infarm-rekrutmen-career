@@ -9,6 +9,7 @@ import { bacaNomor } from '@/lib/whatsapp';
 import { namaUntukKandidat, sebutanTesHrd } from '@/lib/nama-tes';
 import { paketScreening, pisahPaket } from '@/lib/screening-paket';
 import { paketLowongan } from '@/lib/posisi';
+import { jumlahPenerimaLink } from '@/lib/kunci-paket-db';
 import { terbitkanTautan } from '@/lib/screening-link';
 import { ScreeningError } from '@/lib/screening-store';
 import { kirimTautanScreening, kirimUndanganTest } from '@/lib/mailer';
@@ -426,6 +427,9 @@ async function siapkan(
   for (const pid of [...lowonganIds, ...(kandidat.some((k) => !k.positionId) ? [null] : [])]) {
     let isiTautan: { sow: string | null; prescreening: string[]; dilewati: string[] } | null = null;
     let paketTes: { kode: string; nama: string; samaran: string; aktif: boolean }[] | null = null;
+    // Link PERTAMA lowongan ini (9i 6a): jendela kirim menampilkan ringkasan paket
+    // psikotes + tes teknis dan bahwa sesudahnya paket terkunci.
+    let linkPertama: { ujian: string[] } | null = null;
     let nama = 'Belum dipetakan';
     if (pid) {
       const pos = await prisma.position.findUnique({
@@ -452,6 +456,10 @@ async function siapkan(
         samaran: namaUntukKandidat(t.kode, i + 1),
         aktif: t.aktif,
       }));
+      if (!ulang && (await jumlahPenerimaLink(pid)) === 0) {
+        const ujian = pisahPaket((await paketScreening(pid)).forms).ujian;
+        linkPertama = { ujian: ujian.map((f) => `${f.judul || '(tanpa judul)'} v${f.version ?? '?'}`) };
+      }
     }
     const adaSow = isiTautan ? isiTautan.sow !== null : true;
     const prescreeningWa =
@@ -463,6 +471,7 @@ async function siapkan(
       nama,
       isiTautan,
       paketTes,
+      linkPertama,
       prescreeningWa,
       /**
        * Versi WhatsApp aktif (27 Oktober 2026) — jendela kirim membaginya ke
