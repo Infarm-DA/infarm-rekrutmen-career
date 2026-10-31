@@ -396,7 +396,7 @@ async function main() {
 
   // ── Sesudah semua: ubah paket LQ (tes tidak cocok) & tutup LC ───────────
   if (!data.lowongan['psikotes-papi'].posisi.includes('#ubah')) {
-    await aksiLowongan(admin.api, LQ.id, { action: 'PAKET', testCodes: ['PAPI', 'DISC'] });
+    await aksiLowongan(admin.api, LQ.id, { action: 'PAKET', testCodes: ['PAPI', 'DISC'], darurat: { alasan: 'contoh: paket diubah sesudah link terbit' } });
     await aksiLowongan(admin.api, LC.id, { action: 'AKTIF', aktif: false });
     data.lowongan['psikotes-papi'].posisi += ' #ubah';
     simpan();

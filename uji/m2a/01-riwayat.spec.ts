@@ -132,15 +132,16 @@ test('E. Paket lowongan berubah: kandidat tanpa jejak pindah (pemetaan_berubah),
   await buatLinkTes(admin, berjejak);
 
   // Paket dikosongkan → kandidat tanpa jejak melompat ke Interview.
-  await aksiLowongan(admin.api, L.id, { action: 'PAKET', testCodes: [] });
+  // Paket terkunci sesudah link pertama (9i C1) — jalan darurat admin.
+  await aksiLowongan(admin.api, L.id, { action: 'PAKET', testCodes: [], darurat: { alasan: 'uji: paket diubah sesudah link terbit' } });
   expect(ringkas(await riwayat(tanpaJejak.id)).at(-1)).toBe('pemetaan_berubah:PSIKOTES>INTERVIEW');
   expect(ringkas(await riwayat(berjejak.id)).at(-1)).toBe('link_terbit:PSIKOTES>PSIKOTES');
 
   // Paket diisi lagi, lalu Sesuaikan tes pada yang berjejak.
-  await aksiLowongan(admin.api, L.id, { action: 'PAKET', testCodes: ['PAPI', 'DISC'] });
+  await aksiLowongan(admin.api, L.id, { action: 'PAKET', testCodes: ['PAPI', 'DISC'], darurat: { alasan: 'uji: paket diubah sesudah link terbit' } });
   expect(ringkas(await riwayat(tanpaJejak.id)).at(-1)).toBe('pemetaan_berubah:INTERVIEW>PSIKOTES');
   const sid = await sesiDari(berjejak.id);
-  await aksiSesi(admin.api, sid, { action: 'SESUAIKAN_TES' });
+  await aksiSesi(admin.api, sid, { action: 'SESUAIKAN_TES', alasan: 'uji: lowongan keliru dipetakan' });
   const r = await riwayat(berjejak.id);
   expect(ringkas(r).at(-1)).toBe('link_diganti:PSIKOTES>PSIKOTES');
 });

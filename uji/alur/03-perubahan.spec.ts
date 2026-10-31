@@ -59,7 +59,9 @@ test.describe('6. Perubahan di tengah jalan', () => {
     const k = await buatKandidat(admin, L.id, 'Paket Diubah');
     await lolosCv(admin, k);
     const { sessionId } = await buatLinkTes(admin, k);
-    await aksiLowongan(admin.api, L.id, { action: 'PAKET', testCodes: ['PAPI', 'BELBIN'] });
+    // Paket terkunci sesudah link pertama (9i C1): tanpa darurat ditolak.
+    await ditolak(admin.api, `/api/hrd/lowongan/${L.id}`, { action: 'PAKET', testCodes: ['PAPI', 'BELBIN'] });
+    await aksiLowongan(admin.api, L.id, { action: 'PAKET', testCodes: ['PAPI', 'BELBIN'], darurat: { alasan: 'uji: paket diubah sesudah link terbit' } });
     const kode = await prisma.testAttempt.findMany({
       where: { testSessionId: sessionId! },
       select: { testDefinition: { select: { code: true } } },
@@ -67,23 +69,20 @@ test.describe('6. Perubahan di tengah jalan', () => {
     expect(kode.map((a) => a.testDefinition.code).sort()).toEqual(['DISC', 'PAPI']);
   });
 
-  test('Sesuaikan tes — link BARU, link lama mati, tes yang disentuh tetap', async ({ admin, anon }) => {
+  test('Sesuaikan tes (admin, belum mulai) — link BARU, link lama mati; yang sudah mulai ditolak', async ({ admin, anon }) => {
     const L = await buatLowonganUji(admin, { nama: 'Sesuaikan', tes: ['PAPI', 'DISC'] });
     const k = await buatKandidat(admin, L.id, 'Sesuaikan');
     await lolosCv(admin, k);
     const linkLama = await kirimPsikotesEmail(admin, k);
-    await kerjakanTes(anon, linkLama, { nama: k.nama, email: k.email, berhentiSetelahMulai: true }); // PAPI disentuh
     const sesiId = await sesiDari(k.id);
 
-    // Paket baru membuang PAPI yang sudah disentuh → ditolak seluruhnya.
-    await aksiLowongan(admin.api, L.id, { action: 'PAKET', testCodes: ['DISC', 'BELBIN'] });
+    // Paket lowongan terkunci (9i C1) — diubah lewat jalan darurat admin.
+    await aksiLowongan(admin.api, L.id, { action: 'PAKET', testCodes: ['PAPI', 'DISC', 'BELBIN'], darurat: { alasan: 'uji: paket diubah sesudah link terbit' } });
+    // Tanpa alasan → ditolak (9i C7).
     await ditolak(admin.api, `/api/hrd/sessions/${sesiId}`, { action: 'SESUAIKAN_TES' });
-
-    // Paket yang hanya menambah → diterima, link lama mati.
-    await aksiLowongan(admin.api, L.id, { action: 'PAKET', testCodes: ['PAPI', 'DISC', 'BELBIN'] });
     const pratinjau = await aksiSesi(admin.api, sesiId, { action: 'PRATINJAU_SESUAIKAN' });
     const sidik = (pratinjau as { sidik?: string }).sidik;
-    const hasil = await aksiSesi(admin.api, sesiId, { action: 'SESUAIKAN_TES', ...(sidik ? { sidik } : {}) });
+    const hasil = await aksiSesi(admin.api, sesiId, { action: 'SESUAIKAN_TES', alasan: 'uji: lowongan keliru dipetakan', ...(sidik ? { sidik } : {}) });
     expect((hasil as { linkBaru?: boolean }).linkBaru).toBe(true);
 
     const lama = await anon.post(`/api/candidate/${tokenDari(linkLama)}/attempt/x/start`);
@@ -94,6 +93,13 @@ test.describe('6. Perubahan di tengah jalan', () => {
     await kerjakanTes(anon, linkBaru, { nama: k.nama, email: k.email, isiProfil: false });
     const kode = (await hasilSesi(sesiId)).map((h) => h.testAttempt.testDefinition.code).sort();
     expect(kode).toEqual(['BELBIN', 'DISC', 'PAPI']);
+
+    // Sudah mulai → Sesuaikan tes ditolak (9i C7).
+    const k2 = await buatKandidat(admin, L.id, 'Sesuaikan Mulai');
+    await lolosCv(admin, k2);
+    const link2 = await kirimPsikotesEmail(admin, k2);
+    await kerjakanTes(anon, link2, { nama: k2.nama, email: k2.email, berhentiSetelahMulai: true });
+    await ditolak(admin.api, `/api/hrd/sessions/${await sesiDari(k2.id)}`, { action: 'SESUAIKAN_TES', alasan: 'uji: lowongan keliru dipetakan' });
   });
 
   test('prescreening dilepas SESUDAH "Lanjut" — gerbang tetap terbuka', async ({ admin }) => {
