@@ -9,7 +9,7 @@ import { opsiLowongan } from '@/lib/lowongan-pilihan';
 import { statusLowongan } from '@/lib/lowongan';
 import { daftarDepartemen } from '@/lib/departemen-store';
 import { bacaRingkasanKandidat, riwayatLamaran, type Periode } from '@/lib/ringkasan-kandidat';
-import { selangLamaran, tulisDurasi } from '@/lib/durasi-tahap';
+import { selangLamaran, sesiTesTeknisSaja, tulisDurasi } from '@/lib/durasi-tahap';
 import KandidatTable, { type BarisKandidat } from './KandidatTable';
 import { PageHeader } from './_ui/StatTile';
 import { KELAS_KARTU } from './_ui/Kartu';
@@ -82,7 +82,12 @@ export default async function HrdDashboardPage({
 
   const baris: BarisKandidat[] = sessions.map((s) => {
     const lamaranId = s.applications[0]?.id ?? null;
-    const h = lamaranId ? selangLamaran(riwayat.get(lamaranId) ?? [], sekarang) : null;
+    // Lowongan tes teknis saja (9i Tahap 10) dibaca dari SESInya, bukan ditebak dari riwayat.
+    const h = lamaranId
+      ? selangLamaran(riwayat.get(lamaranId) ?? [], sekarang, undefined, {
+          tesTeknisSaja: sesiTesTeknisSaja({ alur: s.alur, jumlahTes: s.attempts.length }),
+        })
+      : null;
     const perjalanan = h
       ? [
           ...h.selang.map((x) => ({

@@ -15,6 +15,7 @@ import {
   persentil,
   ringkasWaktu,
   selangLamaran,
+  sesiTesTeknisSaja,
   statistik,
   tulisDurasi,
   type BarisRiwayat,
@@ -158,6 +159,39 @@ sama('HRD ≥ 9 jam kerja → hari kerja', tulisDurasi(13.5, 'HRD'), '1,5 hari k
   sama('ringkas: selang dalam periode terhitung', dalam?.hrd.median, 3);
   const luar = ringkasWaktu([h, h, h, h, h], wib('2026-11-10T00:00'), SEKARANG).find((t) => t.tahap === 'BELUM_SCREENING');
   sama('ringkas: selang selesai sebelum periode tidak terhitung', luar?.hrd.n, 0);
+}
+
+console.log('\nAlur gabung psikotes & tes teknis (9i Tahap 10):');
+{
+  // Gabung (psikotes + tes teknis): `selesai` ditulis saat KEDUANYA selesai, tab tetap PSIKOTES.
+  const gabung = [
+    r('link_terbit', 'PSIKOTES', 'PSIKOTES', '2026-11-02T09:00'),
+    r('mulai', 'PSIKOTES', 'PSIKOTES', '2026-11-02T10:00'),
+    r('selesai', 'PSIKOTES', 'PSIKOTES', '2026-11-03T10:00'),
+    r('diputuskan', 'PSIKOTES', 'INTERVIEW', '2026-11-04T10:00'),
+  ];
+  const g = selangLamaran(gabung, SEKARANG);
+  sama('gabung: satu tahap PSIKOTES, tanpa bagian Tes teknis lama', [...new Set(g.selang.map((x) => x.tahap))], ['PSIKOTES']);
+  sama('gabung: mulai → semua selesai (psikotes + tes teknis) = 24 jam', g.selang.find((x) => x.kunci === 'PSIKOTES_SELESAI')?.jam, 24);
+  sama('gabung: tahap Psikotes tidak menyisakan yang berjalan', g.berjalan.filter((x) => x.tahap === 'PSIKOTES').map((x) => x.kunci), []);
+
+  // Lowongan TES TEKNIS SAJA: tidak pernah ada baris `mulai`.
+  const teknis = [
+    r('link_terbit', 'PSIKOTES', 'PSIKOTES', '2026-11-02T09:00'),
+    r('selesai', 'PSIKOTES', 'PSIKOTES', '2026-11-03T09:00'),
+    r('diputuskan', 'PSIKOTES', 'INTERVIEW', '2026-11-04T09:00'),
+  ];
+  const t = selangLamaran(teknis, SEKARANG, undefined, { tesTeknisSaja: true });
+  sama('tes teknis saja: link terbit → tes teknis dikirim = 24 jam', t.selang.find((x) => x.kunci === 'PSIKOTES_TEKNIS_SAJA')?.jam, 24);
+  sama('tes teknis saja: tidak tertinggal "menunggu mulai" selamanya', t.berjalan.filter((x) => x.tahap === 'PSIKOTES').map((x) => x.kunci), []);
+  // Tanpa penanda sesi (data lama) baris yang sama dibaca dengan aturan lama — tidak bergeser.
+  const lama = selangLamaran(teknis, SEKARANG);
+  sama('data lama: aturan lama apa adanya (tanpa bagian tes-teknis-saja)', lama.selang.some((x) => x.kunci === 'PSIKOTES_TEKNIS_SAJA'), false);
+
+  sama('sesi tes teknis saja = gabung tanpa tes', sesiTesTeknisSaja({ alur: 'GABUNG', jumlahTes: 0 }), true);
+  sama('sesi gabung dengan psikotes bukan tes teknis saja', sesiTesTeknisSaja({ alur: 'GABUNG', jumlahTes: 2 }), false);
+  sama('sesi alur lama tanpa tes (interview langsung) bukan tes teknis saja', sesiTesTeknisSaja({ alur: null, jumlahTes: 0 }), false);
+  sama('tanpa sesi bukan tes teknis saja', sesiTesTeknisSaja(null), false);
 }
 
 console.log('\nData uji (K-F):');

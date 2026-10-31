@@ -27,7 +27,7 @@ import { ringkasSemuaLowongan } from './screening-paket';
 import { TAB_PERJALANAN, type KeadaanBaris, type TabLamaran } from './tahap';
 import { dataUji, emailTerusanHrd } from './data-uji';
 import { BATAS_DIAM, hariKerjaSejak, tahunTanpaLibur } from './kalender-kerja';
-import { ringkasWaktu, selangLamaran, statistik, type BarisRiwayat, type RingkasTahap, type Statistik } from './durasi-tahap';
+import { ringkasWaktu, selangLamaran, sesiTesTeknisSaja, statistik, type BarisRiwayat, type RingkasTahap, type Statistik } from './durasi-tahap';
 
 export type Periode = '30' | '90' | 'TAHUN';
 
@@ -222,7 +222,14 @@ export async function bacaRingkasanKandidat(s: SaringKandidat, sekarang: Date = 
         }),
         prisma.application.findMany({
           where: { id: { in: idWaktu } },
-          select: { id: true, applicantName: true, applicantEmail: true, position: { select: { name: true } } },
+          select: {
+            id: true,
+            applicantName: true,
+            applicantEmail: true,
+            position: { select: { name: true } },
+            // Lowongan tes teknis saja (9i Tahap 10): bagian waktunya dibaca dari sesinya.
+            testSession: { select: { alur: true, _count: { select: { attempts: true } } } },
+          },
         }),
       ])
     : [[], []];
@@ -234,7 +241,14 @@ export async function bacaRingkasanKandidat(s: SaringKandidat, sekarang: Date = 
     if (ujiWaktu.has(b.applicationId)) continue;
     perLamaran.set(b.applicationId, [...(perLamaran.get(b.applicationId) ?? []), b]);
   }
-  const hasilSelang = [...perLamaran.values()].map((b) => selangLamaran(b, sekarang));
+  const teknisSaja = new Set(
+    infoWaktu
+      .filter((a) => sesiTesTeknisSaja(a.testSession ? { alur: a.testSession.alur, jumlahTes: a.testSession._count.attempts } : null))
+      .map((a) => a.id),
+  );
+  const hasilSelang = [...perLamaran.entries()].map(([id, b]) =>
+    selangLamaran(b, sekarang, undefined, { tesTeknisSaja: teknisSaja.has(id) }),
+  );
   const waktu = ringkasWaktu(hasilSelang, dari, sekarang);
 
   // Lamaran masuk → bergabung (jadwal bergabung dalam periode), jam kalender.

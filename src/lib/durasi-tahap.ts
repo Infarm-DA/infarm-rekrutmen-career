@@ -55,7 +55,26 @@ export type DefinisiBagian = {
   awalJadwal?: boolean;
   /** Selang dibuang kalau ada baris ini di antara kedua ujungnya. */
   kecuali?: Pencocok;
+  /**
+   * Alur gabung LOWONGAN TES TEKNIS SAJA (9i Tahap 10): sesi tanpa satu pun tes
+   * psikotes tidak pernah punya baris `mulai`. `'TEKNIS_SAJA'` = bagian ini hanya
+   * untuk sesi itu; `'BUKAN_TEKNIS_SAJA'` = hanya untuk sesi lain. Ditentukan dari
+   * SESINYA (`OpsiSelang.tesTeknisSaja`), tidak ditebak dari baris riwayat — data
+   * lama (alur NULL) selalu "bukan", jadi angkanya tidak bergeser.
+   */
+  khusus?: 'TEKNIS_SAJA' | 'BUKAN_TEKNIS_SAJA';
 };
+
+/** Keterangan per lamaran yang tidak terbaca dari baris riwayatnya. */
+export type OpsiSelang = {
+  /** Sesi alur gabung (`alur = 'GABUNG'`) tanpa attempt psikotes. */
+  tesTeknisSaja?: boolean;
+};
+
+/** Sesi gabung lowongan tes teknis saja — dipakai pemanggil `selangLamaran()`. */
+export function sesiTesTeknisSaja(sesi: { alur: string | null; jumlahTes: number } | null): boolean {
+  return sesi !== null && sesi.alur === 'GABUNG' && sesi.jumlahTes === 0;
+}
 
 const di = (tahap: string | string[], keadaan: string[]): Pencocok => {
   const t = Array.isArray(tahap) ? tahap : [tahap];
@@ -124,6 +143,9 @@ export const DEFINISI_BAGIAN: readonly DefinisiBagian[] = [
     awal: masuk('PSIKOTES'),
     akhir: di('PSIKOTES', ['link_terbit']),
   },
+  // Alur gabung (9i butir 11): satu tahap "Psikotes & Tes teknis" — `selesai`
+  // ditulis saat psikotes DAN tes teknis selesai, jadi "Mulai → semua tes selesai"
+  // ikut mencakup tes teknis. Sesi alur lama: psikotes saja, seperti dulu.
   {
     kunci: 'PSIKOTES_MULAI',
     tahap: 'PSIKOTES',
@@ -131,6 +153,7 @@ export const DEFINISI_BAGIAN: readonly DefinisiBagian[] = [
     pihak: 'KANDIDAT',
     awal: di('PSIKOTES', ['link_terbit']),
     akhir: keadaan('mulai'),
+    khusus: 'BUKAN_TEKNIS_SAJA',
   },
   {
     kunci: 'PSIKOTES_SELESAI',
@@ -139,6 +162,16 @@ export const DEFINISI_BAGIAN: readonly DefinisiBagian[] = [
     pihak: 'KANDIDAT',
     awal: keadaan('mulai'),
     akhir: keadaan('selesai'),
+    khusus: 'BUKAN_TEKNIS_SAJA',
+  },
+  {
+    kunci: 'PSIKOTES_TEKNIS_SAJA',
+    tahap: 'PSIKOTES',
+    label: 'Link terbit → tes teknis dikirim (tanpa psikotes)',
+    pihak: 'KANDIDAT',
+    awal: di('PSIKOTES', ['link_terbit']),
+    akhir: keadaan('selesai'),
+    khusus: 'TEKNIS_SAJA',
   },
   {
     kunci: 'PSIKOTES_TINJAU',
@@ -278,6 +311,7 @@ export function selangLamaran(
   masukan: BarisRiwayat[],
   sekarang: Date = new Date(),
   k: KalenderKerja = KALENDER_BAWAAN,
+  opsi: OpsiSelang = {},
 ): HasilSelang {
   const baris = masukan
     .map((b, i) => ({ b, i }))
@@ -290,6 +324,8 @@ export function selangLamaran(
   const iJadwalTerakhir = baris.reduce((m, r, i) => (r.keadaan === 'dijadwalkan' && r.jadwalPada !== null ? i : m), -1);
 
   for (const d of DEFINISI_BAGIAN) {
+    if (d.khusus === 'TEKNIS_SAJA' && !opsi.tesTeknisSaja) continue;
+    if (d.khusus === 'BUKAN_TEKNIS_SAJA' && opsi.tesTeknisSaja) continue;
     const iAwal = d.awalJadwal ? iJadwalTerakhir : baris.findIndex(d.awal);
     if (iAwal < 0) continue;
     const rAwal = baris[iAwal];
