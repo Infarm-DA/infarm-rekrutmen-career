@@ -95,7 +95,12 @@ test('halaman sesi: Tambah waktu, Perpanjang, Cabut, Aktifkan kembali', async ({
 
   // Cabut keputusan. Tes yang barusan dibuka lagi dikirim ulang kandidat dulu —
   // sejak 9i keputusan baru boleh diambil kalau SEMUA psikotes beres (sessions.ts).
-  await kirim(anon, `/api/candidate/${tokenDari(link!)}/attempt/${attempts[1].id}/submit`, {});
+  const terbuka = await prisma.testAttempt.findMany({
+    where: { testSessionId: sessionId, status: 'IN_PROGRESS' },
+    select: { id: true },
+  });
+  expect(terbuka.length, 'satu tes dibuka lagi oleh Tambah waktu').toBe(1);
+  for (const a of terbuka) await kirim(anon, `/api/candidate/${tokenDari(link!)}/attempt/${a.id}/submit`, {});
   await aksiSesi(admin.api, sessionId!, { action: 'DECIDE', decision: 'INTERVIEW' });
   await page.reload();
   await page.getByRole('button', { name: 'Cabut', exact: true }).click();
