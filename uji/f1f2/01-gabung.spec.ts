@@ -3,11 +3,14 @@ import type { Page } from '@playwright/test';
 import { test, expect, prisma, kirim, ditolak, buatLinkTes, kerjakanTes, sesiDari } from '../bantu/uji';
 import { TEMPLATE, buatKandidat, buatLowongan, kode, lolosCv, suntingLowongan, tambahUser, waDibuka } from './bantu';
 
-async function panelGabung(page: Page, nama: string, keId: string) {
-  await page.goto('/hrd/pengaturan-lowongan?tab=lowongan');
-  const kartu = page.locator('div.rounded-xl', { has: page.getByRole('heading', { level: 3, name: nama, exact: true }) }).last();
-  await expect(kartu).toBeVisible();
-  await kartu.getByRole('button', { name: 'Gabungkan', exact: true }).first().click();
+/**
+ * Sejak 24 Oktober 2026 (K-L) Gabungkan ada di kepala halaman Rincian lowongan
+ * ("Gabungkan…"), bukan di kartu daftar lowongan. Isi panelnya tidak berubah.
+ */
+async function panelGabung(page: Page, asalId: string, keId: string) {
+  await page.goto(`/hrd/pengaturan-lowongan/${asalId}`);
+  const kartu = page.locator('main');
+  await kartu.getByRole('button', { name: 'Gabungkan…', exact: true }).click();
   const pratinjau = page.waitForResponse((r) => r.url().includes('/api/hrd/lowongan/') && r.request().method() === 'POST');
   await kartu.getByLabel('Gabungkan ke lowongan').selectOption(keId);
   await pratinjau;
@@ -28,7 +31,7 @@ test('1a. Gabungkan lowongan — user peminta, template, prescreening, lamaran i
     select: { id: true },
   });
 
-  const kartu = await panelGabung(admin.page, A.nama, B.id);
+  const kartu = await panelGabung(admin.page, A.id, B.id);
   const teks = kartu.getByText(/Ikut pindah ke/);
   await expect(teks).toBeVisible();
   const ringkas = (await teks.textContent()) ?? '';
@@ -43,7 +46,8 @@ test('1a. Gabungkan lowongan — user peminta, template, prescreening, lamaran i
   );
   await kartu.getByRole('button', { name: 'Gabungkan', exact: true }).last().click();
   expect((await gabung).status()).toBe(200);
-  await expect(admin.page.getByText(/digabungkan ke/)).toBeVisible();
+  // Sesudah berhasil, layar pindah ke Rincian lowongan TUJUAN (K-L, 24 Oktober 2026).
+  await admin.page.waitForURL((u) => u.pathname === `/hrd/pengaturan-lowongan/${B.id}`);
 
   expect(await prisma.position.count({ where: { id: A.id } }), 'lowongan asal hilang').toBe(0);
   const user = await prisma.positionUser.findUniqueOrThrow({ where: { id: uA.id }, select: { positionId: true } });
@@ -74,7 +78,7 @@ test('1b. Gabung DITOLAK — user sama punya tautan hasil kandidat yang sama di 
   await kirim(admin.api, `/api/hrd/sessions/${sesiId}/kirim-hasil`, { userIds: [uD.id] });
   expect(await prisma.resultLink.count({ where: { testSessionId: sesiId } }), 'dua tautan hasil').toBe(2);
 
-  const kartu = await panelGabung(admin.page, C.nama, D.id);
+  const kartu = await panelGabung(admin.page, C.id, D.id);
   const halangan = kartu.locator('p.text-rose-700');
   await expect(halangan).toBeVisible();
   const pesan = (await halangan.textContent()) ?? '';
