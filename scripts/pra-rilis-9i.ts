@@ -61,12 +61,17 @@ async function main() {
 
   const ref = (process.env.DATABASE_URL ?? '').match(/postgres\.([a-z0-9]+)[:@]/)?.[1] ?? '(tidak terbaca)';
   console.log(`Database (ref): ${ref}\n`);
+  // Kode branch ini membaca kolom test_sessions.alur — migrasinya dipasang lebih dulu.
+  console.log('Butuh migrasi alasan_mundur & alur_gabung sudah terpasang (aman dipasang sebelum kode).\n');
 
   const sekarang = new Date();
   const paketPer = new Map((await ringkasSemuaLowongan()).map((l) => [l.id, l.memakai]));
   const corong = await bacaCorongRingkas();
   const tab = new Map(corong.map((a) => [a.id, tahapLamaran(untukTab(a, paketPer), sekarang)]));
-  const hitungTab = (t: string) => [...tab.values()].filter((x) => x === t).length;
+  // Sesi ALUR BARU (gabung) bukan alur lama — tidak menghalangi. Di produksi sebelum
+  // rilis jumlahnya 0; dikecualikan supaya skrip ini juga benar untuk gladi di staging.
+  const gabung = new Set(corong.filter((a) => untukTab(a, paketPer).sesi?.alur === 'GABUNG').map((a) => a.id));
+  const hitungTab = (t: string) => [...tab].filter(([id, x]) => x === t && !gabung.has(id)).length;
 
   // Cadangan dari tahap tes: cadangan umum di tab Psikotes/Tes teknis, keputusan
   // sesi RESERVE, atau keputusan CADANGAN atas jawaban tes teknis.
@@ -91,7 +96,7 @@ async function main() {
   // Link psikotes yang sudah dibuat dan belum selesai (bukan simulasi, tidak
   // dibatalkan, masih ada tes yang belum tertutup) — apa pun tab lamarannya.
   const sesi = await prisma.testSession.findMany({
-    where: { simulasi: false, status: { not: 'CANCELLED' } },
+    where: { simulasi: false, status: { not: 'CANCELLED' }, OR: [{ alur: null }, { alur: { not: 'GABUNG' } }] },
     select: { expiresAt: true, attempts: { select: { status: true } }, applications: { select: { id: true } } },
   });
   const sesiBelumSelesai = sesi.filter((s) => s.attempts.length > 0 && s.attempts.some((a) => !isAttemptFinished(a.status)));
@@ -108,7 +113,8 @@ async function main() {
     where: { jenis: 'UJIAN', status: 'MENUNGGU', expiresAt: { gt: sekarang }, tokenId: { not: null } },
   });
   const ujianBelumDiputuskan = await prisma.screeningSubmission.count({
-    where: { jenis: 'UJIAN', status: 'SETUJU', hasilTinjauan: null },
+    // Tes teknis bersesi (alur gabung) diputuskan lewat sesinya — bukan alur lama.
+    where: { jenis: 'UJIAN', status: 'SETUJU', hasilTinjauan: null, testSessionId: null },
   });
 
   // Antrean WhatsApp undangan psikotes / tes teknis yang disiapkan tapi belum dibuka (7 hari).
