@@ -670,8 +670,8 @@ async function kirimSatu(
   // Template gabungan (9i Tahap 8): {{isi_tes}} diisi server — link baru dari sesi
   // yang sudah ada membaca SESINYA, link pertama membaca paket lowongan.
   const isiTes = b.ulang && l.testSessionId ? await isiTesSesi(l.testSessionId) : await isiTesLowongan(l.positionId);
-  const terisi = isiTemplateKiriman(b.isi, { nama, posisi, isi_tes: isiTes });
-  const perihal = b.perihal ? isiTemplateKiriman(b.perihal, { nama, posisi, isi_tes: isiTes }).teks : null;
+  const terisi = isiTemplateKiriman(b.isi, { nama, posisi, ...isiTes });
+  const perihal = b.perihal ? isiTemplateKiriman(b.perihal, { nama, posisi, ...isiTes }).teks : null;
 
   // ---- PSIKOTES, LINK BARU untuk sesi yang sudah ada (21 Oktober 2026) ----
   // Tidak ada yang diterbitkan di sini: link barunya sudah diterbitkan

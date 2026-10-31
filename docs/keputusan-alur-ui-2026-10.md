@@ -1224,6 +1224,35 @@ Keempat pilihan pelaksanaan Tahap 5 (konsistensi mapping) **disetujui**:
     Pembersihan hanya di akhir, sebelum uji menyeluruh, atau ikut terhapus kalau staging
     diisi ulang.
 
+### Keputusan HRD atas laporan Tahap 8 (31 Oktober 2026)
+
+25. **Template "Undangan psikotes & tes teknis" lama tanpa `{{isi_tes}}`: TIDAK
+    disesuaikan otomatis** (pilihan a). Sesaat SETELAH rilis — bukan sebelumnya, karena
+    kode lama menolak penanda baru — HRD menyunting semua template itu di produksi agar
+    memakai `{{isi_tes}}` dan `{{aturan_waktu}}`, lalu memeriksa pratinjau ketiga
+    kombinasi. Masuk daftar periksa rilis di CLAUDE.md.
+26. **Kalimat waktu.** "Tautan berlaku sampai 24 jam kedepan" TETAP untuk semua
+    kombinasi; aturan pemeriksaannya tidak berubah. Penanda baru **`{{aturan_waktu}}`**,
+    hanya sah di jenis ini, diisi server: ada psikotes → "Setiap tes psikotes memiliki
+    batas waktu yang berjalan sejak Anda menekan tombol Mulai."; tes teknis saja →
+    kosong, barisnya hilang tanpa menyisakan baris kosong. Naskah bawaan memakainya.
+    Template tanpa `{{aturan_waktu}}` = peringatan, bukan penolakan. Pratinjau Template
+    pesan menampilkan ketiga kombinasi.
+    - Dikonfirmasi user saat dibangun: paragraf lama "… pastikan sambungan internet
+      stabil, karena waktunya berjalan sejak Anda menekan tombol Mulai." DIGANTI jadi
+      "… pastikan sambungan internet stabil." + baris `{{aturan_waktu}}` sendiri. Jadi
+      bunyi psikotes saja ikut berganti ke kalimat baru; yang dikunci `cek:undangan`:
+      naskah bawaan terisi = `naskahTesWa()` untuk ketiga kombinasi.
+27. **Halaman kandidat `/t` (daftar tes) menyesuaikan kombinasi sesi**: psikotes saja
+    seperti sekarang; psikotes + tes teknis → judul "Informasi penting pelaksanaan tes",
+    poin batas waktu & tombol Mulai diberi "untuk tes psikotes", ditambah poin tes
+    teknis; tes teknis saja → judul "Informasi penting pelaksanaan tes teknis", tanpa
+    poin batas waktu & tombol Mulai, hanya poin tes teknis. Poin tes teknis: tidak ada
+    batas waktu selain masa berlaku link; jawaban tersimpan otomatis selama diketik;
+    hanya bisa dikirim satu kali; selesaikan sebelum tenggat; (gabungan) terbuka setelah
+    semua tes psikotes selesai. Keterangan terkunci seragam "Isi formulir data diri
+    dulu.". Ejaan "psikotes"/"tes", kecuali isi yang ditulis HRD (dilaporkan).
+
 ## 10. Keputusan lama yang dibatalkan
 
 | Keputusan lama (CLAUDE.md) | Diganti dengan |

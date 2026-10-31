@@ -32,7 +32,7 @@ import { kelasTombol } from '../_ui/Tombol';
 import { KELAS_ISIAN, KELAS_LABEL } from '../_ui/Isian';
 import { PenyuntingPesan } from '../_ui/PenyuntingPesan';
 import { KELAS_PERINGATAN } from '../_ui/KotakPeringatan';
-import { isiTemplateKiriman, periksaNaskahPsikotes } from '@/lib/template-kiriman';
+import { isiTemplateKiriman, periksaNaskahPsikotes, type PenandaTes } from '@/lib/template-kiriman';
 import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 
 /**
@@ -104,7 +104,7 @@ type Hasil = {
    */
   pesan: string;
   /** Isi link dari server (template gabungan, Tahap 8) — mengisi `{{isi_tes}}` di naskah WhatsApp. */
-  isiTes: string | null;
+  isiTes: PenandaTes | null;
 };
 
 /**
@@ -399,7 +399,10 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
       // ketikan bebas yang bisa berselisih dengannya.
       posisi: dipilih ? sebutanLowongan(dipilih) : '',
       pesan,
-      isiTes: typeof json.isiTes === 'string' ? json.isiTes : null,
+      isiTes:
+        json.isiTes && typeof json.isiTes === 'object' && typeof json.isiTes.isi_tes === 'string'
+          ? { isi_tes: json.isiTes.isi_tes, aturan_waktu: String(json.isiTes.aturan_waktu ?? '') }
+          : null,
     });
     // Sumber & tahap dipertahankan supaya HRD bisa mencatat beberapa pelamar
     // berturut-turut dari sumber dan tahap yang sama tanpa memilih ulang.
@@ -1093,9 +1096,9 @@ function SetelahSimpan({ hasil, tutup }: { hasil: Hasil; tutup: () => void }) {
             nama: hasil.nama,
             posisi: hasil.posisi,
             tautan: PENANDA_LINK,
-            ...(hasil.isiTes ? { isiTes: hasil.isiTes } : {}),
+            ...(hasil.isiTes ? { isiTes: hasil.isiTes.isi_tes, aturanWaktu: hasil.isiTes.aturan_waktu } : {}),
           }),
-          { isi_tes: hasil.isiTes ?? undefined },
+          { ...(hasil.isiTes ?? {}) },
         ).teks,
         hasil.link,
       )

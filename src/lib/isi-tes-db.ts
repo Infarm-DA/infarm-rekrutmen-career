@@ -2,10 +2,12 @@ import { JenisTautan } from '@prisma/client';
 import { prisma } from './prisma';
 import { paketLowongan } from './posisi';
 import { paketScreening, pisahPaket } from './screening-paket';
-import { isiTesUntuk } from './template-kiriman';
+import { penandaTes, type PenandaTes } from './template-kiriman';
 
 /**
- * Isi `{{isi_tes}}` template gabungan (9i butir 9, Tahap 8) — HANYA SERVER.
+ * Isi `{{isi_tes}}` + `{{aturan_waktu}}` template gabungan (9i butir 9, Tahap 8;
+ * aturan waktu 31 Oktober 2026) — HANYA SERVER. Keduanya dihitung dari satu
+ * bahan (`penandaTes()`), jadi tidak bisa berselisih.
  *
  * Dua sumber, dan bedanya disengaja:
  *  - **lowongan** — untuk link yang AKAN terbit: paket psikotes + form tes teknis
@@ -13,16 +15,16 @@ import { isiTesUntuk } from './template-kiriman';
  *  - **sesi** — untuk Kirim ulang / link baru: yang BENAR-BENAR ada di link itu
  *    (attempt + tautan tes teknis milik sesi), bukan paket lowongan sekarang.
  */
-export async function isiTesLowongan(positionId: string | null): Promise<string> {
-  if (!positionId) return isiTesUntuk({ psikotes: true, tesTeknis: false });
+export async function isiTesLowongan(positionId: string | null): Promise<PenandaTes> {
+  if (!positionId) return penandaTes({ psikotes: true, tesTeknis: false });
   const [tes, paket] = await Promise.all([paketLowongan(positionId), paketScreening(positionId)]);
-  return isiTesUntuk({ psikotes: tes.length > 0, tesTeknis: pisahPaket(paket.forms).ujian.length > 0 });
+  return penandaTes({ psikotes: tes.length > 0, tesTeknis: pisahPaket(paket.forms).ujian.length > 0 });
 }
 
-export async function isiTesSesi(sessionId: string): Promise<string> {
+export async function isiTesSesi(sessionId: string): Promise<PenandaTes> {
   const s = await prisma.testSession.findUnique({
     where: { id: sessionId },
     select: { _count: { select: { attempts: true, tesTeknis: { where: { jenis: JenisTautan.UJIAN } } } } },
   });
-  return isiTesUntuk({ psikotes: (s?._count.attempts ?? 1) > 0, tesTeknis: (s?._count.tesTeknis ?? 0) > 0 });
+  return penandaTes({ psikotes: (s?._count.attempts ?? 1) > 0, tesTeknis: (s?._count.tesTeknis ?? 0) > 0 });
 }

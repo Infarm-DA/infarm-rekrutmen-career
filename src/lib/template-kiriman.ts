@@ -37,7 +37,7 @@
  *    Lihat `KirimanKandidat` di skema.
  */
 
-import { naskahScreeningWa, naskahTesWa } from './whatsapp';
+import { KALIMAT_ATURAN_WAKTU, naskahScreeningWa, naskahTesWa } from './whatsapp';
 import { PENANDA_LINK } from './naskah-undangan';
 import { namaTesDisebut } from './nama-tes';
 
@@ -111,6 +111,12 @@ export const PENANDA_KIRIMAN = [
     kunci: 'isi_tes',
     keterangan: 'Isi link menurut lowongan: "tes psikotes", "tes teknis", atau "tes psikotes dan tes teknis" — hanya undangan psikotes & tes teknis',
   },
+  // Keputusan atas laporan Tahap 8 (31 Oktober 2026): kalimat batas waktu psikotes,
+  // kosong untuk tes teknis saja.
+  {
+    kunci: 'aturan_waktu',
+    keterangan: 'Kalimat batas waktu psikotes — kosong (barisnya hilang) untuk lowongan tes teknis saja; hanya undangan psikotes & tes teknis',
+  },
   { kunci: 'batas_formulir', keterangan: 'Batas mengisi formulir, mis. 12 November 2026 — opsional' },
 ] as const;
 export type KunciPenandaKiriman = (typeof PENANDA_KIRIMAN)[number]['kunci'];
@@ -132,7 +138,7 @@ export function penandaUntuk(jenis: JenisKiriman, saluran?: SaluranKiriman): Kun
       : [...PENANDA_UNDANGAN_INTERVIEW, 'link_formulir', 'batas_formulir'];
   }
   // Template gabungan (Tahap 8): {{isi_tes}} hanya di undangan psikotes & tes teknis.
-  if (jenis === 'PSIKOTES') return ['nama', 'posisi', 'link', 'tenggat', 'isi_tes'];
+  if (jenis === 'PSIKOTES') return ['nama', 'posisi', 'link', 'tenggat', 'isi_tes', 'aturan_waktu'];
   return ['nama', 'posisi', 'link', 'tenggat'];
 }
 
@@ -147,11 +153,22 @@ export function isiTesUntuk(d: { psikotes: boolean; tesTeknis: boolean }): strin
   return 'tes psikotes';
 }
 
+/** Isi `{{aturan_waktu}}`: kalimat batas waktu kalau link memuat psikotes, kosong kalau tidak. */
+export function aturanWaktuUntuk(d: { psikotes: boolean }): string {
+  return d.psikotes ? KALIMAT_ATURAN_WAKTU : '';
+}
+
+/** Kedua penanda yang mengikuti isi link — selalu dibawa BERSAMA supaya tidak berselisih. */
+export type PenandaTes = { isi_tes: string; aturan_waktu: string };
+export function penandaTes(d: { psikotes: boolean; tesTeknis: boolean }): PenandaTes {
+  return { isi_tes: isiTesUntuk(d), aturan_waktu: aturanWaktuUntuk(d) };
+}
+
 /** Tiga kombinasi lowongan untuk pratinjau template gabungan, urut seperti 9i. */
 export const KOMBINASI_ISI_TES = [
-  { kunci: 'KEDUANYA', label: 'Psikotes + tes teknis', isi: isiTesUntuk({ psikotes: true, tesTeknis: true }) },
-  { kunci: 'PSIKOTES', label: 'Psikotes saja', isi: isiTesUntuk({ psikotes: true, tesTeknis: false }) },
-  { kunci: 'TES_TEKNIS', label: 'Tes teknis saja', isi: isiTesUntuk({ psikotes: false, tesTeknis: true }) },
+  { kunci: 'KEDUANYA', label: 'Psikotes + tes teknis', penanda: penandaTes({ psikotes: true, tesTeknis: true }) },
+  { kunci: 'PSIKOTES', label: 'Psikotes saja', penanda: penandaTes({ psikotes: true, tesTeknis: false }) },
+  { kunci: 'TES_TEKNIS', label: 'Tes teknis saja', penanda: penandaTes({ psikotes: false, tesTeknis: true }) },
 ] as const;
 
 /** Template prescreening WhatsApp memakai soal dari pustaka atau tidak. */
@@ -492,6 +509,14 @@ export function periksaTemplateKiriman(
         '{{isi_tes}} tidak dipakai — pesannya berbunyi sama untuk lowongan psikotes saja, tes teknis saja, dan keduanya. Boleh disimpan, tapi kandidat lowongan tes teknis saja bisa membaca kata "psikotes" yang tidak ia kerjakan.',
       );
     }
+    // Keputusan atas laporan Tahap 8: tanpa {{aturan_waktu}} = peringatan, bukan tolak.
+    if (semua.includes('aturan_waktu')) {
+      terpenuhi.push('{{aturan_waktu}} ada — kalimat batas waktu psikotes hilang sendiri untuk lowongan tes teknis saja.');
+    } else {
+      peringatan.push(
+        '{{aturan_waktu}} tidak dipakai — kalimat soal batas waktu (kalau ada) ikut terkirim ke lowongan tes teknis saja, yang tidak dihitung waktunya. Boleh disimpan.',
+      );
+    }
     const kecil = isi.toLowerCase();
     if (kecil.includes('mohon tidak diteruskan kepada orang lain')) {
       terpenuhi.push('"Mohon tidak diteruskan kepada orang lain" ada.');
@@ -548,15 +573,50 @@ export type DataKiriman = Partial<Record<KunciPenandaKiriman, string | null>>;
  * nama kosong jadi "Halo," bukan "Halo ,"), karena naskah bawaannya memang
  * menulis "Halo," untuk kandidat tanpa nama.
  */
+/**
+ * Penanda yang MEMANG boleh kosong (31 Oktober 2026): `{{aturan_waktu}}` untuk
+ * tes teknis saja. Tidak dilaporkan "kosong", dan barisnya — kalau ia berdiri
+ * sendiri di satu baris — dibuang beserta satu baris kosong yang tertinggal,
+ * supaya pesannya tidak berlubang dua baris.
+ */
+const BOLEH_KOSONG = new Set<string>(['aturan_waktu']);
+function buangBarisKosongDisengaja(isi: string, data: DataKiriman): string {
+  const dibuang = [...BOLEH_KOSONG].filter((k) => {
+    const v = data[k as KunciPenandaKiriman];
+    return v !== undefined && (v === null || v.trim() === '');
+  });
+  if (dibuang.length === 0) return isi;
+  const pola = new RegExp(`^[ \\t]*\\{\\{\\s*(?:${dibuang.join('|')})\\s*\\}\\}[ \\t]*$`);
+  const baris = isi.split(/\r?\n/);
+  const hasil: string[] = [];
+  let buangKosongBerikut = false;
+  for (const b of baris) {
+    if (pola.test(b)) {
+      // Baris kosong sebelumnya (atau sesudahnya) jadi berlebih — buang satu.
+      if (hasil.length > 0 && hasil[hasil.length - 1].trim() === '') hasil.pop();
+      else buangKosongBerikut = true;
+      continue;
+    }
+    if (buangKosongBerikut && b.trim() === '') {
+      buangKosongBerikut = false;
+      continue;
+    }
+    buangKosongBerikut = false;
+    hasil.push(b);
+  }
+  return hasil.join(isi.includes('\r\n') ? '\r\n' : '\n');
+}
+
 export function isiTemplateKiriman(isi: string, data: DataKiriman): { teks: string; kosong: string[] } {
   const kosong = new Set<string>();
-  const teks = isi
+  const teks = buangBarisKosongDisengaja(isi, data)
     .replace(POLA_PENANDA, (asli, kunci: string) => {
       const nilai = data[kunci as KunciPenandaKiriman];
       // Penanda yang tidak diisi pemanggil dibiarkan apa adanya — {{link}}
       // memang sengaja tidak diganti sampai tautannya terbit.
       if (nilai === undefined) return asli;
       if (nilai === null || nilai.trim() === '') {
+        if (BOLEH_KOSONG.has(kunci)) return '';
         kosong.add(kunci);
         return '';
       }
@@ -593,7 +653,7 @@ export function naskahBawaan(t: {
       return {
         perihal: perihal('Undangan Mengerjakan Tes Rekrutmen — Infarm'),
         // Template gabungan (Tahap 8): {{isi_tes}} diisi menurut lowongan kandidat.
-        isi: naskahTesWa({ ...penanda, isiTes: '{{isi_tes}}' }),
+        isi: naskahTesWa({ ...penanda, isiTes: '{{isi_tes}}', aturanWaktu: '{{aturan_waktu}}' }),
       };
     case 'PRESCREENING': {
       const adaSow = t.adaSow !== false;

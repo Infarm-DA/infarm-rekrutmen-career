@@ -496,6 +496,31 @@ DUA migrasi branch ini, **berurutan** — `20261110090000_alasan_mundur` lalu
 `20261111090000_alur_gabung` (`npm run db:deploy`, dijalankan HRD sendiri). Staging
 dipasang lewat `npm run staging:migrasi`. Keduanya hanya menambah kolom yang boleh kosong.
 
+**Sesaat SETELAH rilis — template "Undangan psikotes & tes teknis" (keputusan 9i butir
+25, 31 Oktober 2026).** BUKAN sebelumnya: kode lama di produksi menolak penanda yang
+belum dikenalnya, jadi template yang disimpan dengan `{{isi_tes}}` / `{{aturan_waktu}}`
+sebelum rilis tidak bisa dikirim. Sesudah rilis, HRD:
+
+1. membuka Template pesan → Undangan psikotes & tes teknis, saluran **Email dan setiap
+   versi WhatsApp**;
+2. mengganti "tes psikotes" pada kalimat "lolos ke tahap …" dengan `{{isi_tes}}`, dan
+   kalimat batas waktu ("… karena waktunya berjalan sejak Anda menekan tombol Mulai")
+   dengan baris `{{aturan_waktu}}` sendiri;
+3. memeriksa pratinjau ketiga kombinasi (Psikotes + tes teknis · Psikotes saja · Tes
+   teknis saja).
+
+Yang belum disunting terlihat dua cara: kotak "Pemeriksaan sebelum disimpan" di Template
+pesan menyebut "`{{isi_tes}}` tidak dipakai" / "`{{aturan_waktu}}` tidak dipakai", atau
+kueri baca-saja di Supabase SQL Editor (hasil kosong = beres):
+
+```sql
+select saluran, varian, aktif, coalesce(judul, '') as judul
+from template_kiriman
+where jenis = 'PSIKOTES'
+  and (isi not like '%{{isi_tes}}%' or isi not like '%{{aturan_waktu}}%')
+order by saluran, varian;
+```
+
 **Jeda pengiriman link psikotes** menjelang rilis dijadwalkan bersama HRD (9i, laporan
 Tahap 1): paling sedikit **sepanjang masa berlaku link** (bawaan 7 hari) **ditambah waktu
 meninjau hasilnya**, supaya butir "link psikotes belum selesai" dan tab Psikotes / Tes

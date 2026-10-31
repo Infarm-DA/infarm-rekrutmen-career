@@ -194,6 +194,13 @@ export function naskahScreeningWa(args: {
  * sama-sama terang: yang penting tenggatnya tidak bisa dibaca sebagai
  * "kapan saja".
  */
+/**
+ * Kalimat aturan waktu untuk link yang memuat psikotes — keputusan HRD atas
+ * laporan Tahap 8 (31 Oktober 2026). Isi `{{aturan_waktu}}`; tes teknis saja = kosong.
+ */
+export const KALIMAT_ATURAN_WAKTU =
+  'Setiap tes psikotes memiliki batas waktu yang berjalan sejak Anda menekan tombol Mulai.';
+
 export function naskahTesWa(args: {
   nama: string | null;
   posisi: string | null;
@@ -205,7 +212,15 @@ export function naskahTesWa(args: {
    * jadi bunyi lamanya tidak berubah untuk pemanggil yang tidak menyebutnya.
    */
   isiTes?: string;
+  /**
+   * Kalimat aturan waktu (keputusan HRD atas laporan Tahap 8, 31 Oktober 2026):
+   * `KALIMAT_ATURAN_WAKTU` kalau link memuat psikotes, KOSONG untuk tes teknis
+   * saja (tidak dihitung waktunya) — barisnya lalu tidak ditulis. Template
+   * gabungan memakai penanda `{{aturan_waktu}}`. Bawaannya kalimat psikotes.
+   */
+  aturanWaktu?: string;
 }): string {
+  const aturan = args.aturanWaktu === undefined ? KALIMAT_ATURAN_WAKTU : args.aturanWaktu.trim();
   const sapaan = args.nama?.trim() ? `Halo ${args.nama.trim()},` : 'Halo,';
   /**
    * TEBAL lewat `*…*` (21 Oktober 2026, permintaan HRD): posisi, tenggat, dan
@@ -262,8 +277,11 @@ export function naskahTesWa(args: {
      */
     '*Tautan berlaku sampai 24 jam kedepan.*',
     '',
-    '*Tautan ini hanya untuk Anda, mohon tidak diteruskan kepada orang lain.* Kerjakan di tempat yang tenang dan pastikan sambungan internet stabil, karena waktunya berjalan sejak Anda menekan tombol Mulai.',
+    '*Tautan ini hanya untuk Anda, mohon tidak diteruskan kepada orang lain.* Kerjakan di tempat yang tenang dan pastikan sambungan internet stabil.',
     '',
+    // Aturan waktu berdiri di barisnya sendiri (31 Oktober 2026): untuk tes teknis
+    // saja ia tidak berlaku, dan barisnya hilang tanpa menyisakan baris kosong.
+    ...(aturan ? [aturan, ''] : []),
     'Terima kasih,',
     'Tim Rekrutmen Infarm',
   ].join('\n');

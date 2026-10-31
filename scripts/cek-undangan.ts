@@ -45,6 +45,8 @@ import {
   BATAS_VERSI_WA,
   isiTesUntuk,
   KOMBINASI_ISI_TES,
+  aturanWaktuUntuk,
+  penandaTes,
   penandaUntuk,
 } from '../src/lib/template-kiriman';
 
@@ -247,21 +249,55 @@ console.log('\n== Template kiriman ==');
   // Template gabungan (9i Tahap 8): {{isi_tes}} diisi menurut lowongan. Untuk
   // "psikotes saja" bunyinya SAMA PERSIS dengan naskah lama.
   const isiPsikotes = isiTesUntuk({ psikotes: true, tesTeknis: false });
-  const terisi = isiTemplateKiriman(psikotes.isi, { nama: CONTOH.nama, posisi: CONTOH.posisi, isi_tes: isiPsikotes });
+  const terisi = isiTemplateKiriman(psikotes.isi, {
+    nama: CONTOH.nama,
+    posisi: CONTOH.posisi,
+    ...penandaTes({ psikotes: true, tesTeknis: false }),
+  });
   sama(
     'template umum psikotes terisi = naskahTesWa() apa adanya',
     pasangTautan(terisi.teks, tautan),
     naskahTesWa({ ...CONTOH, tautan }),
   );
   for (const k of KOMBINASI_ISI_TES) {
-    const t = isiTemplateKiriman(psikotes.isi, { nama: CONTOH.nama, posisi: CONTOH.posisi, isi_tes: k.isi });
+    const t = isiTemplateKiriman(psikotes.isi, { nama: CONTOH.nama, posisi: CONTOH.posisi, ...k.penanda });
     sama(
-      `template gabungan (${k.label}) = naskahTesWa({ isiTes })`,
+      `template gabungan (${k.label}) = naskahTesWa({ isiTes, aturanWaktu })`,
       pasangTautan(t.teks, tautan),
-      naskahTesWa({ ...CONTOH, tautan, isiTes: k.isi }),
+      naskahTesWa({ ...CONTOH, tautan, isiTes: k.penanda.isi_tes, aturanWaktu: k.penanda.aturan_waktu }),
     );
-    benar(`template gabungan (${k.label}) tidak menyisakan {{isi_tes}}`, !t.teks.includes('{{isi_tes}}'));
+    benar(`template gabungan (${k.label}) tidak menyisakan penanda`, !/\{\{(isi_tes|aturan_waktu)\}\}/.test(t.teks));
+    benar(`template gabungan (${k.label}) tidak berlubang dua baris kosong`, !t.teks.includes('\n\n\n'));
+    sama(`template gabungan (${k.label}) tidak melapor aturan_waktu kosong`, t.kosong.includes('aturan_waktu'), false);
   }
+  // Keputusan atas laporan Tahap 8 (31 Oktober 2026): {{aturan_waktu}}.
+  sama('aturan waktu ada psikotes', aturanWaktuUntuk({ psikotes: true }), 'Setiap tes psikotes memiliki batas waktu yang berjalan sejak Anda menekan tombol Mulai.');
+  sama('aturan waktu tes teknis saja = kosong', aturanWaktuUntuk({ psikotes: false }), '');
+  sama(
+    'naskahTesWa tanpa argumen baru = psikotes saja (bunyi bawaan tidak bergeser)',
+    naskahTesWa({ ...CONTOH, tautan }),
+    naskahTesWa({ ...CONTOH, tautan, isiTes: 'tes psikotes', aturanWaktu: aturanWaktuUntuk({ psikotes: true }) }),
+  );
+  benar('tes teknis saja tidak menyebut tombol Mulai', !naskahTesWa({ ...CONTOH, tautan, isiTes: 'tes teknis', aturanWaktu: '' }).includes('tombol Mulai'));
+  benar('kalimat "24 jam" tetap untuk tes teknis saja', naskahTesWa({ ...CONTOH, tautan, isiTes: 'tes teknis', aturanWaktu: '' }).includes('24 jam kedepan'));
+  benar('{{aturan_waktu}} sah di PSIKOTES', penandaUntuk('PSIKOTES').includes('aturan_waktu'));
+  benar('{{aturan_waktu}} TIDAK sah di UJIAN', !penandaUntuk('UJIAN').includes('aturan_waktu'));
+  benar('{{aturan_waktu}} TIDAK sah di PENOLAKAN', !penandaUntuk('PENOLAKAN').includes('aturan_waktu'));
+  benar('naskah bawaan memakai {{aturan_waktu}}', psikotes.isi.includes('{{aturan_waktu}}'));
+  benar(
+    'template psikotes tanpa {{aturan_waktu}} diperingatkan, tidak ditolak',
+    (() => {
+      const isi = psikotes.isi.replace('{{aturan_waktu}}', '');
+      const h = periksaTemplateKiriman({ jenis: 'PSIKOTES', saluran: 'WHATSAPP', perihal: null, isi });
+      return h.tolak.length === 0 && h.peringatan.some((m) => m.includes('{{aturan_waktu}}'));
+    })(),
+  );
+  // {{aturan_waktu}} di tengah kalimat yang kosong tidak membuang barisnya.
+  sama(
+    'aturan_waktu kosong di tengah kalimat: hanya penandanya hilang',
+    isiTemplateKiriman('Halo. {{aturan_waktu}} Terima kasih.', { aturan_waktu: '' }).teks,
+    'Halo.  Terima kasih.',
+  );
   sama('isiTesUntuk keduanya', isiTesUntuk({ psikotes: true, tesTeknis: true }), 'tes psikotes dan tes teknis');
   sama('isiTesUntuk tes teknis saja', isiTesUntuk({ psikotes: false, tesTeknis: true }), 'tes teknis');
   sama('isiTesUntuk psikotes saja', isiPsikotes, 'tes psikotes');

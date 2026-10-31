@@ -32,7 +32,7 @@ import { bacaTabSatuLamaran } from '@/lib/hitung-tab';
 import { halanganLolosCv } from '@/lib/masuk-tahap';
 import { denganRiwayat } from '@/lib/riwayat-tahap';
 import { ALUR_GABUNG } from '@/lib/alur-gabung';
-import { isiTesUntuk } from '@/lib/template-kiriman';
+import { penandaTes, type PenandaTes } from '@/lib/template-kiriman';
 import { buatTesTeknisSesi } from '@/lib/screening-link';
 import { naskahEmailInterview, PESAN_TEMPLATE_EMAIL_BELUM } from '@/lib/naskah-interview';
 
@@ -156,7 +156,7 @@ export type HasilLinkTes = {
   /** `null` = memang tidak diminta dikirim, bukan gagal. */
   terkirim: boolean | null;
   /** Isi link (template gabungan, Tahap 8) — layar WhatsApp mengisi `{{isi_tes}}` dengannya. */
-  isiTes: string;
+  isiTes: PenandaTes;
   email: HasilKirim | null;
 };
 
@@ -398,7 +398,7 @@ export async function terbitkanLinkTes(args: {
       })) !== null;
     }
     await riwayat.catat({ keadaan: 'link_terbit', olehId: args.olehId, testSessionId: session.id });
-    return { ...terbit, isiTes: isiTesUntuk({ psikotes: kodeTes.length > 0, tesTeknis: adaTesTeknis }) };
+    return { ...terbit, isiTes: penandaTes({ psikotes: kodeTes.length > 0, tesTeknis: adaTesTeknis }) };
   });
 
   // Undangan dikirim SETELAH sesi tersimpan, dan kegagalannya tidak membatalkan

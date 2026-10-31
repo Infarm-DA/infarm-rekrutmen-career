@@ -79,6 +79,8 @@ export function naskahUndanganTesEmail(args: {
   tautan: string;
   /** Isi link menurut lowongan (Tahap 8) — `isiTesUntuk()`. */
   isiTes?: string;
+  /** Kalimat aturan waktu (31 Oktober 2026) — kosong untuk tes teknis saja. */
+  aturanWaktu?: string;
 }): string {
   return naskahTesWa(args);
 }

@@ -636,7 +636,7 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
           naskahUlang = dulu;
         } else {
           const t = await templateUntuk({ jenis: 'PSIKOTES', saluran: 'EMAIL', tahap: null, positionId: null });
-          const data = { nama: namaUlang, posisi: posisiUlang, isi_tes: isiTesUlang };
+          const data = { nama: namaUlang, posisi: posisiUlang, ...isiTesUlang };
           naskahUlang = {
             perihal: isiTemplateKiriman(t.perihal ?? '', data).teks,
             isi: isiTemplateKiriman(t.isi, data).teks,

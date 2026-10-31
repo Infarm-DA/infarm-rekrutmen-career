@@ -6,7 +6,7 @@ import MailComposer from 'nodemailer/lib/mail-composer';
 import SMTPConnection from 'nodemailer/lib/smtp-connection';
 import { BATAS_SMTP, bolehUlangSmtp, type FaseSmtp } from './smtp-ulang';
 import { naskahUndanganTesEmail, pasangTautan, PERIHAL_UNDANGAN_TES } from './naskah-undangan';
-import { isiTemplateKiriman } from './template-kiriman';
+import { isiTemplateKiriman, type PenandaTes } from './template-kiriman';
 import { penolakanAktif, readSmtpEnv, suratDitahan } from './env';
 import { alihkanSurat, pesertaKalender, type SuratUji } from './surat-uji';
 import { naskahPenolakan, naskahScreeningEmail } from './template-kiriman';
@@ -357,9 +357,10 @@ export async function kirimUndanganTest(args: {
   perihal?: string | null;
   /**
    * Isi link menurut lowongan/sesi (template gabungan, 9i Tahap 8) — WAJIB, supaya
-   * `{{isi_tes}}` tidak pernah berangkat mentah. `isi-tes-db.ts` yang menghitungnya.
+   * `{{isi_tes}}` & `{{aturan_waktu}}` tidak pernah berangkat mentah.
+   * `isi-tes-db.ts` yang menghitungnya.
    */
-  isiTes: string;
+  isiTes: PenandaTes;
 }): Promise<HasilKirim> {
   /**
    * Naskah bawaannya disusun `naskah-undangan.ts` — SATU sumber, dipakai juga
@@ -367,14 +368,15 @@ export async function kirimUndanganTest(args: {
    * HRD berbeda dari yang benar-benar dikirim, dan selisihnya baru ketahuan
    * dari kandidat.
    */
-  const isiTes = { isi_tes: args.isiTes };
+  const isiTes = args.isiTes;
   const badan = args.teks?.trim()
     ? pasangTautan(isiTemplateKiriman(args.teks, isiTes).teks, args.link)
     : naskahUndanganTesEmail({
         nama: args.nama,
         posisi: args.posisi,
         tautan: args.link,
-        isiTes: args.isiTes,
+        isiTes: args.isiTes.isi_tes,
+        aturanWaktu: args.isiTes.aturan_waktu,
       });
 
   return kirim({

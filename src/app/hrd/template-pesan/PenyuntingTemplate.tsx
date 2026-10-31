@@ -206,7 +206,7 @@ export default function PenyuntingTemplate({
   const [salinBuka, setSalinBuka] = useState(false);
   // Template gabungan (9i Tahap 8): pratinjau untuk ketiga kombinasi lowongan.
   const [kombinasi, setKombinasi] = useState<(typeof KOMBINASI_ISI_TES)[number]['kunci']>('KEDUANYA');
-  const isiTesContoh = KOMBINASI_ISI_TES.find((k) => k.kunci === kombinasi)?.isi ?? null;
+  const penandaContoh = KOMBINASI_ISI_TES.find((k) => k.kunci === kombinasi)?.penanda ?? null;
   const kotak = useRef<PenyuntingPesanRef>(null);
 
   const isian = draf[kunciDraf] ?? awal();
@@ -228,7 +228,7 @@ export default function PenyuntingTemplate({
       : null;
   const pratinjauPembuka = pratinjauTemplate(
     { perihal: saluran === 'EMAIL' ? isian.perihal : null, isi: isian.isi },
-    jenis === 'PSIKOTES' ? { ...contoh, isi_tes: isiTesContoh } : contoh,
+    jenis === 'PSIKOTES' ? { ...contoh, ...(penandaContoh ?? {}) } : contoh,
   );
   // Email undangan interview: yang ditulis HRD cuma pembukanya — pratinjau
   // menampilkan surat utuh lewat penyusun yang SAMA dengan pengirimnya.
@@ -835,7 +835,7 @@ export default function PenyuntingTemplate({
                     ? 'Tabel rincian (hari & waktu, tempat, catatan) dan tautan formulir disisipkan di tempat {{rincian}} — jadwalnya contoh, saat dikirim dibaca dari jadwal kandidat. Selebihnya persis seperti yang ditulis di template.'
                     : 'Tanpa {{rincian}}, surat ini tidak memuat jadwal — sisipkan penandanya di tempat rincian jadwal seharusnya muncul.'
                   : jenis === 'PSIKOTES'
-                    ? `{{isi_tes}} terisi "${isiTesContoh ?? ''}" untuk lowongan ini — saat dikirim, isinya mengikuti lowongan (atau isi link) kandidat. Tautan kandidat baru diterbitkan saat dikirim.`
+                    ? `{{isi_tes}} terisi "${penandaContoh?.isi_tes ?? ''}"; {{aturan_waktu}} ${penandaContoh?.aturan_waktu ? 'terisi kalimat batas waktu psikotes' : 'kosong — barisnya hilang (tes teknis tidak dihitung waktunya)'}. Saat dikirim, keduanya mengikuti lowongan (atau isi link) kandidat. Tautan kandidat baru diterbitkan saat dikirim.`
                     : 'Tautan kandidat baru diterbitkan saat dikirim.'}
             </p>
           </>
