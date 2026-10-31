@@ -1201,6 +1201,16 @@ Keempat pilihan pelaksanaan Tahap 5 (konsistensi mapping) **disetujui**:
     data diri & lowongan sesi; riwayat "menjawab" tes teknis tetap tercatat; simulasi tanpa
     tes teknis.
 
+### Keputusan HRD atas laporan Tahap 4b & Tahap 6 (31 Oktober 2026)
+
+21. **Tahap 4b dan Tahap 6 diterima**, termasuk tiga temuan tambahan saat membangun:
+    - sesudah "Pindahkan ke Interview", sesi GABUNG tidak ditarik ke tab Tes teknis lama
+      (`SesiUntukTahap.alur` wajib);
+    - "Batalkan cadangan" juga untuk cadangan keputusan sesi (Cadangkan di Tinjau hasil /
+      massal), ditarik ke alur gabung;
+    - tab Tes teknis mengirim LINK ("Kirim link tes teknis"); bunyi pesannya masih
+      template undangan psikotes sampai template gabungan (Tahap 8).
+
 ## 10. Keputusan lama yang dibatalkan
 
 | Keputusan lama (CLAUDE.md) | Diganti dengan |
