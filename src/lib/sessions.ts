@@ -756,6 +756,12 @@ export async function setHiringDecision(
  * selesai lalu memutuskan lewat "Tinjau hasil" — orang yang sudah mulai
  * mengerjakan tidak dihentikan di tengah jalan.
  *
+ * **Satu pengecualian (2 November 2026, permintaan HRD): sesi yang sudah
+ * KEDALUWARSA tanpa satu pun tes selesai** — termasuk yang formulirnya sudah
+ * diisi atau tesnya sempat dimulai. Linknya sudah mati, jadi tidak ada yang
+ * dihentikan; tanpa ini satu-satunya pintu adalah "Buka kembali". Yang punya
+ * tes selesai tetap diputuskan atas hasilnya (`setHiringDecision`).
+ *
  * Sesinya DIBATALKAN sekalian. Kalau tidak, kandidat yang sudah menerima surat
  * penolakan masih bisa membuka linknya dan mengerjakan tes yang tidak akan
  * dibaca siapa pun.
@@ -773,6 +779,7 @@ export async function tolakSebelumTes(
       status: true,
       hiringDecision: true,
       candidateId: true,
+      expiresAt: true,
       attempts: { select: { status: true } },
     },
   });
@@ -780,7 +787,16 @@ export async function tolakSebelumTes(
   if (session.hiringDecision) {
     throw new SessionActionError('Kandidat ini sudah punya keputusan hasil test.');
   }
-  if (!belumMenyentuhLinkTes({ sudahIsiFormulir: session.candidateId !== null, attempts: session.attempts })) {
+  if (session.status === SessionStatus.CANCELLED) {
+    throw new SessionActionError('Sesi ini sudah dibatalkan.');
+  }
+  const kedaluwarsaTanpaHasil =
+    (session.status === SessionStatus.EXPIRED || session.expiresAt.getTime() <= Date.now()) &&
+    !session.attempts.some((a) => isAttemptFinished(a.status));
+  if (
+    !kedaluwarsaTanpaHasil &&
+    !belumMenyentuhLinkTes({ sudahIsiFormulir: session.candidateId !== null, attempts: session.attempts })
+  ) {
     throw new SessionActionError(
       'Kandidat ini sudah mengisi formulir data diri atau mulai mengerjakan tes. Tunggu sampai ' +
         'tesnya selesai, lalu putuskan lewat "Tinjau hasil".',

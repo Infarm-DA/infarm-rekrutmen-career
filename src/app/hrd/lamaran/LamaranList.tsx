@@ -6247,7 +6247,15 @@ function lencanaKeadaan(it: LamaranItem): { teks: string; nada: 'hijau' | 'netra
             : 'langsung dari Lolos CV — lowongan tanpa prescreening',
       };
     case 'KEDALUWARSA':
-      return { teks: it.tesSelesai > 0 ? 'Kedaluwarsa · sebagian dikerjakan' : 'Kedaluwarsa · belum mulai', nada: 'merah', sub: null };
+      return {
+        teks: it.tesSelesai > 0
+          ? 'Kedaluwarsa · sebagian dikerjakan'
+          : it.bolehTolakSebelumTes
+            ? 'Kedaluwarsa · belum mulai'
+            : 'Kedaluwarsa · berhenti di tengah',
+        nada: 'merah',
+        sub: null,
+      };
     case 'SIAP_DITINJAU':
       return { teks: 'Selesai · perlu ditinjau', nada: 'hijau', sub: null };
     // H7c: menggantikan aturan sementara HRD nomor 8.

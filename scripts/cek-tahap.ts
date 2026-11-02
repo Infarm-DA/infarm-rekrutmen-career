@@ -1756,6 +1756,26 @@ console.log('\nTidak lolos di tab mana pun:');
     'DITOLAK',
   );
   sesuai(
+    'Psikotes SUDAH MULAI, link masih hidup: tetap tidak bisa ditolak',
+    jalur(dasar({ tab: 'PSIKOTES', keadaan: 'MENUNGGU_KANDIDAT', adaSesi: true })),
+    'DITOLAK',
+  );
+  sesuai(
+    'Psikotes KEDALUWARSA setelah mulai, tanpa tes selesai: batalkan sesi (2 Nov 2026)',
+    jalur(dasar({ tab: 'PSIKOTES', keadaan: 'KEDALUWARSA', adaSesi: true })),
+    'TOLAK_SEBELUM_TES (alasan wajib)',
+  );
+  sesuai(
+    'massal: Psikotes kedaluwarsa tanpa tes selesai boleh',
+    bolehTidakLolosMassal(dasar({ tab: 'PSIKOTES', keadaan: 'KEDALUWARSA', adaSesi: true })),
+    true,
+  );
+  sesuai(
+    'Psikotes kedaluwarsa dengan tes selesai: keputusan hasil, bukan massal',
+    jalur(dasar({ tab: 'PSIKOTES', keadaan: 'KEDALUWARSA', adaSesi: true, tesSelesai: 2 })),
+    'TOLAK_HASIL_TES (alasan wajib)',
+  );
+  sesuai(
     'Psikotes selesai: keputusan hasil, alasan wajib',
     jalur(dasar({ tab: 'PSIKOTES', keadaan: 'SIAP_DITINJAU', adaSesi: true, tesSelesai: 5 })),
     'TOLAK_HASIL_TES (alasan wajib)',

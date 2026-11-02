@@ -5279,7 +5279,8 @@ Progress rekrutmen (per baris, jadi `LamaranItem.tidakLolos` dan
 | Inbox; Lolos CV belum menjawab; Psikotes belum dikirim link | `ABAIKAN` | opsional |
 | Lolos CV, prescreening **sudah dijawab** | `TOLAK_PRESCREENING` — `tinjauJawaban(TIDAK_LOLOS)` | wajib |
 | Psikotes, link belum disentuh | `TOLAK_SEBELUM_TES` — sesinya dibatalkan | wajib (aturan 22 Sep) |
-| Psikotes, **sedang dikerjakan** | **ditolak** — "tunggu selesai" | — |
+| Psikotes, **kedaluwarsa** tanpa satu pun tes selesai (formulir sudah diisi / tes sempat dimulai) — sejak 2 November 2026, permintaan HRD | `TOLAK_SEBELUM_TES` — sesinya dibatalkan; boleh massal | wajib |
+| Psikotes, **sedang dikerjakan** (link masih hidup) | **ditolak** — "tunggu selesai" | — |
 | Psikotes selesai (atau kedaluwarsa dengan tes yang selesai) | `TOLAK_HASIL_TES` — `setHiringDecision(REJECTED)` | wajib |
 | Tes teknis s.d. Bergabung | `ABAIKAN` (IGNORED menang atas jejak) | wajib |
 | Cadangan | `ABAIKAN` | wajib kalau sudah ada hasil |

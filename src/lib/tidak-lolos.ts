@@ -109,14 +109,17 @@ export function pilihTidakLolos(d: DasarTidakLolos): PilihanTidakLolos {
     if (d.keadaan === 'SIAP_DITINJAU' || (d.tesSelesai > 0 && d.keadaan === 'KEDALUWARSA')) {
       return { boleh: true, jalur: 'TOLAK_HASIL_TES', alasanWajib: true };
     }
-    // Orang yang sudah mulai tidak dihentikan di tengah jalan — tunggu
-    // tesnya selesai, lalu putuskan lewat "Tinjau hasil".
+    // Kedaluwarsa setelah formulir diisi / tes dimulai, tanpa satu pun tes
+    // selesai (2 November 2026, permintaan HRD): linknya sudah mati, jadi tidak
+    // ada orang yang dihentikan di tengah jalan — dan tanpa ini satu-satunya
+    // pintu adalah "Buka kembali". Jalurnya sama dengan link yang belum
+    // disentuh: sesinya dibatalkan, tidak ada hasil yang diputuskan.
+    if (d.keadaan === 'KEDALUWARSA') return { boleh: true, jalur: 'TOLAK_SEBELUM_TES', alasanWajib: true };
+    // Orang yang sudah mulai dan linknya masih hidup tidak dihentikan di
+    // tengah jalan — tunggu tesnya selesai, lalu putuskan lewat "Tinjau hasil".
     return {
       boleh: false,
-      sebab:
-        d.keadaan === 'KEDALUWARSA'
-          ? 'Link tesnya kedaluwarsa setelah mulai dikerjakan — buka kembali, atau tunggu hasilnya.'
-          : 'Sedang mengerjakan psikotes — tunggu selesai, lalu putuskan lewat "Tinjau hasil".',
+      sebab: 'Sedang mengerjakan psikotes — tunggu selesai, lalu putuskan lewat "Tinjau hasil".',
     };
   }
 
