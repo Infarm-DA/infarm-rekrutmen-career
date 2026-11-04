@@ -28,9 +28,17 @@ SESUDAH `progress-rekrutmen-ringkas` dirilis.
 - Rekomendasi penilai: kode baru `LANJUT · RAGU · TIDAK_LANJUT · TIDAK_HADIR`; kode lama
   dipetakan saat DIBACA (tanpa mengubah baris lama).
 
-## Tahap 0 — bug yang tidak menunggu rancangan baru (tanpa migrasi)
+## Tahap 0 — bug yang tidak menunggu rancangan baru (tanpa migrasi) — **SELESAI**
 
-Dikerjakan lebih dulu karena sebagian ikut terbawa ke rilis ringkas (lihat Benturan 13).
+Dibangun di `progress-rekrutmen-ringkas` (jawaban benturan 13), lalu dibawa ke branch ini
+lewat rebase (4 November 2026): B1 `fb7a687` (`cek:sesi`), B5 `a185c40` dan B6 `07bb10f`
+(`cek:hasil-user`), B7 `2ce9709` (`cek:tahap`). Setiap pengunci gagal pada kode lama.
+Catatan rilisnya di `docs/rencana/persiapan-rilis-9i.md`. Selisih dari rancangan di bawah:
+B5 juga membuat daftar penilai & hitungan "N dari M" selalu menyertakan tautan yang sudah
+punya penilaian; B7 hanya untuk sesi TANPA tes (sesi bertes tetap — tombol Batalkan sudah
+hilang begitu tesnya selesai); B1 tetap diperbaiki walau panelnya dibuang di Tahap 9.
+
+Rancangan awal:
 
 - **0a. B5** — tautan penilai yang dicabut lalu dikirimi hasil lagi kehilangan penanda
   `INTERVIEW` (`hasil-link.ts:247,298` → `gabungBagian(…, lama.revokedAt ? null : …)`),
@@ -88,6 +96,47 @@ tidak_hadir boolean, alasan, oleh_id, dibuat_pada`. Satu baris = satu jadwal yan
 DIGANTIKAN (ditulis saat Jadwalkan ulang, berisi jadwal lama).
 
 Pemeriksa: `npm run cek:rls` sesudah `staging:migrasi`.
+
+Rancangan SQL (menunggu persetujuan; belum ditulis sebagai berkas migrasi):
+
+```sql
+ALTER TABLE "test_sessions"
+  ADD COLUMN "interview_jenis"          TEXT,
+  ADD COLUMN "undangan_saluran"         TEXT,
+  ADD COLUMN "undangan_pada"            TIMESTAMP(3),
+  ADD COLUMN "tidak_hadir_pada"         TIMESTAMP(3),
+  ADD COLUMN "tidak_hadir_oleh_id"      TEXT,
+  ADD COLUMN "tidak_hadir_dihapus_pada" TIMESTAMP(3);
+
+CREATE TABLE "jadwal_interview_riwayat" (
+  "id"              TEXT         NOT NULL PRIMARY KEY,
+  "test_session_id" TEXT         NOT NULL REFERENCES "test_sessions"("id") ON DELETE CASCADE,
+  "mulai"           TIMESTAMP(3) NOT NULL,
+  "menit"           INTEGER      NOT NULL,
+  "jenis"           TEXT,
+  "lokasi"          TEXT,
+  "tamu"            TEXT[]       NOT NULL DEFAULT '{}',
+  "tidak_hadir"     BOOLEAN      NOT NULL DEFAULT false,
+  "alasan"          TEXT,
+  "oleh_id"         TEXT,
+  "dibuat_pada"     TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX "jadwal_interview_riwayat_sesi_idx" ON "jadwal_interview_riwayat"("test_session_id", "dibuat_pada");
+ALTER TABLE "jadwal_interview_riwayat" ENABLE ROW LEVEL SECURITY;
+
+ALTER TYPE "JenisSurat" ADD VALUE 'PEMBATALAN_INTERVIEW';
+```
+
+- Semua kolom baru boleh kosong, tanpa isian bawaan dan tanpa mengubah baris lama.
+- `*_oleh_id` TANPA foreign key ke `hrd_users`, pola yang sama dengan
+  `template_kiriman.diubah_oleh_id` (nama dicari saat ditampilkan).
+- Waktu `TIMESTAMP(3)` (UTC), konvensi tabel lain — bukan `timestamptz` seperti
+  `riwayat_tahap`.
+- Tidak ada pengisian data lama: `undangan_saluran` kosong dibaca `EMAIL` kalau
+  `interview_sent_at` terisi (di kode, bukan `UPDATE`).
+- Nilai enum di ekor; dipakai baru di Tahap 8, jadi aman dipasang sebelum kodenya.
+- Kode lama mengabaikan semua ini — migrasi bisa dipasang ke produksi kapan saja sebelum
+  branch ini di-merge, dan tidak perlu dibatalkan kalau rilisnya mundur.
 
 ## Tahap 2 — rekomendasi penilai baru & `/u` (tanpa migrasi tambahan)
 
