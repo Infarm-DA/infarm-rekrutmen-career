@@ -157,7 +157,52 @@ ALTER TYPE "JenisSurat" ADD VALUE 'PEMBATALAN_INTERVIEW';
 - Kode lama mengabaikan semua ini — migrasi bisa dipasang ke produksi kapan saja sebelum
   branch ini di-merge, dan tidak perlu dibatalkan kalau rilisnya mundur.
 
-## Tahap 2 — rekomendasi penilai baru & `/u` (tanpa migrasi tambahan)
+## Tahap 2 — rekomendasi penilai baru & `/u` (tanpa migrasi tambahan) — **SELESAI**
+
+Dibangun 4 November 2026. **Selisih dari rancangan, dan beralasan:** kode TERSIMPAN tidak
+diganti. Kolom `penilaian_interview.rekomendasi` dijaga CHECK database atas empat kode lama
+(migrasi `lembar_kandidat`) — kode baru akan ditolak database, dan mengubah CHECK berarti
+migrasi di luar yang disetujui. Pemetaannya satu-satu, jadi yang berganti hanya NAMA
+(`LABEL_REKOMENDASI`, `PILIHAN_REKOMENDASI`): Lanjut · Ragu-ragu · Tidak lanjut · Kandidat
+tidak hadir. Akibatnya penilaian lama terbaca dengan pilihan baru tanpa diubah, dan route
+menerima kode lama (jawaban 15) dengan sendirinya — tidak ada masa peralihan yang perlu
+ditutup. Tanda tidak hadir: `tandaTidakHadir()` + `sejakRekomendasi()` (murni) — dipakai
+tab di Tahap 3/4. `/u`: `KotakJadwal.tsx` (tanggal, lama, Online/Offline bila tercatat,
+lokasi/tautan), pil "Untuk … · penilai", formulir & daftar penilai lain bertumpuk
+(`PenilaianInterview.tsx`). Pengunci `cek:hasil-user` (170): label baru, pemetaan kode lama →
+label, nada lencana, CHECK database masih kode lama, pesan "Tidak lanjut", tujuh kasus tanda
+tidak hadir, `sejakRekomendasi`.
+
+**Mockup vs hasil — `/u` ponsel 390×844** (papan 5 formulir kosong, papan 6 sesudah mengisi;
+diukur dari CSS papan dan halaman staging dengan alat yang sama; screenshot berdampingan di
+`uji/hasil/mockup-banding/01-…` dan `02-…-banding.png`):
+
+| Bagian | Mockup | Kode | Sama/berbeda |
+|---|---|---|---|
+| Kartu kepala & kartu penilaian | 358px, sudut 16, garis 1px | 358px, sudut 16 (`rounded-2xl`), garis 1px | sama |
+| Padding kartu penilaian | 20/18px | 20/18px (`py-5 px-[18px]`) | sama |
+| Lebar isi | 320px | 320px | sama (di emulasi ponsel; di Chromium desktop 305px karena `scrollbar-gutter: stable` global mencadangkan 15px — aturan bersama HRD, tidak diubah) |
+| Nama kandidat | Montserrat 26/700 | 26/700 (`sm:` 34 untuk desktop) | sama |
+| Kotak jadwal | padding 12, sudut 12, garis 1px | padding 12, sudut 12 (`rounded-xl`) | sama |
+| Label "JADWAL INTERVIEW ANDA" | 11/600, jarak .66px | 11/600, `tracking-label` (.06em = .66px) | sama |
+| Waktu jadwal | 14/700 + "(60 menit)" 14/400 | sama | sama |
+| Pil Online/Offline | 26px, padding 4/10, 12/600, latar putih bergaris | 26px, padding 4/10, 12/600 | sama |
+| Pil "Untuk … · penilai", "Rahasia" | 24px, padding 4/10, 12/500 | padding 4/10 (dulu 4/12), 12/500 | sama |
+| Judul "Penilaian interview Anda" | Geist 17/600 | Geist 17/600 (`font-sans`, melawan aturan dasar `h2` Montserrat) | sama |
+| Kartu pilihan rekomendasi | 320×62, padding 12/14, sudut 12, label 14/700, keterangan 12 | 320×64, padding 12/14, sudut 12, 14/700, 12 | tinggi +2px — tinggi baris token `text-dasar` 20px vs "normal" 18px di mockup; token tidak diubah |
+| Kotak catatan | 112px, padding 10/12, sudut 10 | 112px (`h-28`), padding 10/12, sudut 10 | sama |
+| Tombol Kirim | 320×45, sudut 10, 15/600 | 320×46, sudut 10, 15/600, nonaktif = hijau utama 45% | +1px (tinggi baris); warna nonaktif setara |
+| Tombol Ubah | 35px, padding 8/12, sudut 8, 13/600 | 36px, padding 8/12, sudut 8, 13/600 | +1px |
+| Pil terkirim, lencana rekomendasi | 24px, padding 4/10, 12/600 | sama | sama |
+| Daftar penilai lain | bertumpuk: nama 14/700 + jabatan 12, lencana kanan, catatan 14 penuh | sama | sama |
+| Tinggi teks berbaris | Geist "normal" (14px → 18px) | token aplikasi (14px → 20px) | berbeda +2px/baris — token bersama, tidak diubah |
+| **Warna** | palet mockup sendiri (mis. teks #1d241f, garis #e1e8de, Ragu #fbe9b8/#6b4e00, Tidak lanjut #f8d9e0/#a3213f) | token terdekat (`tinta` #1a1a1a, `zinc-200`, `amber-100/800`, `rose-100/700`, `brand-25/200`) | berbeda — hex mentah dilarang; menambah palet mockup sebagai token = keputusan pemilik |
+| Bilah tab | 14px, padding 12/0, tinggi 44 | 13px, padding 10/2, tinggi 40 (`BilahTab` bersama dashboard) | berbeda — komponen bersama, tidak diubah; tab pertama "Prescreening" terpotong di kiri karena bilah bergulir ke tab aktif |
+| Logo | tulisan pengganti ±130px | logo asli 168px | berbeda — mockup tidak memuat berkas logo |
+| Pil "Tautan berlaku selama proses kandidat berjalan" | tidak ada | tetap ada | berbeda — tidak disebut di 9j, tidak dibuang |
+| Kaki "Dikirim HRD … untuk {nama} · tanggal" | tanpa nama, tanggal pendek | tetap seperti sebelumnya | berbeda — di luar lingkup Tahap 2 |
+
+Rancangan awal:
 
 - `penilaian-interview.ts`: `REKOMENDASI_INTERVIEW = LANJUT · RAGU · TIDAK_LANJUT ·
   TIDAK_HADIR`, label & keterangan dari mockup papan 5. `bacaRekomendasi()` memetakan

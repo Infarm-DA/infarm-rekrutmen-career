@@ -9,6 +9,7 @@ import { bagianIzin, punyaInterview, ujianTampilDiTautan } from '@/lib/hasil-use
 import { hasilHrdSesi, penilaiSesi, tautanLembarHidup } from '@/lib/lembar-kandidat';
 import { penilaianTerkunci } from '@/lib/penilaian-interview';
 import PenilaianInterview from './PenilaianInterview';
+import KotakJadwal from './KotakJadwal';
 import { sebutanLowongan } from '@/lib/lowongan';
 import { IconGembok } from '@/app/hrd/_ui/Icons';
 import { sebutanVersi } from '@/lib/norma';
@@ -153,6 +154,9 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
           // Lembar Kandidat: jadwal interview untuk kepala halaman & tab penilaian.
           interviewAt: true,
           interviewLocation: true,
+          // Kotak "Jadwal interview Anda" (9j butir 8): lama & Online/Offline.
+          interviewMinutes: true,
+          interviewJenis: true,
           position: { select: { name: true, jabatan: true, posisi: true } },
           attempts: {
             orderBy: { sequence: 'asc' },
@@ -499,17 +503,6 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
 
   const tglPanjang = (d: Date) =>
     new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeZone: 'Asia/Jakarta' }).format(d);
-  const tglJam = (d: Date) =>
-    new Intl.DateTimeFormat('id-ID', {
-      weekday: 'long',
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-      timeZone: 'Asia/Jakarta',
-    }).format(d);
 
   /**
    * Logo infarm.id Career — HANYA di halaman ini (M3, mockup `Hasil-User`).
@@ -545,35 +538,38 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
         <div className="print:table-row-group">
           <div className="print:table-row">
             <div className="print:table-cell">
-              <header className="flex flex-col items-center gap-2.5 rounded-t-xl border border-zinc-200 bg-white px-6 pb-6 pt-8 text-center print:rounded-none print:border-0 print:pt-0">
+              <header className="flex flex-col items-center gap-2.5 rounded-t-2xl border border-zinc-200 bg-white px-[18px] pb-5 pt-[22px] text-center sm:px-6 sm:pb-6 sm:pt-8 print:rounded-none print:border-0 print:pt-0">
                 {logo(false)}
                 <p className="text-label font-semibold uppercase tracking-label text-soil">Hasil tes kandidat</p>
-                <h1 className="font-judul text-[34px] font-bold leading-tight text-tinta">{namaKandidat}</h1>
-                <p className="text-[15px] text-zinc-700">
+                <h1 className="font-judul text-[26px] font-bold leading-[1.2] text-tinta sm:text-[34px]">{namaKandidat}</h1>
+                <p className="text-dasar text-zinc-700 sm:text-[15px]">
                   {posisi ?? 'Posisi belum dicatat'}
                   {sesi.completedAt && ` · tes selesai ${tglPanjang(sesi.completedAt)}`}
                 </p>
                 {penilai && sesi.interviewAt && (
-                  <p className="text-[15px] text-zinc-700">
-                    Interview {tglJam(sesi.interviewAt)} WIB
-                    {sesi.interviewLocation ? ` · ${sesi.interviewLocation}` : ''}
-                  </p>
+                  <KotakJadwal
+                    mulai={sesi.interviewAt}
+                    menit={sesi.interviewMinutes}
+                    jenis={sesi.interviewJenis}
+                    lokasi={sesi.interviewLocation}
+                  />
                 )}
                 <div className="flex flex-wrap justify-center gap-2">
-                  <span className="rounded-full bg-zinc-100 px-3 py-1 text-meta font-medium text-zinc-700">
+                  <span className="rounded-full bg-zinc-100 px-2.5 py-1 text-meta font-medium text-zinc-700">
                     Untuk {tautan.nama}
+                    {penilai ? ' · penilai' : ''}
                   </span>
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-meta font-medium text-amber-900">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-1 text-meta font-medium text-amber-900">
                     <IconGembok className="h-[13px] w-[13px]" />
                     Rahasia — mohon tidak diteruskan
                   </span>
                   {tautan.berlakuIkutProses ? (
-                    <span className="rounded-full bg-zinc-100 px-3 py-1 text-meta font-medium text-zinc-700">
+                    <span className="rounded-full bg-zinc-100 px-2.5 py-1 text-meta font-medium text-zinc-700">
                       Tautan berlaku selama proses kandidat berjalan
                     </span>
                   ) : (
                     tautan.expiresAt && (
-                      <span className="rounded-full bg-zinc-100 px-3 py-1 text-meta font-medium text-zinc-700">
+                      <span className="rounded-full bg-zinc-100 px-2.5 py-1 text-meta font-medium text-zinc-700">
                         Tautan berlaku sampai {tglPanjang(tautan.expiresAt)}
                       </span>
                     )

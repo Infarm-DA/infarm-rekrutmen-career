@@ -59,6 +59,10 @@ import {
   penilaianTerkunci,
   periksaPenilaian,
   PILIHAN_REKOMENDASI,
+  LABEL_REKOMENDASI,
+  NADA_REKOMENDASI,
+  sejakRekomendasi,
+  tandaTidakHadir,
 } from '../src/lib/penilaian-interview';
 
 let lolos = 0;
@@ -802,10 +806,96 @@ console.log('\nLembar Kandidat');
     PILIHAN_REKOMENDASI.map((p) => p.key),
     ['PASSED', 'NEXT_ROUND', 'FAILED', 'NO_SHOW'],
   );
+  // 9j butir 8 (4 November 2026): nama berganti, KODE tersimpan tetap — database
+  // menjaga kolomnya dengan CHECK atas empat kode lama, jadi penilaian lama
+  // terbaca dengan pilihan baru tanpa diubah, dan route menerima kode lama
+  // (jawaban benturan 15) tanpa terjemahan.
   sama(
-    'label pilihan = label HRD',
+    '9j: label pilihan baru (mockup papan 5)',
     PILIHAN_REKOMENDASI.map((p) => p.label),
-    ['Lolos', 'Perlu interview lanjutan', 'Tidak lolos', 'Kandidat tidak hadir'],
+    ['Lanjut', 'Ragu-ragu', 'Tidak lanjut', 'Kandidat tidak hadir'],
+  );
+  sama(
+    '9j: pemetaan kode lama → label baru (Perlu interview lanjutan → Ragu-ragu, jawaban 8)',
+    LABEL_REKOMENDASI,
+    { PASSED: 'Lanjut', NEXT_ROUND: 'Ragu-ragu', FAILED: 'Tidak lanjut', NO_SHOW: 'Kandidat tidak hadir' },
+  );
+  sama('9j: nada lencana mengikuti mockup papan 6', NADA_REKOMENDASI, { PASSED: 'hijau', NEXT_ROUND: 'amber', FAILED: 'merah', NO_SHOW: 'netral' });
+  {
+    const mig = readFileSync('prisma/migrations/20261108090000_lembar_kandidat/migration.sql', 'utf8');
+    benar(
+      '9j: CHECK database masih hanya kode lama — kode baru TIDAK boleh disimpan',
+      mig.includes(`CHECK ("rekomendasi" IN ('PASSED', 'NEXT_ROUND', 'FAILED', 'NO_SHOW'))`),
+    );
+  }
+  sama('Tidak lanjut tanpa catatan: pesannya memakai nama baru', periksaPenilaian({ rekomendasi: 'FAILED', catatan: '' }), [
+    'Catatan wajib diisi untuk "Tidak lanjut".',
+  ]);
+
+  console.log('\nTanda tidak hadir (9j butir 6, jawaban benturan 5)');
+  const t = (s: string) => new Date(`2026-11-0${s}`);
+  const tanpaTanda = { tidakHadirPada: null, tidakHadirOlehId: null, tidakHadirDihapusPada: null };
+  sama('tanpa siapa pun → tidak bertanda', tandaTidakHadir(tanpaTanda, [{ nama: 'Budi', rekomendasi: 'PASSED', sejak: t('3T10:00:00Z') }]), null);
+  sama(
+    'satu penilai memilih Kandidat tidak hadir → bertanda (satu cukup)',
+    tandaTidakHadir(tanpaTanda, [
+      { nama: 'Budi', rekomendasi: 'PASSED', sejak: t('3T10:00:00Z') },
+      { nama: 'Sari', rekomendasi: 'NO_SHOW', sejak: t('3T11:00:00Z') },
+    ]),
+    { sumber: 'PENILAI', pada: t('3T11:00:00Z'), nama: 'Sari' },
+  );
+  sama(
+    'dua penilai → yang PALING AWAL disebut',
+    tandaTidakHadir(tanpaTanda, [
+      { nama: 'Sari', rekomendasi: 'NO_SHOW', sejak: t('3T11:00:00Z') },
+      { nama: 'Dimas', rekomendasi: 'NO_SHOW', sejak: t('3T09:00:00Z') },
+    ])?.sumber === 'PENILAI' &&
+      (tandaTidakHadir(tanpaTanda, [
+        { nama: 'Sari', rekomendasi: 'NO_SHOW', sejak: t('3T11:00:00Z') },
+        { nama: 'Dimas', rekomendasi: 'NO_SHOW', sejak: t('3T09:00:00Z') },
+      ]) as { nama: string }).nama,
+    'Dimas',
+  );
+  sama(
+    'semua penilai yang memilihnya berganti → tanda hilang sendiri',
+    tandaTidakHadir(tanpaTanda, [{ nama: 'Sari', rekomendasi: 'NEXT_ROUND', sejak: t('3T12:00:00Z') }]),
+    null,
+  );
+  sama(
+    'HRD menghapus tanda → pilihan penilai yang LEBIH LAMA tidak menyalakannya lagi',
+    tandaTidakHadir({ ...tanpaTanda, tidakHadirDihapusPada: t('4T08:00:00Z') }, [
+      { nama: 'Sari', rekomendasi: 'NO_SHOW', sejak: t('3T11:00:00Z') },
+    ]),
+    null,
+  );
+  sama(
+    'sesudah dihapus, penilai memilihnya LAGI → bertanda lagi',
+    tandaTidakHadir({ ...tanpaTanda, tidakHadirDihapusPada: t('4T08:00:00Z') }, [
+      { nama: 'Sari', rekomendasi: 'NO_SHOW', sejak: t('4T09:00:00Z') },
+    ])?.sumber,
+    'PENILAI',
+  );
+  sama(
+    'HRD menandai → HRD yang disebut walau ada penilai',
+    tandaTidakHadir({ ...tanpaTanda, tidakHadirPada: t('3T15:00:00Z'), tidakHadirOlehId: 'hrd-1' }, [
+      { nama: 'Sari', rekomendasi: 'NO_SHOW', sejak: t('3T11:00:00Z') },
+    ]),
+    { sumber: 'HRD', pada: t('3T15:00:00Z'), olehId: 'hrd-1' },
+  );
+  sama(
+    'sejak: tanpa riwayat = waktu kirim pertama',
+    sejakRekomendasi('NO_SHOW', t('3T11:00:00Z'), []).toISOString(),
+    t('3T11:00:00Z').toISOString(),
+  );
+  sama(
+    'sejak: dari perubahan TERAKHIR ke rekomendasi itu, bukan suntingan catatan',
+    sejakRekomendasi('NO_SHOW', t('3T08:00:00Z'), [
+      { rekomendasiLama: 'PASSED', rekomendasiBaru: 'NO_SHOW', pada: t('3T09:00:00Z') },
+      { rekomendasiLama: 'NO_SHOW', rekomendasiBaru: 'PASSED', pada: t('3T10:00:00Z') },
+      { rekomendasiLama: 'PASSED', rekomendasiBaru: 'NO_SHOW', pada: t('3T11:00:00Z') },
+      { rekomendasiLama: 'NO_SHOW', rekomendasiBaru: 'NO_SHOW', pada: t('3T12:00:00Z') },
+    ]).toISOString(),
+    t('3T11:00:00Z').toISOString(),
   );
   sama('rekomendasi wajib', periksaPenilaian({ rekomendasi: '', catatan: 'x' }).length, 1);
   sama('rekomendasi karangan DITOLAK', periksaPenilaian({ rekomendasi: 'LANJUT', catatan: '' }).length, 1);
