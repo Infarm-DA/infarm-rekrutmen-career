@@ -14,7 +14,7 @@ import {
   type TerimaHasil,
   BAGIAN_INTERVIEW,
   HARI_BATAS_LUAR_PENILAI,
-  gabungBagian,
+  bagianKirimHasil,
   bagianBawaanUser,
   bagianBaru,
   bagianIzin,
@@ -88,6 +88,7 @@ async function bacaSesi(sessionId: string) {
     select: {
       id: true,
       positionId: true,
+      interviewGuests: true,
       candidate: { select: { fullName: true, email: true } },
       invitedEmail: true,
       position: { select: { name: true, jabatan: true, posisi: true } },
@@ -242,9 +243,16 @@ export async function kirimHasilKeSatuUser(args: {
   // Tautan penilai ("ikut proses") tidak dipendekkan oleh angka hari kiriman
   // hasil: yang menentukan hidupnya proses kandidat, `expiresAt` cuma batas luar.
   const hariBiasa = new Date(sekarang.getTime() + args.hari * 24 * 60 * 60 * 1000);
-  const ikutProses = !lama?.revokedAt && lama?.berlakuIkutProses === true;
+  // Penilai yang dicabut lalu dikirimi hasil lagi tetap penilai selama masih
+  // diundang (B5) — aturannya `bagianKirimHasil()`, murni, `cek:hasil-user`.
+  const masihTamu = sesi.interviewGuests.some((e) => e.toLowerCase().trim() === user.email.toLowerCase().trim());
+  const { bagian: tersimpanBaru, tetapPenilai } = bagianKirimHasil(
+    bagian,
+    lama ? { bagian: lama.bagian, dicabut: Boolean(lama.revokedAt) } : null,
+    masihTamu,
+  );
+  const ikutProses = (!lama?.revokedAt || tetapPenilai) && lama?.berlakuIkutProses === true;
   const berlakuSampai = ikutProses && lama && lama.expiresAt > hariBiasa ? lama.expiresAt : hariBiasa;
-  const tersimpanBaru = gabungBagian(bagian, lama?.revokedAt ? null : (lama?.bagian ?? null));
   const token = issueResultToken();
 
   /**
@@ -294,8 +302,9 @@ export async function kirimHasilKeSatuUser(args: {
       revokedAt: null,
       dicabutOlehId: null,
       bagian: tersimpanBaru,
-      // Tautan yang dicabut lalu dikirim ulang kembali jadi tautan biasa.
-      ...(lama?.revokedAt ? { berlakuIkutProses: false } : {}),
+      // Tautan yang dicabut lalu dikirim ulang kembali jadi tautan biasa —
+      // kecuali penilai yang masih diundang (B5).
+      ...(lama?.revokedAt && !tetapPenilai ? { berlakuIkutProses: false } : {}),
       ...gantiToken,
     },
     select: { id: true, tokenId: true, email: true, nama: true },

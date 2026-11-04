@@ -94,11 +94,13 @@ export type PenilaiTampil = {
 /**
  * Seluruh penilai satu sesi (tautan berpenanda penilai) beserta penilaiannya.
  * Tautan yang dicabut tetap ikut kalau penilaiannya sudah ada — penilaian yang
- * sudah diisi tetap tersimpan.
+ * sudah diisi tetap tersimpan. Begitu juga tautan yang PENANDANYA hilang (B5/B6,
+ * audit 4 November 2026): penilaian yang sudah masuk tidak boleh hilang dari
+ * layar HRD hanya karena kolom `bagian` ditulis ulang.
  */
 export async function penilaiSesi(sessionId: string): Promise<PenilaiTampil[]> {
   const baris = await prisma.resultLink.findMany({
-    where: { testSessionId: sessionId, bagian: { has: BAGIAN_INTERVIEW } },
+    where: { testSessionId: sessionId, OR: [{ bagian: { has: BAGIAN_INTERVIEW } }, { penilaian: { isNot: null } }] },
     orderBy: { createdAt: 'asc' },
     select: {
       id: true,
@@ -256,7 +258,9 @@ export async function ringkasPenilaianSesi(
   if (sessionIds.length === 0) return peta;
   try {
     const baris = await prisma.resultLink.findMany({
-      where: { testSessionId: { in: [...sessionIds] }, bagian: { has: BAGIAN_INTERVIEW } },
+      // Saringan yang SAMA dengan `penilaiSesi()` — "N dari M" di baris tabel
+      // dan daftar di Tinjau hasil tidak boleh berselisih.
+      where: { testSessionId: { in: [...sessionIds] }, OR: [{ bagian: { has: BAGIAN_INTERVIEW } }, { penilaian: { isNot: null } }] },
       select: {
         testSessionId: true,
         revokedAt: true,

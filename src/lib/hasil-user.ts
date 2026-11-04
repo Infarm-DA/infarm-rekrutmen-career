@@ -96,6 +96,23 @@ export function gabungBagian(izin: readonly BagianHasil[], tersimpanLama: readon
   return tersimpanLama && punyaInterview(tersimpanLama) ? [...izin, BAGIAN_INTERVIEW] : [...izin];
 }
 
+/**
+ * Isi `bagian` tautan sesudah "Kirim hasil ke user", dan apakah ia tetap tautan
+ * penilai. Tautan yang DICABUT lalu dikirimi hasil lagi tetap penilai selama
+ * orangnya masih tamu interview sesi itu (B5, audit 4 November 2026) — dulu
+ * penandanya selalu terbuang, lalu penilaiannya hilang dari layar HRD. Yang
+ * sudah tidak diundang kembali jadi penerima hasil biasa.
+ */
+export function bagianKirimHasil(
+  izin: readonly BagianHasil[],
+  lama: { bagian: readonly string[]; dicabut: boolean } | null,
+  masihTamu: boolean,
+): { bagian: string[]; tetapPenilai: boolean } {
+  const tetapPenilai = Boolean(lama?.dicabut) && masihTamu && punyaInterview(lama?.bagian ?? []);
+  const pakaiLama = lama && (!lama.dicabut || tetapPenilai) ? lama.bagian : null;
+  return { bagian: gabungBagian(izin, pakaiLama), tetapPenilai };
+}
+
 /** Lembar Kandidat: hari sesudah keputusan akhir sebelum tautan penilai berhenti (keputusan HRD T7). */
 export const HARI_SESUDAH_KEPUTUSAN = 3;
 /** Batas luar `expiresAt` tautan penilai — pengaman, bukan masa berlaku yang dibaca orang. */

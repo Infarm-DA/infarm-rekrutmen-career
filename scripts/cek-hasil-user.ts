@@ -19,6 +19,7 @@
  *      yang paling mungkin menjajarkan dua kandidat.
  */
 
+import { readFileSync } from 'node:fs';
 import {
   bagianBawaanUser,
   bagianIzin,
@@ -41,6 +42,7 @@ import {
   BAGIAN_INTERVIEW,
   HARI_SESUDAH_KEPUTUSAN,
   gabungBagian,
+  bagianKirimHasil,
   punyaInterview,
   tautanIkutProsesHidup,
   terimaHasilTes,
@@ -724,6 +726,37 @@ console.log('\nLembar Kandidat');
   );
   sama('kirim hasil ke tautan biasa tetap tanpa penanda', gabungBagian(['PSIKOTES'], ['PSIKOTES']), ['PSIKOTES']);
   sama('tautan baru tanpa penanda', gabungBagian(['UJIAN'], null), ['UJIAN']);
+
+  console.log('\nB5 — penilai dicabut lalu dikirimi hasil lagi (audit 4 November 2026)');
+  const penilaiLama = { bagian: ['PSIKOTES', BAGIAN_INTERVIEW], dicabut: true };
+  sama(
+    'dicabut + masih tamu interview → tetap penilai',
+    bagianKirimHasil(['PSIKOTES'], penilaiLama, true),
+    { bagian: ['PSIKOTES', BAGIAN_INTERVIEW], tetapPenilai: true },
+  );
+  sama(
+    'dicabut + tidak diundang lagi → penerima hasil biasa',
+    bagianKirimHasil(['PSIKOTES'], penilaiLama, false),
+    { bagian: ['PSIKOTES'], tetapPenilai: false },
+  );
+  sama(
+    'dicabut, tautan biasa (bukan penilai) → tetap biasa walau tamu',
+    bagianKirimHasil(['PSIKOTES'], { bagian: ['PSIKOTES'], dicabut: true }, true),
+    { bagian: ['PSIKOTES'], tetapPenilai: false },
+  );
+  sama(
+    'tidak dicabut → aturan lama (penanda dipertahankan)',
+    bagianKirimHasil(['UJIAN'], { bagian: ['PSIKOTES', BAGIAN_INTERVIEW], dicabut: false }, false),
+    { bagian: ['UJIAN', BAGIAN_INTERVIEW], tetapPenilai: false },
+  );
+  sama('tautan baru', bagianKirimHasil(['UJIAN'], null, true), { bagian: ['UJIAN'], tetapPenilai: false });
+  {
+    const lk = readFileSync('src/lib/lembar-kandidat.ts', 'utf8');
+    const or = "OR: [{ bagian: { has: BAGIAN_INTERVIEW } }, { penilaian: { isNot: null } }]";
+    sama('penilaian yang sudah masuk tetap tampil walau penandanya hilang (daftar & hitungan N dari M)', lk.split(or).length - 1, 2);
+    const hl = readFileSync('src/lib/hasil-link.ts', 'utf8');
+    benar('Kirim hasil memakai bagianKirimHasil()', hl.includes('bagianKirimHasil(') && !hl.includes('gabungBagian(bagian, lama?.revokedAt'));
+  }
 
   const s = new Date('2026-11-10T03:00:00Z');
   const lalu = (jam: number) => new Date(s.getTime() - jam * 3600_000);
