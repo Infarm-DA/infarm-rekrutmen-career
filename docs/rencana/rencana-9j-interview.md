@@ -63,9 +63,21 @@ Dipasang ke staging (`staging:migrasi`) lalu produksi (`db:deploy`) SEBELUM kode
 | `interview_jenis` | `ONLINE` / `OFFLINE`; NULL = jadwal lama (lihat Data lama) |
 | `undangan_saluran` | `EMAIL` / `WHATSAPP` / `LUAR` — saluran undangan terakhir ke kandidat (B4) |
 | `undangan_pada` | kapan undangan terakhir dikirim/dibuka/dicatat, saluran apa pun |
-| `tidak_hadir_pada` | tanda tidak hadir (NULL = tidak bertanda) |
-| `tidak_hadir_oleh_id` | HRD yang menandai (NULL kalau dari penilai) |
-| `tidak_hadir_penilai_id` | `position_users.id` penilai yang memilih "Kandidat tidak hadir" |
+| `tidak_hadir_pada` | tanda tidak hadir dari **HRD** ("Tandai tidak hadir"); NULL = HRD tidak menandai |
+| `tidak_hadir_oleh_id` | HRD yang menandai |
+| `tidak_hadir_dihapus_pada` | kapan tanda terakhir dihapus (HRD "Hapus tanda" atau Jadwalkan ulang) |
+
+Tanda dari **penilai** tidak disimpan, tetapi DIHITUNG (jawaban benturan 5): sesi bertanda
+kalau `tidak_hadir_pada` terisi, ATAU ada penilai sesi itu yang rekomendasinya SEKARANG
+"Kandidat tidak hadir" dan diberikan/diubah SESUDAH `tidak_hadir_dihapus_pada`. Jadi
+tanda hilang sendiri begitu semua penilai yang memilihnya berganti pilihan; "Hapus tanda"
+HRD mengosongkan `tidak_hadir_pada` dan mengisi `tidak_hadir_dihapus_pada`, sehingga
+pilihan penilai yang lebih lama tidak menyalakannya lagi. Siapa menandai/menghapus
+tercatat di `riwayat_tahap` (keadaan teks baru `tidak_hadir`, `tidak_hadir_dihapus`,
+kolom `oleh_id`) — tanpa tabel tambahan.
+
+`JenisSurat` mendapat nilai baru di EKOR: `PEMBATALAN_INTERVIEW` (jawaban benturan 12) —
+pembatalan kalender ke penilai yang gagal tampil di Surat belum terkirim.
 
 `interview_sent_at` TETAP berarti "email undangan ke kandidat terkirim" (dipakai untuk
 perihal "Perubahan Jadwal" di email) — maknanya tidak diubah.
@@ -83,9 +95,11 @@ Pemeriksa: `npm run cek:rls` sesudah `staging:migrasi`.
   TIDAK_HADIR`, label & keterangan dari mockup papan 5. `bacaRekomendasi()` memetakan
   kode lama: `PASSED→LANJUT`, `NEXT_ROUND→RAGU`, `FAILED→TIDAK_LANJUT`,
   `NO_SHOW→TIDAK_HADIR` — dipakai `/u`, Tinjau hasil, riwayat penilaian. Route
-  `POST /api/u/[token]/penilaian` hanya menerima kode baru. Baris lama TIDAK diubah.
-- Penilai memilih "Kandidat tidak hadir" → sesi diberi tanda tidak hadir
-  (`tidak_hadir_penilai_id`) kalau belum bertanda. Lihat Benturan 5.
+  `POST /api/u/[token]/penilaian` menerima kode baru DAN kode lama selama masa peralihan
+  (jawaban 15); kode lama dipetakan ke kode baru sebelum disimpan. Baris lama TIDAK diubah.
+- Penilai memilih "Kandidat tidak hadir" → sesi terbaca bertanda tidak hadir (dihitung,
+  lihat Tahap 1); memilih yang lain → tandanya hilang kalau tidak ada penilai lain yang
+  masih memilihnya.
 - `/u`: kotak "Jadwal interview Anda" (tanggal, lama, Online/Offline, lokasi/link) untuk
   penilai; daftar penilai lain bertumpuk di ponsel (papan 6).
 - Pengunci `cek:hasil-user`: pemetaan empat kode lama, kode lama ditolak route, catatan
@@ -201,6 +215,39 @@ rilis (skrip disiapkan di Tahap 10).
   dengan halaman lama (kode lama) → route baru menolaknya. Pilihan: route menerima kode
   lama selama masa peralihan lalu memetakannya (usulan), atau deploy di luar jam kerja.
 
-## Benturan & keputusan yang dibutuhkan
+## Jawaban benturan (pemilik, 4 November 2026) — yang mengubah tahap di atas
 
-(Daftar lengkapnya dilaporkan ke pemilik 4 November 2026; jawaban dicatat di 9j.)
+Teks lengkapnya di dokumen keputusan 9j ("Jawaban atas benturan rencana 9j").
+
+| No | Jawaban | Masuk ke |
+|---|---|---|
+| 1 | Kolom Diterima & CV TETAP; kolom "Jadwal interview" DITAMBAH. Papan 1 mockup disesuaikan: kolomnya Pelamar · Status · Jadwal interview · Posisi · Diterima · CV · Tindakan | Tahap 4 |
+| 2 | "undangan terkirim · Email" / "undangan dibuka · WhatsApp" / "dikabari di luar aplikasi" (dari `undangan_saluran`) | Tahap 4, 5 |
+| 3 | Kirim ulang undangan: saluran terakhir, bisa diganti | Tahap 5 |
+| 4 | Jadwal tanpa jenis: tanpa keterangan, tidak ditebak | Tahap 4, 7, 2 (/u) |
+| 5 | Tanda tidak hadir: satu penilai cukup; hilang kalau SEMUA penilai yang memilihnya mengubah pilihan; HRD boleh menghapus (riwayat + siapa). Akibat ke migrasi: tanda dari penilai DIHITUNG dari penilaian (tidak disimpan per penilai) — lihat rancangan migrasi | Tahap 1, 2, 4 |
+| 6 | Penilaian terkunci saat Offering / Tidak lolos / Cadangkan / Mengundurkan diri; terbuka lagi saat kembali dari Cadangan | Tahap 7 |
+| 7 | Tandai tidak hadir hanya sesudah jam mulai | Tahap 4 |
+| 8 | NEXT_ROUND → Ragu-ragu disetujui | Tahap 2 |
+| 9 | Pindahkan ke Offering hanya kalau jadwal sudah dimulai | Tahap 4 |
+| 10 | Tidak lolos massal = pola tab Psikotes (satu alasan untuk semua atau per kandidat) | Tahap 4 |
+| 11 | Konfirmasi jadwal massal: "akan mengirim N surat, sisa jatah M per jam"; N > M ditolak dengan saran membagi pilihan. Hitungan jatah membaca surat interview juga (sekarang `periksaJatahEmail` hanya menghitung `kiriman_kandidat`) | Tahap 5 |
+| 12 | `JenisSurat` baru untuk pembatalan kalender, di migrasi Tahap 1 | Tahap 1, 8 |
+| 13 | B1, B5, B6, B7 dibawa ke ringkas sebelum rilis (satu commit per bug), lalu ke branch ini | Tahap 0 |
+| 14 | Jadwalkan ulang: penilaian jadwal pertama dibiarkan | Tahap 6 |
+| 15 | Route penilaian tetap menerima kode lama selama masa peralihan (dipetakan ke kode baru saat disimpan) | Tahap 2 |
+| 16 | "Buka sesinya" dihapus dari menu Interview | Tahap 4 |
+
+## Ukuran mengikuti mockup — aturan setiap tahap layar
+
+- Angka diambil dari mockup (dibaca dari CSS papannya, bukan diperkirakan): lebar/tinggi
+  jendela, padding, jarak, huruf, tombol, lencana/chip, radius, lebar kolom, warna.
+  Tab Interview 1440px · jadwal massal 900px · Jadwalkan ulang 760px · Tinjau hasil =
+  jendela yang ada (52px dari tepi pada 1440px) · `/u` ponsel 390px, tepi 16px, jarak kartu
+  16px.
+- Komponen bersama (Tombol, Lencana/chip, Modal) yang ukurannya berbeda dari mockup TIDAK
+  diubah diam-diam; selisihnya dilaporkan dan ditanyakan.
+- Penutup setiap tahap layar: tabel "Mockup vs hasil" (bagian · mockup · kode ·
+  sama/berbeda + alasan) dan SATU screenshot staging per layar (1440×900 HRD, 390×844
+  `/u`; data "UJI-AUDIT-9J —", surat ditahan) berdampingan dengan papannya di
+  `uji/hasil/mockup-banding/`. Spek Playwright lain tidak dijalankan.

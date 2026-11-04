@@ -1346,6 +1346,48 @@ berselisih dengan bagian ini, bagian ini yang menang.
 13. **Tanpa pengingat** sebelum interview. Aturan masa berlaku tautan `/u` tetap.
 14. **Perbaiki B1–B7** (audit Fase 1) sejauh masih relevan.
 
+### Jawaban atas benturan rencana 9j (pemilik, 4 November 2026)
+
+Nomor mengikuti daftar benturan di laporan rencana.
+
+1. Kolom **"Diterima" dan "CV" TETAP ada** di tab Interview (sama dengan tab lain); kolom
+   **"Jadwal interview" ditambahkan**. Mockup papan 1 yang membuang keduanya kalah.
+2. Keterangan baris: **"undangan terkirim · Email"**, **"undangan dibuka · WhatsApp"**,
+   **"dikabari di luar aplikasi"**.
+3. **Kirim ulang undangan** memakai saluran terakhir, bisa diganti.
+4. Jadwal lama tanpa isian Online/Offline tampil **tanpa keterangan** (tidak ditebak).
+5. **Tanda tidak hadir**: satu penilai cukup. Tanda hilang jika SEMUA penilai yang memilih
+   "Kandidat tidak hadir" mengubah pilihannya. HRD boleh menghapus tanda; tercatat di
+   riwayat beserta siapa.
+6. **Penilaian terkunci** saat kandidat dipindahkan ke Offering, Tidak lolos, Cadangkan,
+   atau Mengundurkan diri; terbuka lagi bila kandidat dikembalikan dari Cadangan.
+7. **"Tandai tidak hadir"** hanya setelah jam mulai interview.
+8. Pemetaan **"Perlu interview lanjutan" → "Ragu-ragu"** disetujui.
+9. **"Pindahkan ke Offering"** hanya untuk kandidat yang jadwal interviewnya sudah dimulai.
+10. **Tidak lolos massal** di tab Interview sama dengan tab Psikotes: satu alasan untuk
+    semua atau per kandidat.
+11. **Jendela jadwal massal**: konfirmasi menampilkan "akan mengirim N surat, sisa jatah M
+    per jam". Jika N melebihi sisa jatah, ditolak dengan saran membagi pilihan.
+12. **Jenis surat baru** untuk pembatalan kalender, ikut migrasi Tahap 1, tampil di Surat
+    belum terkirim bila gagal.
+13. Perbaikan **B1, B5, B6, B7** dibawa ke `progress-rekrutmen-ringkas` sebelum rilis, satu
+    commit per bug, tanpa migrasi, dengan pengunci `cek:*` (berhenti dan lapor kalau ada yang
+    butuh migrasi atau berisiko). Sesudahnya dibawa ke `interview-ringkas`.
+14. **Jadwalkan ulang**: penilaian dari jadwal pertama dibiarkan.
+15. Route penilaian **tetap menerima kode rekomendasi lama** selama masa peralihan.
+16. **"Buka sesinya" dihapus** dari menu tab Interview; halaman sesi lewat Detail kandidat.
+
+**Ukuran mengikuti mockup** (berlaku untuk setiap tahap yang mengubah layar): angka diambil
+langsung dari mockup — lebar/tinggi jendela, padding, jarak, ukuran & tebal huruf, tombol,
+lencana/chip, radius, lebar kolom, warna. Tab Interview 1440px; jendela jadwal massal
+900px; Jadwalkan ulang 760px; Tinjau hasil mengikuti jendela yang ada (52px dari tepi
+layar 1440px); `/u` ponsel 390px, tepi 16px, jarak kartu 16px. Token/komponen yang ada
+dipakai bila nilainya sama; komponen bersama yang berbeda ukuran TIDAK diubah diam-diam —
+selisihnya dilaporkan dan ditanyakan. Keputusan 9j menang atas mockup. Setiap tahap layar
+ditutup dengan tabel "Mockup vs hasil" dan satu screenshot staging per layar
+(1440×900 / 390×844, data "UJI-AUDIT-9J —", surat ditahan) berdampingan dengan papannya di
+`uji/hasil/mockup-banding/`.
+
 Sebelum ini, bagian yang sama di dokumen ini dan CLAUDE.md yang tidak berlaku lagi
 setelah 9j dibangun: hasil interview "Perlu interview lanjutan" dan "Kandidat tidak hadir"
 sebagai hasil HRD, tab Hasil interview, "Ubah jadwal", "Kirim WA undangan" sebagai butir
