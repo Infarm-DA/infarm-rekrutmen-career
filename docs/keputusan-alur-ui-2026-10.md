@@ -1269,6 +1269,89 @@ Keempat pilihan pelaksanaan Tahap 5 (konsistensi mapping) **disetujui**:
     Usulan "langsung terbarui" (hemat kuota email) DITUNDA — HRD cukup mengirim hasil
     sesudah psikotes & tes teknis lengkap.
 
+## 9j. Tab Interview digabung, jadwal massal, penilaian penilai (keputusan pemilik 4 November 2026)
+
+Dasar: audit Fase 1 tab Interview & Hasil interview (4 November 2026), mockup
+`docs/mockup/interview/Mockup Tab Interview.html` (enam papan: tab Interview, jadwal
+massal, Jadwalkan ulang, Tinjau hasil, `/u` ponsel kosong dan terisi). Dibangun di branch
+`interview-ringkas` (dari `progress-rekrutmen-ringkas`), di-merge SESUDAH branch ringkas
+dirilis. Rencana bertahap: `docs/rencana/rencana-9j-interview.md`. Kalau rencana
+berselisih dengan bagian ini, bagian ini yang menang.
+
+1. **Satu interview per kandidat**, biasanya dihadiri beberapa user. Hasil "Perlu interview
+   lanjutan" **dihapus**.
+2. **Tab Interview dan Hasil interview DIGABUNG** menjadi satu tab "Interview".
+   - Lencana & chip: Belum dijadwalkan · Terjadwal · Perlu keputusan (jadwal sudah lewat)
+     · Tidak hadir.
+   - Keterangan di baris: "N dari M penilai mengisi", "formulir belum diisi / diisi",
+     "undangan terkirim · Email/WhatsApp".
+   - Kolom baru "Jadwal interview": tanggal & jam, Online/Offline, lokasi atau link.
+   - Urutan baris: belum dijadwalkan di atas, lalu menurut jadwal interview.
+   - Tombol utama per keadaan: Belum dijadwalkan → "Atur jadwal & kirim"; Terjadwal /
+     Tidak hadir → "Jadwalkan ulang"; Perlu keputusan → "Tinjau hasil".
+   - Menu ⋯: Tinjau hasil · Kirim ulang undangan · Tandai tidak hadir · Cadangkan ·
+     Mengundurkan diri · Tidak lolos · Detail kandidat.
+   - "Ubah jadwal" dihapus; semua perubahan jadwal lewat "Jadwalkan ulang".
+3. **Aksi massal**: Atur jadwal & kirim undangan · Pindahkan ke Offering · Cadangkan ·
+   Tidak lolos. Yang tidak memenuhi syarat dilewati beserta alasannya (pola 9g); Tidak
+   lolos tetap lewat konfirmasi akhir yang sudah ada.
+4. **Jendela jadwal (satuan dan massal)**:
+   - Berlaku untuk semua: jenis Online/Offline (Online → isian link meeting, Offline →
+     isian lokasi), lama, catatan untuk kandidat, penilai yang diundang.
+   - Per kandidat: tanggal & jam, dengan bantuan isi otomatis "mulai [tanggal] pukul
+     [jam], berurutan tiap [N] menit".
+   - Penilai bawaan: user bercentang "ikut interview", bisa diubah.
+   - Saluran ke kandidat: Email · WhatsApp (antrean, seperti psikotes) · Sudah dikabari
+     di luar aplikasi. Formulir data diri ikut untuk yang belum mengisi (14 hari).
+   - Tombol: Batal · Simpan jadwalnya saja · Simpan & kirim undangan ke N kandidat.
+5. **Jendela "Jadwalkan ulang" tersendiri**:
+   - Jadwal lama tampil dicoret (dengan tanda "Tidak hadir" bila ada); jadwal lama
+     tersimpan di Riwayat.
+   - Isian lama sudah terisi; alasan opsional, dicatat di riwayat, tidak dikirim ke
+     kandidat.
+   - Kandidat dikabari lewat saluran pilihan; penilai mendapat email "Perubahan jadwal"
+     dan undangan kalendernya diperbarui.
+6. **Tidak hadir hanya TANDA** (tidak otomatis Tidak lolos). Bisa ditandai HRD ("Tandai
+   tidak hadir") atau dari rekomendasi penilai "Kandidat tidak hadir". HRD lalu memilih
+   Jadwalkan ulang atau keputusan lain.
+7. **Tinjau hasil, tab "Penilaian interview"**:
+   - Baris jadwal (tanggal, Online/Offline, lokasi/link), "N dari M penilai mengisi",
+     status formulir data diri.
+   - Ringkasan jumlah per rekomendasi, tabel penilai (rekomendasi, catatan, waktu,
+     "diubah N×").
+   - Kaki: Jadwalkan ulang · Tandai tidak hadir (kiri); Tidak lolos… · Cadangkan ·
+     Pindahkan ke Offering (kanan).
+   - HRD boleh memutuskan sebelum semua penilai mengisi. Begitu diputuskan, penilaian
+     terkunci.
+8. **Formulir komentar penilai di `/u`** (pilihan A, bentuk yang sudah ada):
+   - Rekomendasi: Lanjut · Ragu-ragu · Tidak lanjut · Kandidat tidak hadir, ditambah
+     catatan (wajib untuk Tidak lanjut).
+   - Kotak "Jadwal interview Anda" di atas: tanggal, lama, Online/Offline, lokasi/link.
+   - Hanya user yang DIUNDANG sebagai penilai yang mendapat tab Penilaian interview; user
+     yang hanya menerima hasil tidak melihat tab itu. *(Sudah begitu sejak Lembar Kandidat
+     28 Oktober 2026 — penanda `INTERVIEW` di `result_links.bagian`; yang tersisa bug
+     B5/B6 yang bisa menghilangkan penandanya.)*
+   - Di ponsel, daftar penilai lain bertumpuk (nama → lencana → catatan), tidak dalam
+     kolom sempit.
+   - Data rekomendasi lama dipetakan ke pilihan baru; pemetaannya dilaporkan.
+9. **"Pindahkan ke Offering"** = mencatat lolos interview dan langsung memindahkan ke tab
+   Offering. Keadaan "lolos, penawaran belum disiapkan" hilang. Penyiapan penawaran
+   dibahas saat audit Offering.
+10. **Tidak lolos: satu jalan saja** (konfirmasi akhir). Jalan "Hasil: Tidak lolos" di
+    halaman sesi dihapus.
+11. **Kandidat keluar** (Mengundurkan diri, Tidak lolos, Cadangkan): undangan kalender
+    penilai otomatis dibatalkan (pakai kode pembatalan yang sudah ada).
+12. **Halaman sesi** setelah ini hanya untuk Offering dan Bergabung. "Batalkan sesi" dan
+    "Cabut keputusan" disembunyikan untuk tahap Interview.
+13. **Tanpa pengingat** sebelum interview. Aturan masa berlaku tautan `/u` tetap.
+14. **Perbaiki B1–B7** (audit Fase 1) sejauh masih relevan.
+
+Sebelum ini, bagian yang sama di dokumen ini dan CLAUDE.md yang tidak berlaku lagi
+setelah 9j dibangun: hasil interview "Perlu interview lanjutan" dan "Kandidat tidak hadir"
+sebagai hasil HRD, tab Hasil interview, "Ubah jadwal", "Kirim WA undangan" sebagai butir
+menu tersendiri, pencatatan hasil wawancara di halaman sesi. Dicatat di bagian 10 saat
+tahapnya selesai.
+
 ## 10. Keputusan lama yang dibatalkan
 
 | Keputusan lama (CLAUDE.md) | Diganti dengan |
