@@ -37,11 +37,14 @@ export default function JadwalSesiPanel({
     setGalat(null);
     const res = await fetch(`/api/hrd/sessions/${sessionId}/jadwal`).catch(() => null);
     const json = await res?.json().catch(() => null);
-    if (!res?.ok || !json) {
+    if (!res?.ok || !json?.jadwal) {
       setGalat(json?.message ?? 'Bahan jadwal gagal dibaca.');
       return;
     }
-    setBahan(json as JadwalSesi);
+    // Route membungkusnya `{ ok, jadwal }` — sama dengan yang dibaca Progress
+    // rekrutmen. Menyimpan `json` utuh (B1, audit 4 November 2026) membuat
+    // jendelanya galat di `jadwal.users.filter` begitu tombolnya ditekan.
+    setBahan(json.jadwal as JadwalSesi);
   }
 
   return (

@@ -882,6 +882,16 @@ void ujiAntreanSimpan().then(ujiAntreanUrut).then(() => {
     rusak = ''; // git grep keluar 1 kalau tidak ada yang cocok
   }
   sama('tidak ada pola /^d{N} (garis miring terbalik hilang) di src/', rusak, '');
+
+  console.log('\nJendela jadwal dari halaman sesi (B1, 4 November 2026)');
+  // Route …/jadwal mengembalikan { ok, jadwal }; kedua pembacanya harus membuka
+  // bungkusnya. Halaman sesi dulu menyimpan json utuh → jendela galat.
+  const rj = readFileSync('src/app/api/hrd/sessions/[sessionId]/jadwal/route.ts', 'utf8');
+  const panel = readFileSync('src/app/hrd/sessions/[sessionId]/JadwalSesiPanel.tsx', 'utf8');
+  const ll = readFileSync('src/app/hrd/lamaran/LamaranList.tsx', 'utf8');
+  benar('route jadwal membungkus bahannya sebagai `jadwal`', /NextResponse\.json\(\{\s*ok: true,\s*jadwal: \{/.test(rj));
+  benar('halaman sesi membaca json.jadwal', panel.includes('setBahan(json.jadwal as JadwalSesi)') && !panel.includes('setBahan(json as JadwalSesi)'));
+  benar('Progress rekrutmen membaca json.jadwal', ll.includes('setJadwalSesi(json.jadwal as JadwalSesi)'));
 }
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
   if (gagal > 0) process.exitCode = 1;
