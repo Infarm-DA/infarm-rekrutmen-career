@@ -110,6 +110,20 @@ Dijalankan ke staging dari worktree "- ringkas" (`dev:staging` port 3400, surat 
 halaman sesi — tombolnya tidak bisa dicapai lagi; dicatat sebagai kode mati di rencana 9i
 ("Dibereskan setelah rilis").
 
+**Bug B0 ditemukan SESUDAH uji menyeluruh, sudah diperbaiki (4 November 2026)** — audit
+Fase 1 tab Interview. "Perpanjang link" sesi psikotes SELALU ditolak "Payload tidak
+valid": pola tanggal & jam di route sesi kehilangan garis miring terbalik sejak `ec4c2c5`
+(30 Oktober). Tidak ada spek yang memakai tombol itu, jadi lolos dari uji menyeluruh.
+- Perbaikan: pola satu tempat, `POLA_TANGGAL`/`POLA_JAM` di `src/lib/sesi-buka.ts`,
+  dipakai PERPANJANG, REOPEN, dan tanggal masuk kerja di route sesi.
+- Pengunci `cek:sesi`: kedua pola menerima/menolak bentuk yang benar, PERPANJANG memakai
+  keduanya, route tidak menulis pola tanggal/jam sendiri, dan tidak ada pola tanpa garis
+  miring terbalik di `src/`. Dengan route lama: 3 gagal; dengan perbaikan: 240 lolos.
+- Bukti ke staging (`uji/b0/perpanjang.ts`, surat ditahan): sesi kedaluwarsa diperpanjang
+  ke tanggal + 17.00 WIB → HTTP 200, `expiresAt` tersimpan persis, status kembali
+  `PENDING`, riwayat tercatat.
+- Dokumen HRD & `docs/panduan-hrd.md` yang menyuruh memakai "Perpanjang link" kini benar.
+
 **Ringkasan untuk HRD** (perubahan per tab, hal yang perlu diperhatikan, tugas template,
 jadwal jeda, skenario coba staging): dokumen Claude "Perubahan Rekrutmen untuk HRD —
 Psikotes & Tes Teknis Satu Link" (https://claude.ai/artifact/7Q9SEeea4QmHBR9Ejh4eWr), dan
@@ -199,7 +213,9 @@ database** — cocokkan dengan `PRODUKSI_REF` di `src/lib/lingkungan.ts` sebelum
 - [ ] Di folder "- ringkas": `npm run typecheck` bersih; hentikan `dev:staging`, lalu
       `npm run build` lulus (build mematikan server dev yang memakai folder `.next` yang sama).
 - [ ] Merge `progress-rekrutmen-ringkas` ke `main` (tanpa memaksa; konflik diselesaikan dan
-      dilaporkan), `npm run typecheck` di `main`.
+      dilaporkan), `npm run typecheck` di `main`. Per 4 November 2026 `main` punya satu
+      commit yang belum ada di branch ini: `0b7a788` ("Tidak lolos: sesi psikotes
+      kedaluwarsa tanpa tes selesai bisa ditolak") — ikut ter-merge.
 - [ ] Push `main` → Vercel membangun produksi (hanya `main` yang dibangun). Pantau log build
       sampai "Ready".
 - [ ] Catat id deployment sebelumnya (tab Deployments) untuk rollback.

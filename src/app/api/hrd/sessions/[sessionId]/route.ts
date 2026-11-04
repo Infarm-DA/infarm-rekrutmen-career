@@ -40,7 +40,7 @@ import { sebutanPosisi } from '@/lib/lowongan';
 import { teksEmailTerakhir, templateUntuk } from '@/lib/kiriman';
 import { isiTemplateKiriman } from '@/lib/template-kiriman';
 import { naskahEmailInterview, PESAN_TEMPLATE_EMAIL_BELUM } from '@/lib/naskah-interview';
-import { periksaGantiLink, periksaSesuaikanTes, periksaAlasanBuka } from '@/lib/sesi-buka';
+import { POLA_JAM, POLA_TANGGAL, periksaGantiLink, periksaSesuaikanTes, periksaAlasanBuka } from '@/lib/sesi-buka';
 import { isAttemptFinished } from '@/lib/attempt-status';
 
 // Pengiriman surat: satu surat paling lama 45 dtk (BATAS_SMTP, smtp-ulang.ts) — 60 dtk sah di Vercel Hobby.
@@ -78,7 +78,7 @@ const bodySchema = z.discriminatedUnion('action', [
    */
   z.object({
     action: z.literal('REOPEN'),
-    tanggal: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    tanggal: z.string().regex(POLA_TANGGAL),
     alasan: z.string().min(1).max(2000),
   }),
   /**
@@ -88,8 +88,8 @@ const bodySchema = z.discriminatedUnion('action', [
    */
   z.object({
     action: z.literal('PERPANJANG'),
-    tanggal: z.string().regex(/^d{4}-d{2}-d{2}$/),
-    jam: z.string().regex(/^d{2}:d{2}$/),
+    tanggal: z.string().regex(POLA_TANGGAL),
+    jam: z.string().regex(POLA_JAM),
     alasan: z.string().max(2000).optional(),
   }),
   z.object({ action: z.literal('RELINK') }),
@@ -283,8 +283,8 @@ const bodySchema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('ONBOARDING'),
     status: z.enum(['SCHEDULED', 'JOINED', 'NO_SHOW', 'CANCELLED']).nullable(),
-    rencanaMasuk: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
-    tanggalMasuk: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+    rencanaMasuk: z.string().regex(POLA_TANGGAL).nullable().optional(),
+    tanggalMasuk: z.string().regex(POLA_TANGGAL).nullable().optional(),
     catatan: z.string().max(4000).optional(),
   }),
 ]);

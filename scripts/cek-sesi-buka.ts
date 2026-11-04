@@ -17,6 +17,7 @@
  */
 
 import { readFileSync } from 'node:fs';
+import { execSync } from 'node:child_process';
 import { AttemptStatus, ScoringMethod, SessionStatus, TestType } from '@prisma/client';
 import { bolehKirimAttempt, jawabanLengkap } from '../src/lib/attempt-kirim';
 import { AMBANG_PESAN_KONEKSI, PESAN_KONEKSI, bacaStatusWaktu, jedaUlang } from '../src/lib/waktu-sinkron';
@@ -29,6 +30,8 @@ import {
   JAM_TENGGAT_BAWAAN,
   MAKS_HARI_BUKA,
   MIN_ALASAN_BUKA,
+  POLA_JAM,
+  POLA_TANGGAL,
   akhirHariWib,
   periksaAlasanBuka,
   periksaAlasanPerpanjang,
@@ -857,6 +860,28 @@ void ujiAntreanSimpan().then(ujiAntreanUrut).then(() => {
   const sesuai = ss.slice(ss.indexOf('export async function sesuaikanTesDenganLowongan('), ss.indexOf('\nexport ', ss.indexOf('export async function sesuaikanTesDenganLowongan(') + 10));
   benar('Sesuaikan tes tidak menyentuh tes teknis (9i butir 10)', sesuai.length > 0 && !sesuai.includes('screeningSubmission'));
   benar('simulasi tidak pernah alur gabung', ss.includes('alur: input.simulasi ? null : (input.alur ?? null),'));
+
+  console.log('\nPola tanggal & jam route sesi (B0, 4 November 2026)');
+  // Route sempat memakai /^d{4}-…/ (tanpa garis miring terbalik): tanggal yang
+  // sah ditolak "Payload tidak valid" dan Perpanjang link tidak pernah berhasil.
+  benar('POLA_TANGGAL menerima 2026-11-20', POLA_TANGGAL.test('2026-11-20'));
+  benar('POLA_TANGGAL menolak "dddd-dd-dd" dan "20-11-2026"', !POLA_TANGGAL.test('dddd-dd-dd') && !POLA_TANGGAL.test('20-11-2026'));
+  benar('POLA_JAM menerima 23:59', POLA_JAM.test('23:59'));
+  benar('POLA_JAM menolak "dd:dd" dan "9:00"', !POLA_JAM.test('dd:dd') && !POLA_JAM.test('9:00'));
+  const rs = readFileSync('src/app/api/hrd/sessions/[sessionId]/route.ts', 'utf8');
+  const perpanjang = rs.slice(rs.indexOf("action: z.literal('PERPANJANG')"), rs.indexOf('}),', rs.indexOf("action: z.literal('PERPANJANG')")));
+  benar('PERPANJANG memakai POLA_TANGGAL & POLA_JAM', perpanjang.includes('regex(POLA_TANGGAL)') && perpanjang.includes('regex(POLA_JAM)'));
+  benar(
+    'route sesi tidak menulis pola tanggal/jam sendiri',
+    !rs.includes(String.raw`regex(/^\d{4}-\d{2}-\d{2}$/)`) && !rs.includes(String.raw`regex(/^\d{2}:\d{2}$/)`),
+  );
+  let rusak = '';
+  try {
+    rusak = execSync('git grep -n -E "/\\^d\\{[0-9]" -- src', { encoding: 'utf8' }).trim();
+  } catch {
+    rusak = ''; // git grep keluar 1 kalau tidak ada yang cocok
+  }
+  sama('tidak ada pola /^d{N} (garis miring terbalik hilang) di src/', rusak, '');
 }
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
   if (gagal > 0) process.exitCode = 1;

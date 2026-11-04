@@ -206,6 +206,16 @@ export function periksaAlasanBuka(alasan: string): string | null {
 
 /** Jam bawaan tenggat Perpanjang link (9h jawaban 1). */
 export const JAM_TENGGAT_BAWAAN = '23:59';
+
+/**
+ * Bentuk tanggal `YYYY-MM-DD` dan jam `HH:mm` — SATU tempat untuk route sesi
+ * dan pemeriksa di berkas ini. Route sempat menulis ulang polanya tanpa garis
+ * miring terbalik di depan `d` (30 Oktober 2026): tanggal yang sah ditolak
+ * "Payload tidak valid" dan Perpanjang link tidak pernah berhasil. `cek:sesi`
+ * menguncinya.
+ */
+export const POLA_TANGGAL = /^\d{4}-\d{2}-\d{2}$/;
+export const POLA_JAM = /^\d{2}:\d{2}$/;
 export const BATAS_ALASAN_PERPANJANG = 500;
 
 /**
@@ -215,7 +225,7 @@ export const BATAS_ALASAN_PERPANJANG = 500;
  * tenggat yang tidak pernah diketik siapa pun.
  */
 export function tenggatWib(tanggal: string, jam: string): Date | null {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal) || !/^\d{2}:\d{2}$/.test(jam)) return null;
+  if (!POLA_TANGGAL.test(tanggal) || !POLA_JAM.test(jam)) return null;
   const d = new Date(`${tanggal}T${jam}:59.999+07:00`);
   if (Number.isNaN(d.getTime())) return null;
   const wib = new Date(d.getTime() + 7 * 60 * 60 * 1000).toISOString();
