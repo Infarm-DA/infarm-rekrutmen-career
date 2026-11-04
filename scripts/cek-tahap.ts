@@ -662,6 +662,23 @@ periksaTab(
   lam({ status: 'LINKED', sesi: sesiTanpaTes(), adaUjian: true }),
   'INTERVIEW',
 );
+// B7 (audit 4 November 2026): "Batalkan sesi" pada sesi tanpa tes dulu tidak
+// memindahkan apa pun — keputusan INTERVIEW diperiksa sebelum status batal.
+periksaTab(
+  'B7: tanpa psikotes, DIBATALKAN (berjadwal) → Tidak lolos',
+  lam({ status: 'LINKED', sesi: sesiTanpaTes({ status: 'CANCELLED', interviewAt: BESOK_S }) }),
+  'TIDAK_LOLOS',
+);
+periksaTab(
+  'B7: tanpa psikotes, DIBATALKAN (belum dijadwalkan) → Tidak lolos',
+  lam({ status: 'LINKED', sesi: sesiTanpaTes({ status: 'CANCELLED' }) }),
+  'TIDAK_LOLOS',
+);
+periksaTab(
+  'B7: sesi BERTES diputuskan interview lalu dibatalkan → tetap Interview (aturan lama)',
+  lam({ status: 'LINKED', sesi: sesiInterview({ status: 'CANCELLED' }) }),
+  'INTERVIEW',
+);
 periksaTab(
   'dengan psikotes, lowongan berujian → tetap Tes teknis (tidak berubah)',
   lam({ status: 'LINKED', sesi: sesiInterview(), adaUjian: true }),

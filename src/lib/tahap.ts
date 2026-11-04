@@ -133,6 +133,11 @@ export function tahapRekrutmen(sesi: Omit<SesiUntukTahap, 'dataDiri'>): Tahap {
   // PASSED tanpa penawaran: sudah lolos, penawarannya belum disiapkan.
   if (p?.interviewOutcome === InterviewOutcome.PASSED) return 'INTERVIEW';
 
+  // Sesi TANPA tes (langsung interview) yang DIBATALKAN HRD: batalnya menang atas
+  // keputusan "interview" yang ditulis saat sesinya dibuat (B7, audit 4 November
+  // 2026). Dulu ia tetap di tab Interview — dan tautan penilainya tetap hidup.
+  // Sesi bertes tidak terkena: tombol Batalkan sudah hilang begitu tesnya selesai.
+  if (sesi.status === SessionStatus.CANCELLED && sesi.attempts.length === 0) return 'DIBATALKAN';
   if (sesi.hiringDecision === HiringDecision.INTERVIEW) return 'INTERVIEW';
   if (sesi.hiringDecision === HiringDecision.REJECTED) return 'GAGAL_TEST';
   if (sesi.hiringDecision === HiringDecision.RESERVE) return 'CADANGAN';
