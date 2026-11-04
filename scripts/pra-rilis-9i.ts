@@ -147,6 +147,12 @@ async function main() {
     where: { status: 'IGNORED', tahapKeluar: { in: TAHAP_TES } },
   });
 
+  // B7 (4 November 2026): sesi tanpa tes yang dibatalkan dulu tetap di tab Interview;
+  // sesudah rilis pindah ke Tidak lolos. INFO — tidak ada data yang diubah.
+  const batalTanpaTes = await prisma.testSession.count({
+    where: { simulasi: false, status: 'CANCELLED', hiringDecision: 'INTERVIEW', attempts: { none: {} }, applications: { some: {} } },
+  });
+
   const penghalang: [string, number][] = [
     ['Tab Psikotes (alur lama: sudah punya link/sesi)', psikotesLama],
     ['Tab Tes teknis (alur lama)', hitungTab('TES_TEKNIS')],
@@ -180,6 +186,11 @@ async function main() {
       'Tidak lolos (IGNORED) dari Psikotes / Tes teknis',
       ignoredTes,
       '"Buka lagi" dihapus (9i) — Tidak lolos final, tidak bisa kembali ke alur lama',
+    ],
+    [
+      'Sesi langsung-interview (tanpa tes) yang sudah DIBATALKAN',
+      batalTanpaTes,
+      'perbaikan B7: dulu tetap di tab Interview, sesudah rilis pindah ke Tidak lolos — periksa bahwa memang sudah dibatalkan HRD',
     ],
   ];
 

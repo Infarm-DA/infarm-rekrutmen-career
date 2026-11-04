@@ -124,6 +124,24 @@ valid": pola tanggal & jam di route sesi kehilangan garis miring terbalik sejak 
   `PENDING`, riwayat tercatat.
 - Dokumen HRD & `docs/panduan-hrd.md` yang menyuruh memakai "Perpanjang link" kini benar.
 
+**Bug B1, B5, B6, B7 dari audit yang sama, dibawa ke branch ini sebelum rilis (keputusan
+pemilik 4 November 2026, 9j jawaban 13)** — satu commit per bug, tanpa migrasi, uji kode
+saja (typecheck + `cek:*`; pengunci masing-masing gagal pada kode lama):
+
+| Bug | Masalah | Commit | Pengunci |
+|---|---|---|---|
+| B1 | "Atur jadwal & kirim"/"Ubah jadwal" di halaman sesi galat (bentuk respons route `…/jadwal`) | `fb7a687` | `cek:sesi` |
+| B5 | Penilai yang tautannya dicabut lalu dikirimi hasil kehilangan peran penilai; penilaiannya hilang dari layar HRD | `a185c40` | `cek:hasil-user` |
+| B6 | Mencabut centang "Terima hasil" ikut membuang peran penilai, bahkan mencabut tautannya | `07bb10f` | `cek:hasil-user` |
+| B7 | Sesi langsung-interview (tanpa tes) yang dibatalkan tetap di tab Interview | `2ce9709` | `cek:tahap` |
+
+- B7 memindahkan data lama berbentuk itu dari Interview ke Tidak lolos (tidak mengubah
+  data). Staging: 0. Produksi: butir INFO baru di `scripts/pra-rilis-9i.ts` (bagian 5) —
+  kalau tidak 0, periksa bahwa sesi-sesi itu memang dibatalkan HRD.
+- Sesudah B7, `cek:konsistensi` §11 bisa menyebut lamaran berbentuk itu (riwayat terakhir
+  masih Interview, tab kini Tidak lolos) — wajar, bukan galat baru.
+- B2, B3, B4 tidak dibawa: diselesaikan bersama rancangan 9j (`interview-ringkas`).
+
 **Ringkasan untuk HRD** (perubahan per tab, hal yang perlu diperhatikan, tugas template,
 jadwal jeda, skenario coba staging): dokumen Claude "Perubahan Rekrutmen untuk HRD —
 Psikotes & Tes Teknis Satu Link" (https://claude.ai/artifact/7Q9SEeea4QmHBR9Ejh4eWr), dan
@@ -198,7 +216,8 @@ database** — cocokkan dengan `PRODUKSI_REF` di `src/lib/lingkungan.ts` sebelum
 
 - [ ] `npx tsx scripts/pra-rilis-9i.ts` → **semua butir PENGHALANG = 0** (kode keluar 0). Butir
       INFO dibaca: Cadangan dari tahap tes (bisa ditarik ke alur baru), Mengundurkan diri dan
-      Tidak lolos dari tahap tes (tidak bisa kembali ke alur lama).
+      Tidak lolos dari tahap tes (tidak bisa kembali ke alur lama), dan sesi langsung-interview
+      yang sudah dibatalkan (B7 — pindah ke Tidak lolos saat rilis).
 - [ ] `npx tsx scripts/hitung-izin-hasil.ts` → **centang_berbeda = 0** (keputusan B; 30 Okt: 0).
       Kalau tidak 0: berhenti dan laporkan — izin gabungan membaca user bercentang separuh
       sebagai TIDAK menerima hasil tes.
