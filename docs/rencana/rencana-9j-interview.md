@@ -1,5 +1,24 @@
 # Rencana 9j — tab Interview digabung, jadwal massal, penilaian penilai
 
+## ⚠ PERINGATAN RILIS (pemilik, 4 November 2026) — baca sebelum apa pun
+
+Produksi dipakai HRD dan belum tersentuh branch ini maupun branch ringkas.
+
+- **Dua rilis terpisah, tidak boleh bersamaan.** Rilis 1 = `progress-rekrutmen-ringkas`
+  (migrasi `alasan_mundur` lalu `alur_gabung`, TANPA `interview_gabung`). Rilis 2 = branch ini,
+  paling cepat beberapa hari sesudah rilis 1 dipakai HRD tanpa masalah; migrasi
+  `interview_gabung` dipasang sebelum merge. Branch ini baru boleh di-merge setelah branch
+  ringkas ada di `main`.
+- **Backup database produksi wajib** sebelum memasang migrasi apa pun — langkah pertama.
+- **Cek ulang** `typecheck` + `cek:*` sebelum setiap rilis.
+- **Rilis 2 butuh uji menyeluruh sendiri** di staging, termasuk screenshot pembanding mockup.
+- **Kandidat yang sedang berjalan** dihitung `scripts/pra-rilis-9j.ts` (baca saja).
+- **Pemberitahuan ke HRD** sebelum deploy, wajib dicentang.
+- **Waktu rilis** saat sepi; rollback lewat Instant Rollback Vercel (migrasi tidak ikut mundur,
+  aman untuk kode lama).
+
+Daftar langkahnya: `docs/rencana/persiapan-rilis-9j.md`.
+
 Disusun 4 November 2026 di branch `interview-ringkas` (dari `progress-rekrutmen-ringkas`
 @ `ffa147e`, sesudah perbaikan B0). Keputusan: `docs/keputusan-alur-ui-2026-10.md`
 bagian **9j** — kalau berkas ini berselisih, dokumen keputusan yang menang. Acuan tampilan:
@@ -263,6 +282,9 @@ rilis (skrip disiapkan di Tahap 10).
 - Satu hal yang perlu dijaga: penilai yang SEDANG membuka `/u` saat deploy lalu mengirim
   dengan halaman lama (kode lama) → route baru menolaknya. Pilihan: route menerima kode
   lama selama masa peralihan lalu memetakannya (usulan), atau deploy di luar jam kerja.
+  **Selesai dengan sendirinya**: database tetap menyimpan kode lama (lihat Tahap 2), jadi
+  route menerima kedua bentuk tanpa masa peralihan yang perlu ditutup.
+- Langkah lengkap rilis 2: `docs/rencana/persiapan-rilis-9j.md`.
 
 ## Jawaban benturan (pemilik, 4 November 2026) — yang mengubah tahap di atas
 
