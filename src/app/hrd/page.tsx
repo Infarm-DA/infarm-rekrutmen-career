@@ -179,7 +179,7 @@ export default async function HrdDashboardPage({
           <KotakTindakan href={q('PSIKOTES', 'SIAP_DITINJAU')} judul="Psikotes perlu ditinjau" angka={t.psikotes.jumlah}
             amber={t.psikotes.lewat} amberTeks="menunggu lebih dari 2 hari kerja"
             sub={t.psikotes.belumMulaiLewat > 0 ? `${t.psikotes.belumMulaiLewat} belum mulai lebih dari 2 hari kerja` : undefined} />
-          <KotakTindakan href={q('HASIL_INTERVIEW')} judul="Hasil interview menunggu keputusan" angka={t.hasilInterview.jumlah}
+          <KotakTindakan href={q('INTERVIEW', 'PERLU_KEPUTUSAN')} judul="Interview menunggu keputusan" angka={t.hasilInterview.jumlah}
             amber={t.hasilInterview.lewat} amberTeks="lebih dari 2 hari kerja" />
           <KotakTindakan href="/hrd/surat" judul="Surat belum terkirim" angka={t.surat} sub="email gagal berangkat" />
           <KotakTindakan href="/hrd/pengaturan-lowongan?tab=lowongan" judul="Pengaturan belum lengkap" angka={t.pengaturan}

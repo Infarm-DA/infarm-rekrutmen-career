@@ -244,8 +244,9 @@ async function main() {
       const tolak = s.outcome === 'FAILED' || s.outcome === 'NO_SHOW';
       tambah({
         applicationId: lid, keadaan: tolak ? 'tidak_lolos' : 'diputuskan',
-        tahapAsal: s.interview_at && s.interview_at < s.outcome_at ? 'HASIL_INTERVIEW' : 'INTERVIEW',
-        tahapTujuan: tolak ? 'TIDAK_LOLOS' : s.outcome === 'PASSED' ? 'HASIL_INTERVIEW' : 'INTERVIEW',
+        // Tab Hasil interview digabung ke Interview (9j); hasil Lolos = Offering.
+        tahapAsal: 'INTERVIEW',
+        tahapTujuan: tolak ? 'TIDAK_LOLOS' : s.outcome === 'PASSED' ? 'OFFERING' : 'INTERVIEW',
         terjadiPada: s.outcome_at, jadwalPada: null, testSessionId: s.id, asalKolom: 'hiring_progress.interview_outcome_at', idSumber: s.id,
       });
     }

@@ -13,8 +13,7 @@ import {
   tahapLamaran,
   KEADAAN_BERCHIP,
   TAB_BERCHIP,
-  TAB_PERJALANAN,
-  TAB_TERTUTUP,
+  bacaTabTersimpan,
   type KeadaanBaris,
   type LamaranUntukTab,
   type TabLamaran,
@@ -26,6 +25,7 @@ import {
   ringkasTabCorong,
   untukTab as untukTabBersama,
   KOTAK_MASUK,
+  SELECT_TIDAK_HADIR,
 } from '@/lib/hitung-tab';
 import { KUERI_LOWONGAN_DIBUKA, POSISI_DITUTUP } from '@/lib/lowongan-pilihan';
 import { bolehPindahPsikotes, keputusanHasilTes, bolehTidakLolosMassal, pilihTidakLolos } from '@/lib/tidak-lolos';
@@ -211,6 +211,8 @@ const ISI_LAMARAN = {
       progress: {
         select: { interviewOutcome: true, offerStatus: true, onboardingStatus: true },
       },
+      // Tanda tidak hadir (9j) — kolom yang SAMA dengan penghitung tab.
+      ...SELECT_TIDAK_HADIR,
       candidate: { select: { fullName: true, email: true, phone: true } },
     },
   },
@@ -437,9 +439,9 @@ export default async function LamaranPage({
    * `?tab=ngawur` harus mendarat di tab pertama, bukan menghasilkan halaman
    * kosong yang tidak bisa diterangkan siapa pun.
    */
-  const TAB_SAH = [...TAB_PERJALANAN, ...TAB_TERTUTUP] as readonly TabLamaran[];
-  const tab: TabLamaran =
-    TAB_SAH.find((k) => k === searchParams?.tab) ?? 'BELUM_SCREENING';
+  // `bacaTabTersimpan()`: alamat lama `?tab=HASIL_INTERVIEW` (tab yang digabung
+  // ke Interview, 9j) tetap mendarat di Interview, bukan di tab pertama.
+  const tab: TabLamaran = bacaTabTersimpan(searchParams?.tab) ?? 'BELUM_SCREENING';
 
   /**
    * Tab ini isinya KOTAK MASUK — barisnya dipotong SQL, bukan daftar id.

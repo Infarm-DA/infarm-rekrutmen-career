@@ -218,7 +218,35 @@ Rancangan awal:
 - Pengunci `cek:hasil-user`: pemetaan empat kode lama, kode lama ditolak route, catatan
   wajib untuk TIDAK_LANJUT, penilai lain tetap disaring server.
 
-## Tahap 3 — aturan tab (`tahap.ts`, murni)
+## Tahap 3 — aturan tab (`tahap.ts`, murni) — **SELESAI**
+
+Dibangun 4 November 2026. `TabLamaran` tanpa `HASIL_INTERVIEW` (tujuh tab perjalanan);
+`tabSekitarInterview()` = Lolos → Offering, selainnya Interview; `keadaanInterview()` =
+Belum dijadwalkan · Terjadwal · Perlu keputusan · Tidak hadir; `urutanJadwalInterview()`
+(belum dijadwalkan dulu, lalu jadwal terdekat) dipakai `ringkasTabCorong()` untuk tab
+Interview; `KEADAAN_BERCHIP_INTERVIEW` siap untuk layar (Tahap 4); `bacaTabTersimpan()`
+membaca alamat & riwayat lama `HASIL_INTERVIEW` sebagai Interview. `SesiUntukTahap.tidakHadir`
+WAJIB, dihitung satu tempat (`tidakHadirSesi()` + `SELECT_TIDAK_HADIR` di `hitung-tab.ts`,
+memakai `tandaTidakHadir()` Tahap 2) untuk corong, baris Progress rekrutmen, dan
+`cek:konsistensi`; `tahapRekrutmen()` tidak membacanya (dasbor & halaman sesi tidak
+memuat penilaian). Offering tanpa penawaran = Perlu tindakan. Dasbor `/hrd`: "Interview
+menunggu keputusan" dari keadaan Perlu keputusan. `perpindahanKarenaWaktu()`: jadwal lewat
+tidak lagi memindahkan tab; riwayat lama `HASIL_INTERVIEW` → Interview/Offering bukan
+selisih. `riwayat-isi-awal` memakai aturan baru.
+
+Layar (sementara, dirombak Tahap 4): baris "Perlu keputusan" tetap punya tombol "Catat hasil
+interview" ke halaman sesi; Offering tanpa penawaran berlencana "lolos interview · penawaran
+belum disiapkan" dengan tombol "Siapkan penawaran". Warna lencana keadaan baru: Belum
+dijadwalkan amber, Terjadwal abu, Perlu keputusan **hijau**, Tidak hadir merah — mockup
+papan 1 memakai **biru** untuk Perlu keputusan dan hijau untuk Terjadwal; biru dilarang, jadi
+dibawa ke tabel "Mockup vs hasil" Tahap 4.
+
+Pengunci: `cek:tahap` 460 (keadaan per bentuk, tanda tidak hadir menang atas jam, tanda
+tanpa jadwal = Belum dijadwalkan, Lolos → Offering, NEXT_ROUND lama → Perlu keputusan,
+NO_SHOW/FAILED lama tetap Tidak lolos, tujuh tab, pembaca kunci lama, urutan, setiap baris tab
+Interview tepat satu chip atas seluruh bentuk). `cek:konsistensi` ke staging: BERES.
+
+Rancangan awal:
 
 - `TabLamaran` tanpa `HASIL_INTERVIEW`; `tabSekitarInterview()`:
   hasil `PASSED` → `OFFERING` (penawaran belum disiapkan ikut di Offering, keputusan 9j

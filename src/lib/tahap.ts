@@ -68,6 +68,13 @@ export type SesiUntukTahap = {
   interviewAt: Date | null;
   interviewMinutes: number;
   /**
+   * Bertanda TIDAK HADIR (9j butir 6) — dari HRD atau dari penilai, DIHITUNG
+   * pemuatnya dengan `tandaTidakHadir()` (`penilaian-interview.ts`), bukan
+   * dibaca dari satu kolom. Hanya tanda: kandidatnya tetap di tab Interview,
+   * keadaan "Tidak hadir". WAJIB dimuat, alasan yang sama dengan interviewAt.
+   */
+  tidakHadir: boolean;
+  /**
    * Masa berlaku link tes (20 Oktober 2026). Dipakai `keadaanBaris()` untuk
    * keadaan "Kedaluwarsa" di tab Psikotes: status `EXPIRED` baru ditulis server
    * saat seseorang membuka linknya, jadi link yang lewat masa berlakunya tanpa
@@ -109,7 +116,7 @@ export type SesiUntukTahap = {
  * di "sudah test" dan tidak pernah sampai ke "bergabung".
  */
 // `dataDiri` hanya dibaca lencana — halaman sesi & dasbor memanggil fungsi ini dengan sesi utuh.
-export function tahapRekrutmen(sesi: Omit<SesiUntukTahap, 'dataDiri'>): Tahap {
+export function tahapRekrutmen(sesi: Omit<SesiUntukTahap, 'dataDiri' | 'tidakHadir'>): Tahap {
   const p = sesi.progress;
 
   if (p?.onboardingStatus === OnboardingStatus.JOINED) return 'BERGABUNG';
@@ -314,8 +321,10 @@ export type TabLamaran =
   | 'LOLOS_CV'
   | 'PSIKOTES'
   | 'TES_TEKNIS'
+  // Tab "Hasil interview" DIGABUNG ke sini (9j butir 2, 4 November 2026): yang
+  // dulu menunggu di sana kini keadaan "Perlu keputusan" di tab Interview. Kunci
+  // `HASIL_INTERVIEW` yang tersimpan di riwayat lama dibaca lewat `bacaTabTersimpan()`.
   | 'INTERVIEW'
-  | 'HASIL_INTERVIEW'
   | 'OFFERING'
   | 'BERGABUNG'
   // ---------------- TERTUTUP: di belakang satu tombol ----------------
@@ -353,7 +362,6 @@ export const TAB_PERJALANAN = [
   'PSIKOTES',
   'TES_TEKNIS',
   'INTERVIEW',
-  'HASIL_INTERVIEW',
   'OFFERING',
   'BERGABUNG',
 ] as const satisfies readonly TabLamaran[];
@@ -372,6 +380,20 @@ export const TAB_TERTUTUP = [
   'MENGUNDURKAN_DIRI',
   'TIDAK_LOLOS',
 ] as const satisfies readonly TabLamaran[];
+
+/**
+ * Kunci tab yang TERSIMPAN (baris `riwayat_tahap`, alamat lama) → tab sekarang.
+ * "Hasil interview" dilebur ke "Interview" (9j butir 2, 4 November 2026); riwayat
+ * dan alamat `?tab=HASIL_INTERVIEW` dari sebelum itu tetap terbaca. Kunci tak
+ * dikenal → null (pemanggil memutuskan: abaikan, atau jatuh ke tab bawaan).
+ */
+export function bacaTabTersimpan(t: string | null | undefined): TabLamaran | null {
+  if (!t) return null;
+  if (t === 'HASIL_INTERVIEW') return 'INTERVIEW';
+  return (TAB_PERJALANAN as readonly string[]).includes(t) || (TAB_TERTUTUP as readonly string[]).includes(t)
+    ? (t as TabLamaran)
+    : null;
+}
 
 /**
  * Kandidat yang prosesnya MASIH BERJALAN — dasar "N kandidat masih berjalan"
@@ -529,43 +551,61 @@ export type LamaranUntukTab = {
  * tautan screening lamanya masih tercatat.
  */
 /**
- * Di antara "diputuskan lanjut interview" dan "penawaran disiapkan", ada dua
- * keadaan yang menuntut tindakan berbeda — dan keduanya sama-sama tampak
- * sebagai kolom hasil yang kosong:
+ * Tab sesudah diputuskan lanjut interview (9j, 4 November 2026): **satu tab
+ * Interview** sampai HRD memutuskan, lalu Offering.
  *
- *   PENJADWALAN      belum dijadwalkan, atau harinya belum tiba
- *   HASIL_INTERVIEW  harinya sudah lewat, hasilnya belum dicatat
+ * Dulu dua tab — Interview (belum dijadwalkan / harinya belum tiba) dan Hasil
+ * interview (harinya lewat, hasil belum dicatat; atau lolos, penawaran belum
+ * disiapkan). Sejak 9j butir 2 keduanya digabung, dan bedanya jadi KEADAAN
+ * baris (`keadaanInterview()`): Belum dijadwalkan · Terjadwal · Perlu keputusan
+ * · Tidak hadir. Hasil "Lolos" = "Pindahkan ke Offering" (9j butir 9) — langsung
+ * ke Offering, penawaran disiapkan di sana; keadaan "lolos, penawaran belum
+ * disiapkan" tidak ada lagi.
  *
- * **Tidak ada tombol "tandai sudah interview".** Keadaan ini bisa dihitung dari
- * jadwalnya, dan keadaan yang bisa dihitung tidak disimpan — prinsip yang sama
- * dengan seluruh berkas ini.
- *
- * "Harinya sudah lewat" dihitung dari **akhir** interview (`interviewAt` +
- * `interviewMinutes`), bukan dari awalnya. Kalau dari awal, interview pukul
- * 09.00 sudah menuntut hasilnya dicatat pada pukul 09.01, selagi orangnya masih
- * duduk di ruangan.
- *
- * Perbandingannya memakai titik waktu MUTLAK, tanpa diubah ke WIB lebih dulu.
- * Ini berbeda dari tanggal buka/tutup lowongan di `lowongan.ts`, dan bedanya
- * beralasan: yang di sana kolom tanggal tanpa jam, yang di sini titik waktu
- * yang jamnya sudah pasti. Menggesernya ke WIB justru akan salah tujuh jam.
+ * Hasil lama `NEXT_ROUND` ("Perlu interview lanjutan", pilihan yang dihapus 9j
+ * butir 1) tetap di Interview, keadaan "Perlu keputusan". Hasil `FAILED` &
+ * `NO_SHOW` dari sebelum 9j tidak sampai ke sini — `tahapRekrutmen()` sudah
+ * menaruhnya di Tidak lolos.
  */
-function tabSekitarInterview(sesi: SesiUntukTahap, sekarang: Date): TabLamaran {
-  const hasil = sesi.progress?.interviewOutcome ?? null;
+function tabSekitarInterview(sesi: SesiUntukTahap): TabLamaran {
+  if (sesi.progress?.interviewOutcome === InterviewOutcome.PASSED) return 'OFFERING';
+  return 'INTERVIEW';
+}
 
-  // Sudah diwawancara dan lolos, penawarannya belum disiapkan. Yang ditunggu
-  // HRD menekan "Lanjutkan offering", bukan menjadwalkan apa pun lagi.
-  if (hasil === InterviewOutcome.PASSED) return 'HASIL_INTERVIEW';
+/** Keadaan baris di tab Interview gabungan (9j butir 2). */
+export type KeadaanInterview = 'BELUM_DIJADWALKAN' | 'TERJADWAL' | 'PERLU_KEPUTUSAN' | 'TIDAK_HADIR';
 
-  // Putaran berikutnya menuntut jadwal BARU. Jadwal lama yang masih tercatat
-  // sudah lewat, jadi tanpa cabang ini orangnya tersangkut di "Hasil interview"
-  // padahal hasilnya justru sudah dicatat.
-  if (hasil === InterviewOutcome.NEXT_ROUND) return 'INTERVIEW';
-
-  if (sesi.interviewAt === null) return 'INTERVIEW';
-
+/**
+ * Keadaan satu kandidat di tab Interview. Urutan pemeriksaan yang menentukan:
+ *
+ *  1. belum ada jadwal → Belum dijadwalkan (hasil lama `NEXT_ROUND` tanpa jadwal
+ *     pun di sini — tidak ada yang bisa diputuskan tanpa jadwal);
+ *  2. bertanda tidak hadir → Tidak hadir (tanda menang atas jam);
+ *  3. hasil lama `NEXT_ROUND` → Perlu keputusan;
+ *  4. jadwal sudah BERAKHIR → Perlu keputusan; belum → Terjadwal.
+ *
+ * "Berakhir" dihitung dari **akhir** interview (`interviewAt` +
+ * `interviewMinutes`), bukan dari awalnya — interview pukul 09.00 tidak menuntut
+ * keputusan pada pukul 09.01, selagi orangnya masih di ruangan. Titik waktu
+ * MUTLAK, tanpa digeser ke WIB (jamnya sudah pasti; menggesernya salah 7 jam).
+ */
+export function keadaanInterview(sesi: SesiUntukTahap, sekarang: Date): KeadaanInterview {
+  if (sesi.interviewAt === null) return 'BELUM_DIJADWALKAN';
+  if (sesi.tidakHadir) return 'TIDAK_HADIR';
+  if (sesi.progress?.interviewOutcome === InterviewOutcome.NEXT_ROUND) return 'PERLU_KEPUTUSAN';
   const selesai = sesi.interviewAt.getTime() + sesi.interviewMinutes * 60_000;
-  return selesai <= sekarang.getTime() ? 'HASIL_INTERVIEW' : 'INTERVIEW';
+  return selesai <= sekarang.getTime() ? 'PERLU_KEPUTUSAN' : 'TERJADWAL';
+}
+
+/**
+ * Urutan baris di tab Interview (9j butir 2): yang belum dijadwalkan di atas,
+ * lalu menurut jadwal interview (paling dekat dulu). Pembanding untuk `sort`.
+ */
+export function urutanJadwalInterview(a: Date | null, z: Date | null): number {
+  if (a === null && z === null) return 0;
+  if (a === null) return -1;
+  if (z === null) return 1;
+  return a.getTime() - z.getTime();
 }
 
 /**
@@ -870,7 +910,7 @@ export function tahapLamaran(lamaran: LamaranUntukTab, sekarang: Date): TabLamar
           if (teknis !== null) return teknis;
         }
 
-        return tabSekitarInterview(lamaran.sesi, sekarang);
+        return tabSekitarInterview(lamaran.sesi);
       }
 
       case 'PENAWARAN':
@@ -1004,6 +1044,12 @@ export type KeadaanBaris =
   | 'SIAP_DITINJAU'
   /** Interview sudah dijadwalkan, harinya belum tiba. */
   | 'TERJADWAL'
+  /** Tab Interview (9j): diputuskan lanjut interview, jadwalnya belum diatur. */
+  | 'BELUM_DIJADWALKAN'
+  /** Tab Interview (9j): jadwal sudah lewat (atau hasil lama "lanjutan") — HRD memutuskan. */
+  | 'PERLU_KEPUTUSAN'
+  /** Tab Interview (9j): bertanda tidak hadir — HRD menjadwalkan ulang atau memutuskan. */
+  | 'TIDAK_HADIR'
   /** Bola di HRD, tapi bukan salah satu di atas. */
   | 'PERLU_TINDAKAN'
   /**
@@ -1039,6 +1085,9 @@ const KEADAAN_MENUNGGU_HRD: ReadonlySet<KeadaanBaris> = new Set<KeadaanBaris>([
   'PERLU_TINDAKAN',
   'KEDALUWARSA',
   'LINK_BARU_BELUM_DIKIRIM',
+  'BELUM_DIJADWALKAN',
+  'PERLU_KEPUTUSAN',
+  'TIDAK_HADIR',
 ]);
 
 export function keadaanMenungguHrd(k: KeadaanBaris): boolean {
@@ -1061,6 +1110,11 @@ const URUTAN_KEADAAN: Record<KeadaanBaris, number> = {
   BELUM_DIKIRIM: 1,
   KEDALUWARSA: 2,
   PERLU_TINDAKAN: 3,
+  // Tab Interview diurutkan menurut JADWAL (`urutanJadwalInterview()`), bukan
+  // menurut angka ini; angkanya hanya dipakai kalau ada pemanggil lain.
+  BELUM_DIJADWALKAN: 1,
+  TIDAK_HADIR: 2,
+  PERLU_KEPUTUSAN: 2,
   TERJADWAL: 4,
   MENUNGGU_WA: 5,
   MENUNGGU_KANDIDAT: 5,
@@ -1107,6 +1161,18 @@ export const KEADAAN_BERCHIP = [
 
 /** Tab yang memakai chip saringan keadaan. */
 export const TAB_BERCHIP = ['LOLOS_CV', 'PSIKOTES'] as const satisfies readonly TabLamaran[];
+
+/**
+ * Chip tab Interview gabungan (9j butir 2): Belum dijadwalkan · Terjadwal ·
+ * Perlu keputusan · Tidak hadir — setiap baris di tab itu masuk tepat satu
+ * (`cek:tahap`). Dipasang ke layar di Tahap 4 rencana 9j.
+ */
+export const KEADAAN_BERCHIP_INTERVIEW = [
+  'BELUM_DIJADWALKAN',
+  'TERJADWAL',
+  'PERLU_KEPUTUSAN',
+  'TIDAK_HADIR',
+] as const satisfies readonly KeadaanBaris[];
 
 /**
  * Apa yang sedang ditunggu dari satu lamaran.
@@ -1160,27 +1226,20 @@ export function keadaanBaris(lamaran: LamaranUntukTab, sekarang: Date): KeadaanB
     case 'TES_TEKNIS':
       return keadaanTautan(lamaran.ujian, sekarang);
 
-    case 'INTERVIEW': {
-      // Sudah dijadwalkan tapi harinya belum tiba: tidak ada yang bisa
-      // dikerjakan siapa pun sampai harinya. Dibedakan dari yang belum
-      // dijadwalkan sama sekali — yang itu tidak akan bergerak sampai HRD
-      // mengaturnya.
-      if (lamaran.sesi?.interviewAt) return 'TERJADWAL';
-      return 'PERLU_TINDAKAN';
-    }
-
-    // Jadwalnya sudah lewat dan hasilnya menunggu dicatat, atau penawarannya
-    // menunggu disiapkan. Keduanya menunggu HRD.
-    case 'HASIL_INTERVIEW':
-      return 'PERLU_TINDAKAN';
+    // Tab Interview gabungan (9j): empat keadaan dari `keadaanInterview()`.
+    // Lamaran di tab ini tanpa sesi (data janggal) dibaca belum dijadwalkan —
+    // tidak ada jadwal yang bisa dibaca.
+    case 'INTERVIEW':
+      return lamaran.sesi ? keadaanInterview(lamaran.sesi, sekarang) : 'BELUM_DIJADWALKAN';
 
     // Penawaran yang sudah dikirim menunggu KANDIDAT, dan inilah keadaan yang
     // paling mahal kalau didiamkan: orang di sini sedang menimbang tawaran
     // lain. Yang sudah diterima dan tinggal dicatat tanggal masuknya menunggu
-    // HRD.
-    case 'OFFERING':
-      return lamaran.sesi?.progress?.offerStatus === OfferStatus.ACCEPTED
-        ? 'PERLU_TINDAKAN'
-        : 'MENUNGGU_KANDIDAT';
+    // HRD — begitu juga yang baru dipindahkan ke Offering dan penawarannya belum
+    // disiapkan (9j butir 9).
+    case 'OFFERING': {
+      const tawaran = lamaran.sesi?.progress?.offerStatus ?? null;
+      return tawaran === null || tawaran === OfferStatus.ACCEPTED ? 'PERLU_TINDAKAN' : 'MENUNGGU_KANDIDAT';
+    }
   }
 }

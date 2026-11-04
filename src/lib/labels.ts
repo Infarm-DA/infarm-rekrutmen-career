@@ -246,13 +246,8 @@ export const tabLamaranLabel: Record<
     text: 'Interview',
     urut: 5,
     keterangan:
-      'Lolos tahap sebelumnya — tes teknis, psikotes, atau langsung dari Lolos CV kalau lowongannya tidak memakai keduanya. Atur jadwal, kirim undangannya ke kandidat & pewawancara, beserta form data diri.',
-  },
-  HASIL_INTERVIEW: {
-    text: 'Hasil interview',
-    urut: 6,
-    keterangan:
-      'Jadwalnya sudah lewat. Baca catatan pewawancara, lalu putuskan lanjut ke penawaran atau tidak.',
+      // Teks mockup 9j papan 1 — tab Interview & Hasil interview digabung.
+      'Atur jadwal, kirim undangan ke kandidat & penilai, lalu putuskan setelah interview. Penilaian user hanya bahan bacaan — Anda boleh memutuskan kapan saja.',
   },
   OFFERING: {
     text: 'Offering',
@@ -304,7 +299,12 @@ export const keadaanBarisLabel: Record<KeadaanBaris, { text: string; cls: string
   MENUNGGU_KANDIDAT: { text: 'Sudah dikirimkan link', cls: 'bg-zinc-100 text-zinc-600' },
   MENUNGGU_WA: { text: 'Dikirim lewat WA · menunggu jawaban', cls: 'bg-zinc-100 text-zinc-600' },
   SIAP_DITINJAU: { text: 'Selesai', cls: 'bg-brand-100 text-brand-800' },
-  TERJADWAL: { text: 'Sudah dijadwalkan', cls: 'bg-zinc-100 text-zinc-600' },
+  TERJADWAL: { text: 'Terjadwal', cls: 'bg-zinc-100 text-zinc-600' },
+  // Tab Interview gabungan (9j). Perlu keputusan = hijau, arti yang sama dengan
+  // "Selesai · siap ditinjau"; mockup memakai biru, dan biru dilarang.
+  BELUM_DIJADWALKAN: { text: 'Belum dijadwalkan', cls: 'bg-amber-100 text-amber-800' },
+  PERLU_KEPUTUSAN: { text: 'Perlu keputusan', cls: 'bg-brand-100 text-brand-800' },
+  TIDAK_HADIR: { text: 'Tidak hadir', cls: 'bg-rose-100 text-rose-700' },
   PERLU_TINDAKAN: { text: 'Perlu ditindaklanjuti', cls: 'bg-amber-100 text-amber-800' },
   KEDALUWARSA: { text: 'Kedaluwarsa', cls: 'bg-rose-100 text-rose-700' },
   LINK_BARU_BELUM_DIKIRIM: { text: 'Link baru belum dikirim', cls: 'bg-rose-100 text-rose-700' },

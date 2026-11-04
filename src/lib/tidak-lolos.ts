@@ -76,7 +76,6 @@ export function adaHasilDitinjau(d: DasarTidakLolos): boolean {
 const SESUDAH_PSIKOTES: readonly TabLamaran[] = [
   'TES_TEKNIS',
   'INTERVIEW',
-  'HASIL_INTERVIEW',
   'OFFERING',
   'BERGABUNG',
 ];

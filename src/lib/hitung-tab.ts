@@ -21,6 +21,7 @@ import {
   masihBerjalan,
   modePrescreeningKandidat,
   tahapLamaran,
+  urutanJadwalInterview,
   urutanKeadaan,
   type KeadaanBaris,
   type LamaranUntukTab,
@@ -28,6 +29,44 @@ import {
   type TabLamaran,
 } from '@/lib/tahap';
 import { LENCANA_BERCHIP, lencanaPsikotesLamaran, type LencanaPsikotes } from '@/lib/lencana-tes';
+import { sejakRekomendasi, tandaTidakHadir } from '@/lib/penilaian-interview';
+
+/**
+ * Kolom sesi untuk tanda TIDAK HADIR (9j butir 6) — dipakai SEMUA pemuat yang
+ * menyusun `SesiUntukTahap` (corong di sini, dasbor `/hrd`, halaman sesi), lewat
+ * `tidakHadirSesi()`. Penilaian dibatasi yang memilih "Kandidat tidak hadir":
+ * yang lain tidak pernah menyalakan tanda, jadi tidak perlu dimuat.
+ */
+export const SELECT_TIDAK_HADIR = {
+  tidakHadirPada: true,
+  tidakHadirOlehId: true,
+  tidakHadirDihapusPada: true,
+  penilaianInterview: {
+    where: { rekomendasi: 'NO_SHOW' },
+    select: {
+      rekomendasi: true,
+      dikirimPada: true,
+      riwayat: { where: { rekomendasiBaru: 'NO_SHOW' }, select: { rekomendasiLama: true, rekomendasiBaru: true, pada: true } },
+    },
+  },
+} satisfies Prisma.TestSessionSelect;
+
+/** Bentuk sesi hasil `SELECT_TIDAK_HADIR`. */
+export type SesiTidakHadir = Prisma.TestSessionGetPayload<{ select: typeof SELECT_TIDAK_HADIR }>;
+
+/** Sesi bertanda tidak hadir — satu aturan, `tandaTidakHadir()` (murni, `cek:hasil-user`). */
+export function tidakHadirSesi(s: SesiTidakHadir): boolean {
+  return (
+    tandaTidakHadir(
+      s,
+      s.penilaianInterview.map((p) => ({
+        nama: '',
+        rekomendasi: p.rekomendasi,
+        sejak: sejakRekomendasi(p.rekomendasi, p.dikirimPada, p.riwayat),
+      })),
+    ) !== null
+  );
+}
 
 /**
  * Menghitung angka tab TANPA memuat barisnya.
@@ -109,6 +148,7 @@ const RINGKAS_CORONG = {
       progress: {
         select: { interviewOutcome: true, offerStatus: true, onboardingStatus: true },
       },
+      ...SELECT_TIDAK_HADIR,
     },
   },
 } satisfies Prisma.ApplicationSelect;
@@ -317,7 +357,6 @@ export function hitunganKosong(): HitunganTab {
     PSIKOTES: 0,
     TES_TEKNIS: 0,
     INTERVIEW: 0,
-    HASIL_INTERVIEW: 0,
     OFFERING: 0,
     BERGABUNG: 0,
     CADANGAN: 0,
@@ -339,6 +378,9 @@ export function keadaanKosong(): HitunganKeadaan {
     PERLU_TINDAKAN: 0,
     KEDALUWARSA: 0,
     LINK_BARU_BELUM_DIKIRIM: 0,
+    BELUM_DIJADWALKAN: 0,
+    PERLU_KEPUTUSAN: 0,
+    TIDAK_HADIR: 0,
     TERTUTUP: 0,
   };
 }
@@ -355,23 +397,25 @@ export type BarisUntukTab = {
     expiresAt: Date;
     hasilTinjauan: HasilTinjauanScreening | null;
   }[];
-  testSession: {
-    status: SessionStatus;
-    expiresAt: Date;
-    hiringDecision: HiringDecision | null;
-    attempts: { status: AttemptStatus }[];
-    interviewAt: Date | null;
-    interviewMinutes: number;
-    ujianSaatLolos: boolean | null;
-    linkBaruSejak: Date | null;
-    alur: string | null;
-    candidateId: string | null;
-    progress: {
-      interviewOutcome: InterviewOutcome | null;
-      offerStatus: OfferStatus | null;
-      onboardingStatus: OnboardingStatus | null;
-    } | null;
-  } | null;
+  testSession:
+    | ({
+        status: SessionStatus;
+        expiresAt: Date;
+        hiringDecision: HiringDecision | null;
+        attempts: { status: AttemptStatus }[];
+        interviewAt: Date | null;
+        interviewMinutes: number;
+        ujianSaatLolos: boolean | null;
+        linkBaruSejak: Date | null;
+        alur: string | null;
+        candidateId: string | null;
+        progress: {
+          interviewOutcome: InterviewOutcome | null;
+          offerStatus: OfferStatus | null;
+          onboardingStatus: OnboardingStatus | null;
+        } | null;
+      } & SesiTidakHadir)
+    | null;
 };
 
 /**
@@ -421,6 +465,7 @@ export function untukTab(a: BarisUntukTab, paketPer: ReadonlyMap<string, PaketTa
           linkBaruSejak: a.testSession.linkBaruSejak,
           alur: a.testSession.alur,
           dataDiri: a.testSession.candidateId !== null,
+          tidakHadir: tidakHadirSesi(a.testSession),
           progress: a.testSession.progress,
         }
       : null,
@@ -494,14 +539,21 @@ export function ringkasTabCorong(
    */
   const kumpul: Record<
     TabLamaran,
-    { id: string; urut: number; pada: number; keadaan: KeadaanBaris; lencana: LencanaPsikotes | null }[]
+    {
+      id: string;
+      urut: number;
+      pada: number;
+      keadaan: KeadaanBaris;
+      lencana: LencanaPsikotes | null;
+      /** Tab Interview diurutkan menurut jadwal (9j butir 2). */
+      jadwal: Date | null;
+    }[]
   > = {
     BELUM_SCREENING: [],
     LOLOS_CV: [],
     PSIKOTES: [],
     TES_TEKNIS: [],
     INTERVIEW: [],
-    HASIL_INTERVIEW: [],
     OFFERING: [],
     BERGABUNG: [],
     CADANGAN: [],
@@ -522,6 +574,7 @@ export function ringkasTabCorong(
       pada: a.receivedAt.getTime(),
       keadaan,
       lencana: tab === 'PSIKOTES' ? lencanaPsikotesLamaran(l, keadaan) : null,
+      jadwal: l.sesi?.interviewAt ?? null,
     });
   }
 
@@ -529,7 +582,12 @@ export function ringkasTabCorong(
   const perKeadaan = {} as Record<TabLamaran, HitunganKeadaan>;
   const idPerKeadaan = {} as Record<TabLamaran, Partial<Record<KeadaanBaris, string[]>>>;
   for (const [tab, isi] of Object.entries(kumpul) as [TabLamaran, typeof kumpul[TabLamaran]][]) {
-    const urut = isi.sort((a, b) => a.urut - b.urut || b.pada - a.pada);
+    // Tab Interview (9j butir 2): belum dijadwalkan di atas, lalu menurut jadwal
+    // interview — bukan menurut keadaan. Tab lain: aturan lama.
+    const urut =
+      tab === 'INTERVIEW'
+        ? isi.sort((a, b) => urutanJadwalInterview(a.jadwal, b.jadwal) || b.pada - a.pada)
+        : isi.sort((a, b) => a.urut - b.urut || b.pada - a.pada);
     idPerTab[tab] = urut.map((x) => x.id);
     perKeadaan[tab] = keadaanKosong();
     idPerKeadaan[tab] = {};

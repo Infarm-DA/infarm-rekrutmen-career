@@ -363,13 +363,10 @@ function keadaanSesudahTes(it: LamaranItem): { text: string; cls: string } | nul
     return { text: `interview ${waktu} WIB`, cls: 'bg-zinc-100 text-zinc-600' };
   }
 
-  if (it.tab === 'HASIL_INTERVIEW') {
-    return s.interviewOutcome === 'PASSED'
-      ? { text: 'lolos interview, penawaran belum disiapkan', cls: 'bg-brand-100 text-brand-800' }
-      : { text: 'hasil belum dicatat', cls: 'bg-amber-100 text-amber-800' };
-  }
-
+  // Tab Hasil interview digabung ke Interview (9j); hasil Lolos tanpa penawaran
+  // kini di Offering — keadaannya "penawaran belum disiapkan".
   if (it.tab === 'OFFERING') {
+    if (!s.offerStatus) return { text: 'lolos interview · penawaran belum disiapkan', cls: 'bg-amber-100 text-amber-800' };
     return s.offerStatus === 'SENT'
       ? { text: 'penawaran sudah dikirim', cls: 'bg-zinc-100 text-zinc-600' }
       : { text: 'penawaran belum dikirim', cls: 'bg-amber-100 text-amber-800' };
@@ -668,7 +665,6 @@ const TINDAKAN_TAB: Record<TabLamaran, readonly Tindakan[]> = {
    * Tombolnya "Atur jadwal & kirim"; sesinya dibuat saat jadwal disimpan.
    */
   INTERVIEW: ['ATUR_JADWAL', 'INTERVIEW_LANGSUNG', 'WA_INTERVIEW', 'TINJAU_HASIL', 'BUKA_SESI'],
-  HASIL_INTERVIEW: ['TINJAU_HASIL', 'BUKA_SESI'],
   OFFERING: ['TINJAU_HASIL', 'BUKA_SESI'],
   BERGABUNG: ['TINJAU_HASIL', 'BUKA_SESI'],
   MENGUNDURKAN_DIRI: ['TINJAU_HASIL', 'BUKA_SESI'],
@@ -780,7 +776,6 @@ const MASSAL_TAB: Record<
    * (simpan tanpa kirim), lalu mengirimkan undangannya sekaligus dari sini.
    */
   INTERVIEW: ['KIRIM_UNDANGAN'],
-  HASIL_INTERVIEW: [],
   OFFERING: [],
   BERGABUNG: [],
   MENGUNDURKAN_DIRI: [],
@@ -1416,7 +1411,7 @@ export default function LamaranList({
     // ada penilai — tab Penilaian interview-lah isinya.
     const adaPenilai = (it.penilaian?.total ?? 0) > 0;
     if (it.testSessionId && (!it.tanpaTes || adaPenilai) && bolehDiTab('TINJAU_HASIL')) {
-      const keNilai = adaPenilai && (it.tab === 'INTERVIEW' || it.tab === 'HASIL_INTERVIEW');
+      const keNilai = adaPenilai && it.tab === 'INTERVIEW';
       tambah('TINJAU_HASIL', it.tab === 'PSIKOTES' && it.keadaan !== 'LINK_BARU_BELUM_DIKIRIM', (kelas) => (
         <button onClick={() => bukaHasil(it.testSessionId!, it.tab, keNilai)} className={kelas}>
           {it.tab === 'PSIKOTES' ? 'Tinjau hasil' : keNilai ? 'Tinjau penilaian & hasil' : 'Tinjau hasil sebelumnya'}
@@ -1447,15 +1442,18 @@ export default function LamaranList({
       // persis di satu baris membuat orang menekan yang mana saja.
       tambah(
         'BUKA_SESI',
-        !(it.tab === 'MENGUNDURKAN_DIRI' || it.tab === 'INTERVIEW' || it.tab === 'PSIKOTES'),
+        // Sementara (Tahap 3 rencana 9j): "Perlu keputusan" di tab Interview
+        // gabungan masih dicatat di halaman sesi — tombol keputusannya sendiri
+        // datang di Tahap 4 & 7.
+        !(it.tab === 'MENGUNDURKAN_DIRI' || (it.tab === 'INTERVIEW' && it.keadaan !== 'PERLU_KEPUTUSAN') || it.tab === 'PSIKOTES'),
         (kelas) => (
           <Link href={`/hrd/sessions/${it.testSessionId}`} className={kelas}>
             {it.tab === 'INTERVIEW'
-              ? 'Buka sesinya'
-              : it.tab === 'HASIL_INTERVIEW'
-                ? it.sesudahTes?.interviewOutcome === 'PASSED'
-                  ? 'Lanjutkan offering'
-                  : 'Catat hasil interview'
+              ? it.keadaan === 'PERLU_KEPUTUSAN'
+                ? 'Catat hasil interview'
+                : 'Buka sesinya'
+              : it.tab === 'OFFERING' && !it.sesudahTes?.offerStatus
+                ? 'Siapkan penawaran'
                 : it.tab === 'OFFERING'
                   ? // Tab Offering memuat penawaran yang masih ditunggu
                     // jawabannya DAN yang sudah diterima. Tulisannya mengikuti
@@ -3720,13 +3718,13 @@ export default function LamaranList({
                       cls={it.screening.status === 'MENUNGGU' ? 'bg-zinc-100 text-zinc-600' : 'bg-brand-100 text-brand-800'}
                     />
                   )}
-                  {(it.tab === 'INTERVIEW' || it.tab === 'HASIL_INTERVIEW') && it.penilaian && (
+                  {it.tab === 'INTERVIEW' && it.penilaian && (
                     <Pil
                       text={`${it.penilaian.isi} dari ${it.penilaian.total} penilai mengisi`}
                       cls="bg-zinc-100 text-zinc-600"
                     />
                   )}
-                  {(it.tab === 'INTERVIEW' || it.tab === 'HASIL_INTERVIEW') && (it.penilaian?.berubah ?? 0) > 0 && (
+                  {it.tab === 'INTERVIEW' && (it.penilaian?.berubah ?? 0) > 0 && (
                     <Pil text="penilaian berubah" cls="bg-amber-100 text-amber-800" />
                   )}
                   {/* Data diri kandidat yang berbeda dari lamarannya BUKAN

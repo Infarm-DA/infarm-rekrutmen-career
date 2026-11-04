@@ -101,13 +101,18 @@ export const PESAN_GAGAL_KANDIDAT = 'Terjadi gangguan saat menyimpan. Silakan co
  * pernah punya baris riwayat, jadi `cek:konsistensi` tidak menganggapnya
  * selisih. Daftarnya dibaca dari `tahapLamaran()`:
  *
- * - jadwal interview lewat → Hasil interview;
  * - tautan ujian atau form lama yang kedaluwarsa tanpa dijawab → Tidak lolos.
+ *
+ * Sejak 9j (4 November 2026) jadwal interview yang lewat TIDAK lagi memindahkan
+ * tab — Hasil interview digabung ke Interview. Baris riwayat lama bertahap
+ * `HASIL_INTERVIEW` dibaca sebagai Interview; yang tercatat "Hasil interview"
+ * karena hasil Lolos dari sebelum 9j kini terbaca di Offering (perubahan aturan,
+ * bukan aksi siapa pun) dan tidak dianggap selisih.
  */
 export function perpindahanKarenaWaktu(asal: string, sekarang: string): boolean {
   if (asal === sekarang) return true;
+  if (asal === 'HASIL_INTERVIEW' && (sekarang === 'INTERVIEW' || sekarang === 'OFFERING')) return true;
   const pasangan: ReadonlyArray<readonly [TabLamaran, TabLamaran]> = [
-    ['INTERVIEW', 'HASIL_INTERVIEW'],
     ['TES_TEKNIS', 'TIDAK_LOLOS'],
     ['LOLOS_CV', 'TIDAK_LOLOS'],
   ];

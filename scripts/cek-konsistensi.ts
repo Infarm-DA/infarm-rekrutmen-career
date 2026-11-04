@@ -143,7 +143,7 @@ async function bagian(judul: string, kerja: () => Promise<void>) {
 
 async function main() {
   // Impor SESUDAH globalThis.prisma dipasang.
-  const { bacaCorongRingkas, ringkasTabCorong, untukTab } = await import('../src/lib/hitung-tab');
+  const { bacaCorongRingkas, ringkasTabCorong, untukTab, SELECT_TIDAK_HADIR } = await import('../src/lib/hitung-tab');
   const { ringkasSemuaLowongan } = await import('../src/lib/screening-paket');
   const { tahapLamaran, masihBerjalan, bolehKirimPsikotes } = await import('../src/lib/tahap');
   const { periksaTemplateKiriman } = await import('../src/lib/template-kiriman');
@@ -320,6 +320,7 @@ async function main() {
             candidateId: true,
             linkBaruSejak: true,
             progress: { select: { interviewOutcome: true, offerStatus: true, onboardingStatus: true } },
+            ...SELECT_TIDAK_HADIR,
           },
         },
       },

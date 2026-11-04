@@ -107,7 +107,8 @@ export async function bacaRingkasanKandidat(s: SaringKandidat, sekarang: Date = 
   const idWa = idKeadaan('LOLOS_CV', 'MENUNGGU_WA');
   const idSiap = idKeadaan('PSIKOTES', 'SIAP_DITINJAU');
   const idBelumMulai = idKeadaan('PSIKOTES', 'MENUNGGU_KANDIDAT');
-  const idHasil = id('HASIL_INTERVIEW');
+  // Tab Hasil interview digabung (9j): yang menunggu keputusan = keadaan Perlu keputusan.
+  const idHasil = idKeadaan('INTERVIEW', 'PERLU_KEPUTUSAN');
   const idInboxCorong = id('BELUM_SCREENING');
   const [waRows, sesiRows, inboxCorong] = await Promise.all([
     idWa.length
@@ -292,7 +293,7 @@ export async function bacaRingkasanKandidat(s: SaringKandidat, sekarang: Date = 
         belumMulaiLewat: idBelumMulai.filter((x) => lewatHari(sesiPer.get(x)?.createdAt, BATAS_DIAM.psikotesBelumMulai)).length,
       },
       hasilInterview: {
-        jumlah: jumlahTab('HASIL_INTERVIEW'),
+        jumlah: idHasil.length,
         lewat: idHasil.filter((x) => {
           const sesi = sesiPer.get(x);
           if (!sesi?.interviewAt) return false;

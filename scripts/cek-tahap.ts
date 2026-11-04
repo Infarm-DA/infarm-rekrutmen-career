@@ -33,6 +33,9 @@ import {
   masihBerjalan,
   KEADAAN_BERCHIP,
   TAB_BERCHIP,
+  KEADAAN_BERCHIP_INTERVIEW,
+  bacaTabTersimpan,
+  urutanJadwalInterview,
   type PaketTahap,
   TAB_PERJALANAN,
   TAB_TERTUTUP,
@@ -82,6 +85,8 @@ const TANPA_JADWAL = {
   // Sesi lama (9i Tahap 6) — alur gabung diuji tersendiri.
   alur: null,
   dataDiri: false,
+  // 9j: tanpa tanda tidak hadir; tanda diuji tersendiri.
+  tidakHadir: false,
 } as const;
 
 function periksa(judul: string, sesi: SesiUntukTahap, harusnya: Tahap) {
@@ -684,39 +689,39 @@ periksaTab(
   lam({ status: 'LINKED', sesi: sesiInterview(), adaUjian: true }),
   'TES_TEKNIS',
 );
-// Kalau ini jatuh ke PENJADWALAN, interview yang sudah berlangsung tidak akan
-// pernah menuntut hasilnya dicatat — dan tidak ada error yang muncul.
-periksaTab(
-  'jadwalnya sudah lewat, hasilnya belum dicatat',
-  lam({ status: 'LINKED', sesi: sesiInterview({ interviewAt: KEMARIN_S }) }),
-  'HASIL_INTERVIEW',
-);
+// 9j (4 November 2026): tab Interview & Hasil interview DIGABUNG. Yang dulu ke
+// "Hasil interview" kini tetap di Interview dengan keadaan Perlu keputusan;
+// kalau keadaannya jatuh ke Terjadwal, interview yang sudah berlangsung tidak
+// pernah menuntut keputusan — tanpa satu pun error.
+const diInterview = (judul: string, sesi: SesiUntukTahap, keadaan: KeadaanBaris) => {
+  periksaTab(judul, lam({ status: 'LINKED', sesi }), 'INTERVIEW');
+  periksaKeadaan(`${judul} — keadaan`, lam({ status: 'LINKED', sesi }), keadaan);
+};
+diInterview('9j: diputuskan interview, belum dijadwalkan', sesiInterview(), 'BELUM_DIJADWALKAN');
+diInterview('9j: jadwalnya sudah lewat → Perlu keputusan (dulu tab Hasil interview)', sesiInterview({ interviewAt: KEMARIN_S }), 'PERLU_KEPUTUSAN');
 // Batasnya akhir interview, bukan awalnya: pukul 09.00 selama 60 menit belum
 // menuntut apa pun pada pukul 09.30, selagi orangnya masih duduk di ruangan.
-periksaTab(
-  'sedang berlangsung — belum menuntut hasil',
-  lam({
-    status: 'LINKED',
-    sesi: sesiInterview({
-      interviewAt: new Date(SEKARANG_S.getTime() - 10 * 60_000),
-      interviewMinutes: 60,
-    }),
-  }),
-  'INTERVIEW',
+diInterview(
+  '9j: sedang berlangsung — masih Terjadwal',
+  sesiInterview({ interviewAt: new Date(SEKARANG_S.getTime() - 10 * 60_000), interviewMinutes: 60 }),
+  'TERJADWAL',
 );
-periksaTab(
-  'baru saja selesai — sudah menuntut hasil',
-  lam({
-    status: 'LINKED',
-    sesi: sesiInterview({
-      interviewAt: new Date(SEKARANG_S.getTime() - 61 * 60_000),
-      interviewMinutes: 60,
-    }),
-  }),
-  'HASIL_INTERVIEW',
+diInterview(
+  '9j: baru saja selesai — Perlu keputusan',
+  sesiInterview({ interviewAt: new Date(SEKARANG_S.getTime() - 61 * 60_000), interviewMinutes: 60 }),
+  'PERLU_KEPUTUSAN',
 );
+diInterview('9j: jadwal besok — Terjadwal', sesiInterview({ interviewAt: BESOK_S }), 'TERJADWAL');
+// Tanda tidak hadir menang atas jam — termasuk jadwal yang belum berakhir
+// (penilai bisa menandainya selagi interview berlangsung).
+diInterview('9j: bertanda tidak hadir, jadwal lewat → Tidak hadir', sesiInterview({ interviewAt: KEMARIN_S, tidakHadir: true }), 'TIDAK_HADIR');
+diInterview('9j: bertanda tidak hadir, jadwal belum berakhir → Tidak hadir', sesiInterview({ interviewAt: BESOK_S, tidakHadir: true }), 'TIDAK_HADIR');
+// Tanpa jadwal tidak ada yang bisa ditandai tidak hadir — Belum dijadwalkan menang.
+diInterview('9j: tanda tanpa jadwal → Belum dijadwalkan', sesiInterview({ tidakHadir: true }), 'BELUM_DIJADWALKAN');
+// Hasil "Lolos" = Pindahkan ke Offering (9j butir 9): keadaan "lolos, penawaran
+// belum disiapkan" hilang — orangnya di Offering, menunggu HRD menyiapkan penawaran.
 periksaTab(
-  'lolos interview, penawaran belum disiapkan',
+  '9j: lolos interview, penawaran belum disiapkan → Offering',
   lam({
     status: 'LINKED',
     sesi: sesiInterview({
@@ -724,21 +729,52 @@ periksaTab(
       progress: { interviewOutcome: 'PASSED', offerStatus: null, onboardingStatus: null },
     }),
   }),
-  'HASIL_INTERVIEW',
+  'OFFERING',
 );
-// Putaran kedua butuh jadwal BARU. Jadwal lama yang masih tercatat sudah lewat,
-// jadi tanpa cabangnya sendiri orang ini tersangkut di "Hasil interview"
-// padahal hasilnya justru sudah dicatat.
-periksaTab(
-  'perlu putaran kedua — kembali menunggu dijadwalkan',
+periksaKeadaan(
+  '9j: Offering tanpa penawaran menunggu HRD (Perlu tindakan)',
   lam({
     status: 'LINKED',
     sesi: sesiInterview({
       interviewAt: KEMARIN_S,
-      progress: { interviewOutcome: 'NEXT_ROUND', offerStatus: null, onboardingStatus: null },
+      progress: { interviewOutcome: 'PASSED', offerStatus: null, onboardingStatus: null },
     }),
   }),
-  'INTERVIEW',
+  'PERLU_TINDAKAN',
+);
+// Hasil lama "Perlu interview lanjutan" (pilihan yang dihapus 9j butir 1): tetap
+// di Interview, menunggu keputusan HRD — bukan terjadwal ulang diam-diam.
+diInterview(
+  '9j: hasil lama "Perlu interview lanjutan" → Perlu keputusan',
+  sesiInterview({ interviewAt: KEMARIN_S, progress: { interviewOutcome: 'NEXT_ROUND', offerStatus: null, onboardingStatus: null } }),
+  'PERLU_KEPUTUSAN',
+);
+diInterview(
+  '9j: hasil lama "Perlu interview lanjutan" dengan jadwal yang belum lewat → tetap Perlu keputusan',
+  sesiInterview({ interviewAt: BESOK_S, progress: { interviewOutcome: 'NEXT_ROUND', offerStatus: null, onboardingStatus: null } }),
+  'PERLU_KEPUTUSAN',
+);
+// Hasil lama Tidak hadir / Tidak lolos sudah diputuskan — tetap Tidak lolos.
+for (const hasil of ['NO_SHOW', 'FAILED'] as const) {
+  periksaTab(
+    `9j: hasil lama ${hasil} → tetap Tidak lolos`,
+    lam({ status: 'LINKED', sesi: sesiInterview({ interviewAt: KEMARIN_S, progress: { interviewOutcome: hasil, offerStatus: null, onboardingStatus: null } }) }),
+    'TIDAK_LOLOS',
+  );
+}
+sesuai('9j: tidak ada tab HASIL_INTERVIEW lagi', (TAB_PERJALANAN as readonly string[]).includes('HASIL_INTERVIEW'), false);
+sesuai('9j: alamat/riwayat lama HASIL_INTERVIEW dibaca Interview', bacaTabTersimpan('HASIL_INTERVIEW'), 'INTERVIEW');
+sesuai('9j: kunci tab lain dibaca apa adanya', bacaTabTersimpan('OFFERING'), 'OFFERING');
+sesuai('9j: kunci karangan ditolak', bacaTabTersimpan('ngawur'), null);
+sesuai(
+  '9j: urutan tab Interview — belum dijadwalkan dulu, lalu jadwal terdekat',
+  JSON.stringify([BESOK_S, null, KEMARIN_S].sort(urutanJadwalInterview).map((d) => (d ? d.toISOString() : null))),
+  JSON.stringify([null, KEMARIN_S.toISOString(), BESOK_S.toISOString()]),
+);
+sesuai(
+  '9j: keempat keadaan tab Interview menunggu HRD kecuali Terjadwal',
+  KEADAAN_BERCHIP_INTERVIEW.map((k) => keadaanMenungguHrd(k)).join(),
+  'true,false,true,true',
 );
 periksaTab(
   'penawaran disiapkan',
@@ -952,7 +988,8 @@ periksaTab(
       progress: { interviewOutcome: 'PASSED', offerStatus: null, onboardingStatus: null },
     }),
   }),
-  'HASIL_INTERVIEW',
+  // 9j: lolos = Offering (dulu Hasil interview).
+  'OFFERING',
 );
 
 // H7c (temuan P10): lowongan yang MENAMBAH tes teknis sesudah orangnya
@@ -964,9 +1001,9 @@ periksaTab(
   'INTERVIEW',
 );
 periksaTab(
-  'P10 · dijadwalkan & sudah lewat jamnya, ujian ditambah → Hasil interview, bukan Tes teknis',
+  'P10 · dijadwalkan & sudah lewat jamnya, ujian ditambah → Interview (Perlu keputusan), bukan Tes teknis',
   lam({ status: 'LINKED', adaUjian: true, sesi: sesiInterview({ interviewAt: KEMARIN_S }) }),
-  'HASIL_INTERVIEW',
+  'INTERVIEW',
 );
 periksaTab(
   'P10 · diputuskan lanjut saat lowongan TANPA tes teknis, belum dijadwalkan, ujian ditambah → tetap Interview',
@@ -1544,6 +1581,25 @@ console.log('\nSatu lamaran hanya masuk satu tab:');
     '(tidak ada)',
   );
 
+  /** 9j: setiap baris di tab Interview gabungan masuk TEPAT satu chip keadaannya. */
+  const diTabInterview = semua.filter((l) => tahapLamaran(l, SEKARANG_S) === 'INTERVIEW');
+  const tanpaChipInterview = diTabInterview.filter(
+    (l) => !(KEADAAN_BERCHIP_INTERVIEW as readonly string[]).includes(keadaanBaris(l, SEKARANG_S)),
+  );
+  sesuai('9j: seluruh bentuk punya baris di tab Interview (pemeriksaan tidak kosong)', diTabInterview.length > 0, true);
+  sesuai(
+    '9j: setiap baris tab Interview masuk salah satu chip (Belum dijadwalkan · Terjadwal · Perlu keputusan · Tidak hadir)',
+    [...new Set(tanpaChipInterview.map((l) => keadaanBaris(l, SEKARANG_S)))].join(',') || '(tidak ada)',
+    '(tidak ada)',
+  );
+  sesuai(
+    '9j: tanda tidak hadir pada setiap bentuk tab Interview yang berjadwal → chip Tidak hadir',
+    diTabInterview
+      .filter((l) => l.sesi?.interviewAt)
+      .every((l) => keadaanBaris({ ...l, sesi: { ...l.sesi!, tidakHadir: true } }, SEKARANG_S) === 'TIDAK_HADIR'),
+    true,
+  );
+
   /**
    * "N kandidat masih berjalan" (lowongan ditutup, 21 Oktober 2026) memakai
    * `masihBerjalan()` — WAJIB sama dengan keadaan baris yang bukan TERTUTUP,
@@ -1616,9 +1672,9 @@ periksaKeadaan(
 // Inilah yang selama ini salah — seluruh tab penjadwalan ditandai menunggu
 // HRD, padahal sebagian isinya cuma menunggu tanggalnya tiba.
 periksaKeadaan(
-  'interview belum dijadwalkan',
+  'interview belum dijadwalkan (9j: keadaan sendiri, bukan Perlu tindakan)',
   lam({ status: 'LINKED', sesi: sesiInterview() }),
-  'PERLU_TINDAKAN',
+  'BELUM_DIJADWALKAN',
 );
 periksaKeadaan(
   'interview sudah dijadwalkan, harinya belum tiba',
@@ -1692,7 +1748,8 @@ sesuai(
 // akan pernah tergambar di bilah mana pun — dan orang di dalamnya hilang dari
 // layar tanpa satu pun tanda.
 console.log('\nPembagian bilah tab:');
-sesuai('delapan tab perjalanan', TAB_PERJALANAN.length, 8);
+// Tujuh sejak tab Hasil interview digabung ke Interview (9j, 4 November 2026).
+sesuai('tujuh tab perjalanan', TAB_PERJALANAN.length, 7);
 // Tiga sejak tab "Tunda" dilebur ke Cadangan (29 Agustus 2026).
 sesuai('tiga tab tertutup', TAB_TERTUTUP.length, 3);
 {
@@ -1793,7 +1850,7 @@ console.log('\nTidak lolos di tab mana pun:');
     jalur(dasar({ tab: 'PSIKOTES', keadaan: 'SIAP_DITINJAU', adaSesi: true, tesSelesai: 5 })),
     'TOLAK_HASIL_TES (alasan wajib)',
   );
-  for (const tab of ['TES_TEKNIS', 'INTERVIEW', 'HASIL_INTERVIEW', 'OFFERING', 'BERGABUNG'] as const) {
+  for (const tab of ['TES_TEKNIS', 'INTERVIEW', 'OFFERING', 'BERGABUNG'] as const) {
     sesuai(`${tab}: tutup lamaran, alasan wajib`, jalur(dasar({ tab, keadaan: 'PERLU_TINDAKAN', adaSesi: true })), 'ABAIKAN (alasan wajib)');
   }
   sesuai('Cadangan tanpa hasil: alasan opsional', jalur(dasar({ tab: 'CADANGAN', keadaan: 'TERTUTUP' })), 'ABAIKAN');
