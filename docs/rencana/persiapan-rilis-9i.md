@@ -1,5 +1,52 @@
 # Persiapan rilis 9i — alur gabung psikotes & tes teknis
 
+## ⚠ PERINGATAN RILIS — baca sebelum apa pun (pemilik, 4 November 2026)
+
+Website produksi sedang dipakai HRD dan **belum tersentuh** perubahan branch ini maupun
+branch `interview-ringkas`.
+
+**a. DUA RILIS TERPISAH, TIDAK BOLEH BERSAMAAN.**
+
+| | Rilis 1 (berkas ini) | Rilis 2 |
+|---|---|---|
+| Branch | `progress-rekrutmen-ringkas` | `interview-ringkas` |
+| Migrasi produksi | `20261110090000_alasan_mundur` lalu `20261111090000_alur_gabung` | `20261112090000_interview_gabung`, dipasang SEBELUM merge |
+| Kapan | lihat bagian 3 (jeda) | paling cepat beberapa hari sesudah rilis 1 dipakai HRD tanpa masalah |
+| Daftar persiapan | berkas ini | `docs/rencana/persiapan-rilis-9j.md` (branch interview) |
+
+- Rilis 1 **JANGAN** ikut memasang `interview_gabung`. Jalankan `db:deploy` HANYA dari folder
+  "Rekrutmen Infarm - ringkas" (folder itu tidak memuat migrasi `interview_gabung`); jangan dari
+  folder "- interview". `npx prisma migrate status` harus menyebut TEPAT dua migrasi tertunda
+  di atas — kalau menyebut tiga, berhenti.
+- Branch interview baru boleh di-merge SETELAH branch ini ada di `main`.
+- Staging sudah memuat `interview_gabung` (4 November 2026). Aman untuk menguji branch ini di
+  staging (kode ringkas tidak membacanya); `prisma migrate status` dari folder ringkas ke
+  staging akan menyebut satu migrasi yang tidak ada di foldernya — itu wajar.
+
+**b. BACKUP DATABASE PRODUKSI WAJIB sebelum memasang migrasi apa pun.** Langkah pertama di
+bagian 4 — tanpa backup yang terkonfirmasi, rilis tidak boleh lanjut. Berlaku di setiap rilis.
+
+**c. CEK ULANG SEBELUM RILIS 1.** Branch ini bertambah B0, B1, B5, B6, B7 sesudah uji
+menyeluruh 31 Oktober. Jalankan lagi semua `cek:*` dan `npm run typecheck` di branch ini
+(bagian 6, butir pertama). Efek B7: sesi langsung-interview yang sudah dibatalkan pindah dari
+tab Interview ke Tidak lolos saat rilis — jumlahnya dibaca dari butir INFO skrip pra-rilis
+(bagian 5).
+
+**d. Rilis 2 butuh uji menyeluruh sendiri** di staging sebelum merge (lihat daftar 9j).
+
+**f. PEMBERITAHUAN KE HRD SEBELUM DEPLOY** — langkah wajib di bagian 6. Perubahan rilis 1 yang
+TIDAK bisa dibatalkan dari aplikasi:
+- Tidak lolos dari tahap Psikotes/Tes teknis jadi FINAL; tombol "Buka lagi" hilang.
+- Paket tes terkunci begitu link pertama terbit.
+- Template pesan (undangan psikotes + tes teknis gabungan) harus disunting HRD TEPAT sesudah
+  rilis (bagian 8a).
+
+**g. WAKTU RILIS:** saat sepi — bukan saat HRD sedang mengirim undangan — dan pemilik harus bisa
+mengecek produksi sesudahnya. Rollback kode lewat **Instant Rollback** di Vercel (bagian 7);
+migrasi tidak ikut mundur, tetapi aman untuk kode lama karena hanya menambah.
+
+---
+
 Disusun 31 Oktober 2026, sesudah Tahap 10. Branch `progress-rekrutmen-ringkas`
 (worktree "Rekrutmen Infarm - ringkas"). Keputusan yang dirujuk: `docs/keputusan-alur-ui-2026-10.md`
 bagian 9i (butir 1–31) dan strategi rilis A; rencana: `docs/rencana/rencana-9i-psikotes-tes-teknis.md`.
@@ -142,6 +189,22 @@ saja (typecheck + `cek:*`; pengunci masing-masing gagal pada kode lama):
   masih Interview, tab kini Tidak lolos) — wajar, bukan galat baru.
 - B2, B3, B4 tidak dibawa: diselesaikan bersama rancangan 9j (`interview-ringkas`).
 
+### Cek ulang sesudah B0–B7 (peringatan c) — 4 November 2026, commit `ac2dc26`
+
+`npm run typecheck` bersih. Seluruh `cek:*` tanpa database lolos (kode keluar 0): papi-norms,
+norma, tafsir, subjek, jadwal, lingkungan, pembaruan, uji-staging, tahap (433), durasi, lowongan,
+screening, whatsapp, naskah, sesi (243), hasil, masuk, profil, undangan, surat, simulasi, video,
+gambar-cfit, kraepelin-benih, hasil-user (157).
+
+- **`cek:pengaman-skrip`: 16 lolos, 1 gagal — karena lingkungan, bukan kode.** Butir `link`
+  menjalankan `npm run link` dan berharap skrip itu menolak produksi; di folder "- ringkas"
+  tidak ada `.env`, jadi skripnya berhenti lebih awal di pemeriksaan env (`NEXTAUTH_SECRET:
+  Required`). CC tidak menjalankannya dengan `.env` produksi. **Anda**: jalankan
+  `npm run cek:pengaman-skrip` saat `.env` sementara ada di folder ini (bagian 4) — harus lolos
+  semua. Pemeriksa ini hanya menjalankan skrip yang menolak; tidak ada yang ditulis.
+- Tidak dijalankan (butuh database): `cek:akun`, `cek:rls`, `cek:konsistensi`,
+  `cek:checksum-migrasi`, `cek:hitung-ulang`; `cek:mail` mengirim surat sungguhan.
+
 **Ringkasan untuk HRD** (perubahan per tab, hal yang perlu diperhatikan, tugas template,
 jadwal jeda, skenario coba staging): dokumen Claude "Perubahan Rekrutmen untuk HRD —
 Psikotes & Tes Teknis Satu Link" (https://claude.ai/artifact/7Q9SEeea4QmHBR9Ejh4eWr), dan
@@ -196,7 +259,20 @@ produksi tetap berjalan sesudahnya. Staging sudah terpasang.
 Dipasang **sebelum** skrip pra-rilis (bagian 5), karena skrip branch ini membaca kolom baru
 `test_sessions.alur`.
 
-- [ ] Pastikan cadangan database Supabase terbaru ada (Dashboard → Database → Backups).
+- [ ] **LANGKAH PERTAMA — BACKUP DATABASE PRODUKSI (peringatan b). Tanpa ini, berhenti.**
+      Pilih satu, lalu catat tanggal & jamnya di sini: `__________`.
+      1. **Backup otomatis Supabase**: Dashboard Supabase → proyek PRODUKSI (cocokkan ref-nya
+         dengan `PRODUKSI_REF` di `src/lib/lingkungan.ts`) → **Database → Backups** →
+         Scheduled backups. Backup terbaru harus **kurang dari 24 jam** dan berstatus selesai.
+         Kalau tidak ada, atau lebih tua dari 24 jam → pakai cara 2.
+      2. **Backup manual** dari laptop (butuh `pg_dump` PostgreSQL 15 ke atas): Dashboard →
+         **Connect** → salin connection string *Session pooler* (port 5432), lalu
+         `pg_dump "<connection string>" -Fc --no-owner --no-privileges -f backup-produksi-AAAAMMDD.dump`.
+         Periksa berkasnya tidak kosong (`pg_restore --list backup-produksi-AAAAMMDD.dump | head`).
+         Simpan di luar folder repo; isinya data pribadi pelamar — hapus sesudah rilis dinyatakan
+         aman.
+      Backup ini hanya database: berkas di Supabase Storage (gambar soal CFIT, video) tidak
+      termasuk — migrasi rilis ini tidak menyentuhnya.
 - [ ] Salin sementara `.env` dari folder utama ke folder "- ringkas" (file ini diabaikan git).
       Folder "- ringkas" yang memuat kedua berkas migrasinya; `main` belum.
 - [ ] `npx prisma migrate status` dari folder "- ringkas" → harus menyebut tepat dua migrasi
@@ -205,6 +281,8 @@ Dipasang **sebelum** skrip pra-rilis (bagian 5), karena skrip branch ini membaca
       `alasan_mundur` lebih dulu.
 - [ ] `npm run cek:checksum-migrasi -- --produksi` → cocok.
 - [ ] `npm run cek:rls` → BERES (migrasi ini tidak membuat tabel, jadi seharusnya tidak berubah).
+- [ ] `npm run cek:pengaman-skrip` → lolos semua (butir `link` butuh `.env` ini; lihat "Cek ulang
+      sesudah B0–B7").
 - [ ] Biarkan `.env` di folder "- ringkas" sampai bagian 5 selesai, lalu **hapus**.
 
 ---
@@ -229,6 +307,15 @@ database** — cocokkan dengan `PRODUKSI_REF` di `src/lib/lingkungan.ts` sebelum
 
 ## 6. Merge & deploy — CC atas perintah Anda
 
+- [ ] **Cek ulang (peringatan c)**: semua `cek:*` tanpa database + `npm run typecheck` di
+      branch ini, karena B0–B7 masuk sesudah uji menyeluruh. Hasil terakhir dicatat di bagian
+      "Cek ulang sesudah B0–B7" di bawah.
+- [ ] **WAJIB SEBELUM DEPLOY — pemberitahuan ke HRD (peringatan f)** sudah disampaikan DAN
+      dikonfirmasi HRD: Tidak lolos dari Psikotes/Tes teknis jadi final, "Buka lagi" hilang,
+      paket tes terkunci setelah link pertama, template pesan harus disunting tepat sesudah
+      rilis. Tanggal & siapa yang mengonfirmasi: `__________`.
+- [ ] **Waktu rilis (peringatan g)**: saat sepi, bukan saat HRD mengirim undangan, dan Anda bisa
+      mengecek produksi sesudahnya (bagian 8b).
 - [ ] Di folder "- ringkas": `npm run typecheck` bersih; hentikan `dev:staging`, lalu
       `npm run build` lulus (build mematikan server dev yang memakai folder `.next` yang sama).
 - [ ] Merge `progress-rekrutmen-ringkas` ke `main` (tanpa memaksa; konflik diselesaikan dan

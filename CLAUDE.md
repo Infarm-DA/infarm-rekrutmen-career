@@ -199,6 +199,28 @@ dicatat hanya UID + nomor part, lalu berkasnya diambil dari IMAP saat diunduh.
   otomatis — hati-hati ekstra saat mengubahnya.
 - **ESLint terpasang tapi belum dikonfigurasi** (tidak ada `.eslintrc*`).
 
+## ⚠ Rilis yang sedang disiapkan (4 November 2026) — baca sebelum deploy apa pun
+
+Produksi dipakai HRD dan belum tersentuh dua branch berikut. **Dua rilis terpisah, tidak
+boleh bersamaan**:
+
+| | Rilis 1 | Rilis 2 |
+|---|---|---|
+| Branch / worktree | `progress-rekrutmen-ringkas` / "- ringkas" | `interview-ringkas` / "- interview" |
+| Migrasi produksi | `alasan_mundur` lalu `alur_gabung` | `interview_gabung`, sebelum merge |
+| Daftar | `docs/rencana/persiapan-rilis-9i.md` | `docs/rencana/persiapan-rilis-9j.md` |
+
+- Rilis 2 paling cepat beberapa hari sesudah rilis 1 dipakai tanpa masalah, dan branch
+  interview baru boleh di-merge setelah branch ringkas ada di `main`. `db:deploy` rilis 1
+  HANYA dari folder "- ringkas" — `migrate status` harus menyebut tepat dua migrasi.
+- **Backup database produksi wajib** sebelum memasang migrasi apa pun, di setiap rilis
+  (langkah pertama di daftarnya; tanpa backup terkonfirmasi, berhenti).
+- Setiap rilis: cek ulang `typecheck` + `cek:*`, **pemberitahuan ke HRD sebelum deploy**
+  (perubahan yang tidak bisa dibatalkan dari aplikasi), rilis saat sepi, rollback lewat
+  Instant Rollback Vercel (migrasi tidak ikut mundur, aman untuk kode lama).
+- Rilis 2 butuh uji menyeluruh sendiri di staging (termasuk screenshot pembanding mockup).
+- Staging sudah memuat migrasi rilis 2 sejak 4 November 2026.
+
 ## Perintah
 
 ```bash
