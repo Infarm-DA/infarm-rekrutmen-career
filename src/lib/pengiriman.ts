@@ -578,6 +578,11 @@ export async function kirimUlang(deliveryId: string, olehId: string | null = nul
       if (!hasil) throw new PengirimanError('Tidak ada penerima untuk undangan ini.');
       return { hasil, catatan: pesanUmum(hasil, baris.tujuan) };
     }
+
+    // Pembatalan kalender ke penilai (9j butir 11). Nilainya ada sejak migrasi
+    // 20261112090000; pengirimnya — dan kirim ulangnya — dibangun di Tahap 8.
+    case JenisSurat.PEMBATALAN_INTERVIEW:
+      throw new PengirimanError('Kirim ulang pembatalan interview belum tersedia.');
   }
 }
 

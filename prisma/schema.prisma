@@ -1585,6 +1585,30 @@ model PenilaianInterviewRiwayat {
   @@map("penilaian_interview_riwayat")
 }
 
+/// Satu jadwal interview yang DIGANTIKAN lewat "Jadwalkan ulang" (9j butir 5,
+/// 4 November 2026) — berisi jadwal LAMA, ditulis di transaksi yang sama dengan
+/// jadwal barunya. Jadwal sebelum 9j tidak punya baris di sini (riwayat teksnya
+/// tetap di `review_logs`). `olehId` tanpa relasi, pola `template_kiriman`.
+model JadwalInterviewRiwayat {
+  id String @id @default(cuid())
+
+  testSessionId String      @map("test_session_id")
+  testSession   TestSession @relation(fields: [testSessionId], references: [id], onDelete: Cascade)
+
+  mulai      DateTime
+  menit      Int
+  jenis      String?
+  lokasi     String?
+  tamu       String[] @default([])
+  tidakHadir Boolean  @default(false) @map("tidak_hadir")
+  alasan     String?
+  olehId     String?  @map("oleh_id")
+  dibuatPada DateTime @default(now()) @map("dibuat_pada")
+
+  @@index([testSessionId, dibuatPada], map: "jadwal_interview_riwayat_sesi_idx")
+  @@map("jadwal_interview_riwayat")
+}
+
 /// Satu paket pengerjaan test untuk satu kandidat, diakses via link unik tanpa login.
 model TestSession {
   id String @id @default(cuid())
@@ -1728,6 +1752,25 @@ model TestSession {
   /// nomornya lebih besar dari yang sudah tersimpan.
   interviewRevision Int       @default(0) @map("interview_revision")
   interviewSentAt   DateTime? @map("interview_sent_at")
+
+  /// 9j (4 November 2026). `ONLINE` / `OFFLINE`; NULL = jadwal sebelum 9j, tampil
+  /// tanpa keterangan (tidak ditebak dari isi lokasinya). Teks, bukan enum.
+  interviewJenis        String?   @map("interview_jenis")
+  /// Saluran undangan TERAKHIR ke kandidat: `EMAIL` / `WHATSAPP` / `LUAR` (B4).
+  /// NULL dengan `interviewSentAt` terisi dibaca EMAIL (undangan sebelum 9j).
+  /// `interviewSentAt` tetap berarti "email ke kandidat terkirim".
+  undanganSaluran       String?   @map("undangan_saluran")
+  undanganPada          DateTime? @map("undangan_pada")
+  /// Tanda tidak hadir dari HRD ("Tandai tidak hadir"). Tanda dari PENILAI tidak
+  /// disimpan — dihitung dari penilaian yang berlaku dan diberikan sesudah
+  /// `tidakHadirDihapusPada` (jawaban benturan 5). Tanpa relasi, pola
+  /// `template_kiriman.diubah_oleh_id`.
+  tidakHadirPada        DateTime? @map("tidak_hadir_pada")
+  tidakHadirOlehId      String?   @map("tidak_hadir_oleh_id")
+  /// Kapan tanda terakhir dihapus (HRD "Hapus tanda", atau Jadwalkan ulang).
+  tidakHadirDihapusPada DateTime? @map("tidak_hadir_dihapus_pada")
+  /// Jadwal yang DIGANTIKAN lewat Jadwalkan ulang (9j butir 5).
+  jadwalRiwayat         JadwalInterviewRiwayat[]
 
   /// Lowongan yang dilamar, dalam bentuk baku.
   ///
@@ -2928,6 +2971,9 @@ enum JenisSurat {
   /// Di EKOR daftar, aturan yang sama dengan TAUTAN_SCREENING: urutan nilai
   /// enum Postgres menentukan hasil ORDER BY.
   HASIL_KE_USER
+  /// Pembatalan undangan kalender ke penilai saat kandidat keluar (9j butir 11,
+  /// jawaban benturan 12). Di ekor.
+  PEMBATALAN_INTERVIEW
 }
 
 enum StatusKirim {
