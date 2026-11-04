@@ -750,6 +750,28 @@ console.log('\nLembar Kandidat');
     { bagian: ['UJIAN', BAGIAN_INTERVIEW], tetapPenilai: false },
   );
   sama('tautan baru', bagianKirimHasil(['UJIAN'], null, true), { bagian: ['UJIAN'], tetapPenilai: false });
+
+  console.log('\nB6 — cabut centang "Terima hasil" tidak menyentuh peran penilai (audit 4 November 2026)');
+  sama(
+    'penilai: cabut psikotes → penanda tetap',
+    sempitkanIzin(['PSIKOTES', 'PRESCREENING', BAGIAN_INTERVIEW], ['PSIKOTES']),
+    { bagian: ['PRESCREENING', BAGIAN_INTERVIEW], cabut: false, berubah: true },
+  );
+  sama(
+    'penilai: bagian hasil habis → TIDAK dicabut, tinggal penanda',
+    sempitkanIzin(['PSIKOTES', 'UJIAN', BAGIAN_INTERVIEW], ['PSIKOTES', 'UJIAN']),
+    { bagian: [BAGIAN_INTERVIEW], cabut: false, berubah: true },
+  );
+  sama(
+    'penilai tanpa hasil sama sekali → tidak berubah',
+    sempitkanIzin([BAGIAN_INTERVIEW], ['PSIKOTES', 'UJIAN']),
+    { bagian: [BAGIAN_INTERVIEW], cabut: false, berubah: false },
+  );
+  sama(
+    'tautan biasa: aturan lama (habis → dicabut)',
+    sempitkanIzin(['PSIKOTES'], ['PSIKOTES']),
+    { bagian: [], cabut: true, berubah: true },
+  );
   {
     const lk = readFileSync('src/lib/lembar-kandidat.ts', 'utf8');
     const or = "OR: [{ bagian: { has: BAGIAN_INTERVIEW } }, { penilaian: { isNot: null } }]";

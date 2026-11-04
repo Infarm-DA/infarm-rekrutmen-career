@@ -167,15 +167,25 @@ export const BAGIAN_TERIMA: Record<keyof TerimaHasil, BagianHasil> = {
  *
  * Arahnya satu: mencentang kembali TIDAK melebarkan tautan lama; HRD mengirim
  * ulang.
+ *
+ * Penanda PENILAI (`INTERVIEW`) tidak disentuh, dan tautan penilai TIDAK dicabut
+ * walau bagian hasilnya habis (B6, audit 4 November 2026) — "Terima hasil" adalah
+ * izin atas hasil, bukan atas peran penilai. Dulu penandanya ikut terbuang, lalu
+ * tab Penilaian interview hilang dari tautannya.
  */
 export function sempitkanIzin(
   tersimpan: readonly string[],
   dicabut: readonly BagianHasil[],
-): { bagian: BagianHasil[]; cabut: boolean; berubah: boolean } {
+): { bagian: string[]; cabut: boolean; berubah: boolean } {
   const izin = bagianIzin(tersimpan);
-  const bagian = izin.filter((b) => !dicabut.includes(b));
-  const berubah = bagian.length !== izin.length;
-  return { bagian, cabut: berubah && bagian.length === 0, berubah };
+  const sisa = izin.filter((b) => !dicabut.includes(b));
+  const berubah = sisa.length !== izin.length;
+  const penilai = punyaInterview(tersimpan);
+  return {
+    bagian: penilai ? [...sisa, BAGIAN_INTERVIEW] : sisa,
+    cabut: berubah && sisa.length === 0 && !penilai,
+    berubah,
+  };
 }
 
 /**

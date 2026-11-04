@@ -15,6 +15,7 @@ import {
   BAGIAN_INTERVIEW,
   HARI_BATAS_LUAR_PENILAI,
   bagianKirimHasil,
+  punyaInterview,
   bagianBawaanUser,
   bagianBaru,
   bagianIzin,
@@ -476,7 +477,12 @@ export async function aturUserPeminta(
           note: hasil.cabut
             ? `Izin ${sebutan} untuk ${lama.nama} dicabut; tautan hasilnya tidak menyisakan bagian apa pun dan ikut dicabut.`
             : `Izin ${sebutan} untuk ${lama.nama} dicabut; bagian itu dihapus dari tautan hasilnya ` +
-              `(tersisa: ${hasil.bagian.map((b) => LABEL_BAGIAN_PENDEK[b]).join(', ')}). ` +
+              `(tersisa: ${
+                hasil.bagian
+                  .filter((b): b is BagianHasil => b in LABEL_BAGIAN_PENDEK)
+                  .map((b) => LABEL_BAGIAN_PENDEK[b])
+                  .join(', ') || 'tidak ada'
+              }${punyaInterview(hasil.bagian) ? '; tetap penilai interview' : ''}). ` +
               'Mencentang kembali tidak mengembalikannya; hasil harus dikirim ulang.',
         },
       });
