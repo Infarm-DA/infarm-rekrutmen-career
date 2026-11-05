@@ -349,7 +349,10 @@ export function keputusanHasilTes(d: DasarTidakLolos): { pindah: BolehKeputusan;
     const s = tolak('Sedang mengerjakan psikotes — tunggu selesai.');
     return { pindah: s, cadangkan: s };
   }
-  if (d.tesSelesai === 0) {
+  // Lowongan tes teknis saja (sesi gabung tanpa psikotes): tes teknis yang
+  // dijawab ADALAH hasilnya — sama dengan setHiringDecision(). Ditemukan uji
+  // E2E 5 November 2026: kandidatnya tidak bisa dipindahkan ke Interview sama sekali.
+  if (d.tesSelesai === 0 && !(d.alurGabung && d.ujianDijawab)) {
     const s = tolak('Belum menyelesaikan satu tes pun.');
     return { pindah: s, cadangkan: s };
   }
