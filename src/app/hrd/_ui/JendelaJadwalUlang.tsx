@@ -65,9 +65,12 @@ export default function JendelaJadwalUlang({
   const jalanRef = useRef(false);
 
   useEffect(() => {
+    // Pemuatan yang sudah usang (efek dijalankan ulang) tidak boleh menimpa isian.
+    let batal = false;
     void (async () => {
       const res = await fetch(`/api/hrd/sessions/${sesiId}/jadwal`).catch(() => null);
       const json = res ? await res.json().catch(() => ({})) : {};
+      if (batal) return;
       if (!res?.ok) {
         setGalat(json.message ?? 'Gagal membaca jadwalnya.');
         return;
@@ -85,6 +88,9 @@ export default function JendelaJadwalUlang({
       }
       setUserIds(j.users.filter((u) => u.dicentang).map((u) => u.id));
     })();
+    return () => {
+      batal = true;
+    };
   }, [sesiId]);
 
   const t = bahan?.tersimpan ?? null;

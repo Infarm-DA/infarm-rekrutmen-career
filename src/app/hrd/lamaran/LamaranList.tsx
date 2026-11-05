@@ -9,6 +9,7 @@ import { IconCatatan, IconUnduh } from '../_ui/Icons';
 import JendelaJadwal, { type SasaranJadwal } from '../_ui/JendelaJadwal';
 import JendelaJadwalUlang from '../_ui/JendelaJadwalUlang';
 import JendelaKirimUlang from '../_ui/JendelaKirimUlang';
+import { teksSaluran } from '@/lib/jadwal-massal';
 import Modal, { KakiModal } from '../_ui/Modal';
 import { GantiLink } from '../_ui/GantiLink';
 import { RiwayatSesi } from '../_ui/RiwayatSesi';
@@ -3873,17 +3874,23 @@ export default function LamaranList({
                               </Lencana>
                             )}
                           </div>
-                          <div className="flex w-full min-w-0 items-center gap-1.5">
-                            {k === 'TIDAK_HADIR' && iv?.tidakHadirOleh && (
-                              <span className="truncate text-meta text-tinta-redup">Ditandai {iv.tidakHadirOleh}</span>
-                            )}
-                            {k === 'PERLU_KEPUTUSAN' && it.penilaian && (
-                              <Lencana nada="netral">
-                                {it.penilaian.isi} dari {it.penilaian.total} penilai mengisi
-                              </Lencana>
-                            )}
-                            {k === 'TERJADWAL' && <Lencana nada={und.nada}>{und.teks}</Lencana>}
-                          </div>
+                          {/* Baris 2 hanya digambar kalau ada isinya — baris kosong tetap
+                              memakan jarak dan memotong tanda lain ("Cek nama"). */}
+                          {((k === 'TIDAK_HADIR' && iv?.tidakHadirOleh) ||
+                            (k === 'PERLU_KEPUTUSAN' && it.penilaian) ||
+                            k === 'TERJADWAL') && (
+                            <div className="flex w-full min-w-0 items-center gap-1.5">
+                              {k === 'TIDAK_HADIR' && iv?.tidakHadirOleh && (
+                                <span className="truncate text-meta text-tinta-redup">Ditandai {iv.tidakHadirOleh}</span>
+                              )}
+                              {k === 'PERLU_KEPUTUSAN' && it.penilaian && (
+                                <Lencana nada="netral">
+                                  {it.penilaian.isi} dari {it.penilaian.total} penilai mengisi
+                                </Lencana>
+                              )}
+                              {k === 'TERJADWAL' && <Lencana nada={und.nada}>{und.teks}</Lencana>}
+                            </div>
+                          )}
                         </>
                       );
                     }
@@ -6499,10 +6506,9 @@ function PilStatus({ text, cls }: { text: string; cls: string }) {
 
 /** Keterangan undangan di baris tab Interview (jawaban benturan 2), dari `undangan_saluran`. */
 function sebutanUndangan(saluran: string | null): { teks: string; nada: 'netral' | 'amber' } {
-  if (saluran === 'EMAIL') return { teks: 'Undangan terkirim · Email', nada: 'netral' };
-  if (saluran === 'WHATSAPP') return { teks: 'Undangan dibuka · WhatsApp', nada: 'netral' };
-  if (saluran === 'LUAR') return { teks: 'Dikabari di luar aplikasi', nada: 'netral' };
-  return { teks: 'Undangan belum dikirim', nada: 'amber' };
+  // Satu sumber kata: `teksSaluran()` (jadwal-massal.ts, dikunci cek:jadwal).
+  const t = teksSaluran(saluran);
+  return t ? { teks: t, nada: 'netral' } : { teks: 'Undangan belum dikirim', nada: 'amber' };
 }
 
 /** "10.32" menurut WIB — penanda "✓ dibuka" di kolom CV. */

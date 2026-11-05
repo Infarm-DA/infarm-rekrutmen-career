@@ -43,7 +43,7 @@ type Saluran = 'EMAIL' | 'WHATSAPP' | 'LUAR';
 const LABEL = 'block text-label font-semibold uppercase tracking-label text-soil-700';
 const KARTU = 'rounded-xl border border-zinc-200 bg-white p-[18px]';
 const ISIAN =
-  'h-10 w-full rounded-lg border border-zinc-300 bg-white px-3 text-dasar text-tinta outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-300 disabled:bg-zinc-50';
+  'h-10 rounded-lg border border-zinc-300 bg-white px-3 text-dasar text-tinta outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-300 disabled:bg-zinc-50';
 
 type Baris = { tanggal: string; jam: string };
 
@@ -307,7 +307,7 @@ export default function JendelaJadwal({
                 </div>
                 <label className="block">
                   <span className={LABEL}>Lama per kandidat</span>
-                  <select value={menit} onChange={(e) => setMenit(Number(e.target.value))} className={`${ISIAN} mt-2`}>
+                  <select value={menit} onChange={(e) => setMenit(Number(e.target.value))} className={`${ISIAN} mt-2 w-full`}>
                     {PILIHAN_MENIT.map((m) => (
                       <option key={m} value={m}>
                         {m} menit
@@ -323,7 +323,7 @@ export default function JendelaJadwal({
                   onChange={(e) => setTempat(e.target.value)}
                   maxLength={500}
                   placeholder={jenis === 'ONLINE' ? 'https://meet.google.com/…' : 'mis. Kantor Infarm Bogor, Ruang Rapat 2'}
-                  className={`${ISIAN} mt-2`}
+                  className={`${ISIAN} mt-2 w-full`}
                 />
                 <span className="mt-1.5 block text-meta text-tinta-redup">
                   {jenis === 'ONLINE' ? (
@@ -348,7 +348,7 @@ export default function JendelaJadwal({
                   onChange={(e) => setCatatan(e.target.value)}
                   maxLength={2000}
                   placeholder="mis. Mohon hadir 10 menit lebih awal dan membawa KTP."
-                  className={`${ISIAN} mt-2`}
+                  className={`${ISIAN} mt-2 w-full`}
                 />
               </label>
             </section>
@@ -364,7 +364,7 @@ export default function JendelaJadwal({
                     aria-label="Tanggal mulai"
                     value={oto.tanggal}
                     onChange={(e) => setOto({ ...oto, tanggal: e.target.value })}
-                    className={`${ISIAN} w-auto`}
+                    className={`${ISIAN} w-[150px]`}
                   />
                   <span>pukul</span>
                   <PilihJam nilai={oto.jam} onUbah={(j) => setOto({ ...oto, jam: j })} />
@@ -415,7 +415,7 @@ export default function JendelaJadwal({
                             aria-label={`Tanggal interview ${b.nama}`}
                             value={r.tanggal}
                             onChange={(e) => ubah({ tanggal: e.target.value })}
-                            className={ISIAN}
+                            className={`${ISIAN} w-full`}
                           />
                         </td>
                         <td className="border-b border-zinc-100 px-2.5 py-2.5">
@@ -530,7 +530,7 @@ export default function JendelaJadwal({
                       onChange={(e) => setKeteranganLuar(e.target.value)}
                       maxLength={200}
                       placeholder="mis. ditelepon 5/11 pukul 10.15"
-                      className={`${ISIAN} mt-2`}
+                      className={`${ISIAN} mt-2 w-full`}
                     />
                   </label>
                   <div>
