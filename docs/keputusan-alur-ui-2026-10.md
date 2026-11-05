@@ -1507,6 +1507,13 @@ psikotes & catatannya), dan pil amber untuk "sebagian penilai mengisi" / "formul
 diisi". Lanjut: uji kirim tertahan diulang (termasuk antrean WhatsApp interview), lalu
 Tahap 8–10 berurutan, berhenti sebelum uji end-to-end.
 
+**Tahap 8–10 selesai (5 November 2026)** — pembatalan kalender penilai saat kandidat keluar
+dari Interview (Tidak lolos / Cadangkan / Mengundurkan diri, hanya kalau interview belum
+berlangsung), halaman sesi untuk Offering & Bergabung, bersih-bersih kode lama, panduan HRD
+bagian 6a, persiapan rilis 2 dilengkapi, ringkasan untuk HRD
+`docs/perubahan-untuk-hrd-rilis-2.md`. Rincian di `docs/rencana/rencana-9j-interview.md`.
+Berhenti sebelum uji end-to-end Inbox → Interview.
+
 Sebelum ini, bagian yang sama di dokumen ini dan CLAUDE.md yang tidak berlaku lagi
 setelah 9j dibangun: hasil interview "Perlu interview lanjutan" dan "Kandidat tidak hadir"
 sebagai hasil HRD, tab Hasil interview, "Ubah jadwal", "Kirim WA undangan" sebagai butir

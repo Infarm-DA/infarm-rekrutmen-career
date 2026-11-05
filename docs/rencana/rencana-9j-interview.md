@@ -508,6 +508,51 @@ WhatsApp interview disimpan server).
 CLAUDE.md, `docs/panduan-hrd.md`, `docs/peta-dampak.md`, bagian 10 dokumen keputusan,
 kode mati yang tersisa (aksi menu lama, `kabar: 'TIDAK'`), `cek:konsistensi`.
 
+**Tahap 8–10 SELESAI (5 November 2026).** Uji kirim tertahan diulang lebih dulu
+(`a8a37fd`): 30 pemeriksaan lolos, termasuk antrean WhatsApp interview dari jadwal satuan,
+massal, Jadwalkan ulang, dan Kirim ulang; antrean bertahan setelah muat ulang (bilah tampil,
+`cek-bilah-antrean.ts`); saluran berubah hanya saat dibuka; butir gugur saat jadwal hilang atau
+undangan terkirim lewat email. Ikut ketemu & diperbaiki (`3ec2b83`): jadwal yang diulang lewat
+WhatsApp terbaca "Undangan terkirim · Email" dari email jadwal lama.
+
+- **Tahap 8** (`5b80591`): `pembatalan-interview.ts` + `kirimPembatalanInterview()` — email
+  "Interview dibatalkan" + `.ics` `METHOD:CANCEL` (penanda acara sama, revisi naik) ke tiap
+  penerima undangan internal, satu pesan satu penerima, dicatat `PEMBATALAN_INTERVIEW:<sesi>:<email>`.
+  Dipicu Tidak lolos / Cadangkan / Mengundurkan diri dari tab Interview, HANYA kalau jadwal
+  belum berlangsung, undangan penilai pernah terkirim, dan belum dibatalkan sesudah undangan
+  terakhir. Kandidat tidak dikirimi; alasan keluar tidak disebut. "Kirim ulang" di Surat belum
+  terkirim mengirim ke alamat baris itu saja. Uji tertahan `uji-pembatalan-kalender.ts`: 10/11
+  lolos di putaran pertama — yang gagal pemeriksaannya sendiri (log surat tertahan hanya
+  mencatat `"ics":true`, bukan isi berkas); diganti, isi CANCEL dikunci `cek:jadwal` lewat
+  `buatIcs()`. Log tertahan: 7 surat pembatalan, semua berlampiran kalender.
+- **Tahap 9** (`ba069e7`): halaman sesi — panel penawaran & masuk kerja hanya untuk tab Offering
+  / Bergabung (dan data lama yang sudah punya hasil/penawaran); tab Interview menampilkan
+  ringkasan penilaian + tautan ke Progress rekrutmen. "Hasil wawancara" hanya dibaca (isian
+  PASSED/NEXT_ROUND/FAILED/NO_SHOW dibuang — jalan "Hasil: Tidak lolos" hilang). "Batalkan sesi"
+  disembunyikan untuk Interview; "Cabut keputusan" sudah tersembunyi (DecisionPanel terkunci di
+  luar Psikotes/Tes teknis). `JadwalSesiPanel` dibuang. Detail kandidat → "Buka halaman sesi".
+  Screenshot `12-sesi-interview`, `13-sesi-offering`, `14-detail-halaman-sesi` (tanpa papan
+  mockup — hasil saja).
+- **Tahap 10** (`b344aa6`, panel WA lama di commit dokumen): bersih-bersih, `docs/panduan-hrd.md` bagian 6a,
+  `persiapan-rilis-9j.md` dilengkapi, `docs/perubahan-untuk-hrd-rilis-2.md`.
+
+**Kode yang tidak dipakai lagi — dihapus atau dicatat**
+
+| Kode | Keadaan | Kenapa |
+|---|---|---|
+| Jendela jadwal lama `JadwalInterview.tsx` + `bukaJadwal`/`jadwalFor` di Progress rekrutmen | **dihapus** | tidak ada pemanggilnya sejak Tahap 5–6; tipe `JadwalSesi` pindah ke `_ui/jadwal-sesi.ts` |
+| `JadwalSesiPanel.tsx` (halaman sesi) | **dihapus** | Tahap 9 |
+| Isian hasil wawancara di `TahapanPanel` (`HASIL_INTERVIEW`) | **dihapus** | Tahap 9 — hanya dibaca |
+| Tombol `KIRIM_FORM`, `KIRIM_UJIAN`, `TINJAU_FORM`, `KIRIM_UNDANGAN` (baris & massal) | **dihapus** | tidak ada di daftar tab mana pun — tidak pernah tampil |
+| Jendela yang dulu dibuka tombol-tombol itu (`formMassalFor`, `ujianMassalFor`, `undanganMassalFor`, panel tautan ujian `waFor`) | **dicatat** | tak terjangkau, tetapi berbagi state & `PanelWa` dengan panel prescreening yang masih hidup; dibuang dalam satu commit tersendiri sesudah uji end-to-end |
+| Aksi route sesi `INTERVIEW_OUTCOME` | **dicatat** | tidak ada tombol yang memanggilnya; dipakai spek `uji/perbaikan/02`, `uji/m2a/01`, `uji/e2e`; halaman lama yang masih terbuka saat deploy bisa memanggilnya. Buang sesudah speknya disesuaikan |
+| `kabar: 'TIDAK'` ("Tidak dikabari") pada `SCHEDULE_INTERVIEW` | **dicatat** | tidak ada tombol yang mengirimnya; route menerimanya untuk pemanggil lama (`kirim: false`). "Tidak dikabari" pada **Tidak lolos** tetap fitur aktif |
+| "Cabut keputusan" (`DecisionPanel`) | **tetap** | dipakai di tab Psikotes & Tes teknis; tersembunyi di Interview |
+| `LIHAT_LINK` | **tetap** | "Lihat link tes" tab Psikotes & antrean WhatsApp |
+| `RELINK` | **tetap** | "Buat link baru" halaman sesi & kirim ulang di Surat belum terkirim |
+| `PanelWaInterview.tsx` + jendela `waInterviewFor` di Progress rekrutmen | **dihapus** | tidak ada yang membukanya lagi — WhatsApp undangan interview lewat antrean server |
+| Route `…/sessions/[id]/wa-interview` (GET bahan, POST "dibuka") | **dicatat** | tanpa pemanggil layar sejak panelnya dibuang; dipakai `uji-kirim-jadwal.ts`; POST-nya ikut menggugurkan butir antrean. Buang bersama spek yang memakainya |
+
 ## Data lama
 
 Diukur di staging 4 November 2026 (baca saja): hasil interview 6 (semuanya PASSED, 3

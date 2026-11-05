@@ -41,6 +41,7 @@ disusun 31 Oktober 2026).
 5. [Lolos CV: prescreening lewat WhatsApp](#4-lolos-cv-prescreening-lewat-whatsapp)
 6. [Psikotes & Tes teknis: mengirim link dan membantu kandidat](#5-psikotes--tes-teknis-mengirim-link-dan-membantu-kandidat)
 7. [Membaca hasil psikotes & tes teknis dan memutuskan](#6-membaca-hasil-psikotes--tes-teknis-dan-memutuskan)
+   - [Interview: menjadwalkan, penilai, dan memutuskan](#6a-interview-menjadwalkan-penilai-dan-memutuskan)
 8. [Mengirim hasil ke user peminta](#7-mengirim-hasil-ke-user-peminta)
    - [Norma & tafsir (administrator)](#7a-norma--tafsir-administrator)
 9. [Tidak lolos, Mengundurkan diri, Cadangan](#8-tidak-lolos-mengundurkan-diri-cadangan)
@@ -310,7 +311,7 @@ Tes teknis saja) untuk melihat bunyi ketiganya.
 Semua pelamar ada di **Progress rekrutmen**. Tab di bagian atas adalah tahapnya:
 
 **Inbox** · **Lolos CV** · **Psikotes & Tes teknis** · **Interview** ·
-**Hasil interview** · **Offering** · **Bergabung**, lalu tab penutup
+**Offering** · **Bergabung**, lalu tab penutup
 **Cadangan** · **Mengundurkan diri** · **Tidak lolos**.
 
 Tab **Tes teknis (alur lama)** hanya muncul kalau masih ada kandidat dari sebelum rilis
@@ -661,6 +662,129 @@ Sebaiknya kirim hasil ke user peminta (bagian 7) **sebelum** memindahkan, selagi
 jendelanya terbuka. Dari tab lain (Interview, Offering, …) hasilnya **hanya dibaca**.
 
 ---
+
+---
+
+## 6a. Interview: menjadwalkan, penilai, dan memutuskan
+
+Semua yang terjadi di tahap interview dikerjakan di **Progress rekrutmen → tab Interview**.
+Tab **Hasil interview** sudah tidak ada: kandidat yang interviewnya sudah lewat tetap di tab
+Interview, dengan keadaan **Perlu keputusan**.
+
+### Isi tab Interview
+
+Chip di atas tabel menyaring keadaan kandidat:
+
+| Keadaan | Artinya | Tombol utama di barisnya |
+|---|---|---|
+| **Belum dijadwalkan** | lolos tes, jadwal belum dibuat | Atur jadwal & kirim |
+| **Terjadwal** | jadwal sudah dibuat, interview belum berlangsung | Jadwalkan ulang |
+| **Perlu keputusan** | jam interview sudah lewat, belum diputuskan | Tinjau hasil |
+| **Tidak hadir** | ditandai tidak hadir (oleh Anda atau penilai) | Jadwalkan ulang |
+
+Kolom **Jadwal interview** menunjukkan tanggal, jam (WIB), Online/Offline, dan tempat atau
+link-nya. Di bawah status tertulis bagaimana kandidat dikabari:
+**Undangan terkirim · Email**, **Undangan dibuka · WhatsApp**, atau
+**Dikabari di luar aplikasi**. Kalau tertulis **Undangan belum dikirim**, kandidat belum
+dikabari.
+
+### Menjadwalkan satu atau banyak kandidat
+
+1. Satu kandidat: tombol **Atur jadwal & kirim** di barisnya. Banyak kandidat: centang
+   beberapa (harus **satu lowongan**), lalu **Atur jadwal & kirim undangan…** di bilah hitam.
+2. Bagian **Berlaku untuk semua kandidat**: pilih **Offline** (isi alamat/ruangan) atau
+   **Online** (tempel link meeting yang Anda buat sendiri), lama interview, dan catatan untuk
+   kandidat. Tempat wajib diisi.
+3. Bagian **Jadwal per kandidat**: isi tanggal dan jam tiap orang. Jam dipilih dari dua kotak
+   (jam dan menit, 24 jam). Untuk banyak orang, pakai **Isi otomatis**: tanggal, jam mulai, dan
+   jaraknya (mis. tiap 60 menit), lalu **Terapkan**.
+   Kalau tiap kandidat punya link meeting berbeda, isi di baris **Link meeting** di bawah
+   jamnya. Yang dikosongkan memakai link di bagian atas.
+4. Bagian **Penilai**: user lowongan yang dicentang "ikut interview" sudah tercentang.
+   Penilai lain? Tambahkan dulu sebagai user di **Pengaturan lowongan**.
+5. Bagian **Kabari kandidat lewat**: **Email**, **WhatsApp (antrean)**, atau **Sudah
+   dikabari di luar aplikasi** (tulis caranya, mis. "ditelepon 5/11 pukul 10.15").
+6. **Simpan & kirim…**. Sebelum email berangkat, aplikasi menulis **"Akan mengirim N surat,
+   sisa jatah M per jam"**. Kalau lebih dari jatahnya, pengiriman ditolak — bagi pilihannya.
+   **Simpan jadwalnya saja** menyimpan tanpa mengirim apa pun.
+
+Penilai selalu menerima email beserta undangan kalender dan **Lembar Kandidat** (tautan untuk
+membaca hasil tes dan mengisi penilaian), apa pun cara kandidat dikabari. Formulir data diri
+selalu ikut ke kandidat kalau belum diisi.
+
+### Lewat WhatsApp: antrean
+
+Kalau memilih WhatsApp, kandidatnya masuk **antrean WhatsApp** — tombol
+**"Antrean WhatsApp: N dari M dibuka — lanjutkan"** di atas tabel. Antrean tetap ada walau
+halaman dimuat ulang atau ditutup.
+
+- Tekan **Siapkan pesan** → aplikasi menyusun pesan dari template Undangan interview dan
+  jadwal terbaru → **Buka WhatsApp** → Anda sendiri yang menekan Kirim.
+- Keterangan baris baru berubah jadi **Undangan dibuka · WhatsApp** saat WhatsApp dibuka.
+- Kandidat keluar sendiri dari antrean kalau jadwalnya hilang atau undangannya sudah terkirim
+  lewat email.
+
+### Jadwalkan ulang dan Kirim ulang undangan
+
+- **Jadwalkan ulang** (tombol baris atau menu ⋯): jadwal lama tampil dicoret, isi jadwal baru,
+  alasan boleh diisi. Jadwal lama dan tanda tidak hadir masuk riwayat, tandanya dihapus, dan
+  penilai menerima email **"Perubahan jadwal"** dengan kalender yang diperbarui.
+- **Kirim ulang undangan** (menu ⋯): jadwal tidak berubah, hanya kabarnya dikirim lagi ke
+  kandidat — lewat email, antrean WhatsApp, atau dicatat "di luar aplikasi". Penilai tidak
+  dikirimi ulang.
+
+### Tanda tidak hadir
+
+- **Tandai tidak hadir** (menu ⋯ atau kaki jendela Tinjau hasil) hanya bisa **sesudah jam
+  interview mulai**.
+- Penilai yang memilih **Kandidat tidak hadir** di Lembar Kandidat juga memberi tanda.
+- **Hapus tanda tidak hadir** kalau tandanya keliru. Kandidat bertanda tidak hadir **tidak bisa
+  dipindahkan ke Offering** — jadwalkan ulang, atau hapus tandanya dulu.
+
+### Memutuskan: Tinjau hasil → Penilaian interview
+
+Tombol **Tinjau hasil** membuka jendela langsung di tab **Penilaian interview**:
+
+- baris jadwal (tanggal, Online/Offline, tempat), **"N dari M penilai mengisi"**, dan status
+  formulir data diri;
+- jumlah per rekomendasi: **Lanjut · Ragu-ragu · Tidak lanjut · Kandidat tidak hadir**;
+- tabel penilai: rekomendasi, catatan, waktu kirim, dan **"diubah N×"** kalau penilai mengubah
+  penilaiannya. Perubahan yang belum Anda lihat ditandai sampai Anda menekan
+  **Tandai sudah dilihat**.
+
+Rekomendasi penilai adalah bahan bacaan — Anda boleh memutuskan sebelum semua mengisi.
+Tombol di bawah jendela:
+
+| Tombol | Akibatnya |
+|---|---|
+| **Jadwalkan ulang** | membuka jendela Jadwalkan ulang |
+| **Tandai tidak hadir / Hapus tanda** | seperti di atas |
+| **Tidak lolos…** | jendela Tidak lolos (alasan dari daftar, kabar Email/WhatsApp/tidak dikabari) |
+| **Cadangkan** | kandidat ke tab Cadangan |
+| **Pindahkan ke Offering** | dicatat lolos interview, kandidat ke tab Offering. Hanya bisa sesudah jam interview mulai. |
+
+Tombol yang belum bisa ditekan menuliskan sebabnya di atas tombol.
+
+**Begitu Anda memutuskan, penilai tidak bisa mengubah penilaiannya lagi.** Kalau kandidat
+dikembalikan dari Cadangan ke Interview, penilaian terbuka lagi.
+
+### Keluar dari Interview membatalkan kalender penilai
+
+Kalau kandidat yang interviewnya **belum berlangsung** ditandai **Tidak lolos**,
+**Cadangkan**, atau **Mengundurkan diri**, setiap penilai menerima email
+**"Interview dibatalkan"** dan acaranya terhapus dari kalender mereka. Kandidat tidak
+menerima email pembatalan ini (kabarnya mengikuti jendela Tidak lolos / Cadangan
+masing-masing). Alasan keluar tidak disebut ke penilai.
+
+Kalau pembatalan gagal terkirim, ia muncul di **Surat belum terkirim** sebagai
+"Pembatalan interview untuk penilai" dan bisa dikirim ulang dari sana.
+
+### Halaman sesi
+
+Halaman sesi sekarang untuk **Offering** dan **Bergabung** (mencatat penawaran dan tanggal
+masuk kerja). Dari tab Interview, jadwal dan keputusan tidak lagi diatur di halaman sesi, dan
+tombol **Batalkan sesi** tidak muncul. Halaman sesi tetap bisa dibuka lewat
+**Detail kandidat → Buka halaman sesi**.
 
 ---
 

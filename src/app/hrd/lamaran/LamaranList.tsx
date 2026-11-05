@@ -15,7 +15,6 @@ import { GantiLink } from '../_ui/GantiLink';
 import { RiwayatSesi } from '../_ui/RiwayatSesi';
 import TinjauJawaban from '../_ui/TinjauJawaban';
 import TinjauHasilTes, { type HasilSesi } from '../_ui/TinjauHasilTes';
-import PanelWaInterview from '../_ui/PanelWaInterview';
 import KonfirmasiKirim, { type PenerimaSurat } from '../_ui/KonfirmasiKirim';
 import Penegasan from '../_ui/Penegasan';
 import { DaftarNamaMassal } from '../_ui/DaftarNamaMassal';
@@ -2225,8 +2224,6 @@ export default function LamaranList({
     nama: string;
     tenggatLama: string | null;
   } | null>(null);
-  /** Sesi yang sedang dikirimi WA undangan interview. */
-  const [waInterviewFor, setWaInterviewFor] = useState<string | null>(null);
 
   /**
    * "Cek nama" di jendela kirim (26 Oktober 2026): penerima yang namanya tampak
@@ -2244,7 +2241,6 @@ export default function LamaranList({
   function ubahDataDariKirim(id: string) {
     setKirimFor(null);
     setKeluarFor(null);
-    setWaInterviewFor(null);
     setRincianFor(id);
     setSunting(true);
   }
@@ -5565,17 +5561,8 @@ export default function LamaranList({
       {/* Jendela "Jadwalkan interview" (tanpa psikotes) DIGABUNG ke "Atur jadwal
           & kirim" di atas (26 Oktober 2026). */}
 
-      {/* ------------------------------ Jendela "Kirim WA undangan interview" */}
-      {waInterviewFor && (
-        <Modal
-          tutup={() => setWaInterviewFor(null)}
-          label="Kirim WA undangan interview"
-          judul="Kirim undangan interview lewat WhatsApp"
-        >
-          {peringatanCekNama([items.find((i) => i.testSessionId === waInterviewFor)?.id])}
-          <PanelWaInterview sessionId={waInterviewFor} />
-        </Modal>
-      )}
+      {/* Jendela "Kirim WA undangan interview" DIBUANG (9j Tahap 10): WhatsApp
+          undangan interview lewat antrean server (keputusan 5 November 2026). */}
 
       {/* --------------------------------------- Jendela "Lihat link tes" */}
       {linkLamaran && (

@@ -1,10 +1,13 @@
 # Persiapan rilis 9j — tab Interview digabung (RILIS 2)
 
-Disusun 4 November 2026, saat pembangunan baru sampai Tahap 1 (migrasi). Branch
+Disusun 4 November 2026, dilengkapi 5 November 2026 sesudah Tahap 10. Branch
 `interview-ringkas` (worktree "Rekrutmen Infarm - interview"). Keputusan:
 `docs/keputusan-alur-ui-2026-10.md` bagian 9j; rencana: `docs/rencana/rencana-9j-interview.md`.
-**Berkas ini dilengkapi sesudah Tahap 10 selesai** — butir yang bergantung pada tahap yang
-belum dibangun ditandai "(menyusul)".
+Ringkasan untuk HRD: `docs/perubahan-untuk-hrd-rilis-2.md`.
+
+**Migrasi rilis 2 hanya SATU**: `20261112090000_interview_gabung` (kolom jadwal Online/Offline,
+saluran undangan, tanda tidak hadir, tabel `jadwal_interview_riwayat`, nilai enum
+`JenisSurat.PEMBATALAN_INTERVIEW`). Tahap 2–10 tidak menambah migrasi.
 
 Centang tiap butir saat selesai. **Urutan bagian = urutan kerja.**
 
@@ -51,21 +54,39 @@ menjalankan apa pun ke produksi.
       `__________`.
 - [ ] Branch ini di-rebase/merge dari `main` terbaru; konflik diselesaikan dan dilaporkan.
 
-## 1. Uji menyeluruh di staging — CC (menyusul, sesudah Tahap 10)
+## 1. Uji menyeluruh di staging — CC
 
-- [ ] `npm run typecheck` + semua `cek:*` tanpa database.
-- [ ] Spek Playwright yang menyentuh interview disesuaikan dengan tab gabung (menyusul — daftar
-      speknya disusun saat Tahap 10).
-- [ ] Screenshot pembanding semua layar yang berubah vs mockup (`uji/hasil/mockup-banding/`),
-      beserta tabel "Mockup vs hasil" — dikumpulkan dari tiap tahap layar.
-- [ ] Skenario manual: jadwal massal (email + antrean WhatsApp + di luar aplikasi), Jadwalkan
-      ulang, Tandai/Hapus tanda tidak hadir, Pindahkan ke Offering, Tidak lolos massal,
-      pembatalan kalender saat keluar, `/u` penilai di ponsel.
-- Hasil: (menyusul)
+- [x] `npm run typecheck` + semua `cek:*` tanpa database (5 November 2026: tahap 511, sesi
+      248, jadwal lulus, hasil-user 181, whatsapp 106, undangan 184, lowongan 118, hasil 68,
+      screening 313, masuk 114).
+- [x] Uji kirim tertahan (staging, surat ditahan, data "UJI-AUDIT-9J —"):
+      `uji/mockup-banding/uji-kirim-jadwal.ts` (30 pemeriksaan, termasuk antrean WhatsApp
+      interview) dan `uji/mockup-banding/uji-pembatalan-kalender.ts` (pembatalan kalender).
+- [ ] Spek Playwright yang masih memakai tab/aksi lama — **disesuaikan sebelum merge**
+      (uji end-to-end berikutnya):
+  - `uji/e2e/alur-lengkap.ts` — menunggu tab `HASIL_INTERVIEW` lalu `INTERVIEW_OUTCOME`;
+    ganti jadi tab `INTERVIEW` (Perlu keputusan) lalu `PINDAH_OFFERING`.
+  - `uji/m2a/01-riwayat.spec.ts` — urutan riwayat `INTERVIEW>HASIL_INTERVIEW` dan
+    `HASIL_INTERVIEW>OFFERING` sekarang `INTERVIEW>OFFERING`.
+  - `uji/perbaikan/02-keputusan-hrd.spec.ts` — menguji `INTERVIEW_OUTCOME` FAILED; aksinya
+    masih ada di route (lihat Tahap 10), harapannya tetap berlaku sampai aksinya dibuang.
+  - `uji/perbaikan/03-tangkap.spec.ts` — daftar tab memuat `HASIL_INTERVIEW`.
+  - `uji/screenshot/*` (survei/foto-progress/isi-data) — memakai tab lama untuk katalog.
+- [x] Screenshot pembanding (`uji/hasil/mockup-banding/`, hanya di laptop): 03 tab Interview,
+      04–07 jendela jadwal, 04b link per kandidat, 08–10 Tinjau hasil, 11 antrean WhatsApp,
+      12–14 halaman sesi & Detail kandidat. Tabel "Mockup vs hasil" di rencana 9j.
+- [ ] Skenario manual (uji end-to-end Inbox → Interview, prompt berikutnya): jadwal massal
+      (email + antrean WhatsApp + di luar aplikasi), Jadwalkan ulang, Tandai/Hapus tanda tidak
+      hadir, Pindahkan ke Offering, Tidak lolos massal, pembatalan kalender saat keluar, `/u`
+      penilai di ponsel.
 
 ## 2. Bersihkan data uji staging — CC (atas izin Anda)
 
-- [ ] Data "UJI-MOCKUP —", "UJI-B0 —", "UJI-AUDIT-9J —" dan data uji 9j lainnya (menyusul).
+- [ ] Data "UJI-MOCKUP —", "UJI-B0 —", "UJI-AUDIT-9J —" (lowongan "Staff UJI-AUDIT-9J — Admin
+      Gudang", 13 kandidat, 3 user peminta audit9j.*@contoh.test) — termasuk baris yang diubah
+      langsung untuk uji: jadwal Agus/Fajar dimundurkan, jadwal Citra dikosongkan, satu baris
+      pembatalan dibuat GAGAL lalu dikirim ulang. Pembersih: `uji/f1f2/bersihkan.ts` dengan
+      `UJI_AWALAN` yang sesuai, atas izin Anda.
 
 ## 3. Kandidat yang sedang berjalan saat rilis — Anda (baca saja)
 
@@ -124,7 +145,14 @@ interview DIBACA:
   - Pilihan penilai di `/u` berganti nama (Lanjut · Ragu-ragu · Tidak lanjut · Kandidat tidak
     hadir); penilaian lama tetap, hanya labelnya.
   - Kandidat keluar (Mundur/Tidak lolos/Cadangkan) membatalkan undangan kalender penilai.
-  - (menyusul: perubahan lain dari Tahap 4–9)
+  - Jadwal satu atau banyak kandidat dari satu jendela; Online/Offline wajib berisi link/alamat;
+    jatah email ditampilkan sebelum kirim; link bisa berbeda per kandidat.
+  - Undangan lewat WhatsApp masuk **antrean WhatsApp** (tetap ada walau halaman ditutup).
+  - Jadwalkan ulang mencatat jadwal lama & tanda tidak hadir di riwayat; penilai menerima
+    "Perubahan jadwal".
+  - Tinjau hasil → tab Penilaian interview + tombol keputusan di bawah jendela.
+  - Halaman sesi untuk Offering & Bergabung; dibuka lewat Detail kandidat.
+  - Naskah lengkap untuk diteruskan: `docs/perubahan-untuk-hrd-rilis-2.md`.
 
 ## 6. Merge & deploy — CC atas perintah Anda
 
@@ -141,11 +169,24 @@ interview DIBACA:
 
 - [ ] Kode: Vercel → Deployments → deployment produksi sebelumnya → **Instant Rollback**. Revert
       commit merge di `main` sebelum push berikutnya.
-- [ ] Data yang ditulis kode baru dan tidak dibaca kode lama (menyusul — dilengkapi per tahap):
+- [ ] **Database**: TIDAK perlu dipulihkan dari backup untuk rollback kode. Backup bagian 4 hanya
+      dipakai kalau migrasinya sendiri gagal di tengah (`prisma migrate status` menyebut
+      "failed") — hubungi CC dulu sebelum memulihkan, karena memulihkan menghapus semua yang
+      ditulis HRD sesudah backup.
+- [ ] Data yang ditulis kode baru dan bagaimana kode lama membacanya:
   - jenis Online/Offline, saluran undangan, tanda tidak hadir, riwayat jadwal — diabaikan;
   - kandidat yang dipindah ke Offering lewat "Pindahkan ke Offering" tercatat hasil Lolos —
     kode lama membacanya "lolos, penawaran belum disiapkan" (tab Hasil interview);
-  - penilaian yang dikirim sesudah rilis tersimpan dengan kode lama — terbaca normal.
+  - kandidat yang Tidak lolos / Cadangan dari tab Interview — sama seperti di kode lama;
+  - penilaian yang dikirim sesudah rilis tersimpan dengan kode lama — terbaca normal;
+  - **butir antrean WhatsApp interview** (`kiriman_kandidat` jenis UNDANGAN_INTERVIEW,
+    DISIAPKAN_WA): kode lama MENAWARKANNYA di antrean dengan pesan KOSONG. Sebelum memakai
+    kode lama, beri tahu HRD untuk tidak membuka butir "undangan interview" di antrean, atau
+    tandai butirnya selesai (perintah SQL di bawah, ke produksi oleh Anda):
+    `UPDATE kiriman_kandidat SET status = 'DIBUKA_WA' WHERE jenis = 'UNDANGAN_INTERVIEW' AND status = 'DISIAPKAN_WA';`
+    (catatannya jadi "dibuka" tanpa dibuka — tulis di catatan rilis);
+  - baris `PEMBATALAN_INTERVIEW` di Surat belum terkirim: kode lama menolak "Kirim ulang"
+    dengan pesan "belum tersedia" — tidak merusak apa pun.
 - [ ] Lebih disukai memperbaiki maju kalau masalahnya bisa diatasi hari itu juga.
 
 ## 8. Sesudah rilis — HRD + Anda
