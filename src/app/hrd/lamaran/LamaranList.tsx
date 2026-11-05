@@ -6,6 +6,9 @@ import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { Pil } from '../_ui/Panel';
 import { KELAS_LENCANA, type NadaLencana } from '@/lib/lencana';
 import { IconCatatan, IconUnduh } from '../_ui/Icons';
+import JendelaJadwal, { type SasaranJadwal } from '../_ui/JendelaJadwal';
+import JendelaJadwalUlang from '../_ui/JendelaJadwalUlang';
+import JendelaKirimUlang from '../_ui/JendelaKirimUlang';
 import Modal, { KakiModal } from '../_ui/Modal';
 import { GantiLink } from '../_ui/GantiLink';
 import { RiwayatSesi } from '../_ui/RiwayatSesi';
@@ -1463,7 +1466,11 @@ export default function LamaranList({
       const k = it.keadaan;
       if (it.testSessionId && bolehDiTab('ATUR_JADWAL') && k !== 'PERLU_KEPUTUSAN') {
         tambah('ATUR_JADWAL', true, (kelas) => (
-          <button onClick={() => bukaJadwal(it.testSessionId!)} disabled={sedang} className={kelas}>
+          <button onClick={() =>
+              it.sesudahTes?.interviewAt
+                ? setUlangFor(it)
+                : setJadwalBaru({ sasaran: [{ id: it.testSessionId!, dari: 'sesi', nama: it.applicantName ?? it.applicantEmail }], posisi: posisiDari(it) })
+            } disabled={sedang} className={kelas}>
             {it.sesudahTes?.interviewAt ? 'Jadwalkan ulang' : 'Atur jadwal & kirim'}
           </button>
         ));
@@ -1479,7 +1486,7 @@ export default function LamaranList({
       }
       if (it.testSessionId && it.sesudahTes?.interviewAt && bolehDiTab('KIRIM_ULANG_INTERVIEW')) {
         tambah('KIRIM_ULANG_INTERVIEW', false, (kelas) => (
-          <button onClick={() => setUndanganMassalFor([it.id])} disabled={sedang} className={kelas}>
+          <button onClick={() => setKirimUlangFor(it)} disabled={sedang} className={kelas}>
             Kirim ulang undangan
           </button>
         ));
@@ -1843,7 +1850,7 @@ export default function LamaranList({
           onClick={() => {
             // SATU jendela "Atur jadwal & kirim" untuk semua kandidat (26 Oktober
             // 2026) — yang belum punya sesi membaca bahannya dari lamaran.
-            void bukaJadwal(it.id, 'lamaran');
+            setJadwalBaru({ sasaran: [{ id: it.id, dari: 'lamaran', nama: it.applicantName ?? it.applicantEmail }], posisi: posisiDari(it) });
             setTolakFor(null);
             setWaFor(null);
           }}
@@ -2069,6 +2076,14 @@ export default function LamaranList({
 
   // --- Jendela penjadwalan interview ---
   const [jadwalFor, setJadwalFor] = useState<string | null>(null);
+  /** Jendela jadwal 9j (Tahap 5–6): atur (1..N), jadwalkan ulang, kirim ulang undangan. */
+  const [jadwalBaru, setJadwalBaru] = useState<{ sasaran: SasaranJadwal[]; posisi: string | null } | null>(null);
+  const [ulangFor, setUlangFor] = useState<LamaranItem | null>(null);
+  const [kirimUlangFor, setKirimUlangFor] = useState<LamaranItem | null>(null);
+  const posisiDari = (it: LamaranItem) => {
+    const l = lowongan.find((x) => x.id === it.positionId);
+    return l ? sebutanPosisi({ name: l.name, jabatan: l.jabatan, posisi: l.posisi }, null).teks : null;
+  };
   /** Pop-up "Pindahkan ke Lolos CV" (20 Oktober 2026) — 1 atau banyak. */
   const [pindahFor, setPindahFor] = useState<string[] | null>(null);
   /**
@@ -2981,14 +2996,29 @@ export default function LamaranList({
                   </button>
                 )}
 
-                {/* Tab Interview (9j butir 3). "Atur jadwal & kirim undangan" =
-                    jendela jadwal MASSAL, dibangun Tahap 5 — sampai saat itu
-                    tombolnya tampil mati beserta sebabnya, dan jadwal diatur per
-                    baris. */}
+                {/* Tab Interview (9j butir 3): "Atur jadwal & kirim undangan" = jendela
+                    jadwal MASSAL (Tahap 5). Yang sudah dijadwalkan dilewati di dalamnya. */}
                 {MASSAL_TAB[tab].includes('ATUR_JADWAL_MASSAL') && (
                   <button
-                    disabled
-                    title="Jendela jadwal massal menyusul (Tahap 5) — sementara atur jadwal per baris."
+                    onClick={() => {
+                      // Satu lowongan saja: penilai & bagian "berlaku untuk semua" milik satu lowongan.
+                      const l = satuLowonganSaja(
+                        terpilih.map((i) => ({ nama: i.applicantName ?? i.applicantEmail, positionId: i.positionId })),
+                      );
+                      if (!l.ok) {
+                        setError(l.alasan);
+                        return;
+                      }
+                      setError(null);
+                      setJadwalBaru({
+                        sasaran: terpilih.map((i) =>
+                          i.testSessionId
+                            ? { id: i.testSessionId, dari: 'sesi' as const, nama: i.applicantName ?? i.applicantEmail }
+                            : { id: i.id, dari: 'lamaran' as const, nama: i.applicantName ?? i.applicantEmail },
+                        ),
+                        posisi: posisiDari(terpilih[0]),
+                      });
+                    }}
                     className={kelasTombolBilah('putih')}
                   >
                     Atur jadwal &amp; kirim undangan…
@@ -5019,6 +5049,49 @@ export default function LamaranList({
       )}
 
       {/* --------------------------------- Jendela "Atur jadwal interview" */}
+      {/* Jendela jadwal 9j (Tahap 5–6, mockup papan 2–3). */}
+      {jadwalBaru && (
+        <JendelaJadwal
+          sasaran={jadwalBaru.sasaran}
+          posisi={jadwalBaru.posisi}
+          tutup={() => setJadwalBaru(null)}
+          selesai={(kabar) => {
+            setJadwalBaru(null);
+            setPilih([]);
+            setNotice(kabar);
+            router.refresh();
+          }}
+        />
+      )}
+      {ulangFor && ulangFor.testSessionId && (
+        <JendelaJadwalUlang
+          sesiId={ulangFor.testSessionId}
+          nama={ulangFor.applicantName ?? ulangFor.applicantEmail}
+          posisi={posisiDari(ulangFor)}
+          tidakHadirOleh={ulangFor.keadaan === 'TIDAK_HADIR' ? (ulangFor.interview?.tidakHadirOleh ?? 'HRD') : null}
+          saluranTerakhir={ulangFor.interview?.saluran ?? null}
+          tutup={() => setUlangFor(null)}
+          selesai={(kabar) => {
+            setUlangFor(null);
+            setNotice(kabar);
+            router.refresh();
+          }}
+        />
+      )}
+      {kirimUlangFor && kirimUlangFor.testSessionId && (
+        <JendelaKirimUlang
+          sesiId={kirimUlangFor.testSessionId}
+          nama={kirimUlangFor.applicantName ?? kirimUlangFor.applicantEmail}
+          saluranTerakhir={kirimUlangFor.interview?.saluran ?? null}
+          tutup={() => setKirimUlangFor(null)}
+          selesai={(kabar) => {
+            setKirimUlangFor(null);
+            setNotice(kabar);
+            router.refresh();
+          }}
+        />
+      )}
+
       {jadwalFor && (
         <Modal
           tutup={() => setJadwalFor(null)}

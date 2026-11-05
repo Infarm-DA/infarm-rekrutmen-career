@@ -2569,6 +2569,9 @@ console.log('\nTombol yang dibuang dari tab Psikotes & Tes teknis (9h butir 2):'
   sesuai('tombol Offering dipendekkan ("Catat jawaban")', ll.includes("'Catat jawaban penawaran'"), false);
   sesuai('tombol utama baris memakai ukuran mockup', ll.includes("utama?.gambar(kelasTombol('utama', 'baris'))"), true);
   // Ikon catatan di samping nama (5 November 2026): di baris nama yang sama, tanpa baris tambahan.
+  // 9j Tahap 5–6: jendela baru tersambung; tombol massal tidak lagi mati.
+  sesuai('Interview: Atur jadwal massal aktif (jendela 9j)', !ll.includes('Jendela jadwal massal menyusul (Tahap 5)') && ll.includes('<JendelaJadwal'), true);
+  sesuai('Interview: Jadwalkan ulang & Kirim ulang undangan ke jendela baru', ll.includes('? setUlangFor(it)') && ll.includes('onClick={() => setKirimUlangFor(it)}'), true);
   sesuai('ikon catatan di baris nama, tidak menambah baris', baris.includes('<IconCatatan className="h-3.5 w-3.5" />') && !/adaPanel =[^;]*it.note/.test(ll), true);
 }
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);

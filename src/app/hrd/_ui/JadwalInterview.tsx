@@ -68,6 +68,8 @@ export type JadwalSesi = {
     mulai: string;
     mulaiTeks: string;
     menit: number;
+    /** Online/Offline tersimpan (9j) — kosong = tidak tercatat. */
+    jenis?: string | null;
     lokasi: string | null;
     pewawancara: string | null;
     catatan: string | null;

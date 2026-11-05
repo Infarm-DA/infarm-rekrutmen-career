@@ -18,7 +18,7 @@
 
 export type VarianTombol = 'utama' | 'sekunder' | 'bahaya' | 'bahayaGaris' | 'cadangan';
 /** kecil = 7×12 (tabel, bilah), sedang = 8×14 (pop-up), besar = 9×16 (keputusan), baris = tombol utama baris Progress rekrutmen (36px, 14/600). */
-export type UkuranTombol = 'kecil' | 'sedang' | 'besar' | 'ikon' | 'baris';
+export type UkuranTombol = 'kecil' | 'sedang' | 'besar' | 'ikon' | 'baris' | 'jendela';
 
 const DASAR =
   'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border transition disabled:cursor-not-allowed disabled:opacity-45';
@@ -42,6 +42,8 @@ const UKURAN: Record<UkuranTombol, string> = {
   // Tombol utama di BARIS tabel Progress rekrutmen — angka mockup papan 1 (keputusan
   // pemilik 5 November 2026): tinggi 36, padding 7×13 (+garis 1px = 14), 14px tebal 600.
   baris: 'px-[13px] py-[7px] text-dasar font-semibold',
+  // Kaki jendela jadwal interview (mockup 9j papan 2–3): tinggi 40, 14/600.
+  jendela: 'px-[15px] py-[9px] text-dasar font-semibold',
 };
 
 export function kelasTombol(
