@@ -127,3 +127,4 @@ for (const gg of GALAT_APLIKASI) html += `<tr><td>${gg.kasus}</td><td>${esc(gg.g
 html += '</tbody></table></div></main></body></html>';
 writeFileSync(join(AKAR, 'index.html'), html);
 console.log(`index.html & tabel.md: ${baris.length} langkah, ${jumlah((b) => !b.ok && !b.koreksi)} gagal`);
+for (const b of baris.filter((x) => !x.ok && !x.koreksi)) console.log(`  GAGAL [${b.cabang}] ${b.kasus} · ${b.langkah}: ${b.hasil.slice(0, 160)}`);

@@ -35,8 +35,20 @@ function namaBerkas(kasus: string, langkah: string, ext: string) {
 /** Foto bukti; mengembalikan jalur relatif ke folder cabang (dipakai index.html). */
 export async function fotoKasus(page: Page, kasus: string, langkah: string): Promise<string> {
   await page.waitForTimeout(300);
-  const p = namaBerkas(kasus, langkah, 'png');
-  await page.screenshot({ path: p });
+  let p = namaBerkas(kasus, langkah, 'png');
+  const gambar = await page.screenshot();
+  // Windows kadang mengunci PNG lama bernama sama (terbuka di editor/pratinjau):
+  // dicoba lagi, lalu ditulis dengan akhiran waktu supaya uji tidak berhenti.
+  for (let i = 0; ; i++) {
+    try {
+      writeFileSync(p, gambar);
+      break;
+    } catch (e) {
+      if (i < 2) await page.waitForTimeout(500);
+      else if (i === 2) p = p.replace(/\.png$/, `-${Date.now()}.png`);
+      else throw e;
+    }
+  }
   return p.replace(/\\/g, '/');
 }
 

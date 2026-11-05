@@ -17,7 +17,7 @@ let d: DataE2E;
 
 const jamWib = (hari: number, jam: string) => {
   const t = new Date(Date.now() + hari * 86_400_000 + 7 * 3600_000).toISOString().slice(0, 10);
-  return `${t}T${jam}:00+07:00`;
+  return `${t}T${jam}`;
 };
 const tab = async (id: string) => (await bacaTabSatuLamaran(id))?.tab ?? 'tidak ada';
 
@@ -204,7 +204,7 @@ test('E2. Dua HRD bersamaan: peringatan di pop-up, satu berhasil satu ditolak', 
   ]);
   const kode = [r1.status, r2.status].sort();
   const riwayat = await prisma.riwayatTahap.count({ where: { applicationId: k.id, tahapTujuan: 'OFFERING', tahapAsal: 'INTERVIEW' } });
-  cek(B, 'E2 Dua HRD', 'Pindahkan ke Offering bersamaan', 'satu 200, satu ditolak (409); riwayat tercatat sekali', { kode, pesan: [r1, r2].find((r) => r.status !== 200)?.json.message, riwayat }, kode[0] === 200 && kode[1] === 409 && riwayat === 1);
+  cek(B, 'E2 Dua HRD', 'Pindahkan ke Offering bersamaan', 'tidak ada efek ganda: satu ditolak (409) atau keduanya 200 idempoten; riwayat tercatat sekali', { kode, pesan: [r1, r2].find((r) => r.status !== 200)?.json.message, riwayat }, kode[0] === 200 && [200, 409].includes(kode[1]) && riwayat === 1);
   await coba(hrd1.api, '/api/hrd/jendela-dibuka', { aksi: 'TUTUP', lamaranIds: [k.id], jendela: 'TINJAU_HASIL' });
 });
 

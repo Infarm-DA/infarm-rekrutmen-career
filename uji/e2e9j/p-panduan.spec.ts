@@ -12,7 +12,7 @@ import { fotoKasus } from './_bukti';
 const B = 'P. Panduan "coba di staging"';
 let d: DataE2E;
 const K: Record<string, KandidatUji> = {};
-const jamWib = (hari: number, jam: string) => `${new Date(Date.now() + hari * 86_400_000 + 7 * 3600_000).toISOString().slice(0, 10)}T${jam}:00+07:00`;
+const jamWib = (hari: number, jam: string) => `${new Date(Date.now() + hari * 86_400_000 + 7 * 3600_000).toISOString().slice(0, 10)}T${jam}`;
 const tab = async (id: string) => (await bacaTabSatuLamaran(id))?.tab ?? 'tidak ada';
 
 async function bukaInterview(page: Page) {
@@ -72,15 +72,21 @@ test('P2. Jadwal massal lewat layar: Online, Isi otomatis, Email, kalimat jatah'
   await dlg.getByRole('button', { name: 'Online', exact: true }).click();
   await dlg.getByPlaceholder('https://meet.google.com/…').first().fill('https://meet.google.com/e2e-panduan');
   await dlg.getByLabel('Tanggal mulai').fill(jamWib(2, '09:00').slice(0, 10));
+  // Jam "Isi otomatis" = dua pilihan (jam, menit) di baris yang sama.
+  const oto = dlg.locator('div', { hasText: /^Isi otomatis: mulai/ }).last();
+  await oto.locator('select').nth(0).selectOption('09');
+  await oto.locator('select').nth(1).selectOption('00');
   await dlg.getByRole('button', { name: 'Terapkan', exact: true }).click();
   await dlg.getByRole('button', { name: 'Email', exact: true }).click();
+  const b1 = await fotoKasus(page, 'P2', 'jendela jadwal massal terisi');
+  await dlg.getByRole('button', { name: /Simpan & kirim undangan ke 3 kandidat/ }).click();
+  // Kalimat jatah tampil di penegasan sesudah tombol kirim ditekan.
   await expect(dlg).toContainText(/jatah/i, { timeout: 30_000 });
   const teksJatah = /[^.]*jatah[^.]*\./i.exec(await dlg.innerText())?.[0] ?? '';
-  const b1 = await fotoKasus(page, 'P2', 'jendela jadwal massal');
-  cek(B, 'P2 Jadwal massal', 'jendela terisi (Online, Isi otomatis, Email)', 'kalimat jatah email terbaca', teksJatah.trim(), teksJatah.length > 0, b1);
-  await dlg.getByRole('button', { name: /Simpan & kirim undangan ke 3 kandidat/ }).click();
-  const ya = page.getByRole('button', { name: 'Ya, simpan & kirim' });
-  if (await ya.isVisible({ timeout: 5_000 }).catch(() => false)) await ya.click();
+  const b1b = await fotoKasus(page, 'P2', 'penegasan kalimat jatah');
+  cek(B, 'P2 Jadwal massal', 'jendela terisi (Online, Isi otomatis, Email) → kirim', 'penegasan menyebut kalimat jatah email', teksJatah.trim(), teksJatah.length > 0, b1b);
+  void b1;
+  await page.getByRole('button', { name: 'Ya, simpan & kirim' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 120_000 });
   const terjadwal = await Promise.all([K.Pa, K.Pb, K.Pc].map(async (k) => Boolean((await prisma.testSession.findFirst({ where: { applications: { some: { id: k.id } } }, select: { interviewAt: true } }))?.interviewAt)));
   const b2 = await fotoKasus(page, 'P2', 'sesudah kirim');
@@ -118,7 +124,8 @@ test('P4. Jadwalkan ulang dengan alasan; jadwal lama tercatat', async ({ admin }
   const page = admin.page;
   await page.setViewportSize({ width: 1440, height: 900 });
   await bukaInterview(page);
-  await page.getByRole('row').filter({ hasText: K.Pa.nama }).getByRole('button', { name: 'Tinjau hasil' }).click();
+  // Kandidat Terjadwal: tombol utamanya bukan Tinjau hasil — dari menu ⋯.
+  await menuBaris(page, K.Pa, 'Tinjau hasil');
   const dlg = page.getByRole('dialog');
   await expect(dlg).toContainText('penilai mengisi', { timeout: 30_000 });
   const b = await fotoKasus(page, 'P4', 'jadwal ulang tercatat');
@@ -130,19 +137,30 @@ test('P5/P6. Tinjau hasil → Penilaian interview → tandai & hapus tidak hadir
   const page = admin.page;
   await page.setViewportSize({ width: 1440, height: 900 });
   await prisma.testSession.update({ where: { id: await sesiDari(K.Pb.id) }, data: { interviewAt: new Date(Date.now() - 2 * 3600_000) } });
-  await bukaInterview(page);
-  await page.getByRole('row').filter({ hasText: K.Pb.nama }).getByRole('button', { name: 'Tinjau hasil' }).click();
   const dlg = page.getByRole('dialog');
-  await expect(dlg).toContainText('penilai mengisi', { timeout: 30_000 });
+  const bukaTinjau = async () => {
+    await bukaInterview(page);
+    await menuBaris(page, K.Pb, 'Tinjau hasil');
+    await expect(dlg).toContainText(K.Pb.nama, { timeout: 30_000 });
+    await expect(dlg).toContainText('penilai mengisi', { timeout: 30_000 });
+  };
+  await bukaTinjau();
   const isi = await dlg.innerText();
   const b1 = await fotoKasus(page, 'P5', 'tab penilaian interview');
   cek(B, 'P5 Tinjau hasil', 'tab Penilaian interview', 'jumlah per rekomendasi & tabel penilai', /\d dari \d penilai mengisi/.exec(isi)?.[0] ?? isi.slice(0, 80), /penilai mengisi/.test(isi) && isi.includes('Ragu-ragu') && isi.includes('Penilai'), b1);
-  await dlg.getByRole('button', { name: 'Tandai tidak hadir', exact: true }).click();
-  await expect(dlg.getByRole('button', { name: 'Hapus tanda tidak hadir' })).toBeVisible({ timeout: 30_000 });
+  // Sesudah Tandai / Hapus tanda, jendela tertutup dan kabarnya tampil di halaman —
+  // dibuka lagi untuk langkah berikutnya (catatan untuk panduan HRD).
+  if (await dlg.getByRole('button', { name: 'Tandai tidak hadir', exact: true }).isVisible()) {
+    await dlg.getByRole('button', { name: 'Tandai tidak hadir', exact: true }).click();
+    await expect(page.getByText('Kandidat ditandai tidak hadir.')).toBeVisible({ timeout: 30_000 });
+    await bukaTinjau();
+  }
   const b2 = await fotoKasus(page, 'P5', 'tertanda tidak hadir');
   await dlg.getByRole('button', { name: 'Hapus tanda tidak hadir' }).click();
-  await expect(dlg.getByRole('button', { name: 'Tandai tidak hadir', exact: true })).toBeVisible({ timeout: 30_000 });
-  cek(B, 'P5 Tinjau hasil', 'Tandai tidak hadir lalu Hapus tanda', 'tombol berganti dua arah', 'berganti', true, b2);
+  await expect.poll(async () => (await prisma.hiringProgress.findFirst({ where: { testSessionId: await sesiDari(K.Pb.id) }, select: { interviewOutcome: true } }))?.interviewOutcome ?? null, { timeout: 30_000 }).not.toBe('NO_SHOW');
+  await bukaTinjau();
+  const kembali = await dlg.getByRole('button', { name: 'Tandai tidak hadir', exact: true }).isVisible();
+  cek(B, 'P5 Tinjau hasil', 'Tandai tidak hadir lalu Hapus tanda', 'tanda terpasang lalu terlepas (jendela tertutup sesudah tiap tindakan, dibuka lagi)', { kembali }, kembali, b2);
   await dlg.getByRole('button', { name: 'Pindahkan ke Offering' }).click();
   const ya = page.getByRole('button', { name: /^Ya|Pindahkan$/ });
   if (await ya.first().isVisible({ timeout: 3_000 }).catch(() => false)) await ya.first().click();
