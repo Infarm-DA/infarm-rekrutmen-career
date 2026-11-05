@@ -337,6 +337,14 @@ kandidat dicentang dan menu ⋯ Agus terbuka):
 Semua selisih ukuran di atas berasal dari komponen bersama (Lencana, Tombol, bilah massal,
 menu, kepala tabel, huruf sel) — tidak diubah, sesuai aturan; menunggu keputusan pemilik.
 
+**Diperbarui 5 November 2026 (keputusan pemilik atas laporan Tahap 4):** bilah aksi massal kini
+bentuk mockup (latar hijau gelap, "N dipilih ·", tombol putih / hijau terang / bergaris cokelat /
+bergaris merah muda, keterangan kanan) di SEMUA tab beraksi massal; chip aktif berlatar arang;
+Perlu keputusan BIRU dan Tidak hadir BATA persis mockup; tanda kolom Status berhuruf awal
+besar. Baris tabel di atas soal warna lencana, bilah massal, dan chip TIDAK berlaku lagi. Yang
+tetap berbeda: ukuran lencana, tombol baris, menu ⋯, kepala kolom, huruf sel; Terjadwal tetap
+abu (mockup hijau).
+
 ## Tahap 5 — jendela jadwal satuan & massal (papan 2) — B3, B4
 
 - Satu komponen untuk 1 dan N kandidat: bagian bersama (Online/Offline + link/lokasi,
