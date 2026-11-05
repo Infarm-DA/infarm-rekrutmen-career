@@ -138,6 +138,9 @@ export function bolehTidakLolosMassal(d: DasarTidakLolos): boolean {
   // Psikotes (9g, Tahap 3 rencana 9i, 31 Oktober 2026): termasuk yang sudah punya
   // hasil. Yang sedang mengerjakan sudah ditolak `pilihTidakLolos()` di atas.
   if (d.tab === 'PSIKOTES') return true;
+  // Interview (9j butir 3, jawaban benturan 10): pola tab Psikotes — satu alasan
+  // untuk semua atau per kandidat, lewat konfirmasi akhir yang sama.
+  if (d.tab === 'INTERVIEW') return true;
   // Cadangan yang belum punya hasil (ditahan di tahap CV) — aturan lama tab
   // Cadangan, tetap.
   if (d.tab === 'CADANGAN') return p.jalur === 'ABAIKAN' && !adaHasilDitinjau(d);

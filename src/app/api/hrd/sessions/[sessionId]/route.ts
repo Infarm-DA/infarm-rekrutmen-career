@@ -22,7 +22,7 @@ import {
   setJadwalInterview,
   tandaiLinkBaruSampai,
 } from '@/lib/sessions';
-import { setHasilInterview, setOnboarding, setPenawaran } from '@/lib/pipeline';
+import { aturTidakHadir, pindahKeOffering, setHasilInterview, setOnboarding, setPenawaran } from '@/lib/pipeline';
 import { kirimPenolakan, kirimUndanganTest } from '@/lib/mailer';
 import { bacaWaktuWib } from '@/lib/kalender';
 import { catatKirim } from '@/lib/pengiriman';
@@ -268,6 +268,15 @@ const bodySchema = z.discriminatedUnion('action', [
     /** Wajib untuk FAILED (26 Oktober 2026), bersama catatan pewawancara (`setHasilInterview`). */
     alasanKode: z.enum(KODE_ALASAN_TIDAK_LOLOS).nullish(),
   }),
+  /**
+   * Tab Interview (9j, Tahap 4): tanda tidak hadir (bukan keputusan) dan
+   * "Pindahkan ke Offering" (= hasil interview Lolos). Syaratnya murni di
+   * `interview-aksi.ts`; yang tidak memenuhi dijawab 409 — aksi massal
+   * menghitungnya "dilewati".
+   */
+  z.object({ action: z.literal('TANDAI_TIDAK_HADIR') }),
+  z.object({ action: z.literal('HAPUS_TIDAK_HADIR') }),
+  z.object({ action: z.literal('PINDAH_OFFERING') }),
   z.object({
     action: z.literal('OFFER'),
     status: z.enum(['PREPARED', 'SENT', 'ACCEPTED', 'DECLINED', 'WITHDRAWN']).nullable(),
@@ -1022,6 +1031,21 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
         // jadwal yang belum ada, di atas.
         note = kirim.catatan;
         payload = { email: kirim.email, emailInternal: kirim.emailInternal };
+        break;
+      }
+
+      case 'TANDAI_TIDAK_HADIR':
+      case 'HAPUS_TIDAK_HADIR': {
+        const tandai = body.action === 'TANDAI_TIDAK_HADIR';
+        await aturTidakHadir({ sessionId: params.sessionId, olehId: user.id, tandai });
+        note = tandai ? 'Menandai kandidat tidak hadir interview.' : 'Menghapus tanda tidak hadir interview.';
+        break;
+      }
+
+      case 'PINDAH_OFFERING': {
+        await pindahKeOffering({ sessionId: params.sessionId, olehId: user.id });
+        note = `Hasil wawancara: ${hasilInterviewLabel.PASSED}. Dipindahkan ke Offering.`;
+        payload = { interviewOutcome: 'PASSED' };
         break;
       }
 

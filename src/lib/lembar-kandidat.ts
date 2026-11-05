@@ -2,7 +2,7 @@ import { prisma } from './prisma';
 import { bacaTabSatuLamaran } from './hitung-tab';
 import { masihBerjalan } from './tahap';
 import { BAGIAN_INTERVIEW, tautanIkutProsesHidup, tautanMasihHidup } from './hasil-user';
-import { penilaianBerubah, penilaianTerkunci, type RekomendasiInterview } from './penilaian-interview';
+import { penilaianBerubah, penilaianTerkunci, sejakRekomendasi, tandaTidakHadir, type RekomendasiInterview } from './penilaian-interview';
 
 /**
  * Lembar Kandidat (Oktober 2026) — bagian yang menyentuh database. Aturannya
@@ -278,6 +278,60 @@ export async function ringkasPenilaianSesi(
   } catch (e) {
     // Fitur tambahan: kegagalan (mis. migrasi belum jalan) tidak boleh mematikan Progress rekrutmen.
     console.error('[lembar-kandidat] ringkasan penilaian gagal dibaca:', e);
+  }
+  return peta;
+}
+
+/**
+ * SIAPA yang menandai tidak hadir, per sesi — keterangan "ditandai {nama}" di
+ * baris tab Interview (9j). Aturan tandanya SATU, `tandaTidakHadir()`; yang di
+ * sini cuma mencari namanya (HRD dari `hrd_users`, penilai dari
+ * `position_users`). Sesi tanpa tanda tidak masuk peta. Tidak pernah melempar.
+ */
+export async function namaTidakHadirSesi(sessionIds: readonly string[]): Promise<Map<string, string>> {
+  const peta = new Map<string, string>();
+  if (sessionIds.length === 0) return peta;
+  try {
+    const sesi = await prisma.testSession.findMany({
+      where: { id: { in: [...sessionIds] } },
+      select: {
+        id: true,
+        tidakHadirPada: true,
+        tidakHadirOlehId: true,
+        tidakHadirDihapusPada: true,
+        penilaianInterview: {
+          where: { rekomendasi: 'NO_SHOW' },
+          select: {
+            positionUserId: true,
+            rekomendasi: true,
+            dikirimPada: true,
+            riwayat: { where: { rekomendasiBaru: 'NO_SHOW' }, select: { rekomendasiLama: true, rekomendasiBaru: true, pada: true } },
+          },
+        },
+      },
+    });
+    const idUser = [...new Set(sesi.flatMap((s) => s.penilaianInterview.map((p) => p.positionUserId)))];
+    const idHrd = [...new Set(sesi.map((s) => s.tidakHadirOlehId).filter((x): x is string => Boolean(x)))];
+    const [users, hrd] = await Promise.all([
+      idUser.length ? prisma.positionUser.findMany({ where: { id: { in: idUser } }, select: { id: true, nama: true } }) : [],
+      idHrd.length ? prisma.hrdUser.findMany({ where: { id: { in: idHrd } }, select: { id: true, name: true } }) : [],
+    ]);
+    const namaUser = new Map(users.map((u) => [u.id, u.nama]));
+    const namaHrd = new Map(hrd.map((u) => [u.id, u.name]));
+    for (const s of sesi) {
+      const t = tandaTidakHadir(
+        s,
+        s.penilaianInterview.map((p) => ({
+          nama: namaUser.get(p.positionUserId) ?? 'penilai',
+          rekomendasi: p.rekomendasi,
+          sejak: sejakRekomendasi(p.rekomendasi, p.dikirimPada, p.riwayat),
+        })),
+      );
+      if (!t) continue;
+      peta.set(s.id, t.sumber === 'HRD' ? ((t.olehId && namaHrd.get(t.olehId)) || 'HRD') : t.nama);
+    }
+  } catch (e) {
+    console.error('[lembar-kandidat] tanda tidak hadir gagal dibaca:', e);
   }
   return peta;
 }

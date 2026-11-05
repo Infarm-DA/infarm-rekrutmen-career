@@ -61,6 +61,10 @@ export const KEADAAN_RIWAYAT = [
   'pemetaan_berubah',
   /** Catatan tahap dicabut (hasil interview, penawaran, atau masuk kerja dikosongkan). */
   'dicabut',
+  /** Ditandai tidak hadir oleh HRD (9j) — keadaan baris berubah, tab tetap Interview. */
+  'tidak_hadir',
+  /** Tanda tidak hadir dihapus HRD (9j) — tanda dari penilai sebelum jam ini ikut gugur. */
+  'tidak_hadir_dihapus',
 ] as const;
 
 export type KeadaanRiwayat = (typeof KEADAAN_RIWAYAT)[number];

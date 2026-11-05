@@ -14,6 +14,8 @@ import { bersihkanKeluarSesi, catatKeluarSesi } from './jejak-keluar';
 import { awalHariWib } from './kalender';
 import type { KeadaanRiwayat } from './riwayat-aturan';
 import { teksAlasanTidakLolos } from './alasan-tidak-lolos';
+import { SELECT_TIDAK_HADIR, bacaTabSatuLamaran, tidakHadirSesi } from './hitung-tab';
+import { bolehHapusTidakHadir, bolehPindahOffering, bolehTandaiTidakHadir } from './interview-aksi';
 
 /**
  * Penulisan `hiring_progress` + riwayat tahap lamaran yang memegang sesinya
@@ -363,4 +365,68 @@ export async function setOnboarding(args: {
         },
       }),
   );
+}
+
+/**
+ * "Tandai tidak hadir" / "Hapus tanda tidak hadir" (9j, Tahap 4) — TANDA saja,
+ * bukan keputusan: tab tetap Interview, keadaannya jadi "Tidak hadir".
+ *
+ * Aturannya `interview-aksi.ts` (murni, `cek:tahap`), diperiksa DI DALAM
+ * transaksi yang mengunci lamarannya. Menghapus mengisi `tidakHadirDihapusPada`:
+ * pilihan "Kandidat tidak hadir" penilai yang sudah ada sebelum jam itu tidak
+ * menyalakan tandanya lagi (`tandaTidakHadir()`). Siapa & kapan tercatat di
+ * riwayat tahap.
+ */
+export async function aturTidakHadir(args: { sessionId: string; olehId: string; tandai: boolean }) {
+  const { sessionId, olehId, tandai } = args;
+  return denganRiwayat({ sessionId }, async (tx, riwayat) => {
+    const sesi = await tx.testSession.findUnique({
+      where: { id: sessionId },
+      select: { interviewAt: true, ...SELECT_TIDAK_HADIR },
+    });
+    if (!sesi) throw new SessionActionError('Sesi tidak ditemukan.');
+    const tab = [...riwayat.sebelum.values()][0]?.tab;
+    if (!tab) throw new SessionActionError('Sesi ini tidak punya lamaran.');
+    const dasar = { tab, interviewAt: sesi.interviewAt, tidakHadir: tidakHadirSesi(sesi) };
+    const sekarang = new Date();
+    const cek = tandai ? bolehTandaiTidakHadir(dasar, sekarang) : bolehHapusTidakHadir(dasar);
+    if (!cek.boleh) throw new SessionActionError(cek.sebab);
+    await tx.testSession.update({
+      where: { id: sessionId },
+      data: tandai
+        ? { tidakHadirPada: sekarang, tidakHadirOlehId: olehId }
+        : { tidakHadirPada: null, tidakHadirOlehId: null, tidakHadirDihapusPada: sekarang },
+    });
+    await riwayat.catat({
+      keadaan: tandai ? 'tidak_hadir' : 'tidak_hadir_dihapus',
+      olehId,
+      testSessionId: sessionId,
+    });
+  });
+}
+
+/**
+ * "Pindahkan ke Offering" (9j butir 9) = mencatat lolos interview; tabnya
+ * pindah sendiri (`tabSekitarInterview()`: PASSED → Offering). Syaratnya
+ * `bolehPindahOffering()` — jadwal sudah dimulai, tidak bertanda tidak hadir —
+ * diperiksa lebih dulu; jalan tulisnya tetap `setHasilInterview()` (riwayat
+ * "diputuskan" ikut di sana).
+ */
+export async function pindahKeOffering(args: { sessionId: string; olehId: string }) {
+  const sesi = await prisma.testSession.findUnique({
+    where: { id: args.sessionId },
+    select: { interviewAt: true, applications: { select: { id: true }, take: 1 }, ...SELECT_TIDAK_HADIR },
+  });
+  if (!sesi) throw new SessionActionError('Sesi tidak ditemukan.');
+  const lamaranId = sesi.applications[0]?.id;
+  if (!lamaranId) throw new SessionActionError('Sesi ini tidak punya lamaran.');
+  const sekarang = new Date();
+  const posisi = await bacaTabSatuLamaran(lamaranId, sekarang);
+  if (!posisi) throw new SessionActionError('Lamaran tidak ditemukan.');
+  const cek = bolehPindahOffering(
+    { tab: posisi.tab, interviewAt: sesi.interviewAt, tidakHadir: tidakHadirSesi(sesi) },
+    sekarang,
+  );
+  if (!cek.boleh) throw new SessionActionError(cek.sebab);
+  return setHasilInterview({ sessionId: args.sessionId, hasil: InterviewOutcome.PASSED, olehId: args.olehId });
 }
