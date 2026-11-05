@@ -15,6 +15,15 @@ export const KELAS_TABEL = {
   sel: 'border-b border-zinc-100 px-3 py-3 align-top text-isi',
   baris: '',
   terpilih: 'bg-brand-25',
+  /**
+   * Tabel Progress rekrutmen ("tabel pakem", 9j — keputusan pemilik 5 November
+   * 2026): angka mockup tab Interview papan 1. Kepala 11/600 berjarak .06em,
+   * cokelat tanah, tanpa latar, padding 14×12 (tinggi 45). Sel 14px, padding
+   * 14×12. Tabel lain di dashboard tetap memakai `kepala`/`sel` di atas.
+   */
+  kepalaPakem:
+    'border-b border-zinc-200 bg-white px-3 py-3.5 text-left text-label font-semibold uppercase tracking-label text-soil-700',
+  selPakem: 'border-b border-zinc-100 px-3 py-3.5 align-top text-dasar',
 } as const;
 
 export function KepalaKolom({

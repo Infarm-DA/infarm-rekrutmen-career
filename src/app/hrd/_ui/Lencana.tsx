@@ -1,7 +1,8 @@
 import { KELAS_LENCANA, type NadaLencana } from '@/lib/lencana';
 
 /**
- * Lencana berbentuk pil (mockup Oktober 2026): 11px tebal 600, sudut penuh.
+ * Lencana berbentuk pil: 12px tebal 600, padding 3×9, tinggi 22px, sudut penuh —
+ * angka mockup tab Interview papan 1 (keputusan pemilik 5 November 2026; dulu 11px, 2×8).
  *
  * Satu-satunya bentuk lencana di dashboard — `Pil` di Panel.tsx cuma pembungkus
  * yang meneruskan ke sini, supaya status yang datang dari `labels.ts` (berupa
@@ -36,7 +37,7 @@ export function Lencana({
   return (
     <span
       title={title}
-      className={`inline-flex items-center gap-[5px] whitespace-nowrap rounded-full px-2 py-0.5 text-label font-semibold ${
+      className={`inline-flex items-center gap-[5px] whitespace-nowrap rounded-full px-[9px] py-[3px] text-meta font-semibold ${
         kelas ?? KELAS_LENCANA[nada]
       } ${className}`}
     >

@@ -17,11 +17,11 @@
  */
 
 export type VarianTombol = 'utama' | 'sekunder' | 'bahaya' | 'bahayaGaris' | 'cadangan';
-/** kecil = 7×12 (tabel, bilah), sedang = 8×14 (pop-up), besar = 9×16 (keputusan). */
-export type UkuranTombol = 'kecil' | 'sedang' | 'besar' | 'ikon';
+/** kecil = 7×12 (tabel, bilah), sedang = 8×14 (pop-up), besar = 9×16 (keputusan), baris = tombol utama baris Progress rekrutmen (36px, 14/600). */
+export type UkuranTombol = 'kecil' | 'sedang' | 'besar' | 'ikon' | 'baris';
 
 const DASAR =
-  'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border text-isi font-medium transition disabled:cursor-not-allowed disabled:opacity-45';
+  'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border transition disabled:cursor-not-allowed disabled:opacity-45';
 
 const VARIAN: Record<VarianTombol, string> = {
   utama:
@@ -35,10 +35,13 @@ const VARIAN: Record<VarianTombol, string> = {
 };
 
 const UKURAN: Record<UkuranTombol, string> = {
-  kecil: 'px-3 py-[7px]',
-  sedang: 'px-3.5 py-2',
-  besar: 'px-4 py-[9px]',
-  ikon: 'p-[7px]',
+  kecil: 'px-3 py-[7px] text-isi font-medium',
+  sedang: 'px-3.5 py-2 text-isi font-medium',
+  besar: 'px-4 py-[9px] text-isi font-medium',
+  ikon: 'p-[7px] text-isi font-medium',
+  // Tombol utama di BARIS tabel Progress rekrutmen — angka mockup papan 1 (keputusan
+  // pemilik 5 November 2026): tinggi 36, padding 7×13 (+garis 1px = 14), 14px tebal 600.
+  baris: 'px-[13px] py-[7px] text-dasar font-semibold',
 };
 
 export function kelasTombol(

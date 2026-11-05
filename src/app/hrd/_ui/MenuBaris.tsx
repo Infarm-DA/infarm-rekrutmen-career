@@ -22,7 +22,8 @@ export const TombolTitikTiga = forwardRef<
       type="button"
       aria-label={label}
       title={label}
-      className={kelasTombol('sekunder', 'ikon', className)}
+      // Mockup papan 1 (keputusan pemilik 5 November 2026): 36×38, sudut 8, garis 1px.
+      className={kelasTombol('sekunder', 'ikon', `h-[38px] w-9 !p-0 ${className}`)}
       {...sisa}
     >
       <IconTitikTiga className="h-4 w-4" />
@@ -32,7 +33,8 @@ export const TombolTitikTiga = forwardRef<
 
 /** Panel menu: putih, sudut 12px, bayangan besar, butir selebar panel. */
 export const KELAS_PANEL_MENU =
-  'flex flex-col rounded-xl border border-zinc-200 bg-white p-1.5 text-left shadow-lg';
+  // Mockup papan 1: sudut 10, padding 6, garis 1px; butir 14/400, tinggi 36.
+  'flex flex-col rounded-[10px] border border-zinc-200 bg-white p-1.5 text-left shadow-lg';
 
 /**
  * Garis pemisah antar kelompok butir (mockup Oktober 2026: keputusan · rincian
@@ -54,5 +56,5 @@ export function kelasButirMenu(nada: 'biasa' | 'bahaya' | 'cadangan' = 'biasa'):
       : nada === 'cadangan'
         ? 'text-soil-600 hover:bg-soil-100 hover:text-soil-700'
         : 'text-tinta hover:bg-zinc-100 hover:text-tinta';
-  return `block w-full rounded-lg px-2.5 py-2 text-left text-isi font-medium transition disabled:cursor-not-allowed disabled:opacity-45 ${warna}`;
+  return `block w-full rounded-lg px-3 py-2 text-left text-dasar font-normal transition disabled:cursor-not-allowed disabled:opacity-45 ${warna}`;
 }
