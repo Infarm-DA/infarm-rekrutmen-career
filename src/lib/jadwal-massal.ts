@@ -1,0 +1,93 @@
+import { bacaTautan } from './screening';
+
+/**
+ * Aturan jendela jadwal interview (9j Tahap 5–6, mockup papan 2–3). Murni —
+ * tanpa database, tanpa jam mesin (sekarang diterima sebagai argumen) — dipakai
+ * layar DAN route, dikunci `npm run cek:jadwal`.
+ */
+
+export type JenisInterview = 'ONLINE' | 'OFFLINE';
+export type SaluranUndangan = 'EMAIL' | 'WHATSAPP' | 'LUAR';
+
+/** Pilihan lama interview (menit) — sama dengan jendela jadwal yang lama. */
+export const PILIHAN_MENIT = [30, 45, 60, 90, 120] as const;
+
+/**
+ * "Isi otomatis: mulai [tanggal] pukul [jam], berurutan tiap [N] menit" (9j
+ * butir 4). Menghasilkan `YYYY-MM-DDTHH:mm` WIB untuk tiap kandidat, berurutan.
+ * Yang melewati tengah malam DITOLAK, bukan dipindah ke hari berikutnya diam-
+ * diam: interview pukul 00.30 hampir pasti salah ketik, dan yang menemukannya
+ * kandidat.
+ */
+export function susunJamBerurutan(a: {
+  tanggal: string;
+  jam: string;
+  tiapMenit: number;
+  jumlah: number;
+}): { ok: true; waktu: string[] } | { ok: false; sebab: string } {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(a.tanggal)) return { ok: false, sebab: 'Tanggal mulai belum diisi.' };
+  const m = /^(\d{2}):(\d{2})$/.exec(a.jam);
+  if (!m) return { ok: false, sebab: 'Jam mulai belum diisi.' };
+  if (!Number.isInteger(a.tiapMenit) || a.tiapMenit < 5 || a.tiapMenit > 480) {
+    return { ok: false, sebab: 'Jarak antar-kandidat antara 5 dan 480 menit.' };
+  }
+  const awal = Number(m[1]) * 60 + Number(m[2]);
+  const waktu: string[] = [];
+  for (let i = 0; i < a.jumlah; i++) {
+    const menit = awal + i * a.tiapMenit;
+    if (menit >= 24 * 60) {
+      return {
+        ok: false,
+        sebab: `Jadwal kandidat ke-${i + 1} melewati tengah malam. Mulai lebih awal, perpendek jaraknya, atau bagi pilihannya.`,
+      };
+    }
+    const jj = String(Math.floor(menit / 60)).padStart(2, '0');
+    const mm = String(menit % 60).padStart(2, '0');
+    waktu.push(`${a.tanggal}T${jj}:${mm}`);
+  }
+  return { ok: true, waktu };
+}
+
+/**
+ * Tempat interview menurut jenisnya (9j butir 4): Online → link meeting
+ * http/https (yang tidak terbaca ditolak, bukan ditebak); Offline → alamat/
+ * ruangan. Keduanya wajib — undangan tanpa tempat tidak bisa didatangi.
+ * Mengembalikan isi yang dirapikan (link dilengkapi `https://`).
+ */
+export function periksaTempat(
+  jenis: JenisInterview,
+  isi: string,
+): { ok: true; lokasi: string } | { ok: false; sebab: string } {
+  const t = isi.trim();
+  if (jenis === 'ONLINE') {
+    if (!t) return { ok: false, sebab: 'Link meeting wajib diisi untuk interview Online.' };
+    const link = bacaTautan(t);
+    if (!link) return { ok: false, sebab: 'Link meeting tidak terbaca — tempel alamat lengkap, mis. https://meet.google.com/…' };
+    return { ok: true, lokasi: link };
+  }
+  if (!t) return { ok: false, sebab: 'Lokasi wajib diisi untuk interview Offline.' };
+  return { ok: true, lokasi: t };
+}
+
+/**
+ * Konfirmasi massal (9j butir 11, jawaban benturan 11): "akan mengirim N surat,
+ * sisa jatah M per jam". N > M DITOLAK dengan saran membagi pilihan.
+ */
+export function ringkasJatah(n: number, sisa: number): { boleh: boolean; teks: string } {
+  const teks = `Akan mengirim ${n} surat, sisa jatah ${Math.max(0, sisa)} per jam.`;
+  if (n > sisa) {
+    return {
+      boleh: false,
+      teks: `${teks} Jatahnya tidak cukup — bagi pilihannya (kirim sebagian dulu), atau pakai WhatsApp / "Simpan jadwalnya saja".`,
+    };
+  }
+  return { boleh: true, teks };
+}
+
+/** Keterangan baris tab Interview dari saluran undangan terakhir (jawaban benturan 2). */
+export function teksSaluran(saluran: string | null): string | null {
+  if (saluran === 'EMAIL') return 'Undangan terkirim · Email';
+  if (saluran === 'WHATSAPP') return 'Undangan dibuka · WhatsApp';
+  if (saluran === 'LUAR') return 'Dikabari di luar aplikasi';
+  return null;
+}

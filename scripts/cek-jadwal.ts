@@ -1,4 +1,5 @@
 import { bacaWaktuWib, buatIcs, uidInterview, untukKotakIsian, tulisWaktuWib } from '../src/lib/kalender';
+import { periksaTempat, ringkasJatah, susunJamBerurutan, teksSaluran } from '../src/lib/jadwal-massal';
 
 /**
  * Memeriksa pembuat undangan kalender.
@@ -163,6 +164,32 @@ console.log(
     .map((b) => `  ${b}`)
     .join('\n'),
 );
+
+// ── Jendela jadwal 9j (Tahap 5–6): jam berurutan, tempat, jatah, saluran ──
+{
+  const r = susunJamBerurutan({ tanggal: '2026-11-10', jam: '09:00', tiapMenit: 60, jumlah: 3 });
+  periksa('jam berurutan: 09.00, 10.00, 11.00', r.ok && r.waktu.join() === '2026-11-10T09:00,2026-11-10T10:00,2026-11-10T11:00');
+  const r2 = susunJamBerurutan({ tanggal: '2026-11-10', jam: '22:30', tiapMenit: 45, jumlah: 3 });
+  periksa('jam berurutan: melewati tengah malam DITOLAK, menyebut kandidat ke berapa', !r2.ok && r2.sebab.includes('ke-3'));
+  periksa('jam berurutan: 23.15 tepat sebelum tengah malam boleh', susunJamBerurutan({ tanggal: '2026-11-10', jam: '22:30', tiapMenit: 45, jumlah: 2 }).ok);
+  periksa('jam berurutan: tanpa tanggal ditolak', !susunJamBerurutan({ tanggal: '', jam: '09:00', tiapMenit: 60, jumlah: 1 }).ok);
+  periksa('jam berurutan: jarak 0 ditolak', !susunJamBerurutan({ tanggal: '2026-11-10', jam: '09:00', tiapMenit: 0, jumlah: 2 }).ok);
+
+  const on = periksaTempat('ONLINE', 'meet.google.com/abc-defg-hij');
+  periksa('Online: link dilengkapi https://', on.ok && on.lokasi === 'https://meet.google.com/abc-defg-hij');
+  periksa('Online: bukan link ditolak', !periksaTempat('ONLINE', 'Ruang Rapat 2').ok);
+  periksa('Online: javascript: ditolak', !periksaTempat('ONLINE', 'javascript:alert(1)').ok);
+  periksa('Online: kosong ditolak', !periksaTempat('ONLINE', '  ').ok);
+  periksa('Offline: lokasi apa adanya', (() => { const o = periksaTempat('OFFLINE', ' Kantor Infarm Bogor '); return o.ok && o.lokasi === 'Kantor Infarm Bogor'; })());
+  periksa('Offline: kosong ditolak', !periksaTempat('OFFLINE', '').ok);
+
+  periksa('jatah: kalimat "akan mengirim N surat, sisa jatah M per jam"', ringkasJatah(3, 140).teks === 'Akan mengirim 3 surat, sisa jatah 140 per jam.' && ringkasJatah(3, 140).boleh);
+  periksa('jatah: N > M ditolak dengan saran membagi', !ringkasJatah(12, 5).boleh && ringkasJatah(12, 5).teks.includes('bagi pilihannya'));
+  periksa('jatah: tepat sama boleh', ringkasJatah(5, 5).boleh);
+
+  periksa('saluran: tiga keterangan baris', [teksSaluran('EMAIL'), teksSaluran('WHATSAPP'), teksSaluran('LUAR'), teksSaluran(null)].join('|') ===
+    'Undangan terkirim · Email|Undangan dibuka · WhatsApp|Dikabari di luar aplikasi|');
+}
 
 if (gagal > 0) {
   console.log(`\n${gagal} pemeriksaan GAGAL.\n`);
