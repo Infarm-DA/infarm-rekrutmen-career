@@ -376,6 +376,61 @@ Screenshot semua tab + sedang memuat `uji/hasil/mockup-banding/tabel-pakem/` (te
   "Perubahan jadwal interview" + kalender revisi naik (kode yang ada). Lihat Benturan 14
   (nasib penilaian lama).
 
+**Tahap 5–6 SELESAI (5 November 2026)** — commit `32e048c` (aturan murni), `4670edd` (server),
+`d9fc864` (layar), `01d75f3` (perbaikan dari uji layar), `d56b6fc` (uji & screenshot).
+
+- **Jendela jadwal satuan & massal** (`JendelaJadwal`, 900px): satu komponen untuk 1..N kandidat
+  SATU lowongan (beda lowongan ditolak sebelum dibuka). Bagian bersama (Online/Offline +
+  link/lokasi, lama, catatan), jam per kandidat + "isi otomatis berurutan"
+  (`susunJamBerurutan()`, lewat tengah malam ditolak), penilai (bawaan "ikut interview"),
+  saluran Email · WhatsApp (antrean) · di luar aplikasi. Yang sudah dijadwalkan dilewati
+  beserta sebabnya. Disimpan satu per satu lewat `SCHEDULE_INTERVIEW` / `INTERVIEW_LANGSUNG`
+  (kemajuan, yang gagal disebut namanya). Kirim massal tidak memaksa email (B3).
+- **Konfirmasi jatah** (butir 11): "Akan mengirim N surat, sisa jatah M per jam" — N = email
+  kandidat + satu undangan per penilai per kandidat; N > M DITOLAK dengan saran membagi.
+  Hitungan jatah kini ikut surat interview (`emailTerpakaiSejamIni()`, dipakai penjaga server
+  DAN konfirmasi; `GET /api/hrd/jatah-email`).
+- **Saluran tercatat** (B4): EMAIL hanya kalau surat kandidat terkirim; WHATSAPP saat WhatsApp
+  dibuka; LUAR saat dikabari di luar aplikasi (juga `CATAT_LUAR` untuk kirim ulang). Jadwal baru
+  mengosongkan saluran lama.
+- **Antrean WhatsApp interview**: sesudah disimpan, satu "Siapkan pesan" per kandidat (panel WA
+  yang ada, template Undangan interview). **Tidak disimpan di server** seperti antrean psikotes
+  (`DISIAPKAN_WA`): yang belum dibuka tetap terbaca "Undangan belum dikirim" di barisnya dan
+  bisa dibuka lagi lewat "Kirim ulang undangan". Penyimpanan antrean = pekerjaan lanjutan.
+- **Jadwalkan ulang** (`JendelaJadwalUlang`, 760px): jadwal lama dicoret (+ "Tidak hadir"),
+  isian lama terisi, penilai + "Ubah penilai", alasan opsional, saluran bawaan = terakhir.
+  Server, SATU transaksi di `setJadwalInterview()`: jadwal lama + tanda tidak hadir ke
+  `jadwal_interview_riwayat`, tanda dihapus (`tidak_hadir_dihapus_pada`), jadwal baru, riwayat
+  tahap `dijadwalkan`; revisi kalender naik → penilai menerima "Perubahan jadwal". Penilaian
+  lama dibiarkan (benturan 14).
+- **Kirim ulang undangan** (`JendelaKirimUlang`): jadwal tidak berubah; saluran terakhir bisa
+  diganti.
+- **Tempat wajib** (tambahan dari CC): Online = link http/https yang terbaca, Offline = alamat.
+- Uji kirim tertahan di staging (`uji-kirim-jadwal.ts`, 15 pemeriksaan lolos): massal email
+  Online, link salah ditolak, WhatsApp → dibuka, luar aplikasi, jadwal ulang kandidat tidak
+  hadir, kirim ulang di luar aplikasi, jatah berkurang. `cek:konsistensi` staging BERES.
+
+**Mockup vs hasil — jendela jadwal 1440×900** (papan 2 & 3; diukur dari halaman staging;
+screenshot `uji/hasil/mockup-banding/04-…`–`07-…-banding.png`):
+
+| Bagian | Mockup | Kode | Sama/berbeda |
+|---|---|---|---|
+| Lebar jendela massal / ulang | 900 / 760px, sudut 16 | 900 / 760px (`Modal lebar 'jadwal'/'ulang'`), sudut 16 | sama |
+| Judul | Montserrat 22/700 | 22/700 | sama |
+| Keterangan judul, ✕ | 13px; tombol 37px | 13px; 37px | sama |
+| Kartu bagian | padding 18, sudut 12, garis 1px | sama | sama |
+| Label bagian/isian | 11/600 huruf besar | sama (`tracking-label`, cokelat) | warna = token |
+| Isian | tinggi 40, padding 10×12, 14px, sudut 8 | 40, padding 0×12, 14px, sudut 8 | sama |
+| Saklar Online/Offline & saluran | 40px, butir 14px | 38px, butir 13px (`SaklarSegmen` bersama) | −2px — komponen bersama |
+| Kotak isi otomatis | latar hijau muda, padding 10×12, sudut 10 | sama (token `brand-25`/`brand-200`) | tombol Terapkan turun ke baris 2 karena pemilih jam 24 jam (dua dropdown) lebih lebar dari kotak "09.00" |
+| Jam (WIB) per kandidat | kotak teks "09.00" | dua dropdown 24 jam (`PilihJam`) | berbeda — keputusan 23 September 2026 (AM/PM peramban) |
+| Lencana formulir | 22px, 12/600 | 22px, 12/600 ("Belum diisi · ikut terkirim" amber, "Sudah diisi" bergaris hijau) | sama ukuran |
+| Lencana penilai | "penilai · bisa memberi komentar" hijau / "tidak diundang" abu | sama, hijau daun | sama |
+| Kaki | padding 14×28, tombol 40px 14/600 | sama (`Tombol 'jendela'`) | sama |
+| Jadwal lama (ulang) | kotak bata, lencana Tidak hadir, teks dicoret | sama (token `bata`) | sama |
+| Chip penilai (ulang) | 31px, 13/600, hijau | sama, hijau daun | sama |
+| Isian yang tidak ada di mockup | — | keterangan "di luar aplikasi" + "kirim formulir lewat" (muncul saat dipilih); nama pewawancara & email tamu lain TIDAK ada lagi di jendela baru (tamu lama dipertahankan saat jadwal ulang) | dibawa dari jendela lama / dihapus |
+
 ## Tahap 7 — Tinjau hasil, tab Penilaian interview (papan 4)
 
 - Baris jadwal, "N dari M", status formulir, ringkasan per rekomendasi, kolom "diubah N×"
