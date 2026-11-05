@@ -300,11 +300,12 @@ export const keadaanBarisLabel: Record<KeadaanBaris, { text: string; cls: string
   MENUNGGU_WA: { text: 'Dikirim lewat WA · menunggu jawaban', cls: 'bg-zinc-100 text-zinc-600' },
   SIAP_DITINJAU: { text: 'Selesai', cls: 'bg-brand-100 text-brand-800' },
   TERJADWAL: { text: 'Terjadwal', cls: 'bg-zinc-100 text-zinc-600' },
-  // Tab Interview gabungan (9j). Perlu keputusan = hijau, arti yang sama dengan
-  // "Selesai · siap ditinjau"; mockup memakai biru, dan biru dilarang.
+  // Tab Interview gabungan (9j). Sejak 5 November 2026 (keputusan pemilik) warna
+  // mockup: Perlu keputusan BIRU (pengecualian tertulis atas larangan biru),
+  // Tidak hadir BATA.
   BELUM_DIJADWALKAN: { text: 'Belum dijadwalkan', cls: 'bg-amber-100 text-amber-800' },
-  PERLU_KEPUTUSAN: { text: 'Perlu keputusan', cls: 'bg-brand-100 text-brand-800' },
-  TIDAK_HADIR: { text: 'Tidak hadir', cls: 'bg-rose-100 text-rose-700' },
+  PERLU_KEPUTUSAN: { text: 'Perlu keputusan', cls: 'bg-biru-100 text-biru-800' },
+  TIDAK_HADIR: { text: 'Tidak hadir', cls: 'bg-bata-100 text-bata-800' },
   PERLU_TINDAKAN: { text: 'Perlu ditindaklanjuti', cls: 'bg-amber-100 text-amber-800' },
   KEDALUWARSA: { text: 'Kedaluwarsa', cls: 'bg-rose-100 text-rose-700' },
   LINK_BARU_BELUM_DIKIRIM: { text: 'Link baru belum dikirim', cls: 'bg-rose-100 text-rose-700' },

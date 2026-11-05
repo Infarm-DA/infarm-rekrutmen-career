@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { Pil } from '../_ui/Panel';
-import { KELAS_LENCANA } from '@/lib/lencana';
+import { KELAS_LENCANA, type NadaLencana } from '@/lib/lencana';
 import { IconUnduh } from '../_ui/Icons';
 import Modal, { KakiModal } from '../_ui/Modal';
 import { GantiLink } from '../_ui/GantiLink';
@@ -67,7 +67,7 @@ import { POSISI_DITUTUP, lowonganDitutup, opsiLowongan } from '@/lib/lowongan-pi
 import { SuntingLamaran } from './SuntingLamaran';
 import { LABEL_SUMBER, sebutanSumber, type SumberLamaran } from '@/lib/sumber-lamaran';
 import { kelasTombol } from '../_ui/Tombol';
-import { BilahTindakanMassal } from '../_ui/BilahTindakanMassal';
+import { BilahTindakanMassal, kelasTombolBilah } from '../_ui/BilahTindakanMassal';
 import { Lencana } from '../_ui/Lencana';
 import { ChipSaring } from '../_ui/Chip';
 import { KELAS_KARTU } from '../_ui/Kartu';
@@ -2875,11 +2875,11 @@ export default function LamaranList({
               borongan berarti sebagian mengerjakan tes yang tidak sesuai
               posisinya. Kalimatnya jadi keterangan bilah (mockup Oktober 2026). */}
           <BilahTindakanMassal
-            judul={`${terpilih.length} kandidat dipilih`}
+            judul={`${terpilih.length} dipilih`}
             keterangan={
               massalBusy ? (
                 <>
-                  <strong className="font-semibold text-tinta">
+                  <strong className="font-semibold text-white">
                     Mengerjakan… {massalBusy.selesai}/{massalBusy.total}
                   </strong>{' '}
                   Boleh membuka CV. Jangan pindah tab, muat ulang, atau menutup halaman ini
@@ -2890,7 +2890,7 @@ export default function LamaranList({
                   ? 'Satu pop-up yang sama dengan tombol di baris — hanya isinya banyak orang.'
                   : tab === 'LOLOS_CV' || tab === 'PSIKOTES'
                     ? 'Masing-masing memakai isi dan template lowongannya sendiri. WhatsApp tampil sebagai antrean yang Anda buka satu per satu.'
-                    : 'Yang dipilih dikerjakan satu per satu; yang gagal disebut namanya.'
+                    : 'Yang tidak memenuhi syarat dilewati beserta alasannya'
               )
             }
           >
@@ -2901,7 +2901,7 @@ export default function LamaranList({
                 {MASSAL_TAB[tab].includes('KIRIM_FORM') && (
                   <button
                     onClick={() => setFormMassalFor(terpilih.map((i) => i.id))}
-                    className={kelasTombol('utama', 'kecil')}
+                    className={kelasTombolBilah('utama')}
                   >
                     Kirim form screening lewat email…
                   </button>
@@ -2930,7 +2930,7 @@ export default function LamaranList({
                         ids: terpilih.map((i) => i.id),
                       });
                     }}
-                    className={kelasTombol('utama', 'kecil')}
+                    className={kelasTombolBilah('utama')}
                   >
                     Kirim prescreening…
                   </button>
@@ -2939,7 +2939,7 @@ export default function LamaranList({
                 {MASSAL_TAB[tab].includes('KIRIM_TES') && (
                   <button
                     onClick={() => setKirimFor({ jenis: 'PSIKOTES', ids: terpilih.map((i) => i.id) })}
-                    className={kelasTombol('utama', 'kecil')}
+                    className={kelasTombolBilah('utama')}
                   >
                     Kirim link psikotes…
                   </button>
@@ -2948,7 +2948,7 @@ export default function LamaranList({
                 {MASSAL_TAB[tab].includes('KIRIM_UJIAN') && (
                   <button
                     onClick={() => setUjianMassalFor(terpilih.map((i) => i.id))}
-                    className={kelasTombol('utama', 'kecil')}
+                    className={kelasTombolBilah('utama')}
                   >
                     Kirim tautan ujian…
                   </button>
@@ -2957,7 +2957,7 @@ export default function LamaranList({
                 {MASSAL_TAB[tab].includes('KIRIM_UNDANGAN') && (
                   <button
                     onClick={() => setUndanganMassalFor(terpilih.map((i) => i.id))}
-                    className={kelasTombol('utama', 'kecil')}
+                    className={kelasTombolBilah('utama')}
                   >
                     Kirim undangan interview…
                   </button>
@@ -2971,7 +2971,7 @@ export default function LamaranList({
                   <button
                     disabled
                     title="Jendela jadwal massal menyusul (Tahap 5) — sementara atur jadwal per baris."
-                    className={kelasTombol('sekunder', 'kecil')}
+                    className={kelasTombolBilah('putih')}
                   >
                     Atur jadwal &amp; kirim undangan…
                   </button>
@@ -2979,7 +2979,7 @@ export default function LamaranList({
                 {MASSAL_TAB[tab].includes('PINDAH_OFFERING') && (
                   <button
                     onClick={() => setTanyaOffering(terpilih.map((i) => i.id))}
-                    className={kelasTombol('utama', 'kecil')}
+                    className={kelasTombolBilah('utama')}
                   >
                     Pindahkan ke Offering…
                   </button>
@@ -3021,7 +3021,7 @@ export default function LamaranList({
                       setError(null);
                       setHasilMassalFor(terpilih.map((i) => i.testSessionId as string));
                     }}
-                    className={kelasTombol('utama', 'kecil')}
+                    className={kelasTombolBilah('utama')}
                   >
                     Kirim hasil ke user…
                   </button>
@@ -3034,7 +3034,7 @@ export default function LamaranList({
                 {MASSAL_TAB[tab].includes('LOLOS_CV') && (
                   <button
                     onClick={() => setPindahFor(terpilih.map((i) => i.id))}
-                    className={kelasTombol('utama', 'kecil')}
+                    className={kelasTombolBilah('utama')}
                   >
                     Pindahkan ke Lolos CV…
                   </button>
@@ -3043,7 +3043,7 @@ export default function LamaranList({
                 {MASSAL_TAB[tab].includes('PINDAH_PSIKOTES') && (
                   <button
                     onClick={() => setTanyaPindah(terpilih.map((i) => i.id))}
-                    className={kelasTombol('utama', 'kecil')}
+                    className={kelasTombolBilah('utama')}
                   >
                     Pindahkan ke Psikotes…
                   </button>
@@ -3051,7 +3051,7 @@ export default function LamaranList({
                 {MASSAL_TAB[tab].includes('PINDAH_INTERVIEW') && (
                   <button
                     onClick={() => setTanyaKeputusanTes({ jenis: 'INTERVIEW', ids: terpilih.map((i) => i.id) })}
-                    className={kelasTombol('utama', 'kecil')}
+                    className={kelasTombolBilah('utama')}
                   >
                     Pindahkan ke tahap berikutnya…
                   </button>
@@ -3059,7 +3059,7 @@ export default function LamaranList({
                 {MASSAL_TAB[tab].includes('CADANGKAN_TES') && (
                   <button
                     onClick={() => setTanyaKeputusanTes({ jenis: 'RESERVE', ids: terpilih.map((i) => i.id) })}
-                    className={kelasTombol('cadangan', 'kecil')}
+                    className={kelasTombolBilah('cadangan')}
                   >
                     Cadangkan…
                   </button>
@@ -3069,7 +3069,7 @@ export default function LamaranList({
                     onClick={() =>
                       setTanyaCadangan(terpilih.map((i) => ({ id: i.id, nama: i.applicantName ?? i.applicantEmail })))
                     }
-                    className={kelasTombol('cadangan', 'kecil')}
+                    className={kelasTombolBilah('cadangan')}
                   >
                     Cadangkan…
                   </button>
@@ -3097,13 +3097,13 @@ export default function LamaranList({
                       setError(null);
                       setKeluarFor({ ids: jalan.map((i) => i.id), tahap: tab, dilewati: lewat });
                     }}
-                    className={kelasTombol('bahayaGaris', 'kecil')}
+                    className={kelasTombolBilah('bahaya')}
                   >
                     Tidak lolos…
                   </button>
                 )}
 
-                <button onClick={() => setPilih([])} className={kelasTombol('sekunder', 'kecil')}>
+                <button onClick={() => setPilih([])} className={kelasTombolBilah('hantu')}>
                   Batal pilih
                 </button>
               </>
@@ -3766,7 +3766,7 @@ export default function LamaranList({
                     // Sebelum link tes ada, status lamaran memang jawabannya —
                     // "Belum screening", "Lolos CV", "Dipertimbangkan".
                     if (it.tab === 'BELUM_SCREENING') {
-                      return <Pil {...badge} />;
+                      return <PilStatus {...badge} />;
                     }
                     // Interview (9j, Tahap 4, mockup papan 1): lencana keadaan di
                     // baris pertama, keterangannya di baris kedua — yang relevan
@@ -3784,12 +3784,12 @@ export default function LamaranList({
                               baris lencana supaya sel tetap dua baris. */}
                           {k === 'TERJADWAL' && it.screening && (
                             <Lencana nada={it.screening.status === 'MENUNGGU' ? 'amber' : 'hijau'}>
-                              {it.screening.status === 'MENUNGGU' ? 'formulir belum diisi' : 'formulir diisi'}
+                              {it.screening.status === 'MENUNGGU' ? 'Formulir belum diisi' : 'Formulir diisi'}
                             </Lencana>
                           )}
                           <span className="basis-full" aria-hidden />
                           {k === 'TIDAK_HADIR' && iv?.tidakHadirOleh && (
-                            <span className="truncate text-meta text-tinta-redup">ditandai {iv.tidakHadirOleh}</span>
+                            <span className="truncate text-meta text-tinta-redup">Ditandai {iv.tidakHadirOleh}</span>
                           )}
                           {k === 'PERLU_KEPUTUSAN' && it.penilaian && (
                             <Lencana nada="netral">
@@ -3807,11 +3807,11 @@ export default function LamaranList({
                       return (
                         <>
                           <Lencana nada={k.nada} titik={it.keadaan === 'SIAP_DITINJAU'}>
-                            {k.teks}
+                            {besar(k.teks)}
                           </Lencana>
                           {k.sub && (
                             <span className="max-w-full truncate text-meta text-tinta-redup" title={k.sub}>
-                              {k.sub}
+                              {besar(k.sub)}
                             </span>
                           )}
                           {it.tab === 'PSIKOTES' && it.tesTotal > 0 && it.testSessionId && (
@@ -3830,7 +3830,7 @@ export default function LamaranList({
                     // Mengundurkan diri / tidak lolos: tahap tempat orangnya
                     // keluar, dicatat server (20 Oktober 2026).
                     if (it.tab === 'MENGUNDURKAN_DIRI' && it.tahapKeluar) {
-                      return <Pil text={`mundur di ${tabLamaranLabel[it.tahapKeluar].text}`} cls="bg-zinc-100 text-zinc-600" />;
+                      return <PilStatus text={`mundur di ${tabLamaranLabel[it.tahapKeluar].text}`} cls="bg-zinc-100 text-zinc-600" />;
                     }
 
                     /**
@@ -3852,15 +3852,15 @@ export default function LamaranList({
                     if (it.tab === 'CADANGAN' && it.tahapCadangan) {
                       return (
                         <span title={it.cadanganAlasan ?? undefined}>
-                          <Pil text={`dicadangkan di ${tabLamaranLabel[it.tahapCadangan].text}`} cls="bg-soil-100 text-soil-600" />
+                          <PilStatus text={`dicadangkan di ${tabLamaranLabel[it.tahapCadangan].text}`} cls="bg-soil-100 text-soil-600" />
                         </span>
                       );
                     }
                     if ((it.tab === 'TIDAK_LOLOS' || it.tab === 'CADANGAN') && it.tahapKeluar) {
-                      return <Pil text={`gugur di ${tabLamaranLabel[it.tahapKeluar].text}`} cls="bg-zinc-100 text-zinc-600" />;
+                      return <PilStatus text={`gugur di ${tabLamaranLabel[it.tahapKeluar].text}`} cls="bg-zinc-100 text-zinc-600" />;
                     }
                     if (it.tab === 'CADANGAN' || it.tab === 'TIDAK_LOLOS') {
-                      return it.status === 'LINKED' ? null : <Pil {...badge} />;
+                      return it.status === 'LINKED' ? null : <PilStatus {...badge} />;
                     }
 
 
@@ -3878,7 +3878,7 @@ export default function LamaranList({
                       ditandai: yang baru dikirim tadi pagi bukan orang yang
                       menghilang. */}
                   {it.diamSejak && hariSejak(it.diamSejak, sekarangMs) >= 1 && (
-                    <Pil
+                    <PilStatus
                       text={`diam ${hariSejak(it.diamSejak, sekarangMs)} hari`}
                       cls={
                         hariSejak(it.diamSejak, sekarangMs) >= BATAS_DIAM_HARI
@@ -3889,19 +3889,19 @@ export default function LamaranList({
                   )}
                   {(() => {
                     const k = keadaanSesudahTes(it);
-                    return k ? <Pil {...k} /> : null;
+                    return k ? <PilStatus {...k} /> : null;
                   })()}
                   {/* Formulir data diri & "N dari M penilai" tab Interview kini di
                       cabang Interview di atas (9j, Tahap 4) — per keadaan. */}
                   {it.tab === 'INTERVIEW' && (it.penilaian?.berubah ?? 0) > 0 && (
-                    <Pil text="penilaian berubah" cls="bg-amber-100 text-amber-800" />
+                    <PilStatus text="penilaian berubah" cls="bg-amber-100 text-amber-800" />
                   )}
                   {/* Data diri kandidat yang berbeda dari lamarannya BUKAN
                       kesalahan — itu temuan yang perlu diperiksa orang, dan
                       karena itu tetap tampil di baris, bukan disembunyikan di
                       dalam rincian. */}
                   {beda.length > 0 && (
-                    <Pil
+                    <PilStatus
                       text={`${beda.join(' & ')} berbeda`}
                       cls="bg-amber-100 text-amber-800"
                     />
@@ -3910,7 +3910,7 @@ export default function LamaranList({
                       email. Peringatan saja — padam setelah Ubah data disimpan. */}
                   {perluCekNama({ nama: it.applicantName, email: it.applicantEmail, namaDicek: it.namaDicek }) && (
                     <span title={`Nama tampak seperti nama akun: ${alasanCekNama(it.applicantName, it.applicantEmail).join(', ')}. Betulkan lewat Detail kandidat → Edit.`}>
-                      <Pil text="cek nama" cls="bg-amber-100 text-amber-800" />
+                      <PilStatus text="cek nama" cls="bg-amber-100 text-amber-800" />
                     </span>
                   )}
                 </div>
@@ -6365,24 +6365,37 @@ function Baris({
 }
 
 /**
- * Lencana & chip tab Interview (9j butir 2; keputusan atas laporan Tahap 1–3
- * butir 2): Perlu keputusan HIJAU, Terjadwal abu, Belum dijadwalkan kuning,
- * Tidak hadir merah (token yang sama dengan "galat/menolak" — keadaan yang
- * menuntut keputusan lain). Tanpa biru. Status selalu bertulisan.
+ * Lencana & chip tab Interview (9j butir 2). Warna sejak keputusan pemilik
+ * 5 November 2026 mengikuti mockup papan 1: Perlu keputusan BIRU (satu-satunya
+ * biru di aplikasi — supaya HRD langsung tahu bolanya di tangannya), Tidak hadir
+ * BATA, Terjadwal abu, Belum dijadwalkan kuning. Status selalu bertulisan.
  */
-const LABEL_KEADAAN_INTERVIEW: Record<KeadaanInterview, { teks: string; nada: 'hijau' | 'netral' | 'amber' | 'merah' }> = {
+const LABEL_KEADAAN_INTERVIEW: Record<KeadaanInterview, { teks: string; nada: NadaLencana }> = {
   BELUM_DIJADWALKAN: { teks: 'Belum dijadwalkan', nada: 'amber' },
   TERJADWAL: { teks: 'Terjadwal', nada: 'netral' },
-  PERLU_KEPUTUSAN: { teks: 'Perlu keputusan', nada: 'hijau' },
-  TIDAK_HADIR: { teks: 'Tidak hadir', nada: 'merah' },
+  PERLU_KEPUTUSAN: { teks: 'Perlu keputusan', nada: 'biru' },
+  TIDAK_HADIR: { teks: 'Tidak hadir', nada: 'bata' },
 };
+
+/**
+ * Tanda di kolom Status SELALU berhuruf awal besar (keputusan pemilik
+ * 5 November 2026) — kalimatnya disusun di banyak tempat (label tahap, lencana
+ * psikotes, "diam N hari", …), jadi dirapikan di sini, saat digambar.
+ */
+function besar(s: string): string {
+  return s ? s.charAt(0).toLocaleUpperCase('id-ID') + s.slice(1) : s;
+}
+
+function PilStatus({ text, cls }: { text: string; cls: string }) {
+  return <Pil text={besar(text)} cls={cls} />;
+}
 
 /** Keterangan undangan di baris tab Interview (jawaban benturan 2), dari `undangan_saluran`. */
 function sebutanUndangan(saluran: string | null): { teks: string; nada: 'netral' | 'amber' } {
-  if (saluran === 'EMAIL') return { teks: 'undangan terkirim · Email', nada: 'netral' };
-  if (saluran === 'WHATSAPP') return { teks: 'undangan dibuka · WhatsApp', nada: 'netral' };
-  if (saluran === 'LUAR') return { teks: 'dikabari di luar aplikasi', nada: 'netral' };
-  return { teks: 'undangan belum dikirim', nada: 'amber' };
+  if (saluran === 'EMAIL') return { teks: 'Undangan terkirim · Email', nada: 'netral' };
+  if (saluran === 'WHATSAPP') return { teks: 'Undangan dibuka · WhatsApp', nada: 'netral' };
+  if (saluran === 'LUAR') return { teks: 'Dikabari di luar aplikasi', nada: 'netral' };
+  return { teks: 'Undangan belum dikirim', nada: 'amber' };
 }
 
 /** "10.32" menurut WIB — penanda "✓ dibuka" di kolom CV. */
