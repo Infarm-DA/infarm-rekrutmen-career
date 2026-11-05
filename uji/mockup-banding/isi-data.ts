@@ -159,6 +159,18 @@ async function main() {
     // Jalur sukses: Pindahkan ke Offering lewat route — kandidat ini pindah ke tab Offering.
     await aksiSesi(api, sesiId, { action: 'PINDAH_OFFERING' });
   });
+  // Maya "Formulir diisi" (papan 1) — keterangan yang dibandingkan dengan lencana
+  // Terjadwal (jawaban Tahap 4 butir 2). Isi formulir data diri sungguhan panjang,
+  // jadi status tautannya ditulis langsung ke staging; isinya tidak dibaca layar ini.
+  {
+    const lam = data.kandidat.maya?.lamaranId;
+    if (lam) {
+      await prisma.screeningSubmission.updateMany({
+        where: { applicationId: lam, jenis: 'FORM', status: 'MENUNGGU' },
+        data: { status: 'SETUJU', namaDiisi: `${AWALAN} Maya Anggraini` },
+      });
+    }
+  }
   // Hendra & Dewi: jadwalnya sudah lewat → "Perlu keputusan" (papan 1).
   for (const [kunci, jam] of [['hendra', '13:31'], ['dewi', '13:28']] as const) {
     const s = data.kandidat[kunci]?.sessionId;

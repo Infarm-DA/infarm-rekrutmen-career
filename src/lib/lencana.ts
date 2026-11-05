@@ -25,6 +25,10 @@ export const KELAS_LENCANA = {
   // keputusan" biru (satu-satunya biru — lihat warna.ts) dan "Tidak hadir" bata.
   biru: 'bg-biru-100 text-biru-800',
   bata: 'bg-bata-100 text-bata-800',
+  // "Terjadwal" tab Interview (hijau daun mockup) dan keterangan "Formulir diisi"
+  // yang BERGARIS — di mockup keduanya satu warna; di sini dibedakan bentuknya.
+  daun: 'bg-daun-100 text-daun-800',
+  hijauGaris: 'bg-white text-brand-800 ring-1 ring-inset ring-brand-300',
 } as const;
 
 export type NadaLencana = keyof typeof KELAS_LENCANA;

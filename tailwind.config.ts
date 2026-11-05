@@ -1,5 +1,5 @@
 import type { Config } from 'tailwindcss';
-import { ARANG, BATA, BILAH, BIRU, BRAND, SOIL, STATUS, TINTA } from './src/lib/warna';
+import { ARANG, BATA, BILAH, BIRU, BRAND, DAUN, SOIL, STATUS, TINTA } from './src/lib/warna';
 
 /**
  * Seluruh hex datang dari `src/lib/warna.ts` — lihat catatan di sana. Skala
@@ -63,6 +63,7 @@ const config: Config = {
         bilah: BILAH,
         biru: BIRU,
         bata: BATA,
+        daun: DAUN,
       },
     },
   },

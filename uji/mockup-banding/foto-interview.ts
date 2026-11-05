@@ -33,6 +33,9 @@ async function main() {
   const nama = '03-interview';
   const hasil = join(AKAR, `${nama}-hasil.png`);
   await p.screenshot({ path: hasil });
+  // Potongan dekat kolom Status (Perlu keputusan · Terjadwal · Formulir diisi berdampingan,
+  // jawaban Tahap 4 butir 2).
+  await p.screenshot({ path: join(AKAR, `${nama}-lencana.png`), clip: { x: 255, y: 555, width: 245, height: 310 } });
   const sumber = join(PAPAN, 'papan-1.png');
   if (!existsSync(sumber)) throw new Error(`papan mockup tidak ada: ${sumber}`);
   const mockup = join(AKAR, `${nama}-mockup.png`);
@@ -50,7 +53,10 @@ async function main() {
   await b.setViewportSize({ width: 1474, height: 900 });
   await b.goto(pathToFileURL(html).href);
   await diam(b, 500);
-  await b.screenshot({ path: join(AKAR, `${nama}-banding.png`), fullPage: true });
+  // Berkas yang sedang dibuka di penampil gambar Windows terkunci — tulis ke nama lain.
+  await b
+    .screenshot({ path: join(AKAR, `${nama}-banding.png`), fullPage: true })
+    .catch(() => b.screenshot({ path: join(AKAR, `${nama}-banding-baru.png`), fullPage: true }));
   await b.close();
   console.log(`  ✓ ${nama}`);
   await ctx.close();

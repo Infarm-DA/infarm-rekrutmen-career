@@ -133,3 +133,14 @@ export const BATA = {
   100: '#f3dcd2',
   800: '#7b2e14',
 } as const;
+
+/**
+ * Lencana "Terjadwal" tab Interview — hijau daun mockup papan 1 (keputusan
+ * pemilik 5 November 2026, jawaban atas laporan Tahap 4 butir 2). Di mockup
+ * warna yang sama juga dipakai "formulir diisi"; di aplikasi yang kedua
+ * bergaris (lihat `KELAS_LENCANA.hijauGaris`) supaya keduanya bisa dibedakan.
+ */
+export const DAUN = {
+  100: '#d9f0d5',
+  800: '#00672e',
+} as const;

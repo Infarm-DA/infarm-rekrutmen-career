@@ -3783,7 +3783,7 @@ export default function LamaranList({
                               tetap ada — jawaban benturan 1): formulir menumpang di
                               baris lencana supaya sel tetap dua baris. */}
                           {k === 'TERJADWAL' && it.screening && (
-                            <Lencana nada={it.screening.status === 'MENUNGGU' ? 'amber' : 'hijau'}>
+                            <Lencana nada={it.screening.status === 'MENUNGGU' ? 'amber' : 'hijauGaris'}>
                               {it.screening.status === 'MENUNGGU' ? 'Formulir belum diisi' : 'Formulir diisi'}
                             </Lencana>
                           )}
@@ -6368,11 +6368,12 @@ function Baris({
  * Lencana & chip tab Interview (9j butir 2). Warna sejak keputusan pemilik
  * 5 November 2026 mengikuti mockup papan 1: Perlu keputusan BIRU (satu-satunya
  * biru di aplikasi — supaya HRD langsung tahu bolanya di tangannya), Tidak hadir
- * BATA, Terjadwal abu, Belum dijadwalkan kuning. Status selalu bertulisan.
+ * BATA, Terjadwal HIJAU DAUN (keterangan "Formulir diisi" bergaris supaya beda),
+ * Belum dijadwalkan kuning. Status selalu bertulisan.
  */
 const LABEL_KEADAAN_INTERVIEW: Record<KeadaanInterview, { teks: string; nada: NadaLencana }> = {
   BELUM_DIJADWALKAN: { teks: 'Belum dijadwalkan', nada: 'amber' },
-  TERJADWAL: { teks: 'Terjadwal', nada: 'netral' },
+  TERJADWAL: { teks: 'Terjadwal', nada: 'daun' },
   PERLU_KEPUTUSAN: { teks: 'Perlu keputusan', nada: 'biru' },
   TIDAK_HADIR: { teks: 'Tidak hadir', nada: 'bata' },
 };

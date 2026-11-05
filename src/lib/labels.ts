@@ -299,7 +299,7 @@ export const keadaanBarisLabel: Record<KeadaanBaris, { text: string; cls: string
   MENUNGGU_KANDIDAT: { text: 'Sudah dikirimkan link', cls: 'bg-zinc-100 text-zinc-600' },
   MENUNGGU_WA: { text: 'Dikirim lewat WA · menunggu jawaban', cls: 'bg-zinc-100 text-zinc-600' },
   SIAP_DITINJAU: { text: 'Selesai', cls: 'bg-brand-100 text-brand-800' },
-  TERJADWAL: { text: 'Terjadwal', cls: 'bg-zinc-100 text-zinc-600' },
+  TERJADWAL: { text: 'Terjadwal', cls: 'bg-daun-100 text-daun-800' },
   // Tab Interview gabungan (9j). Sejak 5 November 2026 (keputusan pemilik) warna
   // mockup: Perlu keputusan BIRU (pengecualian tertulis atas larangan biru),
   // Tidak hadir BATA.
