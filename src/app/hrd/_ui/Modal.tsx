@@ -68,6 +68,7 @@ export default function Modal({
   children,
   label,
   tinggiTetap = false,
+  penuh = false,
   lebar = false,
   judul,
   keterangan,
@@ -102,6 +103,8 @@ export default function Modal({
    * kosong di bawah tombolnya.
    */
   tinggiTetap?: boolean;
+  /** Setinggi layar walau isinya pendek (bersama `tinggiTetap`) — kaki keputusan tetap di dasar (papan 4). */
+  penuh?: boolean;
   /**
    * Melebarkan kartunya dari `max-w-3xl` jadi `max-w-6xl`.
    *
@@ -258,7 +261,7 @@ export default function Modal({
                 : 'max-w-3xl'
         } ${
           tinggiTetap ? 'flex max-h-[calc(100vh-2rem)] flex-col sm:max-h-[calc(100vh-4rem)]' : ''
-        }`}
+        } ${penuh ? 'h-[calc(100vh-2rem)] sm:h-[calc(100vh-4rem)]' : ''}`}
       >
         <IdJudulModal.Provider value={idJudul}>
           {judul === undefined ? (

@@ -12,11 +12,12 @@
  *   bahaya       merah isi — keputusan yang mengirim surat penolakan, dsb.
  *   bahayaGaris  merah bergaris — tindakan merah yang bukan tujuan utama layar
  *   cadangan     cokelat isi — satu warna dengan lencana Cadangan
+ *   cadanganGaris cokelat bergaris — Cadangkan yang bukan tindakan utama (kaki Tinjau hasil Interview, papan 4)
  *
  * Tanpa 'use client' dan tanpa state: aman di server component.
  */
 
-export type VarianTombol = 'utama' | 'sekunder' | 'bahaya' | 'bahayaGaris' | 'cadangan';
+export type VarianTombol = 'utama' | 'sekunder' | 'bahaya' | 'bahayaGaris' | 'cadangan' | 'cadanganGaris';
 /** kecil = 7×12 (tabel, bilah), sedang = 8×14 (pop-up), besar = 9×16 (keputusan), baris = tombol utama baris Progress rekrutmen (36px, 14/600). */
 export type UkuranTombol = 'kecil' | 'sedang' | 'besar' | 'ikon' | 'baris' | 'jendela';
 
@@ -32,6 +33,7 @@ const VARIAN: Record<VarianTombol, string> = {
   bahayaGaris: 'border-rose-200 bg-white text-rose-700 hover:bg-rose-50 hover:text-rose-700',
   cadangan:
     'border-soil-600 bg-soil-600 text-white hover:border-soil-700 hover:bg-soil-700 hover:text-white',
+  cadanganGaris: 'border-soil-600/40 bg-white text-soil-700 hover:bg-soil-100 hover:text-soil-700',
 };
 
 const UKURAN: Record<UkuranTombol, string> = {

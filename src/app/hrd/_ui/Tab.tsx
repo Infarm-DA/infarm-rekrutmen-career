@@ -59,7 +59,7 @@ export type ButirTab<K extends string> = {
    */
   samping?: string;
   /** Lencana kecil di sebelah judul — "SoW tidak disetujui", misalnya. */
-  lencana?: { teks: string; nada: 'amber' | 'abu' };
+  lencana?: { teks: string; nada: 'amber' | 'abu' | 'hijau' };
   /**
    * Garis tegak "|" di depan tab ini (21 Oktober 2026) — memisahkan kelompok
    * tab, mis. tab tertutup Progress rekrutmen dari tab perjalanannya.
@@ -143,7 +143,11 @@ export function BilahTab<K extends string>({
             {b.lencana && (
               <span
                 className={`whitespace-nowrap rounded-full px-2 py-0.5 text-label font-semibold ${
-                  b.lencana.nada === 'amber' ? 'bg-amber-100 text-amber-800' : 'bg-zinc-100 text-zinc-600'
+                  b.lencana.nada === 'amber'
+                    ? 'bg-amber-100 text-amber-800'
+                    : b.lencana.nada === 'hijau'
+                      ? 'bg-brand-100 text-brand-800'
+                      : 'bg-zinc-100 text-zinc-600'
                 }`}
               >
                 {b.lencana.teks}

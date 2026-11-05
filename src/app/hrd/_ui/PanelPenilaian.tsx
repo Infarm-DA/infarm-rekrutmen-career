@@ -1,7 +1,12 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { LABEL_REKOMENDASI, type RekomendasiInterview } from '@/lib/penilaian-interview';
+import {
+  LABEL_REKOMENDASI,
+  NADA_REKOMENDASI,
+  ringkasRekomendasi,
+  type RekomendasiInterview,
+} from '@/lib/penilaian-interview';
 import { KotakPeringatan } from './KotakPeringatan';
 import { Lencana } from './Lencana';
 import { kelasTombol } from './Tombol';
@@ -11,10 +16,15 @@ import { kelasTombol } from './Tombol';
  * "Penilaian interview" di jendela Tinjau hasil, dan ringkasan satu baris di
  * halaman sesi (`ringkas`).
  *
- * Bahan bacaan, BUKAN keputusan: hasil akhir tetap dicatat HRD di halaman sesi,
- * dan begitu dicatat (Lolos, Tidak lolos, Kandidat tidak hadir) penilaian
- * dikunci. Perubahan penilaian ditampilkan nilai lama → baru sampai ada HRD
- * yang menekan "Tandai sudah dilihat" (berlaku untuk semua HRD).
+ * Tata letak 9j Tahap 7 (mockup papan 4): baris jadwal (tanggal · Online/Offline
+ * + lokasi · "N dari M penilai mengisi" · formulir data diri), empat kartu
+ * jumlah per rekomendasi, lalu tabel penilai (rekomendasi, catatan, waktu,
+ * "diubah N×"). Keputusannya diambil di kaki jendela Tinjau hasil, bukan di sini.
+ *
+ * Bahan bacaan, BUKAN keputusan. Penilaian dikunci begitu kandidat diputuskan
+ * (Offering, Tidak lolos, Cadangan, Mengundurkan diri — jawaban benturan 6).
+ * Perubahan penilaian ditampilkan nilai lama → baru sampai ada HRD yang menekan
+ * "Tandai sudah dilihat" (berlaku untuk semua HRD).
  */
 
 type Penilai = {
@@ -22,7 +32,13 @@ type Penilai = {
   nama: string;
   jabatan: string | null;
   dicabut: boolean;
-  penilaian: { rekomendasi: RekomendasiInterview; catatan: string; dikirimPada: string; diubahPada: string } | null;
+  penilaian: {
+    rekomendasi: RekomendasiInterview;
+    catatan: string;
+    dikirimPada: string;
+    diubahPada: string;
+    diubah: number;
+  } | null;
 };
 type Perubahan = {
   id: string;
@@ -35,8 +51,13 @@ type Perubahan = {
 };
 type Data = {
   interviewAt: string | null;
+  menit: number | null;
   lokasi: string | null;
+  jenis: string | null;
+  formulir: 'DIISI' | 'BELUM' | null;
+  tidakHadirOleh: string | null;
   terkunci: boolean;
+  sebabTerkunci: string | null;
   adaHasilAkhir: boolean;
   penilai: Penilai[];
   perubahan: Perubahan[];
@@ -46,6 +67,32 @@ const jam = (iso: string) =>
   new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' }).format(
     new Date(iso),
   );
+
+/** "Selasa, 3 Nov 2026 · 13.28 WIB" — selalu WIB, 24 jam. */
+function jadwalTeks(iso: string): string {
+  const d = new Date(iso);
+  const tgl = new Intl.DateTimeFormat('id-ID', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'Asia/Jakarta',
+  }).format(d);
+  const j = new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Jakarta' })
+    .format(d)
+    .replace(':', '.');
+  return `${tgl} · ${j} WIB`;
+}
+
+/** Warna angka kartu ringkasan — sama dengan nada lencana rekomendasinya. */
+const WARNA_ANGKA: Record<RekomendasiInterview, string> = {
+  PASSED: 'text-brand-700',
+  NEXT_ROUND: 'text-amber-700',
+  FAILED: 'text-rose-700',
+  NO_SHOW: 'text-zinc-700',
+};
+
+const KOLOM = 'px-3.5 py-3 text-left text-label font-semibold uppercase tracking-kolom text-soil-700';
 
 export default function PanelPenilaian({
   sesiId,
@@ -92,14 +139,15 @@ export default function PanelPenilaian({
   if (!data) return <p className="text-meta text-tinta-redup">Memuat penilaian…</p>;
 
   const isi = data.penilai.filter((p) => p.penilaian).length;
+  const total = data.penilai.length;
   const berubahNama = new Set(data.perubahan.map((p) => p.nama));
 
   if (ringkas) {
-    if (data.penilai.length === 0) return null;
+    if (total === 0) return null;
     return (
       <p className="rounded-lg bg-zinc-50 px-3 py-2 text-isi text-zinc-700">
-        Penilaian penilai: <strong>{isi} dari {data.penilai.length} mengisi</strong>
-        {data.penilai.length > 0 && ' — '}
+        Penilaian penilai: <strong>{isi} dari {total} mengisi</strong>
+        {' — '}
         {data.penilai
           .map((p) => `${p.nama}: ${p.penilaian ? LABEL_REKOMENDASI[p.penilaian.rekomendasi] : 'belum'}`)
           .join(' · ')}
@@ -112,19 +160,42 @@ export default function PanelPenilaian({
           </>
         )}
         <span className="block text-meta text-tinta-redup">
-          Baca lengkap lewat Progress rekrutmen → Tinjau penilaian &amp; hasil.
+          Baca lengkap lewat Progress rekrutmen → Tinjau hasil.
         </span>
       </p>
     );
   }
 
+  const jumlah = ringkasRekomendasi(data.penilai);
+  // Jenis yang tidak tercatat tidak ditebak (jawaban benturan 4): lokasinya saja.
+  const tempat = [data.jenis === 'ONLINE' ? 'Online' : data.jenis === 'OFFLINE' ? 'Offline' : null, data.lokasi]
+    .filter(Boolean)
+    .join(' · ');
+
   return (
     <div className="space-y-4">
-      <p className="text-isi text-zinc-700">
-        {data.interviewAt && <>Interview {jam(data.interviewAt)} WIB · </>}
-        {isi} dari {data.penilai.length} penilai mengisi ·{' '}
-        {data.terkunci ? 'hasil akhir sudah dicatat — penilaian dikunci' : 'belum ada hasil akhir'}
-      </p>
+      {/* ── Baris jadwal ── */}
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="mr-1 text-dasar font-semibold text-tinta">
+          {data.interviewAt ? `Interview ${jadwalTeks(data.interviewAt)}` : 'Interview belum dijadwalkan'}
+        </p>
+        {tempat && <Lencana nada="netral">{tempat}</Lencana>}
+        {total > 0 && (
+          <Lencana nada={isi === total ? 'hijau' : 'amber'}>
+            {isi} dari {total} penilai mengisi
+          </Lencana>
+        )}
+        {data.formulir && (
+          <Lencana nada={data.formulir === 'DIISI' ? 'hijau' : 'amber'}>
+            {data.formulir === 'DIISI' ? 'formulir data diri diisi' : 'formulir data diri belum diisi'}
+          </Lencana>
+        )}
+        {data.tidakHadirOleh && <Lencana nada="bata">Tidak hadir · ditandai {data.tidakHadirOleh}</Lencana>}
+      </div>
+
+      {data.sebabTerkunci && (
+        <p className="rounded-lg bg-zinc-100 px-3 py-2 text-meta text-zinc-700">{data.sebabTerkunci} Penilai tidak bisa mengubah komentarnya lagi.</p>
+      )}
 
       {data.perubahan.length > 0 && (
         <KotakPeringatan>
@@ -157,63 +228,75 @@ export default function PanelPenilaian({
         </KotakPeringatan>
       )}
 
-      {data.penilai.length === 0 ? (
+      {total === 0 ? (
         <p className="rounded-xl border border-zinc-200 bg-white p-4 text-isi text-tinta-redup">
-          Belum ada penilai. Penilai = user lowongan yang dicentang di jendela Atur jadwal; tautan Lembar Kandidat
-          mereka terbit saat undangan interview dikirim.
+          Belum ada penilai. Penilai = user lowongan yang dicentang di jendela Atur jadwal; Lembar Kandidat mereka
+          terbit saat undangan interview disimpan.
         </p>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white">
-          <table className="w-full border-collapse text-isi">
-            <thead className="bg-zinc-50">
-              <tr>
-                {['Penilai', 'Rekomendasi', 'Catatan', 'Dikirim'].map((k) => (
-                  <th key={k} className="px-3 py-2 text-left text-label font-semibold uppercase tracking-kolom text-soil">
-                    {k}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {data.penilai.map((p) => (
-                <tr key={p.tautanId} className="border-t border-zinc-100 align-top">
-                  <td className="px-3 py-2.5">
-                    <span className="block font-semibold text-tinta">{p.nama}</span>
-                    {p.jabatan && <span className="block text-meta text-tinta-redup">{p.jabatan}</span>}
-                    {p.dicabut && <span className="block text-meta text-rose-700">tautan dicabut</span>}
-                  </td>
-                  <td className="px-3 py-2.5">
-                    {p.penilaian ? (
-                      <span className="inline-flex flex-wrap gap-1">
-                        <Lencana nada="netral">{LABEL_REKOMENDASI[p.penilaian.rekomendasi]}</Lencana>
-                        {berubahNama.has(p.nama) && <Lencana nada="amber">berubah</Lencana>}
-                      </span>
-                    ) : (
-                      <span className="text-tinta-redup">belum mengisi</span>
-                    )}
-                  </td>
-                  <td className="whitespace-pre-line px-3 py-2.5 text-zinc-700">{p.penilaian?.catatan || '—'}</td>
-                  <td className="px-3 py-2.5 text-meta text-tinta-redup">
-                    {p.penilaian ? (
-                      <>
-                        {jam(p.penilaian.diubahPada)}
-                        {p.penilaian.diubahPada !== p.penilaian.dikirimPada && (
-                          <span className="block">(pertama {jam(p.penilaian.dikirimPada)})</span>
-                        )}
-                      </>
-                    ) : (
-                      '—'
-                    )}
-                  </td>
+        <>
+          {/* ── Empat kartu jumlah per rekomendasi ── */}
+          <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4">
+            {(['PASSED', 'NEXT_ROUND', 'FAILED', 'NO_SHOW'] as const).map((k) => (
+              <div key={k} className="rounded-xl border border-zinc-200 bg-white px-3.5 py-3">
+                <p className="text-meta text-zinc-600">{LABEL_REKOMENDASI[k]}</p>
+                <p className={`mt-0.5 text-[20px] font-bold leading-tight tabular-nums ${WARNA_ANGKA[k]}`}>{jumlah[k]}</p>
+              </div>
+            ))}
+          </div>
+
+          {/* ── Tabel penilai ── */}
+          <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white">
+            <table className="w-full border-collapse text-isi">
+              <thead>
+                <tr className="border-b border-zinc-200">
+                  <th className={`${KOLOM} w-[24%]`}>Penilai</th>
+                  <th className={`${KOLOM} w-[16%]`}>Rekomendasi</th>
+                  <th className={KOLOM}>Catatan</th>
+                  <th className={`${KOLOM} w-[15%]`}>Dikirim</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {data.penilai.map((p) => (
+                  <tr key={p.tautanId} className="border-t border-zinc-100 align-top">
+                    <td className="px-3.5 py-3">
+                      <span className="block font-semibold text-tinta">{p.nama}</span>
+                      {p.jabatan && <span className="block text-meta text-tinta-redup">{p.jabatan}</span>}
+                      {p.dicabut && <span className="block text-meta text-rose-700">tautan dicabut</span>}
+                    </td>
+                    <td className="px-3.5 py-3">
+                      {p.penilaian ? (
+                        <span className="inline-flex flex-wrap gap-1">
+                          <Lencana nada={NADA_REKOMENDASI[p.penilaian.rekomendasi]}>
+                            {LABEL_REKOMENDASI[p.penilaian.rekomendasi]}
+                          </Lencana>
+                          {berubahNama.has(p.nama) && <Lencana nada="amber">berubah</Lencana>}
+                        </span>
+                      ) : (
+                        <span className="text-tinta-redup">Belum mengisi</span>
+                      )}
+                    </td>
+                    <td className="whitespace-pre-line px-3.5 py-3 text-tinta">{p.penilaian?.catatan || '—'}</td>
+                    <td className="px-3.5 py-3 text-meta text-tinta-redup">
+                      {p.penilaian ? (
+                        <>
+                          {jam(p.penilaian.diubahPada)}
+                          {p.penilaian.diubah > 0 && <span className="block">diubah {p.penilaian.diubah}×</span>}
+                        </>
+                      ) : (
+                        '—'
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
       <p className="text-meta text-tinta-redup">
-        Penilaian penilai adalah bahan bacaan. Hasil akhir dicatat HRD lewat “Catat hasil interview” di halaman sesi —
-        begitu Lolos, Tidak lolos, atau Kandidat tidak hadir dicatat, penilaian dikunci.
+        Rekomendasi penilai adalah bahan bacaan. Anda boleh memutuskan sebelum semua penilai mengisi. Begitu diputuskan,
+        penilai tidak bisa mengubah komentarnya lagi.
       </p>
     </div>
   );

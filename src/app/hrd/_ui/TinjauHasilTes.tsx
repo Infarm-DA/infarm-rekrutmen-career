@@ -71,6 +71,27 @@ export type TesRingkas = {
   tafsir?: IsiTafsir | null;
 };
 
+/**
+ * Keputusan di tab Interview (9j Tahap 7, mockup papan 4) — kaki jendela Tinjau
+ * hasil. Aturannya dihitung server per baris (`interview-aksi.ts`,
+ * `pilihTidakLolos()`) dan diperiksa ulang route; tombol yang tidak berlaku
+ * tetap tampil, mati, dan sebabnya DITULIS (tooltip tidak ada di layar sentuh).
+ */
+export type BolehAksiInterview = { boleh: true } | { boleh: false; sebab: string };
+export type AksiInterviewTinjau = {
+  jadwalTersimpan: boolean;
+  tidakHadir: boolean;
+  tandai: BolehAksiInterview;
+  offering: BolehAksiInterview;
+  tolak: BolehAksiInterview;
+  jadwalkanUlang: () => void;
+  /** Mengembalikan pesan galat, atau null kalau berhasil (pemanggil menutup & menyegarkan). */
+  aturTidakHadir: (tandai: boolean) => Promise<string | null>;
+  tidakLolos: () => void;
+  cadangkan: () => void;
+  pindahOffering: () => Promise<string | null>;
+};
+
 export type HasilSesi = {
   sesiId: string;
   nama: string;
@@ -247,7 +268,10 @@ export default function TinjauHasilTes({
   keputusan,
   tahap = null,
   admin = false,
+  interview = null,
 }: {
+  /** Kandidat di tab Interview: kaki keputusan interview (9j Tahap 7) menggantikan bilah keputusan tes. */
+  interview?: AksiInterviewTinjau | null;
   /**
    * Peran dari guard (diteruskan halaman). Admin melihat tautan "Hitung ulang" ke
    * halaman hasil (9i butir 11) — pengecualian sadar atas "tanpa tautan keluar";
@@ -342,9 +366,10 @@ export default function TinjauHasilTes({
   // Tab pertama: jawaban form kalau ada, kalau tidak test pertama. Yang dibaca
   // HRD lebih dulu memang jawaban tulisannya — angka psikotes dibaca sesudah
   // tahu orang ini melamar dengan alasan apa.
-  const adaPenilai = (penilai?.total ?? 0) > 0;
+  // Di tab Interview tab Penilaian SELALU ada (walau belum ada penilai) dan jadi tab pertama yang dibuka.
+  const adaPenilai = (penilai?.total ?? 0) > 0 || interview !== null;
   const [tab, setTab] = useState<string>(
-    keNilai && adaPenilai
+    (keNilai || interview) && adaPenilai
       ? TAB_NILAI
       : hasil.prescreeningId || hasil.prescreeningWa
       ? TAB_PRE
@@ -574,7 +599,13 @@ export default function TinjauHasilTes({
           {
             kunci: TAB_NILAI,
             teks: 'Penilaian interview',
-            lencana: penilai && penilai.berubah > 0 ? { teks: `${penilai.berubah} berubah`, nada: 'amber' as const } : undefined,
+            // Papan 4: "3/3" — berapa penilai yang mengisi; perubahan yang belum dilihat lebih penting.
+            lencana:
+              penilai && penilai.berubah > 0
+                ? { teks: `${penilai.berubah} berubah`, nada: 'amber' as const }
+                : penilai && penilai.total > 0
+                  ? { teks: `${penilai.isi}/${penilai.total}`, nada: penilai.isi === penilai.total ? ('hijau' as const) : ('abu' as const) }
+                  : undefined,
           },
         ]
       : []),
@@ -612,7 +643,7 @@ export default function TinjauHasilTes({
           TIDAK ada tautan ke halaman sesi — jendela ini tidak punya tautan
           keluar (keputusan HRD 23 Oktober 2026). */}
       <KepalaModal
-        judulKecil="Hasil psikotes kandidat"
+        judulKecil={interview ? 'Hasil kandidat' : 'Hasil psikotes kandidat'}
         judul={hasil.nama}
         tutup={tutup}
         aksi={
@@ -962,6 +993,8 @@ export default function TinjauHasilTes({
       </div>
       )}
 
+      {interview && <KakiInterview aksi={interview} nama={hasil.nama} />}
+
       {/* Penegasan terakhir sebelum surat penolakan berangkat. Ia menyebut nama
           dan ALAMATNYA — itulah satu-satunya tempat alamat yang salah ketik
           masih bisa ketahuan sebelum suratnya tidak bisa ditarik lagi. */}
@@ -1024,5 +1057,122 @@ export default function TinjauHasilTes({
         />
       )}
     </>
+  );
+}
+
+/**
+ * Kaki keputusan tab Interview (9j Tahap 7, mockup papan 4): kiri Jadwalkan
+ * ulang · Tandai tidak hadir / Hapus tanda; kanan Tidak lolos… · Cadangkan ·
+ * Pindahkan ke Offering. Aturan 9j: Offering & tanda tidak hadir hanya sesudah
+ * jadwal dimulai; yang bertanda tidak hadir tidak bisa ke Offering; penilaian
+ * terkunci begitu diputuskan (dihitung server dari tab kandidat).
+ */
+function KakiInterview({ aksi, nama }: { aksi: AksiInterviewTinjau; nama: string }) {
+  const [sibuk, setSibuk] = useState(false);
+  const [galat, setGalat] = useState<string | null>(null);
+  const [tanyaOffering, setTanyaOffering] = useState(false);
+
+  // Sebab tombol yang mati, dikelompokkan supaya kalimat yang sama tidak ditulis dua kali.
+  const mati: [string, BolehAksiInterview][] = [
+    ...(aksi.tidakHadir ? [] : [['Tandai tidak hadir', aksi.tandai] as [string, BolehAksiInterview]]),
+    ['Tidak lolos', aksi.tolak],
+    ['Pindahkan ke Offering', aksi.offering],
+  ];
+  const sebab = new Map<string, string[]>();
+  for (const [label, b] of mati) {
+    if (!b.boleh) sebab.set(b.sebab, [...(sebab.get(b.sebab) ?? []), label]);
+  }
+
+  async function jalan(f: () => Promise<string | null>) {
+    setSibuk(true);
+    setGalat(null);
+    const g = await f();
+    setSibuk(false);
+    if (g) setGalat(g);
+    return g;
+  }
+
+  return (
+    <div className="shrink-0 border-t border-zinc-100 bg-white px-6 py-4">
+      {galat && <p className="mb-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{galat}</p>}
+      {sebab.size > 0 && (
+        <ul className="mb-2.5 space-y-0.5 text-meta text-amber-800">
+          {[...sebab.entries()].map(([s, label]) => (
+            <li key={s}>
+              <strong>{label.join(' & ')}:</strong> {s}
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="flex flex-wrap items-center gap-2.5">
+        <button type="button" onClick={aksi.jadwalkanUlang} disabled={sibuk} className={kelasTombol('sekunder', 'jendela')}>
+          {aksi.jadwalTersimpan ? 'Jadwalkan ulang' : 'Atur jadwal & kirim'}
+        </button>
+        {aksi.tidakHadir ? (
+          <button
+            type="button"
+            onClick={() => void jalan(() => aksi.aturTidakHadir(false))}
+            disabled={sibuk}
+            className={kelasTombol('sekunder', 'jendela')}
+          >
+            Hapus tanda tidak hadir
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => void jalan(() => aksi.aturTidakHadir(true))}
+            disabled={sibuk || !aksi.tandai.boleh}
+            title={aksi.tandai.boleh ? undefined : aksi.tandai.sebab}
+            className={kelasTombol('sekunder', 'jendela')}
+          >
+            Tandai tidak hadir
+          </button>
+        )}
+        <span className="flex-1" />
+        <button
+          type="button"
+          onClick={aksi.tidakLolos}
+          disabled={sibuk || !aksi.tolak.boleh}
+          title={aksi.tolak.boleh ? undefined : aksi.tolak.sebab}
+          className={kelasTombol('bahayaGaris', 'jendela')}
+        >
+          Tidak lolos…
+        </button>
+        <button type="button" onClick={aksi.cadangkan} disabled={sibuk} className={kelasTombol('cadanganGaris', 'jendela')}>
+          Cadangkan
+        </button>
+        <button
+          type="button"
+          onClick={() => setTanyaOffering(true)}
+          disabled={sibuk || !aksi.offering.boleh}
+          title={aksi.offering.boleh ? undefined : aksi.offering.sebab}
+          className={kelasTombol('utama', 'jendela')}
+        >
+          Pindahkan ke Offering
+        </button>
+      </div>
+      {tanyaOffering && (
+        <Penegasan
+          judul="Pindahkan ke Offering?"
+          keterangan={nama}
+          labelLanjut="Ya, pindahkan"
+          varian="utama"
+          sedang={sibuk}
+          galat={galat}
+          onBatal={() => setTanyaOffering(false)}
+          onLanjut={async () => {
+            if (!(await jalan(aksi.pindahOffering))) setTanyaOffering(false);
+          }}
+        >
+          <p className="m-0">
+            <strong>{nama}</strong> dicatat lolos interview dan pindah ke tab <strong>Offering</strong>.
+          </p>
+          <p className="m-0 text-meta text-tinta-redup">
+            Penilaian penilai yang belum masuk tidak ditunggu, dan penilai tidak bisa mengubah komentarnya lagi. Tidak
+            ada pesan yang dikirim.
+          </p>
+        </Penegasan>
+      )}
+    </div>
   );
 }

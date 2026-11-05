@@ -1480,7 +1480,7 @@ export default function LamaranList({
       // dibaca dan (Tahap 7) keputusannya diambil, walau tanpa psikotes.
       if (it.testSessionId && bolehDiTab('TINJAU_HASIL')) {
         tambah('TINJAU_HASIL', k === 'PERLU_KEPUTUSAN', (kelas) => (
-          <button onClick={() => bukaHasil(it.testSessionId!, it.tab, adaPenilai)} className={kelas}>
+          <button onClick={() => bukaHasil(it.testSessionId!, it.tab, true)} className={kelas}>
             Tinjau hasil
           </button>
         ));
@@ -4965,6 +4965,7 @@ export default function LamaranList({
           label="Hasil psikotes"
           lebar="hasil"
           tinggiTetap={Boolean(hasilSesi) && !hasilError}
+          penuh={hasilTab === 'INTERVIEW' && Boolean(hasilSesi) && !hasilError}
         >
           {hasilError ? (
             <p className="m-5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-isi text-rose-700">
@@ -5041,6 +5042,56 @@ export default function LamaranList({
                   : undefined;
               })()}
               penolakanMenyala={penolakanMenyala}
+              // Kaki keputusan tab Interview (9j Tahap 7, mockup papan 4). Aturannya
+              // dihitung server per baris (`it.interview`, `it.tidakLolos`), route
+              // memeriksanya ulang.
+              interview={(() => {
+                const it = items.find((i) => i.testSessionId === hasilFor);
+                if (!it || it.tab !== 'INTERVIEW' || !it.testSessionId) return null;
+                const sid = it.testSessionId;
+                const belumJadwal = { boleh: false as const, sebab: 'Belum ada jadwal interview.' };
+                const aksi = async (body: Record<string, unknown>, kabar: string): Promise<string | null> => {
+                  const res = await fetch(`/api/hrd/sessions/${sid}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(body),
+                  }).catch(() => null);
+                  const json = res ? await res.json().catch(() => ({})) : {};
+                  if (!res?.ok) return json.message ?? 'Tindakan gagal.';
+                  setHasilFor(null);
+                  setNotice(kabar);
+                  router.refresh();
+                  return null;
+                };
+                return {
+                  jadwalTersimpan: Boolean(it.sesudahTes?.interviewAt),
+                  tidakHadir: it.keadaan === 'TIDAK_HADIR',
+                  tandai: it.interview?.tandaiTidakHadir ?? belumJadwal,
+                  offering: it.interview?.pindahOffering ?? belumJadwal,
+                  tolak: it.tidakLolos.boleh ? ({ boleh: true } as const) : ({ boleh: false, sebab: it.tidakLolos.sebab } as const),
+                  jadwalkanUlang: () => {
+                    setHasilFor(null);
+                    if (it.sesudahTes?.interviewAt) setUlangFor(it);
+                    else
+                      setJadwalBaru({
+                        sasaran: [{ id: sid, dari: 'sesi', nama: it.applicantName ?? it.applicantEmail }],
+                        posisi: posisiDari(it),
+                      });
+                  },
+                  aturTidakHadir: (tandai: boolean) =>
+                    aksi(
+                      { action: tandai ? 'TANDAI_TIDAK_HADIR' : 'HAPUS_TIDAK_HADIR' },
+                      tandai ? 'Kandidat ditandai tidak hadir.' : 'Tanda tidak hadir dihapus.',
+                    ),
+                  tidakLolos: () => setKeluarFor({ ids: [it.id], tahap: it.tab, alasanAwal: '' }),
+                  cadangkan: () => {
+                    setHasilFor(null);
+                    setCadanganFor(it);
+                  },
+                  pindahOffering: () =>
+                    aksi({ action: 'PINDAH_OFFERING' }, `${it.applicantName ?? it.applicantEmail} dipindahkan ke Offering. Tidak ada pesan yang dikirim.`),
+                };
+              })()}
               tahap={items.find((i) => i.testSessionId === hasilFor)?.tab ?? null}
               tutup={() => setHasilFor(null)}
               selesai={(kabar) => {
