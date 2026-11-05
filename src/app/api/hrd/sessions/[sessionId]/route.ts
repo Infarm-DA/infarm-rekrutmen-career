@@ -263,6 +263,8 @@ const bodySchema = z.discriminatedUnion('action', [
     action: z.literal('KIRIM_UNDANGAN'),
     sertakanForm: z.boolean().default(true),
     formValidForDays: z.number().int().min(1).max(90).default(14),
+    /** "Kirim ulang undangan" (9j): hanya ke kandidat, penilai tidak dikirimi ulang. */
+    hanyaKandidat: z.boolean().optional(),
   }),
 
   /**
@@ -1073,6 +1075,7 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
           sertakanForm: body.sertakanForm,
           formValidForDays: body.formValidForDays,
           perubahan: sebelumKirim.interviewSentAt !== null,
+          ...(body.hanyaKandidat ? { kirimInternal: false } : {}),
         });
 
         // Kegagalan kirim TIDAK dijadikan error HTTP: pada pengiriman massal,

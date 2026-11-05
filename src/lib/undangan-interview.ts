@@ -151,6 +151,12 @@ export async function kirimUndanganInterview(args: {
    *   massal diam-diam mengirim email ke kandidat yang tidak pernah memintanya.
    */
   kirimKeKandidat?: boolean;
+  /**
+   * False = surat internal (penilai & HRD) TIDAK dikirim — "Kirim ulang
+   * undangan" hanya ke kandidat (keputusan pemilik 5 November 2026; ditemukan
+   * uji E2E: jendelanya menjanjikan itu, servernya tetap mengirim ke penilai).
+   */
+  kirimInternal?: boolean;
 }): Promise<HasilUndangan> {
   const sesi = await prisma.testSession.findUnique({
     where: { id: args.sessionId },
@@ -306,6 +312,7 @@ export async function kirimUndanganInterview(args: {
   const hasil = await kirimJadwalInterview({
     ke: ke ?? '',
     kirimKeKandidat: keKandidat,
+    ...(args.kirimInternal === false ? { kirimInternal: false } : {}),
     kirimSuratKandidat: sebabTanpaEmail ? false : undefined,
     naskahKandidat,
     // Kandidat tanpa psikotes belum pernah mengisi formulir data diri, jadi

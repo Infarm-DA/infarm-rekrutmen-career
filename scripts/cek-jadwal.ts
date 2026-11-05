@@ -244,6 +244,9 @@ console.log(
   periksa('pembatalan: Tidak lolos & Mengundurkan diri dari tab Interview saja', (rl.match(/tahapKeluar === 'INTERVIEW' && lamaran\.testSessionId \? await batalkanKalenderPenilai/g) ?? []).length === 2);
   periksa('pembatalan: Cadangkan dari tab Interview saja', rl.includes("tahapCadangan === 'INTERVIEW' && lamaran.testSessionId ? await batalkanKalenderPenilai"));
   const pg = readFileSync('src/lib/pengiriman.ts', 'utf8');
+  const ku = readFileSync('src/app/hrd/_ui/JendelaKirimUlang.tsx', 'utf8');
+  const rs2 = readFileSync('src/app/api/hrd/sessions/[sessionId]/route.ts', 'utf8');
+  periksa('Kirim ulang undangan hanya ke kandidat (E2E 5 Nov 2026)', ku.includes('hanyaKandidat: true') && rs2.includes('...(body.hanyaKandidat ? { kirimInternal: false } : {})'));
   periksa('pembatalan: bisa dikirim ulang dari Surat belum terkirim', pg.includes('await kirimUlangPembatalan(sesi.id, baris.tujuan)') && !pg.includes('Kirim ulang pembatalan interview belum tersedia'));
 }
 

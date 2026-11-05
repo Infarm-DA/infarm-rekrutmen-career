@@ -44,7 +44,7 @@ export default function JendelaKirimUlang({
     setGalat(null);
     const body =
       saluran === 'EMAIL'
-        ? { action: 'KIRIM_UNDANGAN', sertakanForm: true, formValidForDays: 14 }
+        ? { action: 'KIRIM_UNDANGAN', sertakanForm: true, formValidForDays: 14, hanyaKandidat: true }
         : saluran === 'WHATSAPP'
           ? { action: 'SIAPKAN_WA_INTERVIEW' }
           : { action: 'CATAT_LUAR', keteranganLuar: keterangan.trim() };
