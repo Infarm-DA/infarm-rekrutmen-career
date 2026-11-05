@@ -445,6 +445,50 @@ screenshot `uji/hasil/mockup-banding/04-…`–`07-…-banding.png`):
 - Penilaian terkunci begitu diputuskan — `penilaianTerkunci()` membaca juga keputusan
   keluar lamaran (lihat Benturan 6). `cek:hasil-user`.
 
+**Tahap 7 SELESAI (5 November 2026)** — commit `15c6ab7` (server), `716b40c` (layar). Sebelumnya,
+dari keputusan atas laporan Tahap 5–6: `ae22352` (keterangan "Penilai lain?"), `89db539` (antrean
+WhatsApp interview disimpan server).
+
+- **Antrean WhatsApp interview disimpan server**: jadwal yang disimpan lewat WhatsApp (satuan,
+  massal, jadwalkan ulang) dan "Kirim ulang undangan" lewat WhatsApp menulis butir
+  `kiriman_kandidat` DISIAPKAN_WA jenis UNDANGAN_INTERVIEW (`antrean-interview.ts`), masuk ke
+  bilah "Antrean WhatsApp: N dari M dibuka — lanjutkan" yang sama dengan psikotes, bertahan setelah
+  dimuat ulang. Pesannya disusun saat "Siapkan pesan" dari jadwal & template yang berlaku (acak di
+  antara template aktif, menghindari yang terakhir dibuka akun itu). "Undangan dibuka · WhatsApp"
+  baru tercatat saat dibuka (`catatInterviewDibuka()`); saluran LUAR tidak ditimpa. Butir gugur
+  kalau jadwalnya hilang atau undangan sudah terkirim lewat email sesudahnya. Panel WA halaman sesi
+  ikut menggugurkan butir yang menunggu. Antrean di dalam jendela jadwal dibuang.
+- **Tab Penilaian interview** (`PanelPenilaian`): baris jadwal (tanggal · Online/Offline + lokasi ·
+  "N dari M penilai mengisi" · formulir data diri · tanda tidak hadir), empat kartu jumlah per
+  rekomendasi (`ringkasRekomendasi()`), tabel penilai dengan "diubah N×" (jumlah riwayat).
+  Selalu ada di tab Interview (walau belum ada penilai) dan jadi tab yang dibuka pertama.
+- **Kaki keputusan** (`KakiInterview` di `TinjauHasilTes`): kiri Jadwalkan ulang · Tandai tidak
+  hadir / Hapus tanda; kanan Tidak lolos… · Cadangkan · Pindahkan ke Offering (penegasan dulu).
+  Aturannya dari baris (`bolehTandaiTidakHadir`, `bolehPindahOffering`, `pilihTidakLolos`), route
+  memeriksa ulang. Tombol yang mati menulis sebabnya di atas tombol, kalimat yang sama digabung.
+- **Penilaian terkunci saat diputuskan** (jawaban benturan 6): `penilaianTerkunci(hasilHrd, tab)` —
+  tab Offering/Bergabung/Tidak lolos/Cadangan/Mengundurkan diri ikut mengunci; kembali ke Interview
+  membuka lagi. Satu pembaca `kunciPenilaianSesi()` untuk route /u, halaman /u, dan layar HRD.
+  `cek:hasil-user` menguncinya.
+
+**Mockup vs hasil — Tinjau hasil, tab Penilaian interview (papan 4), 1440×900** — screenshot
+`uji/hasil/mockup-banding/08-tinjau-penilai-lengkap-*`, `09-tinjau-penilai-sebagian-*`,
+`10-tinjau-tidak-hadir-*` (hasil / mockup / banding).
+
+| Bagian | Mockup | Kode | Sama/berbeda |
+|---|---|---|---|
+| Lebar jendela | ±1336px | 1320px (`lebar="hasil"`, dipakai semua Tinjau hasil) | −16px — lebar bersama |
+| Tinggi jendela | setinggi layar −32px | setinggi layar −64px (`penuh`, hanya tab Interview) | −32px — tepi Modal bersama |
+| Kepala | "HASIL KANDIDAT", nama 20/700, Lowongan · Paket · email | sama; ditambah "Selesai", lencana keputusan psikotes & catatannya (bawaan jendela) | lebih banyak keterangan |
+| Tab | Penilaian interview + "3/3" hijau | sama; "N/M" abu kalau belum lengkap, "N berubah" amber kalau ada perubahan belum dilihat | tambahan keadaan |
+| Baris jadwal | tanggal tebal + 3 pil hijau/abu | sama; pil amber untuk "sebagian mengisi"/"formulir belum diisi", pil bata "Tidak hadir · ditandai …" | tambahan keadaan |
+| Kartu jumlah | 4 kartu, label 12px, angka 20/700 berwarna | sama (token brand/amber/rose/zinc) | sama |
+| Tabel penilai | Penilai · Rekomendasi · Catatan · Dikirim, "diubah 1×" | sama; "Belum mengisi" untuk yang belum | sama |
+| Catatan bawah | satu kalimat bacaan | kalimat yang sama | sama |
+| Kaki | putih, tombol 40px; Cadangkan cokelat bergaris | sama (`Tombol 'jendela'`, varian baru `cadanganGaris`) | sama |
+| Sebab tombol mati | — | baris amber di atas tombol ("Pindahkan ke Offering: Bertanda tidak hadir — …") | tambahan (permintaan) |
+| Kotak "Penilaian berubah" | — | tetap ada (Tandai sudah dilihat) | dibawa dari Lembar Kandidat |
+
 ## Tahap 8 — pembatalan kalender saat kandidat keluar (9j butir 11)
 
 - Mengundurkan diri, Tidak lolos, Cadangkan (satuan & massal) pada sesi yang punya jadwal

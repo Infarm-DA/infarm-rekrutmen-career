@@ -1493,6 +1493,11 @@ interview kini wajib (Online = link, Offline = alamat).
 Lanjut Tahap 7 (Tinjau hasil, tab Penilaian interview, mockup papan 4), berhenti sebelum
 Tahap 8.
 
+**Tahap 7 selesai (5 November 2026)** — rincian & tabel "Mockup vs hasil" di
+`docs/rencana/rencana-9j-interview.md`. Penilaian kini terkunci juga saat kandidat
+dicadangkan/ditolak/mengundurkan diri dari tab Interview (bukan hanya saat hasil wawancara
+dicatat), dan terbuka lagi kalau kembali dari Cadangan. Berhenti sebelum Tahap 8.
+
 Sebelum ini, bagian yang sama di dokumen ini dan CLAUDE.md yang tidak berlaku lagi
 setelah 9j dibangun: hasil interview "Perlu interview lanjutan" dan "Kandidat tidak hadir"
 sebagai hasil HRD, tab Hasil interview, "Ubah jadwal", "Kirim WA undangan" sebagai butir
