@@ -6,8 +6,7 @@ import {
   verifyResultSignature,
 } from '@/lib/hasil-token';
 import { bagianIzin, punyaInterview, ujianTampilDiTautan } from '@/lib/hasil-user';
-import { hasilHrdSesi, penilaiSesi, tautanLembarHidup } from '@/lib/lembar-kandidat';
-import { penilaianTerkunci } from '@/lib/penilaian-interview';
+import { kunciPenilaianSesi, penilaiSesi, tautanLembarHidup } from '@/lib/lembar-kandidat';
 import PenilaianInterview from './PenilaianInterview';
 import KotakJadwal from './KotakJadwal';
 import { sebutanLowongan } from '@/lib/lowongan';
@@ -482,7 +481,7 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
    */
   const penilai = punyaInterview(tautan.bagian) && sesi.interviewAt;
   if (penilai) {
-    const [semua, hasilHrd] = await Promise.all([penilaiSesi(sesi.id), hasilHrdSesi(sesi.id)]);
+    const [semua, kunci] = await Promise.all([penilaiSesi(sesi.id), kunciPenilaianSesi(sesi.id)]);
     const milik = semua.find((p) => p.tautanId === tautan.id)?.penilaian ?? null;
     const lain = milik
       ? semua
@@ -497,7 +496,7 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
     butir.push({
       kunci: 'penilaian-interview',
       teks: 'Penilaian interview',
-      isi: <PenilaianInterview token={params.token} milik={milik} lain={lain} terkunci={penilaianTerkunci(hasilHrd)} />,
+      isi: <PenilaianInterview token={params.token} milik={milik} lain={lain} terkunci={kunci.terkunci} />,
     });
   }
 

@@ -2,7 +2,14 @@ import { prisma } from './prisma';
 import { bacaTabSatuLamaran } from './hitung-tab';
 import { masihBerjalan } from './tahap';
 import { BAGIAN_INTERVIEW, tautanIkutProsesHidup, tautanMasihHidup } from './hasil-user';
-import { penilaianBerubah, penilaianTerkunci, sejakRekomendasi, tandaTidakHadir, type RekomendasiInterview } from './penilaian-interview';
+import {
+  penilaianBerubah,
+  penilaianTerkunci,
+  sebabPenilaianTerkunci,
+  sejakRekomendasi,
+  tandaTidakHadir,
+  type RekomendasiInterview,
+} from './penilaian-interview';
 
 /**
  * Lembar Kandidat (Oktober 2026) — bagian yang menyentuh database. Aturannya
@@ -69,6 +76,29 @@ export async function tautanLembarHidup(
   return tautanIkutProsesHidup({ ...proses, sekarang });
 }
 
+/**
+ * Kunci penilaian satu sesi (9j, jawaban benturan 6) — SATU pembaca untuk route
+ * penyimpan /u, halaman /u, dan tab Penilaian interview HRD: hasil wawancara
+ * yang dicatat HRD ATAU kandidat sudah diputuskan keluar dari tab Interview
+ * (Offering, Tidak lolos, Cadangan, Mengundurkan diri). Tab dibaca
+ * `bacaTabSatuLamaran()` — aturan corong yang sama dengan tabel.
+ */
+export async function kunciPenilaianSesi(
+  sessionId: string,
+  sekarang = new Date(),
+): Promise<{ terkunci: boolean; sebab: string | null; hasilHrd: string | null }> {
+  const [hasilHrd, lamaran] = await Promise.all([
+    hasilHrdSesi(sessionId),
+    prisma.application.findFirst({ where: { testSessionId: sessionId }, select: { id: true } }),
+  ]);
+  const tab = lamaran ? ((await bacaTabSatuLamaran(lamaran.id, sekarang))?.tab ?? null) : null;
+  return {
+    terkunci: penilaianTerkunci(hasilHrd, tab),
+    sebab: sebabPenilaianTerkunci(hasilHrd, tab),
+    hasilHrd,
+  };
+}
+
 /** Hasil wawancara yang dicatat HRD — dipakai untuk mengunci penilaian. Tanpa catatannya. */
 export async function hasilHrdSesi(sessionId: string): Promise<string | null> {
   const p = await prisma.hiringProgress.findUnique({
@@ -88,6 +118,8 @@ export type PenilaiTampil = {
     catatan: string;
     dikirimPada: string;
     diubahPada: string;
+    /** Berapa kali penilaian ini diubah sesudah dikirim ("diubah N×", papan 4). */
+    diubah: number;
   } | null;
 };
 
@@ -107,7 +139,9 @@ export async function penilaiSesi(sessionId: string): Promise<PenilaiTampil[]> {
       nama: true,
       revokedAt: true,
       positionUser: { select: { nama: true, peran: true } },
-      penilaian: { select: { rekomendasi: true, catatan: true, dikirimPada: true, diubahPada: true } },
+      penilaian: {
+        select: { rekomendasi: true, catatan: true, dikirimPada: true, diubahPada: true, _count: { select: { riwayat: true } } },
+      },
     },
   });
   return baris
@@ -123,6 +157,7 @@ export async function penilaiSesi(sessionId: string): Promise<PenilaiTampil[]> {
             catatan: b.penilaian.catatan,
             dikirimPada: b.penilaian.dikirimPada.toISOString(),
             diubahPada: b.penilaian.diubahPada.toISOString(),
+            diubah: b.penilaian._count.riwayat,
           }
         : null,
     }));
@@ -164,8 +199,13 @@ export async function simpanPenilaian(args: {
       where: { testSessionId: args.sessionId },
       select: { interviewOutcome: true },
     });
-    if (penilaianTerkunci(hasil?.interviewOutcome)) {
-      throw new PenilaianError('Penilaian sudah ditutup — tim rekrutmen sudah menetapkan hasil akhir interview.');
+    // 9j (jawaban benturan 6): keputusan yang memindahkan kandidat keluar dari
+    // tab Interview juga mengunci — "Tidak lolos" & "Cadangkan" tidak mencatat
+    // hasil wawancara. Tab dibaca aturan corong yang sama dengan tabel.
+    const lamaran = await tx.application.findFirst({ where: { testSessionId: args.sessionId }, select: { id: true } });
+    const tab = lamaran ? ((await bacaTabSatuLamaran(lamaran.id))?.tab ?? null) : null;
+    if (penilaianTerkunci(hasil?.interviewOutcome, tab)) {
+      throw new PenilaianError('Penilaian sudah ditutup — tim rekrutmen sudah memutuskan kelanjutan kandidat ini.');
     }
     const lama = await tx.penilaianInterview.findUnique({
       where: { resultLinkId: args.resultLinkId },

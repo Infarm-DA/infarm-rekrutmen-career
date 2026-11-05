@@ -69,14 +69,54 @@ export function periksaPenilaian(p: { rekomendasi: unknown; catatan: string }): 
 }
 
 /**
- * Penilaian DIKUNCI begitu HRD mencatat HASIL AKHIR wawancara — Lolos, Tidak
- * lolos, atau Kandidat tidak hadir. "Perlu interview lanjutan" dari HRD tidak
- * mengunci (T4, tanpa putaran): penilai boleh memperbarui penilaiannya sesudah
- * interview berikutnya, dan perubahannya tercatat. Kalau HRD mencabut catatan
- * hasilnya, penilaian terbuka lagi — dihitung, tidak disimpan.
+ * Tab tempat kandidat sudah DIPUTUSKAN keluar dari Interview (9j, jawaban
+ * benturan 6): Offering / Bergabung, Tidak lolos, Cadangan, Mengundurkan diri.
+ * Kembali dari Cadangan ke Interview membuka penilaian lagi — dihitung dari tab,
+ * tidak disimpan.
  */
-export function penilaianTerkunci(hasilHrd: string | null | undefined): boolean {
-  return hasilHrd === 'PASSED' || hasilHrd === 'FAILED' || hasilHrd === 'NO_SHOW';
+const TAB_MENGUNCI = ['OFFERING', 'BERGABUNG', 'TIDAK_LOLOS', 'CADANGAN', 'MENGUNDURKAN_DIRI'] as const;
+
+/**
+ * Penilaian DIKUNCI begitu ada keputusan atas kandidatnya:
+ *
+ * - HRD mencatat HASIL AKHIR wawancara — Lolos, Tidak lolos, atau Kandidat
+ *   tidak hadir (data sebelum 9j; "Pindahkan ke Offering" juga mencatat Lolos).
+ *   "Perlu interview lanjutan" tidak mengunci (T4).
+ * - Kandidat sudah keluar dari tab Interview karena diputuskan (`tab`, 9j
+ *   jawaban benturan 6) — "Tidak lolos" dari tab Interview tidak mencatat hasil
+ *   wawancara, jadi tanpa tab penilaian tetap terbuka sesudah orangnya ditolak.
+ *
+ * `tab` tidak disebut / null (sesi tanpa lamaran) = hanya hasil wawancara.
+ */
+export function penilaianTerkunci(hasilHrd: string | null | undefined, tab?: string | null): boolean {
+  if (hasilHrd === 'PASSED' || hasilHrd === 'FAILED' || hasilHrd === 'NO_SHOW') return true;
+  return Boolean(tab && (TAB_MENGUNCI as readonly string[]).includes(tab));
+}
+
+/** Kalimat sebab penilaian dikunci, untuk layar HRD. Null = terbuka. */
+export function sebabPenilaianTerkunci(hasilHrd: string | null | undefined, tab?: string | null): string | null {
+  if (!penilaianTerkunci(hasilHrd, tab)) return null;
+  const KATA: Record<string, string> = {
+    OFFERING: 'kandidat sudah dipindahkan ke Offering',
+    BERGABUNG: 'kandidat sudah bergabung',
+    TIDAK_LOLOS: 'kandidat sudah dinyatakan tidak lolos',
+    CADANGAN: 'kandidat sedang dicadangkan',
+    MENGUNDURKAN_DIRI: 'kandidat mengundurkan diri',
+  };
+  if (tab && KATA[tab]) return `Penilaian dikunci — ${KATA[tab]}.`;
+  return 'Penilaian dikunci — hasil akhir interview sudah dicatat.';
+}
+
+/** Jumlah penilai per rekomendasi, plus yang belum mengisi — kartu ringkasan Tinjau hasil (papan 4). */
+export function ringkasRekomendasi(
+  penilai: readonly { penilaian: { rekomendasi: string } | null }[],
+): Record<RekomendasiInterview, number> & { belum: number } {
+  const hasil = { PASSED: 0, NEXT_ROUND: 0, FAILED: 0, NO_SHOW: 0, belum: 0 };
+  for (const p of penilai) {
+    if (!p.penilaian) hasil.belum += 1;
+    else if (rekomendasiSah(p.penilaian.rekomendasi)) hasil[p.penilaian.rekomendasi] += 1;
+  }
+  return hasil;
 }
 
 /**

@@ -57,6 +57,8 @@ import {
   bolehLihatPenilaiLain,
   penilaianBerubah,
   penilaianTerkunci,
+  ringkasRekomendasi,
+  sebabPenilaianTerkunci,
   periksaPenilaian,
   PILIHAN_REKOMENDASI,
   LABEL_REKOMENDASI,
@@ -906,6 +908,27 @@ console.log('\nLembar Kandidat');
   benar('dikunci oleh Kandidat tidak hadir', penilaianTerkunci('NO_SHOW'));
   benar('T4: "Perlu interview lanjutan" dari HRD TIDAK mengunci', !penilaianTerkunci('NEXT_ROUND'));
   benar('belum ada hasil = terbuka', !penilaianTerkunci(null));
+  // 9j jawaban benturan 6: terkunci saat Offering / Tidak lolos / Cadangan /
+  // Mengundurkan diri; terbuka lagi saat kembali ke Interview.
+  for (const tab of ['OFFERING', 'BERGABUNG', 'TIDAK_LOLOS', 'CADANGAN', 'MENGUNDURKAN_DIRI']) {
+    benar(`9j: dikunci di tab ${tab}`, penilaianTerkunci(null, tab));
+  }
+  benar('9j: tab Interview tanpa hasil = terbuka (kembali dari Cadangan)', !penilaianTerkunci(null, 'INTERVIEW'));
+  benar('9j: hasil akhir tetap mengunci di tab Interview (data lama)', penilaianTerkunci('PASSED', 'INTERVIEW'));
+  benar('9j: sesi tanpa lamaran (tab null) = hanya hasil', !penilaianTerkunci('NEXT_ROUND', null));
+  sama('9j: sebab kunci menyebut tabnya', sebabPenilaianTerkunci(null, 'CADANGAN'), 'Penilaian dikunci — kandidat sedang dicadangkan.');
+  sama('9j: terbuka = tanpa sebab', sebabPenilaianTerkunci(null, 'INTERVIEW'), null);
+  sama(
+    '9j papan 4: ringkasan per rekomendasi + belum mengisi',
+    ringkasRekomendasi([
+      { penilaian: { rekomendasi: 'PASSED' } },
+      { penilaian: { rekomendasi: 'NEXT_ROUND' } },
+      { penilaian: { rekomendasi: 'FAILED' } },
+      { penilaian: { rekomendasi: 'PASSED' } },
+      { penilaian: null },
+    ]),
+    { PASSED: 2, NEXT_ROUND: 1, FAILED: 1, NO_SHOW: 0, belum: 1 },
+  );
   benar('penilai lain tersembunyi sebelum mengirim', !bolehLihatPenilaiLain(false));
   benar(
     'kiriman yang sama persis bukan perubahan',

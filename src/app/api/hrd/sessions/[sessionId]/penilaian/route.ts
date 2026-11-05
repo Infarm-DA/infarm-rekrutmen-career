@@ -1,14 +1,24 @@
 import { NextResponse } from 'next/server';
+import { JenisTautan } from '@prisma/client';
 import { z } from 'zod';
 import { getApiHrdUser } from '@/lib/guards';
 import { prisma } from '@/lib/prisma';
-import { hasilHrdSesi, penilaiSesi, perubahanBelumDilihat, tandaiPenilaianDilihat } from '@/lib/lembar-kandidat';
-import { penilaianTerkunci } from '@/lib/penilaian-interview';
+import {
+  kunciPenilaianSesi,
+  namaTidakHadirSesi,
+  penilaiSesi,
+  perubahanBelumDilihat,
+  tandaiPenilaianDilihat,
+} from '@/lib/lembar-kandidat';
 
 /**
  * Penilaian interview para penilai untuk satu sesi — tab "Penilaian interview"
  * di jendela Tinjau hasil dan ringkasan di halaman sesi (Lembar Kandidat,
  * Oktober 2026). Dibaca saat tabnya dibuka, tidak ikut dimuat bersama daftar.
+ *
+ * Sejak 9j Tahap 7 (mockup papan 4) juga baris jadwalnya: jenis Online/Offline
+ * (tidak ditebak kalau kosong — jawaban benturan 4), lokasi/link, status
+ * formulir data diri, tanda tidak hadir, dan sebab penilaian dikunci.
  */
 export const dynamic = 'force-dynamic';
 
@@ -17,19 +27,41 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
   if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
   const sesi = await prisma.testSession.findUnique({
     where: { id: params.sessionId },
-    select: { interviewAt: true, interviewLocation: true },
+    select: {
+      interviewAt: true,
+      interviewMinutes: true,
+      interviewLocation: true,
+      interviewJenis: true,
+      applications: { select: { id: true }, take: 1 },
+    },
   });
   if (!sesi) return NextResponse.json({ message: 'Sesi tidak ditemukan.' }, { status: 404 });
-  const [penilai, perubahan, hasilHrd] = await Promise.all([
+  const lamaranId = sesi.applications[0]?.id ?? null;
+  const [penilai, perubahan, kunci, tidakHadir, form] = await Promise.all([
     penilaiSesi(params.sessionId),
     perubahanBelumDilihat(params.sessionId),
-    hasilHrdSesi(params.sessionId),
+    kunciPenilaianSesi(params.sessionId),
+    namaTidakHadirSesi([params.sessionId]),
+    lamaranId
+      ? prisma.screeningSubmission.findFirst({
+          where: { applicationId: lamaranId, jenis: JenisTautan.FORM },
+          orderBy: { createdAt: 'desc' },
+          select: { status: true },
+        })
+      : null,
   ]);
   return NextResponse.json({
     interviewAt: sesi.interviewAt?.toISOString() ?? null,
+    menit: sesi.interviewMinutes,
     lokasi: sesi.interviewLocation,
-    terkunci: penilaianTerkunci(hasilHrd),
-    adaHasilAkhir: hasilHrd !== null,
+    jenis: sesi.interviewJenis,
+    /** DIISI / BELUM; null = formulir tidak pernah dikirim. */
+    formulir: form ? (form.status === 'MENUNGGU' ? 'BELUM' : 'DIISI') : null,
+    /** Nama yang menandai tidak hadir (HRD/penilai); null = tidak bertanda. */
+    tidakHadirOleh: tidakHadir.get(params.sessionId) ?? null,
+    terkunci: kunci.terkunci,
+    sebabTerkunci: kunci.sebab,
+    adaHasilAkhir: kunci.hasilHrd !== null,
     penilai,
     perubahan,
   });
