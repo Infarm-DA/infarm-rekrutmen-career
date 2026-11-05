@@ -1405,6 +1405,26 @@ ditutup dengan tabel "Mockup vs hasil" dan satu screenshot staging per layar
 5. Butir `cek:pengaman-skrip` dijalankan saat `.env` disalin sementara untuk migrasi rilis 1
    (sudah di `persiapan-rilis-9i.md` bagian 4).
 
+### Keputusan atas laporan Tahap 4 (pemilik, 5 November 2026)
+
+Membalik butir 1–3 keputusan 4 November untuk bagian di bawah ini — **warna dan bentuk
+mockup papan 1 dipakai**:
+
+1. **Bilah aksi massal = bentuk mockup, di SEMUA tab yang punya aksi massal**: latar hijau
+   gelap, "N dipilih ·" lalu tombol di kiri, keterangan di kanan; tombol putih (biasa), hijau
+   terang (utama), bergaris cokelat (Cadangkan), bergaris merah muda (Tidak lolos).
+2. **"Tidak hadir" memakai warna mockup** (merah bata `#f3dcd2`/`#7b2e14`).
+3. **"Perlu keputusan" memakai BIRU mockup** (`#dbeaf9`/`#16426e`) supaya mudah dibedakan
+   dan HRD tahu harus memutuskan. **Pengecualian tertulis atas larangan biru** — hanya
+   untuk lencana ini.
+4. **Tanda di kolom Status selalu berhuruf awal besar** (semua tab).
+5. **Chip saringan yang aktif berlatar hitam (arang `#1d241f`), tulisan putih** — seperti
+   mockup, di semua chip saringan.
+
+Hex-nya tetap hanya di `src/lib/warna.ts` (`ARANG`, `BILAH`, `BIRU`, `BATA`) dan dipakai
+lewat kelas Tailwind; komponen tidak menulis hex sendiri. Ukuran komponen bersama lain
+(lencana 20px, tombol baris 13px, menu, kepala kolom) tidak berubah.
+
 Sebelum ini, bagian yang sama di dokumen ini dan CLAUDE.md yang tidak berlaku lagi
 setelah 9j dibangun: hasil interview "Perlu interview lanjutan" dan "Kandidat tidak hadir"
 sebagai hasil HRD, tab Hasil interview, "Ubah jadwal", "Kirim WA undangan" sebagai butir

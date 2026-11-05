@@ -371,7 +371,11 @@ bagian 8. Kalau ragu, samakan dengan mockup, bukan dengan tampilan lama.
   `grep` hex di `src/` di luar `warna.ts` harus kosong (selain komentar).
 - **Larangan biru**: tidak ada `sky`/`blue`/`indigo`/`cyan` di mana pun.
   Cadangan = cokelat (lencana `KELAS_LENCANA.cokelat`, tombol varian
-  `cadangan`); lencana sumber lamaran netral.
+  `cadangan`); lencana sumber lamaran netral. **Satu pengecualian sejak
+  5 November 2026 (keputusan pemilik, 9j):** lencana "Perlu keputusan" tab Interview
+  BIRU mockup (`biru-100`/`biru-800`, `KELAS_LENCANA.biru`). Sejak hari yang sama: chip
+  saringan aktif berlatar arang, bilah aksi massal berlatar hijau gelap
+  (`kelasTombolBilah()`), "Tidak hadir" bata — semua dari `warna.ts`.
 - **Hijau = merek & tombol utama, BUKAN penilaian** (M3, 23 Oktober 2026).
   Skor yang tidak punya baik/buruk — bilah PAPI & Belbin, bilah per bagian CFIT,
   skala & grafik Kraepelin — memakai abu (`zinc`), dan kartu tafsir (kategori
