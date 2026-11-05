@@ -904,7 +904,9 @@ void ujiAntreanSimpan().then(ujiAntreanUrut).then(() => {
   benar('"Batalkan sesi" disembunyikan untuk tab Interview', hs.includes("tanpaBatal={posisiTab?.tab === 'INTERVIEW'}") && sa.includes('{!tanpaBatal && ('));
   benar('panel penawaran/masuk kerja hanya Offering & Bergabung (+ data lama)', hs.includes("posisiTab?.tab === 'OFFERING' ||") && hs.includes("posisiTab?.tab === 'BERGABUNG' ||"));
   benar('halaman sesi tetap bisa dibuka lewat Detail kandidat', ll.includes('<Baris label="Halaman sesi">'));
-  benar('Progress rekrutmen membaca json.jadwal', ll.includes('setJadwalSesi(json.jadwal as JadwalSesi)'));
+  // 9j Tahap 10: jendela jadwal lama di Progress rekrutmen DIBUANG (tidak ada
+  // pemanggilnya sejak Tahap 5–6) — pembacanya kedua jendela di atas.
+  benar('jendela jadwal lama dibuang dari Progress rekrutmen', !existsSync('src/app/hrd/_ui/JadwalInterview.tsx') && !ll.includes('bukaJadwal('));
 }
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
   if (gagal > 0) process.exitCode = 1;

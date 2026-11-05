@@ -10,7 +10,7 @@ import {
   susunJamBerurutan,
   type JenisInterview,
 } from '@/lib/jadwal-massal';
-import type { JadwalSesi } from './JadwalInterview';
+import type { JadwalSesi } from './jadwal-sesi';
 import Modal from './Modal';
 import PilihJam from './PilihJam';
 import { kelasTombol } from './Tombol';

@@ -15,7 +15,6 @@ import { GantiLink } from '../_ui/GantiLink';
 import { RiwayatSesi } from '../_ui/RiwayatSesi';
 import TinjauJawaban from '../_ui/TinjauJawaban';
 import TinjauHasilTes, { type HasilSesi } from '../_ui/TinjauHasilTes';
-import JadwalInterview, { type JadwalSesi } from '../_ui/JadwalInterview';
 import PanelWaInterview from '../_ui/PanelWaInterview';
 import KonfirmasiKirim, { type PenerimaSurat } from '../_ui/KonfirmasiKirim';
 import Penegasan from '../_ui/Penegasan';
@@ -476,9 +475,6 @@ type Tindakan =
   | 'TINJAU_PRESCREENING'
   | 'PINDAH_PSIKOTES'
   | 'PERPANJANG_PRE'
-  | 'KIRIM_FORM'
-  | 'KIRIM_UJIAN'
-  | 'TINJAU_FORM'
   | 'KIRIM_TES'
   | 'TINJAU_HASIL'
   | 'ATUR_JADWAL'
@@ -724,9 +720,6 @@ const MASSAL_TAB: Record<
     | 'TUNDA'
     | 'TIDAK_LOLOS'
     | 'KIRIM_TES'
-    | 'KIRIM_FORM'
-    | 'KIRIM_UJIAN'
-    | 'KIRIM_UNDANGAN'
     | 'KIRIM_HASIL'
     | 'KIRIM_PRESCREENING'
     | 'PINDAH_PSIKOTES'
@@ -1780,13 +1773,6 @@ export default function LamaranList({
         </button>
       ));
     }
-    if (bolehDiTab('TINJAU_FORM') && it.screening) {
-      tambah('TINJAU_FORM', true, (kelas) => (
-        <button onClick={() => bukaTinjauan(it.screening!.id)} className={kelas}>
-          Tinjau jawabannya
-        </button>
-      ));
-    }
     /* Langkah pertama pada alur sekarang: menandai lolos CV tanpa mengirim apa
        pun. Dulu "lolos" berarti langsung membuat link tes; sekarang masih ada
        langkah di antaranya. */
@@ -1811,34 +1797,6 @@ export default function LamaranList({
           className={kelas}
         >
           Pindahkan ke Lolos CV
-        </button>
-      ));
-    }
-    /**
-     * Menerbitkan tautan UJIAN, di tab Tes teknis.
-     *
-     * Dulu tombol ini juga melayani tautan FORM; sejak form kandidat berangkat
-     * bersama undangan interview (29 Agustus 2026), 'KIRIM_FORM' tidak lagi ada
-     * di tab mana pun — lihat catatan pada `TINDAKAN_TAB.INTERVIEW`. Panelnya
-     * tetap satu (`PanelWa`) supaya kalau nanti ada tautan jenis ketiga, ia
-     * tidak disalin jadi panel kedua yang suatu hari beda isinya.
-     *
-     * Syarat `status !== 'LINKED'` yang dulu ada DIBUANG: tab ini justru datang
-     * sesudah link tes dibuat, jadi statusnya memang selalu LINKED di sana.
-     */
-    if (bolehDiTab('KIRIM_UJIAN') && it.status !== 'IGNORED') {
-      tambah('KIRIM_UJIAN', false, (kelas) => (
-        <button
-          onClick={() => {
-            const buka = waFor === it.id ? null : it.id;
-            setWaFor(buka);
-            setWaHasil(null);
-            setTolakFor(null);
-          }}
-          disabled={sedang}
-          className={kelas}
-        >
-          {it.keadaan === 'BELUM_DIKIRIM' ? 'Kirim tautan ujian' : 'Kirim tautan ujian lagi'}
         </button>
       ));
     }
@@ -2076,7 +2034,6 @@ export default function LamaranList({
   }
 
   // --- Jendela penjadwalan interview ---
-  const [jadwalFor, setJadwalFor] = useState<string | null>(null);
   /** Jendela jadwal 9j (Tahap 5–6): atur (1..N), jadwalkan ulang, kirim ulang undangan. */
   const [jadwalBaru, setJadwalBaru] = useState<{ sasaran: SasaranJadwal[]; posisi: string | null } | null>(null);
   const [ulangFor, setUlangFor] = useState<LamaranItem | null>(null);
@@ -2287,7 +2244,6 @@ export default function LamaranList({
   function ubahDataDariKirim(id: string) {
     setKirimFor(null);
     setKeluarFor(null);
-    setJadwalFor(null);
     setWaInterviewFor(null);
     setRincianFor(id);
     setSunting(true);
@@ -2296,23 +2252,7 @@ export default function LamaranList({
     const d = cekNamaUntuk(ids);
     return d.length > 0 ? <PeringatanCekNama daftar={d} ubahData={ubahDataDariKirim} /> : null;
   }
-  const [jadwalSesi, setJadwalSesi] = useState<JadwalSesi | null>(null);
-  const [jadwalError, setJadwalError] = useState<string | null>(null);
 
-  /** `id` = sesi, atau lamaran (`dari: 'lamaran'`) untuk kandidat yang belum punya sesi. */
-  async function bukaJadwal(id: string, dari: 'sesi' | 'lamaran' = 'sesi') {
-    setJadwalFor(id);
-    setJadwalSesi(null);
-    setJadwalError(null);
-    const res = await fetch(dari === 'sesi' ? `/api/hrd/sessions/${id}/jadwal` : `/api/hrd/lamaran/${id}/interview`);
-    if (!res.ok) {
-      const json = await res.json().catch(() => ({}));
-      setJadwalError(json.message ?? 'Gagal membaca jadwalnya.');
-      return;
-    }
-    const json = await res.json();
-    setJadwalSesi(json.jadwal as JadwalSesi);
-  }
 
   /**
    * Jendela "Lihat link tes" — MENAMPILKAN ULANG yang sudah ada.
@@ -2930,17 +2870,6 @@ export default function LamaranList({
           >
             {massalBusy ? null : (
               <>
-                {/* Yang belum diputuskan boleh ditandai lolos CV sekaligus.
-                    Tidak ada surat yang keluar dari tindakan ini. */}
-                {MASSAL_TAB[tab].includes('KIRIM_FORM') && (
-                  <button
-                    onClick={() => setFormMassalFor(terpilih.map((i) => i.id))}
-                    className={kelasTombolBilah('utama')}
-                  >
-                    Kirim form screening lewat email…
-                  </button>
-                )}
-
                 {MASSAL_TAB[tab].includes('KIRIM_PRESCREENING') && (
                   <button
                     onClick={() => {
@@ -2976,24 +2905,6 @@ export default function LamaranList({
                     className={kelasTombolBilah('utama')}
                   >
                     Kirim link psikotes…
-                  </button>
-                )}
-
-                {MASSAL_TAB[tab].includes('KIRIM_UJIAN') && (
-                  <button
-                    onClick={() => setUjianMassalFor(terpilih.map((i) => i.id))}
-                    className={kelasTombolBilah('utama')}
-                  >
-                    Kirim tautan ujian…
-                  </button>
-                )}
-
-                {MASSAL_TAB[tab].includes('KIRIM_UNDANGAN') && (
-                  <button
-                    onClick={() => setUndanganMassalFor(terpilih.map((i) => i.id))}
-                    className={kelasTombolBilah('utama')}
-                  >
-                    Kirim undangan interview…
                   </button>
                 )}
 
@@ -5160,36 +5071,6 @@ export default function LamaranList({
             if (bukaAntrean) void muatAntrean().then(() => setAntreanTerbuka(true));
           }}
         />
-      )}
-
-      {jadwalFor && (
-        <Modal
-          tutup={() => setJadwalFor(null)}
-          label="Jadwal interview"
-          tinggiTetap={Boolean(jadwalSesi) && !jadwalError}
-        >
-          {jadwalError ? (
-            <p className="m-5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-isi text-rose-700">
-              {jadwalError}
-            </p>
-          ) : jadwalSesi ? (
-            <JadwalInterview
-              jadwal={jadwalSesi}
-              peringatan={peringatanCekNama([jadwalSesi.lamaranId])}
-              tutup={() => setJadwalFor(null)}
-              // Panel WhatsApp terbuka di jendela yang sama sesudah disimpan;
-              // daftarnya disegarkan tanpa menutup jendela.
-              segarkan={() => router.refresh()}
-              selesai={(kabar) => {
-                setJadwalFor(null);
-                setNotice(kabar);
-                router.refresh();
-              }}
-            />
-          ) : (
-            <p className="m-5 text-isi text-tinta-redup">Membaca jadwalnya…</p>
-          )}
-        </Modal>
       )}
 
       {/* ------------------ Jendela "Pindahkan ke Interview" (massal, tanpa jadwal) */}
