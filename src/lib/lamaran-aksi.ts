@@ -576,6 +576,8 @@ export async function jadwalkanInterviewLangsung(args: {
   mulai: Date;
   menit: number;
   lokasi: string | null;
+  /** Online/Offline (9j Tahap 5); tidak disebut = tidak tercatat. */
+  jenis?: 'ONLINE' | 'OFFLINE';
   pewawancara: string | null;
   catatan: string | null;
   /** Id `position_users` yang dikirimi undangan email. Boleh kosong. */
@@ -667,6 +669,7 @@ export async function jadwalkanInterviewLangsung(args: {
         mulai: args.mulai,
         menit: args.menit,
         lokasi: args.lokasi,
+        jenis: args.jenis ?? null,
         pewawancara: args.pewawancara,
         catatan: args.catatan,
         // User yang dipilih disimpan sebagai tamu undangan: dari sinilah

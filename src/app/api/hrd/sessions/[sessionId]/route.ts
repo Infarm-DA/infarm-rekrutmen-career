@@ -26,7 +26,8 @@ import { aturTidakHadir, pindahKeOffering, setHasilInterview, setOnboarding, set
 import { kirimPenolakan, kirimUndanganTest } from '@/lib/mailer';
 import { bacaWaktuWib } from '@/lib/kalender';
 import { catatKirim } from '@/lib/pengiriman';
-import { kirimUndanganInterview } from '@/lib/undangan-interview';
+import { catatSaluranUndangan, kirimUndanganInterview } from '@/lib/undangan-interview';
+import { periksaTempat } from '@/lib/jadwal-massal';
 import { emailKandidat } from '@/lib/profil-kandidat';
 import { denganRiwayat } from '@/lib/riwayat-tahap';
 import { aturJejakKeputusan } from '@/lib/jejak-keluar';
@@ -195,6 +196,14 @@ const bodySchema = z.discriminatedUnion('action', [
      */
     kabar: z.enum(['EMAIL', 'WHATSAPP', 'TIDAK', 'LUAR', 'SIMPAN']).optional(),
     /**
+     * Online/Offline (9j Tahap 5). Disebut → tempatnya diperiksa `periksaTempat()`
+     * (Online = link http/https, Offline = alamat; keduanya wajib). Tidak disebut =
+     * pemanggil lama, tempat bebas, jenis tidak disentuh.
+     */
+    jenis: z.enum(['ONLINE', 'OFFLINE']).optional(),
+    /** Jadwalkan ulang (9j Tahap 6): alasan opsional, ke riwayat — tidak ke kandidat. */
+    alasanUlang: z.string().trim().max(500).optional(),
+    /**
      * Lembar Kandidat (Oktober 2026), menggantikan "Tidak dikabari" di jendela
      * Atur jadwal:
      *  - LUAR   → kandidat SUDAH dikabari di luar aplikasi; `keteranganLuar`
@@ -277,6 +286,8 @@ const bodySchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('TANDAI_TIDAK_HADIR') }),
   z.object({ action: z.literal('HAPUS_TIDAK_HADIR') }),
   z.object({ action: z.literal('PINDAH_OFFERING') }),
+  /** Kirim ulang undangan "di luar aplikasi" (9j Tahap 5): mencatat saluran LUAR. */
+  z.object({ action: z.literal('CATAT_LUAR'), keteranganLuar: z.string().trim().min(3).max(200) }),
   z.object({
     action: z.literal('OFFER'),
     status: z.enum(['PREPARED', 'SENT', 'ACCEPTED', 'DECLINED', 'WITHDRAWN']).nullable(),
@@ -930,12 +941,20 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
           return NextResponse.json({ message: PESAN_TEMPLATE_EMAIL_BELUM }, { status: 409 });
         }
 
+        let lokasiJadwal = body.lokasi?.trim() || null;
+        if (body.jenis) {
+          const tempat = periksaTempat(body.jenis, body.lokasi ?? '');
+          if (!tempat.ok) return NextResponse.json({ message: tempat.sebab }, { status: 400 });
+          lokasiJadwal = tempat.lokasi;
+        }
         const session = await setJadwalInterview({
           sessionId: params.sessionId,
+          alasanUlang: body.alasanUlang ?? null,
           jadwal: {
             mulai,
             menit: body.menit,
-            lokasi: body.lokasi?.trim() || null,
+            lokasi: lokasiJadwal,
+            ...(body.jenis ? { jenis: body.jenis } : {}),
             pewawancara: body.pewawancara?.trim() || null,
             catatan: body.catatan?.trim() || null,
             tamu: body.tamu.map((t) => t.toLowerCase().trim()),
@@ -991,8 +1010,19 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
           // null = perilaku lama (dibaca dari sesinya).
           kirimKeKandidat: kabar === null ? undefined : !lewatWa && kabar !== 'TIDAK',
         });
+        // Saluran LUAR dicatat SESUDAH pengiriman: formulir yang ikut lewat email
+        // tidak boleh menimpanya jadi "terkirim · Email" (B4).
+        if (kabar === 'LUAR') await catatSaluranUndangan(params.sessionId, 'LUAR');
+        if (body.alasanUlang) note += ` Alasan jadwal ulang: ${body.alasanUlang}.`;
         note += ' ' + kirimHasil.catatan;
         payload = { ...payload, email: kirimHasil.email, emailInternal: kirimHasil.emailInternal };
+        break;
+      }
+
+      case 'CATAT_LUAR': {
+        // "Kirim ulang undangan" lewat di luar aplikasi (9j, jawaban benturan 3).
+        await catatSaluranUndangan(params.sessionId, 'LUAR');
+        note = `Kandidat dikabari ulang di luar aplikasi: ${body.keteranganLuar}.`;
         break;
       }
 

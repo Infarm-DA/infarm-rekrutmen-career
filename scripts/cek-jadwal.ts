@@ -191,6 +191,27 @@ console.log(
     'Undangan terkirim · Email|Undangan dibuka · WhatsApp|Dikabari di luar aplikasi|');
 }
 
+// ── Server jadwal 9j: saluran (B4), jadwalkan ulang satu transaksi, jatah gabungan ──
+{
+  const { readFileSync } = require('node:fs') as typeof import('node:fs');
+  const ses = readFileSync('src/lib/sessions.ts', 'utf8');
+  const fnJadwal = ses.slice(ses.indexOf('export async function setJadwalInterview('), ses.indexOf('return q.testSession.update({', ses.indexOf('export async function setJadwalInterview(')) + 1200);
+  periksa('jadwal ulang: jadwal lama ke riwayat DI transaksi yang sama (q.)', fnJadwal.includes('await q.jadwalInterviewRiwayat.create(') && fnJadwal.includes('tidakHadir: tidakHadirSesi(session)'));
+  periksa('jadwal ulang: tanda tidak hadir dihapus (tidakHadirDihapusPada = sekarang)', fnJadwal.includes('tidakHadirPada: null, tidakHadirOlehId: null, tidakHadirDihapusPada: new Date()'));
+  periksa('jadwal baru: saluran undangan lama dikosongkan', fnJadwal.includes('undanganSaluran: null,'));
+  const und = readFileSync('src/lib/undangan-interview.ts', 'utf8');
+  periksa('B4: EMAIL dicatat hanya kalau surat kandidat TERKIRIM', /if \(hasil\.kandidat\?\.terkirim\) \{[\s\S]{0,200}undanganSaluran: 'EMAIL'/.test(und));
+  const wa = readFileSync('src/app/api/hrd/sessions/[sessionId]/wa-interview/route.ts', 'utf8');
+  periksa('B4: WHATSAPP dicatat saat WhatsApp DIBUKA', wa.includes("await catatSaluranUndangan(ada.id, 'WHATSAPP');"));
+  const rs = readFileSync('src/app/api/hrd/sessions/[sessionId]/route.ts', 'utf8');
+  periksa('B4: LUAR dicatat sesudah pengiriman formulir', rs.includes("if (kabar === 'LUAR') await catatSaluranUndangan(params.sessionId, 'LUAR');"));
+  periksa('jenis Online/Offline diperiksa periksaTempat() di route sesi', rs.includes("const tempat = periksaTempat(body.jenis, body.lokasi ?? '');"));
+  const rl = readFileSync('src/app/api/hrd/lamaran/[id]/route.ts', 'utf8');
+  periksa('jenis Online/Offline diperiksa juga di jalur tanpa psikotes', rl.includes("const tempat = periksaTempat(body.jenis, body.lokasi ?? '');"));
+  const km = readFileSync('src/lib/kiriman.ts', 'utf8');
+  periksa('jatah email menghitung surat interview juga (mail_delivery JADWAL_INTERVIEW*)', km.includes('JenisSurat.JADWAL_INTERVIEW, JenisSurat.JADWAL_INTERVIEW_INTERNAL') && /export async function periksaJatahEmail\(\)[\s\S]{0,120}emailTerpakaiSejamIni\(\)/.test(km));
+}
+
 if (gagal > 0) {
   console.log(`\n${gagal} pemeriksaan GAGAL.\n`);
   process.exit(1);

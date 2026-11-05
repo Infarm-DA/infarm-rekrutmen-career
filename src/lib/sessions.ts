@@ -19,6 +19,7 @@ import { paketTahapLowongan } from './screening-paket';
 import { tolakTesMati } from './lowongan';
 import { DURASI_SIMULASI_DETIK } from './simulasi-soal';
 import { bukaRiwayat, denganRiwayat, type CatatanRiwayat, type Pencatat } from './riwayat-tahap';
+import { SELECT_TIDAK_HADIR, tidakHadirSesi } from './hitung-tab';
 import { aturJejakKeputusan, bersihkanKeluarSesi, catatKeluarSesi } from './jejak-keluar';
 import { TRANSAKSI_RIWAYAT, type KeadaanRiwayat } from './riwayat-aturan';
 import type { Prisma } from '@prisma/client';
@@ -1052,6 +1053,11 @@ export type JadwalInterview = {
   pewawancara: string | null;
   catatan: string | null;
   tamu: string[];
+  /**
+   * Online/Offline (9j). Tidak disebut = jangan disentuh (panel lama); null =
+   * tidak tercatat — tidak pernah ditebak (jawaban benturan 4).
+   */
+  jenis?: 'ONLINE' | 'OFFLINE' | null;
 };
 
 /**
@@ -1070,6 +1076,12 @@ export async function setJadwalInterview(
     sessionId: string;
     jadwal: JadwalInterview;
     olehId: string;
+    /**
+     * Jadwalkan ulang (9j Tahap 6): alasan OPSIONAL, dicatat di
+     * `jadwal_interview_riwayat` bersama jadwal lamanya — tidak dikirim ke
+     * kandidat.
+     */
+    alasanUlang?: string | null;
   },
   /**
    * Transaksi pemanggil (M2a) — dipakai jalur interview langsung yang mencatat
@@ -1090,7 +1102,19 @@ export async function setJadwalInterview(
 
   const session = await q.testSession.findUnique({
     where: { id: sessionId },
-    select: { id: true, hiringDecision: true, interviewUid: true, interviewRevision: true },
+    select: {
+      id: true,
+      hiringDecision: true,
+      interviewUid: true,
+      interviewRevision: true,
+      // Jadwal lama — disimpan ke riwayat sebelum ditimpa (9j Tahap 6).
+      interviewAt: true,
+      interviewMinutes: true,
+      interviewJenis: true,
+      interviewLocation: true,
+      interviewGuests: true,
+      ...SELECT_TIDAK_HADIR,
+    },
   });
   if (!session) throw new SessionActionError('Sesi tidak ditemukan.');
 
@@ -1112,9 +1136,41 @@ export async function setJadwalInterview(
 
   const pertamaKali = session.interviewUid === null;
 
+  /**
+   * JADWALKAN ULANG (9j Tahap 6) — di transaksi yang SAMA dengan jadwal baru:
+   * jadwal lama (beserta tanda tidak hadirnya) masuk `jadwal_interview_riwayat`,
+   * lalu tanda tidak hadir dihapus (`tidakHadirDihapusPada` = sekarang, jadi
+   * pilihan "Kandidat tidak hadir" penilai atas jadwal lama ikut gugur).
+   * Penilaian jadwal pertama DIBIARKAN (jawaban benturan 14).
+   */
+  const adaJadwalLama = session.interviewAt !== null;
+  if (adaJadwalLama) {
+    await q.jadwalInterviewRiwayat.create({
+      data: {
+        testSessionId: sessionId,
+        mulai: session.interviewAt!,
+        menit: session.interviewMinutes,
+        jenis: session.interviewJenis,
+        lokasi: session.interviewLocation,
+        tamu: session.interviewGuests,
+        tidakHadir: tidakHadirSesi(session),
+        alasan: args.alasanUlang?.trim() || null,
+        olehId: args.olehId,
+      },
+    });
+  }
+
   return q.testSession.update({
     where: { id: sessionId },
     data: {
+      ...(jadwal.jenis !== undefined ? { interviewJenis: jadwal.jenis } : {}),
+      // Undangan untuk jadwal lama tidak berlaku lagi: salurannya dicatat ulang
+      // saat undangan jadwal ini dikirim / dibuka / dikabari (B4).
+      undanganSaluran: null,
+      undanganPada: null,
+      ...(adaJadwalLama
+        ? { tidakHadirPada: null, tidakHadirOlehId: null, tidakHadirDihapusPada: new Date() }
+        : {}),
       interviewAt: jadwal.mulai,
       interviewMinutes: jadwal.menit,
       interviewLocation: jadwal.lokasi,

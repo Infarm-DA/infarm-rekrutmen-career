@@ -7,6 +7,7 @@ import { getApiHrdUser } from '@/lib/guards';
 import { sebutanPosisi } from '@/lib/lowongan';
 import { nomorKandidat } from '@/lib/profil-kandidat';
 import { namaTesDb } from '@/lib/kiriman';
+import { catatSaluranUndangan } from '@/lib/undangan-interview';
 
 export const dynamic = 'force-dynamic';
 
@@ -109,5 +110,7 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
       note: `WhatsApp undangan interview DIBUKA ke ${parsed.data.nomor} memakai template "${parsed.data.templateJudul}" — apakah pesannya benar-benar dikirim tidak tercatat.`,
     },
   });
+  // Saluran undangan (B4, 9j): "Undangan dibuka · WhatsApp" di baris tab Interview.
+  await catatSaluranUndangan(ada.id, 'WHATSAPP');
   return NextResponse.json({ ok: true });
 }

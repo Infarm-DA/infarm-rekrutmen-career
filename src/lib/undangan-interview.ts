@@ -339,10 +339,13 @@ export async function kirimUndanganInterview(args: {
 
   // Ditandai terkirim kalau KANDIDAT menerimanya. Surat internal yang gagal
   // merepotkan, tapi tidak membuat kandidat kehilangan jadwalnya.
+  // Saluran undangan (B4, 9j): email yang TERKIRIM ke kandidat tercatat EMAIL —
+  // keterangan baris "Undangan terkirim · Email". Yang gagal tidak mencatat apa pun.
   if (hasil.kandidat?.terkirim) {
+    const kini = new Date();
     await prisma.testSession.update({
       where: { id: args.sessionId },
-      data: { interviewSentAt: new Date() },
+      data: { interviewSentAt: kini, undanganSaluran: 'EMAIL', undanganPada: kini },
     });
   }
 
@@ -400,3 +403,17 @@ export async function kirimUndanganInterview(args: {
 }
 
 
+
+/**
+ * Mencatat saluran undangan interview (B4, 9j Tahap 5): `WHATSAPP` saat HRD
+ * MEMBUKA WhatsApp untuk undangan ini (tidak pernah "terkirim" — aplikasi tidak
+ * tahu tombol kirimnya ditekan), `LUAR` saat HRD menyatakan kandidat sudah
+ * dikabari di luar aplikasi. `EMAIL` dicatat `kirimUndanganInterview()` hanya
+ * kalau suratnya terkirim. Satu saluran terakhir — keterangan baris membacanya.
+ */
+export async function catatSaluranUndangan(sessionId: string, saluran: 'WHATSAPP' | 'LUAR'): Promise<void> {
+  await prisma.testSession.update({
+    where: { id: sessionId },
+    data: { undanganSaluran: saluran, undanganPada: new Date() },
+  });
+}

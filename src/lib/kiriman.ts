@@ -8,6 +8,7 @@
  */
 
 import {
+  JenisSurat,
   JenisKiriman as JenisKirimanDb,
   Prisma,
   ReviewAction,
@@ -595,15 +596,40 @@ export function statusDariHasil(h: { terkirim: boolean; sebab?: string }): Statu
  * Diperiksa SEBELUM apa pun ditulis: kandidat yang ditolak di sini tidak
  * kehilangan apa-apa — tautannya belum terbit, statusnya belum berubah.
  */
-export async function periksaJatahEmail(): Promise<void> {
+/**
+ * Email yang terpakai dalam 60 menit terakhir — kiriman kandidat (`kiriman_kandidat`)
+ * DITAMBAH surat undangan interview ke kandidat & penilai (`mail_delivery`
+ * JADWAL_INTERVIEW*), yang dulu tidak terhitung (9j butir 11, jawaban benturan
+ * 11). Satu hitungan untuk penjaga di server DAN konfirmasi "sisa jatah M per jam".
+ */
+export async function emailTerpakaiSejamIni(): Promise<number> {
   const sejak = new Date(Date.now() - 60 * 60 * 1000);
-  const terpakai = await prisma.kirimanKandidat.count({
-    where: {
-      saluran: SaluranKirimanDb.EMAIL,
-      status: { in: [StatusKiriman.TERKIRIM, StatusKiriman.GAGAL] },
-      pada: { gte: sejak },
-    },
-  });
+  const [kiriman, interview] = await Promise.all([
+    prisma.kirimanKandidat.count({
+      where: {
+        saluran: SaluranKirimanDb.EMAIL,
+        status: { in: [StatusKiriman.TERKIRIM, StatusKiriman.GAGAL] },
+        pada: { gte: sejak },
+      },
+    }),
+    prisma.mailDelivery.count({
+      where: {
+        jenis: { in: [JenisSurat.JADWAL_INTERVIEW, JenisSurat.JADWAL_INTERVIEW_INTERNAL] },
+        terakhirDicoba: { gte: sejak },
+      },
+    }),
+  ]);
+  return kiriman + interview;
+}
+
+/** Sisa jatah email satu jam ini (`BATAS_EMAIL_SEKALI` − terpakai, tidak negatif). */
+export async function sisaJatahEmail(): Promise<{ sisa: number; batas: number }> {
+  const terpakai = await emailTerpakaiSejamIni();
+  return { sisa: Math.max(0, BATAS_EMAIL_SEKALI - terpakai), batas: BATAS_EMAIL_SEKALI };
+}
+
+export async function periksaJatahEmail(): Promise<void> {
+  const terpakai = await emailTerpakaiSejamIni();
   if (terpakai >= BATAS_EMAIL_SEKALI) {
     throw new KirimanError(
       `Sudah ${terpakai} email dikirim dalam satu jam terakhir — batasnya ${BATAS_EMAIL_SEKALI} ` +

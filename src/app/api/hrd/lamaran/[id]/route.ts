@@ -1,4 +1,6 @@
 import { NextResponse } from 'next/server';
+import { catatSaluranUndangan } from '@/lib/undangan-interview';
+import { periksaTempat } from '@/lib/jadwal-massal';
 import { galatKlien } from '@/lib/galat-klien';
 import {
   ApplicationSource,
@@ -238,6 +240,8 @@ const bodySchema = z.discriminatedUnion('action', [
     action: z.literal('INTERVIEW_LANGSUNG'),
     mulai: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/),
     menit: z.number().int().min(15).max(480).default(60),
+    /** Online/Offline (9j Tahap 5) — lihat SCHEDULE_INTERVIEW pada route sesi. */
+    jenis: z.enum(['ONLINE', 'OFFLINE']).optional(),
     lokasi: z.string().max(500).optional(),
     pewawancara: z.string().max(200).optional(),
     catatan: z.string().max(2000).optional(),
@@ -1121,6 +1125,12 @@ export async function POST(req: Request, { params }: { params: { id: string } })
             { status: 400 },
           );
         }
+        let lokasiLangsung = body.lokasi?.trim() || null;
+        if (body.jenis) {
+          const tempat = periksaTempat(body.jenis, body.lokasi ?? '');
+          if (!tempat.ok) return NextResponse.json({ message: tempat.sebab }, { status: 400 });
+          lokasiLangsung = tempat.lokasi;
+        }
         const emailKandidatLangsung =
           body.kabar === 'EMAIL' || (body.kabar === 'LUAR' && body.formLewat === 'EMAIL');
         const hasil = await jadwalkanInterviewLangsung({
@@ -1131,7 +1141,8 @@ export async function POST(req: Request, { params }: { params: { id: string } })
           olehId: user.id,
           mulai,
           menit: body.menit,
-          lokasi: body.lokasi?.trim() || null,
+          lokasi: lokasiLangsung,
+          jenis: body.jenis,
           pewawancara: body.pewawancara?.trim() || null,
           catatan: body.catatan?.trim() || null,
           userIds: body.userIds,
@@ -1141,6 +1152,8 @@ export async function POST(req: Request, { params }: { params: { id: string } })
           formValidForDays: body.formValidForDays,
           telepon: body.telepon,
         });
+        // Saluran LUAR (B4) — sesudah pengiriman formulir, sama dengan route sesi.
+        if (body.kabar === 'LUAR') await catatSaluranUndangan(hasil.sessionId, 'LUAR');
         return NextResponse.json({ ok: true, ...hasil });
       }
     }
