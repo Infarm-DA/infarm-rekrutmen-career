@@ -1469,6 +1469,13 @@ dan Tahap 6 (Jadwalkan ulang 760px), ukuran dari mockup papan 2–3, warna token
 konfirmasi massal "akan mengirim N surat, sisa jatah M per jam" (butir 11); saluran undangan
 tercatat.
 
+**Tahap 5–6 selesai (5 November 2026)** — rinciannya dan tabel "Mockup vs hasil" di
+`docs/rencana/rencana-9j-interview.md`. Yang perlu diputuskan pemilik sebelum dianggap final:
+jam per kandidat memakai pemilih 24 jam (dua dropdown), bukan kotak teks "09.00"; antrean
+WhatsApp interview belum tersimpan di server (yang belum dibuka tetap "Undangan belum dikirim"
+di barisnya); isian nama pewawancara & email tamu lain tidak ada lagi di jendela baru; tempat
+interview kini wajib (Online = link, Offline = alamat).
+
 Sebelum ini, bagian yang sama di dokumen ini dan CLAUDE.md yang tidak berlaku lagi
 setelah 9j dibangun: hasil interview "Perlu interview lanjutan" dan "Kandidat tidak hadir"
 sebagai hasil HRD, tab Hasil interview, "Ubah jadwal", "Kirim WA undangan" sebagai butir
