@@ -12,7 +12,6 @@ import {
 } from '@/lib/jadwal-massal';
 import type { JadwalSesi } from './JadwalInterview';
 import Modal from './Modal';
-import PanelWaInterview from './PanelWaInterview';
 import PilihJam from './PilihJam';
 import { kelasTombol } from './Tombol';
 import { Lencana } from './Lencana';
@@ -58,7 +57,11 @@ export default function JendelaJadwal({
   /** Sebutan lowongan (semua sasaran satu lowongan). */
   posisi: string | null;
   tutup: () => void;
-  selesai: (kabar: string) => void;
+  /**
+   * `bukaAntrean` = ada kandidat yang masuk antrean WhatsApp interview (disimpan
+   * di server, keputusan 5 November 2026) — pemanggil membuka antrean bersama.
+   */
+  selesai: (kabar: string, bukaAntrean?: boolean) => void;
 }) {
   const [bahan, setBahan] = useState<(JadwalSesi & { sasaran: SasaranJadwal })[] | null>(null);
   const [galatMuat, setGalatMuat] = useState<string | null>(null);
@@ -111,9 +114,6 @@ export default function JendelaJadwal({
   const [tanya, setTanya] = useState<{ sisa: number } | null>(null);
   const [kemajuan, setKemajuan] = useState<{ selesai: number; total: number } | null>(null);
   const [galat, setGalat] = useState<string | null>(null);
-  const [antrean, setAntrean] = useState<{ sesiId: string; nama: string }[] | null>(null);
-  const [waBuka, setWaBuka] = useState<string | null>(null);
-  const [ringkas, setRingkas] = useState('');
   const jalanRef = useRef(false);
   useTahanKeluar(kemajuan !== null, 'Jadwal sedang disimpan satu per satu — jangan tinggalkan halaman ini sampai selesai.');
 
@@ -192,6 +192,7 @@ export default function JendelaJadwal({
     const emailPenilai = penilai.map((u) => u.email.toLowerCase());
     const gagal: string[] = [];
     const berhasil: { sesiId: string; nama: string }[] = [];
+    const tanpaNomor: string[] = [];
     let n = 0;
     for (const b of jalan) {
       const ct = cekTempatKandidat(b.sasaran.id);
@@ -221,7 +222,10 @@ export default function JendelaJadwal({
             }).catch(() => null);
       const json = res ? await res.json().catch(() => ({})) : {};
       if (!res?.ok) gagal.push(`${b.nama}: ${json.message ?? (res ? 'gagal' : 'jaringan terputus')}`);
-      else berhasil.push({ sesiId: b.sasaran.dari === 'sesi' ? b.sasaran.id : json.sessionId, nama: b.nama });
+      else {
+        berhasil.push({ sesiId: b.sasaran.dari === 'sesi' ? b.sasaran.id : json.sessionId, nama: b.nama });
+        if (json.antrean && json.antrean.nomorTerbaca === false) tanpaNomor.push(b.nama);
+      }
       n += 1;
       setKemajuan({ selesai: n, total: jalan.length });
     }
@@ -229,60 +233,18 @@ export default function JendelaJadwal({
     setKemajuan(null);
     const teks =
       `${berhasil.length} jadwal tersimpan` +
-      (simpanSaja ? ' — belum ada yang dikirim.' : lewatWa ? ' — kirim pesan WhatsApp dari antrean.' : ' dan undangannya dikirim.') +
+      (simpanSaja ? ' — belum ada yang dikirim.' : lewatWa ? ' — masuk antrean WhatsApp; buka satu per satu.' : ' dan undangannya dikirim.') +
+      (tanpaNomor.length ? ` Nomor WhatsApp belum terbaca (tidak masuk antrean): ${tanpaNomor.join(' · ')}.` : '') +
       (gagal.length ? ` Gagal: ${gagal.join(' · ')}` : '') +
       (lewat.length ? ` Dilewati: ${lewat.map((l) => `${l.nama} (${l.sebab})`).join(' · ')}` : '');
     if (gagal.length && berhasil.length === 0) {
       setGalat(teks);
       return;
     }
-    if (lewatWa && !simpanSaja && berhasil.length > 0) {
-      setRingkas(teks);
-      setAntrean(berhasil);
-      return;
-    }
-    selesai(teks);
+    selesai(teks, lewatWa && !simpanSaja && berhasil.length > tanpaNomor.length);
   }
 
   const judul = `Atur jadwal & kirim undangan — ${sasaran.length} kandidat`;
-
-  // ── ANTREAN WHATSAPP (pola psikotes): satu "Buka WhatsApp" per kandidat; yang
-  // menekan kirim manusia. Pesan dari template Undangan interview (rotasi versi
-  // di panelnya). Membuka WhatsApp mencatat "Undangan dibuka · WhatsApp".
-  if (antrean) {
-    return (
-      <Modal tutup={() => selesai(ringkas)} lebar="jadwal" label="Antrean WhatsApp undangan interview" tinggiTetap>
-        <Kepala judul="Antrean WhatsApp — undangan interview" sub={`${antrean.length} kandidat · buka satu per satu`} tutup={() => selesai(ringkas)} />
-        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-7 py-5">
-          <p className="rounded-xl bg-brand-50 p-3 text-isi text-brand-800">{ringkas}</p>
-          {antrean.map((a) => (
-            <div key={a.sesiId} className={KARTU}>
-              <div className="flex items-center gap-3">
-                <span className="flex-auto font-semibold text-tinta">{a.nama}</span>
-                <button
-                  type="button"
-                  onClick={() => setWaBuka(waBuka === a.sesiId ? null : a.sesiId)}
-                  className={kelasTombol(waBuka === a.sesiId ? 'sekunder' : 'utama', 'kecil')}
-                >
-                  {waBuka === a.sesiId ? 'Tutup' : 'Siapkan pesan'}
-                </button>
-              </div>
-              {waBuka === a.sesiId && (
-                <div className="mt-3">
-                  <PanelWaInterview sessionId={a.sesiId} />
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-        <Kaki>
-          <button type="button" onClick={() => selesai(ringkas)} className={kelasTombol('sekunder', 'jendela')}>
-            Selesai
-          </button>
-        </Kaki>
-      </Modal>
-    );
-  }
 
   return (
     <Modal tutup={tutup} lebar="jadwal" label={judul} tinggiTetap tahan={kemajuan !== null}>

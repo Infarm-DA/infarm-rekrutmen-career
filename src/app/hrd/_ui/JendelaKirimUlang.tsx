@@ -3,7 +3,6 @@
 import { useRef, useState } from 'react';
 import type { SaluranUndangan } from '@/lib/jadwal-massal';
 import Modal from './Modal';
-import PanelWaInterview from './PanelWaInterview';
 import { kelasTombol } from './Tombol';
 import { SaklarSegmen } from './SaklarSegmen';
 import { Kaki, Kepala } from './JendelaJadwal';
@@ -27,7 +26,8 @@ export default function JendelaKirimUlang({
   nama: string;
   saluranTerakhir: string | null;
   tutup: () => void;
-  selesai: (kabar: string) => void;
+  /** `bukaAntrean`: pesan WhatsApp masuk antrean server — pemanggil membuka antrean bersama. */
+  selesai: (kabar: string, bukaAntrean?: boolean) => void;
 }) {
   const [saluran, setSaluran] = useState<SaluranUndangan>(
     saluranTerakhir === 'WHATSAPP' || saluranTerakhir === 'LUAR' ? saluranTerakhir : 'EMAIL',
@@ -45,7 +45,9 @@ export default function JendelaKirimUlang({
     const body =
       saluran === 'EMAIL'
         ? { action: 'KIRIM_UNDANGAN', sertakanForm: true, formValidForDays: 14 }
-        : { action: 'CATAT_LUAR', keteranganLuar: keterangan.trim() };
+        : saluran === 'WHATSAPP'
+          ? { action: 'SIAPKAN_WA_INTERVIEW' }
+          : { action: 'CATAT_LUAR', keteranganLuar: keterangan.trim() };
     const res = await fetch(`/api/hrd/sessions/${sesiId}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -56,6 +58,16 @@ export default function JendelaKirimUlang({
     setSibuk(false);
     if (!res?.ok) return setGalat(json.message ?? 'Gagal.');
     const email = json.email as { terkirim?: boolean; alasan?: string } | null | undefined;
+    if (saluran === 'WHATSAPP') {
+      const masuk = json.antrean?.nomorTerbaca !== false;
+      selesai(
+        masuk
+          ? `Undangan untuk ${nama} masuk antrean WhatsApp — "Undangan dibuka · WhatsApp" tercatat saat dibuka.`
+          : `Nomor WhatsApp ${nama} belum terbaca — betulkan lewat Ubah data, lalu ulangi.`,
+        masuk,
+      );
+      return;
+    }
     selesai(
       saluran === 'EMAIL'
         ? email && email.terkirim === false
@@ -97,28 +109,31 @@ export default function JendelaKirimUlang({
             />
           )}
         </div>
-        {saluran === 'WHATSAPP' && <PanelWaInterview sessionId={sesiId} />}
+        {saluran === 'WHATSAPP' && (
+          <p className="rounded-xl bg-zinc-50 p-3 text-meta text-zinc-600">
+            Pesan masuk <strong>antrean WhatsApp</strong> (bilah di atas tabel) — Anda yang membuka WhatsApp dan
+            menekan kirim. Keterangan baris jadi “Undangan dibuka · WhatsApp” saat dibuka.
+          </p>
+        )}
       </div>
       <Kaki>
         {galat && <p className="mr-auto text-meta text-rose-700">{galat}</p>}
         <button
           type="button"
-          onClick={saluran === 'WHATSAPP' ? () => selesai(`Undangan WhatsApp untuk ${nama}: tercatat "dibuka" begitu WhatsApp dibuka dari panel.`) : tutup}
+          onClick={tutup}
           disabled={sibuk}
           className={kelasTombol('sekunder', 'jendela')}
         >
-          {saluran === 'WHATSAPP' ? 'Selesai' : 'Batal'}
+          Batal
         </button>
-        {saluran !== 'WHATSAPP' && (
-          <button
+        <button
             type="button"
             onClick={() => void kirim()}
             disabled={sibuk || (saluran === 'LUAR' && keterangan.trim().length < 3)}
             className={kelasTombol('utama', 'jendela')}
           >
-            {sibuk ? 'Mengirim…' : saluran === 'EMAIL' ? 'Kirim ulang lewat email' : 'Catat'}
+            {sibuk ? 'Mengirim…' : saluran === 'EMAIL' ? 'Kirim ulang lewat email' : saluran === 'WHATSAPP' ? 'Masukkan ke antrean WhatsApp' : 'Catat'}
           </button>
-        )}
       </Kaki>
     </Modal>
   );

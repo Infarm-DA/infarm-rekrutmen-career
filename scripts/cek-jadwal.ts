@@ -202,7 +202,16 @@ console.log(
   const und = readFileSync('src/lib/undangan-interview.ts', 'utf8');
   periksa('B4: EMAIL dicatat hanya kalau surat kandidat TERKIRIM', /if \(hasil\.kandidat\?\.terkirim\) \{[\s\S]{0,200}undanganSaluran: 'EMAIL'/.test(und));
   const wa = readFileSync('src/app/api/hrd/sessions/[sessionId]/wa-interview/route.ts', 'utf8');
-  periksa('B4: WHATSAPP dicatat saat WhatsApp DIBUKA', wa.includes("await catatSaluranUndangan(ada.id, 'WHATSAPP');"));
+  const ai = readFileSync('src/lib/antrean-interview.ts', 'utf8');
+  periksa('B4: WHATSAPP dicatat saat WhatsApp DIBUKA (panel sesi)', wa.includes('await catatInterviewDibuka('));
+  periksa('B4: "dibuka" tidak menimpa LUAR', /export async function catatInterviewDibuka[\s\S]{0,900}undanganSaluran === 'LUAR'\) return;[\s\S]{0,200}undanganSaluran: 'WHATSAPP'/.test(ai));
+  // Antrean WhatsApp interview DISIMPAN server (keputusan 5 November 2026).
+  periksa('antrean interview: disiapkan = DISIAPKAN_WA, teks TIDAK disimpan', /export async function siapkanAntreanInterview[\s\S]{0,900}isi: '',[\s\S]{0,60}status: StatusKiriman\.DISIAPKAN_WA/.test(ai));
+  periksa('antrean interview: disiapkan TIDAK menulis saluran', !/export async function siapkanAntreanInterview[\s\S]{0,1200}undanganSaluran/.test(ai.slice(0, ai.indexOf('export async function pesanInterviewWa'))));
+  const kmA = readFileSync('src/lib/kiriman.ts', 'utf8');
+  periksa('antrean interview: butir basi kalau undangan sudah lewat email sesudahnya', kmA.includes("if (sesi.undanganSaluran === 'EMAIL' && sesi.undanganPada && sesi.undanganPada > b.pada)"));
+  const kr = readFileSync('src/app/api/hrd/kiriman/route.ts', 'utf8');
+  periksa('antrean interview: DIBUKA_WA mencatat saluran lewat catatInterviewDibuka', /butir\.jenis === 'UNDANGAN_INTERVIEW' && butir\.testSessionId\) \{\s*await catatInterviewDibuka\(/.test(kr));
   const rs = readFileSync('src/app/api/hrd/sessions/[sessionId]/route.ts', 'utf8');
   periksa('B4: LUAR dicatat sesudah pengiriman formulir', rs.includes("if (kabar === 'LUAR') await catatSaluranUndangan(params.sessionId, 'LUAR');"));
   periksa('jenis Online/Offline diperiksa periksaTempat() di route sesi', rs.includes("const tempat = periksaTempat(body.jenis, body.lokasi ?? '');"));

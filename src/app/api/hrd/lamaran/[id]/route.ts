@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { catatSaluranUndangan } from '@/lib/undangan-interview';
+import { siapkanAntreanInterview } from '@/lib/antrean-interview';
 import { periksaTempat } from '@/lib/jadwal-massal';
 import { galatKlien } from '@/lib/galat-klien';
 import {
@@ -1154,7 +1155,10 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         });
         // Saluran LUAR (B4) — sesudah pengiriman formulir, sama dengan route sesi.
         if (body.kabar === 'LUAR') await catatSaluranUndangan(hasil.sessionId, 'LUAR');
-        return NextResponse.json({ ok: true, ...hasil });
+        // Antrean WhatsApp interview disimpan di server (keputusan 5 November 2026).
+        const lewatWa = body.kabar === 'WHATSAPP' || (body.kabar === 'LUAR' && body.formLewat !== 'EMAIL');
+        const antrean = lewatWa ? await siapkanAntreanInterview(hasil.sessionId, user.id) : null;
+        return NextResponse.json({ ok: true, ...hasil, antrean });
       }
     }
   } catch (error) {

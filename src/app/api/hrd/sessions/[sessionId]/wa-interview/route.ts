@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { JenisTautan, ReviewAction } from '@prisma/client';
+import { JenisTautan } from '@prisma/client';
 import { rebuildScreeningLink } from '@/lib/screening-token';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
@@ -7,7 +7,7 @@ import { getApiHrdUser } from '@/lib/guards';
 import { sebutanPosisi } from '@/lib/lowongan';
 import { nomorKandidat } from '@/lib/profil-kandidat';
 import { namaTesDb } from '@/lib/kiriman';
-import { catatSaluranUndangan } from '@/lib/undangan-interview';
+import { catatDibukaDiLuarAntrean, catatInterviewDibuka } from '@/lib/antrean-interview';
 
 export const dynamic = 'force-dynamic';
 
@@ -102,15 +102,9 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
   });
   if (!ada) return NextResponse.json({ message: 'Sesi tidak ditemukan.' }, { status: 404 });
 
-  await prisma.reviewLog.create({
-    data: {
-      testSessionId: ada.id,
-      reviewerId: user.id,
-      action: ReviewAction.COMMENT,
-      note: `WhatsApp undangan interview DIBUKA ke ${parsed.data.nomor} memakai template "${parsed.data.templateJudul}" — apakah pesannya benar-benar dikirim tidak tercatat.`,
-    },
-  });
-  // Saluran undangan (B4, 9j): "Undangan dibuka · WhatsApp" di baris tab Interview.
-  await catatSaluranUndangan(ada.id, 'WHATSAPP');
+  // Saluran undangan (B4, 9j): "Undangan dibuka · WhatsApp" di baris tab Interview;
+  // butir antrean yang masih menunggu ikut gugur (keputusan 5 November 2026).
+  await catatInterviewDibuka({ sessionId: ada.id, olehId: user.id, nomor: parsed.data.nomor, judul: parsed.data.templateJudul });
+  await catatDibukaDiLuarAntrean(ada.id, user.id, parsed.data.templateJudul);
   return NextResponse.json({ ok: true });
 }

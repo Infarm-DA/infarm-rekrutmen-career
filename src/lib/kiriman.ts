@@ -705,7 +705,7 @@ const TAB_BUTIR: Record<JenisKirimanDb, TabLamaran> = {
   PRESCREENING: 'LOLOS_CV',
   PRESCREENING_WA: 'LOLOS_CV',
   PENOLAKAN: 'TIDAK_LOLOS',
-  // Email saja, tidak pernah masuk antrean WhatsApp — pengisi tipe.
+  // WhatsApp undangan interview masuk antrean sejak 5 November 2026 (9j).
   UNDANGAN_INTERVIEW: 'INTERVIEW',
   // Tautan ujian dikirim dari panel tab Tes teknis, tidak lewat antrean — pengisi tipe.
   UJIAN: 'TES_TEKNIS',
@@ -817,6 +817,23 @@ async function periksaButir(b: BarisAntrean, olehId: string, sekarang = new Date
     return { ok: true, tokenId: t.tokenId, sesiId: null };
   }
 
+  if (b.jenis === JenisKirimanDb.UNDANGAN_INTERVIEW) {
+    // Undangan interview (9j, keputusan 5 November 2026): pesannya disusun dari
+    // jadwal yang BERLAKU saat dibuka, jadi jadwal yang diubah sesudahnya ikut.
+    // Yang membuatnya basi: jadwalnya dihapus, atau undangannya sudah sampai
+    // lewat email sesudah butir ini disiapkan.
+    if (!b.testSessionId) return { ok: false, alasan: 'Butir ini tidak menunjuk sesi mana pun.' };
+    const sesi = await prisma.testSession.findUnique({
+      where: { id: b.testSessionId },
+      select: { interviewAt: true, undanganSaluran: true, undanganPada: true },
+    });
+    if (!sesi?.interviewAt) return { ok: false, alasan: 'Jadwal interviewnya sudah tidak ada.' };
+    if (sesi.undanganSaluran === 'EMAIL' && sesi.undanganPada && sesi.undanganPada > b.pada) {
+      return { ok: false, alasan: 'Undangannya sudah terkirim lewat email sesudah butir ini disiapkan.' };
+    }
+    return { ok: true, tokenId: null, sesiId: b.testSessionId };
+  }
+
   // PENOLAKAN — tanpa tautan; cukup kandidatnya masih di Tidak lolos.
   return { ok: true, tokenId: null, sesiId: null };
 }
@@ -926,7 +943,14 @@ async function bacaButir(kirimanId: string): Promise<BarisAntrean> {
 export async function tautanAntrean(
   kirimanId: string,
   olehId: string,
-): Promise<{ e164: string; tampil: string; teks: string; prescreeningWa?: { lamaranId: string; templateId: string | null } }> {
+): Promise<{
+  e164: string;
+  tampil: string;
+  teks: string;
+  prescreeningWa?: { lamaranId: string; templateId: string | null };
+  /** Undangan interview: teksnya disusun pemanggil dari template & jadwal yang berlaku. */
+  interviewWa?: { sesiId: string };
+}> {
   const b = await bacaButir(kirimanId);
   const nomor = bacaNomor(b.tujuan);
   if (!nomor.ok) throw new KirimanError(nomor.alasan);
@@ -936,6 +960,9 @@ export async function tautanAntrean(
   // ulang dari template lowongan yang berlaku sekarang (`pesanWaUntuk()`).
   if (b.jenis === JenisKirimanDb.PRESCREENING_WA) {
     return { e164: nomor.e164, tampil: nomor.tampil, teks: '', prescreeningWa: { lamaranId: b.applicationId, templateId: b.templateId } };
+  }
+  if (b.jenis === JenisKirimanDb.UNDANGAN_INTERVIEW && layak.sesiId) {
+    return { e164: nomor.e164, tampil: nomor.tampil, teks: '', interviewWa: { sesiId: layak.sesiId } };
   }
   if (!layak.tokenId) return { e164: nomor.e164, tampil: nomor.tampil, teks: b.isi };
 

@@ -5062,11 +5062,12 @@ export default function LamaranList({
           sasaran={jadwalBaru.sasaran}
           posisi={jadwalBaru.posisi}
           tutup={() => setJadwalBaru(null)}
-          selesai={(kabar) => {
+          selesai={(kabar, bukaAntrean) => {
             setJadwalBaru(null);
             setPilih([]);
             setNotice(kabar);
             router.refresh();
+            if (bukaAntrean) void muatAntrean().then(() => setAntreanTerbuka(true));
           }}
         />
       )}
@@ -5078,10 +5079,11 @@ export default function LamaranList({
           tidakHadirOleh={ulangFor.keadaan === 'TIDAK_HADIR' ? (ulangFor.interview?.tidakHadirOleh ?? 'HRD') : null}
           saluranTerakhir={ulangFor.interview?.saluran ?? null}
           tutup={() => setUlangFor(null)}
-          selesai={(kabar) => {
+          selesai={(kabar, bukaAntrean) => {
             setUlangFor(null);
             setNotice(kabar);
             router.refresh();
+            if (bukaAntrean) void muatAntrean().then(() => setAntreanTerbuka(true));
           }}
         />
       )}
@@ -5091,10 +5093,11 @@ export default function LamaranList({
           nama={kirimUlangFor.applicantName ?? kirimUlangFor.applicantEmail}
           saluranTerakhir={kirimUlangFor.interview?.saluran ?? null}
           tutup={() => setKirimUlangFor(null)}
-          selesai={(kabar) => {
+          selesai={(kabar, bukaAntrean) => {
             setKirimUlangFor(null);
             setNotice(kabar);
             router.refresh();
+            if (bukaAntrean) void muatAntrean().then(() => setAntreanTerbuka(true));
           }}
         />
       )}

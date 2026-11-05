@@ -1529,7 +1529,11 @@ export function AntreanWa({
                 <span className="w-5 text-meta text-tinta-redup">{i + 1}</span>
                 <span className="min-w-0 flex-auto">
                   <span className="block font-semibold text-tinta">{b.nama}</span>
-                  <span className="block text-meta text-tinta-redup">{b.posisi ?? '—'}</span>
+                  <span className="block text-meta text-tinta-redup">
+                    {b.posisi ?? '—'}
+                    {/* Psikotes & undangan interview bisa bercampur di satu antrean (9j). */}
+                    {b.jenis === 'UNDANGAN_INTERVIEW' && ' · undangan interview'}
+                  </span>
                 </span>
                 <span className="text-meta text-tinta">{b.tampil ?? '—'}</span>
                 {b.alasan ? (

@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from 'react';
 import { PILIHAN_MENIT, periksaTempat, ringkasJatah, type JenisInterview, type SaluranUndangan } from '@/lib/jadwal-massal';
 import type { JadwalSesi } from './JadwalInterview';
 import Modal from './Modal';
-import PanelWaInterview from './PanelWaInterview';
 import PilihJam from './PilihJam';
 import { kelasTombol } from './Tombol';
 import { Lencana } from './Lencana';
@@ -43,7 +42,8 @@ export default function JendelaJadwalUlang({
   tidakHadirOleh: string | null;
   saluranTerakhir: string | null;
   tutup: () => void;
-  selesai: (kabar: string) => void;
+  /** `bukaAntrean`: pesan WhatsApp masuk antrean server — pemanggil membuka antrean bersama. */
+  selesai: (kabar: string, bukaAntrean?: boolean) => void;
 }) {
   const [bahan, setBahan] = useState<JadwalSesi | null>(null);
   const [galat, setGalat] = useState<string | null>(null);
@@ -61,7 +61,6 @@ export default function JendelaJadwalUlang({
   const [keteranganLuar, setKeteranganLuar] = useState('');
   const [tanya, setTanya] = useState<{ sisa: number } | null>(null);
   const [sibuk, setSibuk] = useState(false);
-  const [waKabar, setWaKabar] = useState<string | null>(null);
   const jalanRef = useRef(false);
 
   useEffect(() => {
@@ -151,27 +150,21 @@ export default function JendelaJadwalUlang({
     if (!res?.ok) return setGalat(json.message ?? 'Gagal menyimpan jadwal baru.');
     const teks = `Jadwal baru tersimpan; jadwal lama masuk Riwayat${tidakHadirOleh ? ' dan tanda tidak hadir dihapus' : ''}.`;
     if (saluran === 'WHATSAPP' || saluran === 'LUAR') {
-      setWaKabar(`${teks} ${saluran === 'WHATSAPP' ? 'Kirim pesan perubahan jadwal lewat WhatsApp di bawah.' : 'Tautan formulir bisa dikirim lewat WhatsApp di bawah.'}`);
+      // Antrean WhatsApp interview disimpan di server (keputusan 5 November 2026).
+      const masuk = Boolean(json.antrean) && json.antrean.nomorTerbaca !== false;
+      selesai(
+        `${teks} ${
+          !masuk
+            ? 'Nomor WhatsApp kandidat belum terbaca — betulkan lewat Ubah data, lalu Kirim ulang undangan.'
+            : saluran === 'WHATSAPP'
+              ? 'Pesan perubahan jadwal masuk antrean WhatsApp.'
+              : 'Tautan formulir masuk antrean WhatsApp.'
+        }`,
+        masuk,
+      );
       return;
     }
     selesai(`${teks} Email "Perubahan jadwal interview" dikirim ke kandidat dan ${penilai.length} penilai.`);
-  }
-
-  if (waKabar) {
-    return (
-      <Modal tutup={() => selesai(waKabar)} lebar="ulang" label="Kirim perubahan jadwal lewat WhatsApp" tinggiTetap>
-        <Kepala judul="Kabari kandidat lewat WhatsApp" sub={nama} tutup={() => selesai(waKabar)} />
-        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-7 py-5">
-          <p className="rounded-xl bg-brand-50 p-3 text-isi text-brand-800">{waKabar}</p>
-          <PanelWaInterview sessionId={sesiId} />
-        </div>
-        <Kaki>
-          <button type="button" onClick={() => selesai(waKabar)} className={kelasTombol('sekunder', 'jendela')}>
-            Selesai
-          </button>
-        </Kaki>
-      </Modal>
-    );
   }
 
   return (

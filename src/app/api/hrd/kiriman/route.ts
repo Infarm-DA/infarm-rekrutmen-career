@@ -45,6 +45,7 @@ import {
 } from '@/lib/kiriman';
 import { isiTemplateKiriman, periksaTemplateKiriman } from '@/lib/template-kiriman';
 import { denganRiwayatLowongan } from '@/lib/riwayat-tahap';
+import { catatInterviewDibuka, pesanInterviewWa } from '@/lib/antrean-interview';
 import {
   bahanPesanWa,
   catatDisiapkanWa,
@@ -265,7 +266,15 @@ export async function POST(req: Request) {
                 judul: body.judul ?? butir.judulTemplate ?? 'Prescreening WA',
                 olehId: user.id,
               })
-            : await tulisDibuka(butir, user.id);
+            : await tulisDibuka({ ...butir, judulTemplate: body.judul ?? butir.judulTemplate }, user.id);
+        if (butir.jenis === 'UNDANGAN_INTERVIEW' && butir.testSessionId) {
+          await catatInterviewDibuka({
+            sessionId: butir.testSessionId,
+            olehId: user.id,
+            nomor: butir.tujuan ?? '—',
+            judul: body.judul ?? 'Undangan interview',
+          });
+        }
         return NextResponse.json({ ok: true, pada: pada.toISOString() });
       }
 
@@ -295,6 +304,11 @@ export async function POST(req: Request) {
 
       case 'TAUTAN_WA': {
         const t = await tautanAntrean(body.kirimanId, user.id);
+        if (t.interviewWa) {
+          // Undangan interview: disusun dari jadwal & template yang berlaku sekarang.
+          const pesan = await pesanInterviewWa(t.interviewWa.sesiId, user.id);
+          return NextResponse.json({ ok: true, e164: t.e164, tampil: t.tampil, teks: pesan.teks, judul: pesan.judul });
+        }
         if (t.prescreeningWa) {
           // Teksnya tidak pernah disimpan — disusun ulang dari template lowongan
           // yang berlaku sekarang.

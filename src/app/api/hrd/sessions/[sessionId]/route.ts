@@ -27,6 +27,7 @@ import { kirimPenolakan, kirimUndanganTest } from '@/lib/mailer';
 import { bacaWaktuWib } from '@/lib/kalender';
 import { catatKirim } from '@/lib/pengiriman';
 import { catatSaluranUndangan, kirimUndanganInterview } from '@/lib/undangan-interview';
+import { siapkanAntreanInterview } from '@/lib/antrean-interview';
 import { periksaTempat } from '@/lib/jadwal-massal';
 import { emailKandidat } from '@/lib/profil-kandidat';
 import { denganRiwayat } from '@/lib/riwayat-tahap';
@@ -288,6 +289,8 @@ const bodySchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('PINDAH_OFFERING') }),
   /** Kirim ulang undangan "di luar aplikasi" (9j Tahap 5): mencatat saluran LUAR. */
   z.object({ action: z.literal('CATAT_LUAR'), keteranganLuar: z.string().trim().min(3).max(200) }),
+  // "Kirim ulang undangan" lewat WhatsApp (9j): butir antrean baru, tidak ada yang terkirim.
+  z.object({ action: z.literal('SIAPKAN_WA_INTERVIEW') }),
   z.object({
     action: z.literal('OFFER'),
     status: z.enum(['PREPARED', 'SENT', 'ACCEPTED', 'DECLINED', 'WITHDRAWN']).nullable(),
@@ -1015,7 +1018,25 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
         if (kabar === 'LUAR') await catatSaluranUndangan(params.sessionId, 'LUAR');
         if (body.alasanUlang) note += ` Alasan jadwal ulang: ${body.alasanUlang}.`;
         note += ' ' + kirimHasil.catatan;
-        payload = { ...payload, email: kirimHasil.email, emailInternal: kirimHasil.emailInternal };
+        // Antrean WhatsApp interview DISIMPAN di server (keputusan 5 November
+        // 2026) — "Undangan dibuka · WhatsApp" baru tercatat saat dibuka.
+        const antrean = lewatWa ? await siapkanAntreanInterview(params.sessionId, user.id) : null;
+        if (antrean) note += ' Masuk antrean WhatsApp — belum ada pesan yang dibuka.';
+        payload = { ...payload, email: kirimHasil.email, emailInternal: kirimHasil.emailInternal, antrean };
+        break;
+      }
+
+      case 'SIAPKAN_WA_INTERVIEW': {
+        const s = await prisma.testSession.findUnique({ where: { id: params.sessionId }, select: { interviewAt: true } });
+        if (!s?.interviewAt) {
+          return NextResponse.json({ message: 'Jadwal interviewnya belum diatur.' }, { status: 409 });
+        }
+        const antrean = await siapkanAntreanInterview(params.sessionId, user.id);
+        if (!antrean) {
+          return NextResponse.json({ message: 'Sesi ini tidak punya lamaran — buka WhatsApp dari halaman sesi.' }, { status: 409 });
+        }
+        note = 'Undangan interview disiapkan ulang di antrean WhatsApp.';
+        payload = { antrean };
         break;
       }
 

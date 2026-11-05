@@ -67,6 +67,13 @@ async function main() {
   });
   let s3 = await prisma.testSession.findUniqueOrThrow({ where: { id: sesi('hana') }, select: { undanganSaluran: true } });
   cek('WhatsApp: tersimpan, saluran belum tercatat sebelum WA dibuka', wa.status === 200 && s3.undanganSaluran === null);
+  // Keputusan 5 November 2026: antrean WhatsApp interview DISIMPAN di server.
+  const butirWa = await prisma.kirimanKandidat.findFirst({
+    where: { testSessionId: sesi('hana'), jenis: 'UNDANGAN_INTERVIEW', status: 'DISIAPKAN_WA' },
+    orderBy: { pada: 'desc' },
+    select: { id: true },
+  });
+  cek('WhatsApp: butir antrean tersimpan di server (DISIAPKAN_WA)', Boolean(butirWa));
   const buka = await post(`/api/hrd/sessions/${sesi('hana')}/wa-interview`, { templateJudul: 'Uji', nomor: '+62 812-3456-7890' });
   s3 = await prisma.testSession.findUniqueOrThrow({ where: { id: sesi('hana') }, select: { undanganSaluran: true } });
   cek('WhatsApp dibuka → saluran WHATSAPP', buka.status === 200 && s3.undanganSaluran === 'WHATSAPP');
