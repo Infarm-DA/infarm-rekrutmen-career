@@ -498,7 +498,7 @@ async function massal(page: Page, tab: string, F: string) {
   for (let i = 0; i < Math.min(2, n); i++) await cb.nth(i).check();
   await diam(page, 500);
   await foto(page, `${tab}-bilah-massal`, { folder: F, jenis: 'massal', penuh: false, tambahan: true, tampak: `Bilah tindakan massal — ${Math.min(2, n)} dicentang` });
-  const bilah = page.locator('div').filter({ hasText: /kandidat dipilih/ }).last();
+  const bilah = page.locator('div').filter({ hasText: /\d+ dipilih/ }).last();
   const tombol = (await bilah.getByRole('button').allInnerTexts()).map((t) => t.trim()).filter((t) => t && !/^Batal pilih/.test(t));
   for (const t of tombol) {
     await buka(page, url(tab, 'ukuran=100'));

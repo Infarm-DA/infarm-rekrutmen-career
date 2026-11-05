@@ -1,17 +1,22 @@
 /**
- * Bilah tindakan untuk baris yang dicentang (mockup Oktober 2026): kartu putih
- * bergaris hijau 1px, "N kandidat dipilih" + keterangan di kiri, tombol di kanan.
+ * Bilah tindakan untuk baris yang dicentang — bentuk mockup tab Interview
+ * (papan 1, 9j; keputusan pemilik 5 November 2026), dipakai SEMUA tab yang
+ * punya aksi massal: latar hijau gelap, "N dipilih ·" lalu tombol-tombolnya di
+ * kiri, keterangan di kanan.
  *
- * Bergaris hijau, bukan berlatar hijau: bilah ini muncul di atas tabel yang
- * barisnya sudah berlatar hijau muda saat dicentang, dan dua bidang hijau yang
- * bersentuhan membuat batas keduanya hilang.
+ * Menggantikan kartu putih bergaris hijau (mockup Oktober 2026). Latar gelap
+ * juga menjawab alasan lama kartu putih itu: bilahnya tetap terpisah jelas dari
+ * baris yang berlatar hijau muda saat dicentang.
+ *
+ * Tombol di atas latar gelap memakai `kelasTombolBilah()` — varian `kelasTombol`
+ * biasa (putih/hijau muda) hilang batasnya di sini.
  */
 export function BilahTindakanMassal({
   judul,
   keterangan,
   children,
 }: {
-  /** Biasanya "N kandidat dipilih". */
+  /** Biasanya "N dipilih". */
   judul: React.ReactNode;
   keterangan?: React.ReactNode;
   children: React.ReactNode;
@@ -20,12 +25,41 @@ export function BilahTindakanMassal({
     <div
       role="region"
       aria-label="Tindakan untuk yang dipilih"
-      className="flex flex-wrap items-center gap-2.5 rounded-xl border border-brand-600 bg-white px-3.5 py-2.5 shadow-kartu"
+      className="flex flex-wrap items-center gap-2.5 rounded-[10px] bg-bilah-latar px-3.5 py-2.5 text-dasar text-white shadow-kartu"
     >
-      <strong className="text-isi font-semibold">{judul}</strong>
-      {keterangan && <span className="text-meta text-tinta-redup">{keterangan}</span>}
+      <strong className="font-bold">{judul}</strong>
+      <span aria-hidden className="text-white/60">
+        ·
+      </span>
+      <div className="flex flex-wrap items-center gap-2.5">{children}</div>
       <span className="flex-auto" />
-      <div className="flex flex-wrap items-center gap-2">{children}</div>
+      {keterangan && <span className="text-isi text-white">{keterangan}</span>}
     </div>
   );
+}
+
+/**
+ * Tombol di atas bilah gelap (ukuran & warna dari papan mockup: 7×12, sudut 8,
+ * 14/600).
+ *   putih    tindakan biasa — latar putih, tulisan arang
+ *   utama    hijau terang
+ *   cadangan bergaris cokelat, tulisan krem
+ *   bahaya   bergaris merah, tulisan merah muda
+ *   hantu    tanpa garis — "Batal pilih"
+ */
+export type VarianTombolBilah = 'putih' | 'utama' | 'cadangan' | 'bahaya' | 'hantu';
+
+const VARIAN_BILAH: Record<VarianTombolBilah, string> = {
+  putih: 'border-white bg-white text-arang hover:bg-zinc-100 hover:text-arang',
+  utama:
+    'border-bilah-hijau bg-bilah-hijau text-white hover:border-bilah-hijauSentuh hover:bg-bilah-hijauSentuh hover:text-white',
+  cadangan:
+    'border-bilah-cadanganGaris bg-transparent text-bilah-cadanganTeks hover:bg-white/10 hover:text-bilah-cadanganTeks',
+  bahaya:
+    'border-bilah-bahayaGaris bg-transparent text-bilah-bahayaTeks hover:bg-white/10 hover:text-bilah-bahayaTeks',
+  hantu: 'border-transparent bg-transparent text-white/80 hover:bg-white/10 hover:text-white',
+};
+
+export function kelasTombolBilah(varian: VarianTombolBilah = 'putih'): string {
+  return `inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border px-3 py-[7px] text-dasar font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${VARIAN_BILAH[varian]}`;
 }

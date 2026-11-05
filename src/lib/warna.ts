@@ -97,3 +97,39 @@ export const STATUS = {
   serious: '#ec835a',
   critical: '#d03b3b',
 } as const;
+
+/**
+ * Warna dari mockup tab Interview (papan 1, 9j) — keputusan pemilik
+ * 5 November 2026, MEMBALIK keputusan 4 November butir 1–2 untuk bagian ini:
+ *
+ * - `arang`  latar chip saringan yang aktif (dulu hijau muda).
+ * - `bilah`  bilah aksi massal berlatar gelap + tombol-tombolnya di atasnya
+ *            (berlaku di SEMUA tab yang punya aksi massal).
+ * - `biru`   lencana "Perlu keputusan" — PENGECUALIAN tertulis atas larangan
+ *            biru: hanya untuk lencana yang menuntut keputusan HRD, supaya
+ *            berbeda dari hijau (merek/selesai) dan amber (perhatian).
+ * - `bata`   lencana "Tidak hadir" (merah bata, bukan merah galat).
+ *
+ * Nilainya dibaca dari CSS papan mockup apa adanya.
+ */
+export const ARANG = '#1d241f';
+
+export const BILAH = {
+  latar: '#1d3a28',
+  hijau: '#00a14b',
+  hijauSentuh: '#008f42',
+  cadanganGaris: '#8b6a49',
+  cadanganTeks: '#f3d9b7',
+  bahayaGaris: '#9b3c4e',
+  bahayaTeks: '#ffb8c4',
+} as const;
+
+export const BIRU = {
+  100: '#dbeaf9',
+  800: '#16426e',
+} as const;
+
+export const BATA = {
+  100: '#f3dcd2',
+  800: '#7b2e14',
+} as const;

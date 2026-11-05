@@ -1,5 +1,5 @@
 import type { Config } from 'tailwindcss';
-import { BRAND, SOIL, STATUS, TINTA } from './src/lib/warna';
+import { ARANG, BATA, BILAH, BIRU, BRAND, SOIL, STATUS, TINTA } from './src/lib/warna';
 
 /**
  * Seluruh hex datang dari `src/lib/warna.ts` — lihat catatan di sana. Skala
@@ -7,7 +7,8 @@ import { BRAND, SOIL, STATUS, TINTA } from './src/lib/warna';
  *
  * Netral memakai `zinc` dan merah memakai `rose` bawaan Tailwind; nilainya sama
  * persis dengan tabel 8.2, jadi tidak didefinisikan ulang. TIDAK ADA BIRU di
- * chrome: Cadangan memakai cokelat tanah (`soil`).
+ * chrome — satu pengecualian sejak 5 November 2026: lencana "Perlu keputusan"
+ * (`biru`, lihat warna.ts). Cadangan memakai cokelat tanah (`soil`).
  */
 const config: Config = {
   content: ['./src/**/*.{ts,tsx}'],
@@ -57,6 +58,11 @@ const config: Config = {
          * sebagai status, bukan sebagai warna perusahaan.
          */
         status: STATUS,
+        // Mockup tab Interview (9j, keputusan pemilik 5 November 2026) — lihat warna.ts.
+        arang: ARANG,
+        bilah: BILAH,
+        biru: BIRU,
+        bata: BATA,
       },
     },
   },
