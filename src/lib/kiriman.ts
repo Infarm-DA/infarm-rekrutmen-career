@@ -855,9 +855,25 @@ export async function antreanTersimpan(
         dilewati.push({ kirimanId: b.id, nama: namaButir(b), alasan: 'Sudah digantikan butir yang lebih baru.' });
       }
     }
-    for (const b of terakhir.values()) {
-      const nomor = bacaNomor(b.tujuan);
-      const layak: Kelayakan = nomor.ok ? await periksaButir(b, olehId, sekarang) : { ok: false, alasan: nomor.alasan };
+    // Pemeriksaan tiap butir dijalankan BERSAMAAN, paling banyak 8 (temuan uji E2E
+    // 5 November 2026): satu butir = beberapa kueri, dan 63 butir berurutan
+    // memakan ±40 detik — bilah antrean di Progress rekrutmen tidak sempat
+    // tampil. Aturannya tidak berubah; urutan hasil tetap urutan antrean.
+    const daftar = [...terakhir.values()];
+    const hasilPeriksa: { b: BarisAntrean; nomor: ReturnType<typeof bacaNomor>; layak: Kelayakan }[] = new Array(daftar.length);
+    let berikut = 0;
+    await Promise.all(
+      Array.from({ length: Math.min(8, daftar.length) }, async () => {
+        while (berikut < daftar.length) {
+          const i = berikut++;
+          const b = daftar[i];
+          const nomor = bacaNomor(b.tujuan);
+          const layak: Kelayakan = nomor.ok ? await periksaButir(b, olehId, sekarang) : { ok: false, alasan: nomor.alasan };
+          hasilPeriksa[i] = { b, nomor, layak };
+        }
+      }),
+    );
+    for (const { b, nomor, layak } of hasilPeriksa) {
       if (layak.ok && nomor.ok) {
         butir.push({
           kirimanId: b.id,
