@@ -10,7 +10,7 @@ async function main() {
   await mulai();
   const ctx = await masuk('admin');
   const page = await ctx.newPage();
-  const TAB = ['BELUM_SCREENING', 'LOLOS_CV', 'PSIKOTES', 'TES_TEKNIS', 'INTERVIEW', 'HASIL_INTERVIEW', 'OFFERING', 'BERGABUNG', 'CADANGAN', 'MENGUNDURKAN_DIRI', 'TIDAK_LOLOS'];
+  const TAB = ['BELUM_SCREENING', 'LOLOS_CV', 'PSIKOTES', 'TES_TEKNIS', 'INTERVIEW', 'OFFERING', 'BERGABUNG', 'CADANGAN', 'MENGUNDURKAN_DIRI', 'TIDAK_LOLOS'];
   await buka(page, '/hrd/lamaran');
   const bilah = await page.getByRole('tab').allInnerTexts();
   console.log('TAB:', bilah.map((t) => t.replace(/\s+/g, ' ')).join(' | '));

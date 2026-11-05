@@ -80,23 +80,20 @@ test.describe.serial('Keputusan HRD — interview & sesi dibatalkan', () => {
     expect(l.keluarAlasan).toBe('Teknis atau pengalaman belum sesuai kebutuhan — Catatan: Belum pernah memegang armada sendiri.');
   });
 
-  test('3. interview tidak lolos: tombol Simpan mati sampai keduanya terisi (layar)', async ({ admin }) => {
+  test('3. halaman sesi kandidat Interview: tanpa isian hasil wawancara & tanpa Batalkan sesi (9j Tahap 9)', async ({ admin }) => {
     const { page } = admin;
-    // Kandidat kedua di Interview, lewat layar halaman sesi.
+    // 9j: jalan "Hasil: Tidak lolos" di halaman sesi DIBUANG — keputusan lewat
+    // Progress rekrutmen → Interview → Tinjau hasil. Aksi route INTERVIEW_OUTCOME
+    // (tes 2) masih ada untuk pemanggil lama sampai dibuang.
     const k = await kandidat(admin.api, 'Interview Layar', ctx.polos!.id);
     await lolosCv(admin, k);
     await aksiLamaran(admin.api, k.id, { action: 'INTERVIEW_LANGSUNG', mulai: besok(), menit: 30, userIds: [] });
     const sesi = (await prisma.application.findUniqueOrThrow({ where: { id: k.id }, select: { testSessionId: true } })).testSessionId!;
     await page.goto(`/hrd/sessions/${sesi}`);
-    await page.getByRole('radio', { name: /Tidak lolos/ }).first().check();
-    const simpan = page.getByRole('button', { name: /^Simpan/ }).first();
-    await expect(simpan).toBeDisabled();
-    await page.getByLabel(/Alasan tidak lolos/).selectOption('BERKAS_TIDAK_LENGKAP');
-    await expect(simpan).toBeDisabled();
-    await page.locator('#catatan-wawancara').fill('Dokumen SIM tidak dibawa.');
-    await expect(simpan).toBeEnabled();
-    await page.locator('#catatan-wawancara').scrollIntoViewIfNeeded();
-    await tangkap(page, 'interview-tidak-lolos');
+    await expect(page.getByText('Kandidat ini di tahap')).toBeVisible();
+    await expect(page.getByRole('radio', { name: /Tidak lolos/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Batalkan sesi' })).toHaveCount(0);
+    await tangkap(page, 'sesi-interview-tanpa-hasil');
   });
 
   test('4. batalkan sesi → golongan "Sesi dibatalkan" di chip & Rincian', async ({ admin }) => {

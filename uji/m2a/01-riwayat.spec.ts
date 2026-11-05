@@ -35,7 +35,10 @@ test('A. jalur penuh: Inbox → Lolos CV → Psikotes → Interview → Offering
   await aksiSesi(admin.api, sid, { action: 'DECIDE', decision: 'INTERVIEW' });
   const jam = wib(24 * 60);
   await aksiSesi(admin.api, sid, { action: 'SCHEDULE_INTERVIEW', mulai: jam, menit: 60, kirim: false });
-  await aksiSesi(admin.api, sid, { action: 'INTERVIEW_OUTCOME', hasil: 'PASSED' });
+  // 9j: hasil wawancara tidak dicatat lagi — "Pindahkan ke Offering" (syaratnya
+  // jadwal sudah dimulai: jamnya dimundurkan langsung di staging).
+  await prisma.testSession.update({ where: { id: sid }, data: { interviewAt: new Date(Date.now() - 60_000) } });
+  await aksiSesi(admin.api, sid, { action: 'PINDAH_OFFERING' });
   await aksiSesi(admin.api, sid, { action: 'OFFER', status: 'SENT', posisi: 'Staff', gaji: 1 });
   await aksiSesi(admin.api, sid, { action: 'OFFER', status: 'ACCEPTED', posisi: 'Staff', gaji: 1 });
   // Simpan ulang tanpa ganti status = tidak ada baris baru.
@@ -51,8 +54,8 @@ test('A. jalur penuh: Inbox → Lolos CV → Psikotes → Interview → Offering
     'selesai:PSIKOTES>PSIKOTES',
     'diputuskan:PSIKOTES>INTERVIEW',
     'dijadwalkan:INTERVIEW>INTERVIEW',
-    'diputuskan:INTERVIEW>HASIL_INTERVIEW',
-    'penawaran_dikirim:HASIL_INTERVIEW>OFFERING',
+    'diputuskan:INTERVIEW>OFFERING',
+    'penawaran_dikirim:OFFERING>OFFERING',
     'penawaran_dijawab:OFFERING>OFFERING',
     'bergabung:OFFERING>BERGABUNG',
   ]);

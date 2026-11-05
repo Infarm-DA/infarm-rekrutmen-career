@@ -479,7 +479,7 @@ async function main() {
   await tungguTab(r1.id, 'INTERVIEW');
 
   // 8 ── Interview → penawaran → bergabung ──────────────────────────────────
-  langkah('8. Interview (email) → hasil → penawaran → bergabung');
+  langkah('8. Interview (email) → Pindahkan ke Offering → penawaran → bergabung');
   const besok = new Date(Date.now() + 7 * 3_600_000 + 86_400_000).toISOString().slice(0, 10);
   await kirim(hrd, `/api/hrd/sessions/${sesiId}`, {
     action: 'SCHEDULE_INTERVIEW', mulai: `${besok}T10:00`, menit: 60, lokasi: 'Kantor (uji E2E)', kabar: 'EMAIL', tamu: [pewawancara.email], sertakanForm: true,
@@ -488,8 +488,10 @@ async function main() {
   await catatSurat(pewawancara.email, 'Jadwal interview (internal, pewawancara)', '/u/');
   // milik skrip ini: jadwal interview uji dimundurkan supaya hasilnya boleh dicatat.
   await prisma.testSession.update({ where: { id: sesiId }, data: { interviewAt: new Date(Date.now() - 2 * 3_600_000) } });
-  await tungguTab(r1.id, 'HASIL_INTERVIEW');
-  await kirim(hrd, `/api/hrd/sessions/${sesiId}`, { action: 'INTERVIEW_OUTCOME', hasil: 'PASSED', catatan: 'E2E: lolos interview' });
+  // 9j: tab Hasil interview digabung — jadwal lewat = Interview "Perlu keputusan",
+  // lalu "Pindahkan ke Offering" (mencatat Lolos).
+  await tungguTab(r1.id, 'INTERVIEW');
+  await kirim(hrd, `/api/hrd/sessions/${sesiId}`, { action: 'PINDAH_OFFERING' });
   await kirim(hrd, `/api/hrd/sessions/${sesiId}`, { action: 'OFFER', status: 'SENT', posisi, gaji: 6_000_000 });
   await tungguTab(r1.id, 'OFFERING');
   await kirim(hrd, `/api/hrd/sessions/${sesiId}`, { action: 'OFFER', status: 'ACCEPTED' });

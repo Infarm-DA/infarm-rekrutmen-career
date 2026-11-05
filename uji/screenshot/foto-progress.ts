@@ -15,7 +15,8 @@ import type { Locator, Page } from 'playwright-core';
 const P = '02-progress-rekrutmen';
 const TAB: [string, string][] = [
   ['BELUM_SCREENING', '01-inbox'], ['LOLOS_CV', '02-lolos-cv'], ['PSIKOTES', '03-psikotes'], ['TES_TEKNIS', '04-tes-teknis'],
-  ['INTERVIEW', '05-interview'], ['HASIL_INTERVIEW', '06-hasil-interview'], ['OFFERING', '07-offering'], ['BERGABUNG', '08-bergabung'],
+  // 9j: Hasil interview digabung ke Interview (nomor berkas lama dipertahankan).
+  ['INTERVIEW', '05-interview'], ['OFFERING', '07-offering'], ['BERGABUNG', '08-bergabung'],
   ['CADANGAN', '09-cadangan'], ['MENGUNDURKAN_DIRI', '10-mengundurkan-diri'], ['TIDAK_LOLOS', '11-tidak-lolos'],
 ];
 const PILIH_TAB = process.env.TAB?.split(',');

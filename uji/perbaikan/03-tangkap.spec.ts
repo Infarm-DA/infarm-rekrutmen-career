@@ -21,7 +21,7 @@ const TAB = [
   'PSIKOTES',
   'TES_TEKNIS',
   'INTERVIEW',
-  'HASIL_INTERVIEW',
+  // 'HASIL_INTERVIEW' digabung ke Interview (9j).
   'OFFERING',
   'BERGABUNG',
   'CADANGAN',

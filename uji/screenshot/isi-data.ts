@@ -343,7 +343,7 @@ async function main() {
       await kirim(anon, `/api/u/${r.uLink.split('/u/')[1]}/penilaian`, { rekomendasi: 'NEXT_ROUND', catatan: 'Contoh: perlu interview lanjutan dengan manajer.' });
     }
     await prisma.testSession.update({ where: { id: r.sessionId! }, data: { interviewAt: kemarin(1) } });
-    await aksiSesi(admin.api, r.sessionId!, { action: 'INTERVIEW_OUTCOME', hasil: 'PASSED', catatan: 'Contoh: lolos.' });
+    await aksiSesi(admin.api, r.sessionId!, { action: 'PINDAH_OFFERING' }); // 9j: menggantikan INTERVIEW_OUTCOME PASSED
   });
   const sudahInterview = async (k: KandidatUji, r: Rekam) => {
     await keInterview(k, r);
@@ -353,21 +353,21 @@ async function main() {
   await kandidat('hi-belum-dicatat', posLI, sudahInterview);
   await kandidat('hi-lolos', posLI, async (k, r) => {
     await sudahInterview(k, r);
-    await aksiSesi(admin.api, r.sessionId!, { action: 'INTERVIEW_OUTCOME', hasil: 'PASSED', catatan: 'Contoh: lolos interview.' });
+    await aksiSesi(admin.api, r.sessionId!, { action: 'PINDAH_OFFERING' }); // 9j: menggantikan INTERVIEW_OUTCOME PASSED
   });
   await kandidat('of-menunggu', posLI, async (k, r) => {
     await sudahInterview(k, r);
-    await aksiSesi(admin.api, r.sessionId!, { action: 'INTERVIEW_OUTCOME', hasil: 'PASSED', catatan: 'Contoh.' });
+    await aksiSesi(admin.api, r.sessionId!, { action: 'PINDAH_OFFERING' }); // 9j: menggantikan INTERVIEW_OUTCOME PASSED
     await aksiSesi(admin.api, r.sessionId!, { action: 'OFFER', status: 'SENT', posisi: 'Staff Gudang', gaji: 5_500_000, catatan: 'Contoh penawaran.' });
   });
   await kandidat('of-diterima', posLI, async (k, r) => {
     await sudahInterview(k, r);
-    await aksiSesi(admin.api, r.sessionId!, { action: 'INTERVIEW_OUTCOME', hasil: 'PASSED', catatan: 'Contoh.' });
+    await aksiSesi(admin.api, r.sessionId!, { action: 'PINDAH_OFFERING' }); // 9j: menggantikan INTERVIEW_OUTCOME PASSED
     await aksiSesi(admin.api, r.sessionId!, { action: 'OFFER', status: 'ACCEPTED', posisi: 'Staff Gudang', gaji: 5_500_000 });
   });
   await kandidat('bergabung', posLI, async (k, r) => {
     await sudahInterview(k, r);
-    await aksiSesi(admin.api, r.sessionId!, { action: 'INTERVIEW_OUTCOME', hasil: 'PASSED', catatan: 'Contoh.' });
+    await aksiSesi(admin.api, r.sessionId!, { action: 'PINDAH_OFFERING' }); // 9j: menggantikan INTERVIEW_OUTCOME PASSED
     await aksiSesi(admin.api, r.sessionId!, { action: 'OFFER', status: 'ACCEPTED', posisi: 'Staff Gudang', gaji: 5_500_000 });
     await aksiSesi(admin.api, r.sessionId!, { action: 'ONBOARDING', status: 'JOINED', tanggalMasuk: new Date().toISOString().slice(0, 10) });
   });
