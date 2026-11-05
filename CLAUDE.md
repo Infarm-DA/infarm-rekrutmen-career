@@ -426,6 +426,11 @@ bagian 8. Kalau ragu, samakan dengan mockup, bukan dengan tampilan lama.
   memperhitungkan tinggi 56px itu.
 - **Kolom Tindakan** Progress rekrutmen: satu tombol utama + menu ⋯
   (`tindakanBaris()` di `LamaranList.tsx`). "Utama" = yang dulu berlatar penuh.
+- **Tabel pakem Progress rekrutmen** (9j, keputusan pemilik 5 November 2026): SATU
+  kerangka kolom untuk semua tab — `src/lib/kerangka-tabel.ts` (`KOLOM_PAKEM`, lebar px,
+  `JUDUL_KHUSUS`, `isiKolomKhusus()`), dikunci `cek:tahap`. Jangan menambah kolom yang
+  muncul-hilang per tab; isi khusus tab masuk slot kolom khusus. Mengganti tulisan tombol
+  utama baris jadi lebih panjang = hitung ulang lebar Tindakan.
 - **Runner tes kandidat**: hanya huruf dan warna yang boleh mengikuti mockup —
   tata letaknya (termasuk deret angka + PINDAH Kraepelin) tidak.
 

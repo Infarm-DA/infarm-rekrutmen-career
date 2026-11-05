@@ -1445,6 +1445,13 @@ lewat kelas Tailwind; komponen tidak menulis hex sendiri. Ukuran komponen bersam
 5. **Screenshot 1440×900 tiap tab + satu keadaan "sedang memuat"** di
    `uji/hasil/mockup-banding/tabel-pakem/`, menunjukkan garis kolom di posisi yang sama.
 
+**Persetujuan 4h (5 November 2026):** lebar disetujui; tombol Offering dipendekkan jadi
+"Catat jawaban", Tindakan dihitung ulang dari tombol terpanjang "Pindahkan ke Interview" →
+**248px**, selisih 18px ke Pelamar → **214px**. Kolom akhir: Centang 44 · Pelamar 214 ·
+Status 246 · kolom khusus 186 · Posisi 140 · Diterima 152 · CV 145 · Tindakan 248 = 1375.
+Inbox: judul "Sumber", baris 1 sumber, baris 2 tanggal email, subjek saat disorot.
+*(Butir 3–5 selesai: `d34727f`, `2289451`, `dc76d16`.)*
+
 Sebelum ini, bagian yang sama di dokumen ini dan CLAUDE.md yang tidak berlaku lagi
 setelah 9j dibangun: hasil interview "Perlu interview lanjutan" dan "Kandidat tidak hadir"
 sebagai hasil HRD, tab Hasil interview, "Ubah jadwal", "Kirim WA undangan" sebagai butir

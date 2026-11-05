@@ -345,6 +345,15 @@ besar. Baris tabel di atas soal warna lencana, bilah massal, dan chip TIDAK berl
 tetap berbeda: ukuran lencana, tombol baris, menu ⋯, kepala kolom, huruf sel; Terjadwal tetap
 abu (mockup hijau).
 
+**Tabel pakem & ukuran mockup (5 November 2026, jawaban laporan Tahap 4):** komponen bersama
+ukuran papan 1 (lencana 22px 12/600; tombol baris 36px 14/600; ⋯ 36×38; menu 14/400; kepala
+11/600 .06em cokelat; sel 14px) — `d34727f`. Satu kerangka kolom untuk semua tab
+(`kerangka-tabel.ts`, 44·214·246·186·140·152·145·248 = 1375px), kolom khusus per tab, baris
+78px, baris bilah 54px, baris saringan satu baris, baris kerangka saat memuat — `2289451`.
+Screenshot semua tab + sedang memuat `uji/hasil/mockup-banding/tabel-pakem/` (tepi kolom
+25·69·283·529·715·855·1007·1152·1400 dan tepi atas tabel 324px SAMA di semua gambar) —
+`dc76d16`.
+
 ## Tahap 5 — jendela jadwal satuan & massal (papan 2) — B3, B4
 
 - Satu komponen untuk 1 dan N kandidat: bagian bersama (Online/Offline + link/lokasi,
