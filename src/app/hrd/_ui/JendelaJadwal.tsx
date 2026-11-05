@@ -530,6 +530,9 @@ export default function JendelaJadwal({
                 Bawaan: user bercentang “ikut interview”. Penilai menerima email + undangan kalender per kandidat, berisi
                 Lembar Kandidat dengan formulir komentar.
               </p>
+              {/* Keputusan 5 November 2026: isian pewawancara & email tamu lain dihapus —
+                  orang lain yang ikut didaftarkan sebagai user peminta lowongan. */}
+              <p className="mt-1 text-meta text-tinta-redup">Penilai lain? Tambahkan sebagai user di Pengaturan lowongan.</p>
             </section>
 
             {/* ── KABARI KANDIDAT LEWAT ── */}

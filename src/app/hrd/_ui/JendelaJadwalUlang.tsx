@@ -284,6 +284,7 @@ export default function JendelaJadwalUlang({
               <p className="mt-2.5 text-meta text-tinta-redup">
                 Penilai menerima email “Perubahan jadwal” dan undangan kalendernya diperbarui otomatis.
               </p>
+              <p className="mt-1 text-meta text-tinta-redup">Penilai lain? Tambahkan sebagai user di Pengaturan lowongan.</p>
             </section>
 
             <section className={KARTU}>

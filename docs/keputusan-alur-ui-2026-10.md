@@ -1476,6 +1476,23 @@ WhatsApp interview belum tersimpan di server (yang belum dibuka tetap "Undangan 
 di barisnya); isian nama pewawancara & email tamu lain tidak ada lagi di jendela baru; tempat
 interview kini wajib (Online = link, Offline = alamat).
 
+### Keputusan atas laporan Tahap 5–6 (pemilik, 5 November 2026)
+
+1. **Jam dipilih lewat dua dropdown 24 jam — disetujui**, dicatat sebagai selisih yang
+   disengaja dari mockup (kotak teks "09.00").
+2. **Antrean WhatsApp interview DISIMPAN di server**, sama seperti antrean psikotes, dan
+   masuk ke bilah "Antrean WhatsApp: N dari M dibuka — lanjutkan" yang sudah ada; bertahan
+   setelah halaman dimuat ulang. Keterangan baris jadi "Undangan dibuka · WhatsApp" hanya
+   saat WhatsApp-nya dibuka.
+3. **Isian nama pewawancara & email tamu lain dihapus — disetujui.** Orang lain yang perlu
+   ikut didaftarkan sebagai user peminta di Pengaturan lowongan; bagian penilai jendela
+   jadwal menulis "Penilai lain? Tambahkan sebagai user di Pengaturan lowongan."
+4. **Tempat interview wajib — disetujui** (Online = link, Offline = alamat).
+5. **Kirim ulang undangan hanya ke kandidat — disetujui.**
+
+Lanjut Tahap 7 (Tinjau hasil, tab Penilaian interview, mockup papan 4), berhenti sebelum
+Tahap 8.
+
 Sebelum ini, bagian yang sama di dokumen ini dan CLAUDE.md yang tidak berlaku lagi
 setelah 9j dibangun: hasil interview "Perlu interview lanjutan" dan "Kandidat tidak hadir"
 sebagai hasil HRD, tab Hasil interview, "Ubah jadwal", "Kirim WA undangan" sebagai butir
