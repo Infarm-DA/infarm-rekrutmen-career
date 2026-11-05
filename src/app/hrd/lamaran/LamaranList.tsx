@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { Pil } from '../_ui/Panel';
 import { KELAS_LENCANA, type NadaLencana } from '@/lib/lencana';
-import { IconUnduh } from '../_ui/Icons';
+import { IconCatatan, IconUnduh } from '../_ui/Icons';
 import Modal, { KakiModal } from '../_ui/Modal';
 import { GantiLink } from '../_ui/GantiLink';
 import { RiwayatSesi } from '../_ui/RiwayatSesi';
@@ -3737,8 +3737,23 @@ export default function LamaranList({
                 <div className="min-w-0">
                   {/* Nama boleh DUA baris (26 Oktober 2026), lalu dipotong;
                       utuhnya di tooltip dan Rincian. */}
-                  <p className="truncate font-bold text-tinta" title={it.applicantName ?? it.applicantEmail}>
-                    {it.applicantName ?? it.applicantEmail}
+                  {/* Ikon catatan (keputusan pemilik 5 November 2026): kandidat yang punya
+                      catatan HRD diberi ikon kecil di samping namanya — isinya saat
+                      disorot (dipotong), lengkapnya di Detail kandidat. Ikon 14px di
+                      baris nama yang sama: tinggi baris & lebar kolom tidak berubah. */}
+                  <p className="flex min-w-0 items-center gap-1 font-bold text-tinta">
+                    <span className="truncate" title={it.applicantName ?? it.applicantEmail}>
+                      {it.applicantName ?? it.applicantEmail}
+                    </span>
+                    {it.note && (
+                      <span
+                        className="shrink-0 text-tinta-redup"
+                        title={`Catatan: ${it.note.length > 200 ? `${it.note.slice(0, 200)}…` : it.note}`}
+                        aria-label="Ada catatan HRD"
+                      >
+                        <IconCatatan className="h-3.5 w-3.5" />
+                      </span>
+                    )}
                   </p>
                   {/* Alamat dan nomor SATU baris (21 Oktober 2026): baris tabel
                       paling tinggi dua baris. Utuhnya di tooltip dan Rincian. */}

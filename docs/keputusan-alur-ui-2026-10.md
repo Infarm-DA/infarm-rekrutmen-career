@@ -1452,6 +1452,23 @@ Status 246 · kolom khusus 186 · Posisi 140 · Diterima 152 · CV 145 · Tindak
 Inbox: judul "Sumber", baris 1 sumber, baris 2 tanggal email, subjek saat disorot.
 *(Butir 3–5 selesai: `d34727f`, `2289451`, `dc76d16`.)*
 
+### Jawaban atas laporan butir 3–5 (pemilik, 5 November 2026)
+
+Butir 3–5 diterima.
+
+1. **Catatan HRD di Detail kandidat — disetujui**, ditambah **ikon catatan kecil** di samping
+   nama kandidat yang punya catatan, di semua tab. Isinya tampil saat disorot (dipotong bila
+   panjang); teks lengkap di Detail kandidat. Ikon tidak mengubah tinggi baris maupun lebar
+   kolom Pelamar.
+2. **Penulisan ringkas di kolom khusus — disetujui** (Psikotes "Dikirim …" + titik; jam
+   prescreening di baris 2).
+3. **Tabel di halaman selain Progress rekrutmen TIDAK diubah.**
+
+Lanjut Tahap 5 (jendela jadwal satuan & massal 900px, antrean WhatsApp interview, B3, B4)
+dan Tahap 6 (Jadwalkan ulang 760px), ukuran dari mockup papan 2–3, warna token aplikasi;
+konfirmasi massal "akan mengirim N surat, sisa jatah M per jam" (butir 11); saluran undangan
+tercatat.
+
 Sebelum ini, bagian yang sama di dokumen ini dan CLAUDE.md yang tidak berlaku lagi
 setelah 9j dibangun: hasil interview "Perlu interview lanjutan" dan "Kandidat tidak hadir"
 sebagai hasil HRD, tab Hasil interview, "Ubah jadwal", "Kirim WA undangan" sebagai butir

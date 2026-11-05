@@ -268,3 +268,13 @@ export function LogoInfarm({ className }: Props) {
     </svg>
   );
 }
+
+/** Catatan HRD pada baris kandidat (tabel pakem 9j) — kertas berlipat bergaris. */
+export function IconCatatan(p: Props) {
+  return (
+    <Svg {...p}>
+      <path d="M6 3h9l4 4v14H6z" />
+      <path d="M15 3v4h4M9 12h7M9 16h5" />
+    </Svg>
+  );
+}

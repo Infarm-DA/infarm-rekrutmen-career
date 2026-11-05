@@ -2568,6 +2568,8 @@ console.log('\nTombol yang dibuang dari tab Psikotes & Tes teknis (9h butir 2):'
   sesuai('tabel pakem: baris saringan satu baris setinggi tetap (tabel tidak turun)', ll.includes('flex h-10 flex-nowrap items-center gap-2 overflow-x-auto'), true);
   sesuai('tombol Offering dipendekkan ("Catat jawaban")', ll.includes("'Catat jawaban penawaran'"), false);
   sesuai('tombol utama baris memakai ukuran mockup', ll.includes("utama?.gambar(kelasTombol('utama', 'baris'))"), true);
+  // Ikon catatan di samping nama (5 November 2026): di baris nama yang sama, tanpa baris tambahan.
+  sesuai('ikon catatan di baris nama, tidak menambah baris', baris.includes('<IconCatatan className="h-3.5 w-3.5" />') && !/adaPanel =[^;]*it.note/.test(ll), true);
 }
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
 if (gagal > 0) process.exitCode = 1;
