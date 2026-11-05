@@ -84,6 +84,9 @@ const isiHasil = {
     orderBy: { receivedAt: 'desc' },
     take: 1,
     select: {
+      // Nama untuk sesi tanpa tes (Lolos CV → langsung interview): kandidatnya
+      // tidak pernah mengisi formulir data diri, jadi namanya hanya ada di sini.
+      applicantName: true,
       /**
        * `take: 4`, BUKAN 1 (29 Agustus 2026).
        *
@@ -224,7 +227,7 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
     ok: true,
     hasil: {
       sesiId: sesi.id,
-      nama: sesi.candidate?.fullName ?? sesi.invitedEmail ?? '(tanpa nama)',
+      nama: sesi.candidate?.fullName ?? sesi.applications[0]?.applicantName ?? sesi.invitedEmail ?? '(tanpa nama)',
       email: sesi.candidate?.email ?? sesi.invitedEmail ?? null,
       // `sebutanPosisi()` — sumber yang sama dengan kolom Posisi (23 Oktober
       // 2026, M3). Sebelumnya disusun di sini sebagai "jabatan · posisi", yang
