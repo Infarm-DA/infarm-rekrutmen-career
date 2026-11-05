@@ -798,6 +798,76 @@ export async function kirimJadwalInterview(args: {
   return { kandidat, internal: gabungHasil(internalPer), internalPer };
 }
 
+/**
+ * PEMBATALAN undangan kalender ke penilai (9j butir 11, Tahap 8) — kandidat
+ * keluar dari tab Interview (Cadangkan, Tidak lolos, Mengundurkan diri) sebelum
+ * interviewnya berlangsung.
+ *
+ * Berkasnya `METHOD:CANCEL` dengan PENANDA ACARA YANG SAMA dan revisi yang
+ * dinaikkan pemanggil — itu yang membuat kalender penerima menghapus acara yang
+ * sudah ada, bukan menambah acara baru. Satu pesan satu penerima (aturan 20
+ * penerima per pesan, H7c). Kandidat TIDAK dikirimi: ia tidak pernah menerima
+ * berkas kalender (23 September 2026), dan kabar untuknya lewat jalur
+ * penolakan/cadangan masing-masing. Alasan keluar TIDAK disebut — itu catatan
+ * internal HRD.
+ */
+export async function kirimPembatalanInterview(args: {
+  /** Penerima yang dikirimi kali ini (satu alamat untuk "Kirim ulang"). */
+  ke: string[];
+  /** Seluruh peserta berkas kalender — sama dengan undangannya. */
+  peserta: string[];
+  nama: string | null;
+  posisi: string | null;
+  mulai: Date;
+  menit: number;
+  lokasi: string | null;
+  uid: string;
+  revisi: number;
+}): Promise<{ ke: string; hasil: HasilKirim }[]> {
+  const smtp = readSmtpEnv();
+  if (!smtp) {
+    const belum: HasilKirim = { terkirim: false, sebab: 'BELUM_DIATUR', alasan: 'Pengaturan pengiriman email (SMTP_*) belum diisi.' };
+    return args.ke.map((ke) => ({ ke, hasil: belum }));
+  }
+  const judul = args.posisi ? `Interview ${args.posisi} — Infarm` : 'Interview Rekrutmen — Infarm';
+  const ics = buatIcs({
+    uid: args.uid,
+    revisi: args.revisi,
+    judul,
+    mulai: args.mulai,
+    menit: args.menit,
+    lokasi: args.lokasi,
+    keterangan: null,
+    penyelenggara: { nama: smtp.SMTP_FROM_NAME, email: smtp.SMTP_FROM_EMAIL },
+    peserta: pesertaKalender(args.peserta.map((email) => ({ email }))),
+    dibatalkan: true,
+  });
+  const namaKandidat = args.nama ?? 'kandidat';
+  const teks = [
+    'Interview berikut DIBATALKAN — kandidat tidak melanjutkan ke tahap ini.',
+    '',
+    `Kandidat: ${namaKandidat}`,
+    ...(args.posisi ? [`Posisi: ${args.posisi}`] : []),
+    `Jadwal semula: ${tulisWaktuWib(args.mulai)}`,
+    ...(args.lokasi ? [`Tempat: ${args.lokasi}`] : []),
+    '',
+    'Acaranya akan terhapus dari kalender Anda lewat berkas pembatalan terlampir. Tidak ada yang perlu Anda lakukan.',
+  ].join('\n');
+  const hasil: { ke: string; hasil: HasilKirim }[] = [];
+  for (const ke of args.ke) {
+    hasil.push({
+      ke,
+      hasil: await kirim({
+        ke,
+        perihal: `Interview dibatalkan: ${namaKandidat}`,
+        teks,
+        ics: { isi: ics, metode: 'CANCEL' as const },
+      }),
+    });
+  }
+  return hasil;
+}
+
 /** Terkirim hanya kalau semuanya terkirim; yang gagal disebut alamatnya. */
 function gabungHasil(per: { ke: string; hasil: HasilKirim }[]): HasilKirim | null {
   if (per.length === 0) return null;

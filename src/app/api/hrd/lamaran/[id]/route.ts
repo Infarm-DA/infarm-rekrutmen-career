@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { catatSaluranUndangan } from '@/lib/undangan-interview';
 import { siapkanAntreanInterview } from '@/lib/antrean-interview';
+import { batalkanKalenderPenilai, catatanPembatalan, type HasilPembatalan } from '@/lib/pembatalan-interview';
 import { periksaTempat } from '@/lib/jadwal-massal';
 import { galatKlien } from '@/lib/galat-klien';
 import {
@@ -591,6 +592,9 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         });
 
         const hasil = await kabariPenolakan(body.kabar, naskah, tahapKeluar);
+        // 9j Tahap 8: keluar dari tab Interview → kalender penilai dibatalkan.
+        const batal: HasilPembatalan | null =
+          tahapKeluar === 'INTERVIEW' && lamaran.testSessionId ? await batalkanKalenderPenilai(lamaran.testSessionId) : null;
         if (lamaran.testSessionId) {
           await prisma.reviewLog.create({
             data: {
@@ -602,11 +606,12 @@ export async function POST(req: Request, { params }: { params: { id: string } })
                 (body.action === 'TOLAK_SEBELUM_TES' ? '; link tes dibatalkan' : '') +
                 '.' +
                 (alasan ? ` Alasan: ${alasan}` : '') +
-                ` ${hasil.catatan}`,
+                ` ${hasil.catatan}` +
+                (batal ? catatanPembatalan(batal) : ''),
             },
           });
         }
-        return NextResponse.json({ ok: true, tahapKeluar, email: hasil.email, wa: hasil.wa, waAlasan: hasil.waAlasan });
+        return NextResponse.json({ ok: true, tahapKeluar, email: hasil.email, wa: hasil.wa, waAlasan: hasil.waAlasan, pembatalan: batal });
       }
 
       case 'PINDAH_PSIKOTES': {
@@ -682,17 +687,20 @@ export async function POST(req: Request, { params }: { params: { id: string } })
           });
           await riwayat.catat({ keadaan: 'cadangan', olehId: user.id });
         });
+        const batal: HasilPembatalan | null =
+          tahapCadangan === 'INTERVIEW' && lamaran.testSessionId ? await batalkanKalenderPenilai(lamaran.testSessionId) : null;
         if (lamaran.testSessionId) {
           await prisma.reviewLog.create({
             data: {
               testSessionId: lamaran.testSessionId,
               reviewerId: user.id,
               action: ReviewAction.COMMENT,
-              note: `Dicadangkan di tahap ${tahapCadangan}.` + (alasan ? ` Alasan: ${alasan}` : ''),
+              note:
+                `Dicadangkan di tahap ${tahapCadangan}.` + (alasan ? ` Alasan: ${alasan}` : '') + (batal ? catatanPembatalan(batal) : ''),
             },
           });
         }
-        return NextResponse.json({ ok: true, tahapCadangan });
+        return NextResponse.json({ ok: true, tahapCadangan, pembatalan: batal });
       }
 
       case 'BATAL_CADANGAN': {
@@ -814,6 +822,8 @@ export async function POST(req: Request, { params }: { params: { id: string } })
           });
           await riwayat.catat({ keadaan: 'mundur', olehId: user.id });
         });
+        const batal: HasilPembatalan | null =
+          tahapKeluar === 'INTERVIEW' && lamaran.testSessionId ? await batalkanKalenderPenilai(lamaran.testSessionId) : null;
         if (lamaran.testSessionId) {
           await prisma.reviewLog.create({
             data: {
@@ -821,11 +831,12 @@ export async function POST(req: Request, { params }: { params: { id: string } })
               reviewerId: user.id,
               action: ReviewAction.COMMENT,
               note:
-                `Kandidat mengundurkan diri di tahap ${tahapKeluar}. Alasan: ${alasanMundurTeks}`,
+                `Kandidat mengundurkan diri di tahap ${tahapKeluar}. Alasan: ${alasanMundurTeks}` +
+                (batal ? catatanPembatalan(batal) : ''),
             },
           });
         }
-        return NextResponse.json({ ok: true, tahapKeluar });
+        return NextResponse.json({ ok: true, tahapKeluar, pembatalan: batal });
       }
 
       case 'BATAL_MUNDUR': {

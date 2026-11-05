@@ -221,6 +221,32 @@ console.log(
   periksa('jatah email menghitung surat interview juga (mail_delivery JADWAL_INTERVIEW*)', km.includes('JenisSurat.JADWAL_INTERVIEW, JenisSurat.JADWAL_INTERVIEW_INTERNAL') && /export async function periksaJatahEmail\(\)[\s\S]{0,120}emailTerpakaiSejamIni\(\)/.test(km));
 }
 
+// ── Tahap 8: pembatalan kalender penilai (9j butir 11) ──
+{
+  const { readFileSync } = require('node:fs') as typeof import('node:fs');
+  const ml = readFileSync('src/lib/mailer.ts', 'utf8');
+  const fn = ml.slice(ml.indexOf('export async function kirimPembatalanInterview('), ml.indexOf('function gabungHasil('));
+  periksa('pembatalan: berkas kalender CANCEL dengan penanda acara yang sama', fn.includes('dibatalkan: true') && fn.includes("metode: 'CANCEL'") && fn.includes('uid: args.uid'));
+  periksa('pembatalan: satu pesan satu penerima', fn.includes('for (const ke of args.ke)'));
+  const icsBatal = buatIcs({
+    uid: 'uji@infarm', revisi: 3, judul: 'Interview', mulai: new Date('2026-11-12T06:00:00Z'), menit: 60,
+    penyelenggara: { nama: 'HRD', email: 'hrd@contoh.test' }, peserta: [{ email: 'penilai@contoh.test' }], dibatalkan: true,
+  });
+  periksa('pembatalan: berkas berisi METHOD:CANCEL + STATUS:CANCELLED + revisi', icsBatal.includes('METHOD:CANCEL') && icsBatal.includes('STATUS:CANCELLED') && icsBatal.includes('SEQUENCE:3') && icsBatal.includes('UID:uji@infarm'));
+  periksa('pembatalan: alasan keluar tidak disebut di surat', !/alasan/i.test(fn.slice(fn.indexOf('const teks'), fn.indexOf('const hasil'))));
+  const pb = readFileSync('src/lib/pembatalan-interview.ts', 'utf8');
+  periksa('pembatalan: hanya interview yang BELUM berlangsung', pb.includes("if (sesi.interviewAt.getTime() <= sekarang.getTime()) return kosong('interviewnya sudah berlangsung');"));
+  periksa('pembatalan: hanya kalau undangan penilai pernah TERKIRIM', pb.includes('jenis: JenisSurat.JADWAL_INTERVIEW_INTERNAL, status: StatusKirim.TERKIRIM'));
+  periksa('pembatalan: tidak dikirim dua kali sesudah undangan terakhir', pb.includes('terakhirDicoba: { gte: undangan.terkirimPada }'));
+  periksa('pembatalan: revisi kalender naik', pb.includes('const revisi = sesi.interviewRevision + 1;'));
+  periksa('pembatalan: dicatat per penerima (Surat belum terkirim)', pb.includes('jenis: JenisSurat.PEMBATALAN_INTERVIEW,') && pb.includes('sasaranId: `${sessionId}:${h.ke}`'));
+  const rl = readFileSync('src/app/api/hrd/lamaran/[id]/route.ts', 'utf8');
+  periksa('pembatalan: Tidak lolos & Mengundurkan diri dari tab Interview saja', (rl.match(/tahapKeluar === 'INTERVIEW' && lamaran\.testSessionId \? await batalkanKalenderPenilai/g) ?? []).length === 2);
+  periksa('pembatalan: Cadangkan dari tab Interview saja', rl.includes("tahapCadangan === 'INTERVIEW' && lamaran.testSessionId ? await batalkanKalenderPenilai"));
+  const pg = readFileSync('src/lib/pengiriman.ts', 'utf8');
+  periksa('pembatalan: bisa dikirim ulang dari Surat belum terkirim', pg.includes('await kirimUlangPembatalan(sesi.id, baris.tujuan)') && !pg.includes('Kirim ulang pembatalan interview belum tersedia'));
+}
+
 if (gagal > 0) {
   console.log(`\n${gagal} pemeriksaan GAGAL.\n`);
   process.exit(1);

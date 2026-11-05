@@ -579,10 +579,15 @@ export async function kirimUlang(deliveryId: string, olehId: string | null = nul
       return { hasil, catatan: pesanUmum(hasil, baris.tujuan) };
     }
 
-    // Pembatalan kalender ke penilai (9j butir 11). Nilainya ada sejak migrasi
-    // 20261112090000; pengirimnya — dan kirim ulangnya — dibangun di Tahap 8.
-    case JenisSurat.PEMBATALAN_INTERVIEW:
-      throw new PengirimanError('Kirim ulang pembatalan interview belum tersedia.');
+    // Pembatalan kalender ke penilai (9j butir 11, Tahap 8): ke alamat baris
+    // ini saja, revisi yang sama dengan pembatalan semula.
+    case JenisSurat.PEMBATALAN_INTERVIEW: {
+      if (!sesi) throw new PengirimanError('Sesi test-nya sudah tidak ada.');
+      const { kirimUlangPembatalan } = await import('./pembatalan-interview');
+      const hasil = await kirimUlangPembatalan(sesi.id, baris.tujuan);
+      if (!hasil) throw new PengirimanError('Jadwal interviewnya sudah tidak ada — tidak ada acara yang perlu dibatalkan.');
+      return { hasil, catatan: pesanUmum(hasil, baris.tujuan) };
+    }
   }
 }
 
