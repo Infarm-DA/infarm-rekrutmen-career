@@ -1388,6 +1388,23 @@ ditutup dengan tabel "Mockup vs hasil" dan satu screenshot staging per layar
 (1440×900 / 390×844, data "UJI-AUDIT-9J —", surat ditahan) berdampingan dengan papannya di
 `uji/hasil/mockup-banding/`.
 
+### Keputusan atas laporan Tahap 1–3 (pemilik, 4 November 2026)
+
+1. **Warna: TETAP token aplikasi.** Palet mockup hanya perkiraan dan tidak dijadikan token.
+   "Ukuran mengikuti mockup" tetap berlaku untuk ukuran, jarak, huruf, tombol, dan lebar;
+   untuk WARNA, token aplikasi yang menjadi acuan.
+2. **Lencana keadaan tab Interview:** Perlu keputusan hijau · Terjadwal abu · Belum
+   dijadwalkan kuning (amber) · Tidak hadir memakai token keadaan serupa (merah, seperti
+   Kedaluwarsa). Tanpa biru.
+3. **Komponen bersama TIDAK diubah** (bilah tab 13px, tinggi baris teks). Pengecualian KHUSUS
+   `/u`: tab pertama yang terpotong di ponsel diperbaiki tanpa mengubah ukuran huruf — bilah
+   tab bisa digeser ke samping, tab aktif otomatis terlihat, dan ada tanda masih ada tab di
+   sisi kiri/kanan.
+4. **Selisih lain di tabel Tahap 2 dibiarkan**: logo asli, pil "Tautan berlaku…", kaki
+   halaman, lebar karena scrollbar di Chromium desktop.
+5. Butir `cek:pengaman-skrip` dijalankan saat `.env` disalin sementara untuk migrasi rilis 1
+   (sudah di `persiapan-rilis-9i.md` bagian 4).
+
 Sebelum ini, bagian yang sama di dokumen ini dan CLAUDE.md yang tidak berlaku lagi
 setelah 9j dibangun: hasil interview "Perlu interview lanjutan" dan "Kandidat tidak hadir"
 sebagai hasil HRD, tab Hasil interview, "Ubah jadwal", "Kirim WA undangan" sebagai butir
