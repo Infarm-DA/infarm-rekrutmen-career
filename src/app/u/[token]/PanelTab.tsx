@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BilahTab } from '@/app/hrd/_ui/Tab';
 
 /**
@@ -60,6 +60,62 @@ function useBukaSaatCetak() {
   }, []);
 }
 
+/**
+ * Pembungkus bilah tab yang bisa digeser KHUSUS `/u` (keputusan 9j atas laporan
+ * Tahap 1–3, butir 3). Di ponsel tab pertama ("Prescreening") terpotong tanpa
+ * tanda bahwa masih ada tab di sana. `BilahTab` bersama dashboard TIDAK diubah
+ * (ukuran huruf tetap); yang ditambahkan di sini: tab aktif digeser sampai
+ * terlihat penuh, dan tanda pudar berpanah di sisi yang masih menyimpan tab.
+ */
+function BilahGeser({ aktif, children }: { aktif: string; children: React.ReactNode }) {
+  const wadah = useRef<HTMLDivElement>(null);
+  const [kiri, setKiri] = useState(false);
+  const [kanan, setKanan] = useState(false);
+
+  useEffect(() => {
+    const bilah = wadah.current?.querySelector<HTMLElement>('[role="tablist"]');
+    if (!bilah) return;
+    const ukur = () => {
+      setKiri(bilah.scrollLeft > 2);
+      setKanan(bilah.scrollLeft + bilah.clientWidth < bilah.scrollWidth - 2);
+    };
+    ukur();
+    bilah.addEventListener('scroll', ukur, { passive: true });
+    window.addEventListener('resize', ukur);
+    return () => {
+      bilah.removeEventListener('scroll', ukur);
+      window.removeEventListener('resize', ukur);
+    };
+  }, []);
+
+  // Tab aktif digeser sampai terlihat PENUH — termasuk saat halaman dibuka.
+  useEffect(() => {
+    const tab = wadah.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+    tab?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [aktif]);
+
+  const tanda = (sisi: 'kiri' | 'kanan') => (
+    <span
+      aria-hidden
+      className={`pointer-events-none absolute inset-y-0 flex w-8 items-center text-dasar font-semibold text-zinc-500 ${
+        sisi === 'kiri'
+          ? 'left-0 bg-gradient-to-r from-white via-white/90 to-transparent'
+          : 'right-0 justify-end bg-gradient-to-l from-white via-white/90 to-transparent'
+      }`}
+    >
+      {sisi === 'kiri' ? '‹' : '›'}
+    </span>
+  );
+
+  return (
+    <div ref={wadah} className="relative min-w-0 flex-1">
+      {children}
+      {kiri && tanda('kiri')}
+      {kanan && tanda('kanan')}
+    </div>
+  );
+}
+
 export function PanelTab({ butir, kepala }: { butir: ButirHasil[]; kepala?: React.ReactNode }) {
   const [aktif, setAktif] = useState(butir[0]?.kunci ?? '');
   useBukaSaatCetak();
@@ -83,14 +139,14 @@ export function PanelTab({ butir, kepala }: { butir: ButirHasil[]; kepala?: Reac
           </div>
         )}
         {!satu && (
-          <div className="min-w-0 flex-1">
+          <BilahGeser aktif={aktif}>
             <BilahTab
               butir={butir.map((b) => ({ kunci: b.kunci, teks: b.teks }))}
               aktif={aktif}
               onPilih={setAktif}
               label="Bagian hasil"
             />
-          </div>
+          </BilahGeser>
         )}
       </div>
       {butir.map((b) => (
