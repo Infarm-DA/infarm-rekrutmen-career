@@ -1498,6 +1498,15 @@ Tahap 8.
 dicadangkan/ditolak/mengundurkan diri dari tab Interview (bukan hanya saat hasil wawancara
 dicatat), dan terbuka lagi kalau kembali dari Cadangan. Berhenti sebelum Tahap 8.
 
+### Tahap 7 diterima (pemilik, 5 November 2026)
+
+Diterima beserta selisihnya dari mockup papan 4: jendela Tinjau hasil mengikuti komponen
+jendela bersama (lebar 1320px, tepi 32px — 16px lebih sempit dan 32px lebih pendek dari
+mockup), kepala jendela memuat keterangan tambahan (tanggal selesai psikotes, keputusan
+psikotes & catatannya), dan pil amber untuk "sebagian penilai mengisi" / "formulir belum
+diisi". Lanjut: uji kirim tertahan diulang (termasuk antrean WhatsApp interview), lalu
+Tahap 8–10 berurutan, berhenti sebelum uji end-to-end.
+
 Sebelum ini, bagian yang sama di dokumen ini dan CLAUDE.md yang tidak berlaku lagi
 setelah 9j dibangun: hasil interview "Perlu interview lanjutan" dan "Kandidat tidak hadir"
 sebagai hasil HRD, tab Hasil interview, "Ubah jadwal", "Kirim WA undangan" sebagai butir
