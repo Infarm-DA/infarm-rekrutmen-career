@@ -37,6 +37,18 @@ async function main() {
   };
   const sesi = (k: string) => data.kandidat[k].sessionId!;
   const penilai = data.users.filter((u) => !u.nama.includes('Dimas')).map((u) => u.email);
+  // Putaran ulang: Fajar harus BERTANDA tidak hadir lagi sebelum jadwal ulang
+  // (putaran pertama menghapus tandanya). Jadwal dimundurkan ke masa lalu di
+  // staging lalu ditandai lewat route yang sama dengan layar.
+  {
+    const id = sesi('fajar');
+    const s = await prisma.testSession.findUniqueOrThrow({ where: { id }, select: { tidakHadirPada: true } });
+    if (!s.tidakHadirPada) {
+      await prisma.testSession.update({ where: { id }, data: { interviewAt: new Date(Date.now() - 2 * 86_400_000) } });
+      const t = await post(`/api/hrd/sessions/${id}`, { action: 'TANDAI_TIDAK_HADIR' });
+      console.log(`  (persiapan) Fajar ditandai tidak hadir lagi: ${t.status}`);
+    }
+  }
   const jatahAwal = ((await (await api.get('/api/hrd/jatah-email')).json()) as { sisa: number }).sisa;
   const suratAwal = baris().length;
 
@@ -109,6 +121,86 @@ async function main() {
   // 7. Jatah: surat interview ikut terhitung.
   const jatahAkhir = ((await (await api.get('/api/hrd/jatah-email')).json()) as { sisa: number }).sisa;
   cek('jatah email berkurang oleh surat interview', jatahAkhir < jatahAwal, `${jatahAwal} → ${jatahAkhir}`);
+
+  // 8. ANTREAN WHATSAPP INTERVIEW disimpan server (keputusan 5 November 2026).
+  console.log('\n— antrean WhatsApp interview —');
+  const antrean = async (kenal: string[] = []) =>
+    (await post('/api/hrd/kiriman', { action: 'ANTREAN', kenal })).json as {
+      butir?: { kirimanId: string; lamaranId: string; jenis: string }[];
+      dilewati?: { kirimanId: string; alasan: string }[];
+    };
+  const butirDari = async (k: string) =>
+    prisma.kirimanKandidat.findFirst({
+      where: { testSessionId: sesi(k), jenis: 'UNDANGAN_INTERVIEW', status: 'DISIAPKAN_WA' },
+      orderBy: { pada: 'desc' },
+      select: { id: true, tujuan: true },
+    });
+  const saluranDari = async (k: string) =>
+    (await prisma.testSession.findUniqueOrThrow({ where: { id: sesi(k) }, select: { undanganSaluran: true } })).undanganSaluran;
+  const jadwalWa = (k: string, jam: string, tambahan: Record<string, unknown> = {}) =>
+    post(`/api/hrd/sessions/${sesi(k)}`, {
+      action: 'SCHEDULE_INTERVIEW', mulai: jamWib(7, jam), menit: 60, jenis: 'OFFLINE', lokasi: 'Kantor Infarm Bogor, Ruang Rapat 2',
+      tamu: penilai, kabar: 'WHATSAPP', sertakanForm: true, formValidForDays: 14, kirim: true, ...tambahan,
+    });
+
+  // a. Jadwal SATUAN lewat WhatsApp (bayu).
+  const a1 = await jadwalWa('bayu', '09:00');
+  const bBayu = await butirDari('bayu');
+  cek('satuan: jadwal tersimpan & masuk antrean (DISIAPKAN_WA)', a1.status === 200 && Boolean(bBayu), JSON.stringify(a1.json.antrean ?? a1.json.message));
+  cek('satuan: saluran belum tercatat (belum dibuka)', (await saluranDari('bayu')) === null);
+  // b. MASSAL (citra & rina — satu permintaan per kandidat, seperti jendelanya).
+  const m1 = await jadwalWa('citra', '10:00');
+  const m2 = await jadwalWa('rina', '11:00');
+  const [bCitra, bRina] = [await butirDari('citra'), await butirDari('rina')];
+  cek('massal: kedua kandidat masuk antrean', m1.status === 200 && m2.status === 200 && Boolean(bCitra && bRina));
+  // c. JADWALKAN ULANG lewat WhatsApp (gita — sudah pernah dapat email di langkah 1).
+  const u1 = await jadwalWa('gita', '13:00', { alasanUlang: 'Bentrok jadwal (uji antrean).' });
+  const bGita = await butirDari('gita');
+  cek('jadwal ulang: masuk antrean', u1.status === 200 && Boolean(bGita));
+  cek('jadwal ulang: saluran lama (EMAIL) dikosongkan sampai dibuka', (await saluranDari('gita')) === null);
+  // d. KIRIM ULANG lewat WhatsApp (indra — sebelumnya "di luar aplikasi").
+  const k1 = await post(`/api/hrd/sessions/${sesi('indra')}`, { action: 'SIAPKAN_WA_INTERVIEW' });
+  const bIndra = await butirDari('indra');
+  cek('kirim ulang: masuk antrean', k1.status === 200 && Boolean(bIndra), String(k1.json.message ?? ''));
+
+  // e. BERTAHAN setelah muat ulang = antrean dibaca ulang dari server (yang dipanggil halaman saat dibuka).
+  const semua = await antrean();
+  const idAntrean = new Set((semua.butir ?? []).map((b) => b.kirimanId));
+  const harus = [bBayu, bCitra, bRina, bGita, bIndra].filter((b): b is NonNullable<typeof b> => Boolean(b));
+  const nomorSah = harus.filter((b) => b.tujuan);
+  cek(
+    'muat ulang: antrean server memuat semua butir bernomor',
+    nomorSah.every((b) => idAntrean.has(b.id)),
+    `${nomorSah.filter((b) => idAntrean.has(b.id)).length}/${nomorSah.length} (tanpa nomor: ${harus.length - nomorSah.length})`,
+  );
+
+  // f. "Siapkan pesan" → teks berisi jadwal; saluran BELUM berubah. "Dibuka" → baru berubah.
+  if (bBayu && idAntrean.has(bBayu.id)) {
+    const t = await post('/api/hrd/kiriman', { action: 'TAUTAN_WA', kirimanId: bBayu.id });
+    const teks = String(t.json.teks ?? '');
+    cek('siapkan pesan: teks tersusun dari template + jadwal', t.status === 200 && teks.length > 20, t.status === 200 ? teks.slice(0, 80).replace(/\n/g, ' ') : String(t.json.message));
+    cek('siapkan pesan: saluran tetap kosong', (await saluranDari('bayu')) === null);
+    const d = await post('/api/hrd/kiriman', { action: 'DIBUKA_WA', kirimanId: bBayu.id, judul: String(t.json.judul ?? 'Uji') });
+    cek('dibuka: saluran jadi WHATSAPP ("Undangan dibuka · WhatsApp")', d.status === 200 && (await saluranDari('bayu')) === 'WHATSAPP');
+    const sesudah = await antrean([bBayu.id]);
+    cek('dibuka: butir keluar dari antrean', !(sesudah.butir ?? []).some((b) => b.kirimanId === bBayu.id));
+  } else cek('siapkan pesan (bayu tidak di antrean — nomor?)', false);
+
+  // g. Jadwal HILANG → keluar dari antrean (citra; jadwalnya dikosongkan langsung di staging —
+  // tidak ada tombol yang menghapus jadwal).
+  if (bCitra) {
+    await prisma.testSession.update({ where: { id: sesi('citra') }, data: { interviewAt: null } });
+    const r = await antrean([bCitra.id]);
+    const alasan = (r.dilewati ?? []).find((d) => d.kirimanId === bCitra.id)?.alasan ?? '';
+    cek('jadwal hilang: keluar dari antrean beserta alasannya', !(r.butir ?? []).some((b) => b.kirimanId === bCitra.id) && alasan.includes('Jadwal'), alasan);
+  }
+  // h. Undangan terkirim lewat EMAIL sesudahnya → keluar dari antrean (rina).
+  if (bRina) {
+    const e = await post(`/api/hrd/sessions/${sesi('rina')}`, { action: 'KIRIM_UNDANGAN', sertakanForm: true, formValidForDays: 14 });
+    const r = await antrean([bRina.id]);
+    const alasan = (r.dilewati ?? []).find((d) => d.kirimanId === bRina.id)?.alasan ?? '';
+    cek('email sesudahnya: keluar dari antrean beserta alasannya', e.status === 200 && !(r.butir ?? []).some((b) => b.kirimanId === bRina.id) && alasan.includes('email'), alasan || String(e.json.message ?? ''));
+  }
 
   console.log(gagal ? `\n${gagal} GAGAL` : '\nSemua lolos.');
   await api.dispose();
