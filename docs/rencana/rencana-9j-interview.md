@@ -279,6 +279,64 @@ Rancangan awal:
 - Aturan "boleh/tidak + alasan dilewati" murni (`interview-aksi.ts`), dipakai layar &
   server. `cek:tahap` / `cek:sesi`.
 
+**Tahap 4 SELESAI (5 November 2026)** — commit `764fc7f` (aturan & route), `fa48742` (layar),
+`e850cac` (data uji & screenshot).
+
+- Aturan murni `src/lib/interview-aksi.ts`: tandai tidak hadir hanya sesudah jam mulai; hapus
+  tanda hanya kalau bertanda (HRD atau penilai); Pindahkan ke Offering hanya kalau jadwal sudah
+  dimulai **dan tidak bertanda tidak hadir** (orang yang tidak datang belum diwawancarai —
+  jadwalkan ulang atau hapus tandanya dulu; tambahan dari CC, belum diputuskan pemilik).
+- Route sesi: `TANDAI_TIDAK_HADIR`, `HAPUS_TIDAK_HADIR`, `PINDAH_OFFERING` (= hasil Lolos lewat
+  `setHasilInterview()`). Ditolak = 409 = "dilewati" di aksi massal. Tanda/hapus tercatat di
+  `riwayat_tahap` (keadaan `tidak_hadir` / `tidak_hadir_dihapus`, beserta siapa) — teks, tanpa
+  migrasi. Menghapus mengisi `tidak_hadir_dihapus_pada`: pilihan penilai sebelum jam itu gugur.
+- Tidak lolos massal kini boleh di Interview (`bolehTidakLolosMassal`), jendela yang sama dengan
+  Psikotes.
+- Layar: kolom "Jadwal interview", lencana + keterangan per keadaan, chip empat keadaan
+  (selalu tampil, juga yang nol), tombol utama per keadaan, menu ⋯ urut mockup (tindakan ·
+  keputusan · Detail). "Tandai tidak hadir" yang belum boleh tampil mati beserta sebabnya
+  ("Interviewnya belum dimulai.") — pola Tidak lolos.
+- **Sementara sampai Tahap 5–6**: "Jadwalkan ulang" membuka jendela jadwal yang ada; "Kirim
+  ulang undangan" membuka jendela kirim undangan email yang ada; aksi massal "Atur jadwal &
+  kirim undangan…" tampil MATI dengan keterangan (jendela massal = Tahap 5). Saluran
+  WhatsApp/luar aplikasi baru tercatat oleh jendela Tahap 5; sekarang yang tercatat hanya
+  email (`interview_sent_at` → "undangan terkirim · Email").
+- "Pindahkan ke Offering" satuan = aksi massal dengan satu centang; tombolnya di kaki Tinjau
+  hasil datang di Tahap 7 (mockup papan 1 tidak menaruhnya di menu ⋯).
+- Diuji di staging (surat ditahan) lewat route yang sama dengan layar: 409 untuk tandai
+  sebelum jam mulai, tandai dua kali, ke Offering saat bertanda / sebelum jam mulai; sukses
+  tandai → hapus → tanda dari penilai; Lina pindah ke Offering. `cek:konsistensi` staging BERES.
+- Pengunci: `cek:tahap` 481 (aturan, daftar tindakan & massal, Buka sesi dibuang, chip),
+  `cek:sesi` 243, `cek:hasil-user` 170, `cek:durasi` 49, `cek:lowongan` 118, `cek:hasil` 68,
+  `cek:whatsapp` 106, typecheck bersih.
+
+**Mockup vs hasil — tab Interview 1440×900** (papan 1; diukur dari CSS papan dan halaman staging
+dengan alat yang sama; screenshot `uji/hasil/mockup-banding/03-interview-banding.png`, dua
+kandidat dicentang dan menu ⋯ Agus terbuka):
+
+| Bagian | Mockup | Kode | Sama/berbeda |
+|---|---|---|---|
+| Kolom | Pelamar · Status · Jadwal · Posisi · Tindakan | + Diterima & CV (jawaban benturan 1) | berbeda — disengaja |
+| Lebar kolom Jadwal / Status | 247 / 330px | 200 / 240px (Status 15rem, Jadwal 12.5rem; CV 9rem, Tindakan 13.5rem; tabel min 84rem — muat 1440 tanpa gulir) | berbeda — ruang dibagi dengan Diterima & CV |
+| Keterangan Terjadwal | lencana di baris 1; "formulir…" + "undangan…" di baris 2 | lencana + "formulir…" di baris 1, "undangan…" di baris 2 | berbeda — kolom lebih sempit; tetap dua baris |
+| Lencana keadaan | 22px, padding 3/9, 12/600 | 20px, padding 2/8, 11/600 (`Lencana` bersama) | berbeda — komponen bersama, tidak diubah |
+| Warna lencana | Perlu keputusan biru, Terjadwal hijau | Perlu keputusan hijau, Terjadwal abu, Belum dijadwalkan amber, Tidak hadir merah | berbeda — keputusan 4 Nov butir 1–2 (token aplikasi, tanpa biru) |
+| "ditandai {nama}" | 12px abu, baris 2 | 12px abu (`text-meta tinta-redup`), baris 2 | sama |
+| Jadwal: tanggal / sub | 14/400 · 12/400 abu | 13/400 (`text-isi` sel tabel) · 12/400 abu | tanggal −1px — huruf dasar sel tabel bersama |
+| Kepala kolom | 11/600, jarak .66px, cokelat | 11/600, jarak .44px (`tracking-kolom`), abu, latar zinc-50 (`KELAS_TABEL`) | berbeda — komponen bersama |
+| Nama pelamar | 14/700 | 13/600 (baris semua tab) | berbeda — gaya baris bersama |
+| Tombol utama baris | 36px, padding 9/14, 14/600 | 34px, padding 7/12, 13/500 (`kelasTombol('utama','kecil')`) | berbeda — komponen bersama |
+| Bilah aksi massal | latar hijau tua #1d3a28, teks putih, 54px, sudut 10; "2 dipilih" | latar putih bergaris hijau, 56px, sudut 12; "2 kandidat dipilih" + keterangan (`BilahTindakanMassal`) | berbeda — komponen bersama |
+| Tombol massal | 32px, padding 7/12, 14/600 | 34px, padding 7/12, 13/500 | berbeda — komponen bersama |
+| Butir menu ⋯ | 14/400, padding 9/12, lebar 250 | 13/500, padding 8/10, lebar ±196 (`MenuBaris`) | berbeda — komponen bersama |
+| Urutan & isi menu ⋯ | Tinjau hasil · Kirim ulang undangan · Tandai tidak hadir │ Cadangkan · Mengundurkan diri · Tidak lolos │ Detail kandidat | sama | sama |
+| Chip saringan | Semua · Belum dijadwalkan · Terjadwal · Perlu keputusan · Tidak hadir, berangka | sama (`ChipSaring`) | sama isi; ukuran = komponen bersama |
+| Keterangan tab | 14px | 13px (`text-isi`) | −1px — gaya bersama |
+| Kaki tabel | "… urut menurut jadwal interview (yang belum dijadwalkan di atas)" | "Menampilkan baris 1–6 dari 6 di tab ini" | berbeda kecil — urutannya sendiri sudah sama |
+
+Semua selisih ukuran di atas berasal dari komponen bersama (Lencana, Tombol, bilah massal,
+menu, kepala tabel, huruf sel) — tidak diubah, sesuai aturan; menunggu keputusan pemilik.
+
 ## Tahap 5 — jendela jadwal satuan & massal (papan 2) — B3, B4
 
 - Satu komponen untuk 1 dan N kandidat: bagian bersama (Online/Offline + link/lokasi,
