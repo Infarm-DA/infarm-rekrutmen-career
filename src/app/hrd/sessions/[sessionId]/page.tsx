@@ -19,7 +19,6 @@ import { statusPengiriman } from '@/lib/mailer';
 import { emailKandidat } from '@/lib/profil-kandidat';
 import { ExtraTimeButton, SessionActions } from './SessionActions';
 import { DecisionPanel } from './DecisionPanel';
-import JadwalSesiPanel from './JadwalSesiPanel';
 import PanelPenilaian from '@/app/hrd/_ui/PanelPenilaian';
 import { TahapanPanel } from './TahapanPanel';
 import { sebutanTesHrd } from '@/lib/nama-tes';
@@ -126,6 +125,7 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
             status={session.status}
             kedaluwarsa={session.expiresAt.getTime() <= Date.now()}
             nama={namaTampil}
+            tanpaBatal={posisiTab?.tab === 'INTERVIEW'}
           />
 
           <div>
@@ -144,37 +144,32 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
             />
           </div>
 
-          {/* Hanya untuk yang diputuskan lanjut. Kandidat cadangan memang tidak
-              dijadwalkan dan tidak menerima surat apa pun — panelnya tidak muncul,
-              jadi tidak ada tombol yang bisa tertekan tanpa sengaja. */}
-          {session.hiringDecision === 'INTERVIEW' && (
-            <div>
-              {/* Keputusan HRD T11 (Lembar Kandidat): formulir jadwal di halaman
-                  ini diganti tombol yang membuka jendela "Atur jadwal & kirim"
-                  yang SAMA dengan Progress rekrutmen. */}
-              <JadwalSesiPanel
-                sessionId={session.id}
-                ringkas={
-                  session.interviewAt
-                    ? {
-                        waktu: tulisWaktuWib(session.interviewAt),
-                        menit: session.interviewMinutes,
-                        lokasi: session.interviewLocation,
-                        terkirimPada: session.interviewSentAt ? formatDateTime(session.interviewSentAt) : null,
-                      }
-                    : null
-                }
-              />
+          {/* 9j Tahap 9: halaman sesi hanya untuk OFFERING & BERGABUNG. Jadwal,
+              tanda tidak hadir, dan keputusan interview diambil di Progress
+              rekrutmen → tab Interview (jendela jadwal & Tinjau hasil). Panel
+              jadwal halaman ini dibuang; ringkasan penilaian tetap terbaca. */}
+          {session.hiringDecision === 'INTERVIEW' && posisiTab?.tab === 'INTERVIEW' && (
+            <div className="space-y-3">
+              <PanelPenilaian sesiId={session.id} ringkas />
+              <p className="rounded-xl border border-zinc-200 bg-white p-4 text-isi text-zinc-700">
+                Kandidat ini di tahap <strong>Interview</strong>. Jadwal, tanda tidak hadir, dan keputusannya
+                (Pindahkan ke Offering · Cadangkan · Tidak lolos) diatur di{' '}
+                <Link href="/hrd/lamaran?tab=INTERVIEW" className="font-semibold text-brand-700 hover:text-brand-750">
+                  Progress rekrutmen → Interview
+                </Link>
+                .
+              </p>
             </div>
           )}
 
-          {/* Sama seperti panel jadwal: hanya untuk yang diputuskan lanjut. Corong
-              rekrutmen memang tidak berlanjut untuk kandidat cadangan. */}
-          {session.hiringDecision === 'INTERVIEW' && (
+          {/* Penawaran & masuk kerja — tab Offering / Bergabung. Data lama yang
+              sudah punya hasil wawancara/penawaran tetap terbaca di mana pun. */}
+          {session.hiringDecision === 'INTERVIEW' &&
+            (posisiTab?.tab === 'OFFERING' ||
+              posisiTab?.tab === 'BERGABUNG' ||
+              (posisiTab?.tab !== 'INTERVIEW' &&
+                Boolean(session.progress?.interviewOutcome || session.progress?.offerStatus || session.progress?.onboardingStatus))) && (
             <div className="space-y-3">
-              {/* Ringkasan penilaian para penilai (Lembar Kandidat) — bahan bacaan
-                  sebelum mencatat hasil; isian HRD di bawahnya tidak berubah. */}
-              <PanelPenilaian sesiId={session.id} ringkas />
               <TahapanPanel
                 sessionId={session.id}
                 hasil={session.progress?.interviewOutcome ?? null}

@@ -32,7 +32,14 @@ export function SessionActions({
   status,
   kedaluwarsa,
   nama,
+  tanpaBatal = false,
 }: {
+  /**
+   * 9j Tahap 9: "Batalkan sesi" disembunyikan untuk kandidat di tab Interview —
+   * keluar dari Interview lewat Tidak lolos / Cadangkan / Mengundurkan diri di
+   * Progress rekrutmen (yang juga membatalkan kalender penilai).
+   */
+  tanpaBatal?: boolean;
   sessionId: string;
   status: SessionStatus;
   /**
@@ -136,13 +143,15 @@ export function SessionActions({
                 >
                   Buat link baru
                 </button>
-                <button
-                  onClick={() => setPanel(panel === 'cancel' ? null : 'cancel')}
-                  disabled={busy}
-                  className={kelasTombol('bahayaGaris', 'sedang')}
-                >
-                  Batalkan sesi
-                </button>
+                {!tanpaBatal && (
+                  <button
+                    onClick={() => setPanel(panel === 'cancel' ? null : 'cancel')}
+                    disabled={busy}
+                    className={kelasTombol('bahayaGaris', 'sedang')}
+                  >
+                    Batalkan sesi
+                  </button>
+                )}
               </>
             )}
           </div>

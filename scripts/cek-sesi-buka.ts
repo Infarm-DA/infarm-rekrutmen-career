@@ -16,7 +16,7 @@
  *    linknya di hari yang disebutkan HRD.
  */
 
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 import { AttemptStatus, ScoringMethod, SessionStatus, TestType } from '@prisma/client';
 import { bolehKirimAttempt, jawabanLengkap } from '../src/lib/attempt-kirim';
@@ -887,10 +887,23 @@ void ujiAntreanSimpan().then(ujiAntreanUrut).then(() => {
   // Route …/jadwal mengembalikan { ok, jadwal }; kedua pembacanya harus membuka
   // bungkusnya. Halaman sesi dulu menyimpan json utuh → jendela galat.
   const rj = readFileSync('src/app/api/hrd/sessions/[sessionId]/jadwal/route.ts', 'utf8');
-  const panel = readFileSync('src/app/hrd/sessions/[sessionId]/JadwalSesiPanel.tsx', 'utf8');
+  // 9j Tahap 9: panel jadwal halaman sesi DIBUANG; pembacanya sekarang kedua
+  // jendela jadwal (Atur jadwal & Jadwalkan ulang).
+  const jj = readFileSync('src/app/hrd/_ui/JendelaJadwal.tsx', 'utf8');
+  const ju = readFileSync('src/app/hrd/_ui/JendelaJadwalUlang.tsx', 'utf8');
   const ll = readFileSync('src/app/hrd/lamaran/LamaranList.tsx', 'utf8');
   benar('route jadwal membungkus bahannya sebagai `jadwal`', /NextResponse\.json\(\{\s*ok: true,\s*jadwal: \{/.test(rj));
-  benar('halaman sesi membaca json.jadwal', panel.includes('setBahan(json.jadwal as JadwalSesi)') && !panel.includes('setBahan(json as JadwalSesi)'));
+  benar('jendela jadwal membaca json.jadwal', jj.includes('json.jadwal as JadwalSesi') && ju.includes('json.jadwal as JadwalSesi'));
+  benar('9j Tahap 9: panel jadwal halaman sesi dibuang', !existsSync('src/app/hrd/sessions/[sessionId]/JadwalSesiPanel.tsx'));
+
+  console.log('\nHalaman sesi hanya untuk Offering & Bergabung (9j Tahap 9)');
+  const tp = readFileSync('src/app/hrd/sessions/[sessionId]/TahapanPanel.tsx', 'utf8');
+  const hs = readFileSync('src/app/hrd/sessions/[sessionId]/page.tsx', 'utf8');
+  const sa = readFileSync('src/app/hrd/sessions/[sessionId]/SessionActions.tsx', 'utf8');
+  benar('hasil wawancara tidak lagi dicatat di halaman sesi (jalan "Hasil: Tidak lolos" hilang)', !tp.includes("action: 'INTERVIEW_OUTCOME'"));
+  benar('"Batalkan sesi" disembunyikan untuk tab Interview', hs.includes("tanpaBatal={posisiTab?.tab === 'INTERVIEW'}") && sa.includes('{!tanpaBatal && ('));
+  benar('panel penawaran/masuk kerja hanya Offering & Bergabung (+ data lama)', hs.includes("posisiTab?.tab === 'OFFERING' ||") && hs.includes("posisiTab?.tab === 'BERGABUNG' ||"));
+  benar('halaman sesi tetap bisa dibuka lewat Detail kandidat', ll.includes('<Baris label="Halaman sesi">'));
   benar('Progress rekrutmen membaca json.jadwal', ll.includes('setJadwalSesi(json.jadwal as JadwalSesi)'));
 }
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);

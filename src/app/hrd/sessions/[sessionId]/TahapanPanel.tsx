@@ -18,8 +18,6 @@ import {
 import { Pil } from '../../_ui/Panel';
 import { kelasTombol } from '../../_ui/Tombol';
 import { KELAS_ISIAN, KELAS_LABEL } from '../../_ui/Isian';
-import { PilihAlasanTidakLolos } from '../../_ui/PilihAlasanTidakLolos';
-import type { KodeAlasanTidakLolos } from '@/lib/alasan-tidak-lolos';
 import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 
 /**
@@ -41,28 +39,8 @@ import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 
 type HasilAksi = { ok?: boolean; message?: string };
 
-const HASIL_INTERVIEW: { key: InterviewOutcome; label: string; keterangan: string }[] = [
-  {
-    key: 'PASSED',
-    label: 'Lolos',
-    keterangan: 'Wawancara selesai dan hasilnya memadai. Penawaran bisa dicatat setelah ini.',
-  },
-  {
-    key: 'NEXT_ROUND',
-    label: 'Perlu interview lanjutan',
-    keterangan: 'Belum selesai — masih ada putaran berikutnya.',
-  },
-  {
-    key: 'FAILED',
-    label: 'Tidak lolos',
-    keterangan: 'Tidak diteruskan. Catatan wajib diisi.',
-  },
-  {
-    key: 'NO_SHOW',
-    label: 'Kandidat tidak hadir',
-    keterangan: 'Tidak datang tanpa kabar. Berbeda dari “tidak lolos”.',
-  },
-];
+// Pilihan hasil wawancara (PASSED/NEXT_ROUND/FAILED/NO_SHOW) dibuang 9j Tahap 9 —
+// hasilnya tidak lagi dicatat di halaman ini.
 
 const STATUS_PENAWARAN: { key: OfferStatus; label: string }[] = [
   { key: 'PREPARED', label: 'Sedang disiapkan' },
@@ -118,12 +96,6 @@ export function TahapanPanel(p: TahapanProps) {
   const [error, setError] = useState<string | null>(null);
 
   // --- keadaan kotak isian ---
-  const [ubahHasil, setUbahHasil] = useState(p.hasil === null);
-  const [hasil, setHasil] = useState<InterviewOutcome | null>(p.hasil);
-  const [hasilCatatan, setHasilCatatan] = useState(p.hasilCatatan ?? '');
-  /** Alasan tidak lolos dari dropdown — wajib untuk FAILED (26 Oktober 2026). */
-  const [alasanKode, setAlasanKode] = useState<KodeAlasanTidakLolos | ''>('');
-
   const [ubahOffer, setUbahOffer] = useState(p.offerStatus === null);
   const [offerStatus, setOfferStatus] = useState<OfferStatus | null>(p.offerStatus);
   const [offerPosition, setOfferPosition] = useState(p.offerPosition ?? '');
@@ -190,104 +162,31 @@ export function TahapanPanel(p: TahapanProps) {
       {error && <p className="mt-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{error}</p>}
 
       {/* ============ 1. HASIL WAWANCARA ============ */}
+      {/* 9j Tahap 9: TIDAK bisa disunting lagi di sini — keputusan interview diambil
+          di Progress rekrutmen → tab Interview → Tinjau hasil ("Pindahkan ke
+          Offering" mencatat Lolos; Tidak lolos & Cadangkan lewat jendelanya
+          sendiri). Hasil lama tetap terbaca. */}
       <Blok
         nomor={1}
         judul="Hasil wawancara"
         lencana={p.hasil ? <Pil {...interviewOutcomeLabel[p.hasil]} /> : null}
       >
-        {p.hasil && !ubahHasil ? (
+        {p.hasil ? (
           <Ringkasan
             baris={[
               ['Hasil', interviewOutcomeLabel[p.hasil].text],
               ['Dicatat', p.hasilPada],
               ['Catatan', p.hasilCatatan],
             ]}
-            onUbah={() => setUbahHasil(true)}
-            onHapus={
-              p.offerStatus
-                ? null
-                : () => kirim('hasil-hapus', { action: 'INTERVIEW_OUTCOME', hasil: null })
-            }
-            hapusTerkunci={
-              p.offerStatus
-                ? 'Hapus dulu catatan penawaran di bawah sebelum mencabut hasil wawancara.'
-                : null
-            }
+            onUbah={null}
+            onHapus={null}
+            hapusTerkunci={null}
             busy={busy}
           />
         ) : (
-          <>
-            <fieldset className="space-y-2">
-              <legend className="sr-only">Pilih hasil wawancara</legend>
-              {HASIL_INTERVIEW.map((h) => (
-                <label
-                  key={h.key}
-                  className={`flex cursor-pointer gap-3 rounded-lg border p-3 transition ${
-                    hasil === h.key
-                      ? 'border-brand-600 bg-brand-25'
-                      : 'border-zinc-200 hover:border-zinc-300'
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="hasil-interview"
-                    checked={hasil === h.key}
-                    onChange={() => setHasil(h.key)}
-                    className="mt-0.5 h-4 w-4 accent-brand-600"
-                  />
-                  <span>
-                    <span className="block text-isi font-medium text-tinta">{h.label}</span>
-                    <span className="block text-meta text-tinta-redup">{h.keterangan}</span>
-                  </span>
-                </label>
-              ))}
-            </fieldset>
-
-            {hasil === 'FAILED' && (
-              <div className="mt-4 max-w-md">
-                <PilihAlasanTidakLolos id="alasan-wawancara" nilai={alasanKode} ubah={setAlasanKode} />
-              </div>
-            )}
-            <label className={`mt-4 mb-1 block ${KELAS_LABEL}`} htmlFor="catatan-wawancara">
-              Catatan pewawancara {hasil === 'FAILED' && <span className="text-status-critical">*</span>}
-            </label>
-            <textarea
-              id="catatan-wawancara"
-              value={hasilCatatan}
-              onChange={(e) => setHasilCatatan(e.target.value)}
-              rows={3}
-              placeholder="Apa yang menonjol, apa yang jadi pertimbangan. Ini yang dibaca ulang kalau ada yang bertanya berbulan-bulan kemudian."
-              className={`${KELAS_ISIAN} w-full`}
-            />
-            <p className="mt-1 text-meta text-tinta-redup">
-              Catatan ini tidak pernah dikirim ke kandidat.
-            </p>
-
-            <Tombol
-              simpan={async () => {
-                if (!hasil) return;
-                const ok = await kirim('hasil', {
-                  action: 'INTERVIEW_OUTCOME',
-                  hasil,
-                  catatan: hasilCatatan.trim() || undefined,
-                  ...(hasil === 'FAILED' ? { alasanKode } : {}),
-                });
-                if (ok) setUbahHasil(false);
-              }}
-              matikan={!hasil || (hasil === 'FAILED' && (!alasanKode || hasilCatatan.trim() === ''))}
-              busy={busy === 'hasil'}
-              batal={
-                p.hasil
-                  ? () => {
-                      setUbahHasil(false);
-                      setHasil(p.hasil);
-                      setHasilCatatan(p.hasilCatatan ?? '');
-                      setError(null);
-                    }
-                  : null
-              }
-            />
-          </>
+          <p className="rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-isi text-zinc-700">
+            Belum ada hasil wawancara. Keputusannya diambil di Progress rekrutmen → tab Interview → Tinjau hasil.
+          </p>
         )}
       </Blok>
 
@@ -627,7 +526,8 @@ function Ringkasan({
   busy,
 }: {
   baris: [string, string | null | undefined][];
-  onUbah: () => void;
+  /** null = hanya dibaca (hasil wawancara sejak 9j Tahap 9). */
+  onUbah: (() => void) | null;
   onHapus: (() => void) | null;
   hapusTerkunci: string | null;
   busy: string | null;
@@ -644,13 +544,15 @@ function Ringkasan({
             </div>
           ))}
       </dl>
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <button
-          onClick={onUbah}
-          className={kelasTombol('sekunder')}
-        >
-          Ubah
-        </button>
+      <div className="mt-3 flex flex-wrap items-center gap-2 empty:hidden">
+        {onUbah && (
+          <button
+            onClick={onUbah}
+            className={kelasTombol('sekunder')}
+          >
+            Ubah
+          </button>
+        )}
         {onHapus && (
           <button
             onClick={onHapus}

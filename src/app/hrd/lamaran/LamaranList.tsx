@@ -4648,6 +4648,15 @@ export default function LamaranList({
                   )}
                 </Baris>
               )}
+              {/* 9j Tahap 9: halaman sesi (penawaran, masuk kerja, riwayat, hasil
+                  tes per tahap) tetap bisa dibuka dari sini di tahap mana pun. */}
+              {rincianLamaran.testSessionId && (
+                <Baris label="Halaman sesi">
+                  <Link href={`/hrd/sessions/${rincianLamaran.testSessionId}`} className="font-medium text-brand-700 hover:text-brand-750">
+                    Buka halaman sesi
+                  </Link>
+                </Baris>
+              )}
 
               {rincianLamaran.screening && (
                 <Baris label="Screening WA">
