@@ -47,6 +47,7 @@ import {
 } from '../src/lib/tahap';
 import { tabLamaranLabel } from '../src/lib/labels';
 import { bolehHapusTidakHadir, bolehPindahOffering, bolehTandaiTidakHadir, type DasarAksiInterview } from '../src/lib/interview-aksi';
+import { isiKolomKhusus, JUDUL_KHUSUS, KOLOM_PAKEM, LEBAR_DASAR, TINGGI_BARIS, TINGGI_BILAH, type BahanKolomKhusus } from '../src/lib/kerangka-tabel';
 import { dasarTidakLolos } from '../src/lib/hitung-tab';
 import { readFileSync } from 'node:fs';
 import {
@@ -2506,6 +2507,67 @@ console.log('\nTombol yang dibuang dari tab Psikotes & Tes teknis (9h butir 2):'
   sesuai('Interview: "Ubah jadwal" tidak ada lagi', ll.includes("'Ubah jadwal'"), false);
   sesuai('Interview: aksi massal sesuai 9j butir 3', ll.includes("INTERVIEW: ['ATUR_JADWAL_MASSAL', 'PINDAH_OFFERING', 'TUNDA', 'TIDAK_LOLOS'],"), true);
   sesuai('Interview: chip empat keadaan', KEADAAN_BERCHIP_INTERVIEW.join(), 'BELUM_DIJADWALKAN,TERJADWAL,PERLU_KEPUTUSAN,TIDAK_HADIR');
+}
+
+// ── Tabel pakem Progress rekrutmen (9j, disetujui pemilik 5 November 2026) ──
+// Semua tab memakai SATU kerangka kolom; yang berubah antar tab hanya isi.
+{
+  sesuai(
+    'tabel pakem: urutan kolom sama untuk semua tab',
+    KOLOM_PAKEM.map((k) => k.kunci).join(),
+    'pilih,pelamar,status,khusus,posisi,diterima,cv,tindakan',
+  );
+  sesuai(
+    'tabel pakem: lebar disetujui (px)',
+    KOLOM_PAKEM.map((k) => k.lebar).join(),
+    '44,214,246,186,140,152,145,248',
+  );
+  sesuai('tabel pakem: jumlah lebar = ruang tabel 1440px (1375)', LEBAR_DASAR, 1375);
+  sesuai('tabel pakem: hanya Pelamar & Posisi yang melebar', KOLOM_PAKEM.filter((k) => k.melebar).map((k) => k.kunci).join(), 'pelamar,posisi');
+  sesuai('tabel pakem: tinggi baris 78, baris bilah 54', `${TINGGI_BARIS},${TINGGI_BILAH}`, '78,54');
+  sesuai(
+    'tabel pakem: kolom khusus tiap tab',
+    ([...TAB_PERJALANAN, ...TAB_TERTUTUP] as TabLamaran[]).map((t) => `${t}:${JUDUL_KHUSUS[t]}`).join(),
+    'BELUM_SCREENING:Sumber,LOLOS_CV:Prescreening,PSIKOTES:Progres tes,TES_TEKNIS:Progres tes,INTERVIEW:Jadwal interview,OFFERING:Penawaran,BERGABUNG:Tanggal masuk,CADANGAN:Dicadangkan,MENGUNDURKAN_DIRI:Mundur,TIDAK_LOLOS:Alasan',
+  );
+  const nt = (t: string) => tabLamaranLabel[t as TabLamaran]?.text ?? t;
+  const B: BahanKolomKhusus = {
+    sumber: 'Email', subjek: 'Lamaran - Admin Gudang - Rina', diterimaPada: '2026-11-05T01:53:00.000Z',
+    prescreening: null, tes: null, jadwal: null, penawaran: null, bergabung: null,
+    tahapCadangan: null, cadanganPada: null, cadanganAlasan: null, tahapKeluar: null, keluarPada: null, keluarAlasan: null, alasan: null,
+  };
+  const ks = (tab: TabLamaran, b: Partial<BahanKolomKhusus> = {}) => {
+    const k = isiKolomKhusus(tab, { ...B, ...b }, nt);
+    return [k.baris1, k.baris2, k.sorot].join(' | ');
+  };
+  sesuai('kolom khusus Inbox: sumber · tanggal email, subjek saat disorot', ks('BELUM_SCREENING'), 'Email | 5 Nov 2026 | Lamaran - Admin Gudang - Rina');
+  sesuai('kolom khusus Lolos CV: belum dikirim', ks('LOLOS_CV'), 'Belum dikirim |  | ');
+  sesuai('kolom khusus Lolos CV: dikirim lewat WA', ks('LOLOS_CV', { prescreening: { kanal: 'WHATSAPP', pada: '2026-11-05T03:32:00.000Z' } }), 'Dikirim 5 Nov 2026 | 10.32 · lewat WhatsApp | Dikirim 5 Nov 2026, 10.32 lewat WhatsApp');
+  sesuai('kolom khusus Psikotes: progres + dikirim (titik di baris 2)', ks('PSIKOTES', { tes: { selesai: 3, total: 5, linkDikirimPada: '2026-11-04T03:00:00.000Z' } }), '3 dari 5 tes selesai | Dikirim 4 Nov 2026 | ');
+  sesuai('kolom khusus Interview: jenis tidak ditebak', ks('INTERVIEW', { jadwal: { pada: '2026-11-07T03:00:00.000Z', jenis: null, lokasi: 'R. Rapat 2' } }), '7 Nov 2026, 10.00 WIB | R. Rapat 2 | R. Rapat 2');
+  sesuai('kolom khusus Offering: dikirim + tanggal', ks('OFFERING', { penawaran: { status: 'SENT', dikirimPada: '2026-11-05T03:00:00.000Z', dijawabPada: null } }), 'Dikirim | 5 Nov 2026 | ');
+  sesuai('kolom khusus Bergabung: belum dicatat', ks('BERGABUNG'), 'Tanggal belum dicatat |  | ');
+  sesuai('kolom khusus Cadangan: tahap · tanggal, alasan disorot', ks('CADANGAN', { tahapCadangan: 'INTERVIEW', cadanganPada: '2026-11-05T03:00:00.000Z', cadanganAlasan: 'Kuota penuh' }), 'Di Interview | 5 Nov 2026 | Kuota penuh');
+  sesuai('kolom khusus Tidak lolos: alasan · gugur di', ks('TIDAK_LOLOS', { alasan: 'Berkas tidak lengkap', tahapKeluar: 'BELUM_SCREENING', keluarPada: '2026-11-05T03:00:00.000Z' }), 'Berkas tidak lengkap | Gugur di Inbox · 5 Nov 2026 | ');
+
+  // Layar memakai kerangka itu, tidak menyusun kolom sendiri per tab.
+  const ll = readFileSync('src/app/hrd/lamaran/LamaranList.tsx', 'utf8');
+  sesuai('tabel pakem: colgroup dari KOLOM_PAKEM', ll.includes('{KOLOM_PAKEM.map((k) => (\n            <col key={k.kunci} style={{ width: lebarCss(k) }} />'), true);
+  sesuai('tabel pakem: tidak ada kolom yang muncul-hilang per tab', /adaJadwal|KOLOM_TABEL\b/.test(ll), false);
+  const thead = ll.slice(ll.indexOf('<thead className="sticky top-0 z-10">'), ll.indexOf('</thead>'));
+  sesuai('tabel pakem: kepala kolom = jumlah kolom kerangka', (thead.match(/<th scope="col"/g) ?? []).length, KOLOM_PAKEM.length);
+  sesuai('tabel pakem: kepala tidak bersyarat tab', /\{\s*\w+\s*&&\s*\(\s*<th/.test(thead), false);
+  const aBaris = ll.indexOf('className={`h-[78px] align-top transition-colors');
+  const baris = ll.slice(aBaris, ll.indexOf('</tr>', aBaris));
+  sesuai('tabel pakem: satu baris = satu <td> per kolom kerangka', (baris.match(/<td\b/g) ?? []).length, KOLOM_PAKEM.length);
+  sesuai('tabel pakem: centang selalu ada (mati di tab tanpa aksi massal)', baris.includes('disabled={MASSAL_TAB[it.tab].length === 0}'), true);
+  const kerangka = ll.slice(ll.indexOf('{memuat ? ('), ll.indexOf(') : (', ll.indexOf('{memuat ? (')));
+  sesuai('tabel pakem: baris kerangka "sedang memuat" memakai kolom yang sama', kerangka.includes('KOLOM_PAKEM.map((k) => (') && kerangka.includes('h-[78px]'), true);
+  sesuai('tabel pakem: tinggi area tabel tetap + ruang scrollbar', ll.includes('h-[669px] overflow-auto [container-type:inline-size] [scrollbar-gutter:stable]'), true);
+  sesuai('tabel pakem: baris bilah 54px selalu ada', ll.includes('<div className="h-[54px]">'), true);
+  sesuai('tabel pakem: baris saringan satu baris setinggi tetap (tabel tidak turun)', ll.includes('flex h-10 flex-nowrap items-center gap-2 overflow-x-auto'), true);
+  sesuai('tombol Offering dipendekkan ("Catat jawaban")', ll.includes("'Catat jawaban penawaran'"), false);
+  sesuai('tombol utama baris memakai ukuran mockup', ll.includes("utama?.gambar(kelasTombol('utama', 'baris'))"), true);
 }
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
 if (gagal > 0) process.exitCode = 1;

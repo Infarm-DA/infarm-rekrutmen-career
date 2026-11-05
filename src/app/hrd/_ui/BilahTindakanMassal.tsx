@@ -25,15 +25,15 @@ export function BilahTindakanMassal({
     <div
       role="region"
       aria-label="Tindakan untuk yang dipilih"
-      className="flex flex-wrap items-center gap-2.5 rounded-[10px] bg-bilah-latar px-3.5 py-2.5 text-dasar text-white shadow-kartu"
+      className="flex h-[54px] flex-nowrap items-center gap-2.5 overflow-x-auto rounded-[10px] bg-bilah-latar px-3.5 text-dasar text-white shadow-kartu"
     >
-      <strong className="font-bold">{judul}</strong>
+      <strong className="shrink-0 font-bold">{judul}</strong>
       <span aria-hidden className="text-white/60">
         ·
       </span>
-      <div className="flex flex-wrap items-center gap-2.5">{children}</div>
+      <div className="flex shrink-0 items-center gap-2.5">{children}</div>
       <span className="flex-auto" />
-      {keterangan && <span className="text-isi text-white">{keterangan}</span>}
+      {keterangan && <span className="min-w-0 truncate text-isi text-white">{keterangan}</span>}
     </div>
   );
 }

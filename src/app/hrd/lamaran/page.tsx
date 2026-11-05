@@ -3,11 +3,13 @@ import { prisma } from '@/lib/prisma';
 import { LENCANA_BERCHIP, lencanaPsikotesLamaran, type LencanaPsikotes } from '@/lib/lencana-tes';
 import { namaTidakHadirSesi, ringkasPenilaianSesi } from '@/lib/lembar-kandidat';
 import { bolehPindahOffering, bolehTandaiTidakHadir } from '@/lib/interview-aksi';
-import { SARING_ALASAN, golonganAlasan, type SaringAlasan, type KodeAlasanTidakLolos } from '@/lib/alasan-tidak-lolos';
+import { LABEL_SARING_ALASAN, SARING_ALASAN, golonganAlasan, type SaringAlasan, type KodeAlasanTidakLolos } from '@/lib/alasan-tidak-lolos';
 import { requireHrd } from '@/lib/guards';
 import { readMailEnv } from '@/lib/env';
 import { statusPengiriman } from '@/lib/mailer';
-import { formatDateTime } from '@/lib/labels';
+import { formatDateTime, tabLamaranLabel } from '@/lib/labels';
+import { isiKolomKhusus } from '@/lib/kerangka-tabel';
+import { sebutanSumber } from '@/lib/sumber-lamaran';
 import {
   keadaanBaris,
   modePrescreeningKandidat,
@@ -217,7 +219,16 @@ const ISI_LAMARAN = {
       expiresAt: true,
       invitedAt: true,
       progress: {
-        select: { interviewOutcome: true, offerStatus: true, onboardingStatus: true },
+        select: {
+          interviewOutcome: true,
+          offerStatus: true,
+          onboardingStatus: true,
+          // Kolom khusus tab Offering         select: { interviewOutcome: true, offerStatus: true, onboardingStatus: true }, Bergabung (tabel pakem 9j).
+          offerSentAt: true,
+          offerRespondedAt: true,
+          onboardingPlannedOn: true,
+          onboardingJoinedOn: true,
+        },
       },
       // Tanda tidak hadir (9j) — kolom yang SAMA dengan penghitung tab.
       ...SELECT_TIDAK_HADIR,
@@ -1198,6 +1209,57 @@ export default async function LamaranPage({
             };
           })()
         : null,
+    // Kolom khusus tab (tabel pakem 9j, disetujui pemilik 5 November 2026) — satu
+    // aturan murni, `isiKolomKhusus()`; yang di sini cuma mengumpulkan faktanya.
+    khusus: isiKolomKhusus(
+      tab,
+      {
+        sumber: sebutanSumber(a.source, a.sourceLain),
+        subjek: a.subject,
+        diterimaPada: a.receivedAt.toISOString(),
+        prescreening: barisPreWa
+          ? { kanal: 'WHATSAPP', pada: (waDibuka.get(a.id) ?? barisPreWa.createdAt).toISOString() }
+          : tautanPre
+            ? { kanal: 'APLIKASI', pada: tautanPre.createdAt.toISOString() }
+            : null,
+        tes: a.testSession
+          ? {
+              selesai: a.testSession.attempts.filter((t) => t.status === 'SUBMITTED' || t.status === 'AUTO_SUBMITTED').length,
+              total: a.testSession.attempts.length,
+              linkDikirimPada: a.testSession.invitedAt?.toISOString() ?? null,
+            }
+          : null,
+        jadwal: a.testSession
+          ? {
+              pada: a.testSession.interviewAt?.toISOString() ?? null,
+              jenis: a.testSession.interviewJenis,
+              lokasi: a.testSession.interviewLocation,
+            }
+          : null,
+        penawaran: a.testSession?.progress
+          ? {
+              status: a.testSession.progress.offerStatus,
+              dikirimPada: a.testSession.progress.offerSentAt?.toISOString() ?? null,
+              dijawabPada: a.testSession.progress.offerRespondedAt?.toISOString() ?? null,
+            }
+          : null,
+        bergabung: a.testSession?.progress
+          ? {
+              status: a.testSession.progress.onboardingStatus,
+              rencana: a.testSession.progress.onboardingPlannedOn?.toISOString() ?? null,
+              masuk: a.testSession.progress.onboardingJoinedOn?.toISOString() ?? null,
+            }
+          : null,
+        tahapCadangan: a.tahapCadangan,
+        cadanganPada: a.cadanganPada?.toISOString() ?? null,
+        cadanganAlasan: a.cadanganAlasan,
+        tahapKeluar: a.tahapKeluar,
+        keluarPada: a.keluarPada?.toISOString() ?? null,
+        keluarAlasan: a.keluarAlasan,
+        alasan: LABEL_SARING_ALASAN[golonganAlasan(a.alasanTidakLolos, a.testSession?.status)],
+      },
+      (t) => tabLamaranLabel[t as TabLamaran]?.text ?? t,
+    ),
     };
   });
 

@@ -68,6 +68,7 @@ import { SuntingLamaran } from './SuntingLamaran';
 import { LABEL_SUMBER, sebutanSumber, type SumberLamaran } from '@/lib/sumber-lamaran';
 import { kelasTombol } from '../_ui/Tombol';
 import { BilahTindakanMassal, kelasTombolBilah } from '../_ui/BilahTindakanMassal';
+import { JUDUL_KHUSUS, KOLOM_PAKEM, LEBAR_TABEL_CSS, lebarCss, type IsiKolomKhusus } from '@/lib/kerangka-tabel';
 import { Lencana } from '../_ui/Lencana';
 import { ChipSaring } from '../_ui/Chip';
 import { KELAS_KARTU } from '../_ui/Kartu';
@@ -244,6 +245,8 @@ export type LamaranItem = {
    * tanda tidak hadir, dan boleh-tidaknya aksi barunya — semua dihitung server
    * (`interview-aksi.ts`, aturan yang sama dengan route sesi). null di tab lain.
    */
+  /** Isi kolom khusus tab (tabel pakem 9j) — dihitung server, `isiKolomKhusus()`. */
+  khusus: IsiKolomKhusus;
   interview: {
     /** `ONLINE` / `OFFLINE`; null = tidak tercatat (tidak ditebak — jawaban benturan 4). */
     jenis: string | null;
@@ -376,19 +379,20 @@ function keadaanSesudahTes(it: LamaranItem): { text: string; cls: string } | nul
   // Tab Hasil interview digabung ke Interview (9j); hasil Lolos tanpa penawaran
   // kini di Offering — keadaannya "penawaran belum disiapkan".
   if (it.tab === 'OFFERING') {
-    if (!s.offerStatus) return { text: 'lolos interview · penawaran belum disiapkan', cls: 'bg-amber-100 text-amber-800' };
+    // Tabel pakem (9j): status = apa yang ditunggu; tanggal & keadaan penawaran
+    // ada di kolom khusus "Penawaran".
     return s.offerStatus === 'SENT'
-      ? { text: 'penawaran sudah dikirim', cls: 'bg-zinc-100 text-zinc-600' }
-      : { text: 'penawaran belum dikirim', cls: 'bg-amber-100 text-amber-800' };
+      ? { text: 'Menunggu jawaban kandidat', cls: 'bg-zinc-100 text-zinc-600' }
+      : { text: 'Perlu ditindaklanjuti', cls: 'bg-amber-100 text-amber-800' };
   }
 
   if (it.tab === 'BERGABUNG') {
     if (s.onboardingStatus === 'JOINED') {
-      return { text: 'sudah masuk kerja', cls: 'bg-brand-100 text-brand-800' };
+      return { text: 'Sudah masuk kerja', cls: 'bg-brand-100 text-brand-800' };
     }
     return s.onboardingStatus === 'SCHEDULED'
-      ? { text: 'tanggal masuk sudah disepakati', cls: 'bg-zinc-100 text-zinc-600' }
-      : { text: 'tanggal masuk belum dicatat', cls: 'bg-amber-100 text-amber-800' };
+      ? { text: 'Menunggu hari masuk', cls: 'bg-zinc-100 text-zinc-600' }
+      : { text: 'Perlu ditindaklanjuti', cls: 'bg-amber-100 text-amber-800' };
   }
 
   return null;
@@ -444,7 +448,6 @@ const TERTUTUP: ReadonlySet<TabLamaran> = new Set(TAB_TERTUTUP);
  * ia cuma membuat baris rincian berhenti sebelum ujung tabel — dan yang
  * melihatnya mengira ada kolom yang gagal tergambar.
  */
-const KOLOM_TABEL = 7;
 
 /**
  * Tindakan apa yang boleh muncul di tab mana. **Satu tab, satu tindakan utama.**
@@ -968,6 +971,25 @@ export default function LamaranList({
   sesiTanpaLamaran: number;
 }) {
   const router = useRouter();
+  /**
+   * "Sedang memuat" (tabel pakem 9j): pindah tab, halaman, atau saringan
+   * memuat ulang halaman dari server. Selama itu tabel menampilkan BARIS
+   * KERANGKA setinggi baris biasa — kerangka tidak bergeser, yang berubah
+   * hanya isinya. Padam sendiri begitu data baru tiba.
+   */
+  const [memuat, setMemuat] = useState(false);
+  useEffect(() => setMemuat(false), [items]);
+  // Jaring pengaman: alamat yang sama ditulis beda urutan tidak memuat apa pun.
+  useEffect(() => {
+    if (!memuat) return;
+    const t = setTimeout(() => setMemuat(false), 15_000);
+    return () => clearTimeout(t);
+  }, [memuat]);
+  const pindah = (alamat: string) => {
+    if (typeof window !== 'undefined' && alamat === window.location.pathname + window.location.search) return;
+    setMemuat(true);
+    router.push(alamat);
+  };
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -1394,9 +1416,6 @@ export default function LamaranList({
    * sama-sama terpenuhi — tombol yang muncul di tempat yang salah DIPAKAI di
    * tempat yang salah.
    */
-  /** Tab Interview punya kolom "Jadwal interview" (9j, Tahap 4). */
-  const adaJadwal = tab === 'INTERVIEW';
-
   function tindakanBaris(it: LamaranItem): ButirTindakan[] {
     const sedang = busy === it.id;
     const bolehDiTab = (t: Tindakan) => TINDAKAN_TAB[it.tab].includes(t);
@@ -1531,7 +1550,7 @@ export default function LamaranList({
                     // mengira ada yang terlewat.
                     it.sesudahTes?.offerStatus === 'ACCEPTED'
                     ? 'Catat masuk kerja'
-                    : 'Catat jawaban penawaran'
+                    : 'Catat jawaban' // dipendekkan (tabel pakem 9j): lebar kolom Tindakan dihitung dari tombol terpanjang
                   : 'Buka sesinya'}
           </Link>
         ),
@@ -2787,8 +2806,9 @@ export default function LamaranList({
              * selera orangnya, dan mengembalikannya tiap pindah tab berarti ia
              * memilih ulang belasan kali sehari.
              */
-            onPilih={() => {
+            onPilih={(k) => {
               setPilih([]);
+              if (k !== tab) setMemuat(true);
             }}
             /**
              * SEMUA tab ditampilkan (21 Oktober 2026, permintaan HRD) —
@@ -2814,11 +2834,6 @@ export default function LamaranList({
           />
         </div>
       </div>
-
-      {/* Satu kalimat tentang tab yang sedang dibuka. Dengan lima belas tab,
-          judul dua kata saja tidak cukup — "Form masuk" dan "Form offering"
-          berjajar di bilah yang sama dan bedanya tidak terbaca dari namanya. */}
-      <p className="m-0 text-isi text-zinc-700">{tabLamaranLabel[tab].keterangan}</p>
 
       {/**
         * TIDAK ADA LAGI KOTAK "BATAS KENA" — batasnya sendiri sudah tidak ada
@@ -2865,9 +2880,12 @@ export default function LamaranList({
         </p>
       )}
 
-      {/* Bilah tindakan massal. Muncul hanya kalau ada yang tercentang, supaya
-          tidak memakan tempat saat tidak dipakai. */}
-      {terpilih.length > 0 && (
+      {/* BARIS BILAH 54px yang SELALU ADA (tabel pakem 9j, keputusan pemilik
+          5 November 2026): tanpa centangan isinya satu kalimat tentang tab yang
+          sedang dibuka; begitu ada yang dicentang, bilah aksi massal mengisi
+          tempat yang SAMA — tabel di bawahnya tidak terdorong. */}
+      <div className="h-[54px]">
+      {terpilih.length > 0 ? (
         <>
           {/* WhatsApp dan pembuatan link tes sengaja TIDAK ada di sini. Yang
               pertama harus satu per satu karena yang menekan kirim manusia; yang
@@ -3112,7 +3130,14 @@ export default function LamaranList({
 
           {/* Panel "Tidak lolos" massal lama DIGANTI jendela Tidak lolos berpilihan kabar (20 Oktober 2026). */}
         </>
+      ) : (
+        <div className="flex h-full items-center">
+          <p className="m-0 truncate text-isi text-zinc-700" title={tabLamaranLabel[tab].keterangan}>
+            {tabLamaranLabel[tab].keterangan}
+          </p>
+        </div>
       )}
+      </div>
 
       {error && (
         <p className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-isi text-rose-700">
@@ -3220,7 +3245,10 @@ export default function LamaranList({
        * jumlah baris di ujung kanan. Penghitung "baris x–y dari z" pindah ke
        * kaki kartu tabel, tempat mockup menaruhnya.
        */}
-      <div className="flex flex-wrap items-center gap-2">
+      {/* SATU baris setinggi tetap (tabel pakem 9j): chip yang tidak muat
+          digeser ke samping, tidak turun ke baris kedua — kalau turun, tabel di
+          bawahnya bergeser setiap pindah tab. */}
+      <div className="flex h-10 flex-nowrap items-center gap-2 overflow-x-auto overflow-y-hidden [&>*]:shrink-0">
           {/*
             SARINGAN POSISI (14 September 2026, permintaan HRD). Sejak mockup
             Oktober 2026 ia berdiri di baris ini, bukan di kepala kolom Posisi —
@@ -3242,7 +3270,7 @@ export default function LamaranList({
               value={posisiDipilih ?? ''}
               onChange={(e) => {
                 setPilih([]);
-                router.push(alamatDengan({ posisi: e.target.value || null, hal: 1 }));
+                pindah(alamatDengan({ posisi: e.target.value || null, hal: 1 }));
               }}
               className={`${KELAS_ISIAN} max-w-[16rem] py-1.5 ${
                 posisiDipilih ? 'border-brand-600 bg-brand-100 font-medium text-brand-800' : ''
@@ -3274,7 +3302,7 @@ export default function LamaranList({
                 aktif={keadaanDipilih === null}
                 onClick={() => {
                   setPilih([]);
-                  if (keadaanDipilih !== null) router.push(alamatDengan({ keadaan: null, hal: 1 }));
+                  if (keadaanDipilih !== null) pindah(alamatDengan({ keadaan: null, hal: 1 }));
                 }}
               >
                 Semua {jumlah(tab)}
@@ -3285,7 +3313,7 @@ export default function LamaranList({
                   aktif={keadaanDipilih === k}
                   onClick={() => {
                     setPilih([]);
-                    if (keadaanDipilih !== k) router.push(alamatDengan({ keadaan: k, hal: 1 }));
+                    if (keadaanDipilih !== k) pindah(alamatDengan({ keadaan: k, hal: 1 }));
                   }}
                 >
                   {k === 'SIAP_DITINJAU' && (
@@ -3304,7 +3332,7 @@ export default function LamaranList({
                 aktif={keadaanDipilih === null}
                 onClick={() => {
                   setPilih([]);
-                  if (keadaanDipilih !== null) router.push(alamatDengan({ keadaan: null, hal: 1 }));
+                  if (keadaanDipilih !== null) pindah(alamatDengan({ keadaan: null, hal: 1 }));
                 }}
               >
                 Semua {jumlah(tab)}
@@ -3315,7 +3343,7 @@ export default function LamaranList({
                   aktif={keadaanDipilih === k}
                   onClick={() => {
                     setPilih([]);
-                    if (keadaanDipilih !== k) router.push(alamatDengan({ keadaan: k, hal: 1 }));
+                    if (keadaanDipilih !== k) pindah(alamatDengan({ keadaan: k, hal: 1 }));
                   }}
                 >
                   {LABEL_KEADAAN_INTERVIEW[k].teks} {perKeadaan[k]}
@@ -3332,7 +3360,7 @@ export default function LamaranList({
                 aktif={lencanaDipilih === null}
                 onClick={() => {
                   setPilih([]);
-                  if (lencanaDipilih !== null) router.push(alamatDengan({ lencana: null, hal: 1 }));
+                  if (lencanaDipilih !== null) pindah(alamatDengan({ lencana: null, hal: 1 }));
                 }}
               >
                 Semua {jumlah(tab)}
@@ -3343,7 +3371,7 @@ export default function LamaranList({
                   aktif={lencanaDipilih === k}
                   onClick={() => {
                     setPilih([]);
-                    if (lencanaDipilih !== k) router.push(alamatDengan({ lencana: k, hal: 1 }));
+                    if (lencanaDipilih !== k) pindah(alamatDengan({ lencana: k, hal: 1 }));
                   }}
                 >
                   {k === 'SELESAI' && (
@@ -3362,7 +3390,7 @@ export default function LamaranList({
                 aktif={alasanDipilih === null}
                 onClick={() => {
                   setPilih([]);
-                  if (alasanDipilih !== null) router.push(alamatDengan({ alasan: null, hal: 1 }));
+                  if (alasanDipilih !== null) pindah(alamatDengan({ alasan: null, hal: 1 }));
                 }}
               >
                 Semua alasan {jumlah(tab)}
@@ -3373,7 +3401,7 @@ export default function LamaranList({
                   aktif={alasanDipilih === k}
                   onClick={() => {
                     setPilih([]);
-                    if (alasanDipilih !== k) router.push(alamatDengan({ alasan: k, hal: 1 }));
+                    if (alasanDipilih !== k) pindah(alamatDengan({ alasan: k, hal: 1 }));
                   }}
                 >
                   {LABEL_SARING_ALASAN[k]} {perAlasan[k]}
@@ -3420,7 +3448,7 @@ export default function LamaranList({
                 aktif={urutKotak === 'baru'}
                 title="Kembali ke halaman pertama"
                 onClick={() => {
-                  if (urutKotak !== 'baru') router.push(alamatDengan({ urut: 'baru', hal: 1 }));
+                  if (urutKotak !== 'baru') pindah(alamatDengan({ urut: 'baru', hal: 1 }));
                 }}
               >
                 Terbaru dulu
@@ -3429,7 +3457,7 @@ export default function LamaranList({
                 aktif={urutKotak === 'lama'}
                 title="Kembali ke halaman pertama"
                 onClick={() => {
-                  if (urutKotak !== 'lama') router.push(alamatDengan({ urut: 'lama', hal: 1 }));
+                  if (urutKotak !== 'lama') pindah(alamatDengan({ urut: 'lama', hal: 1 }));
                 }}
               >
                 Terlama dulu
@@ -3452,7 +3480,7 @@ export default function LamaranList({
                 onChange={(e) => {
                   const v = e.target.value;
                   setPilih([]);
-                  router.push(
+                  pindah(
                     alamatDengan({ dibuka: v === 'baru' || v === 'lama' ? v : null, hal: 1 }),
                   );
                 }}
@@ -3482,7 +3510,7 @@ export default function LamaranList({
                  * tempat yang tidak diminta siapa pun.
                  */
                 if (n !== ukuranHalaman) {
-                  router.push(alamatDengan({ ukuran: n, hal: 1 }));
+                  pindah(alamatDengan({ ukuran: n, hal: 1 }));
                 }
                 // Centangan ikut dikosongkan — baris yang tercentang lalu
                 // terdorong keluar tampilan tetap ikut tindakan massal, dan itu
@@ -3509,87 +3537,84 @@ export default function LamaranList({
        * kolomnya `sticky` supaya tidak ikut hilang saat digulir; tabel yang
        * kehilangan kepala kolom di baris ketujuh puluh berhenti bisa dibaca.
        *
-       * `max-h` bukan `h`: tab yang isinya tiga baris tetap setinggi tiga baris,
-       * tidak menyisakan kotak putih kosong di bawahnya.
+       * Tingginya TETAP sejak tabel pakem (9j, 5 November 2026) — dulu `max-h`,
+       * sehingga tab pendek membuat seluruh area di bawahnya melompat naik.
        */}
       <div className={`${KELAS_KARTU} overflow-hidden`}>
       {/* `scrollbar-gutter: stable` (26 Oktober 2026): scrollbar tegak wadah ini
           dulu hanya muncul kalau barisnya lebih dari ±20, dan di Windows ia
           memakan ±17px — kolom berlebar sisa ikut menyempit tiap pindah tab atau
           saringan. Ruangnya sekarang selalu disediakan. */}
-      <div className="max-h-[42rem] overflow-auto [scrollbar-gutter:stable]">
-      {/* `table-fixed` + colgroup: lebar kolom ditentukan DI SINI, bukan oleh
-          isinya. Tanpa itu, tiap tab menghitung lebarnya sendiri dari isi yang
-          kebetulan ada — nama panjang di satu tab menggeser seluruh kolom, dan
-          berpindah tab terasa seperti berpindah tabel. */}
-      <table className={`${KELAS_TABEL.tabel} ${adaJadwal ? 'min-w-[84rem]' : 'min-w-[76rem]'} table-fixed`}>
-        {/* Lebar kolom (21 Oktober 2026, permintaan HRD): Status, Diterima, dan
-            Tindakan berlebar TETAP sesempit isinya; Pelamar, Posisi, dan CV
-            sengaja TANPA lebar, jadi `table-fixed` membagi sisanya sama rata —
-            ketiganya seragam di layar selebar apa pun. Nama berkas yang tetap
-            terlalu panjang dipotong, dan nama utuhnya terbaca dari tooltip
-            serta jendela Rincian. Isi tiap sel dijaga paling tinggi DUA baris. */}
-        {/* Opsi B (26 Oktober 2026, keputusan A1): Pilih · Status · Diterima ·
-            CV · Tindakan berlebar TETAP; Pelamar & Posisi berbagi sisanya sama
-            rata. Lebar minimum tabel 76rem — di bawah itu bergulir menyamping,
-            dan kolom Pilih + Pelamar menempel di kiri. Lebar tidak pernah
-            ditentukan isi, jadi tidak bergeser antar tab atau saringan. */}
+      {/* TABEL PAKEM (9j, keputusan pemilik 5 November 2026) — SATU kerangka
+          kolom untuk semua tab (`KOLOM_PAKEM`, kerangka-tabel.ts, dikunci
+          cek:tahap). Lebar tetap; hanya Pelamar & Posisi yang melebar di layar
+          > 1440 (satuan `cqw` wadah ini). Tinggi area tetap (kepala 45 + 8 baris
+          × 78) dan ruang scrollbar selalu disediakan, jadi pindah tab, halaman,
+          atau saringan tidak menggeser apa pun — yang berubah hanya isi. */}
+      <div className="h-[669px] overflow-auto [container-type:inline-size] [scrollbar-gutter:stable]">
+      <table className={`${KELAS_TABEL.tabel} table-fixed`} style={{ width: LEBAR_TABEL_CSS }}>
         <colgroup>
-          {/* Tab Interview (9j, Tahap 4): kolom "Jadwal interview" disisipkan
-              sesudah Status; Status, CV, dan Tindakan sedikit dipersempit supaya
-              tabel tetap muat 1440px tanpa gulir menyamping (Pelamar & Posisi
-              tetap berbagi sisanya). */}
-          <col className="w-10" />
-          <col />
-          <col className={adaJadwal ? 'w-[15rem]' : 'w-[14rem]'} />
-          {adaJadwal && <col className="w-[12.5rem]" />}
-          <col />
-          <col className="w-[8.5rem]" />
-          <col className={adaJadwal ? 'w-[9rem]' : 'w-[11rem]'} />
-          <col className={adaJadwal ? 'w-[13.5rem]' : 'w-[16rem]'} />
+          {KOLOM_PAKEM.map((k) => (
+            <col key={k.kunci} style={{ width: lebarCss(k) }} />
+          ))}
         </colgroup>
         {/* `sticky` supaya kepala kolom tetap terlihat selagi isinya digulir.
-            `z-10` menahannya di atas isi baris; tanpa itu, keping CV dan lencana
-            status tergambar menembus kepala kolom saat melintas. */}
+            `z-10` menahannya di atas isi baris. */}
         <thead className="sticky top-0 z-10">
           <tr>
-            {/* Centang semua yang sedang ditampilkan, di kepala kolom centang
-                seperti mockup Oktober 2026 (sebelumnya label di atas tabel).
-                Sengaja hanya yang ditampilkan, bukan seluruh tab: mencentang
-                orang yang tidak terlihat di layar adalah cara paling mudah
-                mengirim surat ke orang yang tidak diniatkan.
-
-                Hanya muncul di tab yang PUNYA tindakan massal. Centangan yang
-                tidak bisa dipakai apa-apa cuma mengajak orang mencentang lalu
-                menunggu bilah tindakan yang tidak akan pernah muncul. */}
-            <th scope="col" className={`${KELAS_TABEL.kepala} sticky left-0 z-20 pl-4`}>
-              {tampil.length > 0 && MASSAL_TAB[tab].length > 0 ? (
-                <input
-                  type="checkbox"
-                  aria-label={`Pilih semua yang ditampilkan (${tampil.length})`}
-                  title={`Pilih semua yang ditampilkan (${tampil.length})`}
-                  checked={terpilih.length === tampil.length && tampil.length > 0}
-                  onChange={(e) => setPilih(e.target.checked ? tampil.map((i) => i.id) : [])}
-                  className="h-4 w-4 accent-brand-600"
-                />
-              ) : (
-                <span className="sr-only">Pilih</span>
-              )}
+            {/* Centang SELALU ada (tabel pakem): di tab tanpa aksi massal ia
+                tampil mati, supaya kolom Pelamar tidak bergeser. */}
+            <th scope="col" className={`${KELAS_TABEL.kepalaPakem} sticky left-0 z-20 pl-4`}>
+              <input
+                type="checkbox"
+                aria-label={`Pilih semua yang ditampilkan (${tampil.length})`}
+                title={
+                  MASSAL_TAB[tab].length > 0
+                    ? `Pilih semua yang ditampilkan (${tampil.length})`
+                    : 'Tab ini tidak punya tindakan massal'
+                }
+                disabled={tampil.length === 0 || MASSAL_TAB[tab].length === 0 || memuat}
+                checked={terpilih.length === tampil.length && tampil.length > 0}
+                onChange={(e) => setPilih(e.target.checked ? tampil.map((i) => i.id) : [])}
+                className="h-4 w-4 accent-brand-600 disabled:opacity-40"
+              />
             </th>
-            <th scope="col" className={`${KELAS_TABEL.kepala} sticky left-10 z-20`}>Pelamar</th>
-            <th scope="col" className={KELAS_TABEL.kepala}>Status</th>
-            {adaJadwal && (
-              <th scope="col" className={KELAS_TABEL.kepala}>
-                Jadwal interview <span aria-hidden>▲</span>
-              </th>
-            )}
-            <th scope="col" className={KELAS_TABEL.kepala}>Posisi</th>
-            <th scope="col" className={KELAS_TABEL.kepala}>Diterima</th>
-            <th scope="col" className={KELAS_TABEL.kepala}>CV</th>
-            <th scope="col" className={`${KELAS_TABEL.kepala} pr-4 text-right`}>Tindakan</th>
+            <th scope="col" className={`${KELAS_TABEL.kepalaPakem} sticky left-[44px] z-20`}>Pelamar</th>
+            <th scope="col" className={KELAS_TABEL.kepalaPakem}>Status</th>
+            <th scope="col" className={`${KELAS_TABEL.kepalaPakem} truncate`}>
+              {JUDUL_KHUSUS[tab]}
+              {tab === 'INTERVIEW' && <span aria-hidden> ▲</span>}
+            </th>
+            <th scope="col" className={KELAS_TABEL.kepalaPakem}>Posisi</th>
+            <th scope="col" className={KELAS_TABEL.kepalaPakem}>Diterima</th>
+            <th scope="col" className={KELAS_TABEL.kepalaPakem}>CV</th>
+            <th scope="col" className={`${KELAS_TABEL.kepalaPakem} pr-4 text-right`}>Tindakan</th>
           </tr>
         </thead>
         <tbody>
+      {/* BARIS KERANGKA selama memuat (tabel pakem 9j) — setinggi baris biasa,
+          kolom yang sama, jadi tidak ada yang melompat saat data tiba. */}
+      {memuat ? (
+        Array.from({ length: 8 }, (_, i) => (
+          <tr key={`kerangka-${i}`} aria-hidden className="h-[78px] bg-white">
+            {KOLOM_PAKEM.map((k) => (
+              <td key={k.kunci} className={`${KELAS_TABEL.selPakem} overflow-hidden`}>
+                {k.kunci === 'pilih' ? (
+                  <span className="mt-0.5 block h-4 w-4 rounded bg-zinc-100" />
+                ) : k.kunci === 'tindakan' ? (
+                  <span className="ml-auto block h-9 w-40 animate-pulse rounded-lg bg-zinc-100" />
+                ) : (
+                  <>
+                    <span className="block h-4 w-3/4 animate-pulse rounded bg-zinc-100" />
+                    <span className="mt-2 block h-3 w-1/2 animate-pulse rounded bg-zinc-100" />
+                  </>
+                )}
+              </td>
+            ))}
+          </tr>
+        ))
+      ) : (
+      <>
       {/* Kosongnya tab yang menunggu HRD adalah KABAR BAIK, dan kalimatnya
           sebaiknya mengatakan begitu — bukan "tidak ada data", yang terbaca
           seperti sesuatu yang hilang.
@@ -3601,7 +3626,7 @@ export default function LamaranList({
           berbunyi begitu. */}
       {tampil.length === 0 && (
         <tr>
-          <td colSpan={KOLOM_TABEL + (adaJadwal ? 1 : 0)} className="px-4 py-12 text-center text-isi text-tinta-redup">
+          <td colSpan={KOLOM_PAKEM.length} className="px-4 py-12 text-center text-isi text-tinta-redup">
             {totalLamaran === 0
               ? 'Belum ada lamaran tercatat. Tekan “+ Input lamaran” untuk mengetik pelamar satu per satu, mengimpor CSV, atau menarik lamaran dari mailbox.'
               : tab === 'BELUM_SCREENING'
@@ -3670,15 +3695,14 @@ export default function LamaranList({
          */
         const adaPanel =
           tolakFor === it.id ||
-          waFor === it.id ||
-          Boolean(it.note);
+          waFor === it.id;
 
         return (
           <Fragment key={it.id}>
             {/* Baris yang dicentang berlatar hijau sangat muda (mockup Oktober
                 2026) — yang akan terkena tindakan massal terbaca sekilas. */}
             <tr
-              className={`align-top transition-colors ${
+              className={`h-[78px] align-top transition-colors ${
                 pilih.includes(it.id) ? KELAS_TABEL.terpilih : 'bg-white hover:bg-zinc-50'
               }`}
             >
@@ -3687,32 +3711,33 @@ export default function LamaranList({
                   bergeser tiap ganti tab, dan mata kehilangan tempat membaca. */}
               {/* Pilih + Pelamar menempel di kiri saat digulir menyamping;
                   latarnya `inherit` dari baris (putih / disentuh / terpilih). */}
-              <td className={`${KELAS_TABEL.sel} sticky left-0 z-[1] bg-inherit pl-4`}>
-                {MASSAL_TAB[it.tab].length > 0 && (
-                  <input
-                    type="checkbox"
-                    aria-label={`Pilih ${it.applicantName ?? it.applicantEmail}`}
-                    checked={pilih.includes(it.id)}
-                    onChange={(e) =>
-                      setPilih((lama) =>
-                        e.target.checked ? [...lama, it.id] : lama.filter((x) => x !== it.id),
-                      )
-                    }
-                    className="mt-0.5 h-4 w-4 accent-brand-600"
-                  />
-                )}
+              <td className={`${KELAS_TABEL.selPakem} sticky left-0 z-[1] bg-inherit pl-4`}>
+                {/* Selalu ada (tabel pakem); mati di tab tanpa aksi massal. */}
+                <input
+                  type="checkbox"
+                  aria-label={`Pilih ${it.applicantName ?? it.applicantEmail}`}
+                  disabled={MASSAL_TAB[it.tab].length === 0}
+                  title={MASSAL_TAB[it.tab].length === 0 ? "Tab ini tidak punya tindakan massal" : undefined}
+                  checked={pilih.includes(it.id)}
+                  onChange={(e) =>
+                    setPilih((lama) =>
+                      e.target.checked ? [...lama, it.id] : lama.filter((x) => x !== it.id),
+                    )
+                  }
+                  className="mt-0.5 h-4 w-4 accent-brand-600 disabled:opacity-40"
+                />
               </td>
 
               {/* PELAMAR — nama, alamat, nomor. Ketiganya satu kolom karena
                   ketiganya menjawab satu pertanyaan: ini siapa. */}
-              <td className={`${KELAS_TABEL.sel} sticky left-10 z-[1] bg-inherit`}>
+              <td className={`${KELAS_TABEL.selPakem} sticky left-[44px] z-[1] bg-inherit overflow-hidden`}>
                 {/* Tanpa ubin inisial sejak mockup Oktober 2026: nama 13/600
                     di atas alamat 12px sudah cukup jadi jangkar mata, dan ubin
                     itu memakan lebar kolom yang justru dibutuhkan nama panjang. */}
                 <div className="min-w-0">
                   {/* Nama boleh DUA baris (26 Oktober 2026), lalu dipotong;
                       utuhnya di tooltip dan Rincian. */}
-                  <p className="line-clamp-2 break-words font-semibold text-tinta" title={it.applicantName ?? it.applicantEmail}>
+                  <p className="truncate font-bold text-tinta" title={it.applicantName ?? it.applicantEmail}>
                     {it.applicantName ?? it.applicantEmail}
                   </p>
                   {/* Alamat dan nomor SATU baris (21 Oktober 2026): baris tabel
@@ -3730,11 +3755,22 @@ export default function LamaranList({
               {/* KEADAAN — seluruh penanda dikumpulkan di satu kolom. Sebelum
                   jadi tabel, lencana-lencana ini berbaris di samping nama dan
                   mendorong panjang barisnya berbeda-beda tiap orang. */}
-              <td className={`${KELAS_TABEL.sel} overflow-hidden`}>
+              <td className={`${KELAS_TABEL.selPakem} overflow-hidden`}>
                 {/* Paling tinggi DUA baris lencana (21 Oktober 2026). Yang
                     melampauinya terpotong — keadaan lengkapnya tetap terbaca di
                     jendela tinjauan dan Rincian. */}
-                <div className={`flex ${it.tab === 'INTERVIEW' ? 'max-h-[3.5rem]' : 'max-h-[2.875rem]'} flex-wrap items-center gap-1.5 overflow-hidden`}>
+                <div
+                  // Tabel pakem (9j): paling banyak DUA baris (lencana + keterangan); yang
+                  // terpotong terbaca lengkap saat disorot.
+                  onMouseEnter={(e) => {
+                    e.currentTarget.title = e.currentTarget.innerText
+                      .split('\n')
+                      .map((s) => s.trim())
+                      .filter(Boolean)
+                      .join(' · ');
+                  }}
+                  className="flex max-h-[50px] flex-wrap items-center gap-1.5 overflow-hidden"
+                >
                   {/**
                    * SATU lencana status per baris (29 Agustus 2026).
                    *
@@ -3776,27 +3812,33 @@ export default function LamaranList({
                       const lbl = LABEL_KEADAAN_INTERVIEW[k] ?? null;
                       const iv = it.interview;
                       const und = sebutanUndangan(iv?.saluran ?? null);
+                      // Dua baris TEGAS (tabel pakem 9j): baris 1 lencana (+ formulir),
+                      // baris 2 keterangan. Dua wadah selebar sel — tanpa baris
+                      // pengatur kosong yang menambah jarak dan memotong baris kedua.
                       return (
                         <>
-                          {lbl && <Lencana nada={lbl.nada}>{lbl.teks}</Lencana>}
-                          {/* Kolom ini lebih sempit daripada di mockup (Diterima & CV
-                              tetap ada — jawaban benturan 1): formulir menumpang di
-                              baris lencana supaya sel tetap dua baris. */}
-                          {k === 'TERJADWAL' && it.screening && (
-                            <Lencana nada={it.screening.status === 'MENUNGGU' ? 'amber' : 'hijauGaris'}>
-                              {it.screening.status === 'MENUNGGU' ? 'Formulir belum diisi' : 'Formulir diisi'}
-                            </Lencana>
-                          )}
-                          <span className="basis-full" aria-hidden />
-                          {k === 'TIDAK_HADIR' && iv?.tidakHadirOleh && (
-                            <span className="truncate text-meta text-tinta-redup">Ditandai {iv.tidakHadirOleh}</span>
-                          )}
-                          {k === 'PERLU_KEPUTUSAN' && it.penilaian && (
-                            <Lencana nada="netral">
-                              {it.penilaian.isi} dari {it.penilaian.total} penilai mengisi
-                            </Lencana>
-                          )}
-                          {k === 'TERJADWAL' && <Lencana nada={und.nada}>{und.teks}</Lencana>}
+                          <div className="flex w-full min-w-0 items-center gap-1.5">
+                            {lbl && <Lencana nada={lbl.nada}>{lbl.teks}</Lencana>}
+                            {/* Kolom ini lebih sempit daripada di mockup (Diterima & CV
+                                tetap ada — jawaban benturan 1): formulir menumpang di
+                                baris lencana supaya sel tetap dua baris. */}
+                            {k === 'TERJADWAL' && it.screening && (
+                              <Lencana nada={it.screening.status === 'MENUNGGU' ? 'amber' : 'hijauGaris'}>
+                                {it.screening.status === 'MENUNGGU' ? 'Formulir belum diisi' : 'Formulir diisi'}
+                              </Lencana>
+                            )}
+                          </div>
+                          <div className="flex w-full min-w-0 items-center gap-1.5">
+                            {k === 'TIDAK_HADIR' && iv?.tidakHadirOleh && (
+                              <span className="truncate text-meta text-tinta-redup">Ditandai {iv.tidakHadirOleh}</span>
+                            )}
+                            {k === 'PERLU_KEPUTUSAN' && it.penilaian && (
+                              <Lencana nada="netral">
+                                {it.penilaian.isi} dari {it.penilaian.total} penilai mengisi
+                              </Lencana>
+                            )}
+                            {k === 'TERJADWAL' && <Lencana nada={und.nada}>{und.teks}</Lencana>}
+                          </div>
                         </>
                       );
                     }
@@ -3814,54 +3856,20 @@ export default function LamaranList({
                               {besar(k.sub)}
                             </span>
                           )}
-                          {it.tab === 'PSIKOTES' && it.tesTotal > 0 && it.testSessionId && (
-                            <span className="flex gap-[3px]" aria-hidden>
-                              {Array.from({ length: it.tesTotal }, (_, i) => (
-                                <span
-                                  key={i}
-                                  className={`h-[5px] w-[18px] rounded-full ${i < it.tesSelesai ? 'bg-brand-600' : 'bg-zinc-200'}`}
-                                />
-                              ))}
-                            </span>
-                          )}
+                          {/* Titik progres tes pindah ke kolom khusus "Progres tes" (tabel pakem 9j). */}
                         </>
                       );
                     }
-                    // Mengundurkan diri / tidak lolos: tahap tempat orangnya
-                    // keluar, dicatat server (20 Oktober 2026).
-                    if (it.tab === 'MENGUNDURKAN_DIRI' && it.tahapKeluar) {
-                      return <PilStatus text={`mundur di ${tabLamaranLabel[it.tahapKeluar].text}`} cls="bg-zinc-100 text-zinc-600" />;
-                    }
-
                     /**
-                     * Dua tab tertutup memuat DUA rombongan yang berhenti di
-                     * tahap berbeda, dan statusnya cuma benar untuk yang satu.
-                     *
-                     * Yang gugur di screening CV berstatus `IGNORED`, dan
-                     * "Tidak lolos" memang jawabannya. Yang gugur SESUDAH tes
-                     * berstatus `LINKED` — jadi lencananya berbunyi
-                     * **"Lolos — sudah dibuatkan link" di dalam tab Tidak
-                     * lolos**. Bukan cuma tidak berguna: ia terbaca berlawanan
-                     * dengan nama tabnya sendiri, dan yang membacanya berhenti
-                     * memercayai keduanya. Hal yang sama di tab Cadangan.
+                     * Tiga tab tertutup (tabel pakem 9j): "di tahap mana, kapan,
+                     * kenapa" pindah ke kolom khusus (Dicadangkan · Mundur ·
+                     * Alasan). Status cukup lencana tabnya — kata, warnanya
+                     * mengikuti arti: Cadangan cokelat, Tidak lolos merah,
+                     * Mengundurkan diri abu.
                      */
-                    // Cadangan umum (21 Oktober 2026): tahap tempat ia ditahan,
-                    // beserta alasannya kalau ada — dicatat server. Sejak G1
-                    // (24 Oktober 2026) juga keputusan "Cadangan" sesudah tes,
-                    // yang statusnya tetap LINKED.
-                    if (it.tab === 'CADANGAN' && it.tahapCadangan) {
-                      return (
-                        <span title={it.cadanganAlasan ?? undefined}>
-                          <PilStatus text={`dicadangkan di ${tabLamaranLabel[it.tahapCadangan].text}`} cls="bg-soil-100 text-soil-600" />
-                        </span>
-                      );
-                    }
-                    if ((it.tab === 'TIDAK_LOLOS' || it.tab === 'CADANGAN') && it.tahapKeluar) {
-                      return <PilStatus text={`gugur di ${tabLamaranLabel[it.tahapKeluar].text}`} cls="bg-zinc-100 text-zinc-600" />;
-                    }
-                    if (it.tab === 'CADANGAN' || it.tab === 'TIDAK_LOLOS') {
-                      return it.status === 'LINKED' ? null : <PilStatus {...badge} />;
-                    }
+                    if (it.tab === 'CADANGAN') return <Lencana nada="cokelat">Cadangan</Lencana>;
+                    if (it.tab === 'TIDAK_LOLOS') return <Lencana nada="merah">Tidak lolos</Lencana>;
+                    if (it.tab === 'MENGUNDURKAN_DIRI') return <Lencana nada="netral">Mengundurkan diri</Lencana>;
 
 
                     // Sesudah tes: `keadaanSesudahTes()` di bawah sudah
@@ -3872,6 +3880,10 @@ export default function LamaranList({
                     // dengan kata yang berbeda membuat orang menebak mana yang
                     // berlaku.
                     return null;
+                  })()}
+                  {(() => {
+                    const k = keadaanSesudahTes(it);
+                    return k ? <PilStatus {...k} /> : null;
                   })()}
                   {/* Penanda diam hanya muncul di baris yang menunggu kandidat —
                       lihat catatan pada BATAS_DIAM_HARI. Hari ke-0 tidak
@@ -3887,10 +3899,6 @@ export default function LamaranList({
                       }
                     />
                   )}
-                  {(() => {
-                    const k = keadaanSesudahTes(it);
-                    return k ? <PilStatus {...k} /> : null;
-                  })()}
                   {/* Formulir data diri & "N dari M penilai" tab Interview kini di
                       cabang Interview di atas (9j, Tahap 4) — per keadaan. */}
                   {it.tab === 'INTERVIEW' && (it.penilaian?.berubah ?? 0) > 0 && (
@@ -3915,39 +3923,37 @@ export default function LamaranList({
                   )}
                 </div>
               </td>
-              {/* JADWAL INTERVIEW (9j, Tahap 4) — tanggal & jam WIB, lalu
-                  Online/Offline + lokasi atau link. Jenis yang tidak tercatat
-                  TIDAK ditebak (jawaban benturan 4): lokasinya saja. */}
-              {adaJadwal && (
-                <td className={`${KELAS_TABEL.sel} overflow-hidden`}>
-                  {it.sesudahTes?.interviewAt ? (
-                    <>
-                      <span className="block whitespace-nowrap text-tinta">
-                        {new Date(it.sesudahTes.interviewAt).toLocaleString('id-ID', {
-                          dateStyle: 'medium',
-                          timeStyle: 'short',
-                          timeZone: 'Asia/Jakarta',
-                        })}{' '}
-                        WIB
-                      </span>
-                      {(() => {
-                        const iv = it.interview;
-                        const jenis = iv?.jenis === 'ONLINE' ? 'Online' : iv?.jenis === 'OFFLINE' ? 'Offline' : null;
-                        const teks = [jenis, iv?.lokasi?.trim() || null].filter(Boolean).join(' · ');
-                        return teks ? (
-                          <span className="block truncate text-meta text-tinta-redup" title={teks}>
-                            {teks}
-                          </span>
-                        ) : null;
-                      })()}
-                    </>
-                  ) : (
-                    <span className="text-zinc-400">—</span>
-                  )}
-                </td>
-              )}
-
-
+              {/* KOLOM KHUSUS TAB (tabel pakem 9j) — slot dan lebar yang sama di
+                  semua tab; isinya dihitung server (`isiKolomKhusus()`): Sumber ·
+                  Prescreening · Progres tes · Jadwal interview · Penawaran ·
+                  Tanggal masuk · Dicadangkan · Mundur · Alasan. Dua baris, sisanya
+                  "…" dengan teks lengkap saat disorot. */}
+              <td className={`${KELAS_TABEL.selPakem} overflow-hidden`}>
+                {(() => {
+                  const k = it.khusus;
+                  const lengkap = [k.baris1, k.baris2, k.sorot].filter(Boolean).join(' — ');
+                  return (
+                    <div title={lengkap}>
+                      <span className={`block truncate ${k.baris1 === '—' ? 'text-zinc-400' : 'text-tinta'}`}>{k.baris1}</span>
+                      {(k.baris2 || k.titik) && (
+                        <span className="flex min-w-0 items-center gap-1.5">
+                          {k.titik && (
+                            <span className="flex shrink-0 gap-[2px]" aria-hidden>
+                              {Array.from({ length: k.titik.total }, (_, i) => (
+                                <span
+                                  key={i}
+                                  className={`h-[5px] w-[6px] rounded-full ${i < k.titik!.selesai ? 'bg-brand-600' : 'bg-zinc-200'}`}
+                                />
+                              ))}
+                            </span>
+                          )}
+                          {k.baris2 && <span className="truncate text-meta text-tinta-redup">{k.baris2}</span>}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })()}
+              </td>
               {/**
                * Kolom posisi menampilkan **PEMETAAN HRD**, bukan ketikan
                * pelamarnya (31 Agustus 2026, keputusan HRD).
@@ -3962,7 +3968,7 @@ export default function LamaranList({
                * pilihan HRD dan kadang berisi tulisan pelamar, tanpa cara
                * membedakan keduanya.
                */}
-              <td className={KELAS_TABEL.sel}>
+              <td className={`${KELAS_TABEL.selPakem} overflow-hidden`}>
                 {sebutan.teks ? (
                   <>
                     {/* Satu baris, lencananya di baris kedua (21 Oktober 2026). */}
@@ -4011,7 +4017,7 @@ export default function LamaranList({
                   )}
               </td>
 
-              <td className={`${KELAS_TABEL.sel} whitespace-nowrap text-tinta`}>
+              <td className={`${KELAS_TABEL.selPakem} overflow-hidden whitespace-nowrap text-tinta`}>
                 {/* Zonanya DIPASANG TEGAS ke WIB, bukan mengikuti jam laptop
                     yang membuka. Aturan yang sama dengan JamSekarang di bilah
                     atas, dan di kolom ini akibatnya bukan cuma jamnya: tanggal
@@ -4031,7 +4037,7 @@ export default function LamaranList({
                   Sel tabel bawaannya membiarkan isinya meluber walau tabelnya
                   `table-fixed`, dan yang meluber di sini menabrak kolom
                   Tindakan sampai tombolnya tidak bisa ditekan. */}
-              <td className={`${KELAS_TABEL.sel} overflow-hidden`}>
+              <td className={`${KELAS_TABEL.selPakem} overflow-hidden`}>
                 {(() => {
                   /* Penanda CV yang sudah dibuka akun ini (15 September 2026).
                      Jam saja kalau hari ini, tanggal + jam kalau lebih lama.
@@ -4105,7 +4111,7 @@ export default function LamaranList({
                 })()}
               </td>
 
-              <td className={`${KELAS_TABEL.sel} whitespace-nowrap pr-4 text-right`}>
+              <td className={`${KELAS_TABEL.selPakem} whitespace-nowrap pr-4 text-right`}>
                 {/**
                  * Tombol utama + ⋯ (mockup Oktober 2026) — lihat
                  * `tindakanBaris()`. Menu ⋯ tetap digambar di luar tabel; yang
@@ -4115,7 +4121,7 @@ export default function LamaranList({
                   const { utama, lain } = pisahTindakan(it);
                   return (
                     <span className="inline-flex items-center justify-end gap-1.5">
-                      {utama?.gambar(kelasTombol('utama', 'kecil'))}
+                      {utama?.gambar(kelasTombol('utama', 'baris'))}
                       {lain.length > 0 && (
                 <TombolTitikTiga
                   label={`Tindakan lain untuk ${it.applicantName ?? it.applicantEmail}`}
@@ -4158,7 +4164,7 @@ export default function LamaranList({
                 sel Tindakan. */}
             {adaPanel && (
             <tr>
-              <td colSpan={KOLOM_TABEL + (adaJadwal ? 1 : 0)} className={`${KELAS_TABEL.sel} px-4 pt-0`}>
+              <td colSpan={KOLOM_PAKEM.length} className={`${KELAS_TABEL.selPakem} px-4 pt-0`}>
 
             {/* Panel tolak di baris DIGANTI jendela Tidak lolos berpilihan kabar (20 Oktober 2026). */}
 
@@ -4352,6 +4358,8 @@ export default function LamaranList({
           </Fragment>
         );
       })}
+      </>
+      )}
         </tbody>
       </table>
       </div>
@@ -4376,7 +4384,7 @@ export default function LamaranList({
           <span className="flex-auto" />
           {totalHalaman > 1 && (
             <div className="flex flex-wrap items-center gap-2.5">
-              <TombolHalaman
+              <TombolHalaman onMulai={() => setMemuat(true)}
                 ke={halaman - 1}
                 mati={halaman <= 1}
                 alamat={alamatDengan({ hal: halaman - 1 })}
@@ -4387,7 +4395,7 @@ export default function LamaranList({
                 Halaman <strong className="font-semibold">{halaman}</strong> dari{' '}
                 <strong className="font-semibold">{totalHalaman}</strong>
               </span>
-              <TombolHalaman
+              <TombolHalaman onMulai={() => setMemuat(true)}
                 ke={halaman + 1}
                 mati={halaman >= totalHalaman}
                 alamat={alamatDengan({ hal: halaman + 1 })}
@@ -4453,9 +4461,9 @@ export default function LamaranList({
               position: 'fixed',
               ...(menuFor.bawah !== undefined ? { bottom: menuFor.bawah } : { top: menuFor.y }),
               // Ditarik dari tepi KANAN tombolnya supaya menu tidak menjorok
-              // keluar layar pada kolom terakhir. Lebar 210px seperti mockup.
-              left: Math.max(8, menuFor.x - 210),
-              width: 210,
+              // keluar layar pada kolom terakhir. Lebar 264px — mockup papan 1 (9j).
+              left: Math.max(8, menuFor.x - 264),
+              width: 264,
               // Sejak menunya punya tiga kelompok (21 Oktober 2026) ia bisa lebih
               // tinggi daripada sisa layar di bawah baris terakhir — bergulir di
               // dalam, bukan terpotong di tepi layar.
@@ -4653,6 +4661,13 @@ export default function LamaranList({
                   ) : (
                     <span className="text-zinc-400">tidak tercatat</span>
                   )}
+                </Baris>
+              )}
+              {/* Catatan HRD pindah ke sini dari baris tambahan di bawah tabel (tabel pakem
+                  9j): baris tabel tingginya tetap, jadi catatan dibaca di Detail. */}
+              {rincianLamaran.note && (
+                <Baris label="Catatan" penuh>
+                  <span className="whitespace-pre-line">{rincianLamaran.note}</span>
                 </Baris>
               )}
 
@@ -5924,11 +5939,14 @@ function TombolHalaman({
   ke,
   mati,
   alamat,
+  onMulai,
   children,
 }: {
   ke: number;
   mati: boolean;
   alamat: string;
+  /** Tabel pakem: baris kerangka selama halaman berikutnya dimuat. */
+  onMulai?: () => void;
   children: React.ReactNode;
 }) {
   const gaya = kelasTombol('sekunder', 'kecil');
@@ -5942,7 +5960,7 @@ function TombolHalaman({
   }
 
   return (
-    <Link href={alamat} scroll={false} className={gaya}>
+    <Link href={alamat} scroll={false} onClick={onMulai} className={gaya}>
       {children}
     </Link>
   );
