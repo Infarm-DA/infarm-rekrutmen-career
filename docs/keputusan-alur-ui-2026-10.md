@@ -1425,6 +1425,26 @@ Hex-nya tetap hanya di `src/lib/warna.ts` (`ARANG`, `BILAH`, `BIRU`, `BATA`) dan
 lewat kelas Tailwind; komponen tidak menulis hex sendiri. Ukuran komponen bersama lain
 (lencana 20px, tombol baris 13px, menu, kepala kolom) tidak berubah.
 
+### Jawaban atas laporan Tahap 4 (pemilik, 5 November 2026)
+
+1. **"Tidak hadir" tidak bisa dipindahkan ke Offering — DIPERTAHANKAN.** Pesan penolakannya
+   menyarankan "Jadwalkan ulang" atau "Hapus tanda tidak hadir". *(Selesai, `909caaf`.)*
+2. **"Terjadwal" hijau seperti mockup** (hijau daun `#d9f0d5`/`#00672e`), tetap terbedakan
+   dari "Perlu keputusan" (biru) dan "Formulir diisi" — yang kedua dibuat BERGARIS (putih,
+   garis & tulisan hijau) karena di mockup warnanya sama persis dengan Terjadwal.
+   *(Selesai, `47bbebe`; potongan berdampingan `03-interview-lencana.png`.)*
+3. **Ukuran komponen bersama = mockup papan 1, di SEMUA tab**: lencana, tombol di baris,
+   tombol ⋯ dan menunya, kepala kolom, huruf sel. Angka dari CSS papan 1.
+4. **Tabel pakem & statis di semua tab Progress rekrutmen**: kerangka kolom yang sama
+   (Centang · Pelamar · Status · [kolom khusus tab] · Posisi · Diterima · CV · Tindakan),
+   lebar tetap, centang selalu ada (mati bila tab tanpa aksi massal), tinggi baris tetap
+   (Pelamar 2 baris, Status lencana + 2 keterangan, sisanya "…" + teks lengkap saat
+   disorot), baris kerangka saat memuat, ruang scrollbar selalu ada, bilah aksi massal tidak
+   mendorong tabel. Usulan lebar & isi kolom khusus dilaporkan dulu; dibangun setelah
+   disetujui. Ada pengunci bahwa semua tab memakai kerangka yang sama.
+5. **Screenshot 1440×900 tiap tab + satu keadaan "sedang memuat"** di
+   `uji/hasil/mockup-banding/tabel-pakem/`, menunjukkan garis kolom di posisi yang sama.
+
 Sebelum ini, bagian yang sama di dokumen ini dan CLAUDE.md yang tidak berlaku lagi
 setelah 9j dibangun: hasil interview "Perlu interview lanjutan" dan "Kandidat tidak hadir"
 sebagai hasil HRD, tab Hasil interview, "Ubah jadwal", "Kirim WA undangan" sebagai butir
