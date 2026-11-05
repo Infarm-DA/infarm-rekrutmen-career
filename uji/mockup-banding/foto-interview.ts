@@ -25,9 +25,10 @@ async function main() {
   const p = await ctx.newPage();
   await buka(p, `/hrd/lamaran?tab=INTERVIEW&posisi=${encodeURIComponent(data.lowongan.id)}`);
   await diam(p, 800);
-  for (const nama of ['Fajar Nugroho', 'Dewi Kartika']) {
+  for (const nama of ['Dewi Kartika', 'Hendra Wijaya']) {
     await p.getByRole('checkbox', { name: `Pilih ${AWALAN} ${nama}` }).check();
   }
+  await p.evaluate('window.scrollTo(0, 0)');
   await p.getByRole('button', { name: `Tindakan lain untuk ${AWALAN} Agus Firmansyah` }).click();
   await diam(p, 500);
   const nama = '03-interview';

@@ -171,6 +171,18 @@ async function main() {
       });
     }
   }
+  // Tahap 5–6: kandidat BELUM dijadwalkan untuk jendela massal (screenshot:
+  // bayu, citra + rina) dan untuk uji kirim tertahan (eko, gita, hana, indra).
+  for (const [k, n] of [
+    ['bayu', 'Bayu Saputra'],
+    ['citra', 'Citra Dewanti'],
+    ['eko', 'Eko Prasetyo'],
+    ['gita', 'Gita Permata'],
+    ['hana', 'Hana Lestiani'],
+    ['indra', 'Indra Kusuma'],
+  ] as const) {
+    await kandidat(k, n, async () => {});
+  }
   // Hendra & Dewi: jadwalnya sudah lewat → "Perlu keputusan" (papan 1).
   for (const [kunci, jam] of [['hendra', '13:31'], ['dewi', '13:28']] as const) {
     const s = data.kandidat[kunci]?.sessionId;
