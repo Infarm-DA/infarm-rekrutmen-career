@@ -118,6 +118,53 @@ async function main() {
     await nilai(sesiId, users[2].email, 'FAILED', 'Belum bersedia shift malam, padahal lowongan ini bergiliran (contoh).');
   });
 
+  /* ── Tahap 4 (papan 1): tab Interview berisi keempat keadaan ──
+     Jadwal yang SUDAH LEWAT ditulis langsung (route jadwal menolak masa lalu —
+     memang benar begitu); sisanya lewat route yang sama dengan layar. */
+  const jadwalPada = async (sesiId: string, hariLalu: number, jam: string) => {
+    const d = new Date(`${jamWib(-hariLalu, jam)}:00.000+07:00`);
+    await prisma.testSession.update({ where: { id: sesiId }, data: { interviewAt: d } });
+  };
+  const harap409 = async (sesiId: string, badan: Record<string, unknown>, judul: string) => {
+    const r = await api.post(`/api/hrd/sessions/${sesiId}`, { data: badan });
+    const isi = (await r.json().catch(() => ({}))) as { message?: string };
+    console.log(`  ${r.status() === 409 ? '✓' : '✗'} ${judul}: ${r.status()} ${isi.message ?? ''}`);
+  };
+  await kandidat('rina', 'Rina Lestari', async () => {});
+  await kandidat('fajar', 'Fajar Nugroho', async (_k, sesiId) => {
+    await jadwal(sesiId, 'Kantor Infarm Bogor, Ruang Rapat 2', 2);
+    await prisma.testSession.update({ where: { id: sesiId }, data: { interviewJenis: 'OFFLINE' } });
+    await harap409(sesiId, { action: 'TANDAI_TIDAK_HADIR' }, 'tandai tidak hadir sebelum jam mulai ditolak');
+    await jadwalPada(sesiId, 2, '13:00');
+    // Jalur HRD: tandai → (tandai lagi ditolak) → hapus. Lalu tanda dari PENILAI.
+    await aksiSesi(api, sesiId, { action: 'TANDAI_TIDAK_HADIR' });
+    await harap409(sesiId, { action: 'TANDAI_TIDAK_HADIR' }, 'tandai dua kali ditolak');
+    await harap409(sesiId, { action: 'PINDAH_OFFERING' }, 'bertanda tidak hadir tidak bisa ke Offering');
+    await aksiSesi(api, sesiId, { action: 'HAPUS_TIDAK_HADIR' });
+    await nilai(sesiId, users[1].email, 'NO_SHOW', 'Kandidat tidak datang dan tidak memberi kabar (contoh).');
+  });
+  await kandidat('agus', 'Agus Firmansyah', async (_k, sesiId) => {
+    await aksiSesi(api, sesiId, { action: 'SCHEDULE_INTERVIEW', mulai: jamWib(2, '10:00'), menit: 60, lokasi: 'https://meet.google.com/abc-defg-hij', pewawancara: USER[0].nama, catatan: '', tamu: users.slice(0, 2).map((x) => x.email), kabar: 'EMAIL' });
+    await prisma.testSession.update({ where: { id: sesiId }, data: { interviewJenis: 'ONLINE' } });
+    await harap409(sesiId, { action: 'PINDAH_OFFERING' }, 'ke Offering sebelum jam mulai ditolak');
+  });
+  await kandidat('maya', 'Maya Anggraini', async (_k, sesiId) => {
+    await aksiSesi(api, sesiId, { action: 'SCHEDULE_INTERVIEW', mulai: jamWib(4, '10:00'), menit: 60, lokasi: 'Kantor Infarm Bogor, Ruang Rapat 2', pewawancara: USER[0].nama, catatan: '', tamu: users.slice(0, 2).map((x) => x.email), kabar: 'EMAIL' });
+    // Saluran WhatsApp ditulis jendela jadwal baru (Tahap 5); di sini langsung.
+    await prisma.testSession.update({ where: { id: sesiId }, data: { interviewJenis: 'OFFLINE', undanganSaluran: 'WHATSAPP' } });
+  });
+  await kandidat('lina', 'Lina Marlina', async (_k, sesiId) => {
+    await jadwal(sesiId, 'Kantor Infarm Bogor, Ruang Rapat 2', 1);
+    await jadwalPada(sesiId, 1, '09:00');
+    // Jalur sukses: Pindahkan ke Offering lewat route — kandidat ini pindah ke tab Offering.
+    await aksiSesi(api, sesiId, { action: 'PINDAH_OFFERING' });
+  });
+  // Hendra & Dewi: jadwalnya sudah lewat → "Perlu keputusan" (papan 1).
+  for (const [kunci, jam] of [['hendra', '13:31'], ['dewi', '13:28']] as const) {
+    const s = data.kandidat[kunci]?.sessionId;
+    if (s) await jadwalPada(s, 2, jam);
+  }
+
   await anon.dispose();
   await api.dispose();
   await selesai();
