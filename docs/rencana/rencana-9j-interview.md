@@ -410,6 +410,12 @@ Screenshot semua tab + sedang memuat `uji/hasil/mockup-banding/tabel-pakem/` (te
   Online, link salah ditolak, WhatsApp → dibuka, luar aplikasi, jadwal ulang kandidat tidak
   hadir, kirim ulang di luar aplikasi, jatah berkurang. `cek:konsistensi` staging BERES.
 
+- **Link/lokasi per kandidat** (permintaan pemilik 5 November 2026): di jendela massal tiap
+  kandidat punya baris "Link meeting"/"Lokasi" di bawah jamnya. Kosong = ikut isian umum (tertulis
+  "Sama dengan di atas: …"); diisi = dipakai untuk kandidat itu saja, diperiksa `periksaTempat()` yang
+  sama. Mengganti Online/Offline mengosongkan isian per kandidat. Jendela satuan tidak menampilkannya.
+  Screenshot `04b-jadwal-massal-link-per-kandidat-hasil.png`.
+
 **Mockup vs hasil — jendela jadwal 1440×900** (papan 2 & 3; diukur dari halaman staging;
 screenshot `uji/hasil/mockup-banding/04-…`–`07-…-banding.png`):
 

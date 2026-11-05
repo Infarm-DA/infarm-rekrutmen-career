@@ -69,7 +69,7 @@ async function main() {
   const dlg = p.getByRole('dialog');
   await dlg.getByText('Berlaku untuk semua kandidat').waitFor();
   await dlg.getByRole('button', { name: 'Online', exact: true }).click();
-  await dlg.getByPlaceholder('https://meet.google.com/…').fill('https://meet.google.com/abc-defg-hij');
+  await dlg.getByPlaceholder('https://meet.google.com/…').first().fill('https://meet.google.com/abc-defg-hij');
   await dlg.getByPlaceholder('mis. Mohon hadir 10 menit lebih awal dan membawa KTP.').fill('Mohon bergabung 5 menit lebih awal dan siapkan KTP (contoh).');
   await dlg.getByLabel('Tanggal mulai').fill(lusa);
   await dlg.getByRole('button', { name: 'Terapkan' }).click();
@@ -79,9 +79,17 @@ async function main() {
   await diam(p, 300);
   await p.screenshot({ path: join(AKAR, '04-jadwal-massal-online-hasil.png') });
   await banding(ctx, '04-jadwal-massal-online', 2, 'jendela massal, Online, 3 kandidat');
+  // Link khusus satu kandidat (permintaan 5 November 2026): yang lain tetap ikut link umum.
+  const linkBayu = dlg.getByLabel(`Link meeting ${AWALAN} Bayu Saputra`);
+  await linkBayu.fill('https://meet.google.com/bayu-khusus');
+  await p.evaluate('document.activeElement && document.activeElement.blur()');
+  await dlg.getByText('Jadwal per kandidat').scrollIntoViewIfNeeded();
+  await diam(p, 300);
+  await p.screenshot({ path: join(AKAR, '04b-jadwal-massal-link-per-kandidat-hasil.png') });
+  await linkBayu.fill('');
 
   await dlg.getByRole('button', { name: 'Offline', exact: true }).click();
-  await dlg.getByPlaceholder('mis. Kantor Infarm Bogor, Ruang Rapat 2').fill('Kantor Infarm Bogor, Ruang Rapat 2');
+  await dlg.getByPlaceholder('mis. Kantor Infarm Bogor, Ruang Rapat 2').first().fill('Kantor Infarm Bogor, Ruang Rapat 2');
   await keAtas(p);
   await diam(p, 300);
   await p.screenshot({ path: join(AKAR, '05-jadwal-massal-offline-hasil.png') });
@@ -93,7 +101,7 @@ async function main() {
   const baris = p.locator('tr').filter({ hasText: `${AWALAN} Rina Lestari` });
   await baris.getByRole('button', { name: 'Atur jadwal & kirim' }).click();
   await p.getByRole('dialog').getByText('Berlaku untuk semua kandidat').waitFor();
-  await p.getByRole('dialog').getByPlaceholder('mis. Kantor Infarm Bogor, Ruang Rapat 2').fill('Kantor Infarm Bogor, Ruang Rapat 2');
+  await p.getByRole('dialog').getByPlaceholder('mis. Kantor Infarm Bogor, Ruang Rapat 2').first().fill('Kantor Infarm Bogor, Ruang Rapat 2');
   await keAtas(p);
   await diam(p, 300);
   await p.screenshot({ path: join(AKAR, '06-jadwal-satuan-hasil.png') });

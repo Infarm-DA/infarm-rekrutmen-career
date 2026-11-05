@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { bacaNomor } from '@/lib/whatsapp';
 import {
@@ -45,7 +45,8 @@ const KARTU = 'rounded-xl border border-zinc-200 bg-white p-[18px]';
 const ISIAN =
   'h-10 rounded-lg border border-zinc-300 bg-white px-3 text-dasar text-tinta outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-300 disabled:bg-zinc-50';
 
-type Baris = { tanggal: string; jam: string };
+/** `tempat` = link/lokasi khusus kandidat ini; kosong = ikut isian "Berlaku untuk semua". */
+type Baris = { tanggal: string; jam: string; tempat?: string };
 
 export default function JendelaJadwal({
   sasaran,
@@ -122,6 +123,11 @@ export default function JendelaJadwal({
   const penilai = users.filter((u) => pilihUser.includes(u.id));
 
   const cekTempat = periksaTempat(jenis, tempat);
+  // Tiap kandidat boleh punya link/lokasi sendiri; yang kosong memakai isian umum.
+  // Diperiksa per kandidat dengan pemeriksa yang sama dengan server.
+  const tempatDari = (b: Baris | undefined) => b?.tempat?.trim() || tempat;
+  const cekTempatKandidat = (id: string) => periksaTempat(jenis, tempatDari(jadwal[id]));
+  const tempatSalah = jalan.filter((b) => !cekTempatKandidat(b.sasaran.id).ok);
   const sekarang = Date.now();
   const waktuDari = (b: Baris | undefined) => (b && b.tanggal && b.jam ? `${b.tanggal}T${b.jam}` : '');
   const belumLengkap = jalan.filter((b) => waktuDari(jadwal[b.sasaran.id]) === '');
@@ -136,7 +142,7 @@ export default function JendelaJadwal({
   const nomorSalah = lewatWa ? jalan.filter((b) => !b.telepon || !bacaNomor(b.telepon).ok) : [];
 
   const dasarSah =
-    jalan.length > 0 && cekTempat.ok && belumLengkap.length === 0 && sudahLewat.length === 0 && !kemajuan;
+    jalan.length > 0 && tempatSalah.length === 0 && belumLengkap.length === 0 && sudahLewat.length === 0 && !kemajuan;
   const bisaKirim =
     dasarSah &&
     !(kandidatEmail && (!templateEmailSiap || tanpaEmail.length > 0)) &&
@@ -152,7 +158,14 @@ export default function JendelaJadwal({
       return;
     }
     setOtoGalat(null);
-    setJadwal(Object.fromEntries(jalan.map((b, i) => [b.sasaran.id, { tanggal: r.waktu[i].slice(0, 10), jam: r.waktu[i].slice(11, 16) }])));
+    setJadwal((lama) =>
+      Object.fromEntries(
+        jalan.map((b, i) => [
+          b.sasaran.id,
+          { ...lama[b.sasaran.id], tanggal: r.waktu[i].slice(0, 10), jam: r.waktu[i].slice(11, 16) },
+        ]),
+      ),
+    );
   }
 
   async function mintaKirim() {
@@ -171,7 +184,7 @@ export default function JendelaJadwal({
   }
 
   async function simpan(simpanSaja: boolean) {
-    if (jalanRef.current || !cekTempat.ok) return;
+    if (jalanRef.current || tempatSalah.length > 0) return;
     jalanRef.current = true;
     setTanya(null);
     setGalat(null);
@@ -181,11 +194,13 @@ export default function JendelaJadwal({
     const berhasil: { sesiId: string; nama: string }[] = [];
     let n = 0;
     for (const b of jalan) {
+      const ct = cekTempatKandidat(b.sasaran.id);
+      const lokasi = ct.ok ? ct.lokasi : '';
       const umum = {
         mulai: waktuDari(jadwal[b.sasaran.id]),
         menit,
         jenis,
-        lokasi: cekTempat.lokasi,
+        lokasi,
         catatan: catatan.trim() || undefined,
         kabar: simpanSaja ? 'SIMPAN' : saluran,
         ...(saluran === 'LUAR' && !simpanSaja ? { keteranganLuar: keteranganLuar.trim(), formLewat } : {}),
@@ -202,7 +217,7 @@ export default function JendelaJadwal({
           : await fetch(`/api/hrd/lamaran/${b.sasaran.id}`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ action: 'INTERVIEW_LANGSUNG', ...umum, lokasi: cekTempat.lokasi, userIds: pilihUser, tamu: [] }),
+              body: JSON.stringify({ action: 'INTERVIEW_LANGSUNG', ...umum, userIds: pilihUser, tamu: [] }),
             }).catch(() => null);
       const json = res ? await res.json().catch(() => ({})) : {};
       if (!res?.ok) gagal.push(`${b.nama}: ${json.message ?? (res ? 'gagal' : 'jaringan terputus')}`);
@@ -297,7 +312,13 @@ export default function JendelaJadwal({
                     <SaklarSegmen
                       label="Jenis interview"
                       nilai={jenis}
-                      onPilih={setJenis}
+                      onPilih={(j: JenisInterview) => {
+                        // Link dan alamat beda arti — isian per kandidat dikosongkan.
+                        setJenis(j);
+                        setJadwal((lama) =>
+                          Object.fromEntries(Object.entries(lama).map(([k, v]) => [k, { ...v, tempat: '' }])),
+                        );
+                      }}
                       pilihan={[
                         { kunci: 'OFFLINE', teks: 'Offline' },
                         { kunci: 'ONLINE', teks: 'Online' },
@@ -328,12 +349,15 @@ export default function JendelaJadwal({
                 <span className="mt-1.5 block text-meta text-tinta-redup">
                   {jenis === 'ONLINE' ? (
                     <>
-                      Buat link-nya sendiri lalu tempel di sini. Pilih <strong>Offline</strong> untuk mengisi alamat/ruangan
-                      sebagai gantinya.
+                      Buat link-nya sendiri lalu tempel di sini.
+                      {jalan.length > 1 && ' Dipakai semua kandidat, kecuali yang diberi link sendiri di tabel bawah.'} Pilih{' '}
+                      <strong>Offline</strong> untuk mengisi alamat/ruangan sebagai gantinya.
                     </>
                   ) : (
                     <>
-                      Alamat atau ruangan. Pilih <strong>Online</strong> untuk menempel link meeting.
+                      Alamat atau ruangan.
+                      {jalan.length > 1 && ' Dipakai semua kandidat, kecuali yang diberi lokasi sendiri di tabel bawah.'} Pilih{' '}
+                      <strong>Online</strong> untuk menempel link meeting.
                     </>
                   )}
                 </span>
@@ -406,10 +430,13 @@ export default function JendelaJadwal({
                     const sudahIsi = b.formSebelumnya !== null && b.formSebelumnya.status !== 'MENUNGGU';
                     const w = waktuDari(r);
                     const lewatJam = w !== '' && new Date(`${w}:00+07:00`).getTime() <= sekarang;
+                    const ctK = cekTempatKandidat(b.sasaran.id);
+                    const sendiri = (r.tempat ?? '').trim() !== '';
                     return (
-                      <tr key={b.sasaran.id}>
-                        <td className="border-b border-zinc-100 px-2.5 py-2.5 font-semibold text-tinta">{b.nama}</td>
-                        <td className="border-b border-zinc-100 px-2.5 py-2.5">
+                      <Fragment key={b.sasaran.id}>
+                      <tr>
+                        <td className="px-2.5 pb-1.5 pt-2.5 font-semibold text-tinta">{b.nama}</td>
+                        <td className="px-2.5 pb-1.5 pt-2.5">
                           <input
                             type="date"
                             aria-label={`Tanggal interview ${b.nama}`}
@@ -418,11 +445,11 @@ export default function JendelaJadwal({
                             className={`${ISIAN} w-full`}
                           />
                         </td>
-                        <td className="border-b border-zinc-100 px-2.5 py-2.5">
+                        <td className="px-2.5 pb-1.5 pt-2.5">
                           <PilihJam nilai={r.jam} onUbah={(j) => ubah({ jam: j })} />
                           {lewatJam && <span className="mt-1 block text-meta text-rose-600">Sudah lewat</span>}
                         </td>
-                        <td className="border-b border-zinc-100 px-2.5 py-2.5">
+                        <td className="px-2.5 pb-1.5 pt-2.5">
                           {!b.bisaKirimForm ? (
                             <span className="text-meta text-tinta-redup">—</span>
                           ) : sudahIsi ? (
@@ -432,6 +459,32 @@ export default function JendelaJadwal({
                           )}
                         </td>
                       </tr>
+                      {jalan.length > 1 && (
+                      <tr>
+                        <td className="border-b border-zinc-100 px-2.5 pb-2.5 text-meta text-tinta-redup">
+                          {jenis === 'ONLINE' ? 'Link meeting' : 'Lokasi'}
+                        </td>
+                        <td colSpan={3} className="border-b border-zinc-100 px-2.5 pb-2.5">
+                          <input
+                            value={r.tempat ?? ''}
+                            onChange={(e) => ubah({ tempat: e.target.value })}
+                            maxLength={500}
+                            aria-label={`${jenis === 'ONLINE' ? 'Link meeting' : 'Lokasi'} ${b.nama}`}
+                            placeholder={tempat.trim() ? `Sama dengan di atas: ${tempat.trim()}` : jenis === 'ONLINE' ? 'https://meet.google.com/…' : 'mis. Kantor Infarm Bogor, Ruang Rapat 2'}
+                            className={`${ISIAN} w-full`}
+                          />
+                          {!ctK.ok && (sendiri || tempat.trim() !== '') && (
+                            <span className="mt-1 block text-meta text-rose-600">{ctK.sebab}</span>
+                          )}
+                          {!ctK.ok && !sendiri && tempat.trim() === '' && (
+                            <span className="mt-1 block text-meta text-tinta-redup">
+                              Isi di sini, atau isi {jenis === 'ONLINE' ? 'link' : 'lokasi'} umum di atas.
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                      )}
+                      </Fragment>
                     );
                   })}
                 </tbody>
