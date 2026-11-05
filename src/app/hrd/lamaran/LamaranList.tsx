@@ -42,10 +42,12 @@ import type { BarisJawaban } from '@/lib/screening-tampil';
 import { keadaanScreening, type KeadaanScreening } from '@/lib/screening';
 import {
   KEADAAN_BERCHIP,
+  KEADAAN_BERCHIP_INTERVIEW,
   TAB_BERCHIP,
   TAB_BOLEH_PUTUSKAN,
   TAB_TERTUTUP,
   type KeadaanBaris,
+  type KeadaanInterview,
   type PaketTahap,
   type TabLamaran,
 } from '@/lib/tahap';
@@ -238,6 +240,22 @@ export type LamaranItem = {
    */
   penilaian: { isi: number; total: number; berubah: number } | null;
   /**
+   * Tab Interview (9j, Tahap 4): kolom "Jadwal interview", keterangan undangan,
+   * tanda tidak hadir, dan boleh-tidaknya aksi barunya — semua dihitung server
+   * (`interview-aksi.ts`, aturan yang sama dengan route sesi). null di tab lain.
+   */
+  interview: {
+    /** `ONLINE` / `OFFLINE`; null = tidak tercatat (tidak ditebak — jawaban benturan 4). */
+    jenis: string | null;
+    lokasi: string | null;
+    /** Saluran undangan terakhir: EMAIL / WHATSAPP / LUAR; null = belum dikirim. */
+    saluran: string | null;
+    /** Nama yang menandai tidak hadir (HRD atau penilai); null = tidak bertanda. */
+    tidakHadirOleh: string | null;
+    tandaiTidakHadir: { boleh: true } | { boleh: false; sebab: string };
+    pindahOffering: { boleh: true } | { boleh: false; sebab: string };
+  } | null;
+  /**
    * Tautan screening TERAKHIR untuk lamaran ini, kalau ada.
    *
    * Yang dikirim datanya, bukan kesimpulannya. Keadaannya dihitung
@@ -351,17 +369,9 @@ function keadaanSesudahTes(it: LamaranItem): { text: string; cls: string } | nul
   const s = it.sesudahTes;
   if (!s) return null;
 
-  if (it.tab === 'INTERVIEW') {
-    if (!s.interviewAt) {
-      return { text: 'belum dijadwalkan', cls: 'bg-amber-100 text-amber-800' };
-    }
-    const waktu = new Date(s.interviewAt).toLocaleString('id-ID', {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-      timeZone: 'Asia/Jakarta',
-    });
-    return { text: `interview ${waktu} WIB`, cls: 'bg-zinc-100 text-zinc-600' };
-  }
+  // Tab Interview (9j, Tahap 4): keadaannya lencana tersendiri dan jadwalnya
+  // kolom "Jadwal interview" — tidak diulang sebagai pil di sini.
+  if (it.tab === 'INTERVIEW') return null;
 
   // Tab Hasil interview digabung ke Interview (9j); hasil Lolos tanpa penawaran
   // kini di Offering — keadaannya "penawaran belum disiapkan".
@@ -466,13 +476,14 @@ type Tindakan =
   | 'TINJAU_HASIL'
   | 'ATUR_JADWAL'
   | 'INTERVIEW_LANGSUNG'
-  | 'WA_INTERVIEW'
   | 'BUKA_SESI'
   | 'PERPANJANG'
   | 'LIHAT_LINK'
   | 'KIRIM_ULANG'
   | 'SESUAIKAN_TES'
-  | 'RELINK';
+  | 'RELINK'
+  | 'KIRIM_ULANG_INTERVIEW'
+  | 'TANDA_TIDAK_HADIR';
 // Cadangan · Mengundurkan diri · Tidak lolos TIDAK lagi diatur per tab di
 // sini (21 Oktober 2026): ketiganya ada di SETIAP tab, dipilih `tidakLolos`
 // per baris — lihat kelompok keputusan di `tindakanBaris()`.
@@ -664,7 +675,9 @@ const TINDAKAN_TAB: Record<TabLamaran, readonly Tindakan[]> = {
    * tanpa sesi — lowongannya tanpa psikotes, jadi tahap itu dilewati otomatis.
    * Tombolnya "Atur jadwal & kirim"; sesinya dibuat saat jadwal disimpan.
    */
-  INTERVIEW: ['ATUR_JADWAL', 'INTERVIEW_LANGSUNG', 'WA_INTERVIEW', 'TINJAU_HASIL', 'BUKA_SESI'],
+  // 9j (Tahap 4): "Ubah jadwal", "Kirim WA undangan", dan "Buka sesinya" DIBUANG
+  // (jawaban benturan 16). Jadwal berubah hanya lewat "Jadwalkan ulang".
+  INTERVIEW: ['ATUR_JADWAL', 'INTERVIEW_LANGSUNG', 'TINJAU_HASIL', 'KIRIM_ULANG_INTERVIEW', 'TANDA_TIDAK_HADIR'],
   OFFERING: ['TINJAU_HASIL', 'BUKA_SESI'],
   BERGABUNG: ['TINJAU_HASIL', 'BUKA_SESI'],
   MENGUNDURKAN_DIRI: ['TINJAU_HASIL', 'BUKA_SESI'],
@@ -712,6 +725,8 @@ const MASSAL_TAB: Record<
     | 'PINDAH_PSIKOTES'
     | 'PINDAH_INTERVIEW'
     | 'CADANGKAN_TES'
+    | 'ATUR_JADWAL_MASSAL'
+    | 'PINDAH_OFFERING'
   )[]
 > = {
   // 'TUNDA' = "Cadangan" massal sejak 21 Oktober 2026 (aksi CADANGAN).
@@ -775,7 +790,10 @@ const MASSAL_TAB: Record<
    * Yang bisa diborong pengirimannya: HRD menjadwalkan semua orang dulu
    * (simpan tanpa kirim), lalu mengirimkan undangannya sekaligus dari sini.
    */
-  INTERVIEW: ['KIRIM_UNDANGAN'],
+  // 9j butir 3 (Tahap 4): Atur jadwal & kirim undangan · Pindahkan ke Offering ·
+  // Cadangkan · Tidak lolos. "Kirim undangan interview" massal yang lama
+  // dilebur ke jendela jadwal massal (Tahap 5).
+  INTERVIEW: ['ATUR_JADWAL_MASSAL', 'PINDAH_OFFERING', 'TUNDA', 'TIDAK_LOLOS'],
   OFFERING: [],
   BERGABUNG: [],
   MENGUNDURKAN_DIRI: [],
@@ -1376,6 +1394,9 @@ export default function LamaranList({
    * sama-sama terpenuhi — tombol yang muncul di tempat yang salah DIPAKAI di
    * tempat yang salah.
    */
+  /** Tab Interview punya kolom "Jadwal interview" (9j, Tahap 4). */
+  const adaJadwal = tab === 'INTERVIEW';
+
   function tindakanBaris(it: LamaranItem): ButirTindakan[] {
     const sedang = busy === it.id;
     const bolehDiTab = (t: Tindakan) => TINDAKAN_TAB[it.tab].includes(t);
@@ -1410,28 +1431,83 @@ export default function LamaranList({
     // Lembar Kandidat: kandidat tanpa psikotes tetap bisa dibuka kalau sudah
     // ada penilai — tab Penilaian interview-lah isinya.
     const adaPenilai = (it.penilaian?.total ?? 0) > 0;
-    if (it.testSessionId && (!it.tanpaTes || adaPenilai) && bolehDiTab('TINJAU_HASIL')) {
-      const keNilai = adaPenilai && it.tab === 'INTERVIEW';
+    /**
+     * TAB INTERVIEW (9j butir 2, Tahap 4 rencana 9j). Tombol utama per keadaan:
+     * Belum dijadwalkan → "Atur jadwal & kirim"; Terjadwal / Tidak hadir →
+     * "Jadwalkan ulang"; Perlu keputusan → "Tinjau hasil". Menu ⋯: Tinjau hasil ·
+     * Kirim ulang undangan · Tandai tidak hadir, lalu keputusan, lalu Detail.
+     *
+     * Sementara (sampai Tahap 5–6): "Jadwalkan ulang" membuka jendela jadwal yang
+     * ada, dan "Kirim ulang undangan" jendela kirim undangan (email) yang ada.
+     */
+    if (it.tab === 'INTERVIEW') {
+      const k = it.keadaan;
+      if (it.testSessionId && bolehDiTab('ATUR_JADWAL') && k !== 'PERLU_KEPUTUSAN') {
+        tambah('ATUR_JADWAL', true, (kelas) => (
+          <button onClick={() => bukaJadwal(it.testSessionId!)} disabled={sedang} className={kelas}>
+            {it.sesudahTes?.interviewAt ? 'Jadwalkan ulang' : 'Atur jadwal & kirim'}
+          </button>
+        ));
+      }
+      // Tinjau hasil selalu ada di Interview — di sanalah penilaian penilai
+      // dibaca dan (Tahap 7) keputusannya diambil, walau tanpa psikotes.
+      if (it.testSessionId && bolehDiTab('TINJAU_HASIL')) {
+        tambah('TINJAU_HASIL', k === 'PERLU_KEPUTUSAN', (kelas) => (
+          <button onClick={() => bukaHasil(it.testSessionId!, it.tab, adaPenilai)} className={kelas}>
+            Tinjau hasil
+          </button>
+        ));
+      }
+      if (it.testSessionId && it.sesudahTes?.interviewAt && bolehDiTab('KIRIM_ULANG_INTERVIEW')) {
+        tambah('KIRIM_ULANG_INTERVIEW', false, (kelas) => (
+          <button onClick={() => setUndanganMassalFor([it.id])} disabled={sedang} className={kelas}>
+            Kirim ulang undangan
+          </button>
+        ));
+      }
+      // Tanda tidak hadir (jawaban benturan 5 & 7): hanya sesudah jam mulai.
+      // Yang belum boleh TETAP tampil, mati, beserta sebabnya — pola Tidak lolos.
+      if (it.testSessionId && it.interview && bolehDiTab('TANDA_TIDAK_HADIR')) {
+        const sid = it.testSessionId;
+        if (k === 'TIDAK_HADIR') {
+          tambah('TANDA_TIDAK_HADIR', false, (kelas) => (
+            <button
+              onClick={() =>
+                void aksiSesi(it.id, sid, { action: 'HAPUS_TIDAK_HADIR' }, 'Tanda tidak hadir dihapus.')
+              }
+              disabled={sedang}
+              className={kelas}
+            >
+              Hapus tanda tidak hadir
+            </button>
+          ));
+        } else {
+          const b = it.interview.tandaiTidakHadir;
+          tambah('TANDA_TIDAK_HADIR', false, (kelas) =>
+            b.boleh ? (
+              <button
+                onClick={() =>
+                  void aksiSesi(it.id, sid, { action: 'TANDAI_TIDAK_HADIR' }, 'Kandidat ditandai tidak hadir.')
+                }
+                disabled={sedang}
+                className={kelas}
+              >
+                Tandai tidak hadir
+              </button>
+            ) : (
+              <button disabled title={b.sebab} className={kelas}>
+                Tandai tidak hadir
+                <span className="mt-0.5 block text-label font-normal text-tinta-redup">{b.sebab}</span>
+              </button>
+            ),
+          );
+        }
+      }
+    }
+    if (it.tab !== 'INTERVIEW' && it.testSessionId && (!it.tanpaTes || adaPenilai) && bolehDiTab('TINJAU_HASIL')) {
       tambah('TINJAU_HASIL', it.tab === 'PSIKOTES' && it.keadaan !== 'LINK_BARU_BELUM_DIKIRIM', (kelas) => (
-        <button onClick={() => bukaHasil(it.testSessionId!, it.tab, keNilai)} className={kelas}>
-          {it.tab === 'PSIKOTES' ? 'Tinjau hasil' : keNilai ? 'Tinjau penilaian & hasil' : 'Tinjau hasil sebelumnya'}
-        </button>
-      ));
-    }
-    if (it.testSessionId && bolehDiTab('ATUR_JADWAL')) {
-      tambah('ATUR_JADWAL', true, (kelas) => (
-        <button onClick={() => bukaJadwal(it.testSessionId!)} className={kelas}>
-          {it.sesudahTes?.interviewAt ? 'Ubah jadwal' : 'Atur jadwal & kirim'}
-        </button>
-      ));
-    }
-    /* WhatsApp undangan interview ke kandidat, lewat template HRD
-       (22 September 2026). Untuk kirim ulang atau sesudah jadwal diubah —
-       tombol ini tidak mengubah jadwal apa pun. */
-    if (it.testSessionId && it.sesudahTes?.interviewAt && bolehDiTab('WA_INTERVIEW')) {
-      tambah('WA_INTERVIEW', false, (kelas) => (
-        <button onClick={() => setWaInterviewFor(it.testSessionId!)} className={kelas}>
-          Kirim WA undangan
+        <button onClick={() => bukaHasil(it.testSessionId!, it.tab, false)} className={kelas}>
+          {it.tab === 'PSIKOTES' ? 'Tinjau hasil' : 'Tinjau hasil sebelumnya'}
         </button>
       ));
     }
@@ -1442,17 +1518,10 @@ export default function LamaranList({
       // persis di satu baris membuat orang menekan yang mana saja.
       tambah(
         'BUKA_SESI',
-        // Sementara (Tahap 3 rencana 9j): "Perlu keputusan" di tab Interview
-        // gabungan masih dicatat di halaman sesi — tombol keputusannya sendiri
-        // datang di Tahap 4 & 7.
-        !(it.tab === 'MENGUNDURKAN_DIRI' || (it.tab === 'INTERVIEW' && it.keadaan !== 'PERLU_KEPUTUSAN') || it.tab === 'PSIKOTES'),
+        !(it.tab === 'MENGUNDURKAN_DIRI' || it.tab === 'PSIKOTES'),
         (kelas) => (
           <Link href={`/hrd/sessions/${it.testSessionId}`} className={kelas}>
-            {it.tab === 'INTERVIEW'
-              ? it.keadaan === 'PERLU_KEPUTUSAN'
-                ? 'Catat hasil interview'
-                : 'Buka sesinya'
-              : it.tab === 'OFFERING' && !it.sesudahTes?.offerStatus
+            {it.tab === 'OFFERING' && !it.sesudahTes?.offerStatus
                 ? 'Siapkan penawaran'
                 : it.tab === 'OFFERING'
                   ? // Tab Offering memuat penawaran yang masih ditunggu
@@ -2012,6 +2081,8 @@ export default function LamaranList({
   const [tanyaPindah, setTanyaPindah] = useState<string[] | null>(null);
   /** Pindahkan ke Interview / Cadangkan atas hasil tes, massal (9g) — tab Psikotes. */
   const [tanyaKeputusanTes, setTanyaKeputusanTes] = useState<{ jenis: 'INTERVIEW' | 'RESERVE'; ids: string[] } | null>(null);
+  /** "Pindahkan ke Offering" massal di tab Interview (9j butir 3 & 9). */
+  const [tanyaOffering, setTanyaOffering] = useState<string[] | null>(null);
   /** Jendela Tidak lolos dengan pilihan kabar (20 Oktober 2026). */
   /**
    * `alasanAwal` = catatan yang sudah diketik di jendela Tinjau jawaban /
@@ -2405,6 +2476,26 @@ export default function LamaranList({
       usulanPositionId: usulan?.id ?? null,
       ketikanTakCocok: usulan ? null : ketikan || null,
     };
+  }
+
+  /** Aksi atas SESI dari baris (tab Interview, 9j): tanda tidak hadir. Pola `act()`. */
+  async function aksiSesi(id: string, sessionId: string, body: Record<string, unknown>, kabar: string) {
+    setBusy(id);
+    setError(null);
+    setNotice(null);
+    const res = await fetch(`/api/hrd/sessions/${sessionId}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }).catch(() => null);
+    const json = res ? await res.json().catch(() => ({})) : {};
+    setBusy(null);
+    if (!res || !res.ok) {
+      setError(json.message ?? 'Tindakan gagal.');
+      return;
+    }
+    setNotice(kabar);
+    router.refresh();
   }
 
   async function act(id: string, body: Record<string, unknown>) {
@@ -2872,6 +2963,28 @@ export default function LamaranList({
                   </button>
                 )}
 
+                {/* Tab Interview (9j butir 3). "Atur jadwal & kirim undangan" =
+                    jendela jadwal MASSAL, dibangun Tahap 5 — sampai saat itu
+                    tombolnya tampil mati beserta sebabnya, dan jadwal diatur per
+                    baris. */}
+                {MASSAL_TAB[tab].includes('ATUR_JADWAL_MASSAL') && (
+                  <button
+                    disabled
+                    title="Jendela jadwal massal menyusul (Tahap 5) — sementara atur jadwal per baris."
+                    className={kelasTombol('sekunder', 'kecil')}
+                  >
+                    Atur jadwal &amp; kirim undangan…
+                  </button>
+                )}
+                {MASSAL_TAB[tab].includes('PINDAH_OFFERING') && (
+                  <button
+                    onClick={() => setTanyaOffering(terpilih.map((i) => i.id))}
+                    className={kelasTombol('utama', 'kecil')}
+                  >
+                    Pindahkan ke Offering…
+                  </button>
+                )}
+
                 {/* Tombolnya SELALU muncul, walau pilihannya nanti ditolak —
                     aturan yang sama dengan hapus lowongan, dan alasannya sama:
                     penolakannya sendiri yang perlu dibaca. Yang mencentang dua
@@ -3183,6 +3296,33 @@ export default function LamaranList({
               ))}
             </>
           )}
+          {/* CHIP tab Interview (9j butir 2) — empat keadaan, SELALU tampil
+              (juga yang nol, seperti mockup papan 1). Angkanya dari server. */}
+          {perKeadaan && tab === 'INTERVIEW' && (
+            <>
+              <ChipSaring
+                aktif={keadaanDipilih === null}
+                onClick={() => {
+                  setPilih([]);
+                  if (keadaanDipilih !== null) router.push(alamatDengan({ keadaan: null, hal: 1 }));
+                }}
+              >
+                Semua {jumlah(tab)}
+              </ChipSaring>
+              {KEADAAN_BERCHIP_INTERVIEW.map((k) => (
+                <ChipSaring
+                  key={k}
+                  aktif={keadaanDipilih === k}
+                  onClick={() => {
+                    setPilih([]);
+                    if (keadaanDipilih !== k) router.push(alamatDengan({ keadaan: k, hal: 1 }));
+                  }}
+                >
+                  {LABEL_KEADAAN_INTERVIEW[k].teks} {perKeadaan[k]}
+                </ChipSaring>
+              ))}
+            </>
+          )}
           {/* CHIP LENCANA tab "Psikotes & Tes teknis" (9i Tahap 7) — sama dengan
               lencana baris, dihitung server. "Link baru belum dikirim" hanya
               kalau ada isinya. */}
@@ -3382,7 +3522,7 @@ export default function LamaranList({
           isinya. Tanpa itu, tiap tab menghitung lebarnya sendiri dari isi yang
           kebetulan ada — nama panjang di satu tab menggeser seluruh kolom, dan
           berpindah tab terasa seperti berpindah tabel. */}
-      <table className={`${KELAS_TABEL.tabel} min-w-[76rem] table-fixed`}>
+      <table className={`${KELAS_TABEL.tabel} ${adaJadwal ? 'min-w-[84rem]' : 'min-w-[76rem]'} table-fixed`}>
         {/* Lebar kolom (21 Oktober 2026, permintaan HRD): Status, Diterima, dan
             Tindakan berlebar TETAP sesempit isinya; Pelamar, Posisi, dan CV
             sengaja TANPA lebar, jadi `table-fixed` membagi sisanya sama rata —
@@ -3395,13 +3535,18 @@ export default function LamaranList({
             dan kolom Pilih + Pelamar menempel di kiri. Lebar tidak pernah
             ditentukan isi, jadi tidak bergeser antar tab atau saringan. */}
         <colgroup>
+          {/* Tab Interview (9j, Tahap 4): kolom "Jadwal interview" disisipkan
+              sesudah Status; Status, CV, dan Tindakan sedikit dipersempit supaya
+              tabel tetap muat 1440px tanpa gulir menyamping (Pelamar & Posisi
+              tetap berbagi sisanya). */}
           <col className="w-10" />
           <col />
-          <col className="w-[14rem]" />
+          <col className={adaJadwal ? 'w-[15rem]' : 'w-[14rem]'} />
+          {adaJadwal && <col className="w-[12.5rem]" />}
           <col />
           <col className="w-[8.5rem]" />
-          <col className="w-[11rem]" />
-          <col className="w-[16rem]" />
+          <col className={adaJadwal ? 'w-[9rem]' : 'w-[11rem]'} />
+          <col className={adaJadwal ? 'w-[13.5rem]' : 'w-[16rem]'} />
         </colgroup>
         {/* `sticky` supaya kepala kolom tetap terlihat selagi isinya digulir.
             `z-10` menahannya di atas isi baris; tanpa itu, keping CV dan lencana
@@ -3433,6 +3578,11 @@ export default function LamaranList({
             </th>
             <th scope="col" className={`${KELAS_TABEL.kepala} sticky left-10 z-20`}>Pelamar</th>
             <th scope="col" className={KELAS_TABEL.kepala}>Status</th>
+            {adaJadwal && (
+              <th scope="col" className={KELAS_TABEL.kepala}>
+                Jadwal interview <span aria-hidden>▲</span>
+              </th>
+            )}
             <th scope="col" className={KELAS_TABEL.kepala}>Posisi</th>
             <th scope="col" className={KELAS_TABEL.kepala}>Diterima</th>
             <th scope="col" className={KELAS_TABEL.kepala}>CV</th>
@@ -3451,7 +3601,7 @@ export default function LamaranList({
           berbunyi begitu. */}
       {tampil.length === 0 && (
         <tr>
-          <td colSpan={KOLOM_TABEL} className="px-4 py-12 text-center text-isi text-tinta-redup">
+          <td colSpan={KOLOM_TABEL + (adaJadwal ? 1 : 0)} className="px-4 py-12 text-center text-isi text-tinta-redup">
             {totalLamaran === 0
               ? 'Belum ada lamaran tercatat. Tekan “+ Input lamaran” untuk mengetik pelamar satu per satu, mengimpor CSV, atau menarik lamaran dari mailbox.'
               : tab === 'BELUM_SCREENING'
@@ -3584,7 +3734,7 @@ export default function LamaranList({
                 {/* Paling tinggi DUA baris lencana (21 Oktober 2026). Yang
                     melampauinya terpotong — keadaan lengkapnya tetap terbaca di
                     jendela tinjauan dan Rincian. */}
-                <div className="flex max-h-[2.875rem] flex-wrap items-center gap-1.5 overflow-hidden">
+                <div className={`flex ${it.tab === 'INTERVIEW' ? 'max-h-[3.5rem]' : 'max-h-[2.875rem]'} flex-wrap items-center gap-1.5 overflow-hidden`}>
                   {/**
                    * SATU lencana status per baris (29 Agustus 2026).
                    *
@@ -3617,6 +3767,38 @@ export default function LamaranList({
                     // "Belum screening", "Lolos CV", "Dipertimbangkan".
                     if (it.tab === 'BELUM_SCREENING') {
                       return <Pil {...badge} />;
+                    }
+                    // Interview (9j, Tahap 4, mockup papan 1): lencana keadaan di
+                    // baris pertama, keterangannya di baris kedua — yang relevan
+                    // untuk keadaan itu saja.
+                    if (it.tab === 'INTERVIEW') {
+                      const k = it.keadaan as KeadaanInterview;
+                      const lbl = LABEL_KEADAAN_INTERVIEW[k] ?? null;
+                      const iv = it.interview;
+                      const und = sebutanUndangan(iv?.saluran ?? null);
+                      return (
+                        <>
+                          {lbl && <Lencana nada={lbl.nada}>{lbl.teks}</Lencana>}
+                          {/* Kolom ini lebih sempit daripada di mockup (Diterima & CV
+                              tetap ada — jawaban benturan 1): formulir menumpang di
+                              baris lencana supaya sel tetap dua baris. */}
+                          {k === 'TERJADWAL' && it.screening && (
+                            <Lencana nada={it.screening.status === 'MENUNGGU' ? 'amber' : 'hijau'}>
+                              {it.screening.status === 'MENUNGGU' ? 'formulir belum diisi' : 'formulir diisi'}
+                            </Lencana>
+                          )}
+                          <span className="basis-full" aria-hidden />
+                          {k === 'TIDAK_HADIR' && iv?.tidakHadirOleh && (
+                            <span className="truncate text-meta text-tinta-redup">ditandai {iv.tidakHadirOleh}</span>
+                          )}
+                          {k === 'PERLU_KEPUTUSAN' && it.penilaian && (
+                            <Lencana nada="netral">
+                              {it.penilaian.isi} dari {it.penilaian.total} penilai mengisi
+                            </Lencana>
+                          )}
+                          {k === 'TERJADWAL' && <Lencana nada={und.nada}>{und.teks}</Lencana>}
+                        </>
+                      );
                     }
                     // Lolos CV & Psikotes (20 Oktober 2026, mockup): keadaan
                     // tautannya, dengan kata — bukan warna saja.
@@ -3709,21 +3891,8 @@ export default function LamaranList({
                     const k = keadaanSesudahTes(it);
                     return k ? <Pil {...k} /> : null;
                   })()}
-                  {/* Lembar Kandidat: formulir data diri di tab Interview (keputusan
-                      HRD T5) — hanya tulisan, tanpa tombol. Datanya tautan FORM
-                      yang sudah termuat bersama baris. */}
-                  {it.tab === 'INTERVIEW' && it.screening && (
-                    <Pil
-                      text={it.screening.status === 'MENUNGGU' ? 'formulir belum diisi' : 'formulir diisi'}
-                      cls={it.screening.status === 'MENUNGGU' ? 'bg-zinc-100 text-zinc-600' : 'bg-brand-100 text-brand-800'}
-                    />
-                  )}
-                  {it.tab === 'INTERVIEW' && it.penilaian && (
-                    <Pil
-                      text={`${it.penilaian.isi} dari ${it.penilaian.total} penilai mengisi`}
-                      cls="bg-zinc-100 text-zinc-600"
-                    />
-                  )}
+                  {/* Formulir data diri & "N dari M penilai" tab Interview kini di
+                      cabang Interview di atas (9j, Tahap 4) — per keadaan. */}
                   {it.tab === 'INTERVIEW' && (it.penilaian?.berubah ?? 0) > 0 && (
                     <Pil text="penilaian berubah" cls="bg-amber-100 text-amber-800" />
                   )}
@@ -3746,6 +3915,38 @@ export default function LamaranList({
                   )}
                 </div>
               </td>
+              {/* JADWAL INTERVIEW (9j, Tahap 4) — tanggal & jam WIB, lalu
+                  Online/Offline + lokasi atau link. Jenis yang tidak tercatat
+                  TIDAK ditebak (jawaban benturan 4): lokasinya saja. */}
+              {adaJadwal && (
+                <td className={`${KELAS_TABEL.sel} overflow-hidden`}>
+                  {it.sesudahTes?.interviewAt ? (
+                    <>
+                      <span className="block whitespace-nowrap text-tinta">
+                        {new Date(it.sesudahTes.interviewAt).toLocaleString('id-ID', {
+                          dateStyle: 'medium',
+                          timeStyle: 'short',
+                          timeZone: 'Asia/Jakarta',
+                        })}{' '}
+                        WIB
+                      </span>
+                      {(() => {
+                        const iv = it.interview;
+                        const jenis = iv?.jenis === 'ONLINE' ? 'Online' : iv?.jenis === 'OFFLINE' ? 'Offline' : null;
+                        const teks = [jenis, iv?.lokasi?.trim() || null].filter(Boolean).join(' · ');
+                        return teks ? (
+                          <span className="block truncate text-meta text-tinta-redup" title={teks}>
+                            {teks}
+                          </span>
+                        ) : null;
+                      })()}
+                    </>
+                  ) : (
+                    <span className="text-zinc-400">—</span>
+                  )}
+                </td>
+              )}
+
 
               {/**
                * Kolom posisi menampilkan **PEMETAAN HRD**, bukan ketikan
@@ -3957,7 +4158,7 @@ export default function LamaranList({
                 sel Tindakan. */}
             {adaPanel && (
             <tr>
-              <td colSpan={KOLOM_TABEL} className={`${KELAS_TABEL.sel} px-4 pt-0`}>
+              <td colSpan={KOLOM_TABEL + (adaJadwal ? 1 : 0)} className={`${KELAS_TABEL.sel} px-4 pt-0`}>
 
             {/* Panel tolak di baris DIGANTI jendela Tidak lolos berpilihan kabar (20 Oktober 2026). */}
 
@@ -4270,7 +4471,10 @@ export default function LamaranList({
             {/* Tiga kelompok, dipisah garis (mockup `LolosCV`, 21 Oktober
                 2026): keputusan · rincian · tindakan tahap. Kelompok yang
                 kosong tidak menyisakan garis. */}
-            {(['keputusan', 'rincian', 'lain'] as const)
+            {(it.tab === 'INTERVIEW'
+              ? // Mockup papan 1 (9j): tindakan tahap dulu, lalu keputusan, lalu Detail.
+                (['lain', 'keputusan', 'rincian'] as const)
+              : (['keputusan', 'rincian', 'lain'] as const))
               .map((g) => pisahTindakan(it).lain.filter((b) => b.grup === g))
               .filter((isi) => isi.length > 0)
               .map((isi, i) => (
@@ -5110,6 +5314,61 @@ export default function LamaranList({
           </Penegasan>
         );
       })()}
+      {/* Pindahkan ke Offering, MASSAL (9j butir 3 & 9; jawaban benturan 9) — =
+          hasil interview "Lolos", lewat route sesi. Yang jadwalnya belum dimulai,
+          belum dijadwalkan, atau bertanda tidak hadir DILEWATI beserta sebabnya
+          (`bolehPindahOffering()`, aturan yang sama dengan server). */}
+      {tanyaOffering && (() => {
+        const daftar = tanyaOffering
+          .map((id) => items.find((i) => i.id === id))
+          .filter((i): i is LamaranItem => Boolean(i));
+        const sebab = (i: LamaranItem) => {
+          if (!i.testSessionId || !i.interview) return 'Belum dijadwalkan.';
+          const b = i.interview.pindahOffering;
+          return b.boleh ? null : b.sebab;
+        };
+        const jalan = daftar.filter((i) => sebab(i) === null);
+        const lewat = daftar.filter((i) => sebab(i) !== null).map((i) => `${i.applicantName ?? i.applicantEmail}: ${sebab(i)}`);
+        return (
+          <Penegasan
+            judul={`Pindahkan ${jalan.length} kandidat ke Offering?`}
+            labelLanjut={`Ya, pindahkan ${jalan.length}`}
+            varian="utama"
+            lanjutMati={jalan.length === 0}
+            onBatal={() => setTanyaOffering(null)}
+            onLanjut={() => {
+              setTanyaOffering(null);
+              const sesiDari = new Map(jalan.map((i) => [i.id, i.testSessionId!]));
+              void massal(
+                jalan.map((i) => i.id),
+                { action: 'PINDAH_OFFERING' },
+                (n) => `${n} kandidat dipindahkan ke Offering. Tidak ada pesan yang dikirim.`,
+                (id) => `/api/hrd/sessions/${sesiDari.get(id)}`,
+                lewat,
+              );
+            }}
+          >
+            <PeringatanDuaHrd
+              lamaranIds={daftar.map((i) => i.id)}
+              jendela="PINDAH"
+              namaKandidat={new Map(daftar.map((i) => [i.id, i.applicantName ?? i.applicantEmail]))}
+            />
+            <DaftarNamaMassal
+              baris={daftar.map((i) => ({
+                id: i.id,
+                nama: i.applicantName ?? i.applicantEmail,
+                sebab: sebab(i),
+                tujuan: sebab(i) === null ? 'Offering' : null,
+              }))}
+            />
+            <p className="m-0 text-meta text-tinta-redup">
+              Dicatat sebagai lolos interview, lalu pindah ke tab Offering. Penilaian penilai yang
+              belum masuk tidak ditunggu. Tidak ada pesan yang dikirim.
+            </p>
+          </Penegasan>
+        );
+      })()}
+
 
       {/*
         URUTAN DI SINI = URUTAN TUMPUKAN (22 Oktober 2026, temuan uji F1/F2).
@@ -6103,6 +6362,27 @@ function Baris({
       <dd className="break-words text-zinc-700">{children}</dd>
     </div>
   );
+}
+
+/**
+ * Lencana & chip tab Interview (9j butir 2; keputusan atas laporan Tahap 1–3
+ * butir 2): Perlu keputusan HIJAU, Terjadwal abu, Belum dijadwalkan kuning,
+ * Tidak hadir merah (token yang sama dengan "galat/menolak" — keadaan yang
+ * menuntut keputusan lain). Tanpa biru. Status selalu bertulisan.
+ */
+const LABEL_KEADAAN_INTERVIEW: Record<KeadaanInterview, { teks: string; nada: 'hijau' | 'netral' | 'amber' | 'merah' }> = {
+  BELUM_DIJADWALKAN: { teks: 'Belum dijadwalkan', nada: 'amber' },
+  TERJADWAL: { teks: 'Terjadwal', nada: 'netral' },
+  PERLU_KEPUTUSAN: { teks: 'Perlu keputusan', nada: 'hijau' },
+  TIDAK_HADIR: { teks: 'Tidak hadir', nada: 'merah' },
+};
+
+/** Keterangan undangan di baris tab Interview (jawaban benturan 2), dari `undangan_saluran`. */
+function sebutanUndangan(saluran: string | null): { teks: string; nada: 'netral' | 'amber' } {
+  if (saluran === 'EMAIL') return { teks: 'undangan terkirim · Email', nada: 'netral' };
+  if (saluran === 'WHATSAPP') return { teks: 'undangan dibuka · WhatsApp', nada: 'netral' };
+  if (saluran === 'LUAR') return { teks: 'dikabari di luar aplikasi', nada: 'netral' };
+  return { teks: 'undangan belum dikirim', nada: 'amber' };
 }
 
 /** "10.32" menurut WIB — penanda "✓ dibuka" di kolom CV. */

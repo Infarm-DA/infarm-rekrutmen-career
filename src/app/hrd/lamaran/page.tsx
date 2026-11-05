@@ -1,7 +1,8 @@
 import { ApplicationStatus, JenisSurat, JenisTautan, Prisma, SessionStatus } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { LENCANA_BERCHIP, lencanaPsikotesLamaran, type LencanaPsikotes } from '@/lib/lencana-tes';
-import { ringkasPenilaianSesi } from '@/lib/lembar-kandidat';
+import { namaTidakHadirSesi, ringkasPenilaianSesi } from '@/lib/lembar-kandidat';
+import { bolehPindahOffering, bolehTandaiTidakHadir } from '@/lib/interview-aksi';
 import { SARING_ALASAN, golonganAlasan, type SaringAlasan, type KodeAlasanTidakLolos } from '@/lib/alasan-tidak-lolos';
 import { requireHrd } from '@/lib/guards';
 import { readMailEnv } from '@/lib/env';
@@ -12,6 +13,7 @@ import {
   modePrescreeningKandidat,
   tahapLamaran,
   KEADAAN_BERCHIP,
+  KEADAAN_BERCHIP_INTERVIEW,
   TAB_BERCHIP,
   bacaTabTersimpan,
   type KeadaanBaris,
@@ -26,6 +28,7 @@ import {
   untukTab as untukTabBersama,
   KOTAK_MASUK,
   SELECT_TIDAK_HADIR,
+  tidakHadirSesi,
 } from '@/lib/hitung-tab';
 import { KUERI_LOWONGAN_DIBUKA, POSISI_DITUTUP } from '@/lib/lowongan-pilihan';
 import { bolehPindahPsikotes, keputusanHasilTes, bolehTidakLolosMassal, pilihTidakLolos } from '@/lib/tidak-lolos';
@@ -198,6 +201,11 @@ const ISI_LAMARAN = {
       // lewat seminggu lalu.
       interviewAt: true,
       interviewMinutes: true,
+      // Kolom "Jadwal interview" & keterangan undangan (9j, Tahap 4).
+      interviewJenis: true,
+      interviewLocation: true,
+      interviewSentAt: true,
+      undanganSaluran: true,
       // H7c — P10 & lencana "link baru belum dikirim"; dibaca tahap.ts.
       ujianSaatLolos: true,
       linkBaruSejak: true,
@@ -630,8 +638,14 @@ export default async function LamaranPage({
       ? (searchParams!.lencana as LencanaPsikotes)
       : null;
   const keadaanDipilih: KeadaanBaris | null =
-    (TAB_BERCHIP as readonly string[]).includes(tab) && tab !== 'PSIKOTES' &&
-    (KEADAAN_BERCHIP as readonly string[]).includes(searchParams?.keadaan ?? '')
+    // Tab Interview (9j, Tahap 4): chipnya empat keadaan interview.
+    (
+      tab === 'INTERVIEW'
+        ? (KEADAAN_BERCHIP_INTERVIEW as readonly string[]).includes(searchParams?.keadaan ?? '')
+        : (TAB_BERCHIP as readonly string[]).includes(tab) &&
+          tab !== 'PSIKOTES' &&
+          (KEADAAN_BERCHIP as readonly string[]).includes(searchParams?.keadaan ?? '')
+    )
       ? (searchParams!.keadaan as KeadaanBaris)
       : null;
 
@@ -915,6 +929,8 @@ export default async function LamaranPage({
 
   // Lembar Kandidat: ringkasan penilaian penilai, hanya sesi di halaman ini.
   const ringkasPenilaian = await ringkasPenilaianSesi(idSesi);
+  // Tab Interview (9j): siapa yang menandai tidak hadir — hanya tab ini yang menampilkannya.
+  const namaTidakHadir = tab === 'INTERVIEW' ? await namaTidakHadirSesi(idSesi) : new Map<string, string>();
 
   const items: LamaranItem[] = applications.map((a) => {
     // TERBARU per jenis. Tautan yang diterbitkan ulang membuat beberapa baris
@@ -1166,6 +1182,22 @@ export default async function LamaranPage({
         }
       : null,
     penilaian: (a.testSessionId && ringkasPenilaian.get(a.testSessionId)) || null,
+    interview:
+      tab === 'INTERVIEW' && a.testSession
+        ? (() => {
+            const s = a.testSession;
+            const dasar = { tab, interviewAt: s.interviewAt, tidakHadir: tidakHadirSesi(s) };
+            return {
+              jenis: s.interviewJenis,
+              lokasi: s.interviewLocation,
+              // Undangan sebelum 9j tidak mencatat saluran: yang terkirim dibaca EMAIL.
+              saluran: s.undanganSaluran ?? (s.interviewSentAt ? 'EMAIL' : null),
+              tidakHadirOleh: namaTidakHadir.get(s.id) ?? (dasar.tidakHadir ? 'HRD' : null),
+              tandaiTidakHadir: bolehTandaiTidakHadir(dasar, sekarang),
+              pindahOffering: bolehPindahOffering(dasar, sekarang),
+            };
+          })()
+        : null,
     };
   });
 
@@ -1356,7 +1388,7 @@ export default async function LamaranPage({
           sesiTanpaLamaran={sesiTanpaLamaran}
           dibukaTerakhir={dibukaTerakhir}
           urutDibuka={urutDibuka}
-          perKeadaan={(TAB_BERCHIP as readonly string[]).includes(tab) && tab !== 'PSIKOTES' ? ringkas.perKeadaan[tab] : null}
+          perKeadaan={tab === 'INTERVIEW' || ((TAB_BERCHIP as readonly string[]).includes(tab) && tab !== 'PSIKOTES') ? ringkas.perKeadaan[tab] : null}
           keadaanDipilih={keadaanDipilih}
           perLencana={tab === 'PSIKOTES' ? ringkas.perLencana : null}
           lencanaDipilih={lencanaDipilih}

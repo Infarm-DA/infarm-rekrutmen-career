@@ -46,6 +46,7 @@ import {
   type Tahap,
 } from '../src/lib/tahap';
 import { tabLamaranLabel } from '../src/lib/labels';
+import { bolehHapusTidakHadir, bolehPindahOffering, bolehTandaiTidakHadir, type DasarAksiInterview } from '../src/lib/interview-aksi';
 import { dasarTidakLolos } from '../src/lib/hitung-tab';
 import { readFileSync } from 'node:fs';
 import {
@@ -1910,7 +1911,8 @@ console.log('\nTidak lolos di tab mana pun:');
     sesuai('route DECIDE memakai keputusanHasilTes()', rDecide.includes('keputusanHasilTes(dasar)'), true);
     sesuai('route DECIDE REJECTED memakai pilihTidakLolos()', rDecide.includes('const p = pilihTidakLolos(dasar);'), true);
   }
-  sesuai('massal: Interview TIDAK', bolehTidakLolosMassal(dasar({ tab: 'INTERVIEW', adaSesi: true })), false);
+  // 9j butir 3 (jawaban benturan 10): Interview kini boleh Tidak lolos massal.
+  sesuai('massal: Interview boleh (9j)', bolehTidakLolosMassal(dasar({ tab: 'INTERVIEW', adaSesi: true })), true);
 
   // Prescreening lewat WhatsApp — "Catat keputusan" dibuang (keputusan 9g,
   // 30 Oktober 2026): Tidak lolos lewat jalur ABAIKAN biasa, alasan wajib.
@@ -2300,7 +2302,8 @@ console.log('\nTombol yang dibuang dari tab Psikotes & Tes teknis (9h butir 2):'
     sesuai(`${tab}: Tinjau hasil ada (pengganti Buka sesi)`, d.includes("'TINJAU_HASIL'"), true);
   }
   sesuai('PSIKOTES: Kirim ulang undangan ada (link sama, alamat terkini)', daftarUntuk('PSIKOTES').includes("'KIRIM_ULANG'"), true);
-  sesuai('INTERVIEW: Buka sesi tetap', daftarUntuk('INTERVIEW').includes("'BUKA_SESI'"), true);
+  // 9j (jawaban benturan 16): "Buka sesinya" DIHAPUS dari menu Interview.
+  sesuai('INTERVIEW: Buka sesi dibuang (9j)', daftarUntuk('INTERVIEW').includes("'BUKA_SESI'"), false);
   const rSesi = readFileSync('src/app/api/hrd/sessions/[sessionId]/route.ts', 'utf8');
   sesuai('server: LIHAT_LINK & RELINK tetap ada', rSesi.includes("case 'LIHAT_LINK':") && rSesi.includes("case 'RELINK':"), true);
 }
@@ -2463,6 +2466,44 @@ console.log('\nTombol yang dibuang dari tab Psikotes & Tes teknis (9h butir 2):'
   const rl = readFileSync('src/app/api/hrd/lamaran/[id]/route.ts', 'utf8');
   sesuai('Batalkan cadangan: cadangan sesi (LINKED) & cadangan umum dari tahap tes memakai penarik yang sama', (rl.match(/await tarikKeAlurGabung\(tx, /g) ?? []).length, 2);
   sesuai('Batalkan cadangan umum hanya menarik yang dicadangkan dari Psikotes / Tes teknis', rl.includes("if (lamaran.tahapCadangan === 'PSIKOTES' || lamaran.tahapCadangan === 'TES_TEKNIS') {"), true);
+}
+
+// ── 9j Tahap 4: aksi tab Interview (`interview-aksi.ts`) ──
+{
+  const jam = new Date('2026-11-05T03:00:00.000Z');
+  const lalu = new Date('2026-11-05T02:00:00.000Z');
+  const nanti = new Date('2026-11-05T04:00:00.000Z');
+  const d = (over: Partial<DasarAksiInterview> = {}): DasarAksiInterview => ({ tab: 'INTERVIEW', interviewAt: lalu, tidakHadir: false, ...over });
+  const jawab = (b: { boleh: boolean; sebab?: string }) => (b.boleh ? 'boleh' : b.sebab);
+  // Jawaban benturan 7: tandai tidak hadir hanya SESUDAH jam mulai.
+  sesuai('tandai tidak hadir: sudah mulai → boleh', jawab(bolehTandaiTidakHadir(d(), jam)), 'boleh');
+  sesuai('tandai tidak hadir: tepat jam mulai → boleh', jawab(bolehTandaiTidakHadir(d({ interviewAt: jam }), jam)), 'boleh');
+  sesuai('tandai tidak hadir: belum mulai → ditolak', jawab(bolehTandaiTidakHadir(d({ interviewAt: nanti }), jam)), 'Interviewnya belum dimulai.');
+  sesuai('tandai tidak hadir: tanpa jadwal → ditolak', jawab(bolehTandaiTidakHadir(d({ interviewAt: null }), jam)), 'Belum ada jadwal interview.');
+  sesuai('tandai tidak hadir: sudah bertanda → ditolak', jawab(bolehTandaiTidakHadir(d({ tidakHadir: true }), jam)), 'Sudah bertanda tidak hadir.');
+  sesuai('tandai tidak hadir: di luar tab Interview → ditolak', bolehTandaiTidakHadir(d({ tab: 'OFFERING' }), jam).boleh, false);
+  // Jawaban benturan 5: HRD boleh menghapus tanda (dari HRD maupun penilai).
+  sesuai('hapus tanda: bertanda → boleh', bolehHapusTidakHadir(d({ tidakHadir: true })).boleh, true);
+  sesuai('hapus tanda: tidak bertanda → ditolak', bolehHapusTidakHadir(d()).boleh, false);
+  // Jawaban benturan 9: Pindahkan ke Offering hanya kalau jadwal sudah dimulai.
+  sesuai('ke Offering: sudah mulai → boleh', jawab(bolehPindahOffering(d(), jam)), 'boleh');
+  sesuai('ke Offering: belum mulai → dilewati', jawab(bolehPindahOffering(d({ interviewAt: nanti }), jam)), 'Interviewnya belum dimulai.');
+  sesuai('ke Offering: belum dijadwalkan → dilewati', jawab(bolehPindahOffering(d({ interviewAt: null }), jam)), 'Belum ada jadwal interview.');
+  sesuai('ke Offering: bertanda tidak hadir → dilewati', bolehPindahOffering(d({ tidakHadir: true }), jam).boleh, false);
+  sesuai('ke Offering: di luar tab Interview → dilewati', bolehPindahOffering(d({ tab: 'PSIKOTES' }), jam).boleh, false);
+  // Layar & server memakai aturan yang SAMA (bukan salinan).
+  const pl = readFileSync('src/lib/pipeline.ts', 'utf8');
+  sesuai('server: tanda tidak hadir memakai interview-aksi', pl.includes('bolehTandaiTidakHadir(dasar, sekarang)') && pl.includes('bolehHapusTidakHadir(dasar)'), true);
+  sesuai('server: ke Offering memakai interview-aksi lalu setHasilInterview PASSED', pl.includes('bolehPindahOffering(') && pl.includes('hasil: InterviewOutcome.PASSED'), true);
+  sesuai('server: tanda/hapus tercatat di riwayat beserta siapa', pl.includes("keadaan: tandai ? 'tidak_hadir' : 'tidak_hadir_dihapus',") && pl.includes('olehId,'), true);
+  const pg = readFileSync('src/app/hrd/lamaran/page.tsx', 'utf8');
+  sesuai('layar: boleh-tidaknya dihitung server dengan aturan yang sama', pg.includes('bolehTandaiTidakHadir(dasar, sekarang)') && pg.includes('bolehPindahOffering(dasar, sekarang)'), true);
+  const ll = readFileSync('src/app/hrd/lamaran/LamaranList.tsx', 'utf8');
+  // Jawaban benturan 16 & 9j butir 2: "Ubah jadwal", "Kirim WA undangan", "Buka sesinya" dibuang dari Interview.
+  sesuai('Interview: tindakan baris sesuai 9j', ll.includes("INTERVIEW: ['ATUR_JADWAL', 'INTERVIEW_LANGSUNG', 'TINJAU_HASIL', 'KIRIM_ULANG_INTERVIEW', 'TANDA_TIDAK_HADIR'],"), true);
+  sesuai('Interview: "Ubah jadwal" tidak ada lagi', ll.includes("'Ubah jadwal'"), false);
+  sesuai('Interview: aksi massal sesuai 9j butir 3', ll.includes("INTERVIEW: ['ATUR_JADWAL_MASSAL', 'PINDAH_OFFERING', 'TUNDA', 'TIDAK_LOLOS'],"), true);
+  sesuai('Interview: chip empat keadaan', KEADAAN_BERCHIP_INTERVIEW.join(), 'BELUM_DIJADWALKAN,TERJADWAL,PERLU_KEPUTUSAN,TIDAK_HADIR');
 }
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
 if (gagal > 0) process.exitCode = 1;
