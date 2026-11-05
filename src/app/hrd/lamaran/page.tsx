@@ -208,6 +208,9 @@ const ISI_LAMARAN = {
       interviewLocation: true,
       interviewSentAt: true,
       undanganSaluran: true,
+      // Jadwal yang pernah DIULANG (riwayat ada) sudah sesudah 9j: saluran kosong
+      // di sana berarti undangan jadwal baru belum dikirim — bukan email lama.
+      _count: { select: { jadwalRiwayat: true } },
       // H7c — P10 & lencana "link baru belum dikirim"; dibaca tahap.ts.
       ujianSaatLolos: true,
       linkBaruSejak: true,
@@ -1202,7 +1205,9 @@ export default async function LamaranPage({
               jenis: s.interviewJenis,
               lokasi: s.interviewLocation,
               // Undangan sebelum 9j tidak mencatat saluran: yang terkirim dibaca EMAIL.
-              saluran: s.undanganSaluran ?? (s.interviewSentAt ? 'EMAIL' : null),
+              // Undangan sebelum 9j tidak mencatat saluran — yang terkirim dibaca EMAIL,
+              // kecuali jadwalnya sudah diulang sesudah 9j (lihat select).
+              saluran: s.undanganSaluran ?? (s.interviewSentAt && s._count.jadwalRiwayat === 0 ? 'EMAIL' : null),
               tidakHadirOleh: namaTidakHadir.get(s.id) ?? (dasar.tidakHadir ? 'HRD' : null),
               tandaiTidakHadir: bolehTandaiTidakHadir(dasar, sekarang),
               pindahOffering: bolehPindahOffering(dasar, sekarang),
