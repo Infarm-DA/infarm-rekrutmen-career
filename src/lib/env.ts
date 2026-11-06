@@ -6,6 +6,7 @@ import {
   lingkunganUji,
   periksaLingkungan,
   refSupabase,
+  smtpUjiKotakProduksi,
   PRODUKSI_REF,
 } from './lingkungan';
 
@@ -149,6 +150,8 @@ export type SmtpEnv = z.infer<typeof smtpSchema>;
 
 /** SMTP sungguhan apa adanya, tanpa memandang lingkungan. Dipakai `mailer.ts`. */
 export function readSmtpEnvAsli(): SmtpEnv | null {
+  // Tanpa SMTP sungguhan, surat lingkungan uji ditahan (`suratDitahan()`).
+  if (smtpUjiKotakProduksi()) return null;
   const result = smtpSchema.safeParse(process.env);
   return result.success ? result.data : null;
 }

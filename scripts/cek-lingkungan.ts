@@ -24,6 +24,7 @@ import {
   perluKetikRef,
   refKetikanCocok,
   refSupabase,
+  smtpUjiKotakProduksi,
   tujuanUjiDiizinkan,
 } from '../src/lib/lingkungan';
 import { alihkanSurat, pesertaKalender, tujuanAsli } from '../src/lib/surat-uji';
@@ -358,6 +359,22 @@ console.log('\nSurat di PREVIEW: hanya ke daftar izin (keputusan pemilik 6 Novem
   sama('produksi tidak tersentuh', alihkanSurat({ ke: 'pelamar@gmail.com', perihal: 'X' }, { VERCEL_ENV: 'production', MAIL_UJI_KIRIM_LANGSUNG: 'true' }).mode, 'BIASA');
   sama('lencana preview tanpa daftar izin', keteranganLencanaUji({ VERCEL_ENV: 'preview', MAIL_UJI_KIRIM_LANGSUNG: 'true' }, true), 'Lingkungan uji — daftar izin kosong, semua surat ditahan.');
   sama('lencana preview tidak menyebut domain', keteranganLencanaUji({ ...P, SMTP_FROM_EMAIL: 'uji@x.id' }, true).includes('contoh.test'), false);
+}
+
+console.log('\nAkun email produksi ditolak di preview/staging');
+{
+  const P = { VERCEL_ENV: 'preview' };
+  for (const k of ['SMTP_USER', 'SMTP_FROM_EMAIL', 'SMTP_REPLY_TO', 'IMAP_USER']) {
+    sama(`${k} = kotak produksi → aplikasi menolak start`, periksaLingkungan({ ...P, [k]: ' HRD@infarm.co.id ' }).length, 1);
+  }
+  sama('Tarik email dari kotak produksi ditolak', imapUjiDiizinkan({ ...P, IMAP_USER: 'hrd@infarm.co.id' }), false);
+  sama('Tarik email dari kotak uji boleh', imapUjiDiizinkan({ ...P, IMAP_USER: 'uji@contoh-uji.id' }), true);
+  sama('kirim dari kotak produksi terdeteksi', smtpUjiKotakProduksi({ ...P, SMTP_REPLY_TO: 'hrd@infarm.co.id' }), true);
+  sama('kirim dari kotak uji tidak terdeteksi', smtpUjiKotakProduksi({ ...P, SMTP_USER: 'uji@contoh-uji.id' }), false);
+  sama('produksi memakai kotaknya sendiri → tidak terdeteksi', smtpUjiKotakProduksi({ VERCEL_ENV: 'production', SMTP_USER: 'hrd@infarm.co.id' }), false);
+  const envTs = readFileSync('src/lib/env.ts', 'utf8');
+  sama('SMTP asli membaca penjaganya', envTs.includes('if (smtpUjiKotakProduksi()) return null;'), true);
+  sama('Tarik email membaca penjaganya', envTs.includes('if (lingkunganUji() && !imapUjiDiizinkan()) return null;'), true);
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);

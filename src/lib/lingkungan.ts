@@ -83,6 +83,15 @@ export function alamatAlihan(e: Env = process.env): string | null {
  */
 export const KOTAK_PRODUKSI = ['hrd@infarm.co.id'];
 
+/**
+ * Akun SMTP uji yang memakai kotak produksi. Dikenali dari ALAMATnya, tanpa rahasia apa pun
+ * (dikonfirmasi pemilik 6 November 2026). Host tidak bisa dipakai: kotak uji Infarm memakai
+ * server yang sama dengan produksi. Lapis kedua sesudah penolakan saat boot.
+ */
+export function smtpUjiKotakProduksi(e: Env = process.env): boolean {
+  return lingkunganUji(e) && [e.SMTP_USER, e.SMTP_FROM_EMAIL, e.SMTP_REPLY_TO].some(kotakProduksi);
+}
+
 const kotakProduksi = (alamat: string | undefined) =>
   !!alamat && KOTAK_PRODUKSI.includes(alamat.trim().toLowerCase());
 
@@ -212,7 +221,7 @@ export function periksaLingkungan(e: Env = process.env): string[] {
   if (kotakProduksi(e.IMAP_USER)) {
     tolak.push(`IMAP_USER adalah kotak surat PRODUKSI (${e.IMAP_USER}) — staging menarik lamaran dari kotak ujinya sendiri.`);
   }
-  for (const k of ['SMTP_USER', 'SMTP_FROM_EMAIL'] as const) {
+  for (const k of ['SMTP_USER', 'SMTP_FROM_EMAIL', 'SMTP_REPLY_TO'] as const) {
     if (kotakProduksi(e[k])) {
       tolak.push(`${k} adalah kotak surat PRODUKSI (${e[k]}) — surat uji dikirim dari kotak ujinya sendiri.`);
     }
