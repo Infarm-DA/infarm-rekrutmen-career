@@ -147,6 +147,9 @@ test('G2. Layar: kalimat tampil ke HRD; Surat belum terkirim; kirim ulang ditola
   test.setTimeout(5 * 60_000);
   const { L, K } = await siapkan(admin, 'G2', [['Gpsi', 'L3'], ['Gulang', 'L3']]);
   expect((await buatLinkTes(admin, K.Gulang)).link).toBeTruthy();
+  // Tombol "Kirim ulang undangan" hanya untuk yang undangannya pernah dikirim.
+  const awal = await coba(admin.api, `/api/hrd/sessions/${await sesiDari(K.Gulang.id)}`, { action: 'KIRIM_ULANG_UNDANGAN' });
+  expect(awal.json.terkirim, 'undangan awal harus terkirim').toBe(true);
   await isiJatahUji();
   await kirimLinkTertahan(admin, K.Gpsi);
   const page = admin.page;
