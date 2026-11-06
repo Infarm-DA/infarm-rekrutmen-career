@@ -1161,8 +1161,8 @@ function KakiInterview({ aksi, nama }: { aksi: AksiInterviewTinjau; nama: string
         <button
           type="button"
           onClick={() => setTanyaOffering(true)}
-          disabled={sibuk || !aksi.offering.boleh}
-          title={aksi.offering.boleh ? undefined : aksi.offering.sebab}
+          disabled={sibuk || !offering.boleh}
+          title={offering.boleh ? undefined : offering.sebab}
           className={kelasTombol('utama', 'jendela')}
         >
           Pindahkan ke Offering
