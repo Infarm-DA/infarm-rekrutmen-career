@@ -124,3 +124,17 @@ export async function coba(api: Hrd['api'], url: string, badan: Record<string, u
 }
 
 export { kirim, prisma };
+
+/**
+ * Sejak semua surat dihitung (6 November 2026), surat uji putaran sebelumnya benar-benar
+ * menghabiskan jatah 150/jam staging, lalu skenario gagal karena jatah, bukan karena yang
+ * diujinya. Surat uji satu jam terakhir digeser keluar jendela hitung. STAGING saja: berkas
+ * ini berjalan di bawah pengaman `_staging-env`.
+ */
+export async function longgarkanJatahUji() {
+  const batas = new Date(Date.now() - 3_700_000);
+  await prisma.mailDelivery.updateMany({
+    where: { terakhirDicoba: { gte: batas }, NOT: { kunci: { startsWith: 'UJI-E2E-JATAH' } } },
+    data: { terakhirDicoba: new Date(batas.getTime() - 60_000) },
+  });
+}

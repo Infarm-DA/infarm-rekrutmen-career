@@ -8,16 +8,17 @@ import { test, expect, aksiLamaran, sesiDari, suratUntuk, type Hrd, type Kandida
 import { bacaTabSatuLamaran } from '../bantu/db';
 import { rebuildResultLink } from '../../src/lib/hasil-token';
 import { ringkasJatah } from '../../src/lib/jadwal-massal';
-import { cek, coba, kandidatBaru, prisma, siapkanLowongan, simpanData, bacaData, type DataE2E } from './_e2e';
+import { cek, coba, kandidatBaru, prisma, siapkanLowongan, simpanData, bacaData, type DataE2E, longgarkanJatahUji } from './_e2e';
 import { fotoKasus, simpanSurat } from './_bukti';
 import { tidakLolos } from './_kandidat';
 
 const B = 'D. Interview';
 let d: DataE2E;
 const K: Record<string, KandidatUji> = {};
-test.beforeAll(() => {
+test.beforeAll(async () => {
   d = bacaData();
   Object.assign(K, d.kandidat);
+  await longgarkanJatahUji();
 });
 
 const jamWib = (hari: number, jam: string) => `${new Date(Date.now() + 7 * 3600_000 + hari * 86_400_000).toISOString().slice(0, 10)}T${jam}`;
@@ -251,7 +252,7 @@ test('D6. Tinjau hasil: ringkasan rekomendasi & tombol keputusan beserta sebab',
   const page = admin.page;
   await page.setViewportSize({ width: 1440, height: 900 });
   await mundurkanJadwal(K.Dnilai);
-  await page.goto(`/hrd/lamaran?tab=INTERVIEW&posisi=${d.L4!.id}&ukuran=100`);
+  await page.goto(`/hrd/lamaran?tab=INTERVIEW&posisi=${d.L4!.id}&keadaan=PERLU_KEPUTUSAN&ukuran=100`);
   await page.getByRole('row').filter({ hasText: K.Dnilai.nama }).getByRole('button', { name: 'Tinjau hasil' }).click();
   const dlg = page.getByRole('dialog');
   await expect(dlg).toContainText('penilai mengisi', { timeout: 30_000 });
@@ -261,6 +262,7 @@ test('D6. Tinjau hasil: ringkasan rekomendasi & tombol keputusan beserta sebab',
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   // Terjadwal (jam belum mulai): Offering mati + sebab tertulis.
+  await page.goto(`/hrd/lamaran?tab=INTERVIEW&posisi=${d.L4!.id}&keadaan=TERJADWAL&ukuran=100`);
   await page.getByRole('row').filter({ hasText: K.Dulang.nama }).getByRole('button', { name: `Tindakan lain untuk ${K.Dulang.nama}` }).click();
   await page.getByText('Tinjau hasil', { exact: true }).last().click();
   const dlg2 = page.getByRole('dialog');
