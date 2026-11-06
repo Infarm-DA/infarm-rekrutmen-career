@@ -124,8 +124,8 @@ pembatalan kalender ikut dihitung & tertahan; antrean WhatsApp hanya memuat yang
   (tanpa `.env` di folder ini — tugas Anda).
 - Ke STAGING: `cek:rls` BERES; `cek:akun` ketiga akun uji bukan password bawaan; `cek:checksum-migrasi`
   56 cocok LF, 7 cocok CRLF, BERES.
-- Sebelum rilis, hasil rilis 1 terakhir belum digabung ke branch ini: `305ed3d` dan dokumennya (menunggu
-  izin merge). Tanpa itu kode rollback (rilis 1) belum aman — lihat bagian 7.
+- Hasil rilis 1 terakhir (`305ed3d` dan dokumennya) sudah digabung ke branch ini secara lokal, 6 November
+  2026. Rollback tetap hanya ke deployment rilis 1 yang memuat commit itu — lihat bagian 7.
 
 Yang belum/tidak teruji:
 - `uji/e2e/alur-lengkap.ts` tidak dijalankan: ia butuh surat dialihkan ke Gmail uji, uji ini surat ditahan.

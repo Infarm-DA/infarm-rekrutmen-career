@@ -162,7 +162,9 @@ export async function catatInternalInterview(
  */
 export function daftarGagal() {
   return prisma.mailDelivery.findMany({
-    where: { status: StatusKirim.GAGAL },
+    // Jenisnya disebut dari enum yang dikenal kode ini: sesudah rollback rilis 2, satu baris
+    // jenis baru (PEMBATALAN_INTERVIEW) mematikan seluruh halaman ini kalau ikut terbaca.
+    where: { status: StatusKirim.GAGAL, jenis: { in: Object.values(JenisSurat) } },
     orderBy: { terakhirDicoba: 'desc' },
     include: {
       testSession: {
