@@ -3,6 +3,7 @@
  * hanya diuji lewat API, sekarang ditekan di layar. Surat ditahan, data "UJI-E2E —".
  */
 import type { Page } from '@playwright/test';
+import { kosongkanJatahUji } from './_kasus';
 import { test, expect, aksiLamaran, sesiDari, type KandidatUji } from '../bantu/uji';
 import { bacaTabSatuLamaran } from '../bantu/db';
 import { bacaData, cek, coba, kandidatBaru, prisma, siapkanLowongan, simpanData, type DataE2E } from './_e2e';
@@ -23,6 +24,8 @@ async function menuBaris(page: Page, k: KandidatUji, butir: string) {
   await page.getByRole('row').filter({ hasText: k.nama }).getByRole('button', { name: `Tindakan lain untuk ${k.nama}` }).click();
   await page.getByText(butir, { exact: true }).last().click();
 }
+
+test.beforeEach(kosongkanJatahUji);
 
 test.beforeAll(() => {
   d = bacaData();

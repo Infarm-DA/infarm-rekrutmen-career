@@ -4,6 +4,7 @@
  * disiapkan lewat API (lowongan L4, tanpa tes). Surat ditahan.
  */
 import { test, expect, aksiLamaran, sesiDari, type KandidatUji } from '../bantu/uji';
+import { kosongkanJatahUji } from './_kasus';
 import type { Page } from '@playwright/test';
 import { bacaTabSatuLamaran } from '../bantu/db';
 import { bacaData, cek, coba, kandidatBaru, prisma, siapkanLowongan, simpanData, type DataE2E } from './_e2e';
@@ -25,6 +26,8 @@ async function menuBaris(page: Page, k: KandidatUji, butir: string) {
 }
 
 // Pekerja diganti sesudah tes yang gagal — kandidat dibaca ulang dari berkas data.
+test.beforeEach(kosongkanJatahUji);
+
 test.beforeAll(() => {
   d = bacaData();
   for (const l of ['Pa', 'Pb', 'Pc', 'Pd']) if (d.kandidat[l]) K[l] = d.kandidat[l];

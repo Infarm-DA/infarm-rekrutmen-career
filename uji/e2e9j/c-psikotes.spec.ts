@@ -1,5 +1,6 @@
 /** Bagian C — Psikotes & Tes teknis. Surat DITAHAN; kandidat lewat API kandidat & peramban. */
 import type { Browser } from '@playwright/test';
+import { kosongkanJatahUji } from './_kasus';
 import { test, expect, aksiLamaran, kerjakanTes, kirimPsikotesEmail, buatLinkTes, sesiDari, suratUntuk, tautanTerakhir, tokenDari, isiProfil, masuk, type Hrd, type KandidatUji } from '../bantu/uji';
 import { request } from '@playwright/test';
 import { bacaTabSatuLamaran } from '../bantu/db';
@@ -11,6 +12,8 @@ import { isiDanKirim } from './_kandidat';
 const B = 'C. Psikotes & Tes teknis';
 let d: DataE2E;
 const K: Record<string, KandidatUji> = {};
+test.beforeEach(kosongkanJatahUji);
+
 test.beforeAll(() => {
   d = bacaData();
   Object.assign(K, d.kandidat);

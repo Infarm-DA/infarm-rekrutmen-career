@@ -1,5 +1,6 @@
 /** Bagian B — Lolos CV (prescreening). Surat DITAHAN; kandidat menjawab di peramban ponsel. */
 import { test, expect, aksiLamaran, tabDari, tautanTerakhir, suratUntuk, type KandidatUji } from '../bantu/uji';
+import { kosongkanJatahUji } from './_kasus';
 import { bukaLamaran } from '../f1f2/bantu';
 import { rebuildScreeningLink } from '../../src/lib/screening-token';
 import { cek, coba, foto, kandidatBaru, prisma, siapkanLowongan, simpanData, bacaData, kirim, type DataE2E } from './_e2e';
@@ -9,6 +10,8 @@ import { TEMPLATE } from '../f1f2/bantu';
 const B = 'B. Lolos CV';
 let d: DataE2E;
 const K: Record<string, KandidatUji> = {};
+test.beforeEach(kosongkanJatahUji);
+
 test.beforeAll(() => {
   d = bacaData();
   Object.assign(K, d.kandidat);

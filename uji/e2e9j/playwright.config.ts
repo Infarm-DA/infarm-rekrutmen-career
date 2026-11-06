@@ -24,7 +24,7 @@ export default defineConfig({
   retries: 0,
   timeout: 20 * 60_000,
   expect: { timeout: 20_000 },
-  reporter: [['list'], ['json', { outputFile: `../hasil/e2e/playwright-${process.env.E2E_CABANG}.json` }]],
+  reporter: [['list'], ['./_progres.ts'], ['json', { outputFile: `../hasil/e2e/playwright-${process.env.E2E_CABANG}.json` }]],
   globalSetup: '../f1f2/persiapan.ts',
   use: {
     baseURL: process.env.UJI_BASE_URL || 'http://localhost:3500',

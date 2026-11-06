@@ -1,5 +1,6 @@
 /** Bagian A — Inbox. Lewat route & layar yang sama dengan HRD; surat DITAHAN. */
 import { test, expect, aksiLamaran, harapTab, tabDari, suratUntuk, type Hrd, type KandidatUji } from '../bantu/uji';
+import { kosongkanJatahUji } from './_kasus';
 import { bukaLamaran, tindakanBaris } from '../f1f2/bantu';
 import { naskahBawaan } from '../../src/lib/template-kiriman';
 import { cek, coba, foto, kandidatBaru, prisma, siapkanLowongan, simpanData, bacaData, kirim, type DataE2E } from './_e2e';
@@ -8,6 +9,8 @@ const B = 'A. Inbox';
 let d: DataE2E;
 const K: Record<string, KandidatUji> = {};
 // Dijalankan sebagian (-g): data dibaca ulang dari berkas yang ditulis A0.
+test.beforeEach(kosongkanJatahUji);
+
 test.beforeAll(() => {
   d = bacaData();
   Object.assign(K, d.kandidat);

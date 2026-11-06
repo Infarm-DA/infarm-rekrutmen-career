@@ -4,6 +4,7 @@
  * putaran uji — penjaga jatah sendiri sudah teruji di bagian D.
  */
 import { test, expect, aksiLamaran, buatLinkTes, isiProfil, kerjakanTes, sesiDari, tokenDari, type Hrd, type KandidatUji } from '../bantu/uji';
+import { kosongkanJatahUji } from './_kasus';
 import { execSync } from 'node:child_process';
 import { bacaTabSatuLamaran } from '../bantu/db';
 import { selangLamaran, sesiTesTeknisSaja, tulisDurasi, type BarisRiwayat } from '../../src/lib/durasi-tahap';
@@ -79,6 +80,8 @@ async function periksaRiwayat(k: KandidatUji, label: string, harusAda: string[])
   const ringkas = h.selang.map((s) => `${s.label}: ${tulisDurasi(s.jam, s.pihak)}`);
   cek(B, 'E1 Riwayat & waktu', `${label}: waktu per tahap`, 'selang per bagian terhitung, tidak ada yang terbalik', { selang: ringkas, terbalik: h.terbalik.length }, h.selang.length > 0 && h.terbalik.length === 0);
 }
+
+test.beforeEach(kosongkanJatahUji);
 
 test('E1. Satu kandidat penuh per jenis lowongan: Inbox → Bergabung, riwayat & waktu per tahap', async ({ admin, anon, browser }) => {
   test.setTimeout(20 * 60_000);
