@@ -1269,6 +1269,27 @@ Keempat pilihan pelaksanaan Tahap 5 (konsistensi mapping) **disetujui**:
     Usulan "langsung terbarui" (hemat kuota email) DITUNDA — HRD cukup mengirim hasil
     sesudah psikotes & tes teknis lengkap.
 
+## 9k. Uji end-to-end di Preview Vercel (keputusan pemilik 6 November 2026)
+
+Preview memakai database staging, dan surat benar-benar terkirim dari akun email uji tersendiri. Panduan
+pengaturannya `docs/rencana/uji-preview-vercel.md`.
+
+1. **Surat di Preview hanya ke `MAIL_UJI_IZIN_TUJUAN`**, selebihnya ditahan (`TAHAN_TUJUAN`) dan tercatat
+   di Surat belum terkirim. Daftar kosong = semua ditahan. Domain otomatis K2 (`infarm.co.id`,
+   `contoh.test`) dan `MAIL_ALIHKAN_KE` tidak berlaku di Preview. `dev:staging` di laptop tetap aturan K2.
+2. **Akun email produksi ditolak di staging/Preview**, dikenali dari alamatnya: `hrd@infarm.co.id`
+   (pengirim dan Tarik email, dikonfirmasi pemilik). Berlaku untuk `SMTP_USER`, `SMTP_FROM_EMAIL`,
+   `SMTP_REPLY_TO`, dan `IMAP_USER`. Host tidak dipakai, karena kotak uji Infarm satu server dengan produksi.
+3. **Halaman diagnosis** `/hrd/diagnosis`: admin saja, staging/Preview saja (404 di produksi), tanpa rahasia;
+   ditautkan dari lencana STAGING.
+4. **Penjaga database di semua pintu** (`penjaga-lingkungan.ts`, diimpor `prisma.ts` & `env.ts`). Preview
+   hanya menerima ref staging `urckaf…`. `APP_BASE_URL`/`NEXTAUTH_URL` beralamat produksi ditolak.
+5. **"Salin tautan" di panel Kirim hasil**, staging/Preview saja, dicatat di `review_logs`.
+6. **CFIT tidak diuji di Preview** untuk sekarang.
+7. **`progress-rekrutmen-ringkas` dibangun Vercel** (`vercel-ignore.sh`); `interview-ringkas` belum.
+
+Membalik sebagian K2 untuk Preview saja.
+
 ## 10. Keputusan lama yang dibatalkan
 
 | Keputusan lama (CLAUDE.md) | Diganti dengan |
