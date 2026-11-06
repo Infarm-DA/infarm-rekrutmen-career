@@ -5451,6 +5451,15 @@ bunyinya dan bahwa setiap berkas di `JALUR_KIRIM` memakainya). Uji:
   apa pun: undangan tes di sana menerbitkan link baru, dan mematikan link lama
   demi surat yang tidak berangkat tidak ada gunanya.
 - **Surat hasil ke user tidak diperiksa jatah**, jadi selalu dicoba.
+- **Jalur interview (rilis 2): surat kandidat, tiap penilai, dan pembatalan kalender
+  ikut tertahan**, satu baris per penerima, dan semuanya tidak memakan jatah
+  (`waktuEmailSejamIni()` menghitung undangan & pembatalan kecuali `sebab = 'JATAH'`;
+  `OR` karena `not` Prisma ikut membuang `sebab` kosong). Revisi kalender pembatalan
+  naik sekali; kirim ulang memakai revisi yang sama.
+- **Jendela jadwal (massal & ulang) tetap menahan di muka** kalau suratnya melebihi sisa
+  jatah (`ringkasJatah()`): di sana belum ada tindakan apa pun, jadi HRD bisa membagi
+  kirimannya. Yang masuk Surat belum terkirim adalah yang lolos penegasan itu lalu
+  berpapasan dengan jatah habis di server.
 
 Pengiriman berurutan di kedua jendela menampilkan kemajuan (`3/12`) dan
 menahan orang meninggalkan halaman — `useTahanKeluar()` di `_ui/`, hook yang
@@ -8714,6 +8723,24 @@ kolom barunya.
   (`cabutTautanHasil()`, penilaian tetap tersimpan). Tanpa email pengingat (T6).
 - Dikunci `cek:hasil-user`, `cek:whatsapp`; `cek:lowongan` memindai `api/u` &
   `lembar-kandidat.ts`.
+
+### Dua HRD di tab Interview (6 November 2026, keputusan pemilik)
+
+Ditemukan uji E2E: dua "Pindahkan ke Offering" bersamaan sama-sama dijawab berhasil, jadi
+HRD kedua tidak pernah tahu. Sekarang yang kedua menerima 409 "Kandidat ini sudah dipindahkan
+oleh {nama} pukul {jam} — sekarang di tab …" (`kalimatSudahDiputuskan()`, murni, `cek:tahap`;
+pembacanya `pesanSudahDiputuskan()` dari baris riwayat terakhir), tanpa efek ganda.
+
+- **Diperiksa DI BAWAH kunci baris lamaran**: `pindahKeOffering()` lewat `syarat` pada
+  `setHasilInterview()`/`tulisProgress()`, `aturTidakHadir()` di transaksinya sendiri. Pemeriksaan
+  sebelum transaksi tidak menjaga apa pun untuk dua tombol bersamaan.
+- **Cadangkan, Mengundurkan diri, Tidak lolos membawa `dariTab`** dari layar, karena aksi itu
+  sah di tab mana pun: tanpa tahu HRD-nya sedang melihat Interview, server tidak bisa membedakan
+  "memutuskan" dari "menimpa". Hanya `INTERVIEW` yang dibandingkan; diperiksa di muka (kalimat
+  yang rapi) dan di bawah kunci (`jagaDariTab`).
+
+**Tandai tidak hadir: jendela Tinjau hasil tetap terbuka**; lencana & tombol berganti di tempat
+(`tandaLokal` di kaki jendela, karena baris dari server bisa keluar dari chip yang sedang dibuka).
 
 ### Pemberitahuan "versi baru tersedia" (26 Oktober 2026)
 

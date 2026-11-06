@@ -1514,6 +1514,21 @@ bagian 6a, persiapan rilis 2 dilengkapi, ringkasan untuk HRD
 `docs/perubahan-untuk-hrd-rilis-2.md`. Rincian di `docs/rencana/rencana-9j-interview.md`.
 Berhenti sebelum uji end-to-end Inbox → Interview.
 
+### Hasil uji end-to-end diterima (pemilik, 6 November 2026)
+
+Bukti `uji/hasil/e2e/` (hanya di laptop), spek `uji/e2e9j/`. Keputusan sesudahnya:
+
+- **Jatah email habis**: setiap surat yang tertahan menampilkan "Surat ke X belum terkirim:
+  jatah email 150/jam habis, coba lagi setelah pukul HH.MM" dan masuk Surat belum terkirim; tidak
+  pernah menjawab "berhasil". Membalik "diperiksa sebelum apa pun ditulis" (BUG-014): tindakannya
+  tetap jalan, suratnya menunggu. Rilis 1 dan rilis 2, termasuk undangan, jadwal ulang, dan
+  pembatalan kalender.
+- **Dua HRD** di tab Interview: yang kedua diberi tahu siapa & jam berapa, tanpa efek ganda.
+- **Tandai tidak hadir**: jendela Tinjau hasil tetap terbuka, lencana & tombol langsung berubah.
+- **Perbaikan rilis 1**: lowongan tes teknis saja, nama di Tinjau hasil, antrean WhatsApp cepat.
+- **Masalah `netstat`** di pengaman skrip: dicatat, pengaman tidak dilonggarkan.
+- **Kraepelin lewat layar diuji manual** oleh pemilik/HRD di staging sebelum rilis 1.
+
 Sebelum ini, bagian yang sama di dokumen ini dan CLAUDE.md yang tidak berlaku lagi
 setelah 9j dibangun: hasil interview "Perlu interview lanjutan" dan "Kandidat tidak hadir"
 sebagai hasil HRD, tab Hasil interview, "Ubah jadwal", "Kirim WA undangan" sebagai butir

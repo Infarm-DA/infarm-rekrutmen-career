@@ -14,7 +14,8 @@ Panduan langkah demi langkah ada di `docs/panduan-hrd.md`, bagian **6a. Intervie
 | Nama pewawancara & email tamu lain | diketik di jendela jadwal | **tidak ada lagi**. Orang yang ikut menilai didaftarkan sebagai **user** di Pengaturan lowongan |
 | Mengabari kandidat | email, atau WhatsApp dari panel | **Email**, **WhatsApp lewat antrean**, atau **Sudah dikabari di luar aplikasi** |
 | Antrean WhatsApp | hilang kalau halaman ditutup | **tersimpan**; lanjutkan dari tombol "Antrean WhatsApp: N dari M dibuka" |
-| Batas email | tidak terlihat | sebelum kirim tertulis **"Akan mengirim N surat, sisa jatah M per jam"** |
+| Batas email | tidak terlihat | sebelum kirim tertulis **"Akan mengirim N surat, sisa jatah M per jam"**. Kalau jatah habis, jadwal tetap tersimpan dan tertulis **"Surat ke X belum terkirim: … coba lagi setelah pukul HH.MM"**; suratnya dikirim dari **Surat belum terkirim** sesudah jam itu |
+| Dua HRD di kandidat yang sama | yang kedua tampak berhasil | yang kedua membaca **"Kandidat ini sudah dipindahkan oleh {nama} pukul {jam}"**, dan tidak ada yang berubah |
 | Keterangan di baris | — | **Undangan terkirim · Email** / **Undangan dibuka · WhatsApp** / **Dikabari di luar aplikasi** |
 | Jadwal ulang | jadwal lama tertimpa | jadwal lama tercatat di riwayat; penilai menerima email **"Perubahan jadwal"** |
 | Kandidat tidak datang | dicatat sebagai hasil "Kandidat tidak hadir" | **Tandai tidak hadir** (sesudah jam mulai). Penilai juga bisa menandai. Lalu Jadwalkan ulang, atau putuskan |
