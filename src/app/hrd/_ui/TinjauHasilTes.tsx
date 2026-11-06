@@ -1072,11 +1072,23 @@ function KakiInterview({ aksi, nama }: { aksi: AksiInterviewTinjau; nama: string
   const [galat, setGalat] = useState<string | null>(null);
   const [tanyaOffering, setTanyaOffering] = useState(false);
 
+  // Tanda tidak hadir berganti SEKETIKA di tempat (6 November 2026): baris dari server
+  // baru menyusul sesudah halaman disegarkan, dan bisa keluar dari chip yang sedang
+  // dibuka. Nilai lokal dipakai sampai server menyamainya.
+  const [tandaLokal, setTandaLokal] = useState<boolean | null>(null);
+  const tidakHadir = tandaLokal ?? aksi.tidakHadir;
+  useEffect(() => {
+    if (tandaLokal === aksi.tidakHadir) setTandaLokal(null);
+  }, [tandaLokal, aksi.tidakHadir]);
+  const offering: BolehAksiInterview = tidakHadir
+    ? { boleh: false, sebab: 'Kandidat bertanda tidak hadir — hapus tandanya dulu.' }
+    : aksi.offering;
+
   // Sebab tombol yang mati, dikelompokkan supaya kalimat yang sama tidak ditulis dua kali.
   const mati: [string, BolehAksiInterview][] = [
-    ...(aksi.tidakHadir ? [] : [['Tandai tidak hadir', aksi.tandai] as [string, BolehAksiInterview]]),
+    ...(tidakHadir ? [] : [['Tandai tidak hadir', aksi.tandai] as [string, BolehAksiInterview]]),
     ['Tidak lolos', aksi.tolak],
-    ['Pindahkan ke Offering', aksi.offering],
+    ['Pindahkan ke Offering', offering],
   ];
   const sebab = new Map<string, string[]>();
   for (const [label, b] of mati) {
@@ -1090,6 +1102,10 @@ function KakiInterview({ aksi, nama }: { aksi: AksiInterviewTinjau; nama: string
     setSibuk(false);
     if (g) setGalat(g);
     return g;
+  }
+  async function aturTanda(tandai: boolean) {
+    const g = await jalan(() => aksi.aturTidakHadir(tandai));
+    if (!g) setTandaLokal(tandai);
   }
 
   return (
@@ -1108,10 +1124,11 @@ function KakiInterview({ aksi, nama }: { aksi: AksiInterviewTinjau; nama: string
         <button type="button" onClick={aksi.jadwalkanUlang} disabled={sibuk} className={kelasTombol('sekunder', 'jendela')}>
           {aksi.jadwalTersimpan ? 'Jadwalkan ulang' : 'Atur jadwal & kirim'}
         </button>
-        {aksi.tidakHadir ? (
+        {tidakHadir && <Lencana nada="amber">Tidak hadir</Lencana>}
+        {tidakHadir ? (
           <button
             type="button"
-            onClick={() => void jalan(() => aksi.aturTidakHadir(false))}
+            onClick={() => void aturTanda(false)}
             disabled={sibuk}
             className={kelasTombol('sekunder', 'jendela')}
           >
@@ -1120,7 +1137,7 @@ function KakiInterview({ aksi, nama }: { aksi: AksiInterviewTinjau; nama: string
         ) : (
           <button
             type="button"
-            onClick={() => void jalan(() => aksi.aturTidakHadir(true))}
+            onClick={() => void aturTanda(true)}
             disabled={sibuk || !aksi.tandai.boleh}
             title={aksi.tandai.boleh ? undefined : aksi.tandai.sebab}
             className={kelasTombol('sekunder', 'jendela')}

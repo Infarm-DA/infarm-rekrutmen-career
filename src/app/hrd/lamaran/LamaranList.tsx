@@ -4966,7 +4966,7 @@ export default function LamaranList({
                 if (!it || it.tab !== 'INTERVIEW' || !it.testSessionId) return null;
                 const sid = it.testSessionId;
                 const belumJadwal = { boleh: false as const, sebab: 'Belum ada jadwal interview.' };
-                const aksi = async (body: Record<string, unknown>, kabar: string): Promise<string | null> => {
+                const aksi = async (body: Record<string, unknown>, kabar: string | null): Promise<string | null> => {
                   const res = await fetch(`/api/hrd/sessions/${sid}`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -4974,8 +4974,12 @@ export default function LamaranList({
                   }).catch(() => null);
                   const json = res ? await res.json().catch(() => ({})) : {};
                   if (!res?.ok) return json.message ?? 'Tindakan gagal.';
-                  setHasilFor(null);
-                  setNotice(kabar);
+                  // Tanpa kabar = jendela tetap terbuka (tanda tidak hadir, 6 November
+                  // 2026): lencana & tombolnya berganti di tempat.
+                  if (kabar) {
+                    setHasilFor(null);
+                    setNotice(kabar);
+                  }
                   router.refresh();
                   return null;
                 };
@@ -4995,10 +4999,7 @@ export default function LamaranList({
                       });
                   },
                   aturTidakHadir: (tandai: boolean) =>
-                    aksi(
-                      { action: tandai ? 'TANDAI_TIDAK_HADIR' : 'HAPUS_TIDAK_HADIR' },
-                      tandai ? 'Kandidat ditandai tidak hadir.' : 'Tanda tidak hadir dihapus.',
-                    ),
+                    aksi({ action: tandai ? 'TANDAI_TIDAK_HADIR' : 'HAPUS_TIDAK_HADIR' }, null),
                   tidakLolos: () => setKeluarFor({ ids: [it.id], tahap: it.tab, alasanAwal: '' }),
                   cadangkan: () => {
                     setHasilFor(null);

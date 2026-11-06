@@ -55,7 +55,7 @@ Pakai **aplikasi staging** yang alamatnya diberikan pemilik aplikasi — datanya
    (jangan kirim ke nomor sungguhan).
 4. **Jadwalkan ulang** satu kandidat Terjadwal → isi alasan → lihat jadwal lama tercatat.
 5. **Tinjau hasil** kandidat "Perlu keputusan" → tab **Penilaian interview** → baca jumlah
-   per rekomendasi dan tabel penilai → coba **Tandai tidak hadir**, lalu **Hapus tanda**.
+   per rekomendasi dan tabel penilai → coba **Tandai tidak hadir** (jendela tetap terbuka, lencana "Tidak hadir" muncul), lalu **Hapus tanda tidak hadir** di tempat yang sama.
 6. **Pindahkan ke Offering** satu kandidat → cek ia muncul di tab Offering.
 7. **Cadangkan** satu kandidat yang jadwalnya masih besok → cek **Surat belum terkirim** tetap
    kosong (pembatalan terkirim, di staging surat hanya ditahan).
