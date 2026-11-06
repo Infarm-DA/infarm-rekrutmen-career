@@ -60,9 +60,10 @@ export async function buangJatahUji() {
 }
 
 export type JenisLowongan = 'L1' | 'L2' | 'L3' | 'L4';
-const OPSI: Record<JenisLowongan, { nama: string; tes: string[]; mode?: 'APLIKASI' | 'WHATSAPP'; form?: boolean; template?: boolean; ujian: boolean }> = {
+const OPSI: Record<JenisLowongan, { nama: string; tes: string[]; mode?: 'APLIKASI' | 'WHATSAPP'; form?: boolean; template?: boolean; ujian: boolean; sowUrl?: string }> = {
   L1: { nama: 'Form+Psikotes+Teknis', tes: ['PAPI'], mode: 'APLIKASI', form: true, ujian: true },
-  L2: { nama: 'WA+Psikotes', tes: ['PAPI'], mode: 'WHATSAPP', template: true, ujian: false },
+  // Template contoh memakai {{sow}}: tanpa tautan SoW, `cek:konsistensi` menandai lowongannya.
+  L2: { nama: 'WA+Psikotes', tes: ['PAPI'], mode: 'WHATSAPP', template: true, ujian: false, sowUrl: 'https://contoh.test/sow' },
   L3: { nama: 'Teknis saja', tes: [], ujian: true },
   L4: { nama: 'Tanpa tes', tes: [], ujian: false },
 };

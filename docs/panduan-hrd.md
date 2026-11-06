@@ -1034,6 +1034,12 @@ waktu.
 Menu **Surat belum terkirim** menampilkan angka merah. Buka, periksa alamatnya,
 lalu tekan **Kirim ulang** (satu) atau **Kirim ulang semua**.
 
+**Lencana "Surat tertahan · jatah habis".**
+Aplikasi mengirim paling banyak 150 email per jam, semua jenis surat dihitung bersama.
+Kalau jatahnya habis, tindakan Anda tetap tersimpan, tapi suratnya belum berangkat dan
+kandidatnya belum menerima apa pun. Buka **Surat belum terkirim** sesudah jam yang disebut,
+lalu tekan **Kirim ulang**. Lencananya hilang sendiri begitu suratnya terkirim.
+
 ![Surat belum terkirim](panduan/gambar/09-surat-belum-terkirim.png)
 *Keterangan di kepala halaman Surat belum terkirim.*
 

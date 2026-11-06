@@ -105,11 +105,32 @@ antrean WhatsApp lambat (`dc7f074`), nama di Tinjau hasil (`eb5fb09`), lowongan 
 "terkirim" (`2459ee2`), dua HRD (`8ef2fea`), tanda tidak hadir tetap terbuka (`6a30b0c`), pembatalan
 kalender dilewati sesudah jadwal ulang gagal (`56877c0`).
 
+### Putaran perbaikan terakhir (6 November 2026)
+
+Tiga perubahan yang sama dengan rilis 1, ditambah jalur interview: baris yang undangannya tertahan
+berlencana **"Surat tertahan · jatah habis"** di tab Interview; undangan ke penilai, jadwal ulang, dan
+pembatalan kalender ikut dihitung & tertahan; antrean WhatsApp hanya memuat yang perlu dibuka.
+
+| Kasus | Hasil |
+|---|---|
+| D6 Tinjau hasil | lulus. Gagal sebelumnya = galat spek: data uji menumpuk (106 baris) sehingga barisnya keluar halaman |
+| D8 pembatalan kalender | lulus. Gagal sebelumnya = gangguan lingkungan: surat uji menghabiskan jatah staging |
+| G1, G1b, G2, G3, G4, G5 | lulus. G2 sempat gagal = galat spek: syarat "undangan pernah dikirim" dulu dipenuhi G1 |
+| W1 antrean WhatsApp, 200 butir, 5 kali | lulus: **median 1,4 detik**, lewat server 1,6 detik |
+| D1–D5, D7, D9, D10 | lulus di `5a049cf`, tidak diulang. **Spek-nya sudah dipecah jadi berdiri sendiri dan bentuk barunya belum pernah dijalankan** |
+| A–C, E, F, P | tidak diulang di putaran ini; masih memakai data bersama |
+
+- `npm run typecheck` bersih. Seluruh `cek:*` tanpa database lolos, kecuali `cek:pengaman-skrip` 16/17
+  (tanpa `.env` di folder ini — tugas Anda).
+- Ke STAGING: `cek:rls` BERES; `cek:akun` ketiga akun uji bukan password bawaan; `cek:checksum-migrasi`
+  56 cocok LF, 7 cocok CRLF, BERES.
+- Sebelum rilis, hasil rilis 1 terakhir belum digabung ke branch ini: `305ed3d` dan dokumennya (menunggu
+  izin merge). Tanpa itu kode rollback (rilis 1) belum aman — lihat bagian 7.
+
 Yang belum/tidak teruji:
 - `uji/e2e/alur-lengkap.ts` tidak dijalankan: ia butuh surat dialihkan ke Gmail uji, uji ini surat ditahan.
 - `uji/screenshot/foto-progress.ts`: tab Interview, Offering, Bergabung lengkap; Inbox & Lolos CV sebagian.
 - `cek:pengaman-skrip` 16/17: worktree ini tanpa `.env`, sebab yang sama dengan daftar rilis 1 — tugas Anda.
-- `cek:akun`, `cek:rls`, `cek:checksum-migrasi`: butuh database, tidak dijalankan.
 
 Catatan: antrean WhatsApp dengan 197 butir milik satu akun butuh ±28 detik (staging, dari laptop). Layar
 tetap bisa dipakai selagi menunggu; 44 butir di antaranya masih layak.
@@ -219,8 +240,10 @@ interview DIBACA:
     tandai butirnya selesai (perintah SQL di bawah, ke produksi oleh Anda):
     `UPDATE kiriman_kandidat SET status = 'DIBUKA_WA' WHERE jenis = 'UNDANGAN_INTERVIEW' AND status = 'DISIAPKAN_WA';`
     (catatannya jadi "dibuka" tanpa dibuka — tulis di catatan rilis);
-  - baris `PEMBATALAN_INTERVIEW` di Surat belum terkirim: kode lama menolak "Kirim ulang"
-    dengan pesan "belum tersedia" — tidak merusak apa pun.
+  - baris `PEMBATALAN_INTERVIEW` di Surat belum terkirim: kode rilis 1 yang memuat `305ed3d` tidak
+    menampilkannya dan halamannya tetap terbuka; barisnya tampil lagi kalau rilis 2 dinaikkan lagi.
+    **Tanpa commit itu seluruh halaman Surat belum terkirim gagal dibuka** (terbukti di staging), jadi
+    rollback hanya ke deployment rilis 1 yang memuatnya.
 - [ ] Lebih disukai memperbaiki maju kalau masalahnya bisa diatasi hari itu juga.
 
 ## 8. Sesudah rilis — HRD + Anda
