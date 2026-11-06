@@ -15,23 +15,24 @@ import { fotoKasus } from './_bukti';
 import { kirimPrescreening, tidakLolos } from './_kandidat';
 
 const B = 'G. Jatah email habis';
-const PENANDA = 'UJI-E2E jatah penanda';
+const PENANDA = 'UJI-E2E-JATAH';
 const KALIMAT = /Surat ke .+ belum terkirim: jatah email 150\/jam habis, coba lagi setelah pukul \d\d\.\d\d\./;
 const K: Record<string, KandidatUji> = {};
 let d: DataE2E;
 
 const jamWib = (hari: number, jam: string) => `${new Date(Date.now() + hari * 86_400_000 + 7 * 3600_000).toISOString().slice(0, 10)}T${jam}`;
 
-async function isiJatah(lamaranId: string) {
-  await prisma.kirimanKandidat.createMany({
-    data: Array.from({ length: 150 }, () => ({ applicationId: lamaranId, jenis: 'PSIKOTES' as const, saluran: 'EMAIL' as const, tujuan: 'uji-e2e.jatah@contoh.test', perihal: PENANDA, isi: '', status: 'TERKIRIM' as const })),
+async function isiJatah() {
+  const stempel = Date.now();
+  await prisma.mailDelivery.createMany({
+    data: Array.from({ length: 150 }, (_, i) => ({ kunci: `${PENANDA}:${stempel}:${i}`, jenis: 'UNDANGAN_TEST' as const, tujuan: 'uji-e2e.jatah@contoh.test', status: 'TERKIRIM' as const })),
   });
 }
 /** Pekerja diganti sesudah tes yang gagal dan afterAll membuang penanda — tiap tes memastikannya sendiri. */
 async function pastikanJatah() {
-  if (!(await jatahEmailHabis('X'))) await isiJatah(K.Gpsi.id);
+  if (!(await jatahEmailHabis('X'))) await isiJatah();
 }
-const buangJatah = () => prisma.kirimanKandidat.deleteMany({ where: { perihal: PENANDA } });
+const buangJatah = () => prisma.mailDelivery.deleteMany({ where: { kunci: { startsWith: PENANDA } } });
 const kunciBaris = (kunci: string) => prisma.mailDelivery.findUnique({ where: { kunci }, select: { id: true, status: true, sebab: true, alasan: true, percobaan: true } });
 
 test.beforeAll(() => {
@@ -60,7 +61,7 @@ test('G0. siapkan kandidat, lalu penuhi jatah', async ({ admin, anon }) => {
   await coba(admin.api, `/api/hrd/lamaran/${K.Gdec.id}`, { action: 'PINDAH_PSIKOTES' });
   const dec = await buatLinkTes(admin, K.Gdec);
   await kerjakanTes(anon, dec.link!, { nama: K.Gdec.nama, email: K.Gdec.email });
-  await isiJatah(K.Gpsi.id);
+  await isiJatah();
   const h = await jatahEmailHabis('X');
   cek(B, 'G0 Persiapan', 'jatah dipenuhi 150 baris penanda', 'pemeriksa menyebut jatah habis', h?.alasan ?? 'belum habis', Boolean(h) && KALIMAT.test(h!.alasan));
 });
@@ -78,8 +79,10 @@ test('G1. Tiap jalur: tidak menjawab berhasil, kalimat jelas, masuk Surat belum 
     const m = await kunciBaris(`UNDANGAN_TEST:${await sesiDari(k.id)}`);
     cek(B, 'G1 Link psikotes', 'kirim email saat jatah habis', 'terkirim=false, kalimat jatah, baris GAGAL/JATAH, tanpa surat', { terkirim: email?.terkirim, alasan: email?.alasan, baris: m?.status, sebab: m?.sebab, surat: suratUntuk(k.email).length - n0 }, email?.terkirim === false && KALIMAT.test(email.alasan) && m?.status === 'GAGAL' && m.sebab === 'JATAH' && suratUntuk(k.email).length === n0);
     const baris = await prisma.kirimanKandidat.findFirst({ where: { applicationId: k.id, jenis: 'PSIKOTES', saluran: 'EMAIL' }, orderBy: { pada: 'desc' }, select: { status: true } });
-    cek(B, 'G1 Link psikotes', 'baris kiriman', 'tidak memakan jatah (bukan TERKIRIM/GAGAL), teks tersimpan untuk kirim ulang', baris?.status, baris?.status === 'DIMATIKAN');
+    cek(B, 'G1 Link psikotes', 'baris kiriman', 'teks tersimpan untuk kirim ulang', baris?.status, baris?.status === 'GAGAL');
   }
+  const lencanaLink = (await bacaTabSatuLamaran(K.Gpsi.id))?.keadaan;
+  cek(B, 'G1 Lencana', 'Psikotes: link pertama tertahan', 'keadaan SURAT_TERTAHAN, bukan menunggu kandidat', lencanaLink, lencanaLink === 'SURAT_TERTAHAN');
   // Prescreening lewat aplikasi.
   {
     const k = K.Gpre;
@@ -90,6 +93,8 @@ test('G1. Tiap jalur: tidak menjawab berhasil, kalimat jelas, masuk Surat belum 
     const m = s ? await kunciBaris(`TAUTAN_SCREENING:${s.id}`) : null;
     cek(B, 'G1 Prescreening', 'kirim email saat jatah habis', 'terkirim=false, kalimat jatah, baris GAGAL/JATAH, tanpa surat', { terkirim: email?.terkirim, baris: m?.status, sebab: m?.sebab, surat: suratUntuk(k.email).length - n0 }, email?.terkirim === false && KALIMAT.test(email.alasan) && m?.sebab === 'JATAH' && suratUntuk(k.email).length === n0);
   }
+  const lencanaPre = (await bacaTabSatuLamaran(K.Gpre.id))?.keadaan;
+  cek(B, 'G1 Lencana', 'Lolos CV: prescreening tertahan', 'keadaan SURAT_TERTAHAN', lencanaPre, lencanaPre === 'SURAT_TERTAHAN');
   // Kirim ulang undangan.
   {
     const k = K.Gulang;
@@ -132,11 +137,38 @@ test('G1. Tiap jalur: tidak menjawab berhasil, kalimat jelas, masuk Surat belum 
   }
 });
 
+test('G1b. Surat hasil ke user ikut tertahan, masuk Surat belum terkirim', async ({ admin }) => {
+  await pastikanJatah();
+  const k = K.Gdec; // Sudah selesai psikotes di G0.
+  const sid = await sesiDari(k.id);
+  const u = await prisma.positionUser.findFirstOrThrow({ where: { positionId: d.L2!.id, ikutInterview: false, isActive: true }, select: { id: true, email: true } });
+  const n0 = suratUntuk(u.email).length;
+  const r = await coba(admin.api, `/api/hrd/sessions/${sid}/kirim-hasil`, { userIds: [u.id], validForDays: 14 });
+  const hasil = ((r.json.hasil as { terkirim: boolean; alasan: string | null }[] | undefined) ?? [])[0];
+  const baris = await prisma.mailDelivery.findFirst({ where: { testSessionId: sid, jenis: 'HASIL_KE_USER', tujuan: { equals: u.email, mode: 'insensitive' } }, select: { status: true, sebab: true } });
+  cek(B, 'G1 Hasil ke user', 'kirim hasil saat jatah habis', 'terkirim=false, kalimat jatah, baris GAGAL/JATAH, tanpa surat', { status: r.status, hasil, baris, surat: suratUntuk(u.email).length - n0 }, hasil?.terkirim === false && KALIMAT.test(String(hasil.alasan)) && baris?.sebab === 'JATAH' && suratUntuk(u.email).length === n0);
+});
+
+test('G1c. Antrean WhatsApp: hanya butir yang perlu dibuka, di bawah 3 detik', async ({ admin }) => {
+  const { antreanTersimpan } = await import('../../src/lib/kiriman');
+  const u = await prisma.hrdUser.findUniqueOrThrow({ where: { email: 'uji.admin@contoh.test' }, select: { id: true } });
+  const total = await prisma.kirimanKandidat.count({ where: { saluran: 'WHATSAPP', status: 'DISIAPKAN_WA', olehId: u.id } });
+  const t0 = Date.now();
+  const r = await antreanTersimpan(u.id);
+  const ms = Date.now() - t0;
+  void admin;
+  cek(B, 'G1 Antrean WhatsApp', `${total} butir tersimpan di akun uji`, 'di bawah 3 detik; yang dimuat lebih sedikit dari tersimpan', { ms, dimuat: r.butir.length, total }, ms < 3000 && r.butir.length < total);
+});
+
 test('G2. Layar: kalimat tampil ke HRD; Surat belum terkirim; kirim ulang ditolak selama habis', async ({ admin }) => {
   await pastikanJatah();
   const page = admin.page;
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/hrd/lamaran?tab=PSIKOTES&posisi=${d.L3!.id}&ukuran=100`);
+  const barisPsi = page.getByRole('row').filter({ hasText: K.Gpsi.nama });
+  await expect(barisPsi).toContainText('Surat tertahan · jatah habis', { timeout: 30_000 });
+  const bl = await fotoKasus(page, 'G2', 'lencana surat tertahan psikotes');
+  cek(B, 'G2 Layar', 'baris kandidat di tab Psikotes', 'lencana "Surat tertahan · jatah habis", bukan Terkirim', (await barisPsi.innerText()).replace(/\s+/g, ' ').slice(0, 120), !/Terkirim/.test(await barisPsi.innerText()), bl);
   await page.getByRole('row').filter({ hasText: K.Gulang.nama }).getByRole('button', { name: `Tindakan lain untuk ${K.Gulang.nama}` }).click();
   await page.getByText('Kirim ulang undangan', { exact: true }).last().click();
   const dlg = page.getByRole('dialog');
@@ -170,6 +202,8 @@ test('G3. Jatah longgar: kirim ulang dari Surat belum terkirim berhasil', async 
   const n0 = suratUntuk(K.Gpsi.email).length;
   const r = await coba(admin.api, `/api/hrd/surat/${m.id}`, {});
   const akhir = await kunciBaris(`UNDANGAN_TEST:${sid}`);
+  const kd = (await bacaTabSatuLamaran(K.Gpsi.id))?.keadaan;
+  cek(B, 'G3 Sesudah longgar', 'lencana sesudah surat terkirim', 'kembali menunggu kandidat', kd, kd === 'MENUNGGU_KANDIDAT');
   cek(B, 'G3 Sesudah longgar', 'Kirim ulang link psikotes', 'terkirim, baris TERKIRIM, surat berangkat (ditahan staging)', { status: r.status, terkirim: r.json.terkirim, baris: akhir?.status, surat: suratUntuk(K.Gpsi.email).length - n0 }, r.status === 200 && r.json.terkirim === true && akhir?.status === 'TERKIRIM' && suratUntuk(K.Gpsi.email).length === n0 + 1);
 });
 
@@ -205,7 +239,7 @@ test('G5. Jalur interview: undangan penilai, jadwal ulang, pembatalan kalender',
   // tidak ada acara kalender yang perlu dibatalkan.
   expect((r0.json.email as { terkirim?: boolean } | undefined)?.terkirim, 'undangan pertama harus terkirim — jatah sungguhan habis? ulang sesudah longgar').toBe(true);
   const sid = await sesiDari(k.id);
-  await isiJatah(K.Gpsi.id);
+  await isiJatah();
 
   // Jadwal ulang lewat email.
   const n0 = pen.map((u) => suratUntuk(u.email).length);
@@ -216,6 +250,8 @@ test('G5. Jalur interview: undangan penilai, jadwal ulang, pembatalan kalender',
   const email = r1.json.email as { terkirim: boolean; alasan: string } | undefined;
   cek(B, 'G5 Jadwal ulang', 'lewat email saat jatah habis', 'jadwal tersimpan; kandidat & tiap penilai GAGAL/JATAH; tanpa surat; kandidat tidak terbaca terkirim', { status: r1.status, terkirim: email?.terkirim, sebab: baris.map((b) => b.sebab), surat }, r1.status === 200 && email?.terkirim === false && KALIMAT.test(email.alasan) && baris.length >= 3 && baris.every((b) => b.status === 'GAGAL' && b.sebab === 'JATAH' && KALIMAT.test(String(b.alasan))) && surat === 0);
 
+  const lencanaIv = (await bacaTabSatuLamaran(k.id))?.keadaan;
+  cek(B, 'G5 Lencana', 'Interview: undangan tertahan', 'keadaan SURAT_TERTAHAN, bukan Terjadwal', lencanaIv, lencanaIv === 'SURAT_TERTAHAN');
   // Baris tertahan tidak memakan jatah, kirim ulang ditolak selagi habis.
   const satu = baris.find((b) => b.jenis === 'JADWAL_INTERVIEW_INTERNAL')!;
   const m = await prisma.mailDelivery.findFirstOrThrow({ where: { testSessionId: sid, tujuan: satu.tujuan, jenis: 'JADWAL_INTERVIEW_INTERNAL' }, select: { id: true } });

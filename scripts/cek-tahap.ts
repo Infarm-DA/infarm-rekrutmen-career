@@ -777,9 +777,9 @@ sesuai(
   JSON.stringify([null, KEMARIN_S.toISOString(), BESOK_S.toISOString()]),
 );
 sesuai(
-  '9j: keempat keadaan tab Interview menunggu HRD kecuali Terjadwal',
+  '9j: keadaan tab Interview menunggu HRD kecuali Terjadwal',
   KEADAAN_BERCHIP_INTERVIEW.map((k) => keadaanMenungguHrd(k)).join(),
-  'true,false,true,true',
+  'true,false,true,true,true',
 );
 periksaTab(
   'penawaran disiapkan',
@@ -2533,7 +2533,7 @@ console.log('\nTombol yang dibuang dari tab Psikotes & Tes teknis (9h butir 2):'
   sesuai('Interview: tindakan baris sesuai 9j', ll.includes("INTERVIEW: ['ATUR_JADWAL', 'INTERVIEW_LANGSUNG', 'TINJAU_HASIL', 'KIRIM_ULANG_INTERVIEW', 'TANDA_TIDAK_HADIR'],"), true);
   sesuai('Interview: "Ubah jadwal" tidak ada lagi', ll.includes("'Ubah jadwal'"), false);
   sesuai('Interview: aksi massal sesuai 9j butir 3', ll.includes("INTERVIEW: ['ATUR_JADWAL_MASSAL', 'PINDAH_OFFERING', 'TUNDA', 'TIDAK_LOLOS'],"), true);
-  sesuai('Interview: chip empat keadaan', KEADAAN_BERCHIP_INTERVIEW.join(), 'BELUM_DIJADWALKAN,TERJADWAL,PERLU_KEPUTUSAN,TIDAK_HADIR');
+  sesuai('Interview: chip keadaan', KEADAAN_BERCHIP_INTERVIEW.join(), 'BELUM_DIJADWALKAN,TERJADWAL,SURAT_TERTAHAN,PERLU_KEPUTUSAN,TIDAK_HADIR');
 }
 
 // ── Tabel pakem Progress rekrutmen (9j, disetujui pemilik 5 November 2026) ──
