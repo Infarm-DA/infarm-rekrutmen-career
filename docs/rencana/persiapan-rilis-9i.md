@@ -251,7 +251,25 @@ Hasil ulang sesudah perbaikan (6 November 2026, branch ini):
 `docs/rencana/kueri-antrean-wa-produksi.sql` di Supabase produksi → SQL Editor (baca saja, hanya
 jumlah per akun).
 
-@@HASIL_RINGKAS@@
+Hasil uji putaran ini (6 November 2026, staging, surat ditahan):
+
+| Kasus | Hasil |
+|---|---|
+| G1, G1b, G2, G3, G4 (jatah habis: tiap jalur, hasil ke user, lencana, layar, kirim ulang) | lulus |
+| W1 antrean WhatsApp, 200 butir yang masih perlu dibuka, diukur 5 kali | lulus: **median 1,8 detik**, lewat server 2,1 detik |
+| A–C | tidak diulang: terakhir dijalankan sesudah butir 1–2 (`95dd105`). Yang berubah sesudahnya hanya `305ed3d` (Surat belum terkirim), dan itu sudah diuji G2 & G3 |
+
+- `npm run typecheck` bersih. Seluruh `cek:*` tanpa database lolos, kecuali `cek:pengaman-skrip` 16/17:
+  folder ini tanpa `.env` — tetap tugas Anda di bagian 4 dari folder utama.
+- Ke STAGING: `cek:rls` BERES; `cek:akun` ketiga akun uji bukan password bawaan; `cek:checksum-migrasi`
+  55 cocok LF, 7 cocok CRLF, dan satu `20261112090000_interview_gabung` "di database, berkasnya TIDAK ADA".
+  **Itu wajar:** migrasi rilis 2 yang memang sudah terpasang di staging dan tidak ada di branch rilis 1.
+  Di produksi baris ini tidak boleh ada sebelum rilis 2.
+- A5 tetap gagal pada dua baris fitur 9j yang memang belum ada di branch ini (ikon catatan & catatan
+  lengkap di Detail kandidat).
+
+Cara uji berubah: lihat `uji/e2e9j/jalan.ts` (`--lanjut`, `--hanya`, kemajuan di
+`uji/hasil/e2e/progres.json`). Kasus D, G, W berdiri sendiri; A, B, C masih memakai data bersama.
 
 **Ringkasan untuk HRD** (perubahan per tab, hal yang perlu diperhatikan, tugas template,
 jadwal jeda, skenario coba staging): dokumen Claude "Perubahan Rekrutmen untuk HRD —
