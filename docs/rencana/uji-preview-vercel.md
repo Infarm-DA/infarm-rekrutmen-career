@@ -8,7 +8,7 @@ Production tidak ikut berubah selama yang disunting hanya lingkungan Preview.
 
 ## 1. Variabel di Vercel → Settings → Environment Variables
 
-Isi untuk lingkungan **Preview** saja, sebaiknya dibatasi ke branch `progress-rekrutmen-ringkas`.
+Isi untuk lingkungan **Preview** saja, sebaiknya dibatasi ke branch `interview-ringkas`.
 **Jangan menyunting variabel yang berlaku untuk Production.** Kalau satu variabel berlaku untuk "All
 Environments", jangan disunting: tambahkan baris baru khusus Preview.
 
@@ -55,7 +55,7 @@ di GitHub. Hapus supaya tidak membingungkan.
 
 ## 2. Sesudah Anda memberi izin push
 
-1. Saya push branch `progress-rekrutmen-ringkas`. Vercel membangun Preview.
+1. Saya push branch `interview-ringkas`. Vercel membangun Preview.
 2. Buka deployment-nya, salin alamat yang memuat nama branch (bentuknya `…-git-…vercel.app`).
 3. Isi alamat itu ke `APP_BASE_URL`, lalu tekan **Redeploy** pada deployment yang sama.
 
@@ -80,7 +80,7 @@ yang dimaksud, bukan kerusakan: buka Vercel → Logs, pesannya menyebut variabel
 | APP_BASE_URL | alamat preview yang sedang dibuka |
 | NEXTAUTH_URL, CRON_SECRET | kosong |
 | Jenis lingkungan | preview |
-| Branch & commit | `progress-rekrutmen-ringkas` dan commit yang di-push |
+| Branch & commit | `interview-ringkas` dan commit yang di-push |
 
 4. Kotak **Perlu diperiksa** harus kosong. Kalau ada isinya, jangan mulai uji.
 5. Coba satu surat ke alamat izin, lalu periksa kotak masuknya. Pengirimnya harus akun uji.
@@ -122,5 +122,5 @@ panel Kirim hasil menjadi cadangannya.
 1. Hapus deployment Preview di Vercel → Deployments.
 2. Cabut Shareable Link.
 3. Biarkan Standard Protection menyala.
-4. Keluarkan `progress-rekrutmen-ringkas` dari `scripts/vercel-ignore.sh`.
+4. Keluarkan `interview-ringkas` dari `scripts/vercel-ignore.sh`.
 5. Kosongkan variabel Preview `SMTP_PASSWORD` dan `IMAP_PASSWORD`, atau ganti sandi akun ujinya.

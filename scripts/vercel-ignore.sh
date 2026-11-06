@@ -22,10 +22,13 @@
 # `staging` dan branch kerja seperti `ui-m4` yang ikut di-push dilewati.
 # Butuh Preview untuk satu branch? Tambahkan namanya di pola `main` di bawah.
 # Ref kosong (deploy lewat CLI, bukan Git) tetap BUILD.
+#
+# interview-ringkas: uji end-to-end rilis 1 + 2 di Preview (6 November 2026, keputusan pemilik).
+# Keluarkan lagi sesudah uji selesai.
 
 cabang="${VERCEL_GIT_COMMIT_REF:-}"
 case "$cabang" in
-  ""|main) ;;
+  ""|main|interview-ringkas) ;;
   *)
     echo "vercel-ignore: branch '$cabang' bukan main -> LEWATI"
     exit 0

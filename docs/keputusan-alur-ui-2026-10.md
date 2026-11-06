@@ -1552,7 +1552,9 @@ pengaturannya `docs/rencana/uji-preview-vercel.md`.
    hanya menerima ref staging `urckaf…`. `APP_BASE_URL`/`NEXTAUTH_URL` beralamat produksi ditolak.
 5. **"Salin tautan" di panel Kirim hasil**, staging/Preview saja, dicatat di `review_logs`.
 6. **CFIT tidak diuji di Preview** untuk sekarang.
-7. **`progress-rekrutmen-ringkas` dibangun Vercel** (`vercel-ignore.sh`); `interview-ringkas` belum.
+7. **`interview-ringkas` yang dibangun Vercel** (`vercel-ignore.sh`, keputusan pemilik sesudahnya, hari yang
+   sama): memuat seluruh rilis 1 + tab Interview, jadi satu preview menguji keduanya. Tab Interview lama
+   rilis 1 tidak teruji di preview ini.
 
 Membalik sebagian K2 untuk Preview saja.
 
