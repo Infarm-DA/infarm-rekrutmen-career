@@ -68,9 +68,19 @@ import { LENCANA_BERCHIP, lencanaPsikotesLamaran, type LencanaPsikotes } from '@
  * itulah yang membuat batas pemuatannya bisa dibuang: satu baris di sini
  * berukuran belasan angka, bukan satu lamaran utuh beserta CV-nya.
  */
-/** Surat lamaran yang tertahan jatah (6 November 2026) — dipakai `keadaanBaris()`. */
+/**
+ * Surat lamaran yang tertahan jatah (6 November 2026) — dipakai `keadaanBaris()`.
+ *
+ * Jenisnya DISEBUT, bukan semua: kode rilis 1 tidak mengenal nilai enum rilis 2
+ * (`PEMBATALAN_INTERVIEW`). Tanpa saringan ini, satu baris jenis baru mematikan seluruh
+ * Progress rekrutmen sesudah rollback — ditemukan uji 6 November 2026.
+ */
 export const SURAT_TERTAHAN_SELECT = {
-  where: { status: 'GAGAL', sebab: 'JATAH' },
+  where: {
+    status: 'GAGAL',
+    sebab: 'JATAH',
+    jenis: { in: ['UNDANGAN_TEST', 'TAUTAN_SCREENING', 'JADWAL_INTERVIEW', 'JADWAL_INTERVIEW_INTERNAL'] },
+  },
   select: { jenis: true },
 } satisfies Prisma.MailDeliveryFindManyArgs;
 
