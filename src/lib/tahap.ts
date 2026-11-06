@@ -1052,6 +1052,7 @@ const KEADAAN_MENUNGGU_HRD: ReadonlySet<KeadaanBaris> = new Set<KeadaanBaris>([
   'PERLU_TINDAKAN',
   'KEDALUWARSA',
   'LINK_BARU_BELUM_DIKIRIM',
+  'SURAT_TERTAHAN',
 ]);
 
 export function keadaanMenungguHrd(k: KeadaanBaris): boolean {
