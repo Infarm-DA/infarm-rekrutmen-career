@@ -581,43 +581,55 @@ export async function teksEmailTerakhir(k: {
 /** Status kiriman dari hasil `mailer.ts`. Surat yang dimatikan BUKAN kegagalan. */
 export function statusDariHasil(h: { terkirim: boolean; sebab?: string }): StatusKiriman {
   if (h.terkirim) return StatusKiriman.TERKIRIM;
-  // JATAH memakai DIMATIKAN: suratnya tidak dicoba, jadi tidak boleh ikut memakan
-  // jatah yang menahannya. Bukan nilai enum baru — rilis 1 tepat dua migrasi; yang
-  // menyebut sebabnya baris `mail_delivery`.
-  return h.sebab === 'DIMATIKAN' || h.sebab === SEBAB_JATAH ? StatusKiriman.DIMATIKAN : StatusKiriman.GAGAL;
+  return h.sebab === 'DIMATIKAN' ? StatusKiriman.DIMATIKAN : StatusKiriman.GAGAL;
 }
 
 /**
- * Jatah email per jam — SATU pemeriksa untuk semua jalur kirim (6 November 2026,
- * keputusan pemilik; menggantikan pemeriksa lama yang menolak di muka).
+ * Jatah email per jam — SATU pemeriksa untuk SEMUA surat dari akun email aplikasi
+ * (keputusan pemilik 6 November 2026: batas hosting berlaku per akun, bukan per jenis
+ * surat). Menggantikan pemeriksa lama yang menolak di muka.
  *
  * Mengembalikan hasil gagal kalau jatah habis, null kalau masih ada. Pemanggil:
  * `(await jatahEmailHabis(nama)) ?? (await kirimX(...))`, lalu mencatatnya lewat
  * `catatKirim()` seperti kegagalan lain — jadi masuk "Surat belum terkirim" dan
  * bisa dikirim ulang. Akibat yang disengaja: tindakannya tetap jalan (link terbit,
  * keputusan tersimpan), hanya suratnya yang tertahan; tanpa baris sasaran tidak
- * ada yang bisa dikirim ulang.
- *
- * Yang dihitung baris `kiriman_kandidat` lewat email yang benar-benar dicoba
- * (terkirim atau gagal) dalam 60 menit terakhir, dari akun mana pun — batas
- * hosting dipakai bersama. Surat lain (undangan interview, hasil ke user) tidak
- * tercatat di sini, jadi angka ini batas bawah, bukan sisa jatah sebenarnya.
+ * ada yang bisa dikirim ulang. `cek:undangan` memeriksa setiap pemanggil pengirim surat.
  */
 export async function jatahEmailHabis(
   sebutan: string,
-): Promise<{ terkirim: false; alasan: string; sebab: typeof SEBAB_JATAH } | null> {
-  const sejak = new Date(Date.now() - 60 * 60 * 1000);
-  const baris = await prisma.kirimanKandidat.findMany({
-    where: {
-      saluran: SaluranKirimanDb.EMAIL,
-      status: { in: [StatusKiriman.TERKIRIM, StatusKiriman.GAGAL] },
-      pada: { gte: sejak },
-    },
-    select: { pada: true },
-  });
-  const longgar = jamJatahLonggar(baris.map((x) => x.pada));
+): Promise<{ terkirim: false; alasan: string; sebab: typeof SEBAB_JATAH; pukul: string } | null> {
+  const longgar = jamJatahLonggar(await waktuEmailSejamIni());
   if (!longgar) return null;
-  return { terkirim: false, sebab: SEBAB_JATAH, alasan: pesanJatahHabis(sebutan, pukulWib(longgar)) };
+  const pukul = pukulWib(longgar);
+  return { terkirim: false, sebab: SEBAB_JATAH, pukul, alasan: pesanJatahHabis(sebutan, pukul) };
+}
+
+/**
+ * Jam tiap surat yang dicoba dalam 60 menit terakhir, dari `mail_delivery` — SATU-SATUNYA
+ * sumber, karena setiap pengirim mencatat ke sana (dulu `kiriman_kandidat` ditambah jenis
+ * tertentu: sebagian surat tidak terhitung, undangan interview terhitung dua kali).
+ *
+ * Yang dihitung: berhasil (`sebab` kosong) atau dicoba lalu ditolak server (`GAGAL`). Yang
+ * tertahan jatah, dimatikan env, atau SMTP-nya belum diatur tidak pernah berangkat — menghitungnya
+ * memperpanjang jatah yang menahannya.
+ *
+ * Batas bawah: satu baris = satu surat per tujuan, jadi surat yang dikirim ulang dalam jam yang
+ * sama terhitung sekali. Selisih itu ditanggung oleh jarak 150 ke batas hosting 200.
+ */
+async function waktuEmailSejamIni(): Promise<Date[]> {
+  const baris = await prisma.mailDelivery.findMany({
+    where: {
+      terakhirDicoba: { gte: new Date(Date.now() - 60 * 60 * 1000) },
+      OR: [{ sebab: null }, { sebab: 'GAGAL' }],
+    },
+    select: { terakhirDicoba: true },
+  });
+  return baris.map((x) => x.terakhirDicoba);
+}
+
+export async function emailTerpakaiSejamIni(): Promise<number> {
+  return (await waktuEmailSejamIni()).length;
 }
 
 /** Butir antrean WhatsApp yang disusun ulang dari database — TANPA tautan. */

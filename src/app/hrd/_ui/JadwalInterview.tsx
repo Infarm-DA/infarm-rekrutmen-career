@@ -238,7 +238,9 @@ export default function JadwalInterview({
     const email = json.email as HasilKirim | undefined;
     const internal = penerima.length - (kandidatEmail ? 1 : 0);
     const keUser =
-      internal > 0
+      (json.emailInternal as HasilKirim | undefined | null)?.terkirim === false && json.emailInternal.sebab === 'JATAH'
+        ? ` Surat ke ${internal} pewawancara/user tertahan: jatah email habis — tersimpan di Surat belum terkirim.`
+        : internal > 0
         ? ` Undangan email untuk ${internal} pewawancara/user ikut dikirim, beserta Lembar Kandidat masing-masing.`
         : '';
     if (simpanSaja) {

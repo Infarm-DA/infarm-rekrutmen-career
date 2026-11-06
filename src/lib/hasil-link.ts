@@ -1,3 +1,4 @@
+import { jatahEmailHabis } from './kiriman';
 import { JenisSurat, Prisma, ReviewAction } from '@prisma/client';
 import { prisma } from './prisma';
 import { issueResultToken, rebuildResultLink } from './hasil-token';
@@ -329,7 +330,9 @@ export async function kirimHasilKeSatuUser(args: {
   const baru = bagianBaru(bagian, sudah);
 
   const link = rebuildResultLink(tautan.tokenId);
-  const hasil = await kirimHasilKeUser({
+  // Ikut jatah (6 November 2026): batas hosting berlaku per akun. Tertahan = baris
+  // GAGAL/JATAH di Surat belum terkirim; `lastSentAt` dan salinan beku tidak berubah.
+  const hasil = (await jatahEmailHabis(tautan.nama ?? tautan.email)) ?? await kirimHasilKeUser({
     ke: tautan.email,
     nama: tautan.nama,
     // Tanpa jatuh-balik ke email undangan: kontak kandidat tidak ikut ke user (aturan E).

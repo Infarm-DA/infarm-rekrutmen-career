@@ -1,7 +1,7 @@
 import { JenisSurat, JenisTautan } from '@prisma/client';
 import { prisma } from './prisma';
 import { env, readSmtpEnv } from './env';
-import { kirimJadwalInterview, penerimaInternalInterview } from './mailer';
+import { kirimJadwalInterview, penerimaInternalInterview, type HasilJadwal } from './mailer';
 import { catatKirim, catatInternalInterview } from './pengiriman';
 import { sebutanPosisi } from './lowongan';
 import { terbitkanTautan } from './screening-link';
@@ -9,6 +9,7 @@ import { siapkanLembarPenilai, tandaiLembarTerkirim } from './hasil-link';
 import { rebuildScreeningLink } from './screening-token';
 import { emailKandidat, nomorKandidat } from './profil-kandidat';
 import { catatKiriman, jatahEmailHabis, statusDariHasil } from './kiriman';
+import { pesanJatahHabis } from './template-kiriman';
 import { isiNaskahInterview, naskahEmailInterview, PESAN_TEMPLATE_EMAIL_BELUM } from './naskah-interview';
 
 /**
@@ -274,13 +275,14 @@ export async function kirimUndanganInterview(args: {
 
   /**
    * Badan surat kandidat dari TEMPLATE (26 Oktober 2026) — `naskahEmailInterview()`.
-   * Jatah email per jam diperiksa lebih dulu: yang melewatinya tidak mengirim
-   * email kandidat (jadwal tetap tersimpan, surat internal tetap berangkat), dan
-   * surat kandidatnya masuk "Surat belum terkirim" (6 November 2026 — dulu tanpa
-   * jejak, sehingga "Kirim ulang" terbaca berhasil).
+   * Jatah email per jam diperiksa lebih dulu (6 November 2026 — dulu surat kandidat
+   * dilewati tanpa jejak, sehingga "Kirim ulang" terbaca berhasil). Yang melewatinya
+   * tidak mengirim apa pun: jadwal tetap tersimpan, surat kandidat DAN penilai masuk
+   * "Surat belum terkirim" per penerima.
    */
   let sebabTanpaEmail: string | null = null;
-  let jatah: Awaited<ReturnType<typeof jatahEmailHabis>> = null;
+  const adaPenerima = Boolean(keKandidat && ke) || tembusan.length > 0;
+  const jatah = adaPenerima ? await jatahEmailHabis(nama ?? ke ?? 'kandidat') : null;
   let naskahKandidat: { perihal: string; isi: string } | null = null;
   // Template email belum dibuat → surat kandidat tidak dikirim (keputusan HRD
   // 26 Oktober 2026), surat internal tetap. Jalur layar sudah menolaknya lebih
@@ -288,25 +290,31 @@ export async function kirimUndanganInterview(args: {
   const pembuka = keKandidat && ke ? await naskahEmailInterview() : null;
   if (pembuka && !pembuka.siap) {
     sebabTanpaEmail = PESAN_TEMPLATE_EMAIL_BELUM;
-  } else if (pembuka) {
-    jatah = await jatahEmailHabis(nama ?? ke ?? 'kandidat');
-    if (!jatah) {
-      naskahKandidat = isiNaskahInterview(pembuka, {
-        nama,
-        posisi,
-        mulai: sesi.interviewAt,
-        lokasi: sesi.interviewLocation,
-      });
-    }
+  } else if (pembuka && !jatah) {
+    naskahKandidat = isiNaskahInterview(pembuka, {
+      nama,
+      posisi,
+      mulai: sesi.interviewAt,
+      lokasi: sesi.interviewLocation,
+    });
   }
 
   // Lembar Kandidat: tautan /u milik setiap penilai, dimuat di surat internalnya.
   const lembar = await siapkanLembarPenilai(args.sessionId, sesi.interviewGuests, args.olehId);
 
-  const hasil = await kirimJadwalInterview({
+  const perPenilai = jatah
+    ? tembusan.map((t) => ({ ke: t, hasil: { ...jatah, alasan: pesanJatahHabis(t, jatah.pukul) } }))
+    : [];
+  const hasil: HasilJadwal = jatah
+    ? {
+        kandidat: keKandidat && ke ? jatah : null,
+        internal: perPenilai.length > 0 ? jatah : null,
+        internalPer: perPenilai,
+      }
+    : await kirimJadwalInterview({
     ke: ke ?? '',
     kirimKeKandidat: keKandidat,
-    kirimSuratKandidat: sebabTanpaEmail || jatah ? false : undefined,
+    kirimSuratKandidat: sebabTanpaEmail ? false : undefined,
     naskahKandidat,
     // Kandidat tanpa psikotes belum pernah mengisi formulir data diri, jadi
     // namanya dibaca dari lamarannya.
@@ -346,7 +354,7 @@ export async function kirimUndanganInterview(args: {
     });
   }
 
-  const hasilKandidat = jatah ?? hasil.kandidat;
+  const hasilKandidat = hasil.kandidat;
   if (hasilKandidat && ke) {
     await catatKirim({
       jenis: JenisSurat.JADWAL_INTERVIEW,
@@ -358,7 +366,7 @@ export async function kirimUndanganInterview(args: {
     // Teks yang benar-benar berangkat, per kandidat — ikut jatah email per
     // jam dan riwayat kiriman (26 Oktober 2026).
     const lamaranId = sesi.applications[0]?.id;
-    if (lamaranId && naskahKandidat && hasil.kandidat) {
+    if (lamaranId && naskahKandidat && hasilKandidat) {
       await catatKiriman({
         applicationId: lamaranId,
         jenis: 'UNDANGAN_INTERVIEW',
@@ -366,7 +374,7 @@ export async function kirimUndanganInterview(args: {
         tujuan: ke,
         perihal: naskahKandidat.perihal,
         isi: naskahKandidat.isi,
-        status: statusDariHasil(hasil.kandidat),
+        status: statusDariHasil(hasilKandidat),
         olehId: args.olehId,
         testSessionId: args.sessionId,
       });
@@ -376,9 +384,7 @@ export async function kirimUndanganInterview(args: {
 
   catatan +=
     ' ' +
-    (jatah
-      ? jatah.alasan
-      : sebabTanpaEmail
+    (sebabTanpaEmail
       ? `Undangan email ke kandidat TIDAK dikirim — ${sebabTanpaEmail}`
       : !hasil.kandidat
       ? 'Kandidat tidak dikirimi email — dikabari lewat WhatsApp.'
