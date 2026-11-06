@@ -27,6 +27,21 @@ import { alamatEmailAman } from './alamat-email';
  */
 export const PRODUKSI_REF = 'aeadrpxrfyavguiemxpn';
 
+/** Project ref Supabase STAGING — satu-satunya database yang boleh dipakai Preview Vercel. */
+export const STAGING_REF = 'urckafwpgzgbvdyyjwjj';
+
+/** Alamat aplikasi produksi. Link dari lingkungan uji yang menunjuk ke sini mendarat di produksi. */
+export const HOST_PRODUKSI = ['infarm-rekrutmen.vercel.app'];
+
+function hostProduksi(alamat: string | undefined): boolean {
+  if (!alamat?.trim()) return false;
+  try {
+    return HOST_PRODUKSI.includes(new URL(alamat.trim()).hostname.toLowerCase());
+  } catch {
+    return false;
+  }
+}
+
 type Env = Record<string, string | undefined>;
 
 /**
@@ -208,6 +223,14 @@ export function periksaLingkungan(e: Env = process.env): string[] {
   for (const kunci of ['DATABASE_URL', 'DIRECT_URL', 'SUPABASE_URL'] as const) {
     if (refSupabase(e[kunci]) === PRODUKSI_REF) {
       tolak.push(`${kunci} menunjuk proyek Supabase PRODUKSI (${PRODUKSI_REF}) padahal ini lingkungan uji.`);
+    } else if (e.VERCEL_ENV === 'preview' && e[kunci]?.trim() && refSupabase(e[kunci]) !== STAGING_REF) {
+      // Daftar yang diizinkan, bukan yang dilarang: alamat yang refnya tidak terbaca ikut ditolak.
+      tolak.push(`${kunci} bukan database staging (${STAGING_REF.slice(0, 6)}…): Preview hanya boleh memakai staging.`);
+    }
+  }
+  for (const kunci of ['APP_BASE_URL', 'NEXTAUTH_URL'] as const) {
+    if (hostProduksi(e[kunci])) {
+      tolak.push(`${kunci} beralamat PRODUKSI padahal ini lingkungan uji — link dan login akan mendarat di produksi.`);
     }
   }
   const alihan = alamatAlihan(e);

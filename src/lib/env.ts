@@ -1,10 +1,10 @@
+import './penjaga-lingkungan';
 import { z } from 'zod';
 import {
   alamatAlihan,
   kirimLangsungUji,
   imapUjiDiizinkan,
   lingkunganUji,
-  periksaLingkungan,
   refSupabase,
   smtpUjiKotakProduksi,
   PRODUKSI_REF,
@@ -32,19 +32,6 @@ if (!parsed.success) {
 }
 
 export const env = parsed.data;
-
-/**
- * Lingkungan uji yang menunjuk produksi TIDAK BOLEH start (21 Oktober 2026).
- *
- * Dilempar saat boot, bukan dicatat: staging yang berjalan di atas database
- * pelamar sungguhan adalah persis keadaan yang hendak dicegah, dan peringatan
- * di log tidak dibaca siapa pun. Akibat yang disengaja: Preview Vercel yang
- * masih mewarisi `DATABASE_URL` produksi berhenti bisa dibuka.
- */
-const tolakLingkungan = periksaLingkungan(process.env);
-if (tolakLingkungan.length) {
-  throw new Error(`Lingkungan uji ditolak:\n${tolakLingkungan.map((t) => `  - ${t}`).join('\n')}`);
-}
 
 /**
  * Konfigurasi mailbox lamaran — SENGAJA tidak divalidasi saat boot.

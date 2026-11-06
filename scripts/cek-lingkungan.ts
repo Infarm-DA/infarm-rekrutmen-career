@@ -15,6 +15,7 @@
 
 import {
   PRODUKSI_REF,
+  STAGING_REF,
   imapUjiDiizinkan,
   keteranganLencanaUji,
   kirimLangsungUji,
@@ -375,6 +376,25 @@ console.log('\nAkun email produksi ditolak di preview/staging');
   const envTs = readFileSync('src/lib/env.ts', 'utf8');
   sama('SMTP asli membaca penjaganya', envTs.includes('if (smtpUjiKotakProduksi()) return null;'), true);
   sama('Tarik email membaca penjaganya', envTs.includes('if (lingkunganUji() && !imapUjiDiizinkan()) return null;'), true);
+}
+
+console.log('\nPenjaga database: semua pintu, preview hanya staging');
+{
+  const P = { VERCEL_ENV: 'preview' };
+  const pool = (ref: string) => `postgresql://postgres.${ref}:x@aws-0-ap-southeast-1.pooler.supabase.com:6543/postgres`;
+  sama('preview + database staging → boleh', periksaLingkungan({ ...P, DATABASE_URL: pool(STAGING_REF), DIRECT_URL: pool(STAGING_REF) }), []);
+  sama('preview + database produksi → ditolak', periksaLingkungan({ ...P, DATABASE_URL: pool(PRODUKSI_REF) }).length, 1);
+  sama('preview + proyek lain → ditolak', periksaLingkungan({ ...P, DATABASE_URL: pool('proyeklain') }).length, 1);
+  sama('preview + alamat tak terbaca → ditolak', periksaLingkungan({ ...P, DATABASE_URL: 'postgresql://u:x@localhost:5432/db' }).length, 1);
+  sama('laptop boleh Postgres lokal', periksaLingkungan({ APP_LINGKUNGAN: 'staging', DATABASE_URL: 'postgresql://u:x@localhost:5432/db' }), []);
+  sama('preview + APP_BASE_URL produksi → ditolak', periksaLingkungan({ ...P, APP_BASE_URL: 'https://infarm-rekrutmen.vercel.app' }).length, 1);
+  sama('preview + NEXTAUTH_URL produksi → ditolak', periksaLingkungan({ ...P, NEXTAUTH_URL: 'https://INFARM-rekrutmen.vercel.app/' }).length, 1);
+  sama('preview + alamat preview → boleh', periksaLingkungan({ ...P, APP_BASE_URL: 'https://infarm-rekrutmen-git-x.vercel.app' }), []);
+  sama('produksi + alamat produksi → boleh', periksaLingkungan({ VERCEL_ENV: 'production', APP_BASE_URL: 'https://infarm-rekrutmen.vercel.app', DATABASE_URL: pool(PRODUKSI_REF) }), []);
+  const awal = (f: string) => readFileSync(f, 'utf8').split(/\r?\n/).find((l) => l.startsWith('import '));
+  sama('prisma.ts memuat penjaga LEBIH DULU', awal('src/lib/prisma.ts'), "import './penjaga-lingkungan';");
+  sama('env.ts memuat penjaga LEBIH DULU', awal('src/lib/env.ts'), "import './penjaga-lingkungan';");
+  sama('penjaga hanya bergantung pada aturan murni', readFileSync('src/lib/penjaga-lingkungan.ts', 'utf8').match(/from '[^']+'/g), ["from './lingkungan'"]);
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
