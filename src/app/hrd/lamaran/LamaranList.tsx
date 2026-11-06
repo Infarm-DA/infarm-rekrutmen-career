@@ -1480,7 +1480,7 @@ export default function LamaranList({
     if (
       it.testSessionId &&
       bolehDiTab('PERPANJANG') &&
-      (it.keadaan === 'MENUNGGU_KANDIDAT' || it.keadaan === 'KEDALUWARSA' || it.keadaan === 'LINK_BARU_BELUM_DIKIRIM')
+      (it.keadaan === 'MENUNGGU_KANDIDAT' || it.keadaan === 'SURAT_TERTAHAN' || it.keadaan === 'KEDALUWARSA' || it.keadaan === 'LINK_BARU_BELUM_DIKIRIM')
     ) {
       tambah('PERPANJANG', it.keadaan === 'KEDALUWARSA', (kelas) => (
         <button
@@ -1674,7 +1674,7 @@ export default function LamaranList({
       bolehDiTab('KIRIM_PRESCREENING') &&
       !lewatWa &&
       !it.testSessionId &&
-      (it.keadaan === 'BELUM_DIKIRIM' || it.keadaan === 'MENUNGGU_KANDIDAT' || it.keadaan === 'KEDALUWARSA')
+      (it.keadaan === 'BELUM_DIKIRIM' || it.keadaan === 'MENUNGGU_KANDIDAT' || it.keadaan === 'SURAT_TERTAHAN' || it.keadaan === 'KEDALUWARSA')
     ) {
       tambah('KIRIM_PRESCREENING', it.keadaan === 'BELUM_DIKIRIM', (kelas) => (
         <button
@@ -6121,6 +6121,7 @@ const LABEL_CHIP: Record<'LOLOS_CV' | 'PSIKOTES', Record<(typeof KEADAAN_BERCHIP
     KEDALUWARSA: 'Kedaluwarsa',
     // Tidak pernah terjadi di Lolos CV — hanya untuk melengkapi himpunannya.
     LINK_BARU_BELUM_DIKIRIM: 'Link baru belum dikirim',
+    SURAT_TERTAHAN: 'Surat tertahan · jatah habis',
   },
   PSIKOTES: {
     BELUM_DIKIRIM: 'Belum dikirim link',
@@ -6129,6 +6130,7 @@ const LABEL_CHIP: Record<'LOLOS_CV' | 'PSIKOTES', Record<(typeof KEADAAN_BERCHIP
     SIAP_DITINJAU: 'Perlu ditinjau',
     KEDALUWARSA: 'Kedaluwarsa',
     LINK_BARU_BELUM_DIKIRIM: 'Link baru belum dikirim',
+    SURAT_TERTAHAN: 'Surat tertahan · jatah habis',
   },
 };
 
@@ -6148,6 +6150,7 @@ function chipTampil(
   // "Link baru belum dikirim" (H7c) hanya muncul kalau ada isinya — keadaan
   // langka, dan chip berangka nol yang merah cuma derau.
   if (k === 'LINK_BARU_BELUM_DIKIRIM') return tab === 'PSIKOTES' && (jumlah > 0 || dipilih === k);
+  if (k === 'SURAT_TERTAHAN') return jumlah > 0 || dipilih === k;
   if (tab === 'PSIKOTES') return k !== 'MENUNGGU_WA';
   if (k === 'BELUM_DIKIRIM' || k === 'MENUNGGU_WA') return true;
   return jumlah > 0 || dipilih === k;
@@ -6179,7 +6182,13 @@ function lencanaKeadaan(it: LamaranItem): { teks: string; nada: 'hijau' | 'netra
     DIJAWAB: 'hijau',
     KEDALUWARSA: 'merah',
     LINK_BARU_BELUM_DIKIRIM: 'merah',
+    SURAT_TERTAHAN: 'amber',
   };
+
+  // Mendahului semuanya: surat belum berangkat, jadi "Terkirim" di bawah keliru.
+  if (it.keadaan === 'SURAT_TERTAHAN') {
+    return { teks: LABEL_LENCANA.SURAT_TERTAHAN, nada: 'amber', sub: 'kirim dari Surat belum terkirim' };
+  }
 
   if (it.tab === 'LOLOS_CV') {
     const p = it.prescreening;
@@ -6223,6 +6232,8 @@ function lencanaKeadaan(it: LamaranItem): { teks: string; nada: 'hijau' | 'netra
   // PSIKOTES
   const l = it.lencana ?? lencanaPsikotes({ keadaan: it.keadaan, dataDiriDiisi: it.dataDiriDiisi, tesDimulai: it.tesDimulai });
   switch (l) {
+    case 'SURAT_TERTAHAN':
+      return { teks: LABEL_LENCANA.SURAT_TERTAHAN, nada: 'amber', sub: 'kirim dari Surat belum terkirim' };
     case 'BELUM_DIKIRIM':
       return {
         teks: LABEL_LENCANA.BELUM_DIKIRIM,

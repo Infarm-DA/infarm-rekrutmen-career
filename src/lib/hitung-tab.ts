@@ -68,8 +68,15 @@ import { LENCANA_BERCHIP, lencanaPsikotesLamaran, type LencanaPsikotes } from '@
  * itulah yang membuat batas pemuatannya bisa dibuang: satu baris di sini
  * berukuran belasan angka, bukan satu lamaran utuh beserta CV-nya.
  */
+/** Surat lamaran yang tertahan jatah (6 November 2026) — dipakai `keadaanBaris()`. */
+export const SURAT_TERTAHAN_SELECT = {
+  where: { status: 'GAGAL', sebab: 'JATAH' },
+  select: { jenis: true },
+} satisfies Prisma.MailDeliveryFindManyArgs;
+
 const RINGKAS_CORONG = {
   id: true,
+  deliveries: SURAT_TERTAHAN_SELECT,
   status: true,
   positionId: true,
   /** Cadangan lewat jalur umum (21 Oktober 2026) — menang atas jejak. */
@@ -106,6 +113,7 @@ const RINGKAS_CORONG = {
       linkBaruSejak: true,
       alur: true,
       candidateId: true,
+      deliveries: SURAT_TERTAHAN_SELECT,
       progress: {
         select: { interviewOutcome: true, offerStatus: true, onboardingStatus: true },
       },
@@ -339,6 +347,7 @@ export function keadaanKosong(): HitunganKeadaan {
     PERLU_TINDAKAN: 0,
     KEDALUWARSA: 0,
     LINK_BARU_BELUM_DIKIRIM: 0,
+    SURAT_TERTAHAN: 0,
     TERTUTUP: 0,
   };
 }
@@ -348,6 +357,7 @@ export type BarisUntukTab = {
   status: LamaranUntukTab['status'];
   tahapCadangan: string | null;
   positionId: string | null;
+  deliveries: { jenis: string }[];
   /** WAJIB terurut terbaru dulu — `untukTab()` mengambil yang pertama per jenis. */
   screenings: {
     jenis: JenisTautan;
@@ -366,6 +376,7 @@ export type BarisUntukTab = {
     linkBaruSejak: Date | null;
     alur: string | null;
     candidateId: string | null;
+    deliveries: { jenis: string }[];
     progress: {
       interviewOutcome: InterviewOutcome | null;
       offerStatus: OfferStatus | null;
@@ -402,6 +413,7 @@ export function untukTab(a: BarisUntukTab, paketPer: ReadonlyMap<string, PaketTa
   return {
     status: a.status,
     tahapCadangan: a.tahapCadangan,
+    suratTertahan: [...a.deliveries, ...(a.testSession?.deliveries ?? [])].map((d) => d.jenis),
     formKandidat: tautan(JenisTautan.FORM),
     ujian: tautan(JenisTautan.UJIAN),
     // Prescreening = yang TERBARU di antara kedua mode (20 Oktober 2026,
