@@ -338,5 +338,27 @@ console.log('\nBUG-033 — pesan mode surat dev:staging');
   sama('tanpa SMTP → "ditahan"', keteranganLencanaUji({ ...B, MAIL_ALIHKAN_KE: 'a@b.test' }, false), 'Lingkungan uji — surat ditahan, tidak ada yang terkirim.');
 }
 
+console.log('\nSurat di PREVIEW: hanya ke daftar izin (keputusan pemilik 6 November 2026)');
+{
+  const P = { VERCEL_ENV: 'preview', MAIL_UJI_KIRIM_LANGSUNG: 'true', MAIL_UJI_IZIN_TUJUAN: 'Penguji@Gmail.com' };
+  const satu = (ke: string, e: Record<string, string>) => alihkanSurat({ ke, perihal: 'X' }, e).mode;
+  sama('alamat di daftar izin → dikirim langsung', satu('penguji@gmail.com', P), 'LANGSUNG');
+  sama('@contoh.test di luar daftar → ditahan', satu('a@contoh.test', P), 'TAHAN_TUJUAN');
+  sama('@infarm.co.id di luar daftar → ditahan', satu('a@infarm.co.id', P), 'TAHAN_TUJUAN');
+  sama('alamat lain → ditahan', satu('pelamar@gmail.com', P), 'TAHAN_TUJUAN');
+  sama('daftar izin kosong → semua ditahan', satu('a@contoh.test', { VERCEL_ENV: 'preview', MAIL_UJI_KIRIM_LANGSUNG: 'true' }), 'TAHAN_TUJUAN');
+  sama('tanpa kirim langsung → ditahan', satu('penguji@gmail.com', { VERCEL_ENV: 'preview', MAIL_UJI_IZIN_TUJUAN: 'penguji@gmail.com' }), 'TAHAN');
+  sama('MAIL_ALIHKAN_KE diabaikan di preview', satu('pelamar@gmail.com', { VERCEL_ENV: 'preview', MAIL_ALIHKAN_KE: 'a@b.test' }), 'TAHAN');
+  sama('tembusan di luar daftar dibuang', (() => {
+    const h = alihkanSurat({ ke: 'penguji@gmail.com', tembusan: ['user@infarm.co.id'], perihal: 'X' }, P);
+    return h.mode === 'LANGSUNG' ? h.tembusan : null;
+  })(), []);
+  sama('peserta kalender hanya yang diizinkan', pesertaKalender([{ email: 'penguji@gmail.com' }, { email: 'a@infarm.co.id' }], P), [{ email: 'penguji@gmail.com' }]);
+  sama('staging di laptop tetap aturan K2', tujuanUjiDiizinkan('a@contoh.test', { APP_LINGKUNGAN: 'staging', MAIL_UJI_KIRIM_LANGSUNG: 'true' }), true);
+  sama('produksi tidak tersentuh', alihkanSurat({ ke: 'pelamar@gmail.com', perihal: 'X' }, { VERCEL_ENV: 'production', MAIL_UJI_KIRIM_LANGSUNG: 'true' }).mode, 'BIASA');
+  sama('lencana preview tanpa daftar izin', keteranganLencanaUji({ VERCEL_ENV: 'preview', MAIL_UJI_KIRIM_LANGSUNG: 'true' }, true), 'Lingkungan uji — daftar izin kosong, semua surat ditahan.');
+  sama('lencana preview tidak menyebut domain', keteranganLencanaUji({ ...P, SMTP_FROM_EMAIL: 'uji@x.id' }, true).includes('contoh.test'), false);
+}
+
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
 if (gagal > 0) process.exitCode = 1;

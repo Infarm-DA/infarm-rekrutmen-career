@@ -68,6 +68,9 @@ export function refSupabase(url: string | undefined): string | null {
 
 /** Alamat tujuan pengalihan surat uji, atau null kalau surat ditahan. */
 export function alamatAlihan(e: Env = process.env): string | null {
+  // Di Preview surat hanya boleh ke daftar izin (keputusan pemilik 6 November 2026);
+  // alihan bisa menunjuk alamat apa saja, jadi tidak berlaku di sana.
+  if (e.VERCEL_ENV === 'preview') return null;
   const v = e.MAIL_ALIHKAN_KE?.trim();
   return v ? v : null;
 }
@@ -121,6 +124,17 @@ const POLA_SATU_ALAMAT = /^[^\s,;@<>]+@[^\s,;@<>]+\.[^\s,;@<>]+$/;
  */
 export const IZIN_DOMAIN_UJI = ['infarm.co.id', 'contoh.test'];
 
+/**
+ * Domain yang otomatis diizinkan. Di PREVIEW tidak ada (keputusan pemilik 6 November 2026, uji
+ * end-to-end dengan surat sungguhan): hanya alamat yang disebut di `MAIL_UJI_IZIN_TUJUAN`.
+ * `infarm.co.id` berisi karyawan sungguhan, dan `contoh.test` tidak punya kotak surat, jadi
+ * mengirim ke sana cuma memakan jatah hosting yang dipakai bersama produksi. Daftar kosong =
+ * semua surat ditahan. `dev:staging` di laptop tetap memakai aturan K2.
+ */
+export function domainIzinUji(e: Env = process.env): readonly string[] {
+  return e.VERCEL_ENV === 'preview' ? [] : IZIN_DOMAIN_UJI;
+}
+
 /** Alamat tambahan dari env, huruf kecil. Isian yang bukan alamat ditolak saat boot. */
 export function alamatIzinUji(e: Env = process.env): string[] {
   return (e.MAIL_UJI_IZIN_TUJUAN ?? '')
@@ -156,9 +170,11 @@ export function keteranganLencanaUji(e: Env, smtpAda: boolean): string {
   if (smtpAda && kirimLangsungUji(e)) {
     const dari = e.SMTP_FROM_EMAIL?.trim() || 'kotak uji';
     const n = alamatIzinUji(e).length;
+    const domain = domainIzinUji(e);
+    if (domain.length === 0 && n === 0) return 'Lingkungan uji — daftar izin kosong, semua surat ditahan.';
     return (
-      `Lingkungan uji — surat dikirim langsung dari ${dari}, hanya ke ${IZIN_DOMAIN_UJI.join(', ')}` +
-      `${n > 0 ? `, dan ${n} alamat di MAIL_UJI_IZIN_TUJUAN` : ''}; tujuan lain ditahan.`
+      `Lingkungan uji — surat dikirim langsung dari ${dari}, hanya ke ${domain.length > 0 ? domain.join(', ') : `${n} alamat di MAIL_UJI_IZIN_TUJUAN`}` +
+      `${domain.length > 0 && n > 0 ? `, dan ${n} alamat di MAIL_UJI_IZIN_TUJUAN` : ''}; tujuan lain ditahan.`
     );
   }
   const alihan = alamatAlihan(e);
@@ -170,7 +186,7 @@ export function tujuanUjiDiizinkan(tujuan: string, e: Env = process.env): boolea
   const alamat = alamatSaja(tujuan);
   if (!POLA_SATU_ALAMAT.test(alamat)) return false;
   const domain = alamat.slice(alamat.lastIndexOf('@') + 1);
-  return IZIN_DOMAIN_UJI.includes(domain) || alamatIzinUji(e).includes(alamat);
+  return domainIzinUji(e).includes(domain) || alamatIzinUji(e).includes(alamat);
 }
 
 /**
