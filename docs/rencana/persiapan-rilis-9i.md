@@ -247,9 +247,10 @@ Hasil ulang sesudah perbaikan (6 November 2026, branch ini):
 | Antrean WhatsApp hanya memuat butir yang masih perlu dibuka | `8ab4871` | `cek:undangan` |
 | Surat belum terkirim tetap terbuka sesudah rollback rilis 2 | `305ed3d` | uji G |
 
-**Tugas Anda — hitungan antrean WhatsApp produksi:** jalankan isi
-`docs/rencana/kueri-antrean-wa-produksi.sql` di Supabase produksi → SQL Editor (baca saja, hanya
-jumlah per akun).
+**Hitungan antrean WhatsApp produksi** (`docs/rencana/kueri-antrean-wa-produksi.sql`, dijalankan
+pemilik 6 November 2026): 65 butir — HRD Infarm 63, Admin Infarm 2 — semuanya sudah dibuka; kedaluwarsa
+0, kandidat keluar 0, masih perlu dibuka 0. Rilis ini tidak menghilangkan pekerjaan siapa pun dari
+antrean. Angka bisa bertambah kalau HRD menyiapkan antrean baru sebelum rilis.
 
 Hasil uji putaran ini (6 November 2026, staging, surat ditahan):
 
