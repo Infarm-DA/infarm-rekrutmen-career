@@ -116,6 +116,9 @@ uji milik masing-masing skrip (`uji:alur` membangun & menjalankan sendiri di :31
 - [ ] **Halaman "Terkirim" berlogo & rata tengah** — setelah tes teknis (`/t/…/tes-teknis`) dan
       setelah tautan prescreening/formulir `/s/`.
 - [ ] Gulir halaman tidak tersangkut setelah jendela bertumpuk ditutup (Tinjau hasil → Tidak lolos).
+- [ ] **Kraepelin lewat layar — WAJIB sebelum rilis 1, dikerjakan pemilik/HRD di staging**
+      (6 November 2026). Uji otomatis mengerjakan psikotes lewat API; Kraepelin 8 menit dengan
+      aba-aba suara & tombol PINDAH belum pernah ditekan orang pada kode rilis ini.
 
 **Syarat lanjut:** semua di atas lolos atau temuannya sudah diperbaiki & diuji ulang; laporan
 uji diserahkan ke Anda.
@@ -204,6 +207,37 @@ gambar-cfit, kraepelin-benih, hasil-user (157).
   semua. Pemeriksa ini hanya menjalankan skrip yang menolak; tidak ada yang ditulis.
 - Tidak dijalankan (butuh database): `cek:akun`, `cek:rls`, `cek:konsistensi`,
   `cek:checksum-migrasi`, `cek:hitung-ulang`; `cek:mail` mengirim surat sungguhan.
+
+### Uji end-to-end & perbaikan sesudahnya — diterima pemilik, 6 November 2026
+
+Uji E2E Inbox → Psikotes/Tes teknis di staging (surat ditahan, data `UJI-E2E —`, spek
+`uji/e2e9j/` di branch interview; bukti `uji/hasil/e2e/`, tidak ikut git). Temuan yang
+diperbaiki di branch ini:
+
+| Temuan | Commit |
+|---|---|
+| Antrean WhatsApp ±40 detik (63 butir) → ±6,5 detik | `eaf2e53` |
+| Lowongan tes teknis saja: yang sudah menjawab tidak bisa dipindahkan ke Interview/dicadangkan | `90f3c48` (`cek:tahap`) |
+| Tinjau hasil menampilkan email, bukan nama, untuk kandidat tanpa tes | `4d68094` |
+| Jatah email habis: pesan jelas + masuk Surat belum terkirim di semua jalur | `1f4c956` (`cek:undangan`) |
+| Jadwal interview pertama menulis "terkirim" untuk surat yang gagal/tertahan | `2459ee2`, `94a4cfa` |
+
+**Perubahan perilaku yang perlu diketahui HRD:** saat jatah 150/jam habis, tindakannya TETAP
+jalan (link terbit, keputusan & jadwal tersimpan), suratnya tertahan dan dikirim dari **Surat
+belum terkirim** sesudah jam yang disebut. Dulu sebagian tindakan ditolak di muka.
+
+Hasil ulang sesudah perbaikan (6 November 2026, branch ini):
+- A–C: 80 langkah lulus; 2 baris A5 (ikon catatan & catatan lengkap di Detail kandidat) adalah
+  fitur 9j yang memang belum ada di branch ini.
+- Bagian G (jatah habis): 14 langkah lulus — link psikotes, prescreening, Kirim ulang undangan,
+  penolakan (Progress rekrutmen & keputusan hasil tes), undangan interview, tampilan layar, Surat
+  belum terkirim, kirim ulang sesudah longgar, dan lowongan tes teknis saja sampai Interview.
+- `npm run typecheck` bersih; seluruh `cek:*` tanpa database lolos (tahap 436, undangan 208, dll.)
+  kecuali `cek:pengaman-skrip` 16/17 — sebab lingkungan yang sama seperti di atas (tidak ada `.env`
+  di folder ini), masih tugas Anda di bagian 4.
+
+**Batas yang diterima:** jatah dihitung dari `kiriman_kandidat` di branch ini; undangan interview ke
+penilai & surat hasil ke user tidak dihitung dan tetap berangkat (dihitung sejak rilis 2).
 
 **Ringkasan untuk HRD** (perubahan per tab, hal yang perlu diperhatikan, tugas template,
 jadwal jeda, skenario coba staging): dokumen Claude "Perubahan Rekrutmen untuk HRD —
