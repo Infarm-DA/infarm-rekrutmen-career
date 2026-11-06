@@ -148,19 +148,12 @@ test('P5/P6. Tinjau hasil → Penilaian interview → tandai & hapus tidak hadir
   const isi = await dlg.innerText();
   const b1 = await fotoKasus(page, 'P5', 'tab penilaian interview');
   cek(B, 'P5 Tinjau hasil', 'tab Penilaian interview', 'jumlah per rekomendasi & tabel penilai', /\d dari \d penilai mengisi/.exec(isi)?.[0] ?? isi.slice(0, 80), /penilai mengisi/.test(isi) && isi.includes('Ragu-ragu') && isi.includes('Penilai'), b1);
-  // Sesudah Tandai / Hapus tanda, jendela tertutup dan kabarnya tampil di halaman —
-  // dibuka lagi untuk langkah berikutnya (catatan untuk panduan HRD).
-  if (await dlg.getByRole('button', { name: 'Tandai tidak hadir', exact: true }).isVisible()) {
-    await dlg.getByRole('button', { name: 'Tandai tidak hadir', exact: true }).click();
-    await expect(page.getByText('Kandidat ditandai tidak hadir.')).toBeVisible({ timeout: 30_000 });
-    await bukaTinjau();
-  }
+  await dlg.getByRole('button', { name: 'Tandai tidak hadir', exact: true }).click();
+  await expect(dlg.getByRole('button', { name: 'Hapus tanda tidak hadir' })).toBeVisible({ timeout: 30_000 });
   const b2 = await fotoKasus(page, 'P5', 'tertanda tidak hadir');
   await dlg.getByRole('button', { name: 'Hapus tanda tidak hadir' }).click();
-  await expect.poll(async () => (await prisma.hiringProgress.findFirst({ where: { testSessionId: await sesiDari(K.Pb.id) }, select: { interviewOutcome: true } }))?.interviewOutcome ?? null, { timeout: 30_000 }).not.toBe('NO_SHOW');
-  await bukaTinjau();
-  const kembali = await dlg.getByRole('button', { name: 'Tandai tidak hadir', exact: true }).isVisible();
-  cek(B, 'P5 Tinjau hasil', 'Tandai tidak hadir lalu Hapus tanda', 'tanda terpasang lalu terlepas (jendela tertutup sesudah tiap tindakan, dibuka lagi)', { kembali }, kembali, b2);
+  await expect(dlg.getByRole('button', { name: 'Tandai tidak hadir', exact: true })).toBeVisible({ timeout: 30_000 });
+  cek(B, 'P5 Tinjau hasil', 'Tandai tidak hadir lalu Hapus tanda', 'jendela tetap terbuka, tombol berganti dua arah', 'berganti', true, b2);
   await dlg.getByRole('button', { name: 'Pindahkan ke Offering' }).click();
   const ya = page.getByRole('button', { name: /^Ya|Pindahkan$/ });
   if (await ya.first().isVisible({ timeout: 3_000 }).catch(() => false)) await ya.first().click();

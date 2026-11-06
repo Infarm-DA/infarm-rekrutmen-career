@@ -190,3 +190,45 @@ test('G4. Lowongan tes teknis saja: sesudah menjawab bisa dipindahkan ke Intervi
   const tab = (await bacaTabSatuLamaran(k.id))?.tab;
   cek(B, 'G4 Tes teknis saja', 'Pindahkan ke Interview', 'berhasil, tab Interview', { status: r.status, tab, pesan: r.json.message }, r.status === 200 && tab === 'INTERVIEW');
 });
+
+test('G5. Jalur interview: undangan penilai, jadwal ulang, pembatalan kalender', async ({ admin }) => {
+  test.setTimeout(5 * 60_000);
+  test.skip(process.env.E2E_CABANG === 'ringkas', 'jalur 9j');
+  await buangJatah();
+  const pen = await prisma.positionUser.findMany({ where: { positionId: d.L4!.id, ikutInterview: true, isActive: true }, select: { id: true, email: true } });
+  const k = await kandidatBaru(admin, d.L4!, 'Gpen');
+  await aksiLamaran(admin.api, k.id, { action: 'LOLOS_CV', positionId: d.L4!.id });
+  // Undangan pertama berangkat selagi jatah masih ada, supaya pembatalan punya sasaran.
+  const r0 = await coba(admin.api, `/api/hrd/lamaran/${k.id}`, { action: 'INTERVIEW_LANGSUNG', mulai: jamWib(3, '10:00'), menit: 60, jenis: 'OFFLINE', lokasi: 'Kantor Infarm Bogor', kabar: 'EMAIL', userIds: pen.map((u) => u.id), tamu: [], sertakanForm: true, formValidForDays: 14 });
+  expect(r0.status, String(r0.json.message ?? '')).toBe(200);
+  const sid = await sesiDari(k.id);
+  await isiJatah(K.Gpsi.id);
+
+  // Jadwal ulang lewat email.
+  const n0 = pen.map((u) => suratUntuk(u.email).length);
+  const nk = suratUntuk(k.email).length;
+  const r1 = await coba(admin.api, `/api/hrd/sessions/${sid}`, { action: 'SCHEDULE_INTERVIEW', mulai: jamWib(4, '14:00'), menit: 60, jenis: 'OFFLINE', lokasi: 'Kantor Infarm Bogor', tamu: pen.map((u) => u.email.toLowerCase()), kabar: 'EMAIL', alasanUlang: 'Uji jatah', sertakanForm: true, formValidForDays: 14, kirim: true });
+  const baris = await prisma.mailDelivery.findMany({ where: { testSessionId: sid, jenis: { in: ['JADWAL_INTERVIEW', 'JADWAL_INTERVIEW_INTERNAL'] } }, select: { jenis: true, status: true, sebab: true, alasan: true, tujuan: true } });
+  const surat = pen.reduce((n, u, i) => n + suratUntuk(u.email).length - n0[i], suratUntuk(k.email).length - nk);
+  const email = r1.json.email as { terkirim: boolean; alasan: string } | undefined;
+  cek(B, 'G5 Jadwal ulang', 'lewat email saat jatah habis', 'jadwal tersimpan; kandidat & tiap penilai GAGAL/JATAH; tanpa surat; kandidat tidak terbaca terkirim', { status: r1.status, terkirim: email?.terkirim, sebab: baris.map((b) => b.sebab), surat }, r1.status === 200 && email?.terkirim === false && KALIMAT.test(email.alasan) && baris.length >= 3 && baris.every((b) => b.status === 'GAGAL' && b.sebab === 'JATAH' && KALIMAT.test(String(b.alasan))) && surat === 0);
+
+  // Baris tertahan tidak memakan jatah, kirim ulang ditolak selagi habis.
+  const satu = baris.find((b) => b.jenis === 'JADWAL_INTERVIEW_INTERNAL')!;
+  const m = await prisma.mailDelivery.findFirstOrThrow({ where: { testSessionId: sid, tujuan: satu.tujuan, jenis: 'JADWAL_INTERVIEW_INTERNAL' }, select: { id: true } });
+  const ku = await coba(admin.api, `/api/hrd/surat/${m.id}`, {});
+  cek(B, 'G5 Jadwal ulang', 'Kirim ulang surat penilai selagi habis', '409 kalimat jatah', { status: ku.status, pesan: ku.json.message }, ku.status === 409 && KALIMAT.test(String(ku.json.message)));
+
+  // Pembatalan kalender (Cadangkan) — undangan penilai pernah terkirim di atas.
+  const c = await coba(admin.api, `/api/hrd/lamaran/${k.id}`, { action: 'CADANGAN', alasan: 'Uji jatah' });
+  const batal = await prisma.mailDelivery.findMany({ where: { testSessionId: sid, jenis: 'PEMBATALAN_INTERVIEW' }, select: { id: true, status: true, sebab: true, tujuan: true } });
+  const suratBatal = pen.reduce((n, u, i) => n + suratUntuk(u.email).filter((s) => /Dibatalkan|Pembatalan|dibatalkan/.test(s.perihal)).length, 0);
+  const b1 = await fotoKasus(admin.page, 'G5', 'sesudah cadangkan jatah habis');
+  cek(B, 'G5 Pembatalan kalender', 'Cadangkan saat jatah habis', 'tiap penilai GAGAL/JATAH di Surat belum terkirim; tanpa surat', { status: c.status, baris: batal.map((b) => b.sebab), suratBatal }, c.status === 200 && batal.length >= 2 && batal.every((b) => b.status === 'GAGAL' && b.sebab === 'JATAH'), b1);
+
+  // Jatah longgar: kirim ulang pembatalan berhasil.
+  await buangJatah();
+  const ul = await coba(admin.api, `/api/hrd/surat/${batal[0].id}`, {});
+  const akhir = await prisma.mailDelivery.findUniqueOrThrow({ where: { id: batal[0].id }, select: { status: true } });
+  cek(B, 'G5 Pembatalan kalender', 'Kirim ulang sesudah longgar', 'terkirim', { status: ul.status, baris: akhir.status }, ul.status === 200 && akhir.status === 'TERKIRIM');
+});

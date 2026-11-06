@@ -204,7 +204,20 @@ test('E2. Dua HRD bersamaan: peringatan di pop-up, satu berhasil satu ditolak', 
   ]);
   const kode = [r1.status, r2.status].sort();
   const riwayat = await prisma.riwayatTahap.count({ where: { applicationId: k.id, tahapTujuan: 'OFFERING', tahapAsal: 'INTERVIEW' } });
-  cek(B, 'E2 Dua HRD', 'Pindahkan ke Offering bersamaan', 'tidak ada efek ganda: satu ditolak (409) atau keduanya 200 idempoten; riwayat tercatat sekali', { kode, pesan: [r1, r2].find((r) => r.status !== 200)?.json.message, riwayat }, kode[0] === 200 && [200, 409].includes(kode[1]) && riwayat === 1);
+  const ditolak = [r1, r2].find((x) => x.status !== 200);
+  cek(B, 'E2 Dua HRD', 'Pindahkan ke Offering bersamaan', 'satu 200, satu 409 "Kandidat ini sudah dipindahkan oleh {nama} pukul {jam}"; riwayat tercatat sekali', { kode, pesan: ditolak?.json.message, riwayat }, kode[0] === 200 && kode[1] === 409 && /Kandidat ini sudah dipindahkan oleh .+ pukul \d\d\.\d\d/.test(String(ditolak?.json.message)) && riwayat === 1);
+  for (const [nama, badan] of [
+    ['Cadangkan', { action: 'CADANGAN', dariTab: 'INTERVIEW', alasan: 'Uji dua HRD' }],
+    ['Mengundurkan diri', { action: 'MUNDUR', dariTab: 'INTERVIEW', alasanKode: 'LAINNYA', alasan: 'Uji dua HRD' }],
+    ['Tidak lolos', { action: 'ABAIKAN', dariTab: 'INTERVIEW', kabar: 'TIDAK', alasanKode: 'TEKNIS_BELUM_SESUAI', positionId: k.positionId }],
+  ] as const) {
+    const t = await coba(hrd2.api, `/api/hrd/lamaran/${k.id}`, badan);
+    cek(B, 'E2 Dua HRD', `${nama} sesudah HRD lain memindahkan`, '409 menyebut siapa & kapan; kandidat tetap di Offering', { status: t.status, pesan: t.json.message }, t.status === 409 && /sudah dipindahkan oleh .+ pukul/.test(String(t.json.message)));
+  }
+  const hadir = await coba(hrd2.api, `/api/hrd/sessions/${sid}`, { action: 'TANDAI_TIDAK_HADIR' });
+  cek(B, 'E2 Dua HRD', 'Tandai tidak hadir sesudah HRD lain memindahkan', '409 menyebut siapa & kapan', { status: hadir.status, pesan: hadir.json.message }, hadir.status === 409 && /sudah dipindahkan oleh/.test(String(hadir.json.message)));
+  const tabAkhir = (await bacaTabSatuLamaran(k.id))?.tab;
+  cek(B, 'E2 Dua HRD', 'tab sesudah semua percobaan', 'tetap Offering', tabAkhir, tabAkhir === 'OFFERING');
   await coba(hrd1.api, '/api/hrd/jendela-dibuka', { aksi: 'TUTUP', lamaranIds: [k.id], jendela: 'TINJAU_HASIL' });
 });
 
