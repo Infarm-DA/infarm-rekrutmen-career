@@ -117,15 +117,16 @@ pembatalan kalender ikut dihitung & tertahan; antrean WhatsApp hanya memuat yang
 | D8 pembatalan kalender | lulus. Gagal sebelumnya = gangguan lingkungan: surat uji menghabiskan jatah staging |
 | G1, G1b, G2, G3, G4, G5 | lulus. G2 sempat gagal = galat spek: syarat "undangan pernah dikirim" dulu dipenuhi G1 |
 | W1 antrean WhatsApp, 200 butir, 5 kali | lulus: **median 1,4 detik**, lewat server 1,6 detik |
-| D1–D5, D7, D9, D10 | lulus di `5a049cf`, tidak diulang. **Spek-nya sudah dipecah jadi berdiri sendiri dan bentuk barunya belum pernah dijalankan** |
+| D1–D5, D7, D9, D10 | lulus, dijalankan sekali dalam bentuk spek baru yang berdiri sendiri, di `defb9d4` (6 November 2026) |
 | A–C, E, F, P | tidak diulang di putaran ini; masih memakai data bersama |
 
 - `npm run typecheck` bersih. Seluruh `cek:*` tanpa database lolos, kecuali `cek:pengaman-skrip` 16/17
   (tanpa `.env` di folder ini — tugas Anda).
 - Ke STAGING: `cek:rls` BERES; `cek:akun` ketiga akun uji bukan password bawaan; `cek:checksum-migrasi`
   56 cocok LF, 7 cocok CRLF, BERES.
-- Hasil rilis 1 terakhir (`305ed3d` dan dokumennya) sudah digabung ke branch ini secara lokal, 6 November
-  2026. Rollback tetap hanya ke deployment rilis 1 yang memuat commit itu — lihat bagian 7.
+- Hasil rilis 1 terakhir (`305ed3d`, `95dd105`, dan dokumennya) sudah digabung ke branch ini secara lokal,
+  6 November 2026. Rollback rilis 2 hanya boleh ke deployment rilis 1 yang memuat keduanya — lihat bagian 7.
+- `cek:pengaman-skrip` dari folder utama: 17 dari 17 lolos, atas kode `main` `0b7a788`.
 
 Yang belum/tidak teruji:
 - `uji/e2e/alur-lengkap.ts` tidak dijalankan: ia butuh surat dialihkan ke Gmail uji, uji ini surat ditahan.
@@ -242,8 +243,11 @@ interview DIBACA:
     (catatannya jadi "dibuka" tanpa dibuka — tulis di catatan rilis);
   - baris `PEMBATALAN_INTERVIEW` di Surat belum terkirim: kode rilis 1 yang memuat `305ed3d` tidak
     menampilkannya dan halamannya tetap terbuka; barisnya tampil lagi kalau rilis 2 dinaikkan lagi.
-    **Tanpa commit itu seluruh halaman Surat belum terkirim gagal dibuka** (terbukti di staging), jadi
-    rollback hanya ke deployment rilis 1 yang memuatnya.
+    **Tanpa commit itu seluruh halaman Surat belum terkirim gagal dibuka** (terbukti di staging);
+  - lencana surat tertahan: tanpa `95dd105`, satu baris jenis baru itu juga mematikan Progress rekrutmen.
+- [ ] **Rollback rilis 2 hanya boleh ke deployment rilis 1 yang memuat `305ed3d` dan `95dd105`**
+      (keduanya sudah ada di branch `progress-rekrutmen-ringkas`). Periksa commit deployment-nya di
+      Vercel sebelum menekan Instant Rollback; deployment produksi yang lebih lama tidak aman.
 - [ ] Lebih disukai memperbaiki maju kalau masalahnya bisa diatasi hari itu juga.
 
 ## 8. Sesudah rilis — HRD + Anda

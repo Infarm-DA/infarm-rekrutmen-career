@@ -2095,3 +2095,9 @@ dijalankan.
    **membersihkan sendiri** seluruh baris "Uji …"/`@contoh.test` yang dibuatnya
    (lowongan, kandidat, sesi, tautan, user peminta, template, surat tertahan).
    `--tanpa-seed` yang sekarang tetap meninggalkan semuanya.
+
+## C4 — Kasus uji E2E berdiri sendiri (dicatat 6 November 2026, sesudah rilis)
+
+Kasus D, G, dan W di `uji/e2e9j` sudah membuat lowongan & kandidatnya sendiri. Kasus **A, B, C, E, F, P**
+masih berbagi data antarkasus, jadi menjalankan satu kasus saja lewat `--hanya` bisa gagal. Dibuat
+berdiri sendiri seperti D, G, W. Keputusan pemilik: **sesudah rilis, tidak dikerjakan sekarang.**
