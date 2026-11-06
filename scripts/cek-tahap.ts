@@ -14,6 +14,7 @@
  * tidak pernah terhitung bergabung.
  */
 
+import { kalimatSudahDiputuskan } from '../src/lib/sudah-diputuskan';
 import {
   tahapKandidat,
   tahapMenungguHrd,
@@ -1906,6 +1907,17 @@ console.log('\nTidak lolos di tab mana pun:');
     sesuai('putuskan: tes teknis saja (gabung tanpa psikotes), dijawab → boleh pindah', K({ keadaan: 'SIAP_DITINJAU', tesSelesai: 0, alurGabung: true, ujianDijawab: true }).pindah.boleh, true);
     sesuai('putuskan: tes teknis saja, dijawab → boleh cadangkan', K({ keadaan: 'SIAP_DITINJAU', tesSelesai: 0, alurGabung: true, ujianDijawab: true }).cadangkan.boleh, true);
     sesuai('putuskan: tes teknis saja, belum dijawab → tidak', K({ keadaan: 'MENUNGGU_KANDIDAT', tesSelesai: 0, alurGabung: true, ujianDijawab: false, bolehTolakSebelumTes: true }).pindah.boleh, false);
+    {
+      const pada = new Date(Date.UTC(2026, 10, 6, 3, 32));
+      sesuai('dua HRD: bunyi Offering', kalimatSudahDiputuskan({ tujuan: 'OFFERING', nama: 'Rina', pada }), 'Kandidat ini sudah dipindahkan oleh Rina pukul 10.32 — sekarang di tab Offering.');
+      sesuai('dua HRD: Cadangan', kalimatSudahDiputuskan({ tujuan: 'CADANGAN', nama: 'Rina', pada }).includes('sudah dicadangkan oleh Rina pukul 10.32'), true);
+      sesuai('dua HRD: tanpa nama', kalimatSudahDiputuskan({ tujuan: 'TIDAK_LOLOS', nama: null, pada }).includes('sudah ditandai tidak lolos oleh HRD lain'), true);
+      const pipa = readFileSync('src/lib/pipeline.ts', 'utf8');
+      const fungsi = pipa.slice(pipa.indexOf('export async function pindahKeOffering'));
+      sesuai('dua HRD: Pindahkan diperiksa DI BAWAH kunci, bukan sebelumnya', fungsi.includes('syarat: async') && !fungsi.slice(0, fungsi.indexOf('syarat: async')).includes('findUnique'), true);
+      const tinjau = readFileSync('src/app/hrd/lamaran/LamaranList.tsx', 'utf8');
+      sesuai('tidak hadir: jendela tetap terbuka (tanpa kabar penutup)', tinjau.includes("aksi({ action: tandai ? 'TANDAI_TIDAK_HADIR' : 'HAPUS_TIDAK_HADIR' }, null)"), true);
+    }
     sesuai('putuskan: tab Interview → tidak', keputusanHasilTes(dasar({ tab: 'INTERVIEW', adaSesi: true, tesSelesai: 5 })).pindah.boleh, false);
     sesuai('putuskan: Tes teknis, jawaban masuk → boleh pindah', keputusanHasilTes(dasar({ tab: 'TES_TEKNIS', adaSesi: true, ujianDijawab: true })).pindah.boleh, true);
     sesuai('putuskan: Tes teknis, jawaban belum → pindah tidak', keputusanHasilTes(dasar({ tab: 'TES_TEKNIS', adaSesi: true, ujianDijawab: false })).pindah.boleh, false);

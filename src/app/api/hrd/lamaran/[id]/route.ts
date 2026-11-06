@@ -42,7 +42,7 @@ import { periksaAlasanMundur, teksAlasanMundur } from '@/lib/alasan-mundur';
 import { putuskanPrescreeningWa, PrescreeningWaError } from '@/lib/prescreening-wa';
 import type { HasilKirim } from '@/lib/mailer';
 import { emailKandidat } from '@/lib/profil-kandidat';
-import { denganRiwayat, RiwayatGagalError } from '@/lib/riwayat-tahap';
+import { denganRiwayat, pesanSudahDiputuskan, RiwayatGagalError, type Tx } from '@/lib/riwayat-tahap';
 import { bersihkanCadanganSesi } from '@/lib/jejak-keluar';
 import { tarikKeAlurGabung } from '@/lib/screening-link';
 
@@ -76,9 +76,17 @@ const kabarPenolakan = {
   massal: z.boolean().optional(),
 };
 
+/**
+ * Tab yang sedang dilihat HRD saat menekan tombol. Diperiksa untuk keputusan di tab
+ * Interview (6 November 2026): HRD kedua dikabari siapa yang sudah memutuskan, bukan
+ * ikut menimpa keputusannya.
+ */
+const DARI_TAB = z.string().max(40).optional();
+
 const bodySchema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('ABAIKAN'),
+    dariTab: DARI_TAB,
     note: z.string().max(2000).optional(),
     /** Wajib kalau dari Inbox (26 Oktober 2026): yang gugur di Inbox tetap dipetakan ke lowongan. */
     positionId: z.string().min(1).max(100).nullish(),
@@ -97,6 +105,7 @@ const bodySchema = z.discriminatedUnion('action', [
    */
   z.object({
     action: z.literal('MUNDUR'),
+    dariTab: DARI_TAB,
     alasanKode: z.string().min(1).max(60),
     alasan: z.string().max(2000).optional(),
   }),
@@ -111,7 +120,7 @@ const bodySchema = z.discriminatedUnion('action', [
    * dengan kalimat "setelah menelaah hasil tes", padahal tidak ada tes yang
    * dikerjakan.
    */
-  z.object({ action: z.literal('TOLAK_SEBELUM_TES'), note: z.string().max(2000).optional(), ...kabarPenolakan }),
+  z.object({ action: z.literal('TOLAK_SEBELUM_TES'), dariTab: DARI_TAB, note: z.string().max(2000).optional(), ...kabarPenolakan }),
   /**
    * Tidak lolos atas jawaban prescreening yang sudah masuk, dan atas hasil
    * psikotes yang sudah selesai (21 Oktober 2026). Lewat route LAMARAN — bukan
@@ -119,8 +128,8 @@ const bodySchema = z.discriminatedUnion('action', [
    * jendela kabar (Email / WhatsApp / Tidak dikabari) dan satu pencatatan
    * `tahapKeluar`. Jalurnya diperiksa ulang dengan `pilihTidakLolos()`.
    */
-  z.object({ action: z.literal('TOLAK_PRESCREENING'), note: z.string().max(2000).optional(), ...kabarPenolakan }),
-  z.object({ action: z.literal('TOLAK_HASIL_TES'), note: z.string().max(2000).optional(), ...kabarPenolakan }),
+  z.object({ action: z.literal('TOLAK_PRESCREENING'), dariTab: DARI_TAB, note: z.string().max(2000).optional(), ...kabarPenolakan }),
+  z.object({ action: z.literal('TOLAK_HASIL_TES'), dariTab: DARI_TAB, note: z.string().max(2000).optional(), ...kabarPenolakan }),
   /**
    * "Pindahkan ke Psikotes" dari tab Lolos CV (keputusan 9g, 30 Oktober 2026)
    * — menggantikan pop-up "Catat keputusan" prescreening WhatsApp
@@ -137,7 +146,7 @@ const bodySchema = z.discriminatedUnion('action', [
    * Cadangan di tahap mana pun (21 Oktober 2026, keputusan HRD). Tidak
    * mengirim apa pun dan tidak menyentuh tautan yang masih hidup.
    */
-  z.object({ action: z.literal('CADANGAN'), alasan: z.string().max(2000).optional() }),
+  z.object({ action: z.literal('CADANGAN'), dariTab: DARI_TAB, alasan: z.string().max(2000).optional() }),
   z.object({ action: z.literal('BATAL_CADANGAN') }),
   /**
    * Membetulkan data yang salah ketik (7 September 2026, permintaan HRD).
@@ -463,6 +472,21 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   }
 
   try {
+    const dariTab = 'dariTab' in body ? body.dariTab : undefined;
+    if (dariTab === 'INTERVIEW') {
+      const posisiKini = await bacaTabSatuLamaran(lamaran.id);
+      if (posisiKini && posisiKini.tab !== 'INTERVIEW') {
+        return NextResponse.json({ message: await pesanSudahDiputuskan(prisma, lamaran.id) }, { status: 409 });
+      }
+    }
+    /** Pemeriksaan yang sama DI BAWAH kunci baris — dua tombol bersamaan lolos yang di atas. */
+    const jagaDariTab = async (tx: Tx, sebelum: ReadonlyMap<string, { tab: string }>) => {
+      const tab = sebelum.get(lamaran.id)?.tab;
+      if (dariTab === 'INTERVIEW' && tab && tab !== 'INTERVIEW') {
+        throw new AksiLamaranError(await pesanSudahDiputuskan(tx, lamaran.id), 409);
+      }
+    };
+
     switch (body.action) {
       case 'ABAIKAN':
       case 'TOLAK_SEBELUM_TES':
@@ -541,6 +565,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         // Riwayat tahap (M2a): keputusan, tahap keluar, dan baris `tidak_lolos`
         // SATU transaksi (dulu 2–5 tulisan terpisah). Kabar menyusul sesudahnya.
         await denganRiwayat({ lamaranId: lamaran.id }, async (tx, riwayat) => {
+          await jagaDariTab(tx, riwayat.sebelum);
           // BUG-005 (audit 28 Oktober 2026): tab di atas dibaca DI LUAR kunci
           // baris, jadi dua "Tidak lolos" serentak sama-sama lolos — dua baris
           // riwayat, dan dua surat penolakan ke orang yang sama. Tab yang dibaca
@@ -675,6 +700,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         const tahapCadangan = posisiTab?.tab ?? 'BELUM_SCREENING';
         const alasan = body.alasan?.trim() || null;
         await denganRiwayat({ lamaranId: lamaran.id }, async (tx, riwayat) => {
+          await jagaDariTab(tx, riwayat.sebelum);
           await tx.application.update({
             where: { id: lamaran.id },
             data: {
@@ -809,6 +835,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         if (salahAlasan) return NextResponse.json({ message: salahAlasan }, { status: 400 });
         const alasanMundurTeks = teksAlasanMundur(body.alasanKode, body.alasan);
         await denganRiwayat({ lamaranId: lamaran.id }, async (tx, riwayat) => {
+          await jagaDariTab(tx, riwayat.sebelum);
           await tx.application.update({
             where: { id: lamaran.id },
             data: {

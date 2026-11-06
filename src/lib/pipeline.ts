@@ -9,12 +9,13 @@ import {
 } from '@prisma/client';
 import { prisma } from './prisma';
 import { SessionActionError } from './sessions';
-import { denganRiwayat } from './riwayat-tahap';
+import { denganRiwayat, pesanSudahDiputuskan } from './riwayat-tahap';
 import { bersihkanKeluarSesi, catatKeluarSesi } from './jejak-keluar';
 import { awalHariWib } from './kalender';
 import type { KeadaanRiwayat } from './riwayat-aturan';
+import type { TabLamaran } from './tahap';
 import { teksAlasanTidakLolos } from './alasan-tidak-lolos';
-import { SELECT_TIDAK_HADIR, bacaTabSatuLamaran, tidakHadirSesi } from './hitung-tab';
+import { SELECT_TIDAK_HADIR, tidakHadirSesi } from './hitung-tab';
 import { bolehHapusTidakHadir, bolehPindahOffering, bolehTandaiTidakHadir } from './interview-aksi';
 
 /**
@@ -38,10 +39,13 @@ function tulisProgress<T>(
     alasan?: string | null;
     /** Kode alasan tidak lolos (26 Oktober 2026) — hanya untuk hasil interview "tidak lolos". */
     kode?: AlasanTidakLolos | null;
+    /** Dijalankan DI BAWAH kunci baris lamaran, sebelum apa pun ditulis. */
+    syarat?: (tx: Prisma.TransactionClient, sebelum: ReadonlyMap<string, { tab: TabLamaran }>) => Promise<void>;
   },
   fn: (db: Prisma.TransactionClient) => Promise<T>,
 ): Promise<T> {
   return denganRiwayat({ sessionId }, async (tx, riwayat) => {
+    if (catatan.syarat) await catatan.syarat(tx, riwayat.sebelum);
     const hasil = await fn(tx);
     if (catatan.keluar) await catatKeluarSesi(tx, riwayat.sebelum, catatan.alasan ?? null, catatan.kode ?? null);
     else await bersihkanKeluarSesi(tx, riwayat.sebelum);
@@ -125,6 +129,7 @@ export async function setHasilInterview(args: {
    */
   alasanKode?: AlasanTidakLolos | null;
   olehId: string;
+  syarat?: (tx: Prisma.TransactionClient, sebelum: ReadonlyMap<string, { tab: TabLamaran }>) => Promise<void>;
 }) {
   const { sessionId, hasil, catatan, olehId } = args;
   const sesi = await muatProgress(sessionId);
@@ -177,6 +182,7 @@ export async function setHasilInterview(args: {
       keluar: keadaan === 'tidak_lolos',
       alasan: kode ? teksAlasanTidakLolos(kode, alasan) : alasan,
       kode,
+      syarat: args.syarat,
     },
     (db) =>
       db.hiringProgress.upsert({
@@ -387,6 +393,7 @@ export async function aturTidakHadir(args: { sessionId: string; olehId: string; 
     if (!sesi) throw new SessionActionError('Sesi tidak ditemukan.');
     const tab = [...riwayat.sebelum.values()][0]?.tab;
     if (!tab) throw new SessionActionError('Sesi ini tidak punya lamaran.');
+    if (tab !== 'INTERVIEW') throw new SessionActionError(await pesanSudahDiputuskan(tx, [...riwayat.sebelum.keys()][0]));
     const dasar = { tab, interviewAt: sesi.interviewAt, tidakHadir: tidakHadirSesi(sesi) };
     const sekarang = new Date();
     const cek = tandai ? bolehTandaiTidakHadir(dasar, sekarang) : bolehHapusTidakHadir(dasar);
@@ -413,20 +420,26 @@ export async function aturTidakHadir(args: { sessionId: string; olehId: string; 
  * "diputuskan" ikut di sana).
  */
 export async function pindahKeOffering(args: { sessionId: string; olehId: string }) {
-  const sesi = await prisma.testSession.findUnique({
-    where: { id: args.sessionId },
-    select: { interviewAt: true, applications: { select: { id: true }, take: 1 }, ...SELECT_TIDAK_HADIR },
+  return setHasilInterview({
+    sessionId: args.sessionId,
+    hasil: InterviewOutcome.PASSED,
+    olehId: args.olehId,
+    // Di bawah kunci baris (6 November 2026): dua "Pindahkan" bersamaan dulu sama-sama
+    // lolos pemeriksaan, jadi HRD kedua menerima "berhasil" untuk hal yang sudah terjadi.
+    syarat: async (tx, sebelum) => {
+      const [lamaranId, posisi] = [...sebelum.entries()][0] ?? [];
+      if (!lamaranId || !posisi) throw new SessionActionError('Sesi ini tidak punya lamaran.');
+      if (posisi.tab !== 'INTERVIEW') throw new SessionActionError(await pesanSudahDiputuskan(tx, lamaranId));
+      const sesi = await tx.testSession.findUnique({
+        where: { id: args.sessionId },
+        select: { interviewAt: true, ...SELECT_TIDAK_HADIR },
+      });
+      if (!sesi) throw new SessionActionError('Sesi tidak ditemukan.');
+      const cek = bolehPindahOffering(
+        { tab: posisi.tab, interviewAt: sesi.interviewAt, tidakHadir: tidakHadirSesi(sesi) },
+        new Date(),
+      );
+      if (!cek.boleh) throw new SessionActionError(cek.sebab);
+    },
   });
-  if (!sesi) throw new SessionActionError('Sesi tidak ditemukan.');
-  const lamaranId = sesi.applications[0]?.id;
-  if (!lamaranId) throw new SessionActionError('Sesi ini tidak punya lamaran.');
-  const sekarang = new Date();
-  const posisi = await bacaTabSatuLamaran(lamaranId, sekarang);
-  if (!posisi) throw new SessionActionError('Lamaran tidak ditemukan.');
-  const cek = bolehPindahOffering(
-    { tab: posisi.tab, interviewAt: sesi.interviewAt, tidakHadir: tidakHadirSesi(sesi) },
-    sekarang,
-  );
-  if (!cek.boleh) throw new SessionActionError(cek.sebab);
-  return setHasilInterview({ sessionId: args.sessionId, hasil: InterviewOutcome.PASSED, olehId: args.olehId });
 }

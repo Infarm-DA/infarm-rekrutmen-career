@@ -16,6 +16,7 @@
  * global. Baris itu terkunci oleh `tx`; penulisan lewat koneksi lain menunggu
  * sampai transaksinya habis waktu, lalu aksinya gagal.
  */
+import { KALIMAT_SUDAH_BERPINDAH, kalimatSudahDiputuskan } from './sudah-diputuskan';
 import { Prisma } from '@prisma/client';
 import { prisma } from './prisma';
 import { bacaCorongRingkas, bacaTabSatuLamaran, untukTab } from './hitung-tab';
@@ -257,4 +258,20 @@ export async function denganRiwayatLowongan<T>(
     }
     return hasil;
   }, TRANSAKSI_RIWAYAT_LOWONGAN);
+}
+
+/**
+ * Siapa yang memindahkan kandidat keluar dari tab Interview, dan kapan — dibaca dari
+ * baris riwayat terakhir. Dipanggil di bawah kunci baris lamaran, jadi jawabannya
+ * sudah memuat keputusan HRD pertama.
+ */
+export async function pesanSudahDiputuskan(db: Tx, lamaranId: string): Promise<string> {
+  const b = await db.riwayatTahap.findFirst({
+    where: { applicationId: lamaranId, tahapAsal: 'INTERVIEW', NOT: { tahapTujuan: 'INTERVIEW' } },
+    orderBy: { terjadiPada: 'desc' },
+    select: { tahapTujuan: true, olehId: true, terjadiPada: true },
+  });
+  if (!b?.tahapTujuan) return KALIMAT_SUDAH_BERPINDAH;
+  const u = b.olehId ? await db.hrdUser.findUnique({ where: { id: b.olehId }, select: { name: true } }) : null;
+  return kalimatSudahDiputuskan({ tujuan: b.tahapTujuan as TabLamaran, nama: u?.name ?? null, pada: b.terjadiPada });
 }

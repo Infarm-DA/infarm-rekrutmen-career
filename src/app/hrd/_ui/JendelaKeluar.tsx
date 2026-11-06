@@ -293,6 +293,7 @@ export default function JendelaTidakLolos({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: k.aksi,
+          dariTab: tahap,
           alasanKode: alasanUntuk(k.id),
           // Server memeriksa aturan massal untuk permintaan bertanda ini (9g).
           ...(banyak ? { massal: true } : {}),
@@ -875,7 +876,7 @@ export function JendelaMundur({
     const res = await fetch(`/api/hrd/lamaran/${kandidat.id}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'MUNDUR', alasanKode, alasan: alasan.trim() || undefined }),
+      body: JSON.stringify({ action: 'MUNDUR', dariTab: tahap, alasanKode, alasan: alasan.trim() || undefined }),
     }).catch(() => null);
     const json = res ? await res.json().catch(() => ({})) : {};
     setSibuk(false);
@@ -985,7 +986,7 @@ export function JendelaCadangan({
     const res = await fetch(`/api/hrd/lamaran/${kandidat.id}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'CADANGAN', alasan: alasan.trim() || undefined }),
+      body: JSON.stringify({ action: 'CADANGAN', dariTab: tahap, alasan: alasan.trim() || undefined }),
     }).catch(() => null);
     const json = res ? await res.json().catch(() => ({})) : {};
     setSibuk(false);
