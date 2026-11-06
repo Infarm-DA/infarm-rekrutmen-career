@@ -12,7 +12,7 @@ import {
   StatusScreening,
 } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
-import { paketTahapLowongan } from '@/lib/screening-paket';
+import { paketTahapBanyak, paketTahapLowongan } from '@/lib/screening-paket';
 import { belumMenyentuhLinkTes, isAttemptFinished } from '@/lib/attempt-status';
 import type { DasarTidakLolos } from '@/lib/tidak-lolos';
 import {
@@ -202,6 +202,19 @@ export async function bacaTabSatuLamaran(
   if (a.positionId && paket) paketPer.set(a.positionId, paket);
   const l = untukTab(a, paketPer);
   return { lamaran: l, tab: tahapLamaran(l, sekarang), keadaan: keadaanBaris(l, sekarang) };
+}
+
+/** `bacaTabSatuLamaran()` untuk banyak lamaran, tanpa kueri per baris — antrean WhatsApp. */
+export async function bacaTabBanyakLamaran(ids: readonly string[], sekarang = new Date()) {
+  const baris = await prisma.application.findMany({ where: { id: { in: [...ids] } }, select: RINGKAS_CORONG });
+  const pos = [...new Set(baris.map((b) => b.positionId).filter((x): x is string => x !== null))];
+  const paketPer = await paketTahapBanyak(pos);
+  return new Map(
+    baris.map((a) => {
+      const l = untukTab(a, paketPer);
+      return [a.id, { lamaran: l, tab: tahapLamaran(l, sekarang), keadaan: keadaanBaris(l, sekarang) }] as const;
+    }),
+  );
 }
 
 /**

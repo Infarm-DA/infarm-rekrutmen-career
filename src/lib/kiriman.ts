@@ -8,6 +8,7 @@
  */
 
 import {
+  ApplicationStatus,
   JenisKiriman as JenisKirimanDb,
   Prisma,
   ReviewAction,
@@ -23,7 +24,7 @@ import { pasangTautan } from './naskah-undangan';
 import { bacaNomor } from './whatsapp';
 import { sebutanPosisi } from './lowongan';
 import { sidikLink, tandaiLinkBaruSampai } from './sessions';
-import { bacaTabSatuLamaran } from './hitung-tab';
+import { bacaTabBanyakLamaran, bacaTabSatuLamaran } from './hitung-tab';
 import { tabLamaranLabel } from './labels';
 import type { TabLamaran } from './tahap';
 import {
@@ -722,6 +723,73 @@ const fmtJam = (d: Date) =>
  * mengirim apa pun.
  */
 async function periksaButir(b: BarisAntrean, olehId: string, sekarang = new Date()): Promise<Kelayakan> {
+  const bahan = await muatBahanButir([b], sekarang);
+  return nilaiButir(b, olehId, sekarang, bahan.get(b.id)!);
+}
+
+/** Yang dibaca dari database untuk menilai satu butir — dimuat sekaligus untuk banyak butir. */
+type BahanButir = {
+  dibuka: { pada: Date; nama: string | null } | null;
+  posisi: Awaited<ReturnType<typeof bacaTabSatuLamaran>>;
+  sesi: { tokenId: string; tokenHash: string; status: SessionStatus; expiresAt: Date } | null;
+  tautan: { tokenId: string | null; tokenHash: string | null; status: StatusScreening; expiresAt: Date } | null;
+};
+
+/** Baris "WA dibuka" untuk lamaran-lamaran ini, terbaru dulu. */
+function bacaWaDibuka(lamaranIds: readonly string[]) {
+  return prisma.kirimanKandidat.findMany({
+    where: { applicationId: { in: [...lamaranIds] }, saluran: SaluranKirimanDb.WHATSAPP, status: StatusKiriman.DIBUKA_WA },
+    orderBy: { pada: 'desc' },
+    select: { applicationId: true, jenis: true, pada: true, olehId: true },
+  });
+}
+type BarisWaDibuka = Awaited<ReturnType<typeof bacaWaDibuka>>[number];
+const dibukaUntuk = (b: BarisAntrean, dibuka: readonly BarisWaDibuka[]) =>
+  dibuka.find((d) => d.applicationId === b.applicationId && d.jenis === b.jenis && d.pada >= b.pada);
+
+/**
+ * Sekali jalan per jenis data, bukan per butir (6 November 2026): dulu satu butir beberapa
+ * kueri, jadi 197 butir ±28 detik dari laptop. Target di bawah 3 detik untuk 200 butir.
+ */
+async function muatBahanButir(daftar: readonly BarisAntrean[], sekarang: Date): Promise<Map<string, BahanButir>> {
+  const lamaranIds = [...new Set(daftar.map((b) => b.applicationId))];
+  const sesiIds = [...new Set(daftar.flatMap((b) => (b.testSessionId ? [b.testSessionId] : [])))];
+  const tautanIds = [...new Set(daftar.flatMap((b) => (b.screeningId ? [b.screeningId] : [])))];
+  const [dibuka, posisi, sesi, tautan] = await Promise.all([
+    bacaWaDibuka(lamaranIds),
+    bacaTabBanyakLamaran(lamaranIds, sekarang),
+    prisma.testSession.findMany({
+      where: { id: { in: sesiIds } },
+      select: { id: true, tokenId: true, tokenHash: true, status: true, expiresAt: true },
+    }),
+    prisma.screeningSubmission.findMany({
+      where: { id: { in: tautanIds } },
+      select: { id: true, tokenId: true, tokenHash: true, status: true, expiresAt: true },
+    }),
+  ]);
+  const olehIds = [...new Set(dibuka.flatMap((d) => (d.olehId ? [d.olehId] : [])))];
+  const nama = new Map(
+    (await prisma.hrdUser.findMany({ where: { id: { in: olehIds } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]),
+  );
+  const sesiPer = new Map(sesi.map((s) => [s.id, s]));
+  const tautanPer = new Map(tautan.map((t) => [t.id, t]));
+  return new Map(
+    daftar.map((b) => {
+      const d = dibukaUntuk(b, dibuka);
+      return [
+        b.id,
+        {
+          dibuka: d ? { pada: d.pada, nama: d.olehId ? (nama.get(d.olehId) ?? null) : null } : null,
+          posisi: posisi.get(b.applicationId) ?? null,
+          sesi: b.testSessionId ? (sesiPer.get(b.testSessionId) ?? null) : null,
+          tautan: b.screeningId ? (tautanPer.get(b.screeningId) ?? null) : null,
+        },
+      ] as const;
+    }),
+  );
+}
+
+function nilaiButir(b: BarisAntrean, olehId: string, sekarang: Date, bahan: BahanButir): Kelayakan {
   if (b.status !== StatusKiriman.DISIAPKAN_WA) return { ok: false, alasan: 'Butir antrean tidak ditemukan.' };
   if (b.olehId !== olehId) {
     return { ok: false, alasan: 'Butir ini disiapkan akun HRD lain — antrean adalah pekerjaan orang yang menyiapkannya.' };
@@ -730,25 +798,12 @@ async function periksaButir(b: BarisAntrean, olehId: string, sekarang = new Date
     return { ok: false, alasan: `Disiapkan lebih dari ${UMUR_ANTREAN_HARI} hari lalu — kirim ulang dari tabnya.` };
   }
 
-  const dibuka = await prisma.kirimanKandidat.findFirst({
-    where: {
-      applicationId: b.applicationId,
-      jenis: b.jenis,
-      saluran: SaluranKirimanDb.WHATSAPP,
-      status: StatusKiriman.DIBUKA_WA,
-      pada: { gte: b.pada },
-    },
-    orderBy: { pada: 'desc' },
-    select: { pada: true, olehId: true },
-  });
+  const dibuka = bahan.dibuka;
   if (dibuka) {
-    const oleh = dibuka.olehId
-      ? (await prisma.hrdUser.findUnique({ where: { id: dibuka.olehId }, select: { name: true } }))?.name
-      : null;
-    return { ok: false, alasan: `Sudah dibuka ${oleh ?? 'HRD lain'} pada ${fmtJam(dibuka.pada)} — jangan dikirim dua kali.` };
+    return { ok: false, alasan: `Sudah dibuka ${dibuka.nama ?? 'HRD lain'} pada ${fmtJam(dibuka.pada)} — jangan dikirim dua kali.` };
   }
 
-  const posisiTab = await bacaTabSatuLamaran(b.applicationId, sekarang);
+  const posisiTab = bahan.posisi;
   if (!posisiTab) return { ok: false, alasan: 'Lamarannya sudah tidak ada.' };
   const harus = TAB_BUTIR[b.jenis];
   if (posisiTab.tab !== harus) {
@@ -768,10 +823,7 @@ async function periksaButir(b: BarisAntrean, olehId: string, sekarang = new Date
 
   if (b.jenis === JenisKirimanDb.PSIKOTES) {
     if (!b.testSessionId) return { ok: false, alasan: 'Butir ini tidak menunjuk sesi tes mana pun.' };
-    const sesi = await prisma.testSession.findUnique({
-      where: { id: b.testSessionId },
-      select: { tokenId: true, tokenHash: true, status: true, expiresAt: true },
-    });
+    const sesi = bahan.sesi;
     if (!sesi) return { ok: false, alasan: 'Sesi tesnya sudah tidak ada.' };
     if (sesi.expiresAt <= sekarang) {
       return { ok: false, alasan: 'Link tesnya sudah kedaluwarsa — buka kembali sesinya dulu.' };
@@ -797,10 +849,7 @@ async function periksaButir(b: BarisAntrean, olehId: string, sekarang = new Date
 
   if (b.jenis === JenisKirimanDb.PRESCREENING) {
     if (!b.screeningId) return { ok: false, alasan: 'Butir ini tidak menunjuk tautan prescreening mana pun.' };
-    const t = await prisma.screeningSubmission.findUnique({
-      where: { id: b.screeningId },
-      select: { tokenId: true, tokenHash: true, status: true, expiresAt: true },
-    });
+    const t = bahan.tautan;
     if (!t || !t.tokenId) return { ok: false, alasan: 'Tautan prescreeningnya sudah tidak ada.' };
     if (t.status !== StatusScreening.MENUNGGU) return { ok: false, alasan: 'Tautan prescreeningnya sudah dijawab.' };
     if (t.expiresAt <= sekarang) return { ok: false, alasan: 'Tautan prescreeningnya sudah kedaluwarsa.' };
@@ -849,7 +898,19 @@ export async function antreanTersimpan(
         saluran: SaluranKirimanDb.WHATSAPP,
         status: StatusKiriman.DISIAPKAN_WA,
         olehId,
-        OR: [{ pada: { gte: sejak } }, ...(kenal.length > 0 ? [{ id: { in: [...kenal] } }] : [])],
+        // Hanya yang masih perlu dibuka (6 November 2026). Datanya tetap ada; butir yang kedaluwarsa
+        // atau kandidatnya sudah keluar cuma tidak ikut dimuat — kecuali yang sedang dipegang layar
+        // (`kenal`), yang perlu dijelaskan alasannya. Kabar penolakan justru untuk yang sudah keluar.
+        OR: [
+          {
+            pada: { gte: sejak },
+            OR: [
+              { jenis: JenisKirimanDb.PENOLAKAN },
+              { application: { status: { notIn: [ApplicationStatus.IGNORED, ApplicationStatus.MENGUNDURKAN_DIRI] } } },
+            ],
+          },
+          ...(kenal.length > 0 ? [{ id: { in: [...kenal] } }] : []),
+        ],
       },
       orderBy: { pada: 'asc' },
       select: selectKirimanAntrean,
@@ -874,24 +935,16 @@ export async function antreanTersimpan(
         dilewati.push({ kirimanId: b.id, nama: namaButir(b), alasan: 'Sudah digantikan butir yang lebih baru.' });
       }
     }
-    // Pemeriksaan tiap butir dijalankan BERSAMAAN, paling banyak 8 (temuan uji E2E
-    // 5 November 2026): satu butir = beberapa kueri, dan 63 butir berurutan
-    // memakan ±40 detik — bilah antrean di Progress rekrutmen tidak sempat
-    // tampil. Aturannya tidak berubah; urutan hasil tetap urutan antrean.
-    const daftar = [...terakhir.values()];
-    const hasilPeriksa: { b: BarisAntrean; nomor: ReturnType<typeof bacaNomor>; layak: Kelayakan }[] = new Array(daftar.length);
-    let berikut = 0;
-    await Promise.all(
-      Array.from({ length: Math.min(8, daftar.length) }, async () => {
-        while (berikut < daftar.length) {
-          const i = berikut++;
-          const b = daftar[i];
-          const nomor = bacaNomor(b.tujuan);
-          const layak: Kelayakan = nomor.ok ? await periksaButir(b, olehId, sekarang) : { ok: false, alasan: nomor.alasan };
-          hasilPeriksa[i] = { b, nomor, layak };
-        }
-      }),
-    );
+    // Yang sudah dibuka tidak dimuat lebih jauh, kecuali yang dipegang layar.
+    const semua = [...terakhir.values()];
+    const sudahDibuka = await bacaWaDibuka(semua.map((b) => b.applicationId));
+    const daftar = semua.filter((b) => kenalSet.has(b.id) || !dibukaUntuk(b, sudahDibuka));
+    const bahan = await muatBahanButir(daftar, sekarang);
+    const hasilPeriksa = daftar.map((b) => {
+      const nomor = bacaNomor(b.tujuan);
+      const layak: Kelayakan = nomor.ok ? nilaiButir(b, olehId, sekarang, bahan.get(b.id)!) : { ok: false, alasan: nomor.alasan };
+      return { b, nomor, layak };
+    });
     for (const { b, nomor, layak } of hasilPeriksa) {
       if (layak.ok && nomor.ok) {
         butir.push({

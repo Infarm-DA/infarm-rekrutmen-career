@@ -482,6 +482,12 @@ console.log('\n== Template kiriman ==');
     const km = readFileSync('src/lib/kiriman.ts', 'utf8');
     benar('jatah dihitung dari mail_delivery saja (semua jenis surat)', km.includes('prisma.mailDelivery.findMany') && km.includes("OR: [{ sebab: null }, { sebab: 'GAGAL' }]"));
     benar('jatah: surat yang tertahan tidak ikut terhitung', !km.slice(km.indexOf('async function waktuEmailSejamIni'), km.indexOf('export async function emailTerpakaiSejamIni')).includes('kirimanKandidat'));
+    {
+      const f = km.slice(km.indexOf('export async function antreanTersimpan'), km.indexOf('async function bacaButir'));
+      benar('antrean WhatsApp: tidak ada pemeriksaan per butir (bahan dibaca sekali jalan)', !f.includes('periksaButir(') && f.includes('muatBahanButir('));
+      benar('antrean WhatsApp: butir kandidat yang sudah keluar tidak dimuat', f.includes('ApplicationStatus.IGNORED') && f.includes('ApplicationStatus.MENGUNDURKAN_DIRI'));
+      benar('antrean WhatsApp: butir yang sudah dibuka tidak dimuat', f.includes('dibukaUntuk(b, sudahDibuka)'));
+    }
     benar('jatah: pemanggil pengirim surat ditemukan', JALUR_KIRIM.length >= 6, String(JALUR_KIRIM.length));
     for (const f of JALUR_KIRIM) {
       benar(`jatah: ${f} memakai jatahEmailHabis()`, readFileSync(f, 'utf8').includes('jatahEmailHabis('));

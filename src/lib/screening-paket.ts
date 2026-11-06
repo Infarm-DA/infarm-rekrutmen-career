@@ -458,23 +458,16 @@ export async function pilihanPustaka() {
  * lowongan sekaligus, yang satu untuk satu baris — dan keduanya ditulis
  * berdampingan supaya yang menyunting satu melihat yang lain.
  */
-export async function paketTahapLowongan(
-  positionId: string | null,
-  /** Client transaksi — riwayat tahap membaca paket sebelum & sesudah aksi lowongan (M2a). */
-  db: Prisma.TransactionClient = prisma,
-): Promise<PaketTahap | null> {
-  if (!positionId) return null;
-  const p = await db.position.findUnique({
-    where: { id: positionId },
-    select: {
-      naskahId: true,
-      modePrescreening: true,
-      screeningForms: { select: { form: { select: { peran: true } } } },
-      templateKiriman: { where: { jenis: 'PRESCREENING_WA', aktif: true }, select: { id: true }, take: 1 },
-      _count: { select: { tests: true } },
-    },
-  });
-  if (!p) return null;
+const PILIH_PAKET_TAHAP = {
+  id: true,
+  naskahId: true,
+  modePrescreening: true,
+  screeningForms: { select: { form: { select: { peran: true } } } },
+  templateKiriman: { where: { jenis: 'PRESCREENING_WA', aktif: true }, select: { id: true } },
+  _count: { select: { tests: true } },
+} satisfies Prisma.PositionSelect;
+
+function paketDariBaris(p: Prisma.PositionGetPayload<{ select: typeof PILIH_PAKET_TAHAP }>): PaketTahap {
   return {
     prescreening: memakaiPrescreening({
       modePrescreening: p.modePrescreening,
@@ -485,6 +478,22 @@ export async function paketTahapLowongan(
     tes: p._count.tests > 0,
     ujian: p.screeningForms.some((f) => f.form.peran === 'UJIAN'),
   };
+}
+
+export async function paketTahapLowongan(
+  positionId: string | null,
+  /** Client transaksi — riwayat tahap membaca paket sebelum & sesudah aksi lowongan (M2a). */
+  db: Prisma.TransactionClient = prisma,
+): Promise<PaketTahap | null> {
+  if (!positionId) return null;
+  const p = await db.position.findUnique({ where: { id: positionId }, select: PILIH_PAKET_TAHAP });
+  return p ? paketDariBaris(p) : null;
+}
+
+/** Banyak lowongan, satu kueri — pembaca antrean WhatsApp. */
+export async function paketTahapBanyak(positionIds: readonly string[]): Promise<Map<string, PaketTahap>> {
+  const baris = await prisma.position.findMany({ where: { id: { in: [...positionIds] } }, select: PILIH_PAKET_TAHAP });
+  return new Map(baris.map((p) => [p.id, paketDariBaris(p)]));
 }
 
 // ============================================================
