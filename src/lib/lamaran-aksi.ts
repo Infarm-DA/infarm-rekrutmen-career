@@ -501,7 +501,7 @@ export type HasilInterviewLangsung = {
   /** null = tidak ada email yang dikirim sama sekali. */
   terkirim: boolean | null;
   /** Hasil surat ke kandidat — layar membacanya untuk kabar sesudah menyimpan. */
-  email: HasilKirim | null;
+  email: unknown;
 };
 
 /**
