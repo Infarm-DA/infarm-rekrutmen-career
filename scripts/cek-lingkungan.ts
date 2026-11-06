@@ -28,6 +28,7 @@ import {
   smtpUjiKotakProduksi,
   tujuanUjiDiizinkan,
 } from '../src/lib/lingkungan';
+import { diagnosisLingkungan } from '../src/lib/diagnosis-lingkungan';
 import { alihkanSurat, pesertaKalender, tujuanAsli } from '../src/lib/surat-uji';
 import { alamatEmailAman } from '../src/lib/alamat-email';
 import { readFileSync } from 'node:fs';
@@ -395,6 +396,50 @@ console.log('\nPenjaga database: semua pintu, preview hanya staging');
   sama('prisma.ts memuat penjaga LEBIH DULU', awal('src/lib/prisma.ts'), "import './penjaga-lingkungan';");
   sama('env.ts memuat penjaga LEBIH DULU', awal('src/lib/env.ts'), "import './penjaga-lingkungan';");
   sama('penjaga hanya bergantung pada aturan murni', readFileSync('src/lib/penjaga-lingkungan.ts', 'utf8').match(/from '[^']+'/g), ["from './lingkungan'"]);
+}
+
+console.log('\nHalaman diagnosis: tidak ada di produksi, tanpa rahasia');
+{
+  const RAHASIA = 'RAHASIA-JANGAN-TAMPIL';
+  const E = {
+    VERCEL_ENV: 'preview',
+    APP_LINGKUNGAN: 'staging',
+    DATABASE_URL: `postgresql://postgres.${STAGING_REF}:${RAHASIA}@aws-0-x.pooler.supabase.com:6543/postgres?x=${RAHASIA}`,
+    DIRECT_URL: `postgresql://postgres.${STAGING_REF}:${RAHASIA}@aws-0-x.pooler.supabase.com:5432/postgres`,
+    NEXTAUTH_SECRET: RAHASIA,
+    NEXTAUTH_URL: `https://u:${RAHASIA}@x.vercel.app`,
+    CANDIDATE_TOKEN_SECRET: RAHASIA,
+    CRON_SECRET: RAHASIA,
+    SMTP_PASSWORD: RAHASIA,
+    IMAP_PASSWORD: RAHASIA,
+    SUPABASE_SERVICE_ROLE_KEY: RAHASIA,
+    SMTP_USER: 'uji@contoh-uji.id',
+    SMTP_FROM_EMAIL: 'uji@contoh-uji.id',
+    IMAP_USER: 'uji@contoh-uji.id',
+    IMAP_HOST: 'mail.contoh-uji.id',
+    APP_BASE_URL: `https://u:${RAHASIA}@x.vercel.app/jalur?k=${RAHASIA}`,
+    MAIL_UJI_KIRIM_LANGSUNG: 'true',
+    MAIL_UJI_IZIN_TUJUAN: 'penguji@gmail.com',
+    VERCEL_GIT_COMMIT_SHA: 'abcdef1234567',
+  };
+  const d = diagnosisLingkungan(E, true);
+  sama('produksi → tidak ada', diagnosisLingkungan({ ...E, VERCEL_ENV: 'production', APP_LINGKUNGAN: '' }, true), null);
+  sama('tanpa penanda apa pun → tidak ada', diagnosisLingkungan({ SMTP_PASSWORD: RAHASIA }, true), null);
+  sama('tidak ada rahasia di hasilnya', JSON.stringify(d).includes(RAHASIA), false);
+  sama('ref dipotong 6 huruf, tertulis staging', [d?.refDatabase, d?.databaseStaging], [STAGING_REF.slice(0, 6), true]);
+  sama('bukan staging terbaca', diagnosisLingkungan({ VERCEL_ENV: 'preview', DATABASE_URL: 'postgresql://postgres.lain:x@a.supabase.com/p' }, true)?.databaseStaging, false);
+  sama('mode, izin, alamat', [d?.modeSurat, d?.izinTujuan, d?.smtpPengirim, d?.imapAkun, d?.imapHost], ['KIRIM_LANGSUNG', ['penguji@gmail.com'], 'uji@contoh-uji.id', 'uji@contoh-uji.id', 'mail.contoh-uji.id']);
+  sama('APP_BASE_URL hanya alamat dasarnya', d?.appBaseUrl, 'https://x.vercel.app');
+  sama('NEXTAUTH_URL hanya ya/tidak', d?.nextauthUrlTerisi, true);
+  sama('commit dipendekkan', d?.commit, 'abcdef1');
+  sama('SMTP_USER berisi password tidak tampil', JSON.stringify(diagnosisLingkungan({ ...E, SMTP_USER: RAHASIA }, true)).includes(RAHASIA), false);
+  const hal = readFileSync('src/app/hrd/diagnosis/page.tsx', 'utf8');
+  sama('halaman: lingkungan diperiksa sebelum login', hal.indexOf('if (!lingkunganUji()) notFound();') > 0 && hal.indexOf('if (!lingkunganUji()) notFound();') < hal.indexOf('await requireAdmin();'), true);
+  sama('halaman: hanya admin', hal.includes('await requireAdmin();'), true);
+  sama('halaman: tidak menyebut variabel rahasia', /PASSWORD|SECRET_KEY|SERVICE_ROLE|NEXTAUTH_SECRET|TOKEN_SECRET|DATABASE_URL|DIRECT_URL/.test(hal), false);
+  sama('halaman: isi hanya dari diagnosisLingkungan', (hal.match(/process\.env/g) ?? []).length, 1);
+  const lay = readFileSync('src/app/hrd/layout.tsx', 'utf8');
+  sama('lencana menaut hanya untuk admin', lay.includes("pengguna.role === UserRole.ADMIN ? (") && lay.includes('href="/hrd/diagnosis"'), true);
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);

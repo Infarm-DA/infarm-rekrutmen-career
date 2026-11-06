@@ -157,15 +157,25 @@ export default async function HrdLayout({ children }: { children: React.ReactNod
 
           {/* Lingkungan uji (21 Oktober 2026): layar staging tidak boleh
               pernah dikira produksi — keduanya tampak sama persis. */}
-          {lingkunganUji() && (
-            <span
-              className="shrink-0 rounded-full bg-amber-100 px-2.5 py-0.5 text-label font-bold uppercase tracking-label text-amber-800"
-              // Mengikuti mode surat yang SEDANG menyala (22 Oktober 2026).
-              title={keteranganLencanaUji(process.env, !suratDitahan())}
-            >
-              Staging
-            </span>
-          )}
+          {lingkunganUji() &&
+            (pengguna.role === UserRole.ADMIN ? (
+              // Diagnosis lingkungan hanya untuk admin (6 November 2026).
+              <Link
+                href="/hrd/diagnosis"
+                className="shrink-0 rounded-full bg-amber-100 px-2.5 py-0.5 text-label font-bold uppercase tracking-label text-amber-800 hover:bg-amber-200"
+                title={keteranganLencanaUji(process.env, !suratDitahan())}
+              >
+                Staging
+              </Link>
+            ) : (
+              <span
+                className="shrink-0 rounded-full bg-amber-100 px-2.5 py-0.5 text-label font-bold uppercase tracking-label text-amber-800"
+                // Mengikuti mode surat yang SEDANG menyala (22 Oktober 2026).
+                title={keteranganLencanaUji(process.env, !suratDitahan())}
+              >
+                Staging
+              </span>
+            ))}
 
           <Nav items={items} />
 
