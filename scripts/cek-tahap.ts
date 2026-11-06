@@ -2554,9 +2554,7 @@ console.log('\nTombol yang dibuang dari tab Psikotes & Tes teknis (9h butir 2):'
   sesuai('kolom khusus Tidak lolos: alasan · gugur di', ks('TIDAK_LOLOS', { alasan: 'Berkas tidak lengkap', tahapKeluar: 'BELUM_SCREENING', keluarPada: '2026-11-05T03:00:00.000Z' }), 'Berkas tidak lengkap | Gugur di Inbox · 5 Nov 2026 | ');
 
   // Layar memakai kerangka itu, tidak menyusun kolom sendiri per tab.
-  const ll = readFileSync('src/app/hrd/lamaran/LamaranList.tsx', 'utf8').replace(/
-/g, '
-');
+  const ll = readFileSync('src/app/hrd/lamaran/LamaranList.tsx', 'utf8').split('\r\n').join('\n');
   sesuai('tabel pakem: colgroup dari KOLOM_PAKEM', ll.includes('{KOLOM_PAKEM.map((k) => (\n            <col key={k.kunci} style={{ width: lebarCss(k) }} />'), true);
   sesuai('tabel pakem: tidak ada kolom yang muncul-hilang per tab', /adaJadwal|KOLOM_TABEL\b/.test(ll), false);
   const thead = ll.slice(ll.indexOf('<thead className="sticky top-0 z-10">'), ll.indexOf('</thead>'));
