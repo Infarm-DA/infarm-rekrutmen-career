@@ -1,4 +1,4 @@
-import { JenisSurat, StatusKirim } from '@prisma/client';
+import { JenisSurat } from '@prisma/client';
 import { prisma } from './prisma';
 import { readSmtpEnv } from './env';
 import { kirimPembatalanInterview, penerimaInternalInterview } from './mailer';
@@ -60,8 +60,10 @@ export async function batalkanKalenderPenilai(sessionId: string, sekarang = new 
     const sesi = await prisma.testSession.findUnique({ where: { id: sessionId }, select: SELECT_SESI });
     if (!sesi?.interviewAt || !sesi.interviewUid) return kosong('belum ada jadwal interview');
     if (sesi.interviewAt.getTime() <= sekarang.getTime()) return kosong('interviewnya sudah berlangsung');
+    // "Pernah terkirim", bukan status terakhir: jadwal ulang yang gagal/tertahan jatah
+    // menimpa statusnya jadi GAGAL, padahal penilai masih memegang acara yang lama.
     const undangan = await prisma.mailDelivery.findFirst({
-      where: { testSessionId: sessionId, jenis: JenisSurat.JADWAL_INTERVIEW_INTERNAL, status: StatusKirim.TERKIRIM },
+      where: { testSessionId: sessionId, jenis: JenisSurat.JADWAL_INTERVIEW_INTERNAL, terkirimPada: { not: null } },
       orderBy: { terkirimPada: 'desc' },
       select: { terkirimPada: true },
     });
