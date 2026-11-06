@@ -39,6 +39,7 @@
  * Keluar dengan kode 1 kalau ada temuan bertanda ✗ (kesalahan). Temuan
  * bertanda · adalah informasi: keadaan yang sah tapi perlu dibaca orang.
  */
+import { SURAT_TERTAHAN_SELECT } from '../src/lib/hitung-tab';
 import { PrismaClient } from '@prisma/client';
 
 // ---------------------------------------------------------------------------
@@ -301,7 +302,7 @@ async function main() {
         note: true,
         status: true,
         tahapCadangan: true,
-        deliveries: { where: { status: 'GAGAL', sebab: 'JATAH' }, select: { jenis: true } },
+        deliveries: SURAT_TERTAHAN_SELECT,
         screenings: {
           orderBy: { createdAt: 'desc' },
           take: 8,
@@ -309,7 +310,7 @@ async function main() {
         },
         testSession: {
           select: {
-            deliveries: { where: { status: 'GAGAL', sebab: 'JATAH' }, select: { jenis: true } },
+            deliveries: SURAT_TERTAHAN_SELECT,
             createdAt: true,
             status: true,
             expiresAt: true,
