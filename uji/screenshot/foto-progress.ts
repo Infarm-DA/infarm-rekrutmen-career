@@ -493,7 +493,7 @@ async function tidakLolosDiAtas(page: Page, tab: string, F: string, nama: string
 /** Bilah tindakan massal + pop-up tiap tombolnya. */
 async function massal(page: Page, tab: string, F: string) {
   await buka(page, url(tab, 'ukuran=100'));
-  const cb = page.locator('tbody input[type=checkbox]');
+  const cb = page.locator('tbody input[type=checkbox]:not(:disabled)');
   const n = await cb.count();
   if (n === 0) return;
   for (let i = 0; i < Math.min(2, n); i++) await cb.nth(i).check();
@@ -503,7 +503,7 @@ async function massal(page: Page, tab: string, F: string) {
   const tombol = (await bilah.getByRole('button').allInnerTexts()).map((t) => t.trim()).filter((t) => t && !/^Batal pilih/.test(t));
   for (const t of tombol) {
     await buka(page, url(tab, 'ukuran=100'));
-    const c2 = page.locator('tbody input[type=checkbox]');
+    const c2 = page.locator('tbody input[type=checkbox]:not(:disabled)');
     for (let i = 0; i < Math.min(2, await c2.count()); i++) await c2.nth(i).check();
     await diam(page, 400);
     await page.getByRole('button', { name: t, exact: true }).last().click().catch(() => undefined);

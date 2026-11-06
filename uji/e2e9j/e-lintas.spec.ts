@@ -229,7 +229,7 @@ test('E4. cek:konsistensi ke staging BERES', async () => {
   test.setTimeout(15 * 60_000);
   // Data uji: template WA L2 memakai {{sow}} (contoh awal), jadi lowongannya diberi
   // tautan SoW — tanpa itu cek:konsistensi §5 benar menandainya (putaran pertama E4).
-  await prisma.position.updateMany({ where: { name: { contains: 'UJI-E2E — L2' }, sowUrl: null }, data: { sowUrl: 'https://docs.google.com/document/d/uji-e2e-sow' } });
+  await prisma.position.updateMany({ where: { OR: [{ name: { contains: 'UJI-E2E — L2' } }, { name: { contains: 'UJI-M2A — WA' } }], sowUrl: null }, data: { sowUrl: 'https://docs.google.com/document/d/uji-e2e-sow' } });
   let keluaran = '';
   let ok = false;
   try {

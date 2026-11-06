@@ -20,6 +20,7 @@ const GALAT_APLIKASI = [
   { kasus: 'D2', galat: 'Bilah antrean WhatsApp tidak sempat tampil: pemeriksaan 63 butir antrean berurutan ±40 detik.', commit: 'dc7f074', perbaikan: 'Butir diperiksa bersamaan (8 sekaligus): ±6,5 detik, hasil sama.' },
   { kasus: 'D5', galat: '"Kirim ulang undangan" ikut mengirim ulang surat ke penilai, padahal jendelanya menyebut hanya ke kandidat.', commit: '61fb68f', perbaikan: 'Server menerima hanyaKandidat; surat internal tidak dikirim.' },
   { kasus: 'D6', galat: 'Jendela Tinjau hasil menampilkan email, bukan nama, untuk kandidat tanpa tes (Lolos CV → langsung interview).', commit: 'eb5fb09', perbaikan: 'Nama dibaca dari lamaran.' },
+  { kasus: 'E1', galat: 'Lowongan tes teknis saja: kandidat yang sudah menjawab tidak bisa dipindahkan ke Interview maupun dicadangkan ("Belum menyelesaikan satu tes pun").', commit: 'a86e1dc', perbaikan: 'keputusanHasilTes() menghitung tes teknis yang dijawab; dikunci cek:tahap.' },
 ];
 
 type Baris = { bagian: string; kasus: string; langkah: string; harap: string; hasil: string; ok: boolean; bukti?: string; waktu: string; cabang: string };
