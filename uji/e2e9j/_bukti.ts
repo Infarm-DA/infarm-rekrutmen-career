@@ -16,6 +16,8 @@ export const FOLDER_BAGIAN: Record<string, string> = {
   D: 'D-interview',
   E: 'E-lintas',
   P: 'P-panduan',
+  F: 'F-klik',
+  G: 'G-jatah',
 };
 const nomor: Record<string, number> = {};
 const siput = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '').slice(0, 60);

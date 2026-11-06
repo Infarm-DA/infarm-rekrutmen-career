@@ -11,8 +11,8 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFi
 import { join, relative } from 'node:path';
 
 const AKAR = 'uji/hasil/e2e';
-const FOLDER: Record<string, string> = { A: 'A-inbox', B: 'B-lolos-cv', C: 'C-psikotes', D: 'D-interview', E: 'E-lintas', P: 'P-panduan' };
-const JUDUL: Record<string, string> = { A: 'A. Inbox', B: 'B. Lolos CV', C: 'C. Psikotes & Tes teknis', D: 'D. Interview', E: 'E. Lintas tahap', P: 'P. Panduan HRD "coba di staging"' };
+const FOLDER: Record<string, string> = { A: 'A-inbox', B: 'B-lolos-cv', C: 'C-psikotes', D: 'D-interview', E: 'E-lintas', P: 'P-panduan', F: 'F-klik', G: 'G-jatah' };
+const JUDUL: Record<string, string> = { A: 'A. Inbox', B: 'B. Lolos CV', C: 'C. Psikotes & Tes teknis', D: 'D. Interview', E: 'E. Lintas tahap', P: 'P. Panduan HRD "coba di staging"', F: 'F. Klik tombol', G: 'G. Jatah email habis' };
 const CABANG = ['interview', 'ringkas'].filter((c) => existsSync(join(AKAR, `kasus-${c}.jsonl`)));
 
 /** Galat aplikasi yang ditemukan uji ini, beserta commit perbaikannya (branch interview-ringkas). */
@@ -36,7 +36,7 @@ function rapikanBuktiLama(cabang: string): Map<string, string> {
   if (!existsSync(dir)) return peta;
   const urut: Record<string, number> = {};
   for (const f of readdirSync(dir).sort()) {
-    const m = /^([A-EP]\d+[a-z]?)-(.+)\.(png|txt)$/.exec(f);
+    const m = /^([A-EPFG]\d+[a-z]?)-(.+)\.(png|txt)$/.exec(f);
     if (!m) continue;
     const [, kasus, sisa, ext] = m;
     const tujuanDir = join(dir, FOLDER[kasus[0]]);

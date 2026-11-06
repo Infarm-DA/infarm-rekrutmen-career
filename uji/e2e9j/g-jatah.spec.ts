@@ -1,0 +1,192 @@
+/**
+ * Bagian G — Jatah email habis (keputusan pemilik 6 November 2026). Jatah dibuat
+ * penuh dengan 150 baris penanda di `kiriman_kandidat` staging, lalu dibuang lagi;
+ * tidak ada surat sungguhan yang dipakai untuk menghabiskannya.
+ *
+ * Tiap jalur: tidak menjawab "berhasil", kalimatnya jelas, masuk Surat belum
+ * terkirim, tidak ada surat yang berangkat. Sesudah jatah longgar: kirim ulang berhasil.
+ */
+import { test, expect, aksiLamaran, buatLinkTes, kerjakanTes, sesiDari, suratUntuk, type KandidatUji } from '../bantu/uji';
+import { bacaTabSatuLamaran } from '../bantu/db';
+import { naskahBawaan } from '../../src/lib/template-kiriman';
+import { jatahEmailHabis } from '../../src/lib/kiriman';
+import { bacaData, cek, coba, kandidatBaru, prisma, siapkanLowongan, simpanData, type DataE2E } from './_e2e';
+import { fotoKasus } from './_bukti';
+import { kirimPrescreening, tidakLolos } from './_kandidat';
+
+const B = 'G. Jatah email habis';
+const PENANDA = 'UJI-E2E jatah penanda';
+const KALIMAT = /Surat ke .+ belum terkirim: jatah email 150\/jam habis, coba lagi setelah pukul \d\d\.\d\d\./;
+const K: Record<string, KandidatUji> = {};
+let d: DataE2E;
+
+const jamWib = (hari: number, jam: string) => `${new Date(Date.now() + hari * 86_400_000 + 7 * 3600_000).toISOString().slice(0, 10)}T${jam}`;
+
+async function isiJatah(lamaranId: string) {
+  await prisma.kirimanKandidat.createMany({
+    data: Array.from({ length: 150 }, () => ({ applicationId: lamaranId, jenis: 'PSIKOTES' as const, saluran: 'EMAIL' as const, tujuan: 'uji-e2e.jatah@contoh.test', perihal: PENANDA, isi: '', status: 'TERKIRIM' as const })),
+  });
+}
+/** Pekerja diganti sesudah tes yang gagal dan afterAll membuang penanda — tiap tes memastikannya sendiri. */
+async function pastikanJatah() {
+  if (!(await jatahEmailHabis('X'))) await isiJatah(K.Gpsi.id);
+}
+const buangJatah = () => prisma.kirimanKandidat.deleteMany({ where: { perihal: PENANDA } });
+const kunciBaris = (kunci: string) => prisma.mailDelivery.findUnique({ where: { kunci }, select: { id: true, status: true, sebab: true, alasan: true, percobaan: true } });
+
+test.beforeAll(() => {
+  d = bacaData();
+  for (const [l, k] of Object.entries(d.kandidat)) if (l.startsWith('G')) K[l] = k;
+});
+test.afterAll(async () => {
+  await buangJatah();
+});
+
+test('G0. siapkan kandidat, lalu penuhi jatah', async ({ admin, anon }) => {
+  test.setTimeout(5 * 60_000);
+  d = await siapkanLowongan(admin);
+  for (const [l, L] of [['Gpsi', d.L3!], ['Gpre', d.L1!], ['Gtolak', d.L4!], ['Gdec', d.L2!], ['Giv', d.L4!], ['Gulang', d.L3!], ['Gtek', d.L3!]] as const) {
+    K[l] = await kandidatBaru(admin, L, l);
+    await aksiLamaran(admin.api, K[l].id, { action: 'LOLOS_CV', positionId: L.id });
+    d.kandidat[l] = K[l];
+  }
+  simpanData(d);
+  // Sesi yang sudah ada, untuk "Kirim ulang undangan" & penolakan dari halaman sesi.
+  const u = await buatLinkTes(admin, K.Gulang);
+  expect(u.link).toBeTruthy();
+  const { TEMPLATE } = await import('../f1f2/bantu');
+  const w = await coba(admin.api, '/api/hrd/kiriman', { action: 'KIRIM', jenis: 'PRESCREENING_WA', lamaranId: K.Gdec.id, saluran: 'WHATSAPP', isi: TEMPLATE('G') });
+  await coba(admin.api, '/api/hrd/kiriman', { action: 'DIBUKA_WA', kirimanId: (w.json.wa as { kirimanId: string }).kirimanId });
+  await coba(admin.api, `/api/hrd/lamaran/${K.Gdec.id}`, { action: 'PINDAH_PSIKOTES' });
+  const dec = await buatLinkTes(admin, K.Gdec);
+  await kerjakanTes(anon, dec.link!, { nama: K.Gdec.nama, email: K.Gdec.email });
+  await isiJatah(K.Gpsi.id);
+  const h = await jatahEmailHabis('X');
+  cek(B, 'G0 Persiapan', 'jatah dipenuhi 150 baris penanda', 'pemeriksa menyebut jatah habis', h?.alasan ?? 'belum habis', Boolean(h) && KALIMAT.test(h!.alasan));
+});
+
+test('G1. Tiap jalur: tidak menjawab berhasil, kalimat jelas, masuk Surat belum terkirim, tanpa surat', async ({ admin }) => {
+  test.setTimeout(5 * 60_000);
+  await pastikanJatah();
+  // Link psikotes pertama.
+  {
+    const k = K.Gpsi;
+    const n0 = suratUntuk(k.email).length;
+    const nk = naskahBawaan({ jenis: 'PSIKOTES', saluran: 'EMAIL' });
+    const r = await coba(admin.api, '/api/hrd/kiriman', { action: 'KIRIM', jenis: 'PSIKOTES', lamaranId: k.id, saluran: 'EMAIL', perihal: nk.perihal, isi: nk.isi });
+    const email = r.json.email as { terkirim: boolean; alasan: string; sebab: string };
+    const m = await kunciBaris(`UNDANGAN_TEST:${await sesiDari(k.id)}`);
+    cek(B, 'G1 Link psikotes', 'kirim email saat jatah habis', 'terkirim=false, kalimat jatah, baris GAGAL/JATAH, tanpa surat', { terkirim: email?.terkirim, alasan: email?.alasan, baris: m?.status, sebab: m?.sebab, surat: suratUntuk(k.email).length - n0 }, email?.terkirim === false && KALIMAT.test(email.alasan) && m?.status === 'GAGAL' && m.sebab === 'JATAH' && suratUntuk(k.email).length === n0);
+    const baris = await prisma.kirimanKandidat.findFirst({ where: { applicationId: k.id, jenis: 'PSIKOTES', saluran: 'EMAIL' }, orderBy: { pada: 'desc' }, select: { status: true } });
+    cek(B, 'G1 Link psikotes', 'baris kiriman', 'tidak memakan jatah (bukan TERKIRIM/GAGAL), teks tersimpan untuk kirim ulang', baris?.status, baris?.status === 'DIMATIKAN');
+  }
+  // Prescreening lewat aplikasi.
+  {
+    const k = K.Gpre;
+    const n0 = suratUntuk(k.email).length;
+    const r = await kirimPrescreening(admin, k, 'EMAIL');
+    const email = r.json.email as { terkirim: boolean; alasan: string };
+    const s = await prisma.screeningSubmission.findFirst({ where: { applicationId: k.id, jenis: 'PRESCREENING' }, orderBy: { createdAt: 'desc' }, select: { id: true } });
+    const m = s ? await kunciBaris(`TAUTAN_SCREENING:${s.id}`) : null;
+    cek(B, 'G1 Prescreening', 'kirim email saat jatah habis', 'terkirim=false, kalimat jatah, baris GAGAL/JATAH, tanpa surat', { terkirim: email?.terkirim, baris: m?.status, sebab: m?.sebab, surat: suratUntuk(k.email).length - n0 }, email?.terkirim === false && KALIMAT.test(email.alasan) && m?.sebab === 'JATAH' && suratUntuk(k.email).length === n0);
+  }
+  // Kirim ulang undangan.
+  {
+    const k = K.Gulang;
+    const sid = await sesiDari(k.id);
+    const n0 = suratUntuk(k.email).length;
+    const r = await coba(admin.api, `/api/hrd/sessions/${sid}`, { action: 'KIRIM_ULANG_UNDANGAN' });
+    const m = await kunciBaris(`UNDANGAN_TEST:${sid}`);
+    cek(B, 'G1 Kirim ulang undangan', 'saat jatah habis', 'terkirim=false, kalimat jatah, baris GAGAL/JATAH, tanpa surat', { status: r.status, terkirim: r.json.terkirim, alasan: r.json.alasan, sebab: m?.sebab, surat: suratUntuk(k.email).length - n0 }, r.json.terkirim === false && KALIMAT.test(String(r.json.alasan)) && m?.sebab === 'JATAH' && suratUntuk(k.email).length === n0);
+  }
+  // Penolakan dari Progress rekrutmen.
+  {
+    const k = K.Gtolak;
+    const n0 = suratUntuk(k.email).length;
+    const r = await tidakLolos(admin, k, 'EMAIL');
+    const email = r.json.email as { terkirim: boolean; alasan: string; sebab: string } | null;
+    const tab = (await bacaTabSatuLamaran(k.id))?.tab;
+    const m = await prisma.mailDelivery.findFirst({ where: { applicationId: k.id, jenis: 'PENOLAKAN_SCREENING' }, select: { status: true, sebab: true } });
+    cek(B, 'G1 Penolakan', 'Tidak lolos lewat email saat jatah habis', 'keputusan tercatat, terkirim=false, kalimat jatah, baris GAGAL/JATAH, tanpa surat', { status: r.status, tab, sebab: m?.sebab, alasan: email?.alasan, surat: suratUntuk(k.email).length - n0 }, tab === 'TIDAK_LOLOS' && email?.terkirim === false && KALIMAT.test(email.alasan) && m?.sebab === 'JATAH' && suratUntuk(k.email).length === n0);
+  }
+  // Penolakan dari keputusan hasil tes (DECIDE).
+  {
+    const k = K.Gdec;
+    const sid = await sesiDari(k.id);
+    const n0 = suratUntuk(k.email).length;
+    const r = await coba(admin.api, `/api/hrd/sessions/${sid}`, { action: 'DECIDE', decision: 'REJECTED', alasanKode: 'TEKNIS_BELUM_SESUAI', note: 'Uji jatah' });
+    const m = await kunciBaris(`PENOLAKAN_TEST:${sid}`);
+    const email = r.json.email as { terkirim: boolean; alasan: string } | undefined;
+    cek(B, 'G1 Penolakan', 'keputusan Tidak lolos atas hasil tes saat jatah habis', 'terkirim=false, kalimat jatah, baris GAGAL/JATAH, tanpa surat', { status: r.status, alasan: email?.alasan, sebab: m?.sebab, surat: suratUntuk(k.email).length - n0 }, r.status === 200 && email?.terkirim === false && KALIMAT.test(email.alasan) && m?.sebab === 'JATAH' && suratUntuk(k.email).length === n0);
+  }
+  // Undangan interview.
+  {
+    const k = K.Giv;
+    const n0 = suratUntuk(k.email).length;
+    const pen = await prisma.positionUser.findMany({ where: { positionId: d.L4!.id, ikutInterview: true, isActive: true }, select: { id: true } });
+    const r = await coba(admin.api, `/api/hrd/lamaran/${k.id}`, { action: 'INTERVIEW_LANGSUNG', mulai: jamWib(3, '10:00'), menit: 60, jenis: 'OFFLINE', lokasi: 'Kantor Infarm Bogor', kabar: 'EMAIL', userIds: pen.map((u) => u.id), tamu: [], sertakanForm: true, formValidForDays: 14 });
+    const sid = await sesiDari(k.id).catch(() => null);
+    const m = sid ? await kunciBaris(`JADWAL_INTERVIEW:${sid}`) : null;
+    const email = r.json.email as { terkirim: boolean; alasan: string } | undefined;
+    cek(B, 'G1 Undangan interview', 'jadwal + email saat jatah habis', 'jadwal tersimpan, terkirim=false, kalimat jatah, baris GAGAL/JATAH, tanpa surat ke kandidat', { status: r.status, alasan: email?.alasan, sebab: m?.sebab, surat: suratUntuk(k.email).length - n0 }, r.status === 200 && email?.terkirim === false && KALIMAT.test(email.alasan) && m?.sebab === 'JATAH' && suratUntuk(k.email).length === n0);
+  }
+});
+
+test('G2. Layar: kalimat tampil ke HRD; Surat belum terkirim; kirim ulang ditolak selama habis', async ({ admin }) => {
+  await pastikanJatah();
+  const page = admin.page;
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/hrd/lamaran?tab=PSIKOTES&posisi=${d.L3!.id}&ukuran=100`);
+  await page.getByRole('row').filter({ hasText: K.Gulang.nama }).getByRole('button', { name: `Tindakan lain untuk ${K.Gulang.nama}` }).click();
+  await page.getByText('Kirim ulang undangan', { exact: true }).last().click();
+  const dlg = page.getByRole('dialog');
+  await expect(dlg).toBeVisible();
+  await dlg.getByRole('button').last().click();
+  await expect(page.getByText(KALIMAT).first()).toBeVisible({ timeout: 60_000 });
+  const b1 = await fotoKasus(page, 'G2', 'kirim ulang undangan pesan jatah');
+  const teks = (await page.getByText(KALIMAT).first().innerText()).slice(0, 200);
+  cek(B, 'G2 Layar', 'Kirim ulang undangan (klik)', 'HRD membaca kalimat jatah, bukan "dikirim ulang"', teks, KALIMAT.test(teks) && !(await page.getByText(/Undangan tes dikirim ulang/).count()), b1);
+
+  await page.goto('/hrd/surat');
+  const adaDiSurat = await page.getByText(K.Gulang.nama).count();
+  const kalimat = await page.getByText(KALIMAT).count();
+  const b2 = await fotoKasus(page, 'G2', 'surat belum terkirim');
+  cek(B, 'G2 Layar', 'halaman Surat belum terkirim', 'kandidat terdaftar beserta kalimat jatah', { adaDiSurat, kalimat }, adaDiSurat > 0 && kalimat > 0, b2);
+
+  const sid = await sesiDari(K.Gulang.id);
+  const m = (await kunciBaris(`UNDANGAN_TEST:${sid}`))!;
+  const sebelum = await prisma.testSession.findUniqueOrThrow({ where: { id: sid }, select: { tokenId: true } });
+  const r = await coba(admin.api, `/api/hrd/surat/${m.id}`, {});
+  const sesudah = await prisma.testSession.findUniqueOrThrow({ where: { id: sid }, select: { tokenId: true } });
+  cek(B, 'G2 Layar', 'Kirim ulang dari Surat belum terkirim selagi habis', 'ditolak dengan kalimat jatah; link lama TIDAK dimatikan', { status: r.status, pesan: r.json.message, linkTetap: sebelum.tokenId === sesudah.tokenId }, r.status === 409 && KALIMAT.test(String(r.json.message)) && sebelum.tokenId === sesudah.tokenId);
+});
+
+test('G3. Jatah longgar: kirim ulang dari Surat belum terkirim berhasil', async ({ admin }) => {
+  await buangJatah();
+  const h = await jatahEmailHabis('X');
+  cek(B, 'G3 Sesudah longgar', 'baris jatah tidak ikut terhitung', 'baris tertahan tidak memakan jatah: jatah tidak habis', h?.alasan ?? 'masih ada', h === null);
+  const sid = await sesiDari(K.Gpsi.id);
+  const m = (await kunciBaris(`UNDANGAN_TEST:${sid}`))!;
+  const n0 = suratUntuk(K.Gpsi.email).length;
+  const r = await coba(admin.api, `/api/hrd/surat/${m.id}`, {});
+  const akhir = await kunciBaris(`UNDANGAN_TEST:${sid}`);
+  cek(B, 'G3 Sesudah longgar', 'Kirim ulang link psikotes', 'terkirim, baris TERKIRIM, surat berangkat (ditahan staging)', { status: r.status, terkirim: r.json.terkirim, baris: akhir?.status, surat: suratUntuk(K.Gpsi.email).length - n0 }, r.status === 200 && r.json.terkirim === true && akhir?.status === 'TERKIRIM' && suratUntuk(K.Gpsi.email).length === n0 + 1);
+});
+
+test('G4. Lowongan tes teknis saja: sesudah menjawab bisa dipindahkan ke Interview', async ({ admin, browser }) => {
+  const { isiProfil, tokenDari } = await import('../bantu/uji');
+  const { isiDanKirim } = await import('./_kandidat');
+  const k = K.Gtek;
+  const { link } = await buatLinkTes(admin, k);
+  const anon = await browser.newContext({ baseURL: process.env.UJI_BASE_URL });
+  await isiProfil(anon.request, link!, k.nama, k.email);
+  const page = await anon.newPage();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/t/${tokenDari(link!)}/tes-teknis`);
+  await isiDanKirim(page);
+  await expect(page.getByRole('heading', { name: 'Terkirim' })).toBeVisible({ timeout: 30_000 });
+  await anon.close();
+  const r = await coba(admin.api, `/api/hrd/sessions/${await sesiDari(k.id)}`, { action: 'DECIDE', decision: 'INTERVIEW', note: 'Uji E2E' });
+  const tab = (await bacaTabSatuLamaran(k.id))?.tab;
+  cek(B, 'G4 Tes teknis saja', 'Pindahkan ke Interview', 'berhasil, tab Interview', { status: r.status, tab, pesan: r.json.message }, r.status === 200 && tab === 'INTERVIEW');
+});
