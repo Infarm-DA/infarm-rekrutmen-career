@@ -132,7 +132,8 @@ test('D2. Saluran Email / antrean WhatsApp (4 jalur, bertahan) / di luar aplikas
   await page.goto(`/hrd/lamaran?tab=INTERVIEW&posisi=${d.L4!.id}&ukuran=100`);
   await page.reload();
   const bilah = page.getByRole('button', { name: /Antrean WhatsApp: \d+ dari \d+ dibuka/ });
-  await expect(bilah).toBeVisible({ timeout: 30_000 });
+  // Antrean akun uji menumpuk ratusan butir antar putaran (197 butir ±28 detik).
+  await expect(bilah).toBeVisible({ timeout: 90_000 });
   const teksBilah = await bilah.innerText();
   await bilah.click();
   const dlg = page.getByRole('dialog');

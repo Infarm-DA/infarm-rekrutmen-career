@@ -201,6 +201,9 @@ test('G5. Jalur interview: undangan penilai, jadwal ulang, pembatalan kalender',
   // Undangan pertama berangkat selagi jatah masih ada, supaya pembatalan punya sasaran.
   const r0 = await coba(admin.api, `/api/hrd/lamaran/${k.id}`, { action: 'INTERVIEW_LANGSUNG', mulai: jamWib(3, '10:00'), menit: 60, jenis: 'OFFLINE', lokasi: 'Kantor Infarm Bogor', kabar: 'EMAIL', userIds: pen.map((u) => u.id), tamu: [], sertakanForm: true, formValidForDays: 14 });
   expect(r0.status, String(r0.json.message ?? '')).toBe(200);
+  // Syarat kasus ini: jatah sungguhan masih ada. Tanpa undangan yang terkirim, memang
+  // tidak ada acara kalender yang perlu dibatalkan.
+  expect((r0.json.email as { terkirim?: boolean } | undefined)?.terkirim, 'undangan pertama harus terkirim — jatah sungguhan habis? ulang sesudah longgar').toBe(true);
   const sid = await sesiDari(k.id);
   await isiJatah(K.Gpsi.id);
 
