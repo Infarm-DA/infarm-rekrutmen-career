@@ -36,9 +36,10 @@ export type LencanaPsikotes =
   | 'PSIKOTES_SELESAI'
   | 'SELESAI'
   | 'KEDALUWARSA'
-  | 'LINK_BARU_BELUM_DIKIRIM';
+  | 'LINK_BARU_BELUM_DIKIRIM'
+  | 'SURAT_TERTAHAN';
 
-export type LencanaTautan = 'BELUM_DIKIRIM' | 'TERKIRIM' | 'DIJAWAB' | 'KEDALUWARSA';
+export type LencanaTautan = 'BELUM_DIKIRIM' | 'TERKIRIM' | 'DIJAWAB' | 'KEDALUWARSA' | 'SURAT_TERTAHAN';
 
 export const LABEL_LENCANA: Record<LencanaPsikotes | LencanaTautan, string> = {
   BELUM_DIKIRIM: 'Belum dikirim',
@@ -50,6 +51,7 @@ export const LABEL_LENCANA: Record<LencanaPsikotes | LencanaTautan, string> = {
   KEDALUWARSA: 'Kedaluwarsa',
   LINK_BARU_BELUM_DIKIRIM: 'Link baru belum dikirim',
   DIJAWAB: 'Dijawab',
+  SURAT_TERTAHAN: 'Surat tertahan · jatah habis',
 };
 
 /** Psikotes: keadaan baris + data diri + ada tes yang sudah dimulai (+ alur gabung). */
@@ -69,6 +71,8 @@ export function lencanaPsikotes(d: {
       return 'SELESAI';
     case 'LINK_BARU_BELUM_DIKIRIM':
       return 'LINK_BARU_BELUM_DIKIRIM';
+    case 'SURAT_TERTAHAN':
+      return 'SURAT_TERTAHAN';
     default:
       if (d.gabung && d.gabung.adaPsikotes && d.gabung.psikotesSelesai && d.gabung.tesTeknis === 'BELUM') {
         return 'PSIKOTES_SELESAI';
@@ -107,11 +111,13 @@ export const LENCANA_BERCHIP = [
   'SELESAI',
   'KEDALUWARSA',
   'LINK_BARU_BELUM_DIKIRIM',
+  'SURAT_TERTAHAN',
 ] as const satisfies readonly LencanaPsikotes[];
 
 /** Tautan `/s/` (prescreening mode aplikasi, tes teknis). */
 export function lencanaTautan(d: { keadaan: KeadaanBaris; dijawab: boolean }): LencanaTautan {
   if (d.keadaan === 'BELUM_DIKIRIM') return 'BELUM_DIKIRIM';
+  if (d.keadaan === 'SURAT_TERTAHAN') return 'SURAT_TERTAHAN';
   if (d.dijawab || d.keadaan === 'SIAP_DITINJAU') return 'DIJAWAB';
   if (d.keadaan === 'KEDALUWARSA') return 'KEDALUWARSA';
   return 'TERKIRIM';

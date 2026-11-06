@@ -24,7 +24,8 @@ import {
   PERIHAL_UNDANGAN_TES,
 } from '../src/lib/naskah-undangan';
 import { naskahScreeningWa, naskahTesWa } from '../src/lib/whatsapp';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   BATAS_EMAIL_SEKALI,
   jamJatahLonggar,
@@ -238,17 +239,22 @@ console.log('\n== Memasang tautannya ==');
 // sebenarnya — dikonfirmasi HRD 24 Oktober 2026).
 
 type ArgPeriksa = Parameters<typeof periksaTemplateKiriman>;
-/** Setiap berkas yang memanggil pengirim surat ke kandidat, plus "Kirim ulang". */
-const JALUR_KIRIM = [
-  'src/app/api/hrd/kiriman/route.ts',
-  'src/app/api/hrd/lamaran/[id]/route.ts',
-  'src/app/api/hrd/screening/tautan/route.ts',
-  'src/app/api/hrd/sessions/[sessionId]/route.ts',
-  'src/lib/lamaran-aksi.ts',
-  'src/lib/undangan-interview.ts',
-  'src/lib/pengiriman.ts',
-  'src/lib/pembatalan-interview.ts',
-];
+/**
+ * Setiap berkas di src yang MEMANGGIL pengirim surat — dicari, bukan didaftar: daftar tulisan
+ * tangan tidak pernah tahu ada pemanggil baru. Baris komentar dilewati; `mailer.ts` pembuatnya.
+ */
+const PENGIRIM = /\b(kirimUndanganTest|kirimTautanScreening|kirimPenolakan|kirimJadwalInterview|kirimHasilKeUser|kirimPembatalanInterview)\(/;
+function berkasSrc(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory() ? berkasSrc(join(dir, e.name)) : /\.tsx?$/.test(e.name) ? [join(dir, e.name)] : [],
+  );
+}
+const JALUR_KIRIM = berkasSrc('src').filter((f) => {
+  if (f.replace(/\\/g, '/').endsWith('src/lib/mailer.ts')) return false;
+  return readFileSync(f, 'utf8')
+    .split(/\r?\n/)
+    .some((b) => !/^\s*(\*|\/\/|\/\*)/.test(b) && !/\bfunction\b/.test(b) && PENGIRIM.test(b));
+});
 const periksaTolak = (...a: ArgPeriksa) => periksaTemplateKiriman(...a).tolak;
 const periksaPeringatan = (...a: ArgPeriksa) => periksaTemplateKiriman(...a).peringatan;
 
@@ -473,7 +479,16 @@ console.log('\n== Template kiriman ==');
       `${kalimat} Tersimpan di Surat belum terkirim.`,
     );
     sama('kabar massal: gagal lain tetap berawalan nama', tulisGagalKirim('Budi', 'gagal', { sebab: 'GAGAL', alasan: 'x' }), 'Budi: gagal — x');
-    benar('status kiriman jatah = tidak memakan jatah', readFileSync('src/lib/kiriman.ts', 'utf8').includes("h.sebab === SEBAB_JATAH ? StatusKiriman.DIMATIKAN"));
+    const km = readFileSync('src/lib/kiriman.ts', 'utf8');
+    benar('jatah dihitung dari mail_delivery saja (semua jenis surat)', km.includes('prisma.mailDelivery.findMany') && km.includes("OR: [{ sebab: null }, { sebab: 'GAGAL' }]"));
+    benar('jatah: surat yang tertahan tidak ikut terhitung', !km.slice(km.indexOf('async function waktuEmailSejamIni'), km.indexOf('export async function emailTerpakaiSejamIni')).includes('kirimanKandidat'));
+    {
+      const f = km.slice(km.indexOf('export async function antreanTersimpan'), km.indexOf('async function bacaButir'));
+      benar('antrean WhatsApp: tidak ada pemeriksaan per butir (bahan dibaca sekali jalan)', !f.includes('periksaButir(') && f.includes('muatBahanButir('));
+      benar('antrean WhatsApp: butir kandidat yang sudah keluar tidak dimuat', f.includes('ApplicationStatus.IGNORED') && f.includes('ApplicationStatus.MENGUNDURKAN_DIRI'));
+      benar('antrean WhatsApp: butir yang sudah dibuka tidak dimuat', f.includes('dibukaUntuk(b, sudahDibuka)'));
+    }
+    benar('jatah: pemanggil pengirim surat ditemukan', JALUR_KIRIM.length >= 6, String(JALUR_KIRIM.length));
     for (const f of JALUR_KIRIM) {
       benar(`jatah: ${f} memakai jatahEmailHabis()`, readFileSync(f, 'utf8').includes('jatahEmailHabis('));
     }

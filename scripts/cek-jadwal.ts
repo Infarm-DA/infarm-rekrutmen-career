@@ -218,7 +218,7 @@ console.log(
   const rl = readFileSync('src/app/api/hrd/lamaran/[id]/route.ts', 'utf8');
   periksa('jenis Online/Offline diperiksa juga di jalur tanpa psikotes', rl.includes("const tempat = periksaTempat(body.jenis, body.lokasi ?? '');"));
   const km = readFileSync('src/lib/kiriman.ts', 'utf8');
-  periksa('jatah email menghitung surat interview & pembatalan, kecuali yang tertahan jatah', km.includes('JenisSurat.JADWAL_INTERVIEW, JenisSurat.JADWAL_INTERVIEW_INTERNAL, JenisSurat.PEMBATALAN_INTERVIEW') && km.includes('OR: [{ sebab: null }, { sebab: { not: SEBAB_JATAH } }]') && /export async function jatahEmailHabis\([\s\S]{0,200}waktuEmailSejamIni\(\)/.test(km));
+  periksa('jatah email menghitung semua surat dari mail_delivery, kecuali yang tertahan', km.includes('prisma.mailDelivery.findMany') && km.includes("OR: [{ sebab: null }, { sebab: 'GAGAL' }]") && /export async function jatahEmailHabis([sS]{0,200}waktuEmailSejamIni()/.test(km));
 }
 
 // ── Tahap 8: pembatalan kalender penilai (9j butir 11) ──

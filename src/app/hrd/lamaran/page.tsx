@@ -31,6 +31,7 @@ import {
   KOTAK_MASUK,
   SELECT_TIDAK_HADIR,
   tidakHadirSesi,
+  SURAT_TERTAHAN_SELECT,
 } from '@/lib/hitung-tab';
 import { KUERI_LOWONGAN_DIBUKA, POSISI_DITUTUP } from '@/lib/lowongan-pilihan';
 import { bolehPindahPsikotes, keputusanHasilTes, bolehTidakLolosMassal, pilihTidakLolos } from '@/lib/tidak-lolos';
@@ -166,6 +167,7 @@ const ISI_LAMARAN = {
   alasanTidakLolos: true,
   namaDicekPada: true,
   tahapCadangan: true,
+  deliveries: SURAT_TERTAHAN_SELECT,
   cadanganPada: true,
   cadanganAlasan: true,
   attachments: {
@@ -185,6 +187,7 @@ const ISI_LAMARAN = {
   testSession: {
     select: {
       id: true,
+      deliveries: SURAT_TERTAHAN_SELECT,
       status: true,
       hiringDecision: true,
       /**

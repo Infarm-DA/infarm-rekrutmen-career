@@ -12,7 +12,7 @@ import {
   StatusScreening,
 } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
-import { paketTahapLowongan } from '@/lib/screening-paket';
+import { paketTahapBanyak, paketTahapLowongan } from '@/lib/screening-paket';
 import { belumMenyentuhLinkTes, isAttemptFinished } from '@/lib/attempt-status';
 import type { DasarTidakLolos } from '@/lib/tidak-lolos';
 import {
@@ -107,8 +107,15 @@ export function tidakHadirSesi(s: SesiTidakHadir): boolean {
  * itulah yang membuat batas pemuatannya bisa dibuang: satu baris di sini
  * berukuran belasan angka, bukan satu lamaran utuh beserta CV-nya.
  */
+/** Surat lamaran yang tertahan jatah (6 November 2026) — dipakai `keadaanBaris()`. */
+export const SURAT_TERTAHAN_SELECT = {
+  where: { status: 'GAGAL', sebab: 'JATAH' },
+  select: { jenis: true },
+} satisfies Prisma.MailDeliveryFindManyArgs;
+
 const RINGKAS_CORONG = {
   id: true,
+  deliveries: SURAT_TERTAHAN_SELECT,
   status: true,
   positionId: true,
   /** Cadangan lewat jalur umum (21 Oktober 2026) — menang atas jejak. */
@@ -145,6 +152,7 @@ const RINGKAS_CORONG = {
       linkBaruSejak: true,
       alur: true,
       candidateId: true,
+      deliveries: SURAT_TERTAHAN_SELECT,
       progress: {
         select: { interviewOutcome: true, offerStatus: true, onboardingStatus: true },
       },
@@ -234,6 +242,19 @@ export async function bacaTabSatuLamaran(
   if (a.positionId && paket) paketPer.set(a.positionId, paket);
   const l = untukTab(a, paketPer);
   return { lamaran: l, tab: tahapLamaran(l, sekarang), keadaan: keadaanBaris(l, sekarang) };
+}
+
+/** `bacaTabSatuLamaran()` untuk banyak lamaran, tanpa kueri per baris — antrean WhatsApp. */
+export async function bacaTabBanyakLamaran(ids: readonly string[], sekarang = new Date()) {
+  const baris = await prisma.application.findMany({ where: { id: { in: [...ids] } }, select: RINGKAS_CORONG });
+  const pos = [...new Set(baris.map((b) => b.positionId).filter((x): x is string => x !== null))];
+  const paketPer = await paketTahapBanyak(pos);
+  return new Map(
+    baris.map((a) => {
+      const l = untukTab(a, paketPer);
+      return [a.id, { lamaran: l, tab: tahapLamaran(l, sekarang), keadaan: keadaanBaris(l, sekarang) }] as const;
+    }),
+  );
 }
 
 /**
@@ -381,6 +402,7 @@ export function keadaanKosong(): HitunganKeadaan {
     BELUM_DIJADWALKAN: 0,
     PERLU_KEPUTUSAN: 0,
     TIDAK_HADIR: 0,
+    SURAT_TERTAHAN: 0,
     TERTUTUP: 0,
   };
 }
@@ -390,6 +412,7 @@ export type BarisUntukTab = {
   status: LamaranUntukTab['status'];
   tahapCadangan: string | null;
   positionId: string | null;
+  deliveries: { jenis: string }[];
   /** WAJIB terurut terbaru dulu — `untukTab()` mengambil yang pertama per jenis. */
   screenings: {
     jenis: JenisTautan;
@@ -409,6 +432,7 @@ export type BarisUntukTab = {
         linkBaruSejak: Date | null;
         alur: string | null;
         candidateId: string | null;
+        deliveries: { jenis: string }[];
         progress: {
           interviewOutcome: InterviewOutcome | null;
           offerStatus: OfferStatus | null;
@@ -446,6 +470,7 @@ export function untukTab(a: BarisUntukTab, paketPer: ReadonlyMap<string, PaketTa
   return {
     status: a.status,
     tahapCadangan: a.tahapCadangan,
+    suratTertahan: [...a.deliveries, ...(a.testSession?.deliveries ?? [])].map((d) => d.jenis),
     formKandidat: tautan(JenisTautan.FORM),
     ujian: tautan(JenisTautan.UJIAN),
     // Prescreening = yang TERBARU di antara kedua mode (20 Oktober 2026,

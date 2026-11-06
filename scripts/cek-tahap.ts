@@ -15,6 +15,7 @@
  */
 
 import { kalimatSudahDiputuskan } from '../src/lib/sudah-diputuskan';
+import { keadaanBarisLabel } from '../src/lib/labels';
 import {
   tahapKandidat,
   tahapMenungguHrd,
@@ -485,6 +486,7 @@ function lam(over: Partial<LamaranUntukTab> & { adaUjian?: boolean } = {}): Lama
   return {
     status: 'NEW',
     tahapCadangan: null,
+    suratTertahan: [],
     formKandidat: null,
     ujian: null,
     prescreening: null,
@@ -1440,7 +1442,7 @@ console.log('\nSatu lamaran hanya masuk satu tab:');
         for (const p of semuaPaket) {
           for (const u of bentukTautan) {
             for (const pre of bentukPre) {
-              semua.push({ status, tahapCadangan: null, formKandidat: s, ujian: u, prescreening: pre, paket: p, sesi });
+              semua.push({ status, tahapCadangan: null, suratTertahan: [], formKandidat: s, ujian: u, prescreening: pre, paket: p, sesi });
             }
           }
         }
@@ -1917,6 +1919,16 @@ console.log('\nTidak lolos di tab mana pun:');
       sesuai('dua HRD: Pindahkan diperiksa DI BAWAH kunci, bukan sebelumnya', fungsi.includes('syarat: async') && !fungsi.slice(0, fungsi.indexOf('syarat: async')).includes('findUnique'), true);
       const tinjau = readFileSync('src/app/hrd/lamaran/LamaranList.tsx', 'utf8');
       sesuai('tidak hadir: jendela tetap terbuka (tanpa kabar penutup)', tinjau.includes("aksi({ action: tandai ? 'TANDAI_TIDAK_HADIR' : 'HAPUS_TIDAK_HADIR' }, null)"), true);
+      const skr = new Date();
+      const Lc = (o: Partial<LamaranUntukTab>) => keadaanBaris(lam({ status: 'LOLOS_CV', paket: paket(), prescreening: scr({ expiresAt: new Date(skr.getTime() + 86_400_000) }), ...o }), skr);
+      sesuai('surat tertahan: Lolos CV menunggu + surat tautan tertahan', Lc({ suratTertahan: ['TAUTAN_SCREENING'] }), 'SURAT_TERTAHAN');
+      sesuai('surat tertahan: tanpa surat tertahan tetap menunggu kandidat', Lc({ suratTertahan: [] }), 'MENUNGGU_KANDIDAT');
+      sesuai('surat tertahan: surat tahap lain tidak mengubah baris', Lc({ suratTertahan: ['UNDANGAN_TEST'] }), 'MENUNGGU_KANDIDAT');
+      sesuai('surat tertahan: sudah dijawab = tetap perlu ditinjau', Lc({ suratTertahan: ['TAUTAN_SCREENING'], prescreening: scr({ status: 'SETUJU' }) }), 'SIAP_DITINJAU');
+      sesuai('surat tertahan: label', keadaanBarisLabel.SURAT_TERTAHAN?.text, 'Surat tertahan · jatah habis');
+      sesuai('surat tertahan: lencana psikotes bukan Terkirim', lencanaPsikotes({ keadaan: 'SURAT_TERTAHAN', dataDiriDiisi: false, tesDimulai: false }), 'SURAT_TERTAHAN');
+      sesuai('surat tertahan: lencana tautan bukan Terkirim', lencanaTautan({ keadaan: 'SURAT_TERTAHAN', dijawab: false }), 'SURAT_TERTAHAN');
+      sesuai('surat tertahan: punya chip', (KEADAAN_BERCHIP as readonly string[]).includes('SURAT_TERTAHAN') && (LENCANA_BERCHIP as readonly string[]).includes('SURAT_TERTAHAN'), true);
     }
     sesuai('putuskan: tab Interview → tidak', keputusanHasilTes(dasar({ tab: 'INTERVIEW', adaSesi: true, tesSelesai: 5 })).pindah.boleh, false);
     sesuai('putuskan: Tes teknis, jawaban masuk → boleh pindah', keputusanHasilTes(dasar({ tab: 'TES_TEKNIS', adaSesi: true, ujianDijawab: true })).pindah.boleh, true);
@@ -2285,7 +2297,7 @@ console.log('\nLencana keadaan (9h butir 6):');
   // Label 9i jawaban 7 (Tahap 7): urutan chip = urutan lencana.
   sesuai(
     'label 9i: Belum dikirim · Terkirim · Dibuka · Mengerjakan psikotes · Psikotes selesai, tes teknis belum · Selesai · Kedaluwarsa',
-    LENCANA_BERCHIP.filter((k) => k !== 'LINK_BARU_BELUM_DIKIRIM').map((k) => LABEL_LENCANA[k]).join(' · '),
+    LENCANA_BERCHIP.filter((k) => k !== 'LINK_BARU_BELUM_DIKIRIM' && k !== 'SURAT_TERTAHAN').map((k) => LABEL_LENCANA[k]).join(' · '),
     'Belum dikirim · Terkirim · Dibuka · Mengerjakan psikotes · Psikotes selesai, tes teknis belum · Selesai · Kedaluwarsa',
   );
   // Akses halaman /s/ (firstAccessAt) tidak dipakai lencana (9h jawaban 9).

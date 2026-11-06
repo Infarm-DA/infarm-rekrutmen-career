@@ -492,6 +492,13 @@ export type LamaranUntukTab = {
   tahapCadangan: string | null;
 
   /**
+   * Jenis surat lamaran ini yang tertahan jatah email (`mail_delivery` GAGAL/JATAH). WAJIB:
+   * pemanggil yang lupa memuatnya ditolak typecheck — kalau opsional, baris diam-diam tetap
+   * tertulis "Terkirim" untuk surat yang tidak pernah berangkat.
+   */
+  suratTertahan: readonly string[];
+
+  /**
    * Tautan **form kandidat** — dikirim bersama undangan interview.
    *
    * Namanya bukan `screening` lagi (29 Agustus 2026). Sejak urutannya berubah,
@@ -573,7 +580,7 @@ function tabSekitarInterview(sesi: SesiUntukTahap): TabLamaran {
 }
 
 /** Keadaan baris di tab Interview gabungan (9j butir 2). */
-export type KeadaanInterview = 'BELUM_DIJADWALKAN' | 'TERJADWAL' | 'PERLU_KEPUTUSAN' | 'TIDAK_HADIR';
+export type KeadaanInterview = 'BELUM_DIJADWALKAN' | 'TERJADWAL' | 'SURAT_TERTAHAN' | 'PERLU_KEPUTUSAN' | 'TIDAK_HADIR';
 
 /**
  * Keadaan satu kandidat di tab Interview. Urutan pemeriksaan yang menentukan:
@@ -740,7 +747,7 @@ function tabSesudahLolosCv(lamaran: LamaranUntukTab, sekarang: Date): TabLamaran
  */
 export function tujuanSetelahLolosCv(paket: PaketTahap | null, sekarang: Date): TabLamaran {
   return tahapLamaran(
-    { status: 'LOLOS_CV', tahapCadangan: null, formKandidat: null, ujian: null, prescreening: null, sesi: null, paket },
+    { status: 'LOLOS_CV', tahapCadangan: null, suratTertahan: [], formKandidat: null, ujian: null, prescreening: null, sesi: null, paket },
     sekarang,
   );
 }
@@ -1075,6 +1082,12 @@ export type KeadaanBaris =
    * Sesuaikan tes, selalu kirim link barunya saat itu juga").
    */
   | 'LINK_BARU_BELUM_DIKIRIM'
+  /**
+   * Surat ke kandidat tertahan karena jatah email habis (6 November 2026, keputusan
+   * pemilik). Linknya sudah terbit tapi kandidat belum menerima apa pun, jadi "menunggu
+   * kandidat" menyesatkan: yang ditunggu HRD, lewat "Surat belum terkirim".
+   */
+  | 'SURAT_TERTAHAN'
   /** Prosesnya berhenti. */
   | 'TERTUTUP';
 
@@ -1088,6 +1101,7 @@ const KEADAAN_MENUNGGU_HRD: ReadonlySet<KeadaanBaris> = new Set<KeadaanBaris>([
   'BELUM_DIJADWALKAN',
   'PERLU_KEPUTUSAN',
   'TIDAK_HADIR',
+  'SURAT_TERTAHAN',
 ]);
 
 export function keadaanMenungguHrd(k: KeadaanBaris): boolean {
@@ -1107,6 +1121,7 @@ const URUTAN_KEADAAN: Record<KeadaanBaris, number> = {
   // membukanya lalu menyimpulkan seleksinya bermasalah.
   LINK_BARU_BELUM_DIKIRIM: -1,
   SIAP_DITINJAU: 0,
+  SURAT_TERTAHAN: 1,
   BELUM_DIKIRIM: 1,
   KEDALUWARSA: 2,
   PERLU_TINDAKAN: 3,
@@ -1157,6 +1172,7 @@ export const KEADAAN_BERCHIP = [
   'SIAP_DITINJAU',
   'KEDALUWARSA',
   'LINK_BARU_BELUM_DIKIRIM',
+  'SURAT_TERTAHAN',
 ] as const satisfies readonly KeadaanBaris[];
 
 /** Tab yang memakai chip saringan keadaan. */
@@ -1170,6 +1186,7 @@ export const TAB_BERCHIP = ['LOLOS_CV', 'PSIKOTES'] as const satisfies readonly 
 export const KEADAAN_BERCHIP_INTERVIEW = [
   'BELUM_DIJADWALKAN',
   'TERJADWAL',
+  'SURAT_TERTAHAN',
   'PERLU_KEPUTUSAN',
   'TIDAK_HADIR',
 ] as const satisfies readonly KeadaanBaris[];
@@ -1182,7 +1199,31 @@ export const KEADAAN_BERCHIP_INTERVIEW = [
  * bisa menjawab satu keadaan untuk seluruh isinya, dan itu persis masalah yang
  * hendak dihilangkan.
  */
+/** Surat yang ditunggu kandidat di tiap tab — surat tahap lain tidak mengubah baris ini. */
+const SURAT_TAB: Partial<Record<TabLamaran, readonly string[]>> = {
+  LOLOS_CV: ['TAUTAN_SCREENING'],
+  PSIKOTES: ['UNDANGAN_TEST'],
+  TES_TEKNIS: ['TAUTAN_SCREENING'],
+  INTERVIEW: ['JADWAL_INTERVIEW', 'JADWAL_INTERVIEW_INTERNAL'],
+};
+
+/**
+ * Menimpa HANYA "sedang menunggu" (`MENUNGGU_KANDIDAT`, `TERJADWAL`). Yang sudah menjawab,
+ * kedaluwarsa, atau link barunya belum dikirim tetap terbaca seperti itu: kandidat yang sudah
+ * mengisi berarti tautannya sampai lewat jalan lain, dan suratnya tidak lagi ditunggu.
+ */
 export function keadaanBaris(lamaran: LamaranUntukTab, sekarang: Date): KeadaanBaris {
+  const dasar = keadaanDasar(lamaran, sekarang);
+  if (dasar !== 'MENUNGGU_KANDIDAT' && dasar !== 'TERJADWAL') return dasar;
+  const surat = SURAT_TAB[tahapLamaran(lamaran, sekarang)];
+  if (!surat || !lamaran.suratTertahan.some((j) => surat.includes(j))) return dasar;
+  // Kandidat sudah mengisi data diri atau memulai tes: linknya sudah di tangannya.
+  const s = lamaran.sesi;
+  if (dasar === 'MENUNGGU_KANDIDAT' && s && (s.dataDiri || s.attempts.some((a) => a.status !== 'NOT_STARTED'))) return dasar;
+  return 'SURAT_TERTAHAN';
+}
+
+function keadaanDasar(lamaran: LamaranUntukTab, sekarang: Date): KeadaanBaris {
   const tab = tahapLamaran(lamaran, sekarang);
 
   switch (tab) {

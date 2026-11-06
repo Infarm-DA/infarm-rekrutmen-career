@@ -301,6 +301,7 @@ async function main() {
         note: true,
         status: true,
         tahapCadangan: true,
+        deliveries: { where: { status: 'GAGAL', sebab: 'JATAH' }, select: { jenis: true } },
         screenings: {
           orderBy: { createdAt: 'desc' },
           take: 8,
@@ -308,6 +309,7 @@ async function main() {
         },
         testSession: {
           select: {
+            deliveries: { where: { status: 'GAGAL', sebab: 'JATAH' }, select: { jenis: true } },
             createdAt: true,
             status: true,
             expiresAt: true,

@@ -309,5 +309,6 @@ export const keadaanBarisLabel: Record<KeadaanBaris, { text: string; cls: string
   PERLU_TINDAKAN: { text: 'Perlu ditindaklanjuti', cls: 'bg-amber-100 text-amber-800' },
   KEDALUWARSA: { text: 'Kedaluwarsa', cls: 'bg-rose-100 text-rose-700' },
   LINK_BARU_BELUM_DIKIRIM: { text: 'Link baru belum dikirim', cls: 'bg-rose-100 text-rose-700' },
+  SURAT_TERTAHAN: { text: 'Surat tertahan · jatah habis', cls: 'bg-amber-100 text-amber-800' },
   TERTUTUP: null,
 };
