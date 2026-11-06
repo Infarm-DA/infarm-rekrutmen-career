@@ -236,8 +236,22 @@ Hasil ulang sesudah perbaikan (6 November 2026, branch ini):
   kecuali `cek:pengaman-skrip` 16/17 — sebab lingkungan yang sama seperti di atas (tidak ada `.env`
   di folder ini), masih tugas Anda di bagian 4.
 
-**Batas yang diterima:** jatah dihitung dari `kiriman_kandidat` di branch ini; undangan interview ke
-penilai & surat hasil ke user tidak dihitung dan tetap berangkat (dihitung sejak rilis 2).
+### Putaran perbaikan terakhir (6 November 2026)
+
+**Tiga perubahan sebelum rilis:**
+
+| Yang berubah | Commit | Dikunci |
+|---|---|---|
+| Baris yang suratnya tertahan berlencana **"Surat tertahan · jatah habis"** sampai suratnya terkirim | `fe6eb39`, `47868b1`, `95dd105` | `cek:tahap` |
+| **Semua** surat dihitung jatah 150/jam & ikut tertahan, termasuk ke penilai dan hasil ke user | `3323a5f` | `cek:undangan` |
+| Antrean WhatsApp hanya memuat butir yang masih perlu dibuka | `8ab4871` | `cek:undangan` |
+| Surat belum terkirim tetap terbuka sesudah rollback rilis 2 | `305ed3d` | uji G |
+
+**Tugas Anda — hitungan antrean WhatsApp produksi:** jalankan isi
+`docs/rencana/kueri-antrean-wa-produksi.sql` di Supabase produksi → SQL Editor (baca saja, hanya
+jumlah per akun).
+
+@@HASIL_RINGKAS@@
 
 **Ringkasan untuk HRD** (perubahan per tab, hal yang perlu diperhatikan, tugas template,
 jadwal jeda, skenario coba staging): dokumen Claude "Perubahan Rekrutmen untuk HRD —

@@ -5406,13 +5406,11 @@ disengaja:
 | Lapis | Yang ditolak |
 |---|---|
 | layar (`JendelaKirim`, `JendelaKeluar`) | lebih dari 150 penerima email **sekaligus** — tombolnya tetap tampil, penolakannya dibaca |
-| server (`jatahEmailHabis()`) | email kiriman ke-151 dalam **60 menit terakhir**, dari akun mana pun |
+| server (`jatahEmailHabis()`) | **surat apa pun** ke-151 dalam **60 menit terakhir**, dari akun HRD mana pun |
 
 Server tidak bisa menjaga "sekaligus": pengiriman berangkat satu permintaan per
 kandidat. Penolakan yang suratnya sedang dimatikan lewat env tidak memakan
-jatah. Surat di luar `kiriman_kandidat` (undangan interview, hasil ke user)
-tidak terhitung, jadi angka itu batas bawah. Antrean per jam yang sesungguhnya
-menyusul di Tahap 5.
+jatah. Antrean per jam yang sesungguhnya menyusul di Tahap 5.
 
 ###### Jatah habis: surat tertahan, tidak ditolak di muka (6 November 2026, keputusan pemilik)
 
@@ -5431,17 +5429,37 @@ bunyinya dan bahwa setiap berkas di `JALUR_KIRIM` memakainya). Uji:
 
 - **Tindakannya tetap jalan** (link terbit, keputusan tersimpan, jadwal tersimpan);
   hanya suratnya yang tertahan. Tanpa sasaran tidak ada yang bisa dikirim ulang.
-  Akibat yang diterima: kandidat tampil "menunggu kandidat" padahal suratnya
-  belum berangkat — sama seperti SMTP yang gagal, dan barisnya ada di Surat belum
-  terkirim.
-- **Baris `kiriman_kandidat`-nya berstatus `DIMATIKAN`**, bukan `GAGAL`: suratnya
-  tidak dicoba, dan `GAGAL` ikut terhitung, jadi seratus baris tertahan akan
-  memperpanjang jatah yang menahannya. Bukan nilai enum baru — rilis 1 tepat dua
-  migrasi. Yang menyebut sebabnya baris `mail_delivery`.
+- **Baris yang suratnya tertahan berlencana "Surat tertahan · jatah habis"**
+  (keadaan `SURAT_TERTAHAN`), bukan "menunggu kandidat" — di Lolos CV, Psikotes & Tes
+  teknis, dan Interview, sampai suratnya benar-benar terkirim. Dibaca dari
+  `mail_delivery` (`SURAT_TERTAHAN_SELECT`) lamaran/sesi itu; kandidat yang sudah
+  mengisi data diri atau memulai tes tidak ditimpa, karena ia sudah memegang linknya.
+  Menunggu HRD, chipnya hanya tampil kalau berisi. Jenisnya disebut di select, bukan
+  semua: kode rilis 1 tidak mengenal `PEMBATALAN_INTERVIEW`. `cek:tahap` menguncinya.
+- **Jatah dihitung SATU tempat: `mail_delivery`** (`waktuEmailSejamIni()`), seluruh
+  jenis surat, kecuali baris `sebab = 'JATAH'` — surat yang tertahan tidak pernah
+  berangkat, jadi tidak boleh memperpanjang jatah yang menahannya (`OR` karena `not`
+  Prisma ikut membuang `sebab` kosong). Batas hosting berlaku per akun, bukan per jenis
+  surat. Baris `kiriman_kandidat` yang tertahan berstatus `GAGAL`; yang `DIMATIKAN`
+  hanya surat yang dimatikan env.
 - **"Kirim ulang" dari Surat belum terkirim ditolak (409) selagi habis**, sebelum
   apa pun: undangan tes di sana menerbitkan link baru, dan mematikan link lama
   demi surat yang tidak berangkat tidak ada gunanya.
-- **Surat hasil ke user tidak diperiksa jatah**, jadi selalu dicoba.
+- **Surat hasil ke user & undangan ke penilai ikut tertahan** (6 November 2026, membalik
+  "selalu dicoba"), satu baris per penerima, dikirim ulang dari Surat belum terkirim.
+  `cek:undangan` (`JALUR_KIRIM`) memindai seluruh `src/`: pemanggil pengirim surat
+  yang belum memakai `jatahEmailHabis` membuatnya gagal.
+
+###### Antrean WhatsApp dimuat cepat (6 November 2026)
+
+`antreanTersimpan()` hanya memuat butir yang masih perlu dibuka: kueri menyaring umur
+7 hari dan lamaran yang sudah keluar (kecuali penolakan), lalu butir yang sudah dibuka
+dibuang. Bahannya dibaca SEKALI untuk seluruh butir (`muatBahanButir()`), lalu dinilai
+`nilaiButir()` — fungsi yang sama dengan `periksaButir()` satu butir, jadi layar dan
+tombol "Siapkan pesan" tidak bisa berselisih. Data tidak dihapus. Terukur 209–223 butir
+±1,7–2,4 detik di staging (dulu 63 butir ±6,5 detik). `kenal` = butir yang sudah tampil,
+yang tetap dibawa supaya layar bisa menyebut kenapa ia gugur. `cek:undangan` melarang
+kueri per butir kembali. Hitungan produksi: `docs/rencana/kueri-antrean-wa-produksi.sql`.
 
 Pengiriman berurutan di kedua jendela menampilkan kemajuan (`3/12`) dan
 menahan orang meninggalkan halaman — `useTahanKeluar()` di `_ui/`, hook yang
