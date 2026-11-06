@@ -500,6 +500,8 @@ export type HasilInterviewLangsung = {
   catatan: string;
   /** null = tidak ada email yang dikirim sama sekali. */
   terkirim: boolean | null;
+  /** Hasil surat ke kandidat — layar membacanya untuk kabar sesudah menyimpan. */
+  email: HasilKirim | null;
 };
 
 /**
@@ -688,7 +690,7 @@ export async function jadwalkanInterviewLangsung(args: {
   // "Simpan jadwalnya saja" (keputusan HRD T8): sesi & jadwal terbentuk, tidak
   // ada yang dikirim — undangannya menyusul lewat "Ubah jadwal".
   const kirim = args.simpanSaja
-    ? { catatan: 'Undangan belum dikirim — jadwal baru disimpan.', terkirim: null }
+    ? { catatan: 'Undangan belum dikirim — jadwal baru disimpan.', terkirim: null, email: null }
     : await kirimUndanganInterview({
         sessionId: sesi.id,
         olehId: args.olehId,
@@ -713,5 +715,6 @@ export async function jadwalkanInterviewLangsung(args: {
     },
   });
 
-  return { sessionId: sesi.id, catatan: kirim.catatan, terkirim: kirim.terkirim };
+  // `email` ikut, supaya layar tidak menulis "terkirim" untuk surat yang tertahan.
+  return { sessionId: sesi.id, catatan: kirim.catatan, terkirim: kirim.terkirim, email: kirim.email };
 }
