@@ -15,6 +15,7 @@
 
 import {
   PRODUKSI_REF,
+  STAGING_REF,
   imapUjiDiizinkan,
   keteranganLencanaUji,
   kirimLangsungUji,
@@ -24,8 +25,10 @@ import {
   perluKetikRef,
   refKetikanCocok,
   refSupabase,
+  smtpUjiKotakProduksi,
   tujuanUjiDiizinkan,
 } from '../src/lib/lingkungan';
+import { diagnosisLingkungan } from '../src/lib/diagnosis-lingkungan';
 import { alihkanSurat, pesertaKalender, tujuanAsli } from '../src/lib/surat-uji';
 import { alamatEmailAman } from '../src/lib/alamat-email';
 import { readFileSync } from 'node:fs';
@@ -336,6 +339,118 @@ console.log('\nBUG-033 — pesan mode surat dev:staging');
   sama('dev:staging tidak lagi menulis "surat ditahan" sendiri', s.includes(": 'surat ditahan'"), false);
   sama('alihan + SMTP → bunyi "dialihkan ke …"', keteranganLencanaUji({ ...B, MAIL_ALIHKAN_KE: 'a@b.test' }, true), 'Lingkungan uji — semua surat dialihkan ke a@b.test.');
   sama('tanpa SMTP → "ditahan"', keteranganLencanaUji({ ...B, MAIL_ALIHKAN_KE: 'a@b.test' }, false), 'Lingkungan uji — surat ditahan, tidak ada yang terkirim.');
+}
+
+console.log('\nSurat di PREVIEW: hanya ke daftar izin (keputusan pemilik 6 November 2026)');
+{
+  const P = { VERCEL_ENV: 'preview', MAIL_UJI_KIRIM_LANGSUNG: 'true', MAIL_UJI_IZIN_TUJUAN: 'Penguji@Gmail.com' };
+  const satu = (ke: string, e: Record<string, string>) => alihkanSurat({ ke, perihal: 'X' }, e).mode;
+  sama('alamat di daftar izin → dikirim langsung', satu('penguji@gmail.com', P), 'LANGSUNG');
+  sama('@contoh.test di luar daftar → ditahan', satu('a@contoh.test', P), 'TAHAN_TUJUAN');
+  sama('@infarm.co.id di luar daftar → ditahan', satu('a@infarm.co.id', P), 'TAHAN_TUJUAN');
+  sama('alamat lain → ditahan', satu('pelamar@gmail.com', P), 'TAHAN_TUJUAN');
+  sama('daftar izin kosong → semua ditahan', satu('a@contoh.test', { VERCEL_ENV: 'preview', MAIL_UJI_KIRIM_LANGSUNG: 'true' }), 'TAHAN_TUJUAN');
+  sama('tanpa kirim langsung → ditahan', satu('penguji@gmail.com', { VERCEL_ENV: 'preview', MAIL_UJI_IZIN_TUJUAN: 'penguji@gmail.com' }), 'TAHAN');
+  sama('MAIL_ALIHKAN_KE diabaikan di preview', satu('pelamar@gmail.com', { VERCEL_ENV: 'preview', MAIL_ALIHKAN_KE: 'a@b.test' }), 'TAHAN');
+  sama('tembusan di luar daftar dibuang', (() => {
+    const h = alihkanSurat({ ke: 'penguji@gmail.com', tembusan: ['user@infarm.co.id'], perihal: 'X' }, P);
+    return h.mode === 'LANGSUNG' ? h.tembusan : null;
+  })(), []);
+  sama('peserta kalender hanya yang diizinkan', pesertaKalender([{ email: 'penguji@gmail.com' }, { email: 'a@infarm.co.id' }], P), [{ email: 'penguji@gmail.com' }]);
+  sama('staging di laptop tetap aturan K2', tujuanUjiDiizinkan('a@contoh.test', { APP_LINGKUNGAN: 'staging', MAIL_UJI_KIRIM_LANGSUNG: 'true' }), true);
+  sama('produksi tidak tersentuh', alihkanSurat({ ke: 'pelamar@gmail.com', perihal: 'X' }, { VERCEL_ENV: 'production', MAIL_UJI_KIRIM_LANGSUNG: 'true' }).mode, 'BIASA');
+  sama('lencana preview tanpa daftar izin', keteranganLencanaUji({ VERCEL_ENV: 'preview', MAIL_UJI_KIRIM_LANGSUNG: 'true' }, true), 'Lingkungan uji — daftar izin kosong, semua surat ditahan.');
+  sama('lencana preview tidak menyebut domain', keteranganLencanaUji({ ...P, SMTP_FROM_EMAIL: 'uji@x.id' }, true).includes('contoh.test'), false);
+}
+
+console.log('\nAkun email produksi ditolak di preview/staging');
+{
+  const P = { VERCEL_ENV: 'preview' };
+  for (const k of ['SMTP_USER', 'SMTP_FROM_EMAIL', 'SMTP_REPLY_TO', 'IMAP_USER']) {
+    sama(`${k} = kotak produksi → aplikasi menolak start`, periksaLingkungan({ ...P, [k]: ' HRD@infarm.co.id ' }).length, 1);
+  }
+  sama('Tarik email dari kotak produksi ditolak', imapUjiDiizinkan({ ...P, IMAP_USER: 'hrd@infarm.co.id' }), false);
+  sama('Tarik email dari kotak uji boleh', imapUjiDiizinkan({ ...P, IMAP_USER: 'uji@contoh-uji.id' }), true);
+  sama('kirim dari kotak produksi terdeteksi', smtpUjiKotakProduksi({ ...P, SMTP_REPLY_TO: 'hrd@infarm.co.id' }), true);
+  sama('kirim dari kotak uji tidak terdeteksi', smtpUjiKotakProduksi({ ...P, SMTP_USER: 'uji@contoh-uji.id' }), false);
+  sama('produksi memakai kotaknya sendiri → tidak terdeteksi', smtpUjiKotakProduksi({ VERCEL_ENV: 'production', SMTP_USER: 'hrd@infarm.co.id' }), false);
+  const envTs = readFileSync('src/lib/env.ts', 'utf8');
+  sama('SMTP asli membaca penjaganya', envTs.includes('if (smtpUjiKotakProduksi()) return null;'), true);
+  sama('Tarik email membaca penjaganya', envTs.includes('if (lingkunganUji() && !imapUjiDiizinkan()) return null;'), true);
+}
+
+console.log('\nPenjaga database: semua pintu, preview hanya staging');
+{
+  const P = { VERCEL_ENV: 'preview' };
+  const pool = (ref: string) => `postgresql://postgres.${ref}:x@aws-0-ap-southeast-1.pooler.supabase.com:6543/postgres`;
+  sama('preview + database staging → boleh', periksaLingkungan({ ...P, DATABASE_URL: pool(STAGING_REF), DIRECT_URL: pool(STAGING_REF) }), []);
+  sama('preview + database produksi → ditolak', periksaLingkungan({ ...P, DATABASE_URL: pool(PRODUKSI_REF) }).length, 1);
+  sama('preview + proyek lain → ditolak', periksaLingkungan({ ...P, DATABASE_URL: pool('proyeklain') }).length, 1);
+  sama('preview + alamat tak terbaca → ditolak', periksaLingkungan({ ...P, DATABASE_URL: 'postgresql://u:x@localhost:5432/db' }).length, 1);
+  sama('laptop boleh Postgres lokal', periksaLingkungan({ APP_LINGKUNGAN: 'staging', DATABASE_URL: 'postgresql://u:x@localhost:5432/db' }), []);
+  sama('preview + APP_BASE_URL produksi → ditolak', periksaLingkungan({ ...P, APP_BASE_URL: 'https://infarm-rekrutmen.vercel.app' }).length, 1);
+  sama('preview + NEXTAUTH_URL produksi → ditolak', periksaLingkungan({ ...P, NEXTAUTH_URL: 'https://INFARM-rekrutmen.vercel.app/' }).length, 1);
+  sama('preview + alamat preview → boleh', periksaLingkungan({ ...P, APP_BASE_URL: 'https://infarm-rekrutmen-git-x.vercel.app' }), []);
+  sama('produksi + alamat produksi → boleh', periksaLingkungan({ VERCEL_ENV: 'production', APP_BASE_URL: 'https://infarm-rekrutmen.vercel.app', DATABASE_URL: pool(PRODUKSI_REF) }), []);
+  const awal = (f: string) => readFileSync(f, 'utf8').split(/\r?\n/).find((l) => l.startsWith('import '));
+  sama('prisma.ts memuat penjaga LEBIH DULU', awal('src/lib/prisma.ts'), "import './penjaga-lingkungan';");
+  sama('env.ts memuat penjaga LEBIH DULU', awal('src/lib/env.ts'), "import './penjaga-lingkungan';");
+  sama('penjaga hanya bergantung pada aturan murni', readFileSync('src/lib/penjaga-lingkungan.ts', 'utf8').match(/from '[^']+'/g), ["from './lingkungan'"]);
+}
+
+console.log('\nHalaman diagnosis: tidak ada di produksi, tanpa rahasia');
+{
+  const RAHASIA = 'RAHASIA-JANGAN-TAMPIL';
+  const E = {
+    VERCEL_ENV: 'preview',
+    APP_LINGKUNGAN: 'staging',
+    DATABASE_URL: `postgresql://postgres.${STAGING_REF}:${RAHASIA}@aws-0-x.pooler.supabase.com:6543/postgres?x=${RAHASIA}`,
+    DIRECT_URL: `postgresql://postgres.${STAGING_REF}:${RAHASIA}@aws-0-x.pooler.supabase.com:5432/postgres`,
+    NEXTAUTH_SECRET: RAHASIA,
+    NEXTAUTH_URL: `https://u:${RAHASIA}@x.vercel.app`,
+    CANDIDATE_TOKEN_SECRET: RAHASIA,
+    CRON_SECRET: RAHASIA,
+    SMTP_PASSWORD: RAHASIA,
+    IMAP_PASSWORD: RAHASIA,
+    SUPABASE_SERVICE_ROLE_KEY: RAHASIA,
+    SMTP_USER: 'uji@contoh-uji.id',
+    SMTP_FROM_EMAIL: 'uji@contoh-uji.id',
+    IMAP_USER: 'uji@contoh-uji.id',
+    IMAP_HOST: 'mail.contoh-uji.id',
+    APP_BASE_URL: `https://u:${RAHASIA}@x.vercel.app/jalur?k=${RAHASIA}`,
+    MAIL_UJI_KIRIM_LANGSUNG: 'true',
+    MAIL_UJI_IZIN_TUJUAN: 'penguji@gmail.com',
+    VERCEL_GIT_COMMIT_SHA: 'abcdef1234567',
+  };
+  const d = diagnosisLingkungan(E, true);
+  sama('produksi → tidak ada', diagnosisLingkungan({ ...E, VERCEL_ENV: 'production', APP_LINGKUNGAN: '' }, true), null);
+  sama('tanpa penanda apa pun → tidak ada', diagnosisLingkungan({ SMTP_PASSWORD: RAHASIA }, true), null);
+  sama('tidak ada rahasia di hasilnya', JSON.stringify(d).includes(RAHASIA), false);
+  sama('ref dipotong 6 huruf, tertulis staging', [d?.refDatabase, d?.databaseStaging], [STAGING_REF.slice(0, 6), true]);
+  sama('bukan staging terbaca', diagnosisLingkungan({ VERCEL_ENV: 'preview', DATABASE_URL: 'postgresql://postgres.lain:x@a.supabase.com/p' }, true)?.databaseStaging, false);
+  sama('mode, izin, alamat', [d?.modeSurat, d?.izinTujuan, d?.smtpPengirim, d?.imapAkun, d?.imapHost], ['KIRIM_LANGSUNG', ['penguji@gmail.com'], 'uji@contoh-uji.id', 'uji@contoh-uji.id', 'mail.contoh-uji.id']);
+  sama('APP_BASE_URL hanya alamat dasarnya', d?.appBaseUrl, 'https://x.vercel.app');
+  sama('NEXTAUTH_URL hanya ya/tidak', d?.nextauthUrlTerisi, true);
+  sama('commit dipendekkan', d?.commit, 'abcdef1');
+  sama('SMTP_USER berisi password tidak tampil', JSON.stringify(diagnosisLingkungan({ ...E, SMTP_USER: RAHASIA }, true)).includes(RAHASIA), false);
+  const hal = readFileSync('src/app/hrd/diagnosis/page.tsx', 'utf8');
+  sama('halaman: lingkungan diperiksa sebelum login', hal.indexOf('if (!lingkunganUji()) notFound();') > 0 && hal.indexOf('if (!lingkunganUji()) notFound();') < hal.indexOf('await requireAdmin();'), true);
+  sama('halaman: hanya admin', hal.includes('await requireAdmin();'), true);
+  sama('halaman: tidak menyebut variabel rahasia', /PASSWORD|SECRET_KEY|SERVICE_ROLE|NEXTAUTH_SECRET|TOKEN_SECRET|DATABASE_URL|DIRECT_URL/.test(hal), false);
+  sama('halaman: isi hanya dari diagnosisLingkungan', (hal.match(/process\.env/g) ?? []).length, 1);
+  const lay = readFileSync('src/app/hrd/layout.tsx', 'utf8');
+  sama('lencana menaut hanya untuk admin', lay.includes("pengguna.role === UserRole.ADMIN ? (") && lay.includes('href="/hrd/diagnosis"'), true);
+}
+
+console.log('\nSalin tautan: lingkungan uji saja');
+{
+  const rt = readFileSync('src/app/api/hrd/sessions/[sessionId]/salin-tautan/route.ts', 'utf8');
+  sama('route: lingkungan diperiksa paling awal (404)', rt.indexOf('if (!lingkunganUji())') > 0 && rt.indexOf('if (!lingkunganUji())') < rt.indexOf('getApiHrdUser()'), true);
+  sama('route: butuh login', rt.includes('getApiHrdUser()'), true);
+  sama('route: tautan dicabut tidak diberikan', rt.includes('revokedAt: null'), true);
+  sama('route: setiap penyalinan dicatat', rt.includes('reviewLog.create'), true);
+  sama('panel: tombol bergantung pada server', readFileSync('src/app/hrd/_ui/KirimHasilUser.tsx', 'utf8').includes('isi.salinTautan && u.tautanAda'), true);
+  sama('daftar: penanda dari lingkunganUji()', readFileSync('src/app/api/hrd/sessions/[sessionId]/kirim-hasil/route.ts', 'utf8').includes('salinTautan: lingkunganUji()'), true);
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);

@@ -771,6 +771,13 @@ atas nama** email A. Yang dibalas staging hanya orang yang melamar ke email B.
   `tujuanUjiDiizinkan()` (`lingkungan.ts`) + `alihkanSurat()`, `cek:lingkungan`.
   Alamat pribadi penguji di luar dua domain itu wajib ditambahkan ke
   `MAIL_UJI_IZIN_TUJUAN` di variabel Preview Vercel.
+- **Di Preview aturannya lebih sempit** (6 November 2026, keputusan pemilik): hanya alamat di
+  `MAIL_UJI_IZIN_TUJUAN`, tanpa domain otomatis, tanpa `MAIL_ALIHKAN_KE`; daftar kosong = semua ditahan
+  (`domainIzinUji()`). Preview hanya menerima ref staging (`STAGING_REF`), dijaga
+  `penjaga-lingkungan.ts` yang diimpor `prisma.ts` & `env.ts` supaya tidak ada pintu database yang lolos.
+  `/hrd/diagnosis` (admin, 404 di produksi, tanpa rahasia) menjadi cara memastikannya, karena nilai
+  variabel Vercel tidak bisa dibaca lagi. "Salin tautan" di Kirim hasil juga hanya di lingkungan uji.
+  Lihat `docs/rencana/uji-preview-vercel.md`.
 - Jatah kirim hosting (200/jam) dipakai bersama produksi.
 - `KOTAK_PRODUKSI` di `lingkungan.ts` ditulis tetap; kalau kotak produksi
   berganti, perbarui daftarnya.

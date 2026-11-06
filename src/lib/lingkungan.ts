@@ -27,6 +27,21 @@ import { alamatEmailAman } from './alamat-email';
  */
 export const PRODUKSI_REF = 'aeadrpxrfyavguiemxpn';
 
+/** Project ref Supabase STAGING — satu-satunya database yang boleh dipakai Preview Vercel. */
+export const STAGING_REF = 'urckafwpgzgbvdyyjwjj';
+
+/** Alamat aplikasi produksi. Link dari lingkungan uji yang menunjuk ke sini mendarat di produksi. */
+export const HOST_PRODUKSI = ['infarm-rekrutmen.vercel.app'];
+
+function hostProduksi(alamat: string | undefined): boolean {
+  if (!alamat?.trim()) return false;
+  try {
+    return HOST_PRODUKSI.includes(new URL(alamat.trim()).hostname.toLowerCase());
+  } catch {
+    return false;
+  }
+}
+
 type Env = Record<string, string | undefined>;
 
 /**
@@ -68,6 +83,9 @@ export function refSupabase(url: string | undefined): string | null {
 
 /** Alamat tujuan pengalihan surat uji, atau null kalau surat ditahan. */
 export function alamatAlihan(e: Env = process.env): string | null {
+  // Di Preview surat hanya boleh ke daftar izin (keputusan pemilik 6 November 2026);
+  // alihan bisa menunjuk alamat apa saja, jadi tidak berlaku di sana.
+  if (e.VERCEL_ENV === 'preview') return null;
   const v = e.MAIL_ALIHKAN_KE?.trim();
   return v ? v : null;
 }
@@ -79,6 +97,15 @@ export function alamatAlihan(e: Env = process.env): string | null {
  * kotak sendiri, "email B", dengan kandidat tipu-tipu).
  */
 export const KOTAK_PRODUKSI = ['hrd@infarm.co.id'];
+
+/**
+ * Akun SMTP uji yang memakai kotak produksi. Dikenali dari ALAMATnya, tanpa rahasia apa pun
+ * (dikonfirmasi pemilik 6 November 2026). Host tidak bisa dipakai: kotak uji Infarm memakai
+ * server yang sama dengan produksi. Lapis kedua sesudah penolakan saat boot.
+ */
+export function smtpUjiKotakProduksi(e: Env = process.env): boolean {
+  return lingkunganUji(e) && [e.SMTP_USER, e.SMTP_FROM_EMAIL, e.SMTP_REPLY_TO].some(kotakProduksi);
+}
 
 const kotakProduksi = (alamat: string | undefined) =>
   !!alamat && KOTAK_PRODUKSI.includes(alamat.trim().toLowerCase());
@@ -121,6 +148,17 @@ const POLA_SATU_ALAMAT = /^[^\s,;@<>]+@[^\s,;@<>]+\.[^\s,;@<>]+$/;
  */
 export const IZIN_DOMAIN_UJI = ['infarm.co.id', 'contoh.test'];
 
+/**
+ * Domain yang otomatis diizinkan. Di PREVIEW tidak ada (keputusan pemilik 6 November 2026, uji
+ * end-to-end dengan surat sungguhan): hanya alamat yang disebut di `MAIL_UJI_IZIN_TUJUAN`.
+ * `infarm.co.id` berisi karyawan sungguhan, dan `contoh.test` tidak punya kotak surat, jadi
+ * mengirim ke sana cuma memakan jatah hosting yang dipakai bersama produksi. Daftar kosong =
+ * semua surat ditahan. `dev:staging` di laptop tetap memakai aturan K2.
+ */
+export function domainIzinUji(e: Env = process.env): readonly string[] {
+  return e.VERCEL_ENV === 'preview' ? [] : IZIN_DOMAIN_UJI;
+}
+
 /** Alamat tambahan dari env, huruf kecil. Isian yang bukan alamat ditolak saat boot. */
 export function alamatIzinUji(e: Env = process.env): string[] {
   return (e.MAIL_UJI_IZIN_TUJUAN ?? '')
@@ -156,9 +194,11 @@ export function keteranganLencanaUji(e: Env, smtpAda: boolean): string {
   if (smtpAda && kirimLangsungUji(e)) {
     const dari = e.SMTP_FROM_EMAIL?.trim() || 'kotak uji';
     const n = alamatIzinUji(e).length;
+    const domain = domainIzinUji(e);
+    if (domain.length === 0 && n === 0) return 'Lingkungan uji — daftar izin kosong, semua surat ditahan.';
     return (
-      `Lingkungan uji — surat dikirim langsung dari ${dari}, hanya ke ${IZIN_DOMAIN_UJI.join(', ')}` +
-      `${n > 0 ? `, dan ${n} alamat di MAIL_UJI_IZIN_TUJUAN` : ''}; tujuan lain ditahan.`
+      `Lingkungan uji — surat dikirim langsung dari ${dari}, hanya ke ${domain.length > 0 ? domain.join(', ') : `${n} alamat di MAIL_UJI_IZIN_TUJUAN`}` +
+      `${domain.length > 0 && n > 0 ? `, dan ${n} alamat di MAIL_UJI_IZIN_TUJUAN` : ''}; tujuan lain ditahan.`
     );
   }
   const alihan = alamatAlihan(e);
@@ -170,7 +210,7 @@ export function tujuanUjiDiizinkan(tujuan: string, e: Env = process.env): boolea
   const alamat = alamatSaja(tujuan);
   if (!POLA_SATU_ALAMAT.test(alamat)) return false;
   const domain = alamat.slice(alamat.lastIndexOf('@') + 1);
-  return IZIN_DOMAIN_UJI.includes(domain) || alamatIzinUji(e).includes(alamat);
+  return domainIzinUji(e).includes(domain) || alamatIzinUji(e).includes(alamat);
 }
 
 /**
@@ -183,6 +223,14 @@ export function periksaLingkungan(e: Env = process.env): string[] {
   for (const kunci of ['DATABASE_URL', 'DIRECT_URL', 'SUPABASE_URL'] as const) {
     if (refSupabase(e[kunci]) === PRODUKSI_REF) {
       tolak.push(`${kunci} menunjuk proyek Supabase PRODUKSI (${PRODUKSI_REF}) padahal ini lingkungan uji.`);
+    } else if (e.VERCEL_ENV === 'preview' && e[kunci]?.trim() && refSupabase(e[kunci]) !== STAGING_REF) {
+      // Daftar yang diizinkan, bukan yang dilarang: alamat yang refnya tidak terbaca ikut ditolak.
+      tolak.push(`${kunci} bukan database staging (${STAGING_REF.slice(0, 6)}…): Preview hanya boleh memakai staging.`);
+    }
+  }
+  for (const kunci of ['APP_BASE_URL', 'NEXTAUTH_URL'] as const) {
+    if (hostProduksi(e[kunci])) {
+      tolak.push(`${kunci} beralamat PRODUKSI padahal ini lingkungan uji — link dan login akan mendarat di produksi.`);
     }
   }
   const alihan = alamatAlihan(e);
@@ -196,7 +244,7 @@ export function periksaLingkungan(e: Env = process.env): string[] {
   if (kotakProduksi(e.IMAP_USER)) {
     tolak.push(`IMAP_USER adalah kotak surat PRODUKSI (${e.IMAP_USER}) — staging menarik lamaran dari kotak ujinya sendiri.`);
   }
-  for (const k of ['SMTP_USER', 'SMTP_FROM_EMAIL'] as const) {
+  for (const k of ['SMTP_USER', 'SMTP_FROM_EMAIL', 'SMTP_REPLY_TO'] as const) {
     if (kotakProduksi(e[k])) {
       tolak.push(`${k} adalah kotak surat PRODUKSI (${e[k]}) — surat uji dikirim dari kotak ujinya sendiri.`);
     }
