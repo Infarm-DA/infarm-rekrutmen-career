@@ -5406,14 +5406,42 @@ disengaja:
 | Lapis | Yang ditolak |
 |---|---|
 | layar (`JendelaKirim`, `JendelaKeluar`) | lebih dari 150 penerima email **sekaligus** — tombolnya tetap tampil, penolakannya dibaca |
-| server (`periksaJatahEmail()`) | email kiriman ke-151 dalam **60 menit terakhir**, dari akun mana pun |
+| server (`jatahEmailHabis()`) | email kiriman ke-151 dalam **60 menit terakhir**, dari akun mana pun |
 
 Server tidak bisa menjaga "sekaligus": pengiriman berangkat satu permintaan per
-kandidat. Diperiksa **sebelum apa pun ditulis** — kandidat yang ditolak belum
-punya tautan baru dan statusnya belum berubah. Penolakan yang suratnya sedang
-dimatikan lewat env tidak memakan jatah. Surat di luar `kiriman_kandidat`
-(undangan interview, hasil ke user) tidak terhitung, jadi angka itu batas
-bawah. Antrean per jam yang sesungguhnya menyusul di Tahap 5.
+kandidat. Penolakan yang suratnya sedang dimatikan lewat env tidak memakan
+jatah. Surat di luar `kiriman_kandidat` (undangan interview, hasil ke user)
+tidak terhitung, jadi angka itu batas bawah. Antrean per jam yang sesungguhnya
+menyusul di Tahap 5.
+
+###### Jatah habis: surat tertahan, tidak ditolak di muka (6 November 2026, keputusan pemilik)
+
+Membalik "diperiksa sebelum apa pun ditulis" (BUG-014). Ditemukan uji E2E:
+"Kirim ulang undangan" dan penolakan dari halaman sesi tidak memeriksa jatah sama
+sekali, undangan interview dilewati tanpa jejak lalu menjawab berhasil, dan yang
+ditolak di muka tidak pernah masuk "Surat belum terkirim".
+
+Satu pemeriksa, `jatahEmailHabis(sebutan)` di `kiriman.ts`, dipakai
+`(await jatahEmailHabis(nama)) ?? (await kirimX(...))` di setiap jalur, lalu
+dicatat `catatKirim()` seperti kegagalan lain (`sebab = 'JATAH'`). Kalimatnya satu:
+"Surat ke X belum terkirim: jatah email 150/jam habis, coba lagi setelah pukul
+HH.MM." (`pesanJatahHabis()`, `jamJatahLonggar()`, murni; `cek:undangan` mengunci
+bunyinya dan bahwa setiap berkas di `JALUR_KIRIM` memakainya). Uji:
+`uji/e2e9j/g-jatah.spec.ts`.
+
+- **Tindakannya tetap jalan** (link terbit, keputusan tersimpan, jadwal tersimpan);
+  hanya suratnya yang tertahan. Tanpa sasaran tidak ada yang bisa dikirim ulang.
+  Akibat yang diterima: kandidat tampil "menunggu kandidat" padahal suratnya
+  belum berangkat — sama seperti SMTP yang gagal, dan barisnya ada di Surat belum
+  terkirim.
+- **Baris `kiriman_kandidat`-nya berstatus `DIMATIKAN`**, bukan `GAGAL`: suratnya
+  tidak dicoba, dan `GAGAL` ikut terhitung, jadi seratus baris tertahan akan
+  memperpanjang jatah yang menahannya. Bukan nilai enum baru — rilis 1 tepat dua
+  migrasi. Yang menyebut sebabnya baris `mail_delivery`.
+- **"Kirim ulang" dari Surat belum terkirim ditolak (409) selagi habis**, sebelum
+  apa pun: undangan tes di sana menerbitkan link baru, dan mematikan link lama
+  demi surat yang tidak berangkat tidak ada gunanya.
+- **Surat hasil ke user tidak diperiksa jatah**, jadi selalu dicoba.
 
 Pengiriman berurutan di kedua jendela menampilkan kemajuan (`3/12`) dan
 menahan orang meninggalkan halaman — `useTahanKeluar()` di `_ui/`, hook yang
@@ -5587,7 +5615,7 @@ dibaca layar lagi.
   interview" (`InterviewLangsung`, bawaan WhatsApp) memakai saklar Email |
   WhatsApp | Tidak dikabari (`kabar` pada SCHEDULE_INTERVIEW). WhatsApp →
   surat internal saja + panel WA; form hanya ikut lewat email.
-- Email kandidat: jatah 150/jam diperiksa (`periksaJatahEmail`), dicatat di
+- Email kandidat: jatah 150/jam diperiksa (`jatahEmailHabis`), dicatat di
   `kiriman_kandidat` + `mail_delivery` (gagal → Surat belum terkirim; kirim
   ulang memakai template yang berlaku).
 
@@ -8850,6 +8878,12 @@ pernah memuat ulang sendiri.**
     `node_modules/**` ke daftar itu** — norma, tafsir, gambar CFIT, dan kode
     function sendiri dibaca saat berjalan.
   Akar masalahnya hilang di "Deploy 2" Tahap H6 (cadangan berkas repo dibuang).
+- **`netstat` di laptop ini kadang hanya mengembalikan sebagian tabel** (6 November
+  2026): isinya berubah-ubah antar panggilan, jadi pengaman skrip staging
+  (`uji/audit/_pengaman.ts`, `alamatDengar()`) kadang berhenti dengan "Tidak ada
+  server yang mendengarkan port …" padahal servernya hidup. **Pengaman tidak
+  dilonggarkan** (keputusan pemilik): jalankan ulang skripnya — selama pengaman
+  berhenti, belum ada yang ditulis. Periksa servernya dengan `curl`, bukan `netstat`.
 - Repo ini dikerjakan di Windows; `.gitattributes` menormalkan akhir baris.
 
 ## Dokumen lain
