@@ -62,8 +62,8 @@ menjalankan apa pun ke produksi.
 - [x] Uji kirim tertahan (staging, surat ditahan, data "UJI-AUDIT-9J —"):
       `uji/mockup-banding/uji-kirim-jadwal.ts` (30 pemeriksaan, termasuk antrean WhatsApp
       interview) dan `uji/mockup-banding/uji-pembatalan-kalender.ts` (pembatalan kalender).
-- [ ] Spek Playwright yang masih memakai tab/aksi lama — **disesuaikan sebelum merge**
-      (uji end-to-end berikutnya):
+- [x] Spek Playwright yang masih memakai tab/aksi lama — disesuaikan 5 November (`58f33f9`),
+      dijalankan 5–6 November kecuali yang disebut di "Hasil uji" di bawah:
   - `uji/e2e/alur-lengkap.ts` — menunggu tab `HASIL_INTERVIEW` lalu `INTERVIEW_OUTCOME`;
     ganti jadi tab `INTERVIEW` (Perlu keputusan) lalu `PINDAH_OFFERING`.
   - `uji/m2a/01-riwayat.spec.ts` — urutan riwayat `INTERVIEW>HASIL_INTERVIEW` dan
@@ -75,10 +75,44 @@ menjalankan apa pun ke produksi.
 - [x] Screenshot pembanding (`uji/hasil/mockup-banding/`, hanya di laptop): 03 tab Interview,
       04–07 jendela jadwal, 04b link per kandidat, 08–10 Tinjau hasil, 11 antrean WhatsApp,
       12–14 halaman sesi & Detail kandidat. Tabel "Mockup vs hasil" di rencana 9j.
-- [ ] Skenario manual (uji end-to-end Inbox → Interview, prompt berikutnya): jadwal massal
-      (email + antrean WhatsApp + di luar aplikasi), Jadwalkan ulang, Tandai/Hapus tanda tidak
-      hadir, Pindahkan ke Offering, Tidak lolos massal, pembatalan kalender saat keluar, `/u`
-      penilai di ponsel.
+- [x] Skenario uji end-to-end Inbox → Interview (Playwright, bagian A–G & P): lihat di bawah.
+- [ ] **Kraepelin lewat layar — WAJIB sebelum rilis 1, dikerjakan pemilik/HRD di staging**
+      (6 November 2026). Uji otomatis mengerjakan psikotes lewat API; Kraepelin 8 menit dengan
+      aba-aba suara & tombol PINDAH belum pernah ditekan orang pada kode rilis ini.
+
+### Hasil uji end-to-end — diterima pemilik 6 November 2026, perbaikannya diuji ulang hari itu
+
+Staging, surat ditahan, data `UJI-E2E —`, spek `uji/e2e9j/`. Ringkasan & bukti:
+`uji/hasil/e2e/index.html`, `tabel.md` (hanya di laptop).
+
+| Bagian | Lulus | Koreksi spek (alasan tertulis) | Gagal |
+|---|---|---|---|
+| A Inbox | 19 | 0 | 0 |
+| B Lolos CV | 22 | 0 | 0 |
+| C Psikotes & Tes teknis | 38 | 3 | 0 |
+| D Interview | 44 | 0 | 0 |
+| E Lintas tahap | 22 | 4 | 0 |
+| F Klik tombol | 7 | 0 | 0 |
+| G Jatah email habis | 18 | 0 | 0 |
+| P Panduan HRD 8 langkah | 11 | 0 | 0 |
+
+4 koreksi E = baris "waktu per tahap terbalik", akibat jam interview dimundurkan langsung di
+database untuk uji. **A–C & P belum diulang sesudah merge terakhir**; yang diulang: F, G, D, E, `m2a/01`.
+
+Galat aplikasi yang ditemukan & diperbaiki: Kirim ulang undangan ikut ke penilai (`61fb68f`),
+antrean WhatsApp lambat (`dc7f074`), nama di Tinjau hasil (`eb5fb09`), lowongan tes teknis saja
+(`a86e1dc`), jatah email habis di semua jalur (`1f4c956` + merge `f4bacb1`), jadwal pertama menulis
+"terkirim" (`2459ee2`), dua HRD (`8ef2fea`), tanda tidak hadir tetap terbuka (`6a30b0c`), pembatalan
+kalender dilewati sesudah jadwal ulang gagal (`56877c0`).
+
+Yang belum/tidak teruji:
+- `uji/e2e/alur-lengkap.ts` tidak dijalankan: ia butuh surat dialihkan ke Gmail uji, uji ini surat ditahan.
+- `uji/screenshot/foto-progress.ts`: tab Interview, Offering, Bergabung lengkap; Inbox & Lolos CV sebagian.
+- `cek:pengaman-skrip` 16/17: worktree ini tanpa `.env`, sebab yang sama dengan daftar rilis 1 — tugas Anda.
+- `cek:akun`, `cek:rls`, `cek:checksum-migrasi`: butuh database, tidak dijalankan.
+
+Catatan: antrean WhatsApp dengan 197 butir milik satu akun butuh ±28 detik (staging, dari laptop). Layar
+tetap bisa dipakai selagi menunggu; 44 butir di antaranya masih layak.
 
 ## 2. Bersihkan data uji staging — CC (atas izin Anda)
 

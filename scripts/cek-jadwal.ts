@@ -218,7 +218,7 @@ console.log(
   const rl = readFileSync('src/app/api/hrd/lamaran/[id]/route.ts', 'utf8');
   periksa('jenis Online/Offline diperiksa juga di jalur tanpa psikotes', rl.includes("const tempat = periksaTempat(body.jenis, body.lokasi ?? '');"));
   const km = readFileSync('src/lib/kiriman.ts', 'utf8');
-  periksa('jatah email menghitung surat interview juga (mail_delivery JADWAL_INTERVIEW*)', km.includes('JenisSurat.JADWAL_INTERVIEW, JenisSurat.JADWAL_INTERVIEW_INTERNAL') && /export async function periksaJatahEmail\(\)[\s\S]{0,120}emailTerpakaiSejamIni\(\)/.test(km));
+  periksa('jatah email menghitung surat interview & pembatalan, kecuali yang tertahan jatah', km.includes('JenisSurat.JADWAL_INTERVIEW, JenisSurat.JADWAL_INTERVIEW_INTERNAL, JenisSurat.PEMBATALAN_INTERVIEW') && km.includes('OR: [{ sebab: null }, { sebab: { not: SEBAB_JATAH } }]') && /export async function jatahEmailHabis\([\s\S]{0,200}waktuEmailSejamIni\(\)/.test(km));
 }
 
 // ── Tahap 8: pembatalan kalender penilai (9j butir 11) ──
@@ -236,7 +236,7 @@ console.log(
   periksa('pembatalan: alasan keluar tidak disebut di surat', !/alasan/i.test(fn.slice(fn.indexOf('const teks'), fn.indexOf('const hasil'))));
   const pb = readFileSync('src/lib/pembatalan-interview.ts', 'utf8');
   periksa('pembatalan: hanya interview yang BELUM berlangsung', pb.includes("if (sesi.interviewAt.getTime() <= sekarang.getTime()) return kosong('interviewnya sudah berlangsung');"));
-  periksa('pembatalan: hanya kalau undangan penilai pernah TERKIRIM', pb.includes('jenis: JenisSurat.JADWAL_INTERVIEW_INTERNAL, status: StatusKirim.TERKIRIM'));
+  periksa('pembatalan: hanya kalau undangan penilai pernah TERKIRIM (bukan status terakhir)', pb.includes('jenis: JenisSurat.JADWAL_INTERVIEW_INTERNAL, terkirimPada: { not: null }'));
   periksa('pembatalan: tidak dikirim dua kali sesudah undangan terakhir', pb.includes('terakhirDicoba: { gte: undangan.terkirimPada }'));
   periksa('pembatalan: revisi kalender naik', pb.includes('const revisi = sesi.interviewRevision + 1;'));
   periksa('pembatalan: dicatat per penerima (Surat belum terkirim)', pb.includes('jenis: JenisSurat.PEMBATALAN_INTERVIEW,') && pb.includes('sasaranId: `${sessionId}:${h.ke}`'));
