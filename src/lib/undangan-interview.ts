@@ -8,7 +8,7 @@ import { terbitkanTautan } from './screening-link';
 import { siapkanLembarPenilai, tandaiLembarTerkirim } from './hasil-link';
 import { rebuildScreeningLink } from './screening-token';
 import { emailKandidat, nomorKandidat } from './profil-kandidat';
-import { catatKiriman, periksaJatahEmail, statusDariHasil } from './kiriman';
+import { catatKiriman, jatahEmailHabis, statusDariHasil } from './kiriman';
 import { isiNaskahInterview, naskahEmailInterview, PESAN_TEMPLATE_EMAIL_BELUM } from './naskah-interview';
 
 /**
@@ -274,11 +274,13 @@ export async function kirimUndanganInterview(args: {
 
   /**
    * Badan surat kandidat dari TEMPLATE (26 Oktober 2026) — `naskahEmailInterview()`.
-   * Jatah email per jam diperiksa lebih dulu: yang melewatinya tidak
-   * mengirim email kandidat (jadwal tetap tersimpan, surat internal tetap
-   * berangkat), dan sebabnya disebut.
+   * Jatah email per jam diperiksa lebih dulu: yang melewatinya tidak mengirim
+   * email kandidat (jadwal tetap tersimpan, surat internal tetap berangkat), dan
+   * surat kandidatnya masuk "Surat belum terkirim" (6 November 2026 — dulu tanpa
+   * jejak, sehingga "Kirim ulang" terbaca berhasil).
    */
   let sebabTanpaEmail: string | null = null;
+  let jatah: Awaited<ReturnType<typeof jatahEmailHabis>> = null;
   let naskahKandidat: { perihal: string; isi: string } | null = null;
   // Template email belum dibuat → surat kandidat tidak dikirim (keputusan HRD
   // 26 Oktober 2026), surat internal tetap. Jalur layar sudah menolaknya lebih
@@ -287,16 +289,14 @@ export async function kirimUndanganInterview(args: {
   if (pembuka && !pembuka.siap) {
     sebabTanpaEmail = PESAN_TEMPLATE_EMAIL_BELUM;
   } else if (pembuka) {
-    try {
-      await periksaJatahEmail();
+    jatah = await jatahEmailHabis(nama ?? ke ?? 'kandidat');
+    if (!jatah) {
       naskahKandidat = isiNaskahInterview(pembuka, {
         nama,
         posisi,
         mulai: sesi.interviewAt,
         lokasi: sesi.interviewLocation,
       });
-    } catch (e) {
-      sebabTanpaEmail = e instanceof Error ? e.message : 'Jatah email per jam habis.';
     }
   }
 
@@ -306,7 +306,7 @@ export async function kirimUndanganInterview(args: {
   const hasil = await kirimJadwalInterview({
     ke: ke ?? '',
     kirimKeKandidat: keKandidat,
-    kirimSuratKandidat: sebabTanpaEmail ? false : undefined,
+    kirimSuratKandidat: sebabTanpaEmail || jatah ? false : undefined,
     naskahKandidat,
     // Kandidat tanpa psikotes belum pernah mengisi formulir data diri, jadi
     // namanya dibaca dari lamarannya.
@@ -346,18 +346,19 @@ export async function kirimUndanganInterview(args: {
     });
   }
 
-  if (hasil.kandidat && ke) {
+  const hasilKandidat = jatah ?? hasil.kandidat;
+  if (hasilKandidat && ke) {
     await catatKirim({
       jenis: JenisSurat.JADWAL_INTERVIEW,
       sasaranId: args.sessionId,
       tujuan: ke,
-      hasil: hasil.kandidat,
+      hasil: hasilKandidat,
       testSessionId: args.sessionId,
     });
     // Teks yang benar-benar berangkat, per kandidat — ikut jatah email per
     // jam dan riwayat kiriman (26 Oktober 2026).
     const lamaranId = sesi.applications[0]?.id;
-    if (lamaranId && naskahKandidat) {
+    if (lamaranId && naskahKandidat && hasil.kandidat) {
       await catatKiriman({
         applicationId: lamaranId,
         jenis: 'UNDANGAN_INTERVIEW',
@@ -375,7 +376,9 @@ export async function kirimUndanganInterview(args: {
 
   catatan +=
     ' ' +
-    (sebabTanpaEmail
+    (jatah
+      ? jatah.alasan
+      : sebabTanpaEmail
       ? `Undangan email ke kandidat TIDAK dikirim — ${sebabTanpaEmail}`
       : !hasil.kandidat
       ? 'Kandidat tidak dikirimi email — dikabari lewat WhatsApp.'
@@ -392,9 +395,9 @@ export async function kirimUndanganInterview(args: {
 
   return {
     // Tanpa email kandidat, yang dilaporkan surat internalnya.
-    terkirim: hasil.kandidat ? hasil.kandidat.terkirim : (hasil.internal?.terkirim ?? null),
+    terkirim: hasilKandidat ? hasilKandidat.terkirim : (hasil.internal?.terkirim ?? null),
     catatan: catatan.trim(),
-    email: hasil.kandidat,
+    email: hasilKandidat,
     emailInternal: hasil.internal,
   };
 }

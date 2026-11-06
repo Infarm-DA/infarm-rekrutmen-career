@@ -8,7 +8,7 @@ import { ScreeningError } from '@/lib/screening-store';
 import { MASA_BERLAKU_BAWAAN, terbitkanTautan } from '@/lib/screening-link';
 import { kirimTautanScreening } from '@/lib/mailer';
 import { catatKirim } from '@/lib/pengiriman';
-import { catatKiriman, KirimanError, periksaJatahEmail, statusDariHasil, templateUntuk } from '@/lib/kiriman';
+import { catatKiriman, jatahEmailHabis, KirimanError, statusDariHasil, templateUntuk } from '@/lib/kiriman';
 import { sebutanPosisi } from '@/lib/lowongan';
 import { isiTemplateKiriman } from '@/lib/template-kiriman';
 
@@ -96,13 +96,6 @@ export async function POST(req: Request) {
       }
     }
 
-    /**
-     * BUG-014: jatah email 150/jam diperiksa SEBELUM tautan terbit — pola yang
-     * sama dengan route kiriman. Sesudahnya, tautan yang sudah terbit tanpa
-     * surat harus dibuang tangan; sebelumnya, tidak ada yang tertulis.
-     */
-    if (body.kirimEmail && lamaran?.applicantEmail) await periksaJatahEmail();
-
     const hasil = await terbitkanTautan({
       applicationId: lamaran?.id ?? null,
       positionId: lamaran?.positionId ?? null,
@@ -155,7 +148,9 @@ export async function POST(req: Request) {
               };
             })
           : null;
-      email = await kirimTautanScreening({
+      // Jatah habis: tautannya tetap terbit dan suratnya menunggu di "Surat belum
+      // terkirim" (6 November 2026, keputusan pemilik — membalik BUG-014).
+      email = (await jatahEmailHabis(lamaran.applicantName ?? lamaran.applicantEmail)) ?? await kirimTautanScreening({
         ke: lamaran.applicantEmail,
         nama: lamaran.applicantName,
         posisi,

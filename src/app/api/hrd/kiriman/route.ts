@@ -32,7 +32,7 @@ import {
   KirimanError,
   hapusTemplateLowongan,
   namaTesDb,
-  periksaJatahEmail,
+  jatahEmailHabis,
   periksaSebelumDibuka,
   sidikSaatIni,
   simpanTemplate,
@@ -549,9 +549,6 @@ async function kirimSatu(
     { namaTesTambahan: await namaTesDb() },
   );
   if (tolak.length > 0) throw new KirimanError(tolak.join(' '));
-  // Jatah email per jam — sebelum apa pun ditulis, jadi yang ditolak di sini
-  // belum kehilangan apa-apa.
-  if (b.saluran === 'EMAIL') await periksaJatahEmail();
 
   const l = await bacaLamaran(b.lamaranId);
   if (!l) throw new KirimanError('Lamaran tidak ditemukan.');
@@ -617,7 +614,7 @@ async function kirimSatu(
       : null;
 
     if (b.saluran === 'EMAIL') {
-      const email = await kirimTautanScreening({
+      const email = (await jatahEmailHabis(nama ?? l.applicantEmail)) ?? await kirimTautanScreening({
         ke: l.applicantEmail,
         nama: l.applicantName,
         posisi,
@@ -689,7 +686,9 @@ async function kirimSatu(
       // Alamat yang benar-benar dipakai — aturan yang sama dengan jendela ini
       // menampilkannya: yang dikatakan kandidat menang atas yang diketik HRD.
       const tujuan = (l.testSession ? emailKandidat(l.testSession) : null) ?? l.applicantEmail;
-      const email = await kirimUndanganTest({ ke: tujuan, nama, link, posisi, teks: terisi.teks, perihal, isiTes });
+      const email =
+        (await jatahEmailHabis(nama ?? tujuan)) ??
+        (await kirimUndanganTest({ ke: tujuan, nama, link, posisi, teks: terisi.teks, perihal, isiTes }));
       await catatKirim({
         jenis: JenisSurat.UNDANGAN_TEST,
         sasaranId: sesi.id,

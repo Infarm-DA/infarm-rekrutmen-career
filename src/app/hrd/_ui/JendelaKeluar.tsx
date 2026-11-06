@@ -22,7 +22,7 @@ import { KODE_ALASAN_TIDAK_LOLOS, LABEL_ALASAN_TIDAK_LOLOS, type KodeAlasanTidak
 import { alasanMundur, DAFTAR_ALASAN_MUNDUR, periksaAlasanMundur } from '@/lib/alasan-mundur';
 import { hapusCatatanKirim, tandaiCatatanKirim, tulisCatatanKirim } from './catatan-kirim';
 import { tabLamaranLabel } from '@/lib/labels';
-import { bagiVersi, BATAS_EMAIL_SEKALI, pesanBatasEmail, periksaTemplateKiriman } from '@/lib/template-kiriman';
+import { bagiVersi, BATAS_EMAIL_SEKALI, pesanBatasEmail, periksaTemplateKiriman, tulisGagalKirim } from '@/lib/template-kiriman';
 import type { TabLamaran } from '@/lib/tahap';
 import { kabarTidakLolosUntuk, peringatanTidakLolos, type JalurTidakLolos, type KabarTidakLolos } from '@/lib/tidak-lolos';
 
@@ -312,7 +312,7 @@ export default function JendelaTidakLolos({
       }
       n += 1;
       if (kabar === 'EMAIL' && json.email && !json.email.terkirim && json.email.sebab !== 'DIMATIKAN') {
-        gagal.push(`${k.nama}: ditandai tidak lolos, surat tidak terkirim — ${json.email.alasan}`);
+        gagal.push(tulisGagalKirim(k.nama, 'ditandai tidak lolos, surat tidak terkirim', json.email));
       }
       if (kabar === 'WHATSAPP') {
         // Teksnya tidak kembali ke sini (H7b): butirnya dirujuk lewat

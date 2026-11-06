@@ -14,7 +14,7 @@ import {
 } from './mailer';
 import { reissueSessionLink, tandaiLinkBaruSampai, tandaiUndanganTerkirim } from './sessions';
 import { tautanUntukKirimUlang } from './screening-link';
-import { teksEmailTerakhir } from './kiriman';
+import { jatahEmailHabis, teksEmailTerakhir } from './kiriman';
 import { emailKandidat } from './profil-kandidat';
 import { sebutanPosisi } from './lowongan';
 import { bekukanSesudahTerkirim, tautanHasilUntukKirimUlang } from './hasil-link';
@@ -242,6 +242,11 @@ export async function kirimUlang(deliveryId: string, olehId: string | null = nul
 
   const sesi = baris.testSession;
   const lamaran = baris.application;
+
+  // Jatah habis: tidak ada yang dicoba — termasuk menerbitkan link baru, yang
+  // mematikan link lama. Barisnya tetap di daftar sampai berhasil.
+  const jatah = await jatahEmailHabis(sesi?.candidate?.fullName ?? lamaran?.applicantName ?? baris.tujuan);
+  if (jatah) throw new PengirimanError(jatah.alasan);
 
   switch (baris.jenis) {
     case JenisSurat.UNDANGAN_TEST: {

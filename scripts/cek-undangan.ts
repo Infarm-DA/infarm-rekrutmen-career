@@ -24,8 +24,13 @@ import {
   PERIHAL_UNDANGAN_TES,
 } from '../src/lib/naskah-undangan';
 import { naskahScreeningWa, naskahTesWa } from '../src/lib/whatsapp';
+import { readFileSync } from 'node:fs';
 import {
   BATAS_EMAIL_SEKALI,
+  jamJatahLonggar,
+  pesanJatahHabis,
+  pukulWib,
+  tulisGagalKirim,
   isiTemplateKiriman,
   kunciSasaran,
   naskahBawaan,
@@ -233,6 +238,16 @@ console.log('\n== Memasang tautannya ==');
 // sebenarnya — dikonfirmasi HRD 24 Oktober 2026).
 
 type ArgPeriksa = Parameters<typeof periksaTemplateKiriman>;
+/** Setiap berkas yang memanggil pengirim surat ke kandidat, plus "Kirim ulang". */
+const JALUR_KIRIM = [
+  'src/app/api/hrd/kiriman/route.ts',
+  'src/app/api/hrd/lamaran/[id]/route.ts',
+  'src/app/api/hrd/screening/tautan/route.ts',
+  'src/app/api/hrd/sessions/[sessionId]/route.ts',
+  'src/lib/lamaran-aksi.ts',
+  'src/lib/undangan-interview.ts',
+  'src/lib/pengiriman.ts',
+];
 const periksaTolak = (...a: ArgPeriksa) => periksaTemplateKiriman(...a).tolak;
 const periksaPeringatan = (...a: ArgPeriksa) => periksaTemplateKiriman(...a).peringatan;
 
@@ -437,6 +452,34 @@ console.log('\n== Template kiriman ==');
   benar('batas email sekaligus di bawah batas hosting 200/jam', BATAS_EMAIL_SEKALI < 200, String(BATAS_EMAIL_SEKALI));
   benar('pesan batas email menyebut batasnya', pesanBatasEmail(151).includes(String(BATAS_EMAIL_SEKALI)));
   benar('pesan batas email menyebut jumlah yang dipilih', pesanBatasEmail(151).includes('151'));
+
+  // Jatah email habis (6 November 2026): satu kalimat, jam longgar yang benar, dan
+  // SETIAP jalur kirim memakai pemeriksa yang sama — jalur yang lupa berangkat
+  // melewati jatah, atau menjawab "berhasil" tanpa surat.
+  {
+    const kalimat = pesanJatahHabis('Budi', '10.32');
+    sama('jatah habis: bunyi kalimat', kalimat, 'Surat ke Budi belum terkirim: jatah email 150/jam habis, coba lagi setelah pukul 10.32.');
+    const mulai = Date.UTC(2026, 10, 6, 1, 0, 0);
+    const waktu = (n: number) => Array.from({ length: n }, (_, i) => new Date(mulai + i * 60_000));
+    sama('jatah: 149 terpakai → belum habis', jamJatahLonggar(waktu(149)), null);
+    sama('jatah: 150 terpakai → longgar saat yang TERTUA lewat sejam', jamJatahLonggar(waktu(150))?.getTime(), mulai + 3_600_000);
+    sama('jatah: 152 terpakai → longgar saat yang ke-3 tertua lewat sejam', jamJatahLonggar(waktu(152))?.getTime(), mulai + 2 * 60_000 + 3_600_000);
+    sama('pukul WIB, bukan UTC', pukulWib(new Date(mulai)), '08.00');
+    sama('pukul WIB tengah malam = 00', pukulWib(new Date(Date.UTC(2026, 10, 5, 17, 5))), '00.05');
+    sama(
+      'kabar massal: kalimat jatah tanpa awalan nama ganda',
+      tulisGagalKirim('Budi', 'tautan terbit', { sebab: 'JATAH', alasan: kalimat }),
+      `${kalimat} Tersimpan di Surat belum terkirim.`,
+    );
+    sama('kabar massal: gagal lain tetap berawalan nama', tulisGagalKirim('Budi', 'gagal', { sebab: 'GAGAL', alasan: 'x' }), 'Budi: gagal — x');
+    benar('status kiriman jatah = tidak memakan jatah', readFileSync('src/lib/kiriman.ts', 'utf8').includes("h.sebab === SEBAB_JATAH ? StatusKiriman.DIMATIKAN"));
+    for (const f of JALUR_KIRIM) {
+      benar(`jatah: ${f} memakai jatahEmailHabis()`, readFileSync(f, 'utf8').includes('jatahEmailHabis('));
+    }
+    for (const f of [...JALUR_KIRIM, 'src/lib/kiriman.ts']) {
+      benar(`jatah: ${f} tidak lagi menolak di muka`, !readFileSync(f, 'utf8').includes('periksaJatahEmail'));
+    }
+  }
 
   // Cakupan template (Tahap H3): satu aturan untuk simpan, baca, dan jendela.
   sama('undangan psikotes: template umum saja', cakupanTemplate('PSIKOTES'), 'UMUM');

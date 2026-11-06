@@ -42,7 +42,7 @@ import { Lencana } from './Lencana';
 
 type HasilKirim =
   | { terkirim: true }
-  | { terkirim: false; alasan: string; sebab: 'BELUM_DIATUR' | 'DIMATIKAN' | 'GAGAL' };
+  | { terkirim: false; alasan: string; sebab: 'BELUM_DIATUR' | 'DIMATIKAN' | 'GAGAL' | 'JATAH' };
 
 export type JadwalSesi = {
   /** null = kandidat belum punya sesi; menyimpan membuat sesi tanpa tes. */
@@ -251,7 +251,9 @@ export default function JadwalInterview({
           : jadwal.sesiId && !email
             ? 'Jadwal tersimpan, tetapi email ke kandidat TIDAK dikirim (jatah email per jam habis atau alamatnya kosong). Kabari kandidat sendiri.'
             : email && !email.terkirim
-              ? `Jadwal tersimpan, tetapi undangannya tidak terkirim: ${email.alasan} Kabari kandidat sendiri.`
+              ? email.sebab === 'JATAH'
+                ? `Jadwal tersimpan. ${email.alasan} Tersimpan di Surat belum terkirim.`
+                : `Jadwal tersimpan, tetapi undangannya tidak terkirim: ${email.alasan} Kabari kandidat sendiri.`
               : `Jadwal tersimpan dan undangannya terkirim ke kandidat.${formIkut ? ' Form kandidat ikut di dalamnya.' : ''}${keUser}`;
     if (lewatWa && sesiId) {
       setWaSesi({ sesiId, kabar: teks });

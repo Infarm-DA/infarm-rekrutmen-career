@@ -74,7 +74,7 @@ import { KELAS_ISIAN, KELAS_LABEL, KELAS_TAUTAN } from '../_ui/Isian';
 import { KELAS_PANEL_MENU, PemisahMenu, TombolTitikTiga, kelasButirMenu } from '../_ui/MenuBaris';
 import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 import { pasangTautan } from '@/lib/naskah-undangan';
-import { isiTemplateKiriman } from '@/lib/template-kiriman';
+import { isiTemplateKiriman, tulisGagalKirim } from '@/lib/template-kiriman';
 
 export type LamaranItem = {
   id: string;
@@ -307,7 +307,7 @@ export type LowonganPilihan = {
 /** Bentuk hasil pengiriman dari server — lihat src/lib/mailer.ts. */
 type HasilKirim =
   | { terkirim: true }
-  | { terkirim: false; alasan: string; sebab: 'BELUM_DIATUR' | 'DIMATIKAN' | 'GAGAL' };
+  | { terkirim: false; alasan: string; sebab: 'BELUM_DIATUR' | 'DIMATIKAN' | 'GAGAL' | 'JATAH' };
 
 const statusLabel: Record<LamaranItem['status'], { text: string; cls: string }> = {
   NEW: { text: 'Inbox', cls: 'bg-zinc-100 text-zinc-600' },
@@ -2566,7 +2566,7 @@ export default function LamaranList({
         if (json.email?.terkirim) terkirim += 1;
         else {
           terbitTanpaEmail += 1;
-          gagal.push(`${nama}: tautan terbit, suratnya gagal — ${json.email?.alasan ?? 'sebab tidak diketahui'}`);
+          gagal.push(tulisGagalKirim(nama, 'tautan terbit, suratnya gagal', json.email));
         }
       }
       setMassalBusy({ selesai: i + 1, total: ids.length });
@@ -2644,7 +2644,7 @@ export default function LamaranList({
         // sendiri berhasil. "12 terkirim" yang sebenarnya 9 membuat tiga orang
         // menunggu jadwal yang tidak pernah sampai.
         if (json.email?.terkirim) terkirim += 1;
-        else gagal.push(`${nama}: undangannya gagal — ${json.email?.alasan ?? 'sebab tidak diketahui'}`);
+        else gagal.push(tulisGagalKirim(nama, 'undangannya gagal', json.email));
       }
       setMassalBusy({ selesai: i + 1, total: ids.length });
     }

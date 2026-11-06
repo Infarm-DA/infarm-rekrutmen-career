@@ -87,6 +87,8 @@ type Hasil = {
   nama: string;
   tahapTercapai: TahapMasuk;
   langkahGagal: string | null;
+  /** Kalimat "jatah email habis", kalau itu sebab suratnya tertahan. */
+  jatahHabis: string | null;
   link: string | null;
   expiresAt: string | null;
   /** `null` = memang tidak diminta dikirim aplikasi, bukan gagal. */
@@ -391,6 +393,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
       nama: isi.applicantName || isi.applicantEmail,
       tahapTercapai: (json.tahapTercapai as TahapMasuk) ?? 'BELUM_SCREENING',
       langkahGagal: (json.langkahGagal as string) ?? null,
+      jatahHabis: json.email?.sebab === 'JATAH' ? (json.email.alasan as string) : null,
       link: (json.link as string) ?? null,
       expiresAt: (json.expiresAt as string) ?? null,
       terkirim: json.terkirim === undefined ? null : (json.terkirim as boolean | null),
@@ -1125,6 +1128,7 @@ function SetelahSimpan({ hasil, tutup }: { hasil: Hasil; tutup: () => void }) {
         </p>
         {hasil.langkahGagal && <p className="mt-1">{hasil.langkahGagal}</p>}
         {hasil.terkirim === true && <p className="mt-1">Undangan tesnya sudah terkirim.</p>}
+        {hasil.terkirim === false && hasil.jatahHabis && <p className="mt-1">{hasil.jatahHabis}</p>}
         {hasil.terkirim === false && (
           <p className="mt-1">
             Undangan tesnya <strong>tidak terkirim</strong>. Linknya ada di bawah — salin dan kirim

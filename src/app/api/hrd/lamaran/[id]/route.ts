@@ -21,7 +21,7 @@ import {
   tandaiLolosCv,
 } from '@/lib/lamaran-aksi';
 import { bacaTabSatuLamaran, dasarTidakLolos } from '@/lib/hitung-tab';
-import { catatKiriman, KirimanError, namaTesDb, periksaJatahEmail, statusDariHasil, versiWaDipakai } from '@/lib/kiriman';
+import { catatKiriman, jatahEmailHabis, KirimanError, namaTesDb, statusDariHasil, versiWaDipakai } from '@/lib/kiriman';
 import { penolakanAktif } from '@/lib/env';
 import { isiTemplateKiriman, periksaTemplateKiriman } from '@/lib/template-kiriman';
 import { sebutanPosisi } from '@/lib/lowongan';
@@ -306,9 +306,6 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     /** Lowongan yang baru dipilih di jendela Tidak lolos (Inbox) — menang atas yang tersimpan. */
     posisiId: string | null = null,
   ) {
-    // Jatah email per jam, juga SEBELUM statusnya diubah. Surat yang sedang
-    // dimatikan lewat env tidak berangkat, jadi tidak memakan jatah apa pun.
-    if (b.kabar === 'EMAIL' && penolakanAktif()) await periksaJatahEmail();
     if (!b.isi) return null;
     const { tolak } = periksaTemplateKiriman(
       {
@@ -418,7 +415,12 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     // Surat pemberitahuan bisa DORMAN — selama saklarnya mati, fungsi ini tidak
     // mengirim apa pun dan hanya mengembalikan sebabnya. Alasan internal tidak
     // pernah ikut dikirim ke pelamar.
-    const email = await kirimPenolakan({ ke, nama: sesi?.candidate?.fullName ?? l.applicantName, naskah });
+    // Jatah habis: keputusannya tetap tercatat, suratnya menunggu di "Surat belum
+    // terkirim" (6 November 2026). Surat yang dimatikan lewat env tidak ditahan jatah.
+    const namaSurat = sesi?.candidate?.fullName ?? l.applicantName;
+    const email =
+      (penolakanAktif() ? await jatahEmailHabis(namaSurat ?? ke) : null) ??
+      (await kirimPenolakan({ ke, nama: namaSurat, naskah }));
     // Surat yang sengaja dimatikan tidak dicatat sebagai kegagalan — tidak ada
     // yang perlu dibereskan.
     if (email.terkirim || email.sebab !== 'DIMATIKAN') {

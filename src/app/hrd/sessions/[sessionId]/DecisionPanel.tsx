@@ -26,7 +26,7 @@ import type { KodeAlasanTidakLolos } from '@/lib/alasan-tidak-lolos';
 /** Bentuk hasil pengiriman dari server — lihat src/lib/mailer.ts. */
 type HasilKirim =
   | { terkirim: true }
-  | { terkirim: false; alasan: string; sebab: 'BELUM_DIATUR' | 'DIMATIKAN' | 'GAGAL' };
+  | { terkirim: false; alasan: string; sebab: 'BELUM_DIATUR' | 'DIMATIKAN' | 'GAGAL' | 'JATAH' };
 
 const PILIHAN: { key: HiringDecision; label: string; keterangan: string }[] = [
   {
@@ -181,7 +181,7 @@ export function DecisionPanel({
                 : emailStatus.sebab === 'BELUM_DIATUR'
                   ? 'Pengaturan pengiriman email belum diisi.'
                   : emailStatus.alasan}{' '}
-              Kabari pelamar sendiri kalau memang perlu.
+              {emailStatus.sebab === 'JATAH' ? 'Tersimpan di Surat belum terkirim.' : 'Kabari pelamar sendiri kalau memang perlu.'}
             </>
           )}
         </p>

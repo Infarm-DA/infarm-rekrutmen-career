@@ -27,7 +27,10 @@ import { bacaTabSatuLamaran } from './hitung-tab';
 import { tabLamaranLabel } from './labels';
 import type { TabLamaran } from './tahap';
 import {
-  BATAS_EMAIL_SEKALI,
+  jamJatahLonggar,
+  pesanJatahHabis,
+  pukulWib,
+  SEBAB_JATAH,
   BATAS_VERSI_WA,
   sebutanVersi,
   cakupanTemplate,
@@ -578,39 +581,43 @@ export async function teksEmailTerakhir(k: {
 /** Status kiriman dari hasil `mailer.ts`. Surat yang dimatikan BUKAN kegagalan. */
 export function statusDariHasil(h: { terkirim: boolean; sebab?: string }): StatusKiriman {
   if (h.terkirim) return StatusKiriman.TERKIRIM;
-  return h.sebab === 'DIMATIKAN' ? StatusKiriman.DIMATIKAN : StatusKiriman.GAGAL;
+  // JATAH memakai DIMATIKAN: suratnya tidak dicoba, jadi tidak boleh ikut memakan
+  // jatah yang menahannya. Bukan nilai enum baru — rilis 1 tepat dua migrasi; yang
+  // menyebut sebabnya baris `mail_delivery`.
+  return h.sebab === 'DIMATIKAN' || h.sebab === SEBAB_JATAH ? StatusKiriman.DIMATIKAN : StatusKiriman.GAGAL;
 }
 
 /**
- * Jatah email kiriman per jam (20 Oktober 2026, sementara — antrean per jam
- * menyusul di Tahap 5). Layar sudah menolak lebih dari `BATAS_EMAIL_SEKALI`
- * penerima sekaligus; yang ini penjaga di server, karena pengiriman berangkat
- * satu permintaan per kandidat dan server tidak pernah melihat "sekaligus".
+ * Jatah email per jam — SATU pemeriksa untuk semua jalur kirim (6 November 2026,
+ * keputusan pemilik; menggantikan pemeriksa lama yang menolak di muka).
+ *
+ * Mengembalikan hasil gagal kalau jatah habis, null kalau masih ada. Pemanggil:
+ * `(await jatahEmailHabis(nama)) ?? (await kirimX(...))`, lalu mencatatnya lewat
+ * `catatKirim()` seperti kegagalan lain — jadi masuk "Surat belum terkirim" dan
+ * bisa dikirim ulang. Akibat yang disengaja: tindakannya tetap jalan (link terbit,
+ * keputusan tersimpan), hanya suratnya yang tertahan; tanpa baris sasaran tidak
+ * ada yang bisa dikirim ulang.
  *
  * Yang dihitung baris `kiriman_kandidat` lewat email yang benar-benar dicoba
  * (terkirim atau gagal) dalam 60 menit terakhir, dari akun mana pun — batas
  * hosting dipakai bersama. Surat lain (undangan interview, hasil ke user) tidak
  * tercatat di sini, jadi angka ini batas bawah, bukan sisa jatah sebenarnya.
- *
- * Diperiksa SEBELUM apa pun ditulis: kandidat yang ditolak di sini tidak
- * kehilangan apa-apa — tautannya belum terbit, statusnya belum berubah.
  */
-export async function periksaJatahEmail(): Promise<void> {
+export async function jatahEmailHabis(
+  sebutan: string,
+): Promise<{ terkirim: false; alasan: string; sebab: typeof SEBAB_JATAH } | null> {
   const sejak = new Date(Date.now() - 60 * 60 * 1000);
-  const terpakai = await prisma.kirimanKandidat.count({
+  const baris = await prisma.kirimanKandidat.findMany({
     where: {
       saluran: SaluranKirimanDb.EMAIL,
       status: { in: [StatusKiriman.TERKIRIM, StatusKiriman.GAGAL] },
       pada: { gte: sejak },
     },
+    select: { pada: true },
   });
-  if (terpakai >= BATAS_EMAIL_SEKALI) {
-    throw new KirimanError(
-      `Sudah ${terpakai} email dikirim dalam satu jam terakhir — batasnya ${BATAS_EMAIL_SEKALI} ` +
-        `(batas kirim hosting 200 per jam, dipakai bersama sistem Infarm lain). ` +
-        `Coba lagi nanti, atau kirim lewat antrean WhatsApp.`,
-    );
-  }
+  const longgar = jamJatahLonggar(baris.map((x) => x.pada));
+  if (!longgar) return null;
+  return { terkirim: false, sebab: SEBAB_JATAH, alasan: pesanJatahHabis(sebutan, pukulWib(longgar)) };
 }
 
 /** Butir antrean WhatsApp yang disusun ulang dari database — TANPA tautan. */

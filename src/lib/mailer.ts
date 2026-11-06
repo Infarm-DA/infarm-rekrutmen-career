@@ -37,7 +37,7 @@ import { PESAN_TEMPLATE_EMAIL_BELUM, suratUndanganInterview } from './surat-inte
 
 export type HasilKirim =
   | { terkirim: true }
-  | { terkirim: false; alasan: string; sebab: 'BELUM_DIATUR' | 'DIMATIKAN' | 'GAGAL' };
+  | { terkirim: false; alasan: string; sebab: 'BELUM_DIATUR' | 'DIMATIKAN' | 'GAGAL' | 'JATAH' };
 
 type SmtpEnv = NonNullable<ReturnType<typeof readSmtpEnv>>;
 
