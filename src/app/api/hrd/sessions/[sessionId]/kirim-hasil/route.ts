@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { getApiHrdUser } from '@/lib/guards';
+import { lingkunganUji } from '@/lib/lingkungan';
 import {
   HasilLinkError,
   SCREENING_UNTUK_HASIL,
@@ -132,6 +133,8 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
     bagian,
     labelBagian: bagian.map((b) => LABEL_BAGIAN[b]),
     hariBawaan: HARI_BAWAAN,
+    // Cadangan kalau surat ke user tertahan — staging/preview saja (6 November 2026).
+    salinTautan: lingkunganUji(),
     users: users.map((u) => {
       const t = perTautan.get(u.id) ?? null;
       return {
@@ -144,6 +147,8 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
         // Yang sekarang terbaca lewat tautannya (kosong kalau belum pernah terbit).
         izin: t ? bagianIzin(t.bagian) : [],
         keadaan: keadaanTautan(t, sekarang),
+        // Surat yang tertahan tidak mengisi lastSentAt, tapi tautannya sudah terbit.
+        tautanAda: Boolean(t && !t.revokedAt),
         terakhirDikirim: t?.lastSentAt?.toISOString() ?? null,
         berlakuSampai: t?.expiresAt?.toISOString() ?? null,
         // Lembar Kandidat (Oktober 2026).

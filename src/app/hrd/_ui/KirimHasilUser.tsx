@@ -50,6 +50,7 @@ type UserBaris = {
   /** Yang sekarang terbaca lewat tautannya; kosong kalau belum pernah terbit. */
   izin: BagianHasil[];
   keadaan: 'BELUM' | 'TERKIRIM_BELUM_DIBUKA' | 'DIBUKA' | 'KEDALUWARSA' | 'DICABUT';
+  tautanAda: boolean;
   terakhirDikirim: string | null;
   berlakuSampai: string | null;
   /** Lembar Kandidat (Oktober 2026): pemegang tautan ini penilai interview. */
@@ -67,6 +68,7 @@ type Isi = {
   bagian: BagianHasil[];
   labelBagian: string[];
   hariBawaan: number;
+  salinTautan: boolean;
   users: UserBaris[];
 };
 
@@ -125,6 +127,27 @@ export function PanelKirimUser({ sessionId }: { sessionId: string }) {
   const [cabutFor, setCabutFor] = useState<string | null>(null);
   const [cabutSibuk, setCabutSibuk] = useState(false);
   const [muatKe, setMuatKe] = useState(0);
+  /** "Salin tautan" (staging/preview): tampil apa adanya kalau peramban menolak menyalin. */
+  const [tersalin, setTersalin] = useState<{ id: string; teks: string; tautan?: string } | null>(null);
+
+  async function salin(u: UserBaris) {
+    const res = await fetch(`/api/hrd/sessions/${sessionId}/salin-tautan`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ positionUserId: u.id }),
+    }).catch(() => null);
+    const json = (await res?.json().catch(() => ({}))) as { message?: string; tautan?: string } | undefined;
+    if (!res?.ok || !json?.tautan) {
+      setTersalin({ id: u.id, teks: json?.message ?? 'Tautan gagal diambil.' });
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(json.tautan);
+      setTersalin({ id: u.id, teks: 'Tautan tersalin.' });
+    } catch {
+      setTersalin({ id: u.id, teks: 'Salin manual:', tautan: json.tautan });
+    }
+  }
 
   async function cabut(u: UserBaris) {
     setCabutSibuk(true);
@@ -311,7 +334,7 @@ export function PanelKirimUser({ sessionId }: { sessionId: string }) {
                     {u.terakhirDikirim && ` · ${tanggal(u.terakhirDikirim)}`}
                   </span>
                 </label>
-                {(u.penilai || u.dicabut || (u.keadaan !== 'BELUM' && u.keadaan !== 'DICABUT')) && (
+                {(u.penilai || u.dicabut || (u.keadaan !== 'BELUM' && u.keadaan !== 'DICABUT') || (isi.salinTautan && u.tautanAda)) && (
                   <div className="ml-9 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
                     {u.penilai && !u.dicabut && (
                       <span className="text-label text-tinta-redup">
@@ -324,6 +347,18 @@ export function PanelKirimUser({ sessionId }: { sessionId: string }) {
                     {u.dicabut && (
                       <span className="text-label text-tinta-redup">
                         Dicabut{u.dicabut.oleh ? ` ${u.dicabut.oleh}` : ''}, {tanggal(u.dicabut.pada)}.
+                      </span>
+                    )}
+                    {isi.salinTautan && u.tautanAda && (
+                      <span className="inline-flex flex-wrap items-center gap-1.5">
+                        <button type="button" onClick={() => void salin(u)} className={kelasTombol('sekunder', 'kecil')}>
+                          Salin tautan
+                        </button>
+                        <span className="text-label text-tinta-redup">Hanya di lingkungan uji.</span>
+                        {tersalin?.id === u.id && <span className="text-label text-tinta">{tersalin.teks}</span>}
+                        {tersalin?.id === u.id && tersalin.tautan && (
+                          <input readOnly value={tersalin.tautan} aria-label="Tautan hasil" className={`${KELAS_ISIAN} w-full`} />
+                        )}
                       </span>
                     )}
                     {!u.dicabut && u.keadaan !== 'BELUM' && cabutFor !== u.id && (
