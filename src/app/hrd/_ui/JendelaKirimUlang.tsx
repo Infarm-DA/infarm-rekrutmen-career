@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react';
 import type { SaluranUndangan } from '@/lib/jadwal-massal';
+import { tulisGagalKirim } from '@/lib/template-kiriman';
 import Modal from './Modal';
 import { kelasTombol } from './Tombol';
 import { SaklarSegmen } from './SaklarSegmen';
@@ -57,7 +58,7 @@ export default function JendelaKirimUlang({
     jalanRef.current = false;
     setSibuk(false);
     if (!res?.ok) return setGalat(json.message ?? 'Gagal.');
-    const email = json.email as { terkirim?: boolean; alasan?: string } | null | undefined;
+    const email = json.email as { terkirim?: boolean; alasan?: string; sebab?: string } | null | undefined;
     if (saluran === 'WHATSAPP') {
       const masuk = json.antrean?.nomorTerbaca !== false;
       selesai(
@@ -71,7 +72,7 @@ export default function JendelaKirimUlang({
     selesai(
       saluran === 'EMAIL'
         ? email && email.terkirim === false
-          ? `Undangan tidak terkirim: ${email.alasan ?? 'gagal'}`
+          ? tulisGagalKirim(nama, 'undangan tidak terkirim', email)
           : `Undangan interview dikirim ulang ke ${nama} lewat email.`
         : `Tercatat: ${nama} dikabari ulang di luar aplikasi.`,
     );

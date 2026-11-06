@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { PILIHAN_MENIT, periksaTempat, ringkasJatah, type JenisInterview, type SaluranUndangan } from '@/lib/jadwal-massal';
 import type { JadwalSesi } from './jadwal-sesi';
+import { tulisGagalKirim } from '@/lib/template-kiriman';
 import Modal from './Modal';
 import PilihJam from './PilihJam';
 import { kelasTombol } from './Tombol';
@@ -162,6 +163,10 @@ export default function JendelaJadwalUlang({
         }`,
         masuk,
       );
+      return;
+    }
+    if (json.email && json.email.terkirim === false) {
+      selesai(`${teks} ${tulisGagalKirim(nama, 'perubahan jadwal tidak terkirim', json.email)}`);
       return;
     }
     selesai(`${teks} Email "Perubahan jadwal interview" dikirim ke kandidat dan ${penilai.length} penilai.`);

@@ -3,6 +3,8 @@ import { prisma } from './prisma';
 import { readSmtpEnv } from './env';
 import { kirimPembatalanInterview, penerimaInternalInterview } from './mailer';
 import { catatKirim } from './pengiriman';
+import { jatahEmailHabis } from './kiriman';
+import { pesanJatahHabis } from './template-kiriman';
 import { emailKandidat } from './profil-kandidat';
 import { sebutanPosisi } from './lowongan';
 
@@ -46,6 +48,8 @@ export type HasilPembatalan = {
   terkirim: string[];
   /** Penerima yang gagal — tercatat di "Surat belum terkirim". */
   gagal: string[];
+  /** Terisi kalau tertahan jatah: jam jatahnya longgar lagi. */
+  jatahPukul?: string | null;
   /** Kenapa tidak ada pembatalan yang dikirim (null = dikirim). */
   dilewati: string | null;
 };
@@ -77,12 +81,17 @@ export async function batalkanKalenderPenilai(sessionId: string, sekarang = new 
     // Revisi NAIK: kalender hanya menerima pembatalan yang lebih baru dari undangan terakhirnya.
     const revisi = sesi.interviewRevision + 1;
     await prisma.testSession.update({ where: { id: sessionId }, data: { interviewRevision: revisi } });
-    const hasil = await kirimPembatalanInterview({
-      ke: peserta,
-      peserta,
-      ...bahan(sesi),
-      revisi,
-    });
+    // Jatah habis: tiap penilai tercatat di "Surat belum terkirim", revisi yang sudah
+    // naik dipakai saat dikirim ulang (6 November 2026).
+    const jatah = await jatahEmailHabis(peserta[0]);
+    const hasil = jatah
+      ? peserta.map((ke) => ({ ke, hasil: { ...jatah, alasan: pesanJatahHabis(ke, jatah.pukul) } }))
+      : await kirimPembatalanInterview({
+          ke: peserta,
+          peserta,
+          ...bahan(sesi),
+          revisi,
+        });
     for (const h of hasil) {
       await catatKirim({
         jenis: JenisSurat.PEMBATALAN_INTERVIEW,
@@ -95,6 +104,7 @@ export async function batalkanKalenderPenilai(sessionId: string, sekarang = new 
     return {
       terkirim: hasil.filter((h) => h.hasil.terkirim).map((h) => h.ke),
       gagal: hasil.filter((h) => !h.hasil.terkirim).map((h) => h.ke),
+      jatahPukul: jatah?.pukul ?? null,
       dilewati: null,
     };
   } catch (error) {
@@ -126,6 +136,7 @@ export async function kirimUlangPembatalan(sessionId: string, ke: string) {
 /** Kalimat ringkas untuk catatan riwayat & kabar layar. */
 export function catatanPembatalan(h: HasilPembatalan): string {
   if (h.dilewati) return '';
+  if (h.jatahPukul) return ` ${pesanJatahHabis(`${h.gagal.length} penilai (pembatalan kalender)`, h.jatahPukul)} Tersimpan di Surat belum terkirim.`;
   if (h.gagal.length === 0) return ` Pembatalan kalender dikirim ke ${h.terkirim.length} penilai.`;
   return ` Pembatalan kalender gagal ke ${h.gagal.join(', ')} — kirim ulang dari Surat belum terkirim.`;
 }

@@ -11,6 +11,7 @@ import {
   type JenisInterview,
 } from '@/lib/jadwal-massal';
 import type { JadwalSesi } from './jadwal-sesi';
+import { SEBAB_JATAH, tulisGagalKirim } from '@/lib/template-kiriman';
 import Modal from './Modal';
 import PilihJam from './PilihJam';
 import { kelasTombol } from './Tombol';
@@ -191,6 +192,7 @@ export default function JendelaJadwal({
     setKemajuan({ selesai: 0, total: jalan.length });
     const emailPenilai = penilai.map((u) => u.email.toLowerCase());
     const gagal: string[] = [];
+    const belum: string[] = [];
     const berhasil: { sesiId: string; nama: string }[] = [];
     const tanpaNomor: string[] = [];
     let n = 0;
@@ -225,6 +227,8 @@ export default function JendelaJadwal({
       else {
         berhasil.push({ sesiId: b.sasaran.dari === 'sesi' ? b.sasaran.id : json.sessionId, nama: b.nama });
         if (json.antrean && json.antrean.nomorTerbaca === false) tanpaNomor.push(b.nama);
+        if (json.email && json.email.terkirim === false) belum.push(tulisGagalKirim(b.nama, 'undangan tidak terkirim', json.email));
+        else if (json.emailInternal?.sebab === SEBAB_JATAH) belum.push(tulisGagalKirim(b.nama, '', json.emailInternal));
       }
       n += 1;
       setKemajuan({ selesai: n, total: jalan.length });
@@ -235,6 +239,7 @@ export default function JendelaJadwal({
       `${berhasil.length} jadwal tersimpan` +
       (simpanSaja ? ' — belum ada yang dikirim.' : lewatWa ? ' — masuk antrean WhatsApp; buka satu per satu.' : ' dan undangannya dikirim.') +
       (tanpaNomor.length ? ` Nomor WhatsApp belum terbaca (tidak masuk antrean): ${tanpaNomor.join(' · ')}.` : '') +
+      (belum.length ? ` Belum terkirim: ${belum.join(' · ')}` : '') +
       (gagal.length ? ` Gagal: ${gagal.join(' · ')}` : '') +
       (lewat.length ? ` Dilewati: ${lewat.map((l) => `${l.nama} (${l.sebab})`).join(' · ')}` : '');
     if (gagal.length && berhasil.length === 0) {

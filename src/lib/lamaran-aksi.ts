@@ -33,13 +33,14 @@ import { halanganLolosCv } from '@/lib/masuk-tahap';
 import { denganRiwayat } from '@/lib/riwayat-tahap';
 import { ALUR_GABUNG } from '@/lib/alur-gabung';
 import { penandaTes, type PenandaTes } from '@/lib/template-kiriman';
+import { jatahEmailHabis } from '@/lib/kiriman';
 import { buatTesTeknisSesi } from '@/lib/screening-link';
 import { naskahEmailInterview, PESAN_TEMPLATE_EMAIL_BELUM } from '@/lib/naskah-interview';
 
 /** Bentuk hasil pengiriman dari `src/lib/mailer.ts`. */
 type HasilKirim =
   | { terkirim: true }
-  | { terkirim: false; alasan: string; sebab: 'BELUM_DIATUR' | 'DIMATIKAN' | 'GAGAL' };
+  | { terkirim: false; alasan: string; sebab: 'BELUM_DIATUR' | 'DIMATIKAN' | 'GAGAL' | 'JATAH' };
 
 /**
  * Kesalahan yang MEMBAWA kode statusnya sendiri.
@@ -432,7 +433,8 @@ export async function terbitkanLinkTes(args: {
    * gagal tenggelam di antaranya.
    */
   const email = args.kirimEmail
-    ? await kirimUndanganTest({
+    ? ((await jatahEmailHabis(lamaran.applicantName ?? lamaran.applicantEmail)) ??
+      (await kirimUndanganTest({
         ke: lamaran.applicantEmail,
         nama: lamaran.applicantName,
         link,
@@ -440,7 +442,7 @@ export async function terbitkanLinkTes(args: {
         teks: args.pesan ?? null,
         perihal: args.perihal ?? null,
         isiTes,
-      })
+      })))
     : null;
 
   /**
@@ -498,6 +500,9 @@ export type HasilInterviewLangsung = {
   catatan: string;
   /** null = tidak ada email yang dikirim sama sekali. */
   terkirim: boolean | null;
+  /** Hasil surat ke kandidat — layar membacanya untuk kabar sesudah menyimpan. */
+  email: unknown;
+  emailInternal: unknown;
 };
 
 /**
@@ -689,7 +694,7 @@ export async function jadwalkanInterviewLangsung(args: {
   // "Simpan jadwalnya saja" (keputusan HRD T8): sesi & jadwal terbentuk, tidak
   // ada yang dikirim — undangannya menyusul lewat "Ubah jadwal".
   const kirim = args.simpanSaja
-    ? { catatan: 'Undangan belum dikirim — jadwal baru disimpan.', terkirim: null }
+    ? { catatan: 'Undangan belum dikirim — jadwal baru disimpan.', terkirim: null, email: null, emailInternal: null }
     : await kirimUndanganInterview({
         sessionId: sesi.id,
         olehId: args.olehId,
@@ -714,5 +719,6 @@ export async function jadwalkanInterviewLangsung(args: {
     },
   });
 
-  return { sessionId: sesi.id, catatan: kirim.catatan, terkirim: kirim.terkirim };
+  // `email` ikut, supaya layar tidak menulis "terkirim" untuk surat yang tertahan.
+  return { sessionId: sesi.id, catatan: kirim.catatan, terkirim: kirim.terkirim, email: kirim.email, emailInternal: kirim.emailInternal };
 }

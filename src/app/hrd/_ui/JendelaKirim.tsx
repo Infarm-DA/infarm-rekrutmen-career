@@ -29,6 +29,7 @@ import {
   pesanBatasEmail,
   periksaTemplateKiriman,
   pratinjauTemplate,
+  tulisGagalKirim,
   type JenisKiriman,
   type SaluranKiriman,
 } from '@/lib/template-kiriman';
@@ -529,9 +530,9 @@ export default function JendelaKirim({
         isi: p.isi,
         ulang,
       });
-      const email = json.email as { terkirim: boolean; alasan?: string } | null | undefined;
+      const email = json.email as { terkirim: boolean; alasan?: string; sebab?: string } | null | undefined;
       if (!ok) gagal.push(`${k.nama}: ${String(json.message ?? 'gagal')}`);
-      else if (email && !email.terkirim) gagal.push(`${k.nama}: tautan terbit, email tidak terkirim — ${email.alasan ?? ''}`);
+      else if (email && !email.terkirim) gagal.push(tulisGagalKirim(k.nama, 'tautan terbit, email tidak terkirim', email));
       else n += 1;
       tandaiCatatanKirim(k.id);
     }

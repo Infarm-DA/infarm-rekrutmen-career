@@ -218,6 +218,43 @@ const LAMA_JAM = /(?<![\p{L}\p{N}])(\d+)\s*jam(?![\p{L}\p{N}])/giu;
  */
 export const BATAS_EMAIL_SEKALI = 150;
 
+/**
+ * Jatah email habis (keputusan pemilik 6 November 2026): surat TIDAK dicoba,
+ * tercatat di "Surat belum terkirim" dengan sebab ini, dan HRD membaca
+ * kalimatnya. Satu bunyi untuk semua jalur; `cek:undangan` menguncinya.
+ */
+export const SEBAB_JATAH = 'JATAH';
+
+export function pesanJatahHabis(sebutan: string, pukul: string): string {
+  return `Surat ke ${sebutan} belum terkirim: jatah email ${BATAS_EMAIL_SEKALI}/jam habis, coba lagi setelah pukul ${pukul}.`;
+}
+
+/**
+ * Kapan jatah longgar lagi: baris ke-(n − batas + 1) tertua lewat satu jam —
+ * sesudah itu yang terhitung tinggal batas − 1. Null kalau jatahnya belum habis.
+ */
+export function jamJatahLonggar(waktu: readonly Date[], batas: number = BATAS_EMAIL_SEKALI): Date | null {
+  if (waktu.length < batas) return null;
+  const urut = waktu.map((d) => d.getTime()).sort((a, b) => a - b);
+  return new Date(urut[urut.length - batas] + 60 * 60 * 1000);
+}
+
+/** Jam WIB bentuk HH.MM — zona dipasang tegas, server Vercel berjam UTC. */
+export function pukulWib(d: Date): string {
+  return new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Jakarta' })
+    .format(d)
+    .replace(':', '.');
+}
+
+/**
+ * Satu baris "yang gagal" di kabar pengiriman massal. Kalimat jatah sudah
+ * menyebut orangnya, jadi tidak diberi awalan nama lagi.
+ */
+export function tulisGagalKirim(nama: string, awalan: string, email: { alasan?: string; sebab?: string } | null | undefined): string {
+  if (email?.sebab === SEBAB_JATAH && email.alasan) return `${email.alasan} Tersimpan di Surat belum terkirim.`;
+  return `${nama}: ${awalan} — ${email?.alasan ?? 'sebab tidak diketahui'}`;
+}
+
 export function pesanBatasEmail(jumlah: number): string {
   return (
     `Email paling banyak ${BATAS_EMAIL_SEKALI} sekaligus — yang dipilih ${jumlah}. ` +

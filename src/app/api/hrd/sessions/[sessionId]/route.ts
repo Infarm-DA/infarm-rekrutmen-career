@@ -39,7 +39,8 @@ import { keputusanHasilTes, PESAN_LOLOS_TES_TEKNIS, pilihTidakLolos } from '@/li
 import { bacaTabSatuLamaran, dasarTidakLolos } from '@/lib/hitung-tab';
 import { rebuildCandidateLink } from '@/lib/candidate-token';
 import { sebutanPosisi } from '@/lib/lowongan';
-import { teksEmailTerakhir, templateUntuk } from '@/lib/kiriman';
+import { jatahEmailHabis, teksEmailTerakhir, templateUntuk } from '@/lib/kiriman';
+import { penolakanAktif } from '@/lib/env';
 import { isiTemplateKiriman } from '@/lib/template-kiriman';
 import { naskahEmailInterview, PESAN_TEMPLATE_EMAIL_BELUM } from '@/lib/naskah-interview';
 import { POLA_JAM, POLA_TANGGAL, periksaGantiLink, periksaSesuaikanTes, periksaAlasanBuka } from '@/lib/sesi-buka';
@@ -668,7 +669,7 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
           };
         }
 
-        const hasil = await kirimUndanganTest({
+        const hasil = (await jatahEmailHabis(namaUlang ?? tujuan)) ?? await kirimUndanganTest({
           ke: tujuan,
           nama: namaUlang,
           // Link LAMA disusun ulang — tidak ada yang diterbitkan, tidak ada
@@ -888,10 +889,13 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
           const ke = tujuan ? emailKandidat(tujuan) : null;
 
           if (ke) {
-            const email = await kirimPenolakan({
-              ke,
-              nama: tujuan?.candidate?.fullName ?? null,
-            });
+            // Surat yang dimatikan lewat env tidak berangkat, jadi tidak ditahan jatah.
+            const email =
+              (penolakanAktif() ? await jatahEmailHabis(tujuan?.candidate?.fullName ?? ke) : null) ??
+              (await kirimPenolakan({
+                ke,
+                nama: tujuan?.candidate?.fullName ?? null,
+              }));
             // Surat yang sengaja dimatikan bukan kegagalan yang perlu dibereskan.
             if (email.terkirim || email.sebab !== 'DIMATIKAN') {
               await catatKirim({
