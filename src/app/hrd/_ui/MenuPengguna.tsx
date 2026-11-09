@@ -70,7 +70,7 @@ export function MenuPengguna({
         title={email}
         onClick={() => setBuka((b) => !b)}
         className={`inline-flex max-w-[11rem] items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-isi font-medium transition sm:max-w-none ${
-          aktif || buka ? 'bg-brand-100 text-brand-800' : 'text-tinta hover:bg-zinc-100'
+          aktif || buka ? 'bg-white text-brand-800' : 'text-white hover:bg-brand-700'
         }`}
       >
         <span className="truncate">

@@ -415,6 +415,9 @@ bagian 8. Kalau ragu, samakan dengan mockup, bukan dengan tampilan lama.
 - **"Cara kerja halaman ini" = tombol pop-up** (`_ui/CaraKerja.tsx`) di baris
   judul, rata kanan, lewat prop `bantuan` pada `PageHeader` — bukan `Rincian`
   lipat di atas isi halaman (21 Oktober 2026).
+- **Bilah atas HRD berlatar hijau merek** (`brand-600`, sama dengan tombol utama; keputusan
+  pemilik 9 November 2026, menyimpang dari mockup yang putih): wordmark putih, REKRUTMEN
+  `brand-100`, pil aktif putih bertulisan `brand-800`, pil lain putih dengan sentuhan `brand-700`.
 - **Bilah atas HRD** menggantikan sidebar, **satu baris setinggi 56px yang
   tidak pernah membungkus** (20 Oktober 2026): wordmark "infarm" + REKRUTMEN
   cokelat, menu pil enam butir — Kandidat · Progress rekrutmen · Surat belum

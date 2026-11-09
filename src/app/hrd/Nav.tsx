@@ -132,8 +132,8 @@ export default function Nav({ items }: { items: NavItem[] }) {
             aria-current={aktif ? 'page' : undefined}
             className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-isi transition ${
               aktif
-                ? 'bg-brand-100 font-semibold text-brand-800 hover:text-brand-800'
-                : 'text-zinc-600 hover:bg-zinc-100 hover:text-tinta'
+                ? 'bg-white font-semibold text-brand-800 hover:text-brand-800'
+                : 'text-white/90 hover:bg-brand-700 hover:text-white'
             }`}
           >
             {item.label}

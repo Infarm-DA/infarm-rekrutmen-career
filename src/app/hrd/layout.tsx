@@ -144,13 +144,14 @@ export default async function HrdLayout({ children }: { children: React.ReactNod
         Lebarnya dari KELAS_WADAH — kelas yang sama dengan <main> di bawah,
         supaya wordmark sejajar dengan judul halaman.
       */}
-      <header className="sticky top-0 z-20 border-b border-zinc-200 bg-white print:hidden">
+      {/* Latar hijau merek (9 November 2026, keputusan pemilik), sama dengan tombol utama. */}
+      <header className="sticky top-0 z-20 border-b border-brand-700 bg-brand-600 print:hidden">
         <div className={`${KELAS_WADAH} flex h-14 flex-nowrap items-center gap-4 lg:gap-6`}>
           {/* Wordmark huruf kecil semua, seperti di mockup — bukan "Infarm":
               itulah cara nama perusahaannya ditulis di logonya sendiri. */}
           <Link href="/hrd" className="flex shrink-0 items-baseline gap-2 hover:text-inherit">
-            <span className="font-judul text-wordmark font-bold text-brand-600">infarm</span>
-            <span className="text-meta font-semibold uppercase tracking-label text-soil">
+            <span className="font-judul text-wordmark font-bold text-white">infarm</span>
+            <span className="text-meta font-semibold uppercase tracking-label text-brand-100">
               Rekrutmen
             </span>
           </Link>
