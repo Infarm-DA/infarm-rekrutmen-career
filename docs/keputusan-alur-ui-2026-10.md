@@ -1290,6 +1290,12 @@ pengaturannya `docs/rencana/uji-preview-vercel.md`.
 
 Membalik sebagian K2 untuk Preview saja.
 
+## 9l. Bilah atas HRD berwarna hijau (keputusan pemilik 9 November 2026)
+
+Latar bilah atas `brand-600`, sama dengan tombol utama "+ Input lamaran". Menyimpang dari mockup
+Oktober 2026 (bilah putih). Wordmark putih, "REKRUTMEN" hijau muda, pil menu aktif putih, jam hijau
+muda; lencana STAGING dan angka merah tidak berubah. Hanya tampilan, tanpa perubahan perilaku.
+
 ## 10. Keputusan lama yang dibatalkan
 
 | Keputusan lama (CLAUDE.md) | Diganti dengan |
