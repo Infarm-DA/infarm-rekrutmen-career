@@ -1664,6 +1664,20 @@ Hal lain yang perlu diingat:
   membatalkan penghentian yang masih tertunda. **Jangan kembalikan** pola "buka
   izin di setiap penekanan" pada elemen yang dipakai aba-aba.
 
+  **Jalur utama sejak 10 November 2026: Web Audio dengan rekaman yang DITANAM**
+  (`aba-aba-suara.ts` + `aba-pindah-data.ts`, base64 dari `public/suara/pindah.mp3`).
+  Uji HP Android hari itu: aba-aba berhenti di menit ke-4,5 tanpa tombol "Aktifkan
+  suara". Chrome Android memutar `<audio>` lewat pemutar media sistem yang dilepas
+  kalau menganggur lalu MENGUNDUH ULANG berkasnya; unduhan yang gagal menandai rekaman
+  rusak, dan pengucap cadangan di Android sering diam tanpa galat. Sekarang rekaman
+  didekode sekali jadi AudioBuffer (tidak pernah diunduh di tengah tes), konteksnya
+  dibangunkan di setiap penekanan kandidat dan saat halaman kembali terlihat, dan di
+  iPhone sesi audionya `playback` supaya sakelar senyap tidak membisukannya. `<audio>`
+  dan pengucap tinggal cadangan kalau konteks belum bisa berbunyi. **Kalau rekaman di
+  `public/suara/` diganti, bangkitkan ulang `aba-pindah-data.ts`** — kalau tidak, yang
+  terdengar tetap rekaman lama. Diuji `uji/skenario/k2-suara.spec.ts` (mp3 diblokir +
+  audio dijeda 2×: 11/11 aba-aba berbunyi).
+
   Aba-aba yang sudah lewat sebelum halaman dibuka kembali **tidak** diucapkan
   susulan, dan ucapannya **berhenti pada aba-aba ke-31**: yang ke-32 menyuruh
   kandidat menekan sekali lebih banyak daripada sasarannya, lalu kelebihan itu

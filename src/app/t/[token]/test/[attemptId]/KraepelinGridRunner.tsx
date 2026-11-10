@@ -7,6 +7,7 @@ import { PenandaLatihan } from './PenandaLatihan';
 import { PesanKoneksi, useKoneksiWaktu } from './KoneksiWaktu';
 import { AMBANG_PESAN_KONEKSI, bacaStatusWaktu, jedaUlang } from '@/lib/waktu-sinkron';
 import { antreanUrut, type HasilKirim } from '@/lib/antrean-urut';
+import { buatMesinAba, type MesinAba } from './aba-aba-suara';
 
 /**
  * Layar pengerjaan Kraepelin bentuk KOTAK.
@@ -230,6 +231,11 @@ export default function KraepelinGridRunner({
    * peramban, bukan ke diam.
    */
   const rekaman = useRef<HTMLAudioElement | null>(null);
+  /**
+   * Mesin Web Audio (10 November 2026) — jalur UTAMA aba-aba; `rekaman` dan pengucap
+   * peramban tinggal cadangan. Lihat `aba-aba-suara.ts` untuk sebabnya.
+   */
+  const mesin = useRef<MesinAba | null>(null);
   const rekamanSiap = useRef(false);
   /**
    * Izin pemutaran dari peramban SUDAH terbuka (15 September 2026).
@@ -304,6 +310,9 @@ export default function KraepelinGridRunner({
   const siapkanAudio = useCallback(() => {
     if (typeof window === 'undefined') return;
 
+    if (!mesin.current) mesin.current = buatMesinAba();
+    mesin.current.siapkan();
+
     // Rekaman lebih dulu. Elemennya dibuat sekali dan dipakai terus — elemen
     // baru tiap aba-aba berarti berkasnya dimuat ulang tiap 15 detik, dan yang
     // pertama kali gagal justru saat jaringannya sedang tersendat.
@@ -356,13 +365,13 @@ export default function KraepelinGridRunner({
 
     try {
       if (!('speechSynthesis' in window)) {
-        setSuaraMati(!el);
+        setSuaraMati(!el && !mesin.current?.didukung);
         return;
       }
       suara.current = pilihSuara();
       setSuaraMati(false);
     } catch {
-      setSuaraMati(!el);
+      setSuaraMati(!el && !mesin.current?.didukung);
     }
   }, [pilihSuara]);
 
@@ -376,6 +385,10 @@ export default function KraepelinGridRunner({
    */
   const bunyikan = useCallback(() => {
     if (typeof window === 'undefined') return;
+
+    // Jalur utama: rekaman yang ditanam, lewat Web Audio. Cadangan di bawah hanya
+    // kalau konteksnya belum bisa berbunyi saat ini.
+    if (mesin.current?.bunyikan()) return;
 
     const el = rekaman.current;
     if (el && rekamanSiap.current) {
@@ -624,6 +637,8 @@ export default function KraepelinGridRunner({
         window.speechSynthesis.cancel();
       }
       rekaman.current?.pause();
+      mesin.current?.tutup();
+      mesin.current = null;
     },
     [],
   );
