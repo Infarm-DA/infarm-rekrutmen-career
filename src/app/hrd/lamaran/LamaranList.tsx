@@ -5507,9 +5507,9 @@ export default function LamaranList({
                     labelLanjut: 'Ya, kirim semua',
                     catatan: (
                       <>
-                        Link formulir baru berlaku {undanganMassalHari} hari. Yang belum mengisi
-                        menerima link yang sama, yang sudah mengisi tidak dikirimi lagi. Link lama
-                        yang kedaluwarsa diperpanjang {undanganMassalHari} hari.
+                        Link baru berlaku {undanganMassalHari} hari. Yang sudah punya link menerima link
+                        yang sama (diperpanjang kalau sudah kedaluwarsa). Yang sudah mengisi tidak
+                        dikirimi lagi.
                       </>
                     ),
                     jalankan: () => {

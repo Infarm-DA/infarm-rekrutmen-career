@@ -81,7 +81,7 @@ Diterapkan: **semua 103 baris prioritas tinggi** (bertanda ✅ batch 1 di kolom 
 | candidate-session.ts:189 | lewat commit kode, bukan teks | perlu `namaUntukKandidat` (poin 1) |
 | StartPanel.tsx:18 | "Menutup atau memuat ulang halaman tidak mereset waktu." | 2 huruf lebih panjang dari aslinya. Garis miring ("Menutup/memuat") lebih sulit dibaca |
 | StartPanel.tsx:68 | "Gagal memulai tes. …" | awalan dicek uji/audit/runner-offline.ts, regexnya ikut diganti ke "tes" |
-| KraepelinGridRunner.tsx:517 | "Jawaban belum terkirim. Jangan tutup halaman ini, lalu muat ulang." | Kraepelin tidak punya tombol kirim selama masih ada soal. Pengiriman ulang otomatis hanya terjadi saat waktu tes habis (metronom, jeda 2/5/10 dtk). Kalau "Kirim jawaban" setelah soal ke-130 gagal sebelum waktu habis, ulangannya baru di menit ke-8, dan simulasi tidak mengulang sama sekali. Jadi klaim "mengirim ulang otomatis" tidak dipakai |
+| KraepelinGridRunner.tsx:517 | "Jawaban belum terkirim, tapi yang sudah dijawab tetap tersimpan. Muat ulang halaman ini." | Tombol "Kirim jawaban" baru muncul setelah soal ke-130. Jawaban disimpan ke server satu per satu, jadi memuat ulang tidak menghilangkannya: jalur waktu habis langsung mengirim lagi, jalur tombol menampilkan "Kirim jawaban" lagi. Pengiriman ulang otomatis hanya terjadi saat waktu tes habis (metronom, jeda 2/5/10 dtk). Kalau "Kirim jawaban" setelah soal ke-130 gagal sebelum waktu habis, ulangannya baru di menit ke-8, dan simulasi tidak mengulang sama sekali. Jadi klaim "mengirim ulang otomatis" tidak dipakai |
 | route kandidat start/profile/bagian | "Link ini sudah tidak berlaku. …" (bukan PESAN_SESI_HABIS) | kandidat tidak login, jadi "sesi login" salah arti. Lima route kandidat lain yang berbunyi "Sesi tidak valid." tidak ada di baris audit dan dibiarkan |
 | KraepelinGridProfile.tsx:692 | "PINDAH baru terjadi" (bukan "ditekan") | kartu yang sama dipakai hasil v1 (PINDAH otomatis) dan v2/v3 (ditekan kandidat) |
 | lamaran/page.tsx:1233 | tanpa kata "email" | tidak boleh lebih panjang dari aslinya |
@@ -96,8 +96,8 @@ Diterapkan: **semua 103 baris prioritas tinggi** (bertanda ✅ batch 1 di kolom 
 
 ### Revisi sesudah review batch 1 (10 November 2026)
 
-- Kraepelin: pesan gagal kirim jadi "Jawaban belum terkirim. Jangan tutup halaman ini, lalu muat ulang." (lihat baris KraepelinGridRunner di atas).
-- Undangan interview massal: "Link formulir baru berlaku N hari. Yang belum mengisi menerima link yang sama, yang sudah mengisi tidak dikirimi lagi. Link lama yang kedaluwarsa diperpanjang N hari." Diperiksa ke `siapkanFormulir()`: link lama yang belum diisi dipakai lagi dengan masa berlaku lamanya, dan baru diperpanjang N hari kalau sudah kedaluwarsa.
+- Kraepelin: pesan gagal kirim jadi "Jawaban belum terkirim, tapi yang sudah dijawab tetap tersimpan. Muat ulang halaman ini." (lihat baris KraepelinGridRunner di atas).
+- Undangan interview massal: "Link baru berlaku N hari. Yang sudah punya link menerima link yang sama (diperpanjang kalau sudah kedaluwarsa). Yang sudah mengisi tidak dikirimi lagi." Diperiksa ke `siapkanFormulir()`: link lama yang belum diisi dipakai lagi dengan masa berlaku lamanya, dan baru diperpanjang N hari kalau sudah kedaluwarsa.
 - Sesuaikan tes: "Link lama langsung mati, termasuk untuk kandidat yang sedang mengerjakan. **Kirim link barunya ke kandidat.**"
 - Kartu hasil di /u: norma Kraepelin "Skor 1–7 belum bisa ditentukan karena norma belum dipasang. Admin perlu memasangnya lalu menghitung ulang." Kartu CFIT & Kraepelin tidak lagi menyebut menu "Psikotes". Tidak ada lagi kalimat perintah ke pembaca di kartu yang tampil di /u (tombol PAPI "Lihat soal…" hanya ada di layar HRD).
 - "paket tesnya tidak bisa dibaca" → "paket tesnya belum bisa ditentukan" (kiriman/route.ts, lamaran-aksi.ts, sessions.ts).

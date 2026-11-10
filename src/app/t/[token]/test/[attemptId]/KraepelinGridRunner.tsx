@@ -514,7 +514,7 @@ export default function KraepelinGridRunner({
       if (!res.ok && res.status !== 409) {
         tundaKirimUlang();
         setMenutup(false);
-        setPesan('Jawaban belum terkirim. Jangan tutup halaman ini, lalu muat ulang.');
+        setPesan('Jawaban belum terkirim, tapi yang sudah dijawab tetap tersimpan. Muat ulang halaman ini.');
         return;
       }
     } catch {
