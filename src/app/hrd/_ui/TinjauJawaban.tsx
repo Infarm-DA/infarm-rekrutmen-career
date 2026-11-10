@@ -124,7 +124,7 @@ export default function TinjauJawaban({
           // mengirim surat adalah tindakan yang tidak bisa ditarik, dan
           // menggabungkannya dengan keputusan meninjau berarti ada email yang
           // meninggalkan server sebelum HRD sempat memeriksa daftarnya.
-          'Ditandai lanjut. Orangnya pindah ke tahap berikutnya — belum ada yang dikirim.'
+          'Ditandai lanjut dan pindah ke tahap berikutnya. Belum ada yang dikirim.'
         : 'Ditandai cadangan. Belum ada yang dikirim.',
     );
   }
@@ -269,8 +269,8 @@ export default function TinjauJawaban({
                 `ui-reference`: yang menutup di kiri, yang melanjutkan di kanan. */}
             <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
               <span className="min-w-[16rem] flex-1 text-meta text-tinta-redup">
-                {tulisanLanjut} hanya memindahkan kandidat — tidak mengirim apa pun; pengirimannya
-                dari tab tujuan.{tidakLolos && ' Tidak lolos membuka pilihan kabar lebih dulu.'}
+                {tulisanLanjut} hanya memindahkan kandidat, tidak mengirim apa pun. Kirim dari tab
+                tujuan.{tidakLolos && ' Tidak lolos membuka pilihan kabar lebih dulu.'}
               </span>
               <button
                 onClick={() => tidakLolos?.(catatan.trim())}

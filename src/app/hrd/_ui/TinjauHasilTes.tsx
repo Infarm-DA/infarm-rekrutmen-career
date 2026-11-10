@@ -514,7 +514,7 @@ export default function TinjauHasilTes({
         ? // Kalimatnya menyebut ke mana orangnya pindah. Tanpa itu, HRD yang
           // menekan "lanjut interview" akan mencarinya di tab yang sedang
           // dibuka dan menemukannya hilang.
-          `Ditandai lolos. Orangnya pindah ke tab “${tujuanTampil}” — belum ada yang dikirim.`
+          `Ditandai lolos dan pindah ke tab “${tujuanTampil}”. Belum ada yang dikirim.`
         : decision === 'RESERVE'
           ? 'Ditandai cadangan. Belum ada yang dikirim.'
           : 'Ditandai tidak lolos. Surat penolakan dikirim ke alamat emailnya.',
@@ -866,7 +866,7 @@ export default function TinjauHasilTes({
               id="catatan-hasil"
               value={catatan}
               onChange={(e) => setCatatan(e.target.value)}
-              placeholder="Catatan HRD — tidak sampai ke kandidat"
+              placeholder="Catatan HRD, tidak dikirim ke kandidat"
               maxLength={2000}
               className={`${KELAS_ISIAN} mt-1 w-full`}
             />

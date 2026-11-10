@@ -313,7 +313,7 @@ export default function JendelaTidakLolos({
           alasan: !json.wa
             ? (json.waAlasan ?? 'Nomor tidak terbaca.')
             : !json.wa.kirimanId
-              ? 'Ditandai tidak lolos, tetapi gagal masuk antrean WhatsApp — kabari dari ponsel Anda.'
+              ? 'Ditandai tidak lolos, tapi gagal masuk antrean WhatsApp. Kabari dari ponsel Anda.'
               : null,
         });
       }
@@ -325,10 +325,10 @@ export default function JendelaTidakLolos({
       onAntrean(antrean);
     }
     selesai(
-      `${n} kandidat ditandai tidak lolos — tercatat “gugur di ${tabLamaranLabel[tahap].text}”.` +
+      `${n} kandidat ditandai tidak lolos (tercatat “gugur di ${tabLamaranLabel[tahap].text}”).` +
         (kabar === 'TIDAK' ? ' Tidak ada kabar yang dikirim.' : '') +
         (tidakDiproses.length > 0
-          ? ` Dihentikan — BELUM ditandai (tetap di tabnya): ${tidakDiproses.join(', ')}.`
+          ? ` Dihentikan. Belum ditandai (tetap di tabnya): ${tidakDiproses.join(', ')}.`
           : ''),
       gagal,
     );
@@ -497,7 +497,7 @@ export default function JendelaTidakLolos({
             {kabar === 'EMAIL'
               ? 'Tercatat terkirim atau gagal.'
               : kabar === 'WHATSAPP'
-                ? 'Antrean, dibuka satu per satu oleh Anda — tidak ada catatan terkirim.'
+                ? 'Antrean yang Anda buka satu per satu. Tidak ada catatan terkirim.'
                 : 'Hanya dicatat di aplikasi.'}
             {!penolakanMenyala && ' Surat penolakan lewat email sedang dimatikan.'}
           </p>

@@ -136,9 +136,9 @@ export function TanyaHentikan({
   return (
     <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-900" role="alert">
       <p>
-        <strong>Pengiriman sedang berjalan{maju ? ` (${maju.selesai}/${maju.total})` : ''}.</strong> Menghentikannya
-        sekarang memotong sisanya — kandidat yang belum diproses tetap “belum dikirim”, dan namanya disebut
-        sesudah berhenti. Yang sedang dikirim saat ini tetap diselesaikan.
+        <strong>Pengiriman sedang berjalan{maju ? ` (${maju.selesai}/${maju.total})` : ''}.</strong> Kalau
+        dihentikan, kandidat yang belum diproses tetap “belum dikirim” dan namanya disebut sesudahnya. Yang
+        sedang dikirim tetap diselesaikan.
       </p>
       <div className="mt-2 flex gap-2">
         <button type="button" onClick={lanjut} className={kelasTombol('sekunder', 'kecil')}>
@@ -198,7 +198,7 @@ export type Antrean = {
 const JUDUL: Record<'PRESCREENING' | 'PSIKOTES' | 'PRESCREENING_WA', string> = {
   PRESCREENING: 'Kirim prescreening',
   PSIKOTES: 'Kirim link psikotes',
-  PRESCREENING_WA: 'Kirim prescreening — WhatsApp',
+  PRESCREENING_WA: 'Kirim prescreening (WhatsApp)',
 };
 
 const labelBagian = 'text-label font-semibold uppercase tracking-label text-soil';
@@ -522,7 +522,7 @@ export default function JendelaKirim({
       });
       const email = json.email as { terkirim: boolean; alasan?: string } | null | undefined;
       if (!ok) gagal.push(`${k.nama}: ${String(json.message ?? 'gagal')}`);
-      else if (email && !email.terkirim) gagal.push(`${k.nama}: tautan terbit, email tidak terkirim — ${email.alasan ?? ''}`);
+      else if (email && !email.terkirim) gagal.push(`${k.nama}: link terbit, email gagal terkirim. ${email.alasan ?? ''}`);
       else n += 1;
       tandaiCatatanKirim(k.id);
     }
@@ -534,7 +534,7 @@ export default function JendelaKirim({
         ? `${n} ${jenis === 'PRESCREENING' ? 'prescreening' : 'link psikotes'} terkirim lewat email.`
         : 'Tidak ada yang terkirim.') +
         (tidakDiproses.length > 0
-          ? ` Pengiriman dihentikan — BELUM dikirimi (tetap "belum dikirim"): ${tidakDiproses.join(', ')}.`
+          ? ` Pengiriman dihentikan. Belum dikirimi (tetap “belum dikirim”): ${tidakDiproses.join(', ')}.`
           : ''),
       gagal,
     );
@@ -664,7 +664,7 @@ export default function JendelaKirim({
         lewatWa
           ? 'Yang dicatat hanya jam WA dibuka & judul template. Tidak ada yang terkirim otomatis.'
           : saluran === 'EMAIL'
-            ? 'Sebelum berangkat, aplikasi menegaskan: surat apa, ke siapa, ke alamat mana.'
+            ? 'Sebelum dikirim, aplikasi menampilkan surat, penerima, dan alamatnya.'
             : 'Tautan diterbitkan saat antrean disiapkan. Tidak ada yang terkirim otomatis.'
       }
       kaki={
@@ -719,9 +719,9 @@ export default function JendelaKirim({
             {ulang && (
               <KotakPeringatan>
                 <p>
-                  <strong>Link lama kandidat ini sudah MATI.</strong> Paket tesnya baru saja disesuaikan,
-                  dan yang berlaku sekarang hanya link baru. Kandidat <strong>harus diberi tahu</strong> —
-                  kirim lewat email atau WhatsApp di bawah. Tes yang sudah selesai dikerjakan tidak hilang.
+                  <strong>Link lama kandidat ini sudah mati.</strong> Paket tesnya baru disesuaikan, jadi
+                  hanya link baru yang berlaku. Kandidat <strong>harus diberi tahu</strong> lewat email atau
+                  WhatsApp di bawah. Tes yang sudah selesai tidak hilang.
                 </p>
               </KotakPeringatan>
             )}
@@ -904,8 +904,8 @@ export default function JendelaKirim({
               <KotakPeringatan>
                 <p>
                   <strong>Tidak ada yang terkirim otomatis.</strong> Aplikasi hanya menyiapkan nomor dan
-                  pesan. Anda membuka WhatsApp satu per satu dan menekan Kirim sendiri — beri jeda antar
-                  pesan supaya nomor tidak ditandai spam. WhatsApp tidak punya catatan terkirim atau gagal.
+                  pesan. Buka WhatsApp satu per satu lalu tekan Kirim sendiri. Beri jeda antarpesan supaya
+                  nomor tidak ditandai spam. WhatsApp tidak mencatat pesan terkirim atau gagal.
                 </p>
               </KotakPeringatan>
             )}
@@ -1433,7 +1433,7 @@ export function AntreanWa({
       // Server MENOLAK: keadaan kandidat berubah sejak pesan disiapkan.
       gantiButir(kunci, {
         gagalCatat: {
-          pesan: `WhatsApp sudah terbuka, tetapi JANGAN tekan Kirim — ${String(json.message ?? 'kandidat ini sudah tidak layak dikirimi pesan ini.')}`,
+          pesan: `WhatsApp sudah terbuka, tapi JANGAN tekan Kirim: ${String(json.message ?? 'kandidat ini sudah tidak layak dikirimi pesan ini.')}`,
           ulangi: false,
         },
         teks: null,
@@ -1470,8 +1470,8 @@ export function AntreanWa({
       <div className="space-y-4">
         <KotakPeringatan>
           <p>
-            <strong>Tidak ada yang terkirim otomatis.</strong> Buka WhatsApp satu per satu dan tekan
-            Kirim sendiri — beri jeda antar pesan supaya nomor tidak ditandai spam.
+            <strong>Tidak ada yang terkirim otomatis.</strong> Buka WhatsApp satu per satu lalu tekan
+            Kirim sendiri. Beri jeda antarpesan supaya nomor tidak ditandai spam.
           </p>
         </KotakPeringatan>
         <p className="text-meta text-tinta-redup">
