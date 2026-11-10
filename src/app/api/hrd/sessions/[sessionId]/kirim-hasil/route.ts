@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { getApiHrdUser } from '@/lib/guards';
+import { PESAN_GALAT_SERVER } from '@/lib/galat-klien';
 import {
   HasilLinkError,
   SCREENING_UNTUK_HASIL,
@@ -204,11 +205,18 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
        * disusun: user yang bukan milik lowongan itu, atau tidak ada hasil sama
        * sekali.
        */
-      const pesan =
-        error instanceof HasilLinkError || error instanceof Error
-          ? error.message
-          : 'Pengiriman gagal.';
-      gagalKeras.push(pesan);
+      // Hanya pesan domain (HasilLinkError) yang diteruskan apa adanya. Galat
+      // lain bisa memuat pesan Prisma atau SMTP mentah (nama tabel, host,
+      // perintah server), jadi cukup ditulis ke log server.
+      if (error instanceof HasilLinkError) {
+        gagalKeras.push(error.message);
+      } else {
+        console.error(
+          '[kirim-hasil] gagal sebelum surat disusun:',
+          error instanceof Error ? `${error.name}: ${error.message}` : error,
+        );
+        gagalKeras.push(PESAN_GALAT_SERVER);
+      }
     }
   }
 
