@@ -6,7 +6,7 @@
  *   npx tsx uji/audit/waktu-500.ts
  *
  * Untuk tiap runner: sesi uji "UJI-AUDIT —" dengan profil sudah lengkap, tekan
- * "Mulai test sekarang", lalu route `/time` dipaksa menjawab galat:
+ * "Mulai tes sekarang", lalu route `/time` dipaksa menjawab galat:
  *   1. SEKALI 500  → tes TIDAK boleh berakhir di layar.
  *   2. TERUS 500   → tetap tidak berakhir, dan pesan koneksi tampil.
  *   3. 403         → BOLEH berakhir: itu jawaban definitif server.
@@ -63,7 +63,7 @@ async function jalankan(page: Page, jalur: string, galat: (ke: number) => number
   await page.goto(BASE + jalur, { waitUntil: 'networkidle', timeout: 180_000 });
   // Mode dev: klik sebelum React terhidrasi tidak berbuat apa pun. Ulangi
   // sampai route `start` benar-benar menjawab.
-  const tombol = page.getByRole('button', { name: /Mulai test sekarang/ });
+  const tombol = page.getByRole('button', { name: /Mulai tes sekarang/ });
   for (let i = 0; ; i++) {
     const mulai = page.waitForResponse((r) => r.url().endsWith('/start') && r.request().method() === 'POST', { timeout: 10_000 });
     await tombol.click({ timeout: 120_000 }).catch(() => undefined);

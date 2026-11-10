@@ -57,7 +57,7 @@ export async function POST(
 
   const guard = await resolveCandidateSession(params.token);
   if (!guard.ok) {
-    return NextResponse.json({ message: 'Sesi tidak valid.', code: guard.error }, { status: 403 });
+    return NextResponse.json({ message: 'Link ini sudah tidak berlaku. Muat ulang halaman untuk melihat keterangannya.', code: guard.error }, { status: 403 });
   }
   if (!guard.session.attempts.some((a) => a.id === params.attemptId)) {
     return NextResponse.json({ message: 'Test tidak ditemukan.' }, { status: 404 });

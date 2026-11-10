@@ -261,7 +261,7 @@ export default function FormScreeningKandidat({
     );
     setMasalah(temuan);
     if (temuan.length > 0) {
-      setKabar('Ada isian yang belum benar di langkah ini.');
+      setKabar('Ada isian yang belum benar di langkah ini. Periksa keterangan merah di atas.');
       return false;
     }
     setKabar(null);
@@ -280,9 +280,9 @@ export default function FormScreeningKandidat({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ aksi: 'SIMPAN_SEMENTARA', langkah: ke, isian }),
       });
-      setSimpanKabar(res.ok ? 'Isian tersimpan sementara.' : 'Isian belum tersimpan sementara — jangan tutup halaman ini.');
+      setSimpanKabar(res.ok ? 'Isian tersimpan sementara.' : 'Isian belum tersimpan sementara. Jangan tutup halaman ini.');
     } catch {
-      setSimpanKabar('Isian belum tersimpan sementara — jangan tutup halaman ini.');
+      setSimpanKabar('Isian belum tersimpan sementara. Jangan tutup halaman ini.');
     }
   }
 
@@ -314,14 +314,14 @@ export default function FormScreeningKandidat({
       const out = await res.json().catch(() => null);
       if (!res.ok) {
         setMasalah(out?.masalah ?? []);
-        setKabar(out?.message ?? 'Pengiriman gagal. Coba lagi.');
+        setKabar(out?.message ?? 'Jawaban belum terkirim. Tekan tombolnya sekali lagi.');
         return;
       }
       setSelesai(out?.pesanSelesai ?? 'Terima kasih. Jawaban Anda sudah kami terima.');
     } catch {
       // Jaringan yang putus di tengah kiriman: yang dilarang adalah membiarkan
       // orang mengira jawabannya masuk padahal tidak.
-      setKabar('Sambungan terputus. Jawaban Anda belum terkirim — coba lagi.');
+      setKabar('Sambungan terputus, jawaban Anda belum terkirim. Periksa internet Anda, lalu coba lagi.');
     } finally {
       setSibuk(false);
     }
@@ -349,7 +349,7 @@ export default function FormScreeningKandidat({
       const out = await res.json().catch(() => null);
       if (!res.ok) {
         setMasalah(out?.masalah ?? []);
-        setKabar(out?.message ?? 'Tindakan gagal. Coba lagi.');
+        setKabar(out?.message ?? 'Pilihan Anda belum terkirim. Coba lagi.');
         return;
       }
       setSelesai(
@@ -371,8 +371,8 @@ export default function FormScreeningKandidat({
           <h1 className="mb-2 text-judul-modal font-bold text-tinta">Terkirim</h1>
           <p className="text-zinc-600">{selesai}</p>
           <p className="mt-4 text-dasar text-tinta-redup">
-            Halaman ini sudah tidak perlu dibuka lagi. Jawaban yang sudah dikirim tidak bisa diubah
-            dari sini — hubungi tim rekrutmen kalau ada yang perlu dikoreksi.
+            Halaman ini boleh ditutup. Jawaban yang sudah dikirim tidak bisa diubah di sini. Kalau
+            ada yang perlu dikoreksi, hubungi tim rekrutmen.
           </p>
         </div>
       </main>
@@ -409,8 +409,8 @@ export default function FormScreeningKandidat({
                 />
               </div>
               <p className="mt-1.5 text-meta text-tinta-redup">
-                Isian tersimpan sementara setiap pindah langkah — kalau halaman tertutup, buka lagi
-                tautannya untuk melanjutkan.
+                Isian tersimpan sementara setiap pindah langkah. Kalau halaman tertutup, buka lagi
+                linknya untuk melanjutkan.
               </p>
             </>
           )}
@@ -639,12 +639,11 @@ export default function FormScreeningKandidat({
             <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-4">
               <p className="text-dasar font-medium text-tinta">
                 {naskah
-                  ? 'Jawaban Anda tetap terkirim, beserta keterangan bahwa Anda tidak bersedia dengan SoW. Setelah ini tautan tidak bisa dibuka lagi. Yakin?'
+                  ? 'Jawaban Anda tetap terkirim, dengan catatan Anda tidak menyetujui SoW. Sesudah ini link tidak bisa dibuka lagi. Lanjutkan?'
                   : 'Setelah ini tautan tidak bisa dibuka lagi. Yakin?'}
               </p>
               <p className="mt-1 text-meta text-tinta-redup">
-                Kalau ternyata salah tekan, hubungi tim rekrutmen — mereka masih bisa menerbitkan
-                tautan baru.
+                Kalau salah tekan, hubungi tim rekrutmen. Mereka masih bisa mengirim link baru.
               </p>
               <textarea
                 value={alasan}
@@ -741,8 +740,8 @@ export function IsiBagian({
       {f.ujian && (
         <p className="rounded-xl border border-brand-200 bg-brand-50 p-3 text-dasar text-brand-800">
           <strong>Bagian ini ujian tulis.</strong> Jawabannya dibaca langsung oleh tim
-          rekrutmen — tulis selengkap yang Anda perlukan. Kalau ada yang meminta tautan
-          (portofolio, contoh pekerjaan), pastikan tautannya bisa dibuka orang lain.
+          rekrutmen, jadi tulis selengkap yang Anda perlukan. Kalau soalnya meminta link
+          (portofolio, contoh pekerjaan), pastikan linknya bisa dibuka orang lain.
         </p>
       )}
 

@@ -30,7 +30,7 @@ export type HasilSimpan = 'ok' | 'ulang' | 'lewati' | 'berhenti';
 
 /** Bunyi yang sama dengan Kraepelin kotak — kandidat tidak perlu memilih ulang. */
 export const PESAN_SIMPAN_ULANG =
-  'Koneksi terputus. Lanjutkan saja — jawaban Anda dikirim ulang otomatis begitu tersambung.';
+  'Koneksi terputus. Lanjutkan saja, jawaban Anda dikirim ulang otomatis begitu tersambung.';
 
 /** Tombol kirim ditahan kalau masih ada jawaban yang belum sampai ke server. */
 export const PESAN_BELUM_TERSIMPAN =

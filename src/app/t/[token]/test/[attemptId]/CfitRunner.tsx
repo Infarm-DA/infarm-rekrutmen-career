@@ -565,8 +565,7 @@ export default function CfitRunner({
      */
     return (
       <Pesan>
-        Tes ini belum punya pengaturan bagian dan waktunya, jadi belum bisa dikerjakan. Hubungi tim
-        rekrutmen — mereka perlu menjalankan <code>npm run import:cfit</code> lebih dulu.
+        Tes ini belum siap dikerjakan. Hubungi tim rekrutmen Infarm.
       </Pesan>
     );
   }
@@ -870,16 +869,16 @@ export default function CfitRunner({
             Sisa waktu bagian ini <strong>hangus</strong>, dan{' '}
             {bagianSesudahIni !== null ? (
               <>
-                bagian {berjalan.nomor} <strong>tidak bisa dibuka lagi</strong> — termasuk{' '}
+                bagian {berjalan.nomor} <strong>tidak bisa dibuka lagi</strong>.{' '}
                 {belumLengkap > 0
-                  ? `${belumLengkap} soal yang jawabannya belum lengkap.`
-                  : 'kalau Anda ingin memeriksanya lagi nanti.'}
+                  ? `Masih ada ${belumLengkap} soal yang jawabannya belum lengkap.`
+                  : ''}
               </>
             ) : (
               <>
                 jawaban <strong>tidak bisa diubah lagi</strong>
                 {belumLengkap > 0
-                  ? ` — termasuk ${belumLengkap} soal yang jawabannya belum lengkap.`
+                  ? `. Masih ada ${belumLengkap} soal yang jawabannya belum lengkap.`
                   : '.'}
               </>
             )}
@@ -975,8 +974,8 @@ export default function CfitRunner({
               </button>
               <p className="max-w-xs text-right text-xs text-zinc-500">
                 {bagianSesudahIni !== null
-                  ? 'Tidak wajib — bagian berpindah sendiri saat waktunya habis.'
-                  : 'Tidak wajib — jawaban terkirim sendiri saat waktunya habis.'}
+                  ? 'Tidak wajib. Bagian berpindah sendiri saat waktunya habis.'
+                  : 'Tidak wajib. Jawaban terkirim sendiri saat waktunya habis.'}
               </p>
             </div>
           )}
@@ -1111,8 +1110,8 @@ function LayarInstruksi({
       <div className="mt-5 rounded-lg border border-brand-300 bg-brand-50 p-4 text-sm text-brand-900">
         <p className="font-semibold">Waktu belum berjalan.</p>
         <p className="mt-1">
-          Tonton instruksinya sampai selesai — selama Anda di layar ini, tidak ada waktu yang
-          berkurang. Hitungannya baru mulai setelah Anda menekan tombol di bawah.
+          Tonton instruksinya sampai selesai. Selama Anda di layar ini, waktu belum berkurang.
+          Hitungannya baru mulai setelah Anda menekan tombol di bawah.
         </p>
         <p className="mt-1">
           Setelah waktunya habis, bagian ini tertutup dan tidak bisa dibuka lagi.
@@ -1177,8 +1176,8 @@ function RincianBelumLengkap({
 
   return (
     <div className="mt-2 rounded bg-amber-50 p-2">
-      {baris(`Baru terisi 1 dari ${perluHuruf} huruf — soal`, separuh)}
-      {baris('Belum dijawab — soal', kosong)}
+      {baris(`Baru terisi 1 dari ${perluHuruf} huruf: soal`, separuh)}
+      {baris('Belum dijawab: soal', kosong)}
     </div>
   );
 }

@@ -16,10 +16,10 @@ import { kelasTombol } from '@/app/hrd/_ui/Tombol';
 export const dynamic = 'force-dynamic';
 
 const messages: Record<SessionGuardError, string> = {
-  INVALID_TOKEN: 'Link tidak valid. Pastikan Anda membuka link lengkap dari email undangan.',
+  INVALID_TOKEN: 'Link tidak bisa dibuka. Pastikan Anda membuka link lengkap dari undangan.',
   NOT_FOUND: 'Link tidak ditemukan. Silakan hubungi tim rekrutmen Infarm.',
   EXPIRED: 'Masa berlaku link ini sudah habis. Silakan hubungi tim rekrutmen Infarm.',
-  CANCELLED: 'Sesi test ini dibatalkan. Silakan hubungi tim rekrutmen Infarm.',
+  CANCELLED: 'Link tes ini dibatalkan. Hubungi tim rekrutmen Infarm.',
   ALREADY_COMPLETED: 'Test Anda sudah selesai. Terima kasih.',
 };
 

@@ -32,7 +32,7 @@ export default async function HalamanScreening({ params }: { params: { token: st
           : null;
 
     return (
-      <Kartu judul="Tidak dapat melanjutkan">
+      <Kartu judul={hasil.alasan === 'SUDAH_DIJAWAB' ? 'Jawaban sudah terkirim' : 'Tidak dapat melanjutkan'}>
         <p className="text-zinc-600">{pesanTolak(hasil.alasan)}</p>
 
         {dijawab && (
@@ -40,7 +40,7 @@ export default async function HalamanScreening({ params }: { params: { token: st
             Jawaban Anda tercatat pada <strong>{tanggalPanjang(dijawab)}</strong>.
             {t?.status === StatusScreening.TIDAK_BERSEDIA &&
               (t.agreement && t.namaDiisi
-                ? ' Anda menyatakan tidak bersedia dengan SoW; jawaban Anda tetap diterima dan ditinjau tim rekrutmen.'
+                ? ' Anda tidak menyetujui SoW. Jawaban Anda tetap diterima dan akan ditinjau tim rekrutmen.'
                 : ' Anda menyatakan tidak bersedia melanjutkan.')}
           </p>
         )}

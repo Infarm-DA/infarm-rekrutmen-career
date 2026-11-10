@@ -87,7 +87,7 @@ export function periksaPendidikan(kunci: string, lainnya: string): string | null
     return 'Pendidikan terakhir tidak dikenali.';
   }
   if (perluKeteranganPendidikan(kunci) && lainnya.trim().length < 2) {
-    return 'Tuliskan pendidikan terakhir Anda pada kotak di sebelahnya.';
+    return 'Tuliskan pendidikan terakhir Anda di kotak di bawahnya.';
   }
   return null;
 }

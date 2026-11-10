@@ -24,7 +24,7 @@ const KALIMAT: Record<JenisHalaman, string> = {
   umum: 'Versi baru aplikasi sudah tersedia. Simpan pekerjaan Anda, lalu muat ulang halaman.',
   // Formulir /s: isian yang belum dikirim tidak ikut termuat ulang.
   formulir:
-    'Versi baru aplikasi sudah tersedia. Simpan dulu isian Anda — salin jawaban yang panjang, karena isian yang belum dikirim bisa hilang — lalu muat ulang halaman.',
+    'Versi baru aplikasi sudah tersedia. Salin dulu jawaban yang panjang, karena isian yang belum dikirim bisa hilang. Lalu muat ulang halaman.',
 };
 
 /** Detak pengecekan jadwal; jedanya sendiri dijaga `bolehPeriksa()` (5 menit). */
