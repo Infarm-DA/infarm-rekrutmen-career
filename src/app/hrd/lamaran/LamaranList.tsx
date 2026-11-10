@@ -39,6 +39,7 @@ import JendelaTidakLolos, { JendelaCadangan, JendelaMundur } from '../_ui/Jendel
 import { useTahanKeluar } from '../_ui/useTahanKeluar';
 import { bolehBatalMundur, type BolehKeputusan, type PilihanPindahPsikotes, type PilihanTidakLolos } from '@/lib/tidak-lolos';
 import type { ButirAntreanTersimpan } from '@/lib/kiriman';
+import { tabAntrean } from '@/lib/antrean-tab';
 import { satuLowonganSaja } from '@/lib/hasil-user';
 import type { BarisJawaban } from '@/lib/screening-tampil';
 import { keadaanScreening, type KeadaanScreening } from '@/lib/screening';
@@ -2109,6 +2110,16 @@ export default function LamaranList({
   const [antreanTerbuka, setAntreanTerbuka] = useState(false);
   const antreanRef = useRef<Antrean | null>(null);
   antreanRef.current = antrean;
+  /**
+   * Antrean DIPISAH PER TAB di layar (10 November 2026, permintaan HRD). Butir
+   * yang baru disiapkan ditandai tab yang sedang dibuka; butir dari server lewat
+   * `tabAntrean()`. Server tetap menyimpan satu antrean per akun.
+   */
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
+  const diTabIni = (b: ButirAntrean) => (b.tab ?? tab) === tab;
+  const butirTab = antrean?.butir.filter(diTabIni) ?? [];
+  const antreanTab: Antrean | null = antrean && butirTab.length > 0 ? { ...antrean, butir: butirTab } : null;
   const [antreanMemuat, setAntreanMemuat] = useState(false);
   const muatAntrean = useCallback(async (tambahan: ButirAntrean[] = []) => {
     setAntreanMemuat(true);
@@ -2119,7 +2130,8 @@ export default function LamaranList({
     }
   }, []);
   const muatAntreanIsi = async (tambahan: ButirAntrean[] = []) => {
-    const lama = [...(antreanRef.current?.butir ?? []), ...tambahan];
+    const baru = tambahan.map((b) => ({ ...b, tab: b.tab ?? tabRef.current }));
+    const lama = [...(antreanRef.current?.butir ?? []), ...baru];
     const kenal = lama.map((b) => b.kirimanId).filter((id): id is string => Boolean(id));
     const json = (await fetch('/api/hrd/kiriman', {
       method: 'POST',
@@ -2131,7 +2143,7 @@ export default function LamaranList({
     if (!json) {
       // Server tidak terjangkau: yang di memori dipertahankan apa adanya, dan
       // setiap butir tetap diperiksa server saat "Siapkan pesan" ditekan.
-      if (tambahan.length > 0) setAntrean((a) => ({ judul: 'Antrean WhatsApp', butir: [...(a?.butir ?? []), ...tambahan] }));
+      if (baru.length > 0) setAntrean((a) => ({ judul: 'Antrean WhatsApp', butir: [...(a?.butir ?? []), ...baru] }));
       return;
     }
     const dariServer = new Map((json.butir ?? []).map((b) => [b.kirimanId, b]));
@@ -2149,7 +2161,7 @@ export default function LamaranList({
       if (s) {
         // Teks bertautan dari memori DIBUANG — harus disiapkan ulang, karena
         // keadaan kandidat bisa berubah sejak ia disusun.
-        hasil.push({ ...b, e164: s.e164, tampil: s.tampil, teks: null, alasan: null });
+        hasil.push({ ...b, e164: s.e164, tampil: s.tampil, teks: null, alasan: null, tab: tabAntrean(s.jenis, s.tahap) });
         dariServer.delete(b.kirimanId);
       } else {
         hasil.push({ ...b, teks: null, alasan: dilewati.get(b.kirimanId) ?? 'Sudah tidak ada di antrean.' });
@@ -2167,6 +2179,7 @@ export default function LamaranList({
         teks: null,
         dibukaPada: null,
         alasan: null,
+        tab: tabAntrean(s.jenis, s.tahap),
       });
     }
     setAntrean(hasil.length > 0 ? { judul: 'Antrean WhatsApp', butir: hasil } : null);
@@ -3347,7 +3360,7 @@ export default function LamaranList({
               ))}
             </>
           )}
-          {antrean && !antreanTerbuka && (
+          {antreanTab && !antreanTerbuka && (
             <button
               onClick={() => {
                 // Dibaca ulang dari server setiap kali dibuka lagi (H7b) —
@@ -3357,8 +3370,8 @@ export default function LamaranList({
               }}
               className={kelasTombol('sekunder', 'kecil')}
             >
-              Antrean WhatsApp: {antrean.butir.filter((b) => b.dibukaPada).length} dari{' '}
-              {antrean.butir.filter((b) => b.kirimanId && (b.dibukaPada || !b.alasan)).length} dibuka — lanjutkan
+              Antrean WhatsApp tab ini: {antreanTab.butir.filter((b) => b.dibukaPada).length} dari{' '}
+              {antreanTab.butir.filter((b) => b.kirimanId && (b.dibukaPada || !b.alasan)).length} dibuka — lanjutkan
             </button>
           )}
           {tampil.length > 0 && (
@@ -5523,15 +5536,23 @@ export default function LamaranList({
       )}
 
       {/* ------------------- Antrean WhatsApp (bertahan walau ditutup) */}
-      {antrean && antreanTerbuka && (
+      {antreanTab && antreanTerbuka && (
         <AntreanWa
           memuat={antreanMemuat}
-          antrean={antrean}
+          antrean={antreanTab}
+          // Pembaru tetap untuk antrean UTUH — `AntreanWa` mengubah butir per
+          // kunci, jadi butir tab lain tidak tersentuh.
           ubah={setAntrean}
           tutup={() => {
             setAntreanTerbuka(false);
-            // Antrean yang seluruhnya sudah dibuka atau dilewati tidak perlu dibawa terus.
-            if (antrean.butir.every((b) => !b.kirimanId || b.dibukaPada || b.alasan)) setAntrean(null);
+            // Butir tab ini yang seluruhnya sudah dibuka atau dilewati tidak perlu
+            // dibawa terus; butir tab lain tetap.
+            if (antreanTab.butir.every((b) => !b.kirimanId || b.dibukaPada || b.alasan)) {
+              setAntrean((a) => {
+                const sisa = (a?.butir ?? []).filter((b) => !diTabIni(b));
+                return sisa.length > 0 ? { judul: 'Antrean WhatsApp', butir: sisa } : null;
+              });
+            }
           }}
           // Prescreening WhatsApp dan penolakan tidak punya jalur email dari sini
           // (keputusan HRD 4.3) — `AntreanWa` hanya menawarkannya untuk

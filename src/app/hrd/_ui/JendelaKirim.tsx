@@ -18,6 +18,7 @@ import { uraiBaris } from '@/lib/format-pesan';
 import { useTahanKeluar } from './useTahanKeluar';
 import { hapusCatatanKirim, tandaiCatatanKirim, tulisCatatanKirim } from './catatan-kirim';
 import { tautanWa } from '@/lib/whatsapp';
+import type { TabLamaran } from '@/lib/tahap';
 import {
   bagiVersi,
   barisTerkunci,
@@ -190,6 +191,12 @@ export type ButirAntrean = {
   /** Prescreening WhatsApp: judul template pesan yang dibuka. */
   judul?: string;
   dibukaPada: string | null;
+  /**
+   * Tab Progress rekrutmen tempat butir ini ditampilkan (10 November 2026) —
+   * `tabAntrean()` untuk butir dari server, tab yang sedang dibuka untuk butir
+   * yang baru disiapkan. Kosong = tampil di tab mana pun.
+   */
+  tab?: TabLamaran | null;
   /** Dilewati / tidak bisa lewat WA, beserta alasannya. */
   alasan: string | null;
   /**
