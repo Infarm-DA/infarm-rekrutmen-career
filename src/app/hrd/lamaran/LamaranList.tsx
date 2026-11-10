@@ -4895,7 +4895,7 @@ export default function LamaranList({
               setNotice(null);
               setError(
                 `Link baru ${kirimFor.ulang.nama} BELUM dikirim, dan link lamanya sudah mati. ` +
-                  'Kirim lewat "Lihat link tes" di barisnya, atau sesuaikan lagi nanti.',
+                  'Kirim lewat tombol "Kirim link baru" di barisnya.',
               );
             }
             setKirimFor(null);
@@ -5507,9 +5507,9 @@ export default function LamaranList({
                     labelLanjut: 'Ya, kirim semua',
                     catatan: (
                       <>
-                        Tautan formnya berlaku {undanganMassalHari} hari, dan{' '}
-                        <strong>tautan form sebelumnya (kalau ada) akan mati</strong>. Dikirim satu
-                        per satu; yang gagal disebut namanya.
+                        Link formulir baru berlaku {undanganMassalHari} hari.{' '}
+                        <strong>Link lama tetap dipakai</strong>, dan yang sudah mengisi tidak
+                        dikirimi lagi. Yang gagal disebut namanya.
                       </>
                     ),
                     jalankan: () => {
@@ -5781,10 +5781,9 @@ function PanelWa({
       {!hasil ? (
         <>
           <p className="text-isi text-zinc-700">
-            Tautan ini membuka <strong>pertanyaan screening</strong> — beserta SoW,
-            kalau lowongannya memakainya. Isinya diambil dari{' '}
-            <strong>lowongan yang dilamar</strong> orang ini, jadi dua pelamar untuk lowongan
-            berbeda menerima isi yang berbeda. Jawabannya ditinjau dulu sebelum link tes dikirim.
+            Link ini membuka <strong>ujian tulis</strong> untuk orang ini. Soalnya diambil dari{' '}
+            <strong>lowongan yang dilamar</strong>, jadi pelamar lowongan berbeda menerima soal
+            berbeda.
           </p>
 
           {/* Keadaan nomornya ditunjukkan SEBELUM tautan diterbitkan. Kalau
@@ -6052,10 +6051,9 @@ function PanelWa({
               // tangan tidak tercatat di "Surat belum terkirim" kalau gagal.
               <p className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-isi text-amber-900">
                 Nomornya tidak bisa dipakai membuka WhatsApp ({nomor.alasan}).{' '}
-                <strong>Bukan penghalang</strong> — tutup panel ini, centang kotak di baris
-                orangnya, lalu pakai <strong>“Kirim form screening lewat email…”</strong> di
-                bilah yang muncul. Tautannya dikirim aplikasi, dan kalau gagal ikut tercatat di
-                “Surat belum terkirim”. Menyalinnya tangan tidak meninggalkan catatan apa pun.
+                Kirim lewat email: tutup panel ini, centang baris orangnya, lalu pakai{' '}
+                <strong>“Kirim tautan ujian…”</strong> di bilah yang muncul. Pengiriman email
+                tercatat, dan yang gagal masuk ke “Surat belum terkirim”.
               </p>
             )}
             <button

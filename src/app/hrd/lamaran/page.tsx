@@ -1225,13 +1225,12 @@ export default async function LamaranPage({
     <div>
       <PageHeader
         judul="Progress rekrutmen"
-        /* "dimuat", bukan "tercatat": sejak pemuatannya dipecah dua, angka ini
-           bukan lagi jumlah seluruh lamaran di database — dan `totalLamaran` yang
-           menjawab itu, di keterangan batas pemuatan. */
+        /* "di halaman ini": `items` hanya satu halaman satu tab, jadi angka ini
+           bukan jumlah seluruh Inbox — yang itu angka pada tabnya. */
         keterangan={
           state?.lastRunAt
-            ? `${baru} belum ditangani dari ${items.length} dimuat · penarikan terakhir ${formatDateTime(state.lastRunAt)}${state.lastError ? ' (gagal)' : ''}`
-            : `${baru} belum ditangani dari ${items.length} dimuat.`
+            ? `${baru} belum ditangani di halaman ini · penarikan terakhir ${formatDateTime(state.lastRunAt)}${state.lastError ? ' (gagal)' : ''}`
+            : `${baru} belum ditangani di halaman ini.`
         }
         /* `lowongan` ikut ke jendela input karena tab "Ketik manual" bisa
            memasukkan kandidat langsung di tahap psikotes — dan paket tesnya
