@@ -742,11 +742,11 @@ export async function kirimJadwalInterview(args: {
     const lembar = args.lembar?.get(ke.toLowerCase());
     if (lembar) {
       return [
-        'Lembar kandidat — hasil tes, dan tempat Anda mengisi penilaian sesudah interview:',
+        'Lembar kandidat berisi hasil tes dan tempat Anda menilai sesudah interview:',
         '',
         lembar,
         '',
-        'Tautan ini tidak memerlukan login dan khusus untuk Anda — penilaian yang diisi lewat tautan ini tercatat atas nama Anda. Mohon tidak diteruskan kepada orang lain.',
+        'Link ini bisa dibuka tanpa login dan khusus untuk Anda. Penilaian yang diisi lewat link ini tercatat atas nama Anda. Mohon tidak diteruskan kepada orang lain.',
         '',
       ];
     }
@@ -762,10 +762,10 @@ export async function kirimJadwalInterview(args: {
     teks: [
       args.perubahan
         ? keKandidat
-          ? 'Jadwal interview berikut telah DIUBAH. Undangan pembaruan sudah dikirim ke kandidat yang bersangkutan.'
+          ? 'Jadwal interview berikut sudah DIUBAH. Undangan dengan jadwal baru sudah dikirim ke kandidat.'
           : 'Jadwal interview berikut telah DIUBAH. Kandidat dikabari tim rekrutmen secara terpisah.'
         : keKandidat
-          ? 'Anda dijadwalkan mengikuti interview berikut. Undangannya sudah dikirim ke kandidat yang bersangkutan.'
+          ? 'Anda dijadwalkan mengikuti interview berikut. Undangannya sudah dikirim ke kandidat.'
           : 'Anda dijadwalkan mengikuti interview berikut. Kandidat dikabari tim rekrutmen secara terpisah.',
       '',
       ...rincianInternal,
@@ -911,13 +911,13 @@ export async function kirimHasilKeUser(args: {
       sapaan,
       '',
       susulan
-        ? `Ada hasil tambahan untuk kandidat ${args.namaKandidat}${posisi}:`
+        ? `Ada hasil tambahan kandidat ${args.namaKandidat}${posisi}:`
         : `Berikut hasil tes kandidat ${args.namaKandidat}${posisi}:`,
       '',
       ...(susulan ? args.bagianBaru : args.bagian).map((b) => `- ${b}`),
       '',
       susulan
-        ? 'Tautannya sama dengan yang kami kirim sebelumnya, dan sekarang sudah memuat seluruh hasil yang tersedia — termasuk yang terdahulu:'
+        ? 'Linknya sama dengan sebelumnya, dan sekarang memuat semua hasil, termasuk yang lama:'
         : 'Silakan buka tautan berikut untuk membacanya:',
       '',
       args.link,
@@ -926,7 +926,7 @@ export async function kirimHasilKeUser(args: {
       '',
       `Berlaku sampai ${batas} WIB. Kalau ada hasil tahap berikutnya, kami kirimkan lagi lewat tautan yang sama.`,
       '',
-      'PENTING — cara membaca angkanya:',
+      'Cara membaca angkanya (penting):',
       '',
       // Peringatannya TIDAK dipotong-potong lagi. Ia satu paragraf utuh, dan
       // memotongnya tangan pada 72 huruf membuatnya patah di tengah kalimat

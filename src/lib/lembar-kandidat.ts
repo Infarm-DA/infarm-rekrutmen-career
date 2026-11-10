@@ -163,7 +163,7 @@ export async function simpanPenilaian(args: {
       select: { interviewOutcome: true },
     });
     if (penilaianTerkunci(hasil?.interviewOutcome)) {
-      throw new PenilaianError('Penilaian sudah ditutup — tim rekrutmen sudah menetapkan hasil akhir interview.');
+      throw new PenilaianError('Penilaian sudah ditutup karena tim rekrutmen menetapkan hasil akhir interview.');
     }
     const lama = await tx.penilaianInterview.findUnique({
       where: { resultLinkId: args.resultLinkId },

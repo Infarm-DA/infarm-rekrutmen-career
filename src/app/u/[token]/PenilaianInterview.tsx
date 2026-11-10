@@ -102,16 +102,16 @@ export default function PenilaianInterview({
 
       {terkunci && (
         <p className="mt-3 rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-isi text-zinc-700">
-          Penilaian ditutup — tim rekrutmen sudah menetapkan hasil akhir interview. Penilaian di bawah tetap bisa
-          dibaca sampai tautan ini berhenti berlaku.
+          Penilaian sudah ditutup karena tim rekrutmen menetapkan hasil akhir interview. Penilaian di bawah tetap
+          bisa dibaca selama link ini berlaku.
         </p>
       )}
 
       {ubah && !terkunci ? (
         <div className="mt-2 print:hidden">
           <p className="text-meta text-tinta-redup">
-            Isi sesudah interview. Penilaian Anda dibaca tim rekrutmen sebelum hasil akhir ditetapkan, dan bisa diubah
-            sampai saat itu. Penilaian penilai lain baru terlihat setelah Anda mengirim penilaian.
+            Isi sesudah interview, dan ubah kapan saja sebelum tim rekrutmen menetapkan hasil akhir. Penilaian
+            penilai lain baru terlihat setelah Anda mengirim.
           </p>
           <p className="mb-2 mt-4 text-label font-semibold uppercase tracking-label text-soil">
             Rekomendasi <span className="text-rose-600">*</span>
@@ -188,8 +188,8 @@ export default function PenilaianInterview({
             </dl>
             {!terkunci && (
               <p className="mt-3 text-meta text-tinta-redup">
-                Bisa diubah sampai tim rekrutmen menetapkan hasil akhir. Perubahan terlihat oleh tim rekrutmen beserta
-                nilai sebelumnya.
+                Bisa diubah sampai tim rekrutmen menetapkan hasil akhir. Tim rekrutmen melihat setiap perubahan
+                beserta isi sebelumnya.
               </p>
             )}
           </>
