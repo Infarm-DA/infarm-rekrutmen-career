@@ -391,7 +391,7 @@ async function siapkan(
       else halangan = await halanganKirimAplikasi(l.id);
     }
     if (jenis === 'PRESCREENING_WA') {
-      halangan = l.positionId ? await halanganKirimWa(l.id) : 'Belum terhubung ke lowongan.';
+      halangan = l.positionId ? await halanganKirimWa(l.id) : 'Belum terhubung ke lowongan. Pilih lowongannya lewat “Ubah data & posisi” di menu ⋯.';
     }
     if (jenis === 'PSIKOTES' && ulang) {
       halangan = await halanganLinkBaru(l.testSessionId);
@@ -399,13 +399,13 @@ async function siapkan(
       if (l.testSessionId) {
         halangan = 'Link psikotesnya sudah pernah dibuat. Pakai "Kirim ulang" atau "Lihat link" di barisnya.';
       } else if (!l.positionId) {
-        halangan = 'Belum terhubung ke lowongan, jadi paket tesnya tidak bisa dibaca.';
+        halangan = 'Belum terhubung ke lowongan, jadi paket tesnya tidak bisa dibaca. Pilih lowongannya lewat “Ubah data & posisi” di menu ⋯.';
       } else {
         const t = await bacaTabSatuLamaran(l.id);
         if (t && !bolehKirimPsikotes(t.lamaran)) {
           // SoW bukan syarat (sejak 20 Oktober 2026) — kalimatnya tidak boleh
           // menyiratkan sebaliknya (T2.8, 22 Oktober 2026).
-          halangan = 'Keputusan prescreening-nya belum dicatat "Lanjut".';
+          halangan = 'Keputusan prescreening-nya belum dicatat "Lanjut". Catat dulu di tab Lolos CV.';
         } else {
           // Tes mati di paket menolak link (H7b, P3) — disebut di sini, sebelum
           // tombolnya ditekan, dengan kalimat yang sama dengan penolakan server.
