@@ -475,6 +475,7 @@ type Tindakan =
   | 'TINJAU_PRESCREENING'
   | 'PINDAH_PSIKOTES'
   | 'PERPANJANG_PRE'
+  | 'SALIN_PRE'
   | 'KIRIM_TES'
   | 'TINJAU_HASIL'
   | 'ATUR_JADWAL'
@@ -568,6 +569,8 @@ const TINDAKAN_TAB: Record<TabLamaran, readonly Tindakan[]> = {
     'PINDAH_PSIKOTES',
     // Perpanjang link (9h) menggantikan "Buka kembali" (30 Oktober 2026).
     'PERPANJANG_PRE',
+    // "Salin link" tanpa mengubah tenggat (10 November 2026, permintaan HRD).
+    'SALIN_PRE',
     // 'BUKA_LAGI' ("Batalkan lolos CV") DIBUANG (keputusan 9h, 30 Oktober 2026):
     // kandidat yang sudah dikirimi prescreening tetap terbaca di Lolos CV walau
     // statusnya kembali NEW. "Buka lagi" di tab Tidak lolos ikut dihapus (9i, 30 Okt 2026).
@@ -631,6 +634,9 @@ const TINDAKAN_TAB: Record<TabLamaran, readonly Tindakan[]> = {
     'KIRIM_TES',
     'TINJAU_HASIL',
     'PERPANJANG',
+    // "Salin link" KEMBALI ke menu ⋯ (10 November 2026, permintaan HRD) — tanpa
+    // itu menyalin link berarti "Perpanjang link", yang bisa memperpendek tenggat.
+    'LIHAT_LINK',
     'KIRIM_ULANG',
     'SESUAIKAN_TES',
   ],
@@ -1611,10 +1617,16 @@ export default function LamaranList({
      * pesannya. Link tes tidak perlu muncul di layar lebih sering daripada yang
      * benar-benar dibutuhkan.
      */
-    if (it.testSessionId && bolehDiTab('LIHAT_LINK')) {
+    // Hanya selama linknya masih ditunggu kandidat — keadaan yang sama dengan
+    // "Perpanjang link" (10 November 2026).
+    if (
+      it.testSessionId &&
+      bolehDiTab('LIHAT_LINK') &&
+      (it.keadaan === 'MENUNGGU_KANDIDAT' || it.keadaan === 'SURAT_TERTAHAN' || it.keadaan === 'KEDALUWARSA' || it.keadaan === 'LINK_BARU_BELUM_DIKIRIM')
+    ) {
       tambah('LIHAT_LINK', false, (kelas) => (
         <button onClick={() => bukaJendelaLink(it)} className={kelas}>
-          Lihat link tes
+          Salin link
         </button>
       ));
     }
@@ -1723,6 +1735,16 @@ export default function LamaranList({
           className={kelas}
         >
           Perpanjang link
+        </button>
+      ));
+    }
+    // "Salin link" prescreening mode aplikasi (10 November 2026) — syarat sama
+    // dengan Perpanjang link; tenggat tidak disentuh, pembukaannya dicatat server.
+    if (bolehDiTab('SALIN_PRE') && it.prescreening && !prescreeningLewatWa(it) && it.prescreening.status === 'MENUNGGU') {
+      const p = it.prescreening;
+      tambah('SALIN_PRE', false, (kelas) => (
+        <button onClick={() => bukaJendelaLink(it, p.id)} className={kelas}>
+          Salin link
         </button>
       ));
     }
@@ -2275,6 +2297,8 @@ export default function LamaranList({
   const [linkIsi, setLinkIsi] = useState<string | null>(null);
   const [linkError, setLinkError] = useState<string | null>(null);
   const [linkTersalin, setLinkTersalin] = useState(false);
+  const [linkJenis, setLinkJenis] = useState<'tes' | 'prescreening'>('tes');
+  const [linkTenggat, setLinkTenggat] = useState<string | null>(null);
 
   const linkLamaran = items.find((i) => i.id === linkFor) ?? null;
 
@@ -2346,20 +2370,26 @@ export default function LamaranList({
     });
   }
 
-  async function bukaJendelaLink(it: LamaranItem) {
+  /**
+   * "Salin link" — link tes (sesi) atau, kalau `tautanId` disebut, link
+   * prescreening `/s/` (10 November 2026). Tenggat tidak disentuh.
+   */
+  async function bukaJendelaLink(it: LamaranItem, tautanId?: string) {
     setLinkFor(it.id);
+    setLinkJenis(tautanId ? 'prescreening' : 'tes');
     setLinkIsi(null);
+    setLinkTenggat(null);
     setLinkError(null);
     setLinkTersalin(false);
 
-    if (!it.testSessionId) {
+    if (!tautanId && !it.testSessionId) {
       setLinkError('Lamaran ini belum punya sesi tes.');
       return;
     }
-    // POST, bukan GET: pembukaannya DICATAT di `review_logs`. Link tes bisa
-    // dipakai mengerjakan tes atas nama orang lain, jadi pertanyaan "siapa yang
-    // pernah membukanya" harus tetap bisa dijawab berbulan-bulan kemudian.
-    const res = await fetch(`/api/hrd/sessions/${it.testSessionId}`, {
+    // POST, bukan GET: pembukaannya DICATAT (review_logs / catatan_pengaturan).
+    // Link bisa dipakai mengerjakan tes atas nama orang lain, jadi pertanyaan
+    // "siapa yang pernah membukanya" harus tetap bisa dijawab kemudian.
+    const res = await fetch(tautanId ? `/api/hrd/screening/tautan/${tautanId}` : `/api/hrd/sessions/${it.testSessionId}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'LIHAT_LINK' }),
@@ -2370,6 +2400,7 @@ export default function LamaranList({
       return;
     }
     setLinkIsi(String(json.link));
+    setLinkTenggat(json.expiresAt ? String(json.expiresAt) : null);
   }
 
   const [formMassalFor, setFormMassalFor] = useState<string[] | null>(null);
@@ -5594,8 +5625,8 @@ export default function LamaranList({
       {linkLamaran && (
         <Modal
           tutup={() => setLinkFor(null)}
-          label="Lihat link tes"
-          judul={`Link tes — ${linkLamaran.applicantName ?? linkLamaran.applicantEmail}`}
+          label="Salin link"
+          judul={`${linkJenis === 'tes' ? 'Link tes' : 'Link prescreening'} — ${linkLamaran.applicantName ?? linkLamaran.applicantEmail}`}
         >
           <div>
             {/**
@@ -5623,9 +5654,23 @@ export default function LamaranList({
                 <p className="mt-3 break-all rounded-lg bg-zinc-50 p-3 font-mono text-meta text-zinc-700">
                   {linkIsi}
                 </p>
+                {linkTenggat &&
+                  (new Date(linkTenggat).getTime() <= Date.now() ? (
+                    <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-meta text-amber-900">
+                      Link ini <strong>sudah kedaluwarsa</strong> sejak{' '}
+                      {new Date(linkTenggat).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' })}{' '}
+                      WIB — kandidat tidak bisa membukanya. Perpanjang dulu lewat menu ⋯ → Perpanjang link.
+                    </p>
+                  ) : (
+                    <p className="mt-3 text-meta text-tinta-redup">
+                      Berlaku sampai{' '}
+                      {new Date(linkTenggat).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' })}{' '}
+                      WIB. Tenggatnya tidak berubah.
+                    </p>
+                  ))}
                 <KakiModal
                   diDalamIsi
-                  keterangan="Pembukaan link ini tercatat di riwayat sesi beserta nama Anda."
+                  keterangan="Pembukaan link ini tercatat beserta nama Anda."
                 >
                   <button
                     onClick={() => setLinkFor(null)}

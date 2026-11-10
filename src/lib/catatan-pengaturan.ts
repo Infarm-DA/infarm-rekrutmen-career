@@ -42,6 +42,11 @@ export type JenisCatatan =
    */
   | 'PERPANJANG_LINK'
   /**
+   * "Salin link" (10 November 2026, permintaan HRD) — link tautan `/s/`
+   * ditampilkan untuk disalin TANPA mengubah tenggat. Sasaran `tautan:<id>`.
+   */
+  | 'LIHAT_LINK'
+  /**
    * Jalan darurat admin membuka kunci paket psikotes / tes teknis lowongan yang
    * sudah mengirim link (9i C5) — sasaran `lowongan:<id>`; berlaku untuk simpanan
    * itu saja. Juga dipakai dokumen tes teknis yang terkunci (sasaran `dokumen:<akar>`).

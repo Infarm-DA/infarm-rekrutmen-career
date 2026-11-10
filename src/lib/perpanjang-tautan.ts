@@ -16,6 +16,57 @@ export class PerpanjangTautanError extends Error {
 }
 
 /**
+ * "Salin link" untuk tautan `/s/` (10 November 2026, permintaan HRD) — link yang
+ * SAMA ditampilkan untuk disalin, tenggat TIDAK disentuh. Sebelumnya satu-satunya
+ * jalan menyalin adalah "Perpanjang link", yang memaksa memilih tenggat baru dan
+ * bisa memperpendeknya tanpa sengaja.
+ *
+ * Link semacam kunci, jadi setiap pembukaan dicatat (`catatan_pengaturan`
+ * LIHAT_LINK, plus `review_logs` kalau lamarannya punya sesi tes) sebelum linknya
+ * dikembalikan. Tautan yang sudah dijawab atau milik prescreening WhatsApp ditolak.
+ */
+export async function lihatTautan(args: { tautanId: string; olehId: string }) {
+  const tautan = await prisma.screeningSubmission.findUnique({
+    where: { id: args.tautanId },
+    select: { id: true, status: true, jenis: true, expiresAt: true, applicationId: true, tokenId: true, testSessionId: true },
+  });
+  if (!tautan) throw new PerpanjangTautanError('Tautan tidak ditemukan.', 404);
+  if (tautan.testSessionId) {
+    throw new PerpanjangTautanError('Tes teknis ini ikut link psikotes kandidat — salin link psikotesnya.', 409);
+  }
+  if (tautan.jenis === JenisTautan.PRESCREENING_WA || !tautan.tokenId) {
+    throw new PerpanjangTautanError('Prescreening lewat WhatsApp tidak punya link.', 409);
+  }
+  if (tautan.status !== 'MENUNGGU') {
+    throw new PerpanjangTautanError('Kandidat sudah menjawab tautan ini, jadi linknya tidak dibutuhkan lagi.', 409);
+  }
+  const tokenId = tautan.tokenId;
+  await prisma.$transaction((tx) =>
+    catatPengaturan(tx, {
+      jenis: 'LIHAT_LINK',
+      sasaran: `tautan:${tautan.id}`,
+      sebelum: null,
+      sesudah: { tenggat: tautan.expiresAt.toISOString(), linkDitampilkan: true },
+      olehId: args.olehId,
+    }),
+  );
+  const sesi = tautan.applicationId
+    ? await prisma.application.findUnique({ where: { id: tautan.applicationId }, select: { testSessionId: true } })
+    : null;
+  if (sesi?.testSessionId) {
+    await prisma.reviewLog.create({
+      data: {
+        testSessionId: sesi.testSessionId,
+        reviewerId: args.olehId,
+        action: ReviewAction.COMMENT,
+        note: `Menampilkan ${sebutanTautan(tautan.jenis)} untuk disalin. Link dan tenggatnya tidak berubah.`,
+      },
+    });
+  }
+  return { link: rebuildScreeningLink(tokenId), expiresAt: tautan.expiresAt };
+}
+
+/**
  * Perpanjang link untuk tautan `/s/` — prescreening mode aplikasi dan tes teknis
  * (keputusan HRD 30 Oktober 2026, 9h butir 1). Pasangan `perpanjangSesi()`.
  *

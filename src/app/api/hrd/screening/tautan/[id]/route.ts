@@ -6,7 +6,7 @@ import { getApiHrdUser } from '@/lib/guards';
 import { periksaTanggalBuka } from '@/lib/sesi-buka';
 import { periksaBukaTautan, sebutanTautan } from '@/lib/tautan-buka';
 import { denganRiwayat, RiwayatGagalError } from '@/lib/riwayat-tahap';
-import { perpanjangTautan, PerpanjangTautanError } from '@/lib/perpanjang-tautan';
+import { lihatTautan, perpanjangTautan, PerpanjangTautanError } from '@/lib/perpanjang-tautan';
 
 export const dynamic = 'force-dynamic';
 
@@ -69,6 +69,15 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
 
   const mentah: unknown = await req.json().catch(() => null);
+  // "Salin link" (10 November 2026): tampilkan link yang sama, tenggat tidak disentuh.
+  if (z.object({ action: z.literal('LIHAT_LINK') }).safeParse(mentah).success) {
+    try {
+      return NextResponse.json({ ok: true, ...(await lihatTautan({ tautanId: params.id, olehId: user.id })) });
+    } catch (e) {
+      if (e instanceof PerpanjangTautanError) return NextResponse.json({ message: e.message }, { status: e.status });
+      throw e;
+    }
+  }
   const perpanjang = schemaPerpanjang.safeParse(mentah);
   if (perpanjang.success) {
     try {
