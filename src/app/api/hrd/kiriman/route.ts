@@ -399,7 +399,7 @@ async function siapkan(
       if (l.testSessionId) {
         halangan = 'Link psikotesnya sudah pernah dibuat. Pakai "Kirim ulang" atau "Lihat link" di barisnya.';
       } else if (!l.positionId) {
-        halangan = 'Belum terhubung ke lowongan, jadi paket tesnya tidak bisa dibaca. Pilih lowongannya lewat “Ubah data & posisi” di menu ⋯.';
+        halangan = 'Belum terhubung ke lowongan, jadi paket tesnya belum bisa ditentukan. Pilih lowongannya lewat “Ubah data & posisi” di menu ⋯.';
       } else {
         const t = await bacaTabSatuLamaran(l.id);
         if (t && !bolehKirimPsikotes(t.lamaran)) {

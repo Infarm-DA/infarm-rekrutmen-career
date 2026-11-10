@@ -86,7 +86,7 @@ async function cfitDiLayar(browser: Browser, link: string, attemptId: string, cf
   const page = await ctx.newPage();
   pantau(page, 'kandidat-cfit');
   await page.goto(`${BASE}${new URL(link).pathname}/test/${attemptId}`, { waitUntil: 'networkidle', timeout: 180_000 });
-  await page.getByRole('button', { name: /Mulai tes sekarang/ }).click({ timeout: 120_000 });
+  await page.getByRole('button', { name: /Mulai test sekarang/ }).click({ timeout: 120_000 });
   let putus = false;
   for (const b of cfg.bagian) {
     await page.getByRole('button', { name: new RegExp(`^Mulai bagian ${b.nomor}$`) }).click({ timeout: 120_000 });
@@ -131,7 +131,7 @@ async function kraepelinDiLayar(browser: Browser, link: string, attemptId: strin
   const page = await ctx.newPage();
   pantau(page, 'kandidat-kraepelin');
   await page.goto(`${BASE}${new URL(link).pathname}/test/${attemptId}`, { waitUntil: 'networkidle', timeout: 180_000 });
-  await page.getByRole('button', { name: /Mulai tes sekarang/ }).click({ timeout: 120_000 });
+  await page.getByRole('button', { name: /Mulai test sekarang/ }).click({ timeout: 120_000 });
   const pindah = page.getByRole('button', { name: /^PINDAH$/i });
   await pindah.waitFor({ timeout: 60_000 });
   await page.screenshot({ path: `${KELUAR}/kraepelin-ponsel.png`, fullPage: true });

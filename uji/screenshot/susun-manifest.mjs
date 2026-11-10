@@ -358,7 +358,7 @@ for (const k of ['belum-isi-profil', 'siap', 'satu-berjalan', 'campuran']) b(T, 
 b(T, 'halaman', 't-profil', { url: '/t/{token}/profile', jangan: ['Simpan & lanjut'] });
 b(T, 'halaman', 't-profil-posisi-belum-dicatat', { keadaan: 'sesi tanpa lowongan' });
 b(T, 'galat', 't-profil-validasi', { pemicu: 'Pendidikan Lainnya tanpa keterangan → Simpan', catatan: 'ditolak di klien, tidak menulis' });
-for (const t of ['papi', 'disc', 'belbin', 'kraepelin', 'cfit']) b(T, 'halaman', `t-petunjuk-${t}`, { url: '/t/{token}/test/{attemptId}', keadaan: 'NOT_STARTED', jangan: ['Mulai tes sekarang'] });
+for (const t of ['papi', 'disc', 'belbin', 'kraepelin', 'cfit']) b(T, 'halaman', `t-petunjuk-${t}`, { url: '/t/{token}/test/{attemptId}', keadaan: 'NOT_STARTED', jangan: ['Mulai test sekarang'] });
 const sim = 'sesi SIMULASI (Psikotes → Simulasi); "Mulai" ditekan di simulasi';
 for (const t of ['papi', 'disc', 'belbin']) {
   b(T, 'halaman', `t-soal-${t}`, { keadaan: sim, jangan: ['pilihan jawaban (menulis)', 'Selesai & kirim'] });

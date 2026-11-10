@@ -299,7 +299,7 @@ export async function terbitkanLinkTes(args: {
   {
     if (!positionId) {
       throw new AksiLamaranError(
-        'Lamaran ini belum terhubung ke lowongan, jadi paket tesnya tidak bisa dibaca. Pilih lowongannya lewat “Ubah data & posisi” di menu ⋯, lalu kirim lagi.',
+        'Lamaran ini belum terhubung ke lowongan, jadi paket tesnya belum bisa ditentukan. Pilih lowongannya lewat “Ubah data & posisi” di menu ⋯, lalu kirim lagi.',
         400,
       );
     }

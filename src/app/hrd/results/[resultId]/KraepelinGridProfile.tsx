@@ -412,7 +412,7 @@ export function KraepelinGridProfile({
         <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-meta text-amber-900">
           Skor yang bertanda &quot;—&quot; belum bisa ditentukan karena tidak ada rentang norma
           yang cocok. Angkanya <strong>tidak</strong> dibulatkan ke rentang terdekat. Admin perlu
-          memeriksa normanya di Psikotes.
+          memeriksa normanya.
         </p>
       ) : null}
 
@@ -714,8 +714,8 @@ export function KraepelinGridProfile({
           </>
         ) : (
           <>
-            Tidak ada tabel norma aktif, jadi skor 1–7 tidak bisa ditentukan. Admin perlu
-            memasangnya di Psikotes, lalu tekan &quot;Hitung ulang&quot;.
+            Skor 1–7 belum bisa ditentukan karena norma belum dipasang. Admin perlu memasangnya
+            lalu menghitung ulang.
           </>
         )}
       </p>

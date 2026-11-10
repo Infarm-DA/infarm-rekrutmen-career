@@ -85,7 +85,7 @@ async function satuTes(kode: string, adminId: string) {
     page.on('pageerror', (e) => console.log('    pageerror', e.stack ?? e.message));
   }
   await page.goto(`${BASE}${new URL(link).pathname}/test/${attempt.id}`, { waitUntil: 'networkidle', timeout: 180_000 });
-  await page.getByRole('button', { name: /Mulai tes sekarang/ }).click({ timeout: 120_000 });
+  await page.getByRole('button', { name: /Mulai test sekarang/ }).click({ timeout: 120_000 });
   if (kode === 'CFIT') await page.getByRole('button', { name: /^Mulai bagian 1$/ }).click({ timeout: 120_000 });
   await tunggu(2_000);
 

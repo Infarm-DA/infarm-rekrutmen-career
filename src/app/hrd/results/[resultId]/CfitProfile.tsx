@@ -138,7 +138,7 @@ export function CfitProfile({
           {iq === null && !iqBerupaBatas && (
             <p className="mt-1 max-w-xs text-meta text-amber-700">
               Tabel konversi tidak punya baris untuk {benar} jawaban benar. Angkanya{' '}
-              <strong>tidak ditebak</strong>. Admin perlu memeriksa normanya di Psikotes.
+              <strong>tidak ditebak</strong>. Admin perlu memeriksa normanya.
             </p>
           )}
         </div>

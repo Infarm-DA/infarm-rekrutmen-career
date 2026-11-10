@@ -4894,7 +4894,7 @@ export default function LamaranList({
             if (kirimFor.ulang) {
               setNotice(null);
               setError(
-                `Link baru ${kirimFor.ulang.nama} BELUM dikirim, dan link lamanya sudah mati. ` +
+                `Link baru ${kirimFor.ulang.nama} belum dikirim, dan link lamanya sudah mati. ` +
                   'Kirim lewat tombol "Kirim link baru" di barisnya.',
               );
             }
@@ -5507,9 +5507,9 @@ export default function LamaranList({
                     labelLanjut: 'Ya, kirim semua',
                     catatan: (
                       <>
-                        Link formulir baru berlaku {undanganMassalHari} hari.{' '}
-                        <strong>Link lama tetap dipakai</strong>, dan yang sudah mengisi tidak
-                        dikirimi lagi. Yang gagal disebut namanya.
+                        Link formulir baru berlaku {undanganMassalHari} hari. Yang belum mengisi
+                        menerima link yang sama, yang sudah mengisi tidak dikirimi lagi. Link lama
+                        yang kedaluwarsa diperpanjang {undanganMassalHari} hari.
                       </>
                     ),
                     jalankan: () => {

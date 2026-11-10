@@ -762,8 +762,8 @@ export async function kirimJadwalInterview(args: {
     teks: [
       args.perubahan
         ? keKandidat
-          ? 'Jadwal interview berikut sudah DIUBAH. Undangan dengan jadwal baru sudah dikirim ke kandidat.'
-          : 'Jadwal interview berikut telah DIUBAH. Kandidat dikabari tim rekrutmen secara terpisah.'
+          ? 'Jadwal interview berikut berubah. Undangan dengan jadwal baru sudah dikirim ke kandidat.'
+          : 'Jadwal interview berikut berubah. Tim rekrutmen mengabari kandidat secara terpisah.'
         : keKandidat
           ? 'Anda dijadwalkan mengikuti interview berikut. Undangannya sudah dikirim ke kandidat.'
           : 'Anda dijadwalkan mengikuti interview berikut. Kandidat dikabari tim rekrutmen secara terpisah.',

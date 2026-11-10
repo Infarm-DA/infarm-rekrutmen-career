@@ -237,7 +237,7 @@ async function kraepelinDiLayar(browser: Browser, link: string, attemptId: strin
   pantau(page, 'kandidat-kraepelin');
   await page.goto(`${new URL(link).pathname}/test/${attemptId}`.replace(/^/, BASE), { waitUntil: 'networkidle', timeout: 180_000 });
   await page.screenshot({ path: `${KELUAR}/10-kraepelin-petunjuk-ponsel.png`, fullPage: true });
-  await page.getByRole('button', { name: /Mulai tes sekarang/ }).click({ timeout: 120_000 });
+  await page.getByRole('button', { name: /Mulai test sekarang/ }).click({ timeout: 120_000 });
   const pindah = page.getByRole('button', { name: /^PINDAH$/i });
   await pindah.waitFor({ timeout: 60_000 });
   await page.screenshot({ path: `${KELUAR}/11-kraepelin-soal-ponsel.png`, fullPage: true });

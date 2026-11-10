@@ -2051,7 +2051,7 @@ Enam video, bucket **privat** `video-instruksi`, **nama berkas tetap**:
 
 | Berkas | Tampil di |
 |---|---|
-| `cfit/pembuka.mp4` | halaman petunjuk CFIT, sebelum "Mulai tes sekarang" |
+| `cfit/pembuka.mp4` | halaman petunjuk CFIT, sebelum "Mulai test sekarang" |
 | `cfit/bagian-1.mp4` … `bagian-4.mp4` | layar instruksi tiap bagian CFIT |
 | `kraepelin/petunjuk.mp4` | halaman petunjuk Kraepelin kotak, sebelum "Mulai" |
 
@@ -3078,7 +3078,7 @@ Yang dibuang:
 | Layar | Dulu |
 |---|---|
 | Daftar test di halaman pembuka kandidat | "Durasi 25 menit" per test |
-| Layar "Mulai tes sekarang" | kotak **Durasi** |
+| Layar "Mulai test sekarang" | kotak **Durasi** |
 | Layar instruksi tiap bagian CFIT | "waktu 3 menit", "Hitungan 3 menit baru mulai…" |
 
 Sebelumnya angka itu muncul di tiga layar dengan tiga arti yang berbeda — dan

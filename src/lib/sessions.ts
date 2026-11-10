@@ -1041,7 +1041,7 @@ export async function bacaSesuaikanTes(sessionId: string) {
   }
   if (!session.positionId) {
     throw new SessionActionError(
-      'Sesi ini belum terhubung ke lowongan mana pun, jadi paket tesnya tidak bisa dibaca. Tetapkan lowongannya dulu lewat “Ubah data” pada lamarannya.',
+      'Sesi ini belum terhubung ke lowongan mana pun, jadi paket tesnya belum bisa ditentukan. Tetapkan lowongannya dulu lewat “Ubah data” pada lamarannya.',
     );
   }
 

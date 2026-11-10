@@ -2,7 +2,7 @@
  * Reproduksi & pengunci BUG-024 — STAGING SAJA, surat DITAHAN, peramban ke
  * dev:staging.
  *   STAGING_ENV_BERKAS=.env.staging.audit npx tsx uji/audit/runner-offline.ts
- * 1. "Mulai tes sekarang" saat `/start` putus: harus muncul pesan dan tombol
+ * 1. "Mulai test sekarang" saat `/start` putus: harus muncul pesan dan tombol
  *    bisa ditekan lagi — bukan macet tanpa keterangan.
  * 2. DISC, jawaban saat `/answer` putus: pesan "dikirim ulang otomatis" muncul
  *    (sejak BUG-035 jawabannya diulang, bukan cuma diperingatkan).
@@ -42,7 +42,7 @@ async function main() {
   await page.route('**/api/candidate/**/start', (r) => (putusStart ? r.abort('internetdisconnected') : r.continue()));
   await page.route('**/api/candidate/**/answer', (r) => (putusAnswer ? r.abort('internetdisconnected') : r.continue()));
   await page.goto(`${BASE}${new URL(link).pathname}/test/${attempt.id}`, { waitUntil: 'networkidle', timeout: 180_000 });
-  const tombol = page.getByRole('button', { name: /Mulai tes sekarang/ });
+  const tombol = page.getByRole('button', { name: /Mulai test sekarang/ });
   await tombol.click({ timeout: 120_000 });
   await page.waitForTimeout(1_500);
   const pesanMulai = await page.getByText(/Gagal memulai tes/).count();

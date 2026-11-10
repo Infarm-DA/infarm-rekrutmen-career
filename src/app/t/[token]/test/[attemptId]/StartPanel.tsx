@@ -15,7 +15,7 @@ import { kelasTombol } from '@/app/hrd/_ui/Tombol';
  */
 const CATATAN_BAWAAN = [
   'Waktu mulai berjalan begitu Anda menekan tombol di bawah.',
-  'Menutup atau memuat ulang halaman TIDAK mereset waktu.',
+  'Menutup atau memuat ulang halaman tidak mereset waktu.',
   'Saat waktu habis, jawaban Anda otomatis terkirim.',
 ];
 
@@ -117,7 +117,7 @@ export default function StartPanel({
           disabled={busy}
           className={kelasTombol('utama', 'besar', 'mt-6 w-full text-dasar')}
         >
-          {busy ? 'Memulai…' : 'Mulai tes sekarang'}
+          {busy ? 'Memulai…' : 'Mulai test sekarang'}
         </button>
       </div>
     </main>

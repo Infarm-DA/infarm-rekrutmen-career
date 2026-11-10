@@ -1433,7 +1433,7 @@ export function AntreanWa({
       // Server MENOLAK: keadaan kandidat berubah sejak pesan disiapkan.
       gantiButir(kunci, {
         gagalCatat: {
-          pesan: `WhatsApp sudah terbuka, tapi JANGAN tekan Kirim: ${String(json.message ?? 'kandidat ini sudah tidak layak dikirimi pesan ini.')}`,
+          pesan: `WhatsApp sudah terbuka, tapi jangan tekan Kirim: ${String(json.message ?? 'kandidat ini sudah tidak layak dikirimi pesan ini.')}`,
           ulangi: false,
         },
         teks: null,

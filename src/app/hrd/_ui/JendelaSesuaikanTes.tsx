@@ -154,9 +154,8 @@ export default function JendelaSesuaikanTes({
             <>
               <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-800">
                 <p>
-                  <strong>Link lama langsung mati.</strong> Menyesuaikan tes menerbitkan link baru.
-                  Kandidat yang membuka link lama akan ditolak, termasuk yang sedang mengerjakan.{' '}
-                  <strong>Anda wajib memberi tahu kandidat link barunya.</strong>
+                  Link lama langsung mati, termasuk untuk kandidat yang sedang mengerjakan.{' '}
+                  <strong>Kirim link barunya ke kandidat.</strong>
                 </p>
               </div>
               <KotakPeringatan>
