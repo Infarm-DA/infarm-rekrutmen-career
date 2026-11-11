@@ -164,10 +164,8 @@ export default function PanelWaInterview({ sessionId }: { sessionId: string }) {
 
   return (
     <div className="space-y-3">
-      <p className="rounded-lg bg-zinc-50 p-2.5 text-meta text-zinc-600">
-        Aplikasi tidak mengirim WhatsApp sendiri. Tombol di bawah membuka WhatsApp Anda dengan pesan
-        yang sudah terisi. <strong>Anda yang menekan Kirim</strong>, dan aplikasi tidak mencatat
-        apakah pesannya terkirim.
+      <p className="text-meta text-tinta-redup">
+        <strong>Anda yang menekan Kirim</strong> di WhatsApp, dan aplikasi tidak mencatatnya.
       </p>
 
       <label className="block text-meta font-medium text-zinc-700">

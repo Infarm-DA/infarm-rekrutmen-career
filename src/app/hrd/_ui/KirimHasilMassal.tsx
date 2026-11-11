@@ -209,7 +209,7 @@ export default function KirimHasilMassal({
 
           <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
             {error && (
-              <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-meta text-amber-900">
+              <p className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-meta text-rose-700">
                 {error}
               </p>
             )}

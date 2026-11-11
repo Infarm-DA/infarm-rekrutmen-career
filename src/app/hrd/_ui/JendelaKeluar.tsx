@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Modal from './Modal';
 import { PeringatanDuaHrd } from './PeringatanDuaHrd';
 import { PeringatanCekNama } from './PeringatanCekNama';
+import { KotakPeringatan } from './KotakPeringatan';
 import KonfirmasiKirim from './KonfirmasiKirim';
 import { SaklarSegmen } from './SaklarSegmen';
 import { kelasTombol } from './Tombol';
@@ -433,7 +434,7 @@ export default function JendelaTidakLolos({
               </span>
             </p>
             {pemetaan.lowongan.length === 0 && (
-              <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
+              <p className="-mt-2 text-meta text-rose-700">
                 Belum ada lowongan. Buat dulu lewat “Buka lowongan baru” di Pengaturan lowongan.
               </p>
             )}
@@ -549,11 +550,22 @@ export default function JendelaTidakLolos({
             ))}
           </ul>
         )}
-        {masalahPesan.peringatan.map((m) => (
-          <p key={m} className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
-            {m}
-          </p>
-        ))}
+        {/* Satu kotak berdaftar, sama dengan jendela kirim (audit copy batch 2):
+            kotak berwarna satu-satunya di jendela Tidak lolos. */}
+        {masalahPesan.peringatan.length > 0 && (
+          <KotakPeringatan>
+            <div>
+              <p>
+                <strong>Pesan tetap bisa dikirim, tapi perhatikan:</strong>
+              </p>
+              <ul className="mt-1 list-disc space-y-1 pl-5">
+                {masalahPesan.peringatan.map((m) => (
+                  <li key={m}>{m}</li>
+                ))}
+              </ul>
+            </div>
+          </KotakPeringatan>
+        )}
       </div>
 
       {tanya && (

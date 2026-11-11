@@ -101,7 +101,7 @@ export function TerapkanPosisiSemua({
   terapkan: () => void;
 }) {
   return (
-    <div className="flex flex-wrap items-end gap-2 rounded-xl bg-brand-50 p-3">
+    <div className="flex flex-wrap items-end gap-2">
       <label className="min-w-[14rem] flex-auto">
         <span className="text-label font-semibold uppercase tracking-label text-soil">
           Terapkan satu posisi ke semua (opsional)

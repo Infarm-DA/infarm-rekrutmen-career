@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react';
 import Modal from './Modal';
 import { SaklarSegmen } from './SaklarSegmen';
-import { KotakPeringatan } from './KotakPeringatan';
 import { PeringatanDuaHrd } from './PeringatanDuaHrd';
 import { kelasTombol } from './Tombol';
 import { KELAS_ISIAN } from './Isian';
@@ -187,12 +186,9 @@ export default function CatatKeputusanWa({
         <PeringatanDuaHrd lamaranIds={[lamaranId]} jendela="CATAT_KEPUTUSAN" />
         {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{error}</p>}
 
-        <KotakPeringatan>
-          <p>
-            Jawaban kandidat ada di WhatsApp dan <strong>tidak disimpan di aplikasi</strong>. Baca jawabannya di
-            sana, lalu catat keputusannya di sini.
-          </p>
-        </KotakPeringatan>
+        <p className="text-meta text-tinta-redup">
+          Jawaban kandidat ada di WhatsApp dan tidak disimpan di aplikasi.
+        </p>
 
         <section>
           <p className={labelBagian}>Ringkasan</p>
@@ -306,7 +302,7 @@ export default function CatatKeputusanWa({
           <p className="m-0 rounded-[10px] border border-amber-200 bg-amber-50 px-3 py-2.5 text-amber-900">
             {sow === 'TIDAK_SETUJU'
               ? 'Kandidat menyatakan tidak setuju dengan SoW. Pastikan memang tetap dilanjutkan.'
-              : 'Kandidat belum menyatakan sikap terhadap SoW. Pastikan ini disengaja, atau pilih sikapnya dulu.'}
+              : 'Kandidat belum menyatakan sikap terhadap SoW. Pilih dulu, atau lanjutkan kalau ia memang belum menjawab.'}
           </p>
         )}
       </Penegasan>

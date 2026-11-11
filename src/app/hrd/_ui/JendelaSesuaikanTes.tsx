@@ -5,7 +5,6 @@ import type { RencanaSesuaikan } from '@/lib/sesi-buka';
 import Modal from './Modal';
 import { kelasTombol } from './Tombol';
 import { Lencana } from './Lencana';
-import { KotakPeringatan } from './KotakPeringatan';
 import { PeringatanDuaHrd } from './PeringatanDuaHrd';
 import { PESAN_GAGAL_MEMUAT, PESAN_KONEKSI_PUTUS } from '@/lib/galat-klien';
 
@@ -90,7 +89,7 @@ export default function JendelaSesuaikanTes({
       tutup={tutup}
       judul={`Sesuaikan tes — ${nama}`}
       keterangan={data ? `Mengikuti paket lowongan ${data.lowongan}` : 'Memuat…'}
-      keteranganKaki="Link lama mati seketika. Link baru dikirim di langkah berikutnya."
+      keteranganKaki="Link baru dikirim di langkah berikutnya."
       kaki={
         <>
           <button type="button" onClick={tutup} className={kelasTombol('sekunder')}>
@@ -146,9 +145,9 @@ export default function JendelaSesuaikanTes({
 
           {r.tertahan.length > 0 ? (
             <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">
-              Tidak bisa disesuaikan: <strong>{r.tertahan.join(', ')}</strong> sudah dikerjakan
-              kandidat, sementara paket lowongan yang baru tidak memuatnya. Kalau memang harus
-              diganti, buat sesi baru — hasil yang sudah ada tetap tersimpan.
+              Tidak bisa disesuaikan: <strong>{r.tertahan.join(', ')}</strong> sudah dikerjakan, tapi
+              tidak ada di paket lowongan yang baru. Kalau harus diganti, buat sesi baru (hasil lama
+              tetap tersimpan).
             </p>
           ) : (
             <>
@@ -158,13 +157,9 @@ export default function JendelaSesuaikanTes({
                   <strong>Kirim link barunya ke kandidat.</strong>
                 </p>
               </div>
-              <KotakPeringatan>
-                <p>
-                  Sesudah ini jendela kirim terbuka untuk link barunya (email, atau antrean
-                  WhatsApp). Kalau ditutup tanpa mengirim, link baru tetap bisa dibuka lewat “Lihat
-                  link tes” di barisnya.
-                </p>
-              </KotakPeringatan>
+              <p className="text-meta text-tinta-redup">
+                Kalau jendela kirim ditutup tanpa mengirim, link baru bisa diambil lewat “Lihat link tes”.
+              </p>
               <label className="flex items-start gap-2 text-isi text-tinta">
                 <input
                   type="checkbox"

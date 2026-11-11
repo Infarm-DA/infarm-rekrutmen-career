@@ -267,7 +267,7 @@ export default function JadwalInterview({
       <>
         <KepalaModal judul="Kirim undangan ke kandidat lewat WhatsApp" tutup={() => selesai(waSesi.kabar)} keterangan={jadwal.nama} />
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-6 py-5">
-          <p className="rounded-xl bg-brand-50 p-3 text-isi text-brand-800">{waSesi.kabar}</p>
+          <p className="text-isi text-tinta">{waSesi.kabar}</p>
           <PanelWaInterview sessionId={waSesi.sesiId} />
         </div>
         <div className="shrink-0 border-t border-zinc-100 bg-zinc-50 px-6 py-4 text-right">
@@ -309,7 +309,8 @@ export default function JadwalInterview({
           </p>
         )}
 
-        {!jadwal.smtpSiap && (
+        {/* Kalau jadwal belum bisa dibuat, soal email tidak relevan: satu kotak saja. */}
+        {!jadwal.smtpSiap && jadwal.bolehDijadwalkan && (
           <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
             Pengaturan pengiriman email belum diisi, jadi undangan email tidak akan terkirim. Jadwalnya tetap
             tersimpan.
@@ -511,7 +512,7 @@ export default function JadwalInterview({
             {kabar === 'EMAIL'
               ? `Email ke ${jadwal.tujuan} memakai template undangan interview. Hasil kirimnya tercatat.`
               : kabar === 'WHATSAPP'
-                ? 'Sesudah disimpan, panel WhatsApp terbuka di jendela ini, lalu Anda menekan Kirim. Tidak ada catatan terkirim. Link formulir ikut di pesan lewat {{link_formulir}}.'
+                ? 'Sesudah disimpan, panel WhatsApp terbuka dan Anda menekan Kirim sendiri. Link formulir ikut lewat {{link_formulir}}.'
                 : 'Kandidat sudah tahu jadwalnya. Tautan formulir tetap dikirim lewat saluran di bawah.'}
           </p>
 

@@ -138,8 +138,7 @@ export function TanyaHentikan({
     <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-900" role="alert">
       <p>
         <strong>Pengiriman sedang berjalan{maju ? ` (${maju.selesai}/${maju.total})` : ''}.</strong> Kalau
-        dihentikan, kandidat yang belum diproses tetap “belum dikirim” dan namanya disebut sesudahnya. Yang
-        sedang dikirim tetap diselesaikan.
+        dihentikan, kandidat yang belum diproses tetap “belum dikirim”.
       </p>
       <div className="mt-2 flex gap-2">
         <button type="button" onClick={lanjut} className={kelasTombol('sekunder', 'kecil')}>
@@ -655,9 +654,11 @@ export default function JendelaKirim({
       lebar
       judul={judul}
       keterangan={
-        data
-          ? `${data.kandidat.length} kandidat · ${lowonganDipakai.length} lowongan`
-          : 'Memuat…'
+        ulang
+          ? 'Link lama sudah mati. Kirim link barunya ke kandidat.'
+          : data
+            ? `${data.kandidat.length} kandidat · ${lowonganDipakai.length} lowongan`
+            : 'Memuat…'
       }
       keteranganKaki={
         lewatWa
@@ -715,13 +716,6 @@ export default function JendelaKirim({
               jendela="KIRIM"
               namaKandidat={new Map(data.kandidat.map((k) => [k.id, k.nama]))}
             />
-            {ulang && (
-              <KotakPeringatan>
-                <p>
-                  <strong>Link lama sudah mati.</strong> Kirim link barunya ke kandidat.
-                </p>
-              </KotakPeringatan>
-            )}
             {/* Penerima */}
             <section>
               <p className={labelBagian}>Penerima</p>
@@ -896,13 +890,9 @@ export default function JendelaKirim({
                 )}
               </>
             ) : (
-              <KotakPeringatan>
-                <p>
-                  <strong>Tidak ada yang terkirim otomatis.</strong> Aplikasi hanya menyiapkan nomor dan
-                  pesan. Buka WhatsApp satu per satu lalu tekan Kirim sendiri. Beri jeda antarpesan supaya
-                  nomor tidak ditandai spam. WhatsApp tidak mencatat pesan terkirim atau gagal.
-                </p>
-              </KotakPeringatan>
+              <p className="text-meta text-tinta-redup">
+                WhatsApp tidak mencatat terkirim atau gagal. Anda membuka dan mengirim pesannya satu per satu.
+              </p>
             )}
             {jenis === 'PSIKOTES' && (
               <p className="text-meta text-tinta-redup">
@@ -1463,8 +1453,8 @@ export function AntreanWa({
       <div className="space-y-4">
         <KotakPeringatan>
           <p>
-            <strong>Tidak ada yang terkirim otomatis.</strong> Buka WhatsApp satu per satu lalu tekan
-            Kirim sendiri. Beri jeda antarpesan supaya nomor tidak ditandai spam.
+            Buka WhatsApp satu per satu dan tekan Kirim sendiri. <strong>Beri jeda antarpesan</strong> supaya
+            nomor Anda tidak ditandai spam.
           </p>
         </KotakPeringatan>
         <p className="text-meta text-tinta-redup">
