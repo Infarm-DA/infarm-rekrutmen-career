@@ -1,6 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import { PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
 import { useState } from 'react';
 import { kelasTombol } from '../_ui/Tombol';
 import { KELAS_ISIAN } from '../_ui/Isian';
@@ -139,7 +140,7 @@ export function UserLowongan({
     setBusy(null);
     if (!res.ok) {
       const json = (await res.json().catch(() => ({}))) as { message?: string };
-      setError(json.message ?? 'Tindakan gagal.');
+      setError(json.message ?? PESAN_GAGAL_MENYIMPAN);
       return false;
     }
     router.refresh();
@@ -173,8 +174,8 @@ export function UserLowongan({
     <div>
       {urut.length === 0 ? (
         <p className="rounded-lg border border-dashed border-zinc-200 px-3 py-4 text-center text-meta text-tinta-redup">
-          Belum ada. Selama daftar ini kosong, hasil tes lowongan ini tidak bisa dikirim ke siapa
-          pun, dan tidak ada tamu interview yang diisikan lebih dulu.
+          Belum ada user. Hasil tes belum bisa dikirim ke siapa pun, dan tamu interview tidak terisi
+          otomatis.
         </p>
       ) : (
         <div className="overflow-x-auto rounded-lg border border-zinc-100">
@@ -385,11 +386,8 @@ export function UserLowongan({
           satu layar adalah tempat paling mudah untuk mengira pekerjaan sudah
           tersimpan padahal belum. */}
       <p className="mt-2 text-meta leading-relaxed text-tinta-redup">
-        Pilihan &ldquo;Terima hasil&rdquo; jadi centang bawaan saat HRD mengirim hasil; tetap bisa
-        diubah saat mengirim. Mencabut centangnya juga menghapus bagian itu dari tautan hasil yang
-        sudah terkirim ke orang itu. <strong>Formulir data diri tidak pernah dikirim ke user</strong>, dan
-        dari prescreening yang terbaca hanya keputusan serta sikap SoW — catatan HRD tidak ikut.
-        Setiap centang tersimpan langsung, tidak ikut tombol &ldquo;Simpan perubahan&rdquo;.
+        Centang langsung tersimpan, tanpa &ldquo;Simpan perubahan&rdquo;. &ldquo;Terima hasil&rdquo; jadi
+        pilihan bawaan saat mengirim hasil.
       </p>
 
       {tambahBuka ? (

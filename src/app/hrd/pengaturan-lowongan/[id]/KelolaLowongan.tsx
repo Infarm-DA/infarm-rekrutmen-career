@@ -1,6 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import { PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
 import { useState } from 'react';
 import type { RingkasGabung } from '@/lib/posisi';
 import { kelasTombol } from '../../_ui/Tombol';
@@ -57,7 +58,7 @@ export default function KelolaLowongan({
     const json = await res.json().catch(() => ({}));
     setBusy(null);
     if (!res.ok) {
-      setError(json.message ?? 'Tindakan gagal.');
+      setError(json.message ?? PESAN_GAGAL_MENYIMPAN);
       return null;
     }
     return json as Record<string, unknown>;
@@ -148,8 +149,7 @@ export default function KelolaLowongan({
       {tanya === 'BUKA' && !aktif && (
         <div className="max-w-baca rounded-lg border border-zinc-200 bg-zinc-50 p-3">
           <p className="text-meta leading-relaxed text-tinta">
-            Buka lagi lowongan <strong>{nama}</strong>? Lowongan ini kembali muncul di pilihan posisi dan
-            ditawarkan lagi saat memilih posisi kandidat.
+            Buka lagi lowongan <strong>{nama}</strong>? Lowongan ini muncul lagi di pilihan posisi.
           </p>
           <div className="mt-2 flex flex-wrap gap-1.5">
             <button type="button" onClick={() => void ubahAktif(true)} disabled={busy === 'aktif'} className={kelasTombol('utama')}>
@@ -167,15 +167,12 @@ export default function KelolaLowongan({
           <p className="text-meta leading-relaxed text-amber-900">
             {berjalan > 0 ? (
               <>
-                <strong className="tabular-nums">{berjalan} kandidat</strong> lowongan ini masih berjalan. Menutupnya{' '}
-                <strong>tidak menghentikan</strong> proses mereka — tes, interview, dan penawaran tetap jalan — tapi
-                barisnya di Progress rekrutmen akan bertanda <strong>“lowongan ditutup”</strong>, dan lowongan ini
-                berhenti diusulkan untuk lamaran baru.
+                <strong className="tabular-nums">{berjalan} kandidat</strong> lowongan ini masih berjalan. Proses mereka tetap
+                jalan, tapi barisnya di Progress rekrutmen diberi tanda <strong>“lowongan ditutup”</strong>.
               </>
             ) : (
               <>
-                Tutup lowongan <strong>{nama}</strong>? Lowongan ini berhenti diusulkan untuk lamaran baru dan
-                hilang dari pilihan posisi. Tidak ada kandidat yang sedang berjalan.
+                Tutup lowongan <strong>{nama}</strong>? Lowongan ini hilang dari pilihan posisi.
               </>
             )}
           </p>
@@ -209,10 +206,9 @@ export default function KelolaLowongan({
         ) : (
           <div className="max-w-baca rounded-lg border border-amber-200 bg-amber-50 p-3">
             <p className="text-meta leading-relaxed text-amber-900">
-              <strong>Tidak bisa dihapus.</strong> Ada <strong className="tabular-nums">{lamaran} lamaran</strong> dan{' '}
-              <strong className="tabular-nums">{sesi} kandidat</strong> yang menunjuk lowongan ini. Yang benar:{' '}
-              <strong>tutup</strong> lowongannya lewat saklar — data lamanya utuh dan bisa dibuka lagi. Kalau ini lowongan
-              yang sama dengan yang lain, pakai <strong>Gabungkan</strong>.
+              <strong>Tidak bisa dihapus</strong>: ada <strong className="tabular-nums">{lamaran} lamaran</strong> dan{' '}
+              <strong className="tabular-nums">{sesi} kandidat</strong> di lowongan ini. Tutup saja lowongannya, atau
+              pakai <strong>Gabungkan</strong> kalau sama dengan lowongan lain.
             </p>
             <button type="button" onClick={() => setTanya(null)} className={`${kelasTombol('sekunder')} mt-2`}>
               Mengerti
@@ -223,10 +219,8 @@ export default function KelolaLowongan({
       {tanya === 'GABUNG' && (
         <div className="max-w-baca rounded-lg border border-amber-200 bg-amber-50 p-3">
           <p className="text-meta leading-relaxed text-amber-900">
-            Seluruh lamaran, kandidat, catatan prescreening, user peminta beserta tautan hasilnya, dan template{' '}
-            <strong>{nama}</strong> dipindahkan ke lowongan yang dipilih, lalu <strong>{nama}</strong> dihapus. Paket
-            tes, dokumen, SoW, departemen, dan anggaran yang berlaku milik lowongan <strong>tujuan</strong>.{' '}
-            <strong>Tidak bisa dibatalkan.</strong>
+            Lamaran, kandidat, user peminta, dan template <strong>{nama}</strong> pindah ke lowongan tujuan, lalu{' '}
+            <strong>{nama}</strong> dihapus beserta pengaturannya. <strong>Tidak bisa dibatalkan.</strong>
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             <Pilihan
@@ -278,8 +272,8 @@ function IsiPratinjauGabung({ p }: { p: RingkasGabung | 'memuat' | { galat: stri
       </p>
       {p.userDigabung.length > 0 && (
         <p className="mt-1">
-          Sudah ada di tujuan (alamat sama) — digabung jadi satu baris, izin “ikut interview” &amp; “terima hasil”
-          diambil yang paling luas: {p.userDigabung.join(', ')}.
+          Sudah ada di tujuan dengan email sama, jadi digabung. Izinnya memakai yang paling luas:{' '}
+          {p.userDigabung.join(', ')}.
         </p>
       )}
       {p.templateDibuang > 0 && (

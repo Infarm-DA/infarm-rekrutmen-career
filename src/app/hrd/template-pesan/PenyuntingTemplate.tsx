@@ -387,7 +387,7 @@ export default function PenyuntingTemplate({
   const akibatTanpaVersi =
     (jumlahSoal ?? 0) > 0
       ? 'kandidat barunya tertahan di Lolos CV sampai ada versi aktif lagi'
-      : 'kandidat barunya melewati prescreening dan langsung masuk Psikotes';
+      : 'kandidat barunya melewati prescreening ke tahap berikutnya';
 
   return (
     <div className="grid gap-4 2xl:grid-cols-[minmax(0,1fr)_minmax(0,360px)]">
@@ -501,7 +501,7 @@ export default function PenyuntingTemplate({
               {jumlahAktif > 1
                 ? jenis === 'UNDANGAN_INTERVIEW'
                   ? `↻ Dirotasi otomatis di antara ${jumlahAktif} versi aktif — panel kirim WA interview memilih acak, menghindari yang terakhir dipakai.`
-                  : `↻ Dirotasi otomatis di antara ${jumlahAktif} versi aktif — dipilih saat kandidat masuk antrean WhatsApp, bergiliran mulai dari versi acak, jadi pesan berurutan tidak pernah sama.`
+                  : `↻ Dirotasi di antara ${jumlahAktif} versi aktif, jadi pesan berurutan tidak berbunyi sama.`
                 : jumlahAktif === 1
                   ? 'Tidak dirotasi — hanya satu versi aktif. Tambah versi supaya pesan berurutan tidak berbunyi sama.'
                   : daftarVersi.length > 0
@@ -518,12 +518,11 @@ export default function PenyuntingTemplate({
 
         {!mulai ? (
           <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-isi text-amber-900">
-            <p className="font-semibold">Belum ada template — lowongan ini belum bisa dikirimi prescreening.</p>
+            <p className="font-semibold">Belum ada template, prescreening lowongan ini belum bisa dikirim.</p>
             <p className="mt-1 max-w-baca text-meta">
               {(jumlahSoal ?? 0) > 0
                 ? 'Lowongan ini memasang soal prescreening, jadi selama tidak ada template kandidat barunya tertahan di Lolos CV.'
-                : 'Selama tidak ada template (dan tidak ada soal prescreening dipasang), kandidat lowongan ini melewati tahap prescreening dan langsung masuk Psikotes.'}{' '}
-              &quot;Buat template&quot; mengisi kotak dengan contoh awal; template baru berlaku setelah disimpan.
+                : 'Tanpa template dan soal, kandidat lowongan ini melewati prescreening ke tahap berikutnya.'}
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
               <button
@@ -553,8 +552,8 @@ export default function PenyuntingTemplate({
                   // Tanpa template tersimpan email kandidat TIDAK dikirim (26 Oktober
                   // 2026) — "Atur jadwal & kirim" mematikan pilihan Email-nya.
                   <span className="block rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
-                    <strong>Template email interview belum dibuat</strong> — email undangan interview ke kandidat
-                    belum bisa dikirim sampai template ini disimpan. Kotak di bawah berisi contoh awal.
+                    <strong>Template email interview belum dibuat.</strong> Email undangan interview belum bisa
+                    dikirim sampai template ini disimpan.
                   </span>
                 ) : (
                   <>
@@ -566,9 +565,8 @@ export default function PenyuntingTemplate({
             )}
             {versiBaru && daftarVersi.length === 0 && jenis === 'UNDANGAN_INTERVIEW' && (
               <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
-                <strong>Belum ada versi WhatsApp undangan interview</strong> — panel kirim WA interview belum punya
-                pesan untuk dipakai. Tulis di bawah; menyimpannya membuat Versi A. Wajib memuat {'{{tanggal}}'} dan{' '}
-                {'{{jam}}'}.
+                <strong>Belum ada versi WhatsApp undangan interview</strong>, jadi panel kirim WA interview belum
+                punya pesan. Wajib memuat {'{{tanggal}}'}, {'{{jam}}'}, dan {'{{link_formulir}}'}.
               </p>
             )}
             {versiBaru && daftarVersi.length === 0 && jenis !== 'PRESCREENING_WA' && jenis !== 'UNDANGAN_INTERVIEW' && (
@@ -716,7 +714,7 @@ export default function PenyuntingTemplate({
                       : !versi.aktif && hasil.tolak.length > 0
                         ? 'Versi yang ditolak pemeriksaan tidak bisa diaktifkan.'
                         : aktifTerakhir
-                          ? `Versi aktif terakhir — mematikannya: ${akibatTanpaVersi}.`
+                          ? `Versi aktif terakhir. Kalau dimatikan, ${akibatTanpaVersi}.`
                           : 'Versi nonaktif tetap tersimpan, tidak ikut dipilih saat mengirim.'}
                   </span>
                 </span>
@@ -817,7 +815,7 @@ export default function PenyuntingTemplate({
                   ? 'Jadwalnya contoh — saat dikirim, tanggal, jam, dan tempat dibaca dari jadwal kandidat.'
                   : jenis === 'UNDANGAN_INTERVIEW'
                   ? /\{\{\s*rincian\s*\}\}/.test(isian.isi)
-                    ? 'Tabel rincian (hari & waktu, tempat, catatan) dan tautan formulir disisipkan di tempat {{rincian}} — jadwalnya contoh, saat dikirim dibaca dari jadwal kandidat. Selebihnya persis seperti yang ditulis di template.'
+                    ? 'Jadwal dan link formulir disisipkan di tempat {{rincian}}. Jadwal di sini hanya contoh.'
                     : 'Tanpa {{rincian}}, surat ini tidak memuat jadwal — sisipkan penandanya di tempat rincian jadwal seharusnya muncul.'
                   : 'Tautan kandidat baru diterbitkan saat dikirim.'}
             </p>

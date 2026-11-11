@@ -1,6 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import { PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
 import { useMemo, useState } from 'react';
 import Modal from '../_ui/Modal';
 import { kelasTombol } from '../_ui/Tombol';
@@ -93,7 +94,7 @@ function KelolaDepartemen({
     const json = (await res.json().catch(() => ({}))) as { message?: string };
     setBusy(false);
     if (!res.ok) {
-      setError(json.message ?? 'Tindakan gagal.');
+      setError(json.message ?? PESAN_GAGAL_MENYIMPAN);
       return false;
     }
     router.refresh();

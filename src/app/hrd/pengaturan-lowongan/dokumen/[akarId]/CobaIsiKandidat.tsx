@@ -200,7 +200,7 @@ export default function CobaIsiKandidat({
             ]}
           />
           <span className="text-meta text-tinta-redup">
-            {terkirim ? 'Selesai — simulasi terkirim' : langkah.length > 1 ? `Langkah ${ke + 1} dari ${langkah.length}` : 'Satu halaman'}
+            {terkirim ? 'Simulasi selesai' : langkah.length > 1 ? `Langkah ${ke + 1} dari ${langkah.length}` : 'Satu halaman'}
           </span>
           <span className="flex-1" />
           <button type="button" onClick={ulang} className={kelasTombol('sekunder', 'kecil')}>

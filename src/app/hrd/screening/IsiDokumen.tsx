@@ -59,16 +59,13 @@ export function CaraKerjaDokumen() {
   return (
     <CaraKerja>
       <p>
-        Di sini disusun <strong>soal prescreening</strong>, <strong>soal tes teknis</strong>, dan{' '}
+        Di sini disusun soal <strong>prescreening</strong>, <strong>tes teknis</strong>, dan{' '}
         <strong>formulir data diri</strong>. Lowongan mana memakai yang mana dipilih di{' '}
-        <strong>Rincian lowongan</strong> (tab Lowongan → tombol Rincian), bersama paket psikotes
-        dan tautan SoW-nya.
+        <strong>Rincian lowongan</strong>.
       </p>
       <p>
-        Prescreening lewat WhatsApp memakai soal dari sini lewat penanda{' '}
-        <code>{'{{pertanyaan}}'}</code> di template pesan lowongan — pratinjaunya tampil di
-        samping penyusun soal. Bunyi pesan lengkapnya diatur di halaman{' '}
-        <strong>Template pesan</strong>.
+        Prescreening lewat WhatsApp memakai soal ini lewat penanda <code>{'{{pertanyaan}}'}</code>.
+        Bunyi pesannya diatur di <strong>Template pesan</strong>.
       </p>
       <p>
         Tombol <strong>Sunting</strong> membuka halaman penyunting. <strong>Simpan sebagai versi

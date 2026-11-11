@@ -217,7 +217,7 @@ function KartuLowongan({ b }: { b: BarisLowongan }) {
                 : 'ditutup'
               : b.openAt
                 ? `dibuka sejak ${tanggalTampil(b.openAt)}`
-                : 'dibuka tanpa batas',
+                : 'tanpa tanggal buka',
           ].join(' · ')}
         </p>
       </div>

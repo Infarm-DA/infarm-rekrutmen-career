@@ -336,7 +336,7 @@ export default function PenyuntingDokumen({
       );
     } else {
       setDrafDiubahPada(out.drafDiubahPada);
-      setKabar('Draf tersimpan. Belum dikirim ke siapa pun — kandidat tetap menerima versi yang berlaku.');
+      setKabar('Draf tersimpan. Kandidat tetap menerima versi yang berlaku.');
     }
     router.refresh();
   }
@@ -441,8 +441,8 @@ export default function PenyuntingDokumen({
         <span>
           {peran === 'PRESCREENING' ? (
             <>
-              Lowongan bermode WhatsApp mengirim soal ini sebagai teks bernomor lewat penanda{' '}
-              <code>{'{{pertanyaan}}'}</code>; mode lewat aplikasi mengirimnya sebagai tautan.
+              Lowongan lewat WhatsApp mengirim soal ini sebagai teks bernomor lewat{' '}
+              <code>{'{{pertanyaan}}'}</code>. Mode aplikasi mengirimnya sebagai link.
             </>
           ) : peran === 'UJIAN' ? (
             <>
@@ -482,7 +482,7 @@ export default function PenyuntingDokumen({
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
           <p>
             <strong>Ada draf belum terbit</strong> dari {drafAwal.diubahOleh ?? 'HRD'}, {waktuTampil(drafAwal.diubahPada)}.
-            Yang tampil sekarang versi berlaku (v{versiBerlaku}). Menyimpan — draf maupun versi — menimpa draf itu.
+            Yang tampil versi berlaku (v{versiBerlaku}), dan menyimpan apa pun akan menimpa draf itu.
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
             <button
@@ -613,8 +613,8 @@ export default function PenyuntingDokumen({
               />
               <p className="mt-1 text-meta text-tinta-redup">
                 {peran === 'PRESCREENING'
-                  ? 'Nama ini dibaca HRD saat memilih di Rincian lowongan; pada mode lewat aplikasi ia juga jadi kepala bagian di halaman kandidat.'
-                  : 'Dibaca HRD saat memilih di Rincian lowongan, dan kandidat sebagai kepala bagian.'}
+                  ? 'Muncul di pilihan Rincian lowongan. Di mode aplikasi, juga jadi judul bagian di halaman kandidat.'
+                  : 'Muncul di pilihan Rincian lowongan dan jadi judul bagian di halaman kandidat.'}
               </p>
             </div>
             {peran === 'FORM' && (
@@ -674,8 +674,7 @@ export default function PenyuntingDokumen({
                 ))}
               </ul>
               <p className="mt-1 text-meta text-tinta-redup">
-                Selalu ikut di setiap tautan dan tidak bisa dihapus — tanpa itu formulir kehilangan cara mengenali siapa
-                yang mengisi.
+                Isian ini selalu ikut dan tidak bisa dihapus.
               </p>
             </div>
           )}
@@ -1173,7 +1172,7 @@ function KartuPertanyaan({
       {peran === 'PRESCREENING' && bisaBerkunci(p.bentuk) && (
         <div>
           <span className="block text-meta text-tinta-redup">
-            Kunci jawaban (opsional, hanya dibaca pada mode lewat aplikasi; tidak pernah menggugurkan)
+            Kunci jawaban (opsional, mode aplikasi saja). Hanya menghitung jawaban benar.
           </span>
           <div className="mt-1 flex flex-wrap gap-2">
             {pilihanKunci(p)
@@ -1200,7 +1199,7 @@ function KartuPertanyaan({
               ))}
             {p.kunci.length > 0 && (
               <button type="button" onClick={() => ubah({ kunci: [] })} className="text-meta text-zinc-500 underline">
-                tanpa kunci
+                Hapus kunci
               </button>
             )}
           </div>
@@ -1219,7 +1218,7 @@ function KartuPertanyaan({
             className={`${KELAS_ISIAN} mt-1 w-full`}
           />
           <span className="mt-1 block text-meta text-tinta-redup">
-            Opsional; Google Drive, Docs, atau Sheets dengan akses “siapa saja yang punya tautan”. Tidak ada unggah berkas.
+            Opsional. Link Google Drive, Docs, atau Sheets dengan akses “Siapa saja yang memiliki link”.
           </span>
         </label>
       )}

@@ -40,7 +40,7 @@ const JENIS_PESAN: { kunci: Tab; judul: string; keterangan: string }[] = [
   { kunci: 'prescreening', judul: 'Prescreening', keterangan: 'WhatsApp · versi per lowongan, dirotasi' },
   { kunci: 'psikotes', judul: 'Undangan psikotes', keterangan: 'Email · WhatsApp beberapa versi, dirotasi' },
   { kunci: 'tes-teknis', judul: 'Tes teknis', keterangan: 'Email · WhatsApp beberapa versi, dirotasi' },
-  { kunci: 'interview', judul: 'Undangan interview', keterangan: 'Email · WhatsApp beberapa variasi, dirotasi' },
+  { kunci: 'interview', judul: 'Undangan interview', keterangan: 'Email · WhatsApp beberapa versi, dirotasi' },
   { kunci: 'tidak-lolos', judul: 'Tidak lolos', keterangan: 'Email · WhatsApp beberapa versi · semua tahap' },
 ];
 
@@ -255,9 +255,7 @@ async function TabPrescreening({ pilih, tampilDitutup }: { pilih?: string; tampi
           </Link>
         )}
         <p className="mt-2 px-1 text-meta text-tinta-redup">
-          Tidak ada template umum. Lowongan yang memasang soal prescreening tapi belum punya template:
-          pelamarnya tertahan di Lolos CV. Tanpa soal dan tanpa template: tanpa prescreening. Lowongan lewat
-          aplikasi tidak tampil di sini.
+          Tidak ada template umum. Lowongan lewat aplikasi tidak tampil di sini.
         </p>
       </Kartu>
       {terpilih && bahan ? (
@@ -321,9 +319,9 @@ async function TabUmum({ jenis }: { jenis: 'PSIKOTES' | 'PENOLAKAN' | 'UJIAN' })
         dipakai={jenis === 'PENOLAKAN' ? 'dipakai semua lowongan & semua tahap' : 'dipakai semua lowongan'}
         keterangan={
           jenis === 'PSIKOTES'
-            ? 'Nama posisi dan paket tes sudah berbeda per kandidat lewat penanda, jadi tidak perlu template per lowongan.'
+            ? 'Nama dan posisi terisi per kandidat lewat penanda, jadi tidak perlu template per lowongan.'
             : jenis === 'UJIAN'
-              ? 'Pesan tautan ujian tulis dari tab Tes teknis. Soal ujiannya sendiri diambil dari lowongan masing-masing.'
+              ? 'Pesan berisi link tes teknis, dikirim dari tab Tes teknis. Soalnya mengikuti lowongan masing-masing.'
               : 'Satu bunyi untuk tahap mana pun. Template per tahap belum tersedia.'
         }
       />

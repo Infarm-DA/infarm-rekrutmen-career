@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { namaUntukKandidat, sebutanTesHrd } from '@/lib/nama-tes';
 import { JENJANG_JABATAN, bacaAnggaran, namaLowongan } from '@/lib/lowongan';
@@ -306,7 +307,7 @@ export default function RincianLowongan({
       const json = (await res.json().catch(() => ({}))) as { message?: string; diubahPada?: string | null };
       if (json.diubahPada) jaga.current = json.diubahPada;
       if (res.ok) return null;
-      return json.message ?? 'Tindakan gagal.';
+      return json.message ?? PESAN_GAGAL_MENYIMPAN;
     }
 
     const tersimpan: string[] = [];
@@ -354,7 +355,7 @@ export default function RincianLowongan({
         setBusy(false);
         setError(
           tersimpan.length > 0
-            ? `${tersimpan.join(' dan ')} sudah tersimpan, tetapi ${l.nama} tertahan: ${gagal}`
+            ? `${tersimpan.join(' dan ')} sudah tersimpan, tapi ${l.nama} gagal: ${gagal}`
             : gagal,
         );
         router.refresh();
@@ -366,7 +367,7 @@ export default function RincianLowongan({
     setBusy(false);
     setKabar(
       gantiNama
-        ? `Tersimpan. Nama lowongan sekarang “${namaBaru}” — email baru yang subjeknya masih menulis “${lowongan.nama}” berhenti cocok.`
+        ? `Tersimpan. Nama lowongan sekarang “${namaBaru}”. Email baru bersubjek “${lowongan.nama}” tidak cocok lagi ke lowongan ini.`
         : 'Perubahan tersimpan.',
     );
     router.refresh();
@@ -436,8 +437,7 @@ export default function RincianLowongan({
           <>
           <p className="text-isi leading-relaxed text-tinta">
             <strong className="tabular-nums">{sesiBerjalan.jumlah} kandidat</strong> lowongan ini sudah
-            menerima link psikotes dan tesnya belum selesai. Mereka <strong>TIDAK ikut berubah</strong> —
-            tetap mengerjakan paket lama:
+            menerima link psikotes dan belum selesai. Mereka <strong>tetap mengerjakan paket lama</strong>:
           </p>
           <ul className="mt-2 list-disc pl-5 text-isi text-tinta">
             {sesiBerjalan.nama.map((n, i) => (
@@ -590,8 +590,8 @@ export default function RincianLowongan({
               {gantiNama && (
                 <span className="text-amber-800">
                   {' '}
-                  — berubah dari “{lowongan.nama}”. Email baru yang subjeknya masih menulis nama lama
-                  berhenti cocok; lamaran yang sudah terhubung tidak terpengaruh.
+                  (berubah dari “{lowongan.nama}”). Email baru bersubjek nama lama tidak cocok lagi.
+                  Lamaran yang sudah masuk tidak terpengaruh.
                 </span>
               )}
               {namaBaru === null && (
@@ -604,8 +604,8 @@ export default function RincianLowongan({
           <section className={kartu}>
             <h2 className={judulKartu}>User peminta</h2>
             <p className={catatan}>
-              Yang berhak menerima hasil kandidat lowongan ini lewat tautan tanpa login, dan yang
-              diundang lebih dulu sebagai tamu interview.
+              Penerima hasil kandidat lewat link tanpa login. Yang ikut interview otomatis tercentang
+              sebagai tamu.
             </p>
             <div className="mt-3">
               <UserLowongan lowonganId={lowongan.id} users={users} />
@@ -645,10 +645,10 @@ export default function RincianLowongan({
                     </p>
                   ) : (
                     <p className={kotakAmber}>
-                      <strong>Belum ada template — belum bisa dikirimi prescreening.</strong>{' '}
+                      <strong>Belum ada template, prescreening belum bisa dikirim.</strong>{' '}
                       {draf.prescreeningIds.length > 0
-                        ? 'Soal prescreening sudah dipasang, jadi pelamar lowongan ini TERTAHAN di tab Lolos CV (berlencana) sampai templatenya ditulis.'
-                        : 'Tanpa soal prescreening dan tanpa template, tahap Lolos CV dilewati: pelamar lowongan ini langsung tampil di tab Psikotes.'}{' '}
+                        ? 'Soal sudah dipasang, jadi pelamarnya tertahan di tab Lolos CV sampai template ditulis.'
+                        : 'Tanpa soal dan template, pelamar melewati Lolos CV. Tujuannya ada di Perjalanan pelamar.'}{' '}
                       <Link href="/hrd/template-pesan?tab=prescreening" className={KELAS_TAUTAN}>
                         Tulis di Template pesan
                       </Link>
@@ -762,7 +762,7 @@ export default function RincianLowongan({
             {/* 3 · Psikotes */}
             <Langkah nomor={3} judul="Paket psikotes · urutan dikerjakan">
               {pilihanTest.length === 0 ? (
-                <p className={kotakKosong}>Belum ada test yang terdaftar.</p>
+                <p className={kotakKosong}>Belum ada tes yang terdaftar.</p>
               ) : (
                 <PilihUrut
                   pilihan={pilihanTest.map((t) => ({
@@ -780,9 +780,8 @@ export default function RincianLowongan({
               <p className={catatan}>Tidak memilih satu pun = tahap Psikotes dilewati.</p>
               {draf.testCodes.some((k) => pilihanTest.find((t) => t.kode === k)?.aktif === false) && (
                 <p className={kotakAmber}>
-                  Ada tes yang sedang <strong>dimatikan</strong> — pembuatan link akan menolaknya: link
-                  baru untuk kandidat lowongan ini tidak bisa terbit.
-                  Nyalakan tesnya, atau keluarkan dari paket.
+                  Ada tes yang <strong>dimatikan</strong>, jadi link psikotes lowongan ini tidak bisa
+                  dibuat. Nyalakan tesnya, atau keluarkan dari paket.
                 </p>
               )}
             </Langkah>
@@ -813,7 +812,7 @@ export default function RincianLowongan({
             <Langkah nomor={5} judul="Formulir data diri · ikut undangan interview">
               {pilihanForm.length === 0 ? (
                 <p className={kotakKosong}>
-                  Pustaka formulir masih kosong. Tautannya tetap sah — isinya empat isian baku.
+                  Pustaka masih kosong. Formulir tetap terkirim, isinya isian baku saja.
                 </p>
               ) : (
                 <PilihUrut

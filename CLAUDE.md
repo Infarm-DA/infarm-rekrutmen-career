@@ -5733,8 +5733,8 @@ yang sebelumnya sudah tersimpan dan kabarnya menyebut yang tertahan.
   paket psikotes, tes teknis, formulir data diri, dan tautan SoW Google Docs
   (pindah dari jendela lama, tidak digandakan) semuanya di sini.
 - Template `PRESCREENING_WA` **tidak** ditulis di sini — hanya keadaannya:
-  "khusus lowongan ini", atau **"Belum ada template — belum bisa dikirimi
-  prescreening"** + tautan ke Template pesan, beserta `halanganPrescreeningWa()`
+  "khusus lowongan ini", atau **"Belum ada template, prescreening belum bisa
+  dikirim"** + tautan ke Template pesan, beserta `halanganPrescreeningWa()`
   (pemeriksa yang sama dengan jendela kirim) dan peringatan `{{sow}}` tanpa tautan.
 - Daftar pilihan dokumen disusun **`susunPustakaDokumen()`**
   (`src/app/hrd/screening/pustaka-dokumen.ts`), satu penyusun untuk tab Dokumen
