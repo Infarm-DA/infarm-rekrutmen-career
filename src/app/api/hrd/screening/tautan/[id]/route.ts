@@ -7,6 +7,7 @@ import { periksaTanggalBuka } from '@/lib/sesi-buka';
 import { periksaBukaTautan, sebutanTautan } from '@/lib/tautan-buka';
 import { denganRiwayat, RiwayatGagalError } from '@/lib/riwayat-tahap';
 import { lihatTautan, perpanjangTautan, PerpanjangTautanError } from '@/lib/perpanjang-tautan';
+import { PESAN_SESI_HABIS, PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
 
 export const dynamic = 'force-dynamic';
 
@@ -66,7 +67,7 @@ const schemaPerpanjang = z.object({
 
 export async function POST(req: Request, { params }: { params: { id: string } }) {
   const user = await getApiHrdUser();
-  if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
+  if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
 
   const mentah: unknown = await req.json().catch(() => null);
   // "Salin link" (10 November 2026): tampilkan link yang sama, tenggat tidak disentuh.
@@ -97,7 +98,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   }
 
   const parsed = schema.safeParse(mentah);
-  if (!parsed.success) return NextResponse.json({ message: 'Data tidak valid.' }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ message: PESAN_GAGAL_MENYIMPAN }, { status: 400 });
   const body = parsed.data;
 
   const tautan = await prisma.screeningSubmission.findUnique({

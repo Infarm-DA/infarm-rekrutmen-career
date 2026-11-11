@@ -15,13 +15,13 @@ export async function POST(
 ) {
   const guard = await resolveCandidateSession(params.token);
   if (!guard.ok) {
-    return NextResponse.json({ message: 'Sesi tidak valid.', code: guard.error }, { status: 403 });
+    return NextResponse.json({ message: 'Link ini sudah tidak berlaku. Muat ulang halaman untuk melihat keterangannya.', code: guard.error }, { status: 403 });
   }
 
   const attempt = guard.session.attempts.find((a) => a.id === params.attemptId);
   if (!attempt) return NextResponse.json({ message: 'Test tidak ditemukan.' }, { status: 404 });
   if (!guard.session.candidateId) {
-    return NextResponse.json({ message: 'Lengkapi data diri terlebih dahulu.' }, { status: 409 });
+    return NextResponse.json({ message: 'Isi formulir data diri dulu.' }, { status: 409 });
   }
 
   /**

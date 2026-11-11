@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { getApiAdminUser } from '@/lib/guards';
+import { cekApiAdmin } from '@/lib/guards';
+import { PESAN_SESI_HABIS, PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
 import { TesAktifError, lowonganDibukaPerTes, ubahAktifTes } from '@/lib/tes-aktif-simpan';
 
 /**
@@ -22,13 +23,15 @@ const bodySchema = z.object({
 });
 
 export async function POST(req: Request) {
-  const admin = await getApiAdminUser();
-  if (!admin) {
-    return NextResponse.json({ message: 'Hanya admin yang bisa mengubah pengaturan psikotes.' }, { status: 403 });
+  const cekAdmin = await cekApiAdmin();
+  if (!cekAdmin.ok) {
+    const message = cekAdmin.status === 401 ? PESAN_SESI_HABIS : 'Hanya admin yang bisa mengubah pengaturan psikotes.';
+    return NextResponse.json({ message }, { status: cekAdmin.status });
   }
+  const admin = cekAdmin.user;
 
   const parsed = bodySchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ message: 'Data tidak valid.' }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ message: PESAN_GAGAL_MENYIMPAN }, { status: 400 });
 
   if (!parsed.data.aktif && !parsed.data.sadarLowongan) {
     const dipakai = (await lowonganDibukaPerTes(parsed.data.kode)).get(parsed.data.kode) ?? [];

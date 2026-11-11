@@ -57,7 +57,7 @@ export function bacaNomor(mentah: string | null | undefined): NomorTerbaca {
   if (!/^\+?\d+$/.test(bersih)) {
     return {
       ok: false,
-      alasan: 'Nomor memuat huruf atau tanda yang tidak dikenal. Periksa lagi.',
+      alasan: 'Nomor memuat huruf atau tanda yang tidak dikenal. Tulis angkanya saja, misalnya 0812 3456 7890.',
     };
   }
 
@@ -84,7 +84,7 @@ export function bacaNomor(mentah: string | null | undefined): NomorTerbaca {
     return {
       ok: false,
       alasan:
-        'Ini sepertinya bukan nomor ponsel — nomor telepon rumah atau kantor tidak bisa dikirimi WhatsApp.',
+        'Ini sepertinya bukan nomor ponsel. Nomor telepon rumah atau kantor tidak bisa dikirimi WhatsApp.',
     };
   }
 
@@ -94,7 +94,7 @@ export function bacaNomor(mentah: string | null | undefined): NomorTerbaca {
   if (nasional.length < 9 || nasional.length > 12) {
     return {
       ok: false,
-      alasan: `Panjang nomornya tidak wajar (${nasional.length} angka setelah kode negara; ponsel Indonesia 9–12).`,
+      alasan: 'Jumlah angkanya tidak pas. Nomor ponsel yang diawali 08 panjangnya 10–13 angka.',
     };
   }
 

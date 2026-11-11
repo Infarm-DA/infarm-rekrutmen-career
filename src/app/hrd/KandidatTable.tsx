@@ -109,7 +109,7 @@ function attemptLabel(status: AttemptStatus): { text: string; cls: string } {
  * kapan tiap test dikirim, dan kapan terakhir dibuka.
  */
 function riwayat(b: BarisKandidat): { teks: string; pada: string }[] {
-  const out: { teks: string; pada: string }[] = [{ teks: 'Link test dibuat', pada: b.dibuat }];
+  const out: { teks: string; pada: string }[] = [{ teks: 'Link tes dibuat', pada: b.dibuat }];
 
   if (b.mulai) out.push({ teks: 'Kandidat mulai mengerjakan', pada: b.mulai });
 
@@ -121,7 +121,7 @@ function riwayat(b: BarisKandidat): { teks: string; pada: string }[] {
   // terakhir. Kalau tidak, ia cuma mengulang baris di atasnya dengan kata lain.
   const terakhir = out.reduce((m, r) => (r.pada > m ? r.pada : m), out[0].pada);
   if (b.terakhirAktif && b.terakhirAktif > terakhir) {
-    out.push({ teks: 'Terakhir membuka halaman test', pada: b.terakhirAktif });
+    out.push({ teks: 'Terakhir membuka halaman tes', pada: b.terakhirAktif });
   }
 
   return out.sort((a, z) => a.pada.localeCompare(z.pada));
@@ -192,8 +192,8 @@ export default function KandidatTable({
             <div className="p-8 text-center text-meta text-tinta-redup">
               {baris.length === 0 ? (
                 <>
-                  Belum ada sesi test. Link test dibuat di halaman Progress rekrutmen, tab
-                  &ldquo;Lolos CV&rdquo;.
+                  Belum ada link tes. Link tes dikirim dari Progress rekrutmen, tab
+                  &ldquo;Psikotes&rdquo;.
                 </>
               ) : (
                 <>
@@ -298,7 +298,7 @@ export default function KandidatTable({
               {/* --- Kemajuan pengerjaan --- */}
               <section>
                 <p className={KELAS_LABEL}>
-                  Kemajuan test
+                  Kemajuan tes
                 </p>
                 <div className="mt-2 flex items-center gap-3">
                   <div className="h-2 flex-1 overflow-hidden rounded-full bg-zinc-100">
@@ -312,7 +312,7 @@ export default function KandidatTable({
                     />
                   </div>
                   <span className="shrink-0 text-meta font-semibold tabular-nums text-tinta-redup">
-                    {terpilih.selesai}/{terpilih.total} test
+                    {terpilih.selesai}/{terpilih.total} tes
                   </span>
                 </div>
 
@@ -335,14 +335,14 @@ export default function KandidatTable({
                     </li>
                   ))}
                   {terpilih.tes.length === 0 && (
-                    <li className="text-isi text-tinta-redup">Tidak ada test di sesi ini.</li>
+                    <li className="text-isi text-tinta-redup">Tidak ada tes di sesi ini.</li>
                   )}
                 </ul>
 
                 {terpilih.skorBermasalah && (
-                  <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-meta text-amber-900">
-                    Ada skor yang belum jadi — perhitungannya gagal atau masih menunggu.
-                    Menghitung ulangnya dikerjakan dari halaman Progress rekrutmen.
+                  <p className="mt-2 text-meta text-tinta-redup">
+                    Ada skor yang belum jadi: perhitungannya gagal atau masih menunggu. Admin
+                    bisa menghitung ulang dari halaman hasil tesnya.
                   </p>
                 )}
               </section>

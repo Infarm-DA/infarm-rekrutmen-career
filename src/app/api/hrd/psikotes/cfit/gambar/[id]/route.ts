@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { UserRole } from '@prisma/client';
 import { getApiHrdUser } from '@/lib/guards';
 import { bacaGambarVersi, HEADER_GAMBAR_VERSI } from '@/lib/cfit-gambar';
+import { PESAN_SESI_HABIS } from '@/lib/galat-klien';
 
 /** Diunduh dari bucket lalu dialirkan — wajib runtime Node. */
 export const runtime = 'nodejs';
@@ -19,7 +20,7 @@ export const runtime = 'nodejs';
  */
 export async function GET(_req: Request, { params }: { params: { id: string } }) {
   const user = await getApiHrdUser();
-  if (!user) return NextResponse.json({ message: 'Tidak berhak.' }, { status: 401 });
+  if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
 
   const versi = await bacaGambarVersi(params.id);
   if (!versi) return NextResponse.json({ message: 'Gambar tidak ditemukan.' }, { status: 404 });

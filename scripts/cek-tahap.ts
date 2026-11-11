@@ -1851,6 +1851,26 @@ console.log('\nTidak lolos di tab mana pun:');
     'DITOLAK',
   );
   sesuai(
+    'Psikotes SUDAH MULAI, link masih hidup: tetap tidak bisa ditolak',
+    jalur(dasar({ tab: 'PSIKOTES', keadaan: 'MENUNGGU_KANDIDAT', adaSesi: true })),
+    'DITOLAK',
+  );
+  sesuai(
+    'Psikotes KEDALUWARSA setelah mulai, tanpa tes selesai: batalkan sesi (2 Nov 2026)',
+    jalur(dasar({ tab: 'PSIKOTES', keadaan: 'KEDALUWARSA', adaSesi: true })),
+    'TOLAK_SEBELUM_TES (alasan wajib)',
+  );
+  sesuai(
+    'massal: Psikotes kedaluwarsa tanpa tes selesai boleh',
+    bolehTidakLolosMassal(dasar({ tab: 'PSIKOTES', keadaan: 'KEDALUWARSA', adaSesi: true })),
+    true,
+  );
+  sesuai(
+    'Psikotes kedaluwarsa dengan tes selesai: keputusan hasil, bukan massal',
+    jalur(dasar({ tab: 'PSIKOTES', keadaan: 'KEDALUWARSA', adaSesi: true, tesSelesai: 2 })),
+    'TOLAK_HASIL_TES (alasan wajib)',
+  );
+  sesuai(
     'Psikotes selesai: keputusan hasil, alasan wajib',
     jalur(dasar({ tab: 'PSIKOTES', keadaan: 'SIAP_DITINJAU', adaSesi: true, tesSelesai: 5 })),
     'TOLAK_HASIL_TES (alasan wajib)',
@@ -2323,9 +2343,13 @@ console.log('\nTombol yang dibuang dari tab Psikotes & Tes teknis (9h butir 2):'
   for (const tab of ['PSIKOTES', 'TES_TEKNIS']) {
     const d = daftarUntuk(tab);
     sesuai(`${tab}: daftar tindakannya terbaca`, d.length > 0, true);
-    for (const kunci of ['BUKA_SESI', 'LIHAT_LINK', 'RELINK']) {
+    // "Salin link" (LIHAT_LINK) KEMBALI ke menu ⋯ tab Psikotes (10 November
+    // 2026, permintaan HRD); di Tes teknis tetap tidak ada.
+    const dilarang = tab === 'PSIKOTES' ? ['BUKA_SESI', 'RELINK'] : ['BUKA_SESI', 'LIHAT_LINK', 'RELINK'];
+    for (const kunci of dilarang) {
       sesuai(`${tab}: tanpa ${kunci}`, d.includes(`'${kunci}'`), false);
     }
+    if (tab === 'PSIKOTES') sesuai('PSIKOTES: ada LIHAT_LINK (Salin link)', d.includes("'LIHAT_LINK'"), true);
     sesuai(`${tab}: Perpanjang link ada (pengganti Lihat link)`, d.includes("'PERPANJANG'"), true);
     sesuai(`${tab}: Tinjau hasil ada (pengganti Buka sesi)`, d.includes("'TINJAU_HASIL'"), true);
   }
@@ -2460,9 +2484,11 @@ console.log('\nTombol yang dibuang dari tab Psikotes & Tes teknis (9h butir 2):'
   sesuai('server: Pindahkan sesi gabung dijaga setHiringDecision() juga', shd.includes('if (gabung && decision === HiringDecision.INTERVIEW) {') && shd.includes('PESAN_TES_TEKNIS_BELUM'), true);
   sesuai('Pindahkan ke Interview sekaligus meloloskan tes teknis (LANJUT, transaksi yang sama)', shd.includes("data: { hasilTinjauan: 'LANJUT', reviewedAt: new Date(), reviewedById: olehId },"), true);
   sesuai('server: Cadangkan / Tidak lolos sesi gabung kedaluwarsa boleh tanpa tes selesai', shd.includes('(gabung && kedaluwarsa && decision !== HiringDecision.INTERVIEW)'), true);
-  // Sesi lama (alur NULL) tetap aturan Tahap 3.
+  // Sesi lama (alur NULL): Cadangkan tetap aturan Tahap 3, tapi Tidak lolos
+  // BOLEH untuk sesi kedaluwarsa tanpa tes selesai (main 0b7a788, permintaan
+  // HRD; dipertahankan saat penggabungan, keputusan pemilik 11 November 2026).
   const lamaD = dasarTidakLolos(lam({ status: 'LINKED', sesi: { ...sesiBelumMulai, dataDiri: true, status: 'EXPIRED', attempts: [{ status: 'IN_PROGRESS' }] } }), 'PSIKOTES', 'KEDALUWARSA', true);
-  sesuai('sesi lama kedaluwarsa tanpa tes selesai → tetap tidak bisa diputuskan (aturan Tahap 3)', [keputusanHasilTes(lamaD).cadangkan.boleh, pilihTidakLolos(lamaD).boleh].join(), 'false,false');
+  sesuai('sesi lama kedaluwarsa tanpa tes selesai → Cadangkan tidak, Tidak lolos boleh', [keputusanHasilTes(lamaD).cadangkan.boleh, pilihTidakLolos(lamaD).boleh].join(), 'false,true');
   const th = readFileSync('src/app/hrd/_ui/TinjauHasilTes.tsx', 'utf8');
   const rh = readFileSync('src/app/api/hrd/sessions/[sessionId]/hasil/route.ts', 'utf8');
   sesuai('Tinjau hasil satu jendela: tab Tes teknis sesi gabung selalu ada (juga saat belum dijawab), sesudah tab psikotes', rh.includes('tesTeknisGabung:') && th.includes('...(hasil.tesTeknisGabung') && th.indexOf('...(hasil.tesTeknisGabung') > th.indexOf('...hasil.tes.map('), true);

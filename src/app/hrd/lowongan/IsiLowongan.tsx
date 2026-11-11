@@ -159,26 +159,26 @@ export default async function IsiLowongan() {
       {(belumRinci > 0 || soalTanpaTemplate.length > 0) && (
         <div className="mt-3 space-y-3">
           {belumRinci > 0 && (
-            <Peringatan ringkas={<strong>{belumRinci} lowongan yang masih dibuka belum dirinci.</strong>}>
-              Daftar ini terbentuk sendiri dari ketikan di subjek email, jadi isinya masih berupa nama
-              gabungan seperti “Staff IT”. Memecahnya jadi <strong>jenjang jabatan</strong> +{' '}
-              <strong>posisi</strong> hanya bisa dilakukan orang — lewat tombol Rincian.
-            </Peringatan>
+            // Tidak menahan pelamar mana pun, jadi cukup baris abu. Kotak satu-satunya
+            // di tab ini untuk soal tanpa template di bawah.
+            <p className="text-meta text-tinta-redup">
+              {belumRinci} lowongan yang dibuka belum punya jenjang dan posisi. Isi lewat{' '}
+              <strong>Rincian lowongan</strong>.
+            </p>
           )}
 
           {soalTanpaTemplate.length > 0 && (
             <Peringatan
               ringkas={
                 <strong>
-                  {soalTanpaTemplate.length} lowongan memasang soal prescreening, tapi belum punya
-                  template WhatsApp.
+                  {soalTanpaTemplate.length} lowongan punya soal prescreening tapi belum punya template
+                  WhatsApp.
                 </strong>
               }
             >
-              Prescreeningnya tetap dipakai, tapi belum bisa dikirim tanpa template pesan — pelamarnya
-              tertahan di tab Lolos CV: {soalTanpaTemplate.map((b) => b.nama).join(', ')}.
-              Tulis templatenya di halaman <strong>Template pesan</strong>, atau pilih “Lewat aplikasi”
-              di Rincian lowongannya.
+              Pelamarnya tertahan di tab Lolos CV: {soalTanpaTemplate.map((b) => b.nama).join(', ')}.
+              Tulis templatenya di <strong>Template pesan</strong>, atau pilih “Lewat aplikasi” di
+              Rincian lowongan.
             </Peringatan>
           )}
         </div>

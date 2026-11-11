@@ -2274,7 +2274,7 @@ Enam video, bucket **privat** `video-instruksi`, **nama berkas tetap**:
 
 | Berkas | Tampil di |
 |---|---|
-| `cfit/pembuka.mp4` | halaman petunjuk CFIT, sebelum "Mulai test sekarang" |
+| `cfit/pembuka.mp4` | halaman petunjuk CFIT, sebelum "Mulai tes sekarang" |
 | `cfit/bagian-1.mp4` … `bagian-4.mp4` | layar instruksi tiap bagian CFIT |
 | `kraepelin/petunjuk.mp4` | halaman petunjuk Kraepelin kotak, sebelum "Mulai" |
 
@@ -3301,7 +3301,7 @@ Yang dibuang:
 | Layar | Dulu |
 |---|---|
 | Daftar test di halaman pembuka kandidat | "Durasi 25 menit" per test |
-| Layar "Mulai test sekarang" | kotak **Durasi** |
+| Layar "Mulai tes sekarang" | kotak **Durasi** |
 | Layar instruksi tiap bagian CFIT | "waktu 3 menit", "Hitungan 3 menit baru mulai…" |
 
 Sebelumnya angka itu muncul di tiga layar dengan tiga arti yang berbeda — dan
@@ -5585,7 +5585,8 @@ Progress rekrutmen (per baris, jadi `LamaranItem.tidakLolos` dan
 | Inbox; Lolos CV belum menjawab; Psikotes belum dikirim link | `ABAIKAN` | opsional |
 | Lolos CV, prescreening **sudah dijawab** | `TOLAK_PRESCREENING` — `tinjauJawaban(TIDAK_LOLOS)` | wajib |
 | Psikotes, link belum disentuh | `TOLAK_SEBELUM_TES` — sesinya dibatalkan | wajib (aturan 22 Sep) |
-| Psikotes, **sedang dikerjakan** | **ditolak** — "tunggu selesai" | — |
+| Psikotes, **kedaluwarsa** tanpa satu pun tes selesai (formulir sudah diisi / tes sempat dimulai) — sejak 2 November 2026, permintaan HRD | `TOLAK_SEBELUM_TES` — sesinya dibatalkan; boleh massal | wajib |
+| Psikotes, **sedang dikerjakan** (link masih hidup) | **ditolak** — "tunggu selesai" | — |
 | Psikotes selesai (atau kedaluwarsa dengan tes yang selesai) | `TOLAK_HASIL_TES` — `setHiringDecision(REJECTED)` | wajib |
 | Tes teknis s.d. Bergabung | `ABAIKAN` (IGNORED menang atas jejak) | wajib |
 | Cadangan | `ABAIKAN` | wajib kalau sudah ada hasil |
@@ -6039,8 +6040,8 @@ yang sebelumnya sudah tersimpan dan kabarnya menyebut yang tertahan.
   paket psikotes, tes teknis, formulir data diri, dan tautan SoW Google Docs
   (pindah dari jendela lama, tidak digandakan) semuanya di sini.
 - Template `PRESCREENING_WA` **tidak** ditulis di sini — hanya keadaannya:
-  "khusus lowongan ini", atau **"Belum ada template — belum bisa dikirimi
-  prescreening"** + tautan ke Template pesan, beserta `halanganPrescreeningWa()`
+  "khusus lowongan ini", atau **"Belum ada template, prescreening belum bisa
+  dikirim"** + tautan ke Template pesan, beserta `halanganPrescreeningWa()`
   (pemeriksa yang sama dengan jendela kirim) dan peringatan `{{sow}}` tanpa tautan.
 - Daftar pilihan dokumen disusun **`susunPustakaDokumen()`**
   (`src/app/hrd/screening/pustaka-dokumen.ts`), satu penyusun untuk tab Dokumen

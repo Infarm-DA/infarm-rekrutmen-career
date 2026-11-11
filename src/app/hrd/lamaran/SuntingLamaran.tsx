@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { bacaNomor } from '@/lib/whatsapp';
 import { sebutanLowongan } from '@/lib/lowongan';
 import { opsiLowongan, tandaPilihanDitutup } from '@/lib/lowongan-pilihan';
-import { SUMBER_PILIHAN, perluKeterangan, type SumberPilihan } from '@/lib/sumber-lamaran';
+import { LABEL_SUMBER, SUMBER_PILIHAN, perluKeterangan, type SumberPilihan } from '@/lib/sumber-lamaran';
 import { periksaSunting } from '@/lib/lamaran-sunting';
 import type { LamaranItem, LowonganPilihan } from './LamaranList';
 import { kelasTombol } from '../_ui/Tombol';
@@ -137,7 +137,7 @@ export function SuntingLamaran({
      */
     selesai(
       json.tesPerluDisesuaikan
-        ? 'Data lamaran tersimpan. Lowongannya berubah, tapi paket TESNYA belum — ia dibekukan saat link dibuat. Tekan “Sesuaikan tes” pada baris orangnya di tab Psikotes — itu menerbitkan link baru yang harus dikirim ke kandidat.'
+        ? 'Data lamaran tersimpan. Lowongannya berubah, tapi paket tesnya masih yang lama. Tekan “Sesuaikan tes” di baris orangnya di tab Psikotes, lalu kirim link barunya.'
         : undefined,
     );
   }
@@ -225,6 +225,12 @@ export function SuntingLamaran({
               </option>
             ))}
           </Pilihan>
+          {sumberAsliHilang && (
+            <span className="mt-1 block text-meta text-tinta-redup">
+              Sumber lamaran ini, <strong>{LABEL_SUMBER[lamaran.source]}</strong>, tidak ada di
+              pilihan. Kalau disimpan, sumbernya diganti pilihan di atas.
+            </span>
+          )}
         </Kotak>
         )}
 
@@ -258,14 +264,6 @@ export function SuntingLamaran({
         />
       </Kotak>
 
-      {sumberAsliHilang && !dariEmail && (
-        <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-meta text-amber-900">
-          Lamaran ini tercatat berasal dari <strong>{lamaran.source}</strong>, yang ditetapkan
-          aplikasi sendiri dan tidak ada di daftar pilihan. Menyimpan formulir ini akan
-          menggantinya dengan pilihan di kotak “Dari mana pelamarnya datang”.
-        </p>
-      )}
-
       {/**
        * Akibat mengubah email pada orang yang SUDAH punya sesi tes — dikatakan
        * sebelum tombolnya ditekan, bukan sesudahnya.
@@ -276,10 +274,8 @@ export function SuntingLamaran({
        */}
       {lamaran.testSessionId && email.trim().toLowerCase() !== lamaran.applicantEmail && (
         <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-meta text-amber-900">
-          Orang ini sudah punya sesi tes. Alamat barunya akan dipakai untuk surat{' '}
-          <strong>berikutnya</strong>; undangan yang terlanjur berangkat ke alamat lama tidak bisa
-          ditarik kembali. Kalau linknya perlu dikirim ulang, pakai tombol{' '}
-          <strong>Lihat link tes</strong> di tab Psikotes — bukan menerbitkan link baru.
+          Undangan yang sudah terkirim ke alamat lama tidak bisa ditarik. Untuk mengirim ulang ke
+          alamat baru, pakai <strong>Kirim ulang undangan</strong> di tab Psikotes.
         </p>
       )}
 

@@ -286,7 +286,7 @@ export default async function HrdDashboardPage({
         )}
         <p>
           Pencatatan jam tiap aksi mulai 23 Okt 2026 22.19 WIB; sebelum itu dari perkiraan data lama.
-          {ringkasan.tahunTanpaLibur.length > 0 && ` Hari libur ${ringkasan.tahunTanpaLibur.join(', ')} belum dicatat — dihitung akhir pekan saja.`}
+          {ringkasan.tahunTanpaLibur.length > 0 && ` Libur ${ringkasan.tahunTanpaLibur.join(', ')} belum dicatat, jadi hanya akhir pekan yang libur.`}
           {ringkasan.emailTerusanHrd > 0 &&
             ` ${ringkasan.emailTerusanHrd} lamaran beralamat hrd@infarm.co.id (kemungkinan CV terusan) — betulkan email kandidatnya lewat Detail kandidat → Edit.`}
         </p>

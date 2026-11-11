@@ -969,7 +969,7 @@ export async function kirimTesTeknisSesi(d: {
 export function pesanTolak(alasan: AlasanTolakTautan): string {
   switch (alasan) {
     case 'TOKEN_TIDAK_SAH':
-      return 'Tautan ini tidak lengkap atau tidak sah. Pastikan Anda membuka seluruh tautan yang dikirim tim rekrutmen Infarm.';
+      return 'Link ini tidak bisa dibuka. Pastikan Anda membuka link lengkap dari pesan tim rekrutmen Infarm.';
     case 'TIDAK_DITEMUKAN':
       return 'Tautan ini tidak ditemukan. Silakan hubungi tim rekrutmen Infarm.';
     case 'KEDALUWARSA':
@@ -977,7 +977,7 @@ export function pesanTolak(alasan: AlasanTolakTautan): string {
     case 'SUDAH_DIJAWAB':
       return 'Jawaban Anda sudah kami terima. Isian yang sudah dikirim tidak bisa diubah dari halaman ini.';
     case 'FORM_TIDAK_LENGKAP':
-      return 'Form screening belum siap dipakai. Silakan hubungi tim rekrutmen Infarm.';
+      return 'Formulir ini belum siap diisi. Hubungi tim rekrutmen Infarm.';
   }
 }
 

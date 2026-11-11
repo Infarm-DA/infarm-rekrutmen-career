@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { getApiHrdUser } from '@/lib/guards';
 import { lingkunganUji } from '@/lib/lingkungan';
+import { PESAN_GALAT_SERVER, PESAN_SESI_HABIS } from '@/lib/galat-klien';
 import {
   HasilLinkError,
   SCREENING_UNTUK_HASIL,
@@ -59,7 +60,7 @@ export const maxDuration = 60;
 
 export async function GET(_req: Request, { params }: { params: { sessionId: string } }) {
   const hrd = await getApiHrdUser();
-  if (!hrd) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
+  if (!hrd) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
 
   const sesi = await prisma.testSession.findUnique({
     where: { id: params.sessionId },
@@ -165,7 +166,7 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
 
 export async function POST(req: Request, { params }: { params: { sessionId: string } }) {
   const hrd = await getApiHrdUser();
-  if (!hrd) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
+  if (!hrd) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
 
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
@@ -209,11 +210,18 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
        * disusun: user yang bukan milik lowongan itu, atau tidak ada hasil sama
        * sekali.
        */
-      const pesan =
-        error instanceof HasilLinkError || error instanceof Error
-          ? error.message
-          : 'Pengiriman gagal.';
-      gagalKeras.push(pesan);
+      // Hanya pesan domain (HasilLinkError) yang diteruskan apa adanya. Galat
+      // lain bisa memuat pesan Prisma atau SMTP mentah (nama tabel, host,
+      // perintah server), jadi cukup ditulis ke log server.
+      if (error instanceof HasilLinkError) {
+        gagalKeras.push(error.message);
+      } else {
+        console.error(
+          '[kirim-hasil] gagal sebelum surat disusun:',
+          error instanceof Error ? `${error.name}: ${error.message}` : error,
+        );
+        gagalKeras.push(PESAN_GALAT_SERVER);
+      }
     }
   }
 

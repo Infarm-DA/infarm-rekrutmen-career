@@ -123,7 +123,7 @@ export default function ReviewActions({
           </button>
         )}
       </div>
-      {!bolehHitungUlang && <p className="text-meta text-tinta-redup">Hitung ulang hanya oleh admin.</p>}
+      {!bolehHitungUlang && <p className="text-meta text-tinta-redup">Hitung ulang khusus admin.</p>}
 
       {hitungBuka && bolehHitungUlang && !simulasi && (
         <div className="w-full max-w-md rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-isi">
@@ -152,8 +152,7 @@ export default function ReviewActions({
           </label>
           )}
           <p className="mt-1.5 text-meta text-tinta-redup">
-            Rumus: <strong>{rumus}</strong> — rumus hasil ini sendiri; hitung ulang tidak pernah memindahkannya.
-            Salinan yang sudah dikirim ke user <strong>tidak berubah</strong>.
+            Rumus tetap <strong>{rumus}</strong>. Salinan yang sudah dikirim ke user <strong>tidak berubah</strong>.
           </p>
           <label className="mt-2 block text-meta font-semibold text-tinta">
             Alasan (wajib, minimal {ALASAN_MIN} huruf)

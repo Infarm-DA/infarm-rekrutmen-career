@@ -96,8 +96,8 @@ export async function mulaiSimulasi(args: {
   const hilang = args.testCodes.filter((c) => !ada.some((a) => a.code === c));
   if (hilang.length > 0) {
     throw new SimulasiError(
-      `Test berikut tidak aktif, jadi tidak bisa dicoba: ${hilang.join(', ')}. ` +
-        'Nyalakan dulu di halaman Test & norma.',
+      `Tes berikut sedang dimatikan, jadi tidak bisa dicoba: ${hilang.join(', ')}. ` +
+        'Nyalakan dulu di Psikotes → Tes.',
     );
   }
 

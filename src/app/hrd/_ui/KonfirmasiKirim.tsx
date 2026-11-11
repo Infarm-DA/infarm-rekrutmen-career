@@ -88,7 +88,7 @@ export default function KonfirmasiKirim({
         <>
           Aplikasi akan mengirim <strong className="font-semibold text-tinta">{jenisSurat}</strong> ke{' '}
           <strong className="font-semibold text-tinta">
-            {penerima.length === 1 ? '1 kandidat' : `${penerima.length} kandidat`}
+            {penerima.length === 1 ? '1 penerima' : `${penerima.length} penerima`}
           </strong>
           .
         </>
@@ -101,7 +101,7 @@ export default function KonfirmasiKirim({
        * berhenti dibaca — lalu yang ikut berhenti dibaca peringatan yang
        * memang menuntut tindakan (mis. penerima tanpa alamat di bawah).
        */
-      keteranganKaki="Surat yang sudah berangkat tidak bisa ditarik kembali, dan alamat yang salah ketik tapi domainnya benar tetap tercatat sebagai “terkirim”."
+      keteranganKaki="Surat yang sudah dikirim tidak bisa ditarik. Alamat salah ketik dengan domain yang benar tetap tercatat “terkirim”."
       kaki={
         <>
           <Tombol ukuran="sedang" onClick={onBatal} disabled={sedang}>
@@ -126,7 +126,7 @@ export default function KonfirmasiKirim({
                 {p.email ? (
                   <span className="text-tinta-redup">&lt;{p.email}&gt;</span>
                 ) : (
-                  <span className="font-semibold text-amber-800">— tidak punya alamat email</span>
+                  <span className="font-semibold text-amber-800">(tidak punya alamat email)</span>
                 )}
               </li>
             ))}
@@ -137,7 +137,7 @@ export default function KonfirmasiKirim({
         {tanpaAlamat > 0 && (
           <KotakPeringatan>
             {tanpaAlamat === penerima.length
-              ? 'Tidak ada alamat email yang bisa dituju — tidak ada surat yang akan berangkat.'
+              ? 'Tidak ada alamat email yang bisa dituju, jadi tidak ada surat yang dikirim.'
               : `${tanpaAlamat} di antaranya tidak punya alamat email dan akan dilewati.`}
           </KotakPeringatan>
         )}

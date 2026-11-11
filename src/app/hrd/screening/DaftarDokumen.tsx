@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   adalahJudul,
@@ -169,7 +170,7 @@ export default function DaftarDokumen({
     const json = await res.json().catch(() => ({}));
     setBusy(null);
     if (!res.ok) {
-      setError(json.message ?? 'Tindakan gagal.');
+      setError(json.message ?? PESAN_GAGAL_MENYIMPAN);
       return null;
     }
     router.refresh();
@@ -257,12 +258,11 @@ export default function DaftarDokumen({
       <p className="text-meta text-tinta-redup">
         {jenisDok === 'prescreening' ? (
           <>
-            Prescreening disusun di sini, lalu dipasang ke lowongan di Rincian lowongan. Lowongan
-            bermode WhatsApp mengirimnya sebagai teks bernomor lewat penanda{' '}
-            <code>{'{{pertanyaan}}'}</code>.
+            Prescreening disusun di sini, lalu dipasang di Rincian lowongan. Lowongan lewat WhatsApp
+            mengirimnya sebagai teks lewat <code>{'{{pertanyaan}}'}</code>.
           </>
         ) : jenisDok === 'tes-teknis' ? (
-          <>Tes teknis dikerjakan kandidat lewat tautan aplikasi setelah psikotes, lalu dipasang ke lowongan di Rincian lowongan.</>
+          <>Tes teknis disusun di sini, lalu dipasang di Rincian lowongan. Kandidat mengerjakannya setelah psikotes.</>
         ) : (
           <>Formulir data diri dikirim bersama undangan interview dan tidak pernah ikut terkirim ke user peminta.</>
         )}
@@ -504,7 +504,7 @@ export default function DaftarDokumen({
         <Modal
           tutup={() => setBuat(false)}
           judul={kata.buat}
-          keterangan="Judul ditanyakan lebih dulu; pertanyaannya disusun di halaman berikutnya."
+          keterangan="Beri nama dulu. Pertanyaannya disusun di halaman berikutnya."
           kaki={
             <>
               <button type="button" onClick={() => setBuat(false)} className={kelasTombol('sekunder', 'sedang')}>
@@ -535,8 +535,8 @@ export default function DaftarDokumen({
                 className={`mt-1 ${kotakIsian}`}
               />
               <p className="mt-1 text-meta text-tinta-redup">
-                Dibaca HRD saat memilih di Rincian lowongan
-                {jenisDok === 'prescreening' ? '.' : ', dan kandidat sebagai kepala bagian.'}
+                Muncul di pilihan Rincian lowongan
+                {jenisDok === 'prescreening' ? '.' : ' dan jadi judul bagian di halaman kandidat.'}
               </p>
             </div>
             {!tanpaJenis && (
@@ -637,15 +637,14 @@ export default function DaftarDokumen({
           <div className="space-y-4 px-6 py-5">
             {hapusVersi.terkirim > 0 && (
               <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-800">
-                <strong>Versi ini sudah dikirim ke {hapusVersi.terkirim} kandidat.</strong> Server akan
-                menolak menghapusnya — pertanyaan yang mereka baca harus tetap bisa dibuka. Kalau tidak
-                dipakai lagi, berlakukan versi lain.
+                <strong>Versi ini sudah dikirim ke {hapusVersi.terkirim} kandidat, jadi tidak bisa dihapus.</strong>{' '}
+                Kalau tidak dipakai lagi, berlakukan versi lain.
               </p>
             )}
             {hapusVersi.dipakai && hapusVersi.terkirim === 0 && (
               <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
                 Ini versi yang <strong>sedang berlaku</strong>. Setelah dihapus, versi terbit tertinggi
-                yang tersisa menggantikannya.
+                yang tersisa jadi berlaku.
               </p>
             )}
             <p className="text-isi text-tinta-redup">Penghapusan ini tidak bisa dibatalkan.</p>
@@ -686,21 +685,19 @@ export default function DaftarDokumen({
           />
           <div className="space-y-4 px-6 py-5">
             {buang.versi.reduce((n, v) => n + v.terkirim, 0) > 0 ? (
-              <p className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-isi text-zinc-700">
-                <strong>Dokumen ini sudah dikirim ke {buang.versi.reduce((n, v) => n + v.terkirim, 0)} kandidat,</strong>{' '}
-                jadi pertanyaannya tidak dihapus — hanya dikeluarkan dari pustaka. Jawaban yang sudah masuk
-                tetap bisa dibaca lengkap.
+              <p className="text-isi text-tinta">
+                <strong>Sudah dikirim ke {buang.versi.reduce((n, v) => n + v.terkirim, 0)} kandidat,</strong> jadi
+                dokumen ini hanya dikeluarkan dari pustaka. Jawaban yang masuk tetap bisa dibaca.
               </p>
             ) : (
-              <p className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-isi text-zinc-700">
-                Belum pernah dikirim ke siapa pun, jadi{' '}
-                <strong>{buang.versi.length} versinya benar-benar dihapus dan tidak bisa dikembalikan</strong>.
+              <p className="text-isi text-tinta">
+                Belum pernah dikirim, jadi <strong>{buang.versi.length} versinya dihapus permanen</strong>.
               </p>
             )}
             {buang.lowongan > 0 && (
               <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
                 <strong>{buang.lowongan} lowongan memasang dokumen ini</strong> (termasuk yang ditutup) dan akan
-                dilepaskan. Namanya kami sebutkan setelah ini.
+                dilepaskan.
               </p>
             )}
             <KakiModal diDalamIsi>
@@ -771,7 +768,7 @@ function KelolaJenis({
     <Modal
       tutup={tutup}
       judul="Jenis form"
-      keterangan="Jenis mengelompokkan formulir supaya enam bulan lagi masih terbaca untuk apa satu form disusun. Ia tidak mengubah apa yang ditanyakan ke kandidat."
+      keterangan="Jenis hanya label pengelompok. Pertanyaan ke kandidat tidak berubah."
     >
       <div className="space-y-3">
         {kabar && <p className="rounded-lg bg-brand-50 p-2 text-meta text-brand-800">{kabar}</p>}

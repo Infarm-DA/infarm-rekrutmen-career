@@ -239,8 +239,7 @@ export async function setPenawaran(args: {
 
   if (status === OfferStatus.DECLINED && !alasanTolak) {
     throw new SessionActionError(
-      'Alasan wajib dipilih untuk penawaran yang ditolak — itu justru bagian paling berguna ' +
-        'dari catatan ini.',
+      'Pilih alasan kandidat menolak penawaran.',
     );
   }
 

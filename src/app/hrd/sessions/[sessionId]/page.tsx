@@ -221,7 +221,7 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
               <Row label="Ditulis kandidat" value={c?.positionApplied} />
               <Row label="Alamat" value={c?.address} />
               <Row label="Link dibuat oleh" value={session.createdBy?.name} />
-              <Row label="Kedaluwarsa link" value={formatDateTime(session.expiresAt)} />
+              <Row label="Link berlaku sampai"value={formatDateTime(session.expiresAt)} />
               <Row label="Akses terakhir" value={session.lastAccessAt ? formatDateTime(session.lastAccessAt) : null} />
             </dl>
           </section>
@@ -229,7 +229,7 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
           <section className="space-y-3">
             <div className="flex flex-wrap items-baseline justify-between gap-3">
               <h2 className="text-label font-semibold uppercase tracking-label text-soil">
-                Test dalam sesi ini
+                Tes dalam sesi ini
               </h2>
               {session.attempts.some((a) => a.result) && (
                 <Link

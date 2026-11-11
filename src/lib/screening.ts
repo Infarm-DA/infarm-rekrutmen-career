@@ -1250,7 +1250,7 @@ export function periksaIsianKandidat(
     masalah.push({
       kunci: 'email',
       nomor: null,
-      pesan: 'Alamat email sepertinya belum benar. Ke alamat inilah link tes nanti dikirim.',
+      pesan: 'Alamat email belum benar. Periksa lagi penulisannya.',
     });
   }
 
@@ -1418,7 +1418,7 @@ function periksaSatuJawaban(p: PertanyaanTerbit, nilai: NilaiJawaban, tulis: (pe
           tulis('Tautannya terlalu panjang.');
         } else if (bacaTautan(teks) === null) {
           tulis(
-            'Tautannya belum bisa dibuka. Tempelkan alamat lengkapnya, mis. https://drive.google.com/… — satu tautan saja, tanpa keterangan tambahan.',
+            'Alamat linknya belum benar. Tempelkan satu alamat lengkap, mis. https://drive.google.com/…, tanpa keterangan tambahan.',
           );
         }
         break;

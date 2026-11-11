@@ -19,6 +19,7 @@ import { Pil } from '../../_ui/Panel';
 import { kelasTombol } from '../../_ui/Tombol';
 import { KELAS_ISIAN, KELAS_LABEL } from '../../_ui/Isian';
 import { Pilihan } from '@/app/hrd/_ui/Pilihan';
+import { PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
 
 /**
  * Tiga tahap setelah wawancara: hasil interview, penawaran kerja, masuk kerja.
@@ -122,7 +123,7 @@ export function TahapanPanel(p: TahapanProps) {
     const json: HasilAksi = await res.json().catch(() => ({}));
     setBusy(null);
     if (!res.ok) {
-      setError(json.message ?? 'Gagal menyimpan.');
+      setError(json.message ?? PESAN_GAGAL_MENYIMPAN);
       return false;
     }
     router.refresh();
@@ -143,7 +144,7 @@ export function TahapanPanel(p: TahapanProps) {
         <div>
           <h2 className="m-0 text-label font-semibold uppercase tracking-label text-soil">Tahap setelah interview</h2>
           <p className="mt-1 text-isi text-tinta-redup">
-            Hasil wawancara, penawaran kerja, dan masuk kerja.
+            Hasil interview, penawaran kerja, dan masuk kerja.
           </p>
         </div>
         {p.diperbaruiOleh && (
@@ -153,10 +154,8 @@ export function TahapanPanel(p: TahapanProps) {
 
       {/* Kalimat ini menentukan apakah tombol ditekan dengan tenang. Tanpa itu,
           orang wajar mengira "Penawaran dikirim" berarti aplikasinya mengirim. */}
-      <p className="mt-3 rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-meta text-zinc-600">
-        <strong>Aplikasi tidak mengirim surat apa pun dari bagian ini.</strong> Penawaran kerja
-        disusun dan dirundingkan di luar sistem — yang dicatat di sini hanya kejadiannya, supaya
-        lamanya proses dan alasan penolakan bisa ditinjau nanti.
+      <p className="mt-3 text-meta text-tinta-redup">
+        <strong>Bagian ini tidak mengirim surat apa pun.</strong> Anda hanya mencatat kejadiannya.
       </p>
 
       {error && <p className="mt-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{error}</p>}
@@ -168,7 +167,7 @@ export function TahapanPanel(p: TahapanProps) {
           sendiri). Hasil lama tetap terbaca. */}
       <Blok
         nomor={1}
-        judul="Hasil wawancara"
+        judul="Hasil interview"
         lencana={p.hasil ? <Pil {...interviewOutcomeLabel[p.hasil]} /> : null}
       >
         {p.hasil ? (
@@ -298,8 +297,7 @@ export function TahapanPanel(p: TahapanProps) {
                   {/* Kenapa wajib: inilah satu-satunya bagian dari seluruh
                       catatan rekrutmen yang bisa mengubah keputusan perusahaan. */}
                   <p className="mt-1 text-meta text-tinta-redup">
-                    Kalau separuh penolakan beralasan sama, itu temuan yang tidak akan muncul dari
-                    data lain mana pun.
+                    Dari sini terlihat alasan yang paling sering, misalnya gaji.
                   </p>
                 </div>
               )}
@@ -419,7 +417,7 @@ export function TahapanPanel(p: TahapanProps) {
                   {/* Dua tanggal, bukan satu: selisihnya yang menunjukkan berapa
                       sering hari pertama bergeser. */}
                   <p className="mt-1 text-meta text-tinta-redup">
-                    Sengaja terpisah dari rencana — kalau bergeser, keduanya tetap terbaca.
+                    Isi tanggal sebenarnya walau berbeda dari rencana.
                   </p>
                 </div>
               </div>
@@ -475,14 +473,14 @@ export function TahapanPanel(p: TahapanProps) {
           dibiarkan hilang tanpa penjelasan — tombol yang tidak muncul terbaca
           sebagai aplikasi rusak. */}
       {!bolehPenawaran && (
-        <p className="mt-4 rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-meta text-tinta-redup">
+        <p className="mt-4 text-meta text-tinta-redup">
           {p.hasil
-            ? 'Tahap penawaran hanya untuk kandidat yang hasil wawancaranya “lolos”.'
-            : 'Catat hasil wawancara dulu — tahap penawaran muncul setelahnya.'}
+            ? 'Tahap penawaran hanya untuk kandidat yang hasil interviewnya “lolos”.'
+            : 'Catat hasil interview dulu. Tahap penawaran muncul setelahnya.'}
         </p>
       )}
       {bolehPenawaran && !bolehMasuk && (
-        <p className="mt-4 rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-meta text-tinta-redup">
+        <p className="mt-4 text-meta text-tinta-redup">
           {p.offerStatus
             ? 'Catatan masuk kerja hanya untuk penawaran yang sudah diterima kandidat.'
             : 'Catat penawaran dulu — tahap masuk kerja muncul setelah penawarannya diterima.'}

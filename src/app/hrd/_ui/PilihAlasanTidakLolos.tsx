@@ -41,7 +41,7 @@ export function PilihAlasanTidakLolos({
           </option>
         ))}
       </Pilihan>
-      <p className="mt-1 text-meta text-tinta-redup">Hanya untuk HRD — tidak pernah masuk pesan ke kandidat.</p>
+      <p className="mt-1 text-meta text-tinta-redup">Hanya untuk HRD. Tidak ikut ke pesan kandidat.</p>
     </div>
   );
 }

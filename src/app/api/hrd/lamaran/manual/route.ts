@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { galatKlien } from '@/lib/galat-klien';
+import { galatKlien, PESAN_SESI_HABIS } from '@/lib/galat-klien';
 import { ApplicationSource } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
@@ -126,7 +126,7 @@ const bodySchema = z.object({
 
 export async function POST(req: Request) {
   const user = await getApiHrdUser();
-  if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
+  if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
 
   const parsed = bodySchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {

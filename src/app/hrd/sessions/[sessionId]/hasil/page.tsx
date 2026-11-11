@@ -121,7 +121,7 @@ export default async function HasilGabunganPage({ params }: { params: { sessionI
                     {[lowongan, c?.email ?? session.invitedEmail].filter(Boolean).join(' · ') || '—'}
                   </p>
                   <p className="mt-1 text-isi text-tinta-redup">
-                    {session.attempts.length} test ·{' '}
+                    {session.attempts.length} tes ·{' '}
                     {session.completedAt ? `selesai ${formatDateTime(session.completedAt)}` : 'belum seluruhnya selesai'}
                   </p>
                 </div>
@@ -129,10 +129,10 @@ export default async function HasilGabunganPage({ params }: { params: { sessionI
               </header>
 
               {belumSiap.length > 0 && (
-                <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-isi text-amber-900">
-                  {belumSiap.length} test belum punya hasil yang bisa dibaca:{' '}
-                  {belumSiap.map((a) => a.testDefinition.name).join(', ')}. Bagian di bawah menampilkan apa yang
-                  sudah ada saja — tidak ada angka yang dikira-kira.
+                <p className="mt-4 text-meta text-tinta-redup">
+                  {belumSiap.length} tes belum punya hasil:{' '}
+                  {belumSiap.map((a) => a.testDefinition.name).join(', ')}. Yang tampil di bawah hanya
+                  hasil yang sudah ada.
                 </p>
               )}
 
@@ -195,7 +195,7 @@ export default async function HasilGabunganPage({ params }: { params: { sessionI
                           )}
                         </div>
                       ) : (
-                        <p className="text-isi text-tinta-redup">Belum ada hasil yang bisa ditampilkan untuk test ini.</p>
+                        <p className="text-isi text-tinta-redup">Belum ada hasil untuk tes ini.</p>
                       )}
                     </section>
                   );

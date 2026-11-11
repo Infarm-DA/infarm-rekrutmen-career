@@ -183,10 +183,8 @@ export default function SuratList({ baris }: { baris: BarisSurat[] }) {
                   link baru terbit, yang lama mati dan tidak bisa dikembalikan. */}
               {b.terbitkanLinkBaru && !h && (
                 <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-meta text-amber-900">
-                  Mengirim ulang undangan tes berarti <strong>menerbitkan link baru</strong>. Link
-                  lama langsung tidak berlaku. Aman untuk surat yang gagal — kandidat memang belum
-                  pernah memegangnya — tapi jangan ditekan kalau ternyata dia sudah menerimanya
-                  lewat jalan lain.
+                  Kirim ulang membuat <strong>link baru</strong>, dan link lama langsung mati.
+                  Jangan tekan kalau kandidat sudah menerima linknya lewat jalan lain.
                 </p>
               )}
 
@@ -202,8 +200,7 @@ export default function SuratList({ baris }: { baris: BarisSurat[] }) {
                   {h.linkBaru && (
                     <>
                       <p className="mt-2 font-semibold">
-                        Link baru sudah terbit tapi suratnya tetap gagal. Salin sekarang — link ini
-                        tidak akan ditampilkan lagi:
+                        Link baru sudah dibuat, tapi suratnya tetap gagal. Salin dan kirim sendiri:
                       </p>
                       <code className="mt-1 block break-all rounded-lg border border-amber-200 bg-white p-2 text-meta text-tinta">
                         {h.linkBaru}

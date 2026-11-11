@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { getApiAdminUser } from '@/lib/guards';
+import { cekApiAdmin } from '@/lib/guards';
+import { PESAN_SESI_HABIS } from '@/lib/galat-klien';
 import { UKURAN_MAKS_GANTI } from '@/lib/cfit-gambar-aturan';
 import { GambarError, gantiGambarCfit } from '@/lib/cfit-gambar-simpan';
 
@@ -15,8 +16,12 @@ export const runtime = 'nodejs';
  * server dengan `periksaGambarBaru()` — fungsi yang sama dengan layar.
  */
 export async function POST(req: Request) {
-  const user = await getApiAdminUser();
-  if (!user) return NextResponse.json({ message: 'Hanya admin yang boleh mengganti gambar soal.' }, { status: 403 });
+  const cekAdmin = await cekApiAdmin();
+  if (!cekAdmin.ok) {
+    const message = cekAdmin.status === 401 ? PESAN_SESI_HABIS : 'Hanya admin yang boleh mengganti gambar soal.';
+    return NextResponse.json({ message }, { status: cekAdmin.status });
+  }
+  const user = cekAdmin.user;
 
   let form: FormData;
   try {

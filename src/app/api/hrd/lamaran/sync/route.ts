@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { galatKlien } from '@/lib/galat-klien';
+import { galatKlien, PESAN_SESI_HABIS } from '@/lib/galat-klien';
 import { getApiHrdUser } from '@/lib/guards';
 import { MailboxError, syncMailbox } from '@/lib/mailbox';
 
@@ -16,7 +16,7 @@ export const dynamic = 'force-dynamic';
  */
 export async function POST() {
   const user = await getApiHrdUser();
-  if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
+  if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
 
   try {
     const hasil = await syncMailbox(user.id);

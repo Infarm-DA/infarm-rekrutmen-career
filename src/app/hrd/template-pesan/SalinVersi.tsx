@@ -168,11 +168,10 @@ export default function SalinVersi({
             Lowongan ini hanya punya tempat untuk {tempat} versi lagi.
           </p>
         )}
-        <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-isi text-amber-900">
-          Kalimat yang diketik langsung (bukan lewat penanda) ikut tersalin apa adanya —{' '}
-          <strong>periksa kalau ada yang menyebut posisi atau soal lowongan sumber.</strong>{' '}
-          {'{{pertanyaan}}'} dan {'{{sow}}'} otomatis mengikuti lowongan ini. Versi salinan masuk dalam keadaan{' '}
-          <strong>nonaktif</strong> sampai Anda mengaktifkannya.
+        {/* Salinan masuk nonaktif, jadi belum berakibat apa pun: baris abu. */}
+        <p className="text-meta text-tinta-redup">
+          Kalimat ketikan ikut tersalin apa adanya, jadi <strong>periksa yang menyebut lowongan sumber</strong>.
+          Salinan masuk dalam keadaan <strong>nonaktif</strong>.
         </p>
         {galat && <p className="rounded-xl bg-rose-50 px-3 py-2 text-isi text-rose-800">{galat}</p>}
       </div>

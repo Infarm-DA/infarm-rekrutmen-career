@@ -808,7 +808,7 @@ async function muatBahanButir(daftar: readonly BarisAntrean[], sekarang: Date): 
 function nilaiButir(b: BarisAntrean, olehId: string, sekarang: Date, bahan: BahanButir): Kelayakan {
   if (b.status !== StatusKiriman.DISIAPKAN_WA) return { ok: false, alasan: 'Butir antrean tidak ditemukan.' };
   if (b.olehId !== olehId) {
-    return { ok: false, alasan: 'Butir ini disiapkan akun HRD lain — antrean adalah pekerjaan orang yang menyiapkannya.' };
+    return { ok: false, alasan: 'Butir ini disiapkan HRD lain. Hanya dia yang bisa mengirimnya.' };
   }
   if (b.pada.getTime() < sekarang.getTime() - UMUR_ANTREAN_HARI * 24 * 60 * 60 * 1000) {
     return { ok: false, alasan: `Disiapkan lebih dari ${UMUR_ANTREAN_HARI} hari lalu — kirim ulang dari tabnya.` };

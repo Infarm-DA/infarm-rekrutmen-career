@@ -1,23 +1,30 @@
 import { z } from 'zod';
 
+/**
+ * Pesan batas untuk skema JAWABAN tes. Isinya dikirim runner, bukan diketik
+ * orang, jadi yang melewati batas hampir pasti halaman yang basi. Tanpa pesan,
+ * zod menulis bahasa Inggris ("String must contain at most …").
+ */
+const PESAN_JAWABAN = 'Jawaban tidak terbaca. Muat ulang halaman, lalu jawab lagi.';
+
 export const candidateProfileSchema = z.object({
-  fullName: z.string().min(3, 'Nama minimal 3 karakter').max(120),
-  email: z.string().max(254).email('Email tidak valid'),
-  phone: z.string().min(8, 'Nomor HP tidak valid').max(25),
-  birthDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Format tanggal YYYY-MM-DD'),
+  fullName: z.string().min(3, 'Nama minimal 3 huruf.').max(120, 'Nama terlalu panjang (maksimal 120 huruf).'),
+  email: z.string().max(254, 'Alamat email terlalu panjang.').email('Periksa lagi email Anda.'),
+  phone: z.string().min(8, 'Nomor HP terlalu pendek.').max(25, 'Nomor HP terlalu panjang.'),
+  birthDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Periksa tanggal lahir.'),
   gender: z.enum(['MALE', 'FEMALE']),
-  address: z.string().max(400).optional().or(z.literal('')),
+  address: z.string().max(400, 'Alamat terlalu panjang (maksimal 400 huruf).').optional().or(z.literal('')),
   /**
    * KUNCI pilihan ("S1", "LAINNYA", …), bukan teks bebas seperti sebelumnya.
    * Yang memeriksa isinya `periksaPendidikan()` — aturannya bergantung pada isi
    * kolom di sebelahnya, dan itu bukan hal yang bisa dinyatakan sebagai enum di
    * sini tanpa menuliskan daftarnya dua kali.
    */
-  lastEducation: z.string().max(20).optional().or(z.literal('')),
+  lastEducation: z.string().max(20, 'Pilih pendidikan terakhir dari daftar.').optional().or(z.literal('')),
   /** Keterangan kalau pilihannya "Lainnya". Diabaikan untuk pilihan lain. */
-  lastEducationLainnya: z.string().max(100).optional().or(z.literal('')),
-  major: z.string().max(120).optional().or(z.literal('')),
-  positionApplied: z.string().max(120).optional().or(z.literal('')),
+  lastEducationLainnya: z.string().max(100, 'Keterangan pendidikan terlalu panjang (maksimal 100 huruf).').optional().or(z.literal('')),
+  major: z.string().max(120, 'Jurusan terlalu panjang (maksimal 120 huruf).').optional().or(z.literal('')),
+  positionApplied: z.string().max(120, 'Posisi terlalu panjang (maksimal 120 huruf).').optional().or(z.literal('')),
 });
 
 export type CandidateProfileInput = z.infer<typeof candidateProfileSchema>;
@@ -25,8 +32,8 @@ export type CandidateProfileInput = z.infer<typeof candidateProfileSchema>;
 /** Jawaban DISC per blok. Most/Least wajib berbeda. */
 export const discAnswerSchema = z
   .object({
-    most: z.string().min(1).max(4).nullable(),
-    least: z.string().min(1).max(4).nullable(),
+    most: z.string().min(1).max(4, PESAN_JAWABAN).nullable(),
+    least: z.string().min(1).max(4, PESAN_JAWABAN).nullable(),
   })
   .refine((v) => !v.most || !v.least || v.most !== v.least, {
     message: 'Most dan Least tidak boleh statement yang sama',
@@ -38,7 +45,7 @@ export const discAnswerSchema = z
  * pembagian yang belum genap selagi masih mengerjakan.
  */
 export const belbinAnswerSchema = z.object({
-  allocations: z.record(z.string().min(1).max(4), z.number().int().min(0).max(10)),
+  allocations: z.record(z.string().min(1).max(4, PESAN_JAWABAN), z.number().int().min(0).max(10, PESAN_JAWABAN)),
 });
 
 export const BELBIN_POINTS_PER_ITEM = 10;
@@ -49,7 +56,7 @@ export const BELBIN_POINTS_PER_ITEM = 10;
  * pembatalan ikut tercatat, bukan menyisakan jawaban lama yang salah.
  */
 export const papiAnswerSchema = z.object({
-  choice: z.string().min(1).max(4).nullable(),
+  choice: z.string().min(1).max(4, PESAN_JAWABAN).nullable(),
 });
 
 /**
@@ -70,7 +77,7 @@ export const papiAnswerSchema = z.object({
  * peringatan pada hasil — bukan menolak jawabannya.
  */
 export const kraepelinAnswerSchema = z.object({
-  jawaban: z.array(z.number().int().min(0).max(9)).max(500),
+  jawaban: z.array(z.number().int().min(0).max(9, PESAN_JAWABAN)).max(500, PESAN_JAWABAN),
   mulaiMs: z.number().int().nonnegative(),
   selesaiMs: z.number().int().nonnegative(),
 });
@@ -93,7 +100,7 @@ export const kraepelinAnswerSchema = z.object({
  * "0" memang tersedia di lembar aslinya.
  */
 export const kraepelinGridAnswerSchema = z.union([
-  z.object({ angka: z.number().int().min(0).max(9) }).strict(),
+  z.object({ angka: z.number().int().min(0).max(9, PESAN_JAWABAN) }).strict(),
   z.object({ pindah: z.literal(true) }).strict(),
 ]);
 
@@ -130,7 +137,7 @@ export const kraepelinGridAnswerSchema = z.union([
 const hurufCfit = z.string().regex(/^[A-Z]$/, 'Pilihan harus satu huruf');
 
 export const cfitAnswerSchema = z.object({
-  pilihan: z.union([hurufCfit, z.array(hurufCfit).max(8), z.null()]),
+  pilihan: z.union([hurufCfit, z.array(hurufCfit).max(8, PESAN_JAWABAN), z.null()]),
 });
 
 /**
@@ -143,24 +150,24 @@ export const MIN_PASSWORD_LENGTH = 12;
 export const passwordSchema = z
   .string()
   .min(MIN_PASSWORD_LENGTH, `Password minimal ${MIN_PASSWORD_LENGTH} karakter`)
-  .max(200)
-  .refine((v) => !/^changeme/i.test(v), 'Jangan pakai password bawaan');
+  .max(200, 'Password terlalu panjang (maksimal 200 huruf).')
+  .refine((v) => !/^changeme/i.test(v), 'Password tidak boleh diawali changeme.');
 
 export const newHrdUserSchema = z.object({
-  name: z.string().min(3, 'Nama minimal 3 karakter').max(120),
-  email: z.string().max(254).email('Email tidak valid'),
+  name: z.string().min(3, 'Nama minimal 3 karakter').max(120, 'Nama terlalu panjang (maksimal 120 huruf).'),
+  email: z.string().max(254, 'Alamat email terlalu panjang.').email('Email tidak valid'),
   role: z.enum(['ADMIN', 'HRD']),
   password: passwordSchema,
 });
 
 export const changeOwnPasswordSchema = z.object({
-  currentPassword: z.string().min(1, 'Password sekarang wajib diisi').max(200),
+  currentPassword: z.string().min(1, 'Password sekarang wajib diisi').max(200, 'Password terlalu panjang (maksimal 200 huruf).'),
   newPassword: passwordSchema,
 });
 
 export const answerPayloadSchema = z.object({
-  testItemId: z.string().min(1).max(100),
+  testItemId: z.string().min(1).max(100, PESAN_JAWABAN),
   /** Bentuknya tergantung jenis test; divalidasi lagi per jenis di route. */
   answer: z.unknown(),
-  timeSpentMs: z.number().int().nonnegative().max(3_600_000).optional(),
+  timeSpentMs: z.number().int().nonnegative().max(3_600_000, PESAN_JAWABAN).optional(),
 });

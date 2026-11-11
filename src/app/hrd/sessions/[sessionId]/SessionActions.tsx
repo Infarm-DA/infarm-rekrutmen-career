@@ -9,6 +9,7 @@ import JendelaKirim, { AntreanWa, type Antrean } from '../../_ui/JendelaKirim';
 import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 import Penegasan from '../../_ui/Penegasan';
 import { MIN_ALASAN_BUKA, periksaAlasanBuka } from '@/lib/sesi-buka';
+import { PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
 
 /**
  * Kendali HRD atas sesi yang sudah dibuat.
@@ -81,7 +82,7 @@ export function SessionActions({
     setBusy(false);
 
     if (!res.ok) {
-      setError(json.message ?? 'Aksi gagal.');
+      setError(json.message ?? PESAN_GAGAL_MENYIMPAN);
       return null;
     }
     setPanel(null);
@@ -113,7 +114,7 @@ export function SessionActions({
             {completed
               ? 'Sesi sudah selesai. Hasilnya tetap tersimpan dan bisa dihitung ulang.'
               : cancelled
-                ? 'Sesi dibatalkan — link kandidat ditolak. Jawaban yang sudah masuk tidak dihapus.'
+                ? 'Sesi dibatalkan, jadi link kandidat tidak bisa dibuka. Jawaban yang sudah masuk tetap tersimpan.'
                 : expired
                   ? 'Masa berlaku link sudah habis. Perpanjang lewat “Perpanjang link” di Progress rekrutmen.'
                   : 'Link masih aktif.'}
@@ -161,11 +162,8 @@ export function SessionActions({
       {panel === 'relink' && !newLink && (
         <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4">
           <p className="text-isi text-amber-900">
-            Link yang sekarang akan <strong>langsung berhenti bekerja</strong>. Kalau kandidat
-            menyimpannya, dia perlu link yang baru. Progres dan jawaban yang sudah masuk tidak
-            hilang. Sesudahnya jendela kirim (email atau antrean WhatsApp) terbuka — sampai link
-            barunya terkirim, barisnya di Progress rekrutmen berlencana merah “link baru belum
-            dikirim”.
+            Link yang sekarang <strong>langsung mati</strong>, jadi kandidat butuh link baru.
+            Jawaban yang sudah masuk tidak hilang.
           </p>
           <div className="mt-3 flex gap-2">
             <button
@@ -197,7 +195,7 @@ export function SessionActions({
       {newLink && (
         <div className="mt-4 rounded-lg border border-brand-200 bg-brand-25 p-4">
           <p className="mb-2 text-isi font-medium text-brand-800">
-            Link baru dibuat. Salin sekarang — link ini tidak bisa ditampilkan lagi.
+            Link baru sudah dibuat. Salin sekarang, link ini tidak ditampilkan lagi.
           </p>
           <div className="flex flex-col gap-2 sm:flex-row">
             <input
@@ -223,7 +221,7 @@ export function SessionActions({
       )}
 
       {kabar && (
-        <p className="mt-4 rounded-lg border border-brand-200 bg-brand-25 p-3 text-isi text-brand-800">{kabar}</p>
+        <p className="mt-4 text-isi text-brand-800">{kabar}</p>
       )}
 
       {kirimUlang && (
@@ -236,8 +234,7 @@ export function SessionActions({
             // mati — dikatakan, tidak didiamkan (sama dengan Sesuaikan tes).
             setKirimUlang(null);
             setError(
-              `Link baru ${nama} BELUM dikirim, dan link lamanya sudah mati. Lencana merah “link baru belum dikirim” ` +
-                'di tab Psikotes akan mengingatkan — kirim dari sana lewat “Kirim link baru”.',
+              `Link baru ${nama} BELUM dikirim, dan link lamanya sudah mati. Kirim dari tab Psikotes lewat “Kirim link baru”.`,
             );
             router.refresh();
           }}
@@ -269,9 +266,9 @@ export function SessionActions({
       )}
 
       {panel === 'cancel' && (
-        <div className="mt-4 rounded-lg border border-rose-200 bg-rose-50 p-4">
-          <label className="mb-1 block text-isi font-medium text-rose-900" htmlFor="cancel-reason">
-            Alasan pembatalan <span className="font-normal text-rose-700">(opsional, tercatat)</span>
+        <div className="mt-4 rounded-lg border border-zinc-200 bg-zinc-50 p-4">
+          <label className={`mb-1 block ${KELAS_LABEL}`} htmlFor="cancel-reason">
+            Alasan pembatalan <span className="font-normal text-tinta-redup">(opsional, tercatat)</span>
           </label>
           <textarea
             id="cancel-reason"
@@ -279,7 +276,7 @@ export function SessionActions({
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             placeholder="mis. kandidat mengundurkan diri"
-            className="w-full rounded-lg border border-rose-200 px-3 py-2 text-isi"
+            className={`${KELAS_ISIAN} w-full`}
           />
           <div className="mt-2 flex gap-2">
             <button
@@ -296,7 +293,7 @@ export function SessionActions({
               Jangan jadi
             </button>
           </div>
-          <p className="mt-2 text-meta text-rose-700">
+          <p className="mt-2 text-meta text-tinta-redup">
             Bisa diaktifkan kembali kapan saja. Tidak ada data yang dihapus.
           </p>
         </div>
@@ -432,9 +429,8 @@ export function ExtraTimeButton({
             <>
               <p className="m-0 rounded-[10px] border border-amber-200 bg-amber-50 px-3 py-2.5 text-amber-900">
                 Tes ini <strong>sudah tertutup</strong>. Menambah waktu membukanya lagi untuk{' '}
-                <strong>{nama}</strong>, dan waktunya dihitung dari sekarang. Hasilnya tidak lagi
-                setara dengan kandidat lain yang mengerjakan dengan waktu normal — terutama CFIT dan
-                Kraepelin, yang angkanya dibandingkan antar orang.
+                <strong>{nama}</strong>, dihitung dari sekarang, dan hasilnya jadi tidak setara
+                dengan kandidat lain.
               </p>
               <label className={`block ${KELAS_LABEL}`} htmlFor={`alasan-${attemptId}`}>
                 Alasan (wajib, tercatat)
@@ -453,8 +449,8 @@ export function ExtraTimeButton({
             </>
           ) : (
             <p className="m-0 text-meta text-tinta-redup">
-              Tes ini belum tertutup — tambahan waktu ditambahkan ke waktu {nama}. Jawaban yang
-              sudah masuk tetap tersimpan.
+              Tes ini belum tertutup, jadi waktu {nama} bertambah sebanyak itu. Jawaban yang sudah
+              masuk tetap tersimpan.
             </p>
           )}
         </Penegasan>

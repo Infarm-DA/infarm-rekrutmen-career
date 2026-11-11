@@ -13,7 +13,7 @@ export default async function PenggunaPage() {
     <div>
       <PageHeader
         judul="Pengguna"
-        keterangan="Akun yang bisa masuk ke dashboard HRD. Kandidat tidak punya akun — mereka memakai link undangan, jadi tidak akan pernah muncul di daftar ini."
+        keterangan="Akun yang bisa masuk ke dashboard HRD. Kandidat tidak punya akun."
       />
 
       <div className="mt-6">

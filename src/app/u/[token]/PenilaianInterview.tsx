@@ -85,7 +85,7 @@ export default function PenilaianInterview({
     const json = (await res?.json().catch(() => ({}))) as { message?: string } | undefined;
     setSibuk(false);
     if (!res?.ok) {
-      setGalat(json?.message ?? 'Penilaian gagal dikirim. Coba lagi sebentar lagi.');
+      setGalat(json?.message ?? 'Penilaian belum terkirim. Periksa internet Anda, lalu kirim lagi.');
       return;
     }
     setUbah(false);
@@ -121,16 +121,16 @@ export default function PenilaianInterview({
 
       {terkunci && (
         <p className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-isi text-zinc-700">
-          Penilaian ditutup — tim rekrutmen sudah menetapkan keputusan. Penilaian di bawah tetap bisa dibaca sampai
-          tautan ini berhenti berlaku.
+          Penilaian sudah ditutup karena tim rekrutmen menetapkan keputusan. Penilaian di bawah tetap bisa dibaca
+          selama link ini berlaku.
         </p>
       )}
 
       {mengisi ? (
         <div className="flex flex-col gap-3 print:hidden">
           <p className="text-isi text-tinta-redup">
-            Isi sesudah interview. Penilaian Anda dibaca tim rekrutmen dan bisa diubah sampai tim menetapkan keputusan.
-            Penilaian penilai lain terlihat setelah Anda mengirim.
+            Isi sesudah interview, dan ubah kapan saja sebelum tim rekrutmen menetapkan keputusan. Penilaian Anda
+            dibaca tim rekrutmen. Penilaian penilai lain baru terlihat setelah Anda mengirim.
           </p>
           <p className={`${LABEL} mt-1`}>
             Rekomendasi <span className="text-rose-600">*</span>
@@ -204,8 +204,8 @@ export default function PenilaianInterview({
             <p className="whitespace-pre-line text-dasar text-tinta">{milik.catatan || '—'}</p>
             {!terkunci && (
               <p className="text-meta text-tinta-redup">
-                Bisa diubah sampai tim rekrutmen menetapkan keputusan. Perubahan terlihat oleh tim beserta nilai
-                sebelumnya.
+                Bisa diubah sampai tim rekrutmen menetapkan keputusan. Tim rekrutmen melihat setiap perubahan beserta
+                isi sebelumnya.
               </p>
             )}
           </>

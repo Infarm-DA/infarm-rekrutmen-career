@@ -402,10 +402,9 @@ export default function PenerapanPanel({
         <Tombol varian="utama" ukuran="sedang" className="w-full" disabled={!bisaSimpan} onClick={simpan}>
           {sedang ? 'Menyimpan…' : 'Simpan sebagai versi baru'}
         </Tombol>
-        <p className="text-meta text-tinta-redup">
-          Versi lama tidak pernah dihapus — hasil lama tetap merujuknya.
-          {salahAlasan && adaPerubahan && masalah.length === 0 && ` ${salahAlasan}`}
-        </p>
+        {salahAlasan && adaPerubahan && masalah.length === 0 && (
+          <p className="text-meta text-tinta-redup">{salahAlasan}</p>
+        )}
       </div>
 
       {galat && (
@@ -421,7 +420,7 @@ export default function PenerapanPanel({
         </div>
       )}
       {hitung.galat && <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-isi text-rose-800">{hitung.galat}</div>}
-      {kabar && <div className="rounded-lg border border-brand-200 bg-brand-50 p-3 text-isi text-brand-800">{kabar}</div>}
+      {kabar && <div className="text-isi text-brand-800">{kabar}</div>}
       {hitung.kemajuan && (
         <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-isi">
           {hitung.berjalan

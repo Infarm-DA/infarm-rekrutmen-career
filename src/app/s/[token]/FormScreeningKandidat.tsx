@@ -22,6 +22,7 @@ import {
   type PilihanLowongan,
   TANPA_NASKAH,
 } from '@/lib/screening';
+import { PESAN_KONEKSI_PUTUS } from '@/lib/galat-klien';
 import { NaskahTampil } from '@/app/_ui/NaskahTampil';
 import { kelasTombol } from '@/app/hrd/_ui/Tombol';
 import { KELAS_ISIAN_KANDIDAT } from '@/app/hrd/_ui/Isian';
@@ -116,7 +117,7 @@ const kotak =
 
 /** Kalimat formulir data diri — ditulis pemilik 30 Oktober 2026; HRD boleh menggantinya. */
 const JUDUL_DATA_DIRI = 'Formulir Data Diri';
-const KAKI_DATA_DIRI = 'Jika ada pertanyaan, balas email undangan ini atau hubungi tim rekrutmen.';
+const KAKI_DATA_DIRI = 'Ada pertanyaan? Balas pesan undangan interview dari tim rekrutmen.';
 
 export default function FormScreeningKandidat({
   token,
@@ -271,7 +272,7 @@ export default function FormScreeningKandidat({
     );
     setMasalah(temuan);
     if (temuan.length > 0) {
-      setKabar('Ada isian yang belum benar di langkah ini.');
+      setKabar('Ada isian yang belum benar di langkah ini. Periksa keterangan merah di atas.');
       return false;
     }
     setKabar(null);
@@ -290,9 +291,9 @@ export default function FormScreeningKandidat({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ aksi: 'SIMPAN_SEMENTARA', langkah: ke, isian }),
       });
-      setSimpanKabar(res.ok ? 'Isian tersimpan sementara.' : 'Isian belum tersimpan sementara — jangan tutup halaman ini.');
+      setSimpanKabar(res.ok ? 'Isian tersimpan sementara.' : 'Isian belum tersimpan sementara. Jangan tutup halaman ini.');
     } catch {
-      setSimpanKabar('Isian belum tersimpan sementara — jangan tutup halaman ini.');
+      setSimpanKabar('Isian belum tersimpan sementara. Jangan tutup halaman ini.');
     }
   }
 
@@ -338,14 +339,14 @@ export default function FormScreeningKandidat({
       const out = await res.json().catch(() => null);
       if (!res.ok) {
         setMasalah(out?.masalah ?? []);
-        setKabar(out?.message ?? 'Pengiriman gagal. Coba lagi.');
+        setKabar(out?.message ?? 'Jawaban belum terkirim. Tekan tombolnya sekali lagi.');
         return;
       }
       setSelesai(out?.pesanSelesai ?? 'Terima kasih. Jawaban Anda sudah kami terima.');
     } catch {
       // Jaringan yang putus di tengah kiriman: yang dilarang adalah membiarkan
       // orang mengira jawabannya masuk padahal tidak.
-      setKabar('Sambungan terputus. Jawaban Anda belum terkirim — coba lagi.');
+      setKabar('Sambungan terputus, jawaban Anda belum terkirim. Periksa internet Anda, lalu coba lagi.');
     } finally {
       setSibuk(false);
     }
@@ -373,7 +374,7 @@ export default function FormScreeningKandidat({
       const out = await res.json().catch(() => null);
       if (!res.ok) {
         setMasalah(out?.masalah ?? []);
-        setKabar(out?.message ?? 'Tindakan gagal. Coba lagi.');
+        setKabar(out?.message ?? 'Pilihan Anda belum terkirim. Coba lagi.');
         return;
       }
       setSelesai(
@@ -382,7 +383,7 @@ export default function FormScreeningKandidat({
           : 'Terima kasih sudah memberi tahu kami. Lamaran Anda kami tutup untuk lowongan ini.',
       );
     } catch {
-      setKabar('Sambungan terputus. Coba lagi.');
+      setKabar(PESAN_KONEKSI_PUTUS);
     } finally {
       setSibuk(false);
     }
@@ -403,8 +404,8 @@ export default function FormScreeningKandidat({
             </a>
           )}
           <p className="mt-4 text-dasar text-tinta-redup">
-            Halaman ini sudah tidak perlu dibuka lagi. Jawaban yang sudah dikirim tidak bisa diubah
-            dari sini — hubungi tim rekrutmen kalau ada yang perlu dikoreksi.
+            Halaman ini boleh ditutup. Jawaban yang sudah dikirim tidak bisa diubah di sini. Kalau
+            ada yang perlu dikoreksi, hubungi tim rekrutmen.
           </p>
         </div>
       </main>
@@ -441,8 +442,8 @@ export default function FormScreeningKandidat({
                 />
               </div>
               <p className="mt-1.5 text-meta text-tinta-redup">
-                Isian tersimpan sementara setiap pindah langkah — kalau halaman tertutup, buka lagi
-                tautannya untuk melanjutkan.
+                Isian tersimpan sementara setiap pindah langkah. Kalau halaman tertutup, buka lagi
+                linknya untuk melanjutkan.
               </p>
             </>
           )}
@@ -506,8 +507,8 @@ export default function FormScreeningKandidat({
               // isiannya tidak diwajibkan, karena orang yang membuka halaman ini
               // tidak bisa berbuat apa pun soal itu.
               <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-dasar text-amber-800">
-                Daftar jenjang jabatan dan posisi belum tersedia, jadi kedua isian itu dilewati.
-                Posisi yang Anda lamar sudah kami catat dari lamaran Anda.
+                Jenjang jabatan dan posisi tidak perlu diisi. Posisi Anda sudah kami catat dari
+                lamaran.
               </p>
             ) : (
               <>
@@ -671,12 +672,11 @@ export default function FormScreeningKandidat({
             <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-4">
               <p className="text-dasar font-medium text-tinta">
                 {naskah
-                  ? 'Jawaban Anda tetap terkirim, beserta keterangan bahwa Anda tidak bersedia dengan SoW. Setelah ini tautan tidak bisa dibuka lagi. Yakin?'
+                  ? 'Jawaban Anda tetap terkirim, dengan catatan Anda tidak menyetujui SoW. Sesudah ini link tidak bisa dibuka lagi. Lanjutkan?'
                   : 'Setelah ini tautan tidak bisa dibuka lagi. Yakin?'}
               </p>
               <p className="mt-1 text-meta text-tinta-redup">
-                Kalau ternyata salah tekan, hubungi tim rekrutmen — mereka masih bisa menerbitkan
-                tautan baru.
+                Kalau salah tekan, hubungi tim rekrutmen. Mereka masih bisa mengirim link baru.
               </p>
               <textarea
                 value={alasan}
@@ -710,7 +710,7 @@ export default function FormScreeningKandidat({
           jadi ajakan membalas WhatsApp di sana menunjuk pesan yang tidak ada.
           Prescreening memang datang lewat WhatsApp — kalimatnya tetap. */}
       <p className="mx-auto mt-4 max-w-2xl text-center text-meta text-tinta-redup">
-        {dataDiri || tesTeknis ? KAKI_DATA_DIRI : 'Kalau ada yang tidak jelas, balas saja pesan WhatsApp dari tim rekrutmen Infarm.'}
+        {dataDiri || tesTeknis ? KAKI_DATA_DIRI : 'Ada yang tidak jelas? Balas pesan tim rekrutmen yang berisi link ini.'}
       </p>
     </main>
   );
@@ -773,8 +773,8 @@ export function IsiBagian({
       {f.ujian && (
         <p className="rounded-xl border border-brand-200 bg-brand-50 p-3 text-dasar text-brand-800">
           <strong>Bagian ini ujian tulis.</strong> Jawabannya dibaca langsung oleh tim
-          rekrutmen — tulis selengkap yang Anda perlukan. Kalau ada yang meminta tautan
-          (portofolio, contoh pekerjaan), pastikan tautannya bisa dibuka orang lain.
+          rekrutmen, jadi tulis selengkap yang Anda perlukan. Kalau soalnya meminta link
+          (portofolio, contoh pekerjaan), pastikan linknya bisa dibuka orang lain.
         </p>
       )}
 
@@ -1126,7 +1126,7 @@ function IsianRupiah({ nilai, ubah }: { nilai: string; ubah: (n: NilaiJawaban) =
       </div>
       {nilai.trim() !== '' && (
         <span className={`mt-1 block text-meta ${angka === null ? 'text-rose-600' : 'text-tinta-redup'}`}>
-          {angka === null ? 'Belum terbaca sebagai angka rupiah.' : tulisRupiah(angka)}
+          {angka === null ? 'Tulis angka saja, mis. 15000000.' : tulisRupiah(angka)}
         </span>
       )}
     </div>

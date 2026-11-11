@@ -230,8 +230,8 @@ export default function PanelPenilaian({
 
       {total === 0 ? (
         <p className="rounded-xl border border-zinc-200 bg-white p-4 text-isi text-tinta-redup">
-          Belum ada penilai. Penilai = user lowongan yang dicentang di jendela Atur jadwal; Lembar Kandidat mereka
-          terbit saat undangan interview disimpan.
+          Belum ada penilai. Penilai adalah user yang dicentang di Atur jadwal, dan mendapat link saat jadwal
+          interview disimpan.
         </p>
       ) : (
         <>

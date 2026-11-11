@@ -69,7 +69,7 @@ export function KraepelinProfile({
 
   if (kurva.length === 0) {
     return (
-      <p className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-isi text-amber-900">
+      <p className="text-meta text-tinta-redup">
         Tidak ada kolom yang terhitung, jadi grafik kerjanya tidak bisa digambar.
       </p>
     );

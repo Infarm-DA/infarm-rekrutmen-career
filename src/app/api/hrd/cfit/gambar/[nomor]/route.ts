@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getApiHrdUser } from '@/lib/guards';
 import { bacaGambarCfit, definisiBank, HEADER_GAMBAR_CFIT } from '@/lib/cfit-gambar';
+import { PESAN_SESI_HABIS } from '@/lib/galat-klien';
 
 /** Diunduh dari bucket (berkas repo hanya di lingkungan uji, sejak Deploy 2), jadi wajib runtime Node. */
 export const runtime = 'nodejs';
@@ -23,7 +24,7 @@ export const runtime = 'nodejs';
  */
 export async function GET(req: Request, { params }: { params: { nomor: string } }) {
   const user = await getApiHrdUser();
-  if (!user) return NextResponse.json({ message: 'Tidak berhak.' }, { status: 401 });
+  if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
 
   const sumber = new URL(req.url).searchParams.get('bank') === 'contoh' ? 'CONTOH' : 'ASLI';
   const def = await definisiBank(sumber);

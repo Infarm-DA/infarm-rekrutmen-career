@@ -6,8 +6,8 @@ import { KELAS_ISIAN } from './Isian';
 import Modal from './Modal';
 import { kelasTombol } from './Tombol';
 import { Lencana } from './Lencana';
-import { KotakPeringatan } from './KotakPeringatan';
 import { PeringatanDuaHrd } from './PeringatanDuaHrd';
+import { PESAN_GAGAL_MEMUAT, PESAN_KONEKSI_PUTUS } from '@/lib/galat-klien';
 
 /**
  * "Sesuaikan tes" untuk SATU kandidat yang link psikotesnya sudah terbit
@@ -57,10 +57,10 @@ export default function JendelaSesuaikanTes({
       .then(async (res) => {
         const json = await res.json().catch(() => ({}));
         if (batal) return;
-        if (!res.ok) setError(json.message ?? 'Gagal membaca paket tes.');
+        if (!res.ok) setError(json.message ?? PESAN_GAGAL_MEMUAT);
         else setData(json);
       })
-      .catch(() => !batal && setError('Jaringan terputus.'));
+      .catch(() => !batal && setError(PESAN_KONEKSI_PUTUS));
     return () => {
       batal = true;
     };
@@ -75,10 +75,10 @@ export default function JendelaSesuaikanTes({
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'SESUAIKAN_TES', sidik: data.sidik, alasan: alasan.trim() }),
     }).catch(() => null);
-    const json = res ? await res.json().catch(() => ({})) : { message: 'Jaringan terputus.' };
+    const json = res ? await res.json().catch(() => ({})) : { message: PESAN_KONEKSI_PUTUS };
     setSibuk(false);
     if (!res?.ok) {
-      setError(json.message ?? 'Gagal menyesuaikan tesnya.');
+      setError(json.message ?? 'Tes gagal disesuaikan. Coba lagi.');
       return;
     }
     berhasil({ ditambah: json.ditambah ?? [], dibuang: json.dibuang ?? [] });
@@ -92,7 +92,7 @@ export default function JendelaSesuaikanTes({
       tutup={tutup}
       judul={`Sesuaikan tes — ${nama}`}
       keterangan={data ? `Mengikuti paket lowongan ${data.lowongan}` : 'Memuat…'}
-      keteranganKaki="Link lama mati seketika. Link baru dikirim di langkah berikutnya."
+      keteranganKaki="Link baru dikirim di langkah berikutnya."
       kaki={
         <>
           <button type="button" onClick={tutup} className={kelasTombol('sekunder')}>
@@ -118,8 +118,7 @@ export default function JendelaSesuaikanTes({
       {!data && !error && <p className="text-isi text-tinta-redup">Membaca paket tes…</p>}
       {r && r.sudahCocok && (
         <p className="text-isi text-tinta">
-          Paket tesnya sudah sesuai dengan lowongan orang ini — tidak ada yang perlu diubah, dan
-          linknya tidak diganti.
+          Paket tes sudah sesuai dengan lowongannya. Link tidak diganti.
         </p>
       )}
       {r && !r.sudahCocok && (
@@ -149,26 +148,22 @@ export default function JendelaSesuaikanTes({
 
           {r.tertahan.length > 0 ? (
             <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">
-              Tidak bisa disesuaikan: <strong>{r.tertahan.join(', ')}</strong> sudah dikerjakan
-              kandidat, sementara paket lowongan yang baru tidak memuatnya. Kalau memang harus
-              diganti, buat sesi baru — hasil yang sudah ada tetap tersimpan.
+              Tidak bisa disesuaikan: <strong>{r.tertahan.join(', ')}</strong> sudah dikerjakan, tapi
+              tidak ada di paket lowongan yang baru. Kalau harus diganti, buat sesi baru (hasil lama
+              tetap tersimpan).
             </p>
           ) : (
             <>
               <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-800">
                 <p>
-                  <strong>Link lama langsung MATI.</strong> Menyesuaikan tes menerbitkan link baru —
-                  kandidat yang membuka link lamanya akan ditolak, termasuk kalau dia sedang
-                  mengerjakan. <strong>HRD WAJIB memberi tahu kandidat link barunya.</strong>
+                  Link lama langsung mati, termasuk untuk kandidat yang sedang mengerjakan.{' '}
+                  <strong>Kirim link barunya ke kandidat.</strong>
                 </p>
               </div>
-              <KotakPeringatan>
-                <p>
-                  Sesudah ini jendela kirim terbuka untuk link barunya (email, atau antrean
-                  WhatsApp). Kalau ditutup tanpa mengirim, link baru tetap bisa dikirim lewat “Kirim
-                  link baru” di barisnya.
-                </p>
-              </KotakPeringatan>
+              <p className="text-meta text-tinta-redup">
+                Kalau jendela kirim ditutup tanpa mengirim, link baru bisa dikirim lewat “Kirim link baru” di
+                barisnya.
+              </p>
               <label className="block text-isi text-tinta">
                 <span className="font-semibold">Alasan (wajib, khusus admin — tercatat)</span>
                 <textarea

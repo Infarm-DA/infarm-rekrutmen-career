@@ -15,6 +15,7 @@ import {
 } from '@/lib/hasil-user';
 import { kelasTombol } from './Tombol';
 import { KELAS_ISIAN } from './Isian';
+import { PESAN_GAGAL_MEMUAT } from '@/lib/galat-klien';
 
 /**
  * Mengirim hasil tes untuk BEBERAPA KANDIDAT sekaligus (16 September 2026).
@@ -95,7 +96,7 @@ export default function KirimHasilMassal({
       };
       if (batal) return;
       if (!res.ok) {
-        setError(json.message ?? 'Gagal memuat ringkasan.');
+        setError(json.message ?? PESAN_GAGAL_MEMUAT);
         return;
       }
       const data = json as Ringkasan;
@@ -209,7 +210,7 @@ export default function KirimHasilMassal({
 
           <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
             {error && (
-              <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-meta text-amber-900">
+              <p className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-meta text-rose-700">
                 {error}
               </p>
             )}
@@ -235,9 +236,8 @@ export default function KirimHasilMassal({
               <>
                 {ringkasan.users.length === 0 ? (
                   <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-meta text-amber-900">
-                    Lowongan ini belum punya daftar user. Tambahkan di{' '}
-                    <strong>Pengaturan lowongan → Rincian</strong> lebih dulu — tanpa itu tidak ada yang bisa
-                    dikirimi hasilnya.
+                    Lowongan ini belum punya user. Tambahkan dulu di{' '}
+                    <strong>Pengaturan lowongan → Rincian</strong>.
                   </p>
                 ) : (
                   <>
@@ -341,9 +341,8 @@ export default function KirimHasilMassal({
                 {masalahHari && <p className="mt-1 text-label text-rose-700">{masalahHari}</p>}
 
                 <p className="mt-3 text-label leading-relaxed text-tinta-redup">
-                  Tiap kandidat mendapat <strong>suratnya sendiri</strong>, dan tautannya{' '}
-                  <strong>satu per orang serta tidak berganti</strong> — kalau nanti ada hasil
-                  tahap berikutnya, kirim lagi dari sini dan user membuka tautan yang sama.
+                  Tiap kandidat dikirim dalam <strong>surat sendiri</strong>. Kalau ada hasil baru, kirim
+                  lagi dari sini dengan link yang sama.
                 </p>
               </>
             )}
@@ -379,11 +378,11 @@ export default function KirimHasilMassal({
       {tanya && rencana && (
         <KonfirmasiKirim
           judul={`Kirim hasil ${rencana.kirim.length} kandidat?`}
-          jenisSurat="Hasil tes ke user departemen"
+          jenisSurat="hasil tes ke user departemen"
           penerima={penerima}
           catatan={
-            `Tiap kandidat dikirim suratnya sendiri, jadi ${rencana.jumlahSurat} surat akan ` +
-            `berangkat. Kandidatnya: ${rencana.kirim.map((k) => k.nama).join(', ')}.` +
+            `${rencana.jumlahSurat} surat, satu per kandidat. ` +
+            `Kandidatnya: ${rencana.kirim.map((k) => k.nama).join(', ')}.` +
             (rencana.dilewati.length > 0
               ? ` ${rencana.dilewati.length} orang dilewati dan tidak dikirimi apa pun.`
               : '')

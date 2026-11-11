@@ -476,7 +476,7 @@ export default function KraepelinGridRunner({
         jeda: jedaUlang,
         padaGagal: (n) => {
           if (n >= AMBANG_PESAN_KONEKSI) {
-            setPesan('Koneksi terputus. Lanjutkan saja — jawaban Anda dikirim begitu tersambung kembali.');
+            setPesan('Koneksi terputus. Lanjutkan saja, jawaban Anda dikirim ulang otomatis begitu tersambung.');
           }
         },
         padaPulih: () => setPesan(null),
@@ -514,7 +514,7 @@ export default function KraepelinGridRunner({
       if (!res.ok && res.status !== 409) {
         tundaKirimUlang();
         setMenutup(false);
-        setPesan('Gagal mengirim. Coba lagi.');
+        setPesan('Jawaban belum terkirim, tapi yang sudah dijawab tetap tersimpan. Muat ulang halaman ini.');
         return;
       }
     } catch {
@@ -801,8 +801,8 @@ export default function KraepelinGridRunner({
                   apa pun, dan tanpa kalimat ini sebagian orang akan menekan
                   buru-buru karena mengira waktunya masih berjalan. */}
               <p className="mt-3 text-xs text-zinc-500">
-                Waktu pengerjaan Anda sudah berhenti dihitung pada jawaban terakhir tadi —
-                menunggu sebentar di layar ini tidak mengurangi nilai.
+                Waktu pengerjaan Anda sudah berhenti dihitung sejak jawaban terakhir. Menunggu
+                sebentar di layar ini tidak mengurangi nilai.
               </p>
             </>
           )}
@@ -950,8 +950,8 @@ export default function KraepelinGridRunner({
           </div>
         ) : (
           <p className="text-center text-xs text-zinc-500">
-            Tidak ada tombol kirim. Kerjakan terus sampai waktunya habis — jawaban Anda tersimpan
-            satu per satu, dan pengiriman berjalan sendiri saat waktu selesai.
+            Tidak ada tombol kirim. Kerjakan terus sampai waktunya habis. Jawaban Anda tersimpan
+            satu per satu dan terkirim sendiri saat waktu selesai.
           </p>
         )}
       </footer>

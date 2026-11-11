@@ -5,6 +5,7 @@ import { hitungUlangAudit } from '@/lib/hitung-ulang-audit';
 import { susunJawaban, type DataJawaban } from '@/lib/jawaban-audit';
 import { versiPembuatSoal } from '@/lib/kraepelin-soal';
 import { bankDariKode } from '@/lib/cfit-gambar';
+import { PESAN_SESI_HABIS } from '@/lib/galat-klien';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -27,7 +28,7 @@ export const dynamic = 'force-dynamic';
  */
 export async function GET(req: Request, { params }: { params: { resultId: string } }) {
   const user = await getApiHrdUser();
-  if (!user) return NextResponse.json({ message: 'Tidak berhak.' }, { status: 401 });
+  if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
 
   const hasil = await hitungUlangAudit(params.resultId);
   if (!hasil) return NextResponse.json({ message: 'Hasil tidak ditemukan.' }, { status: 404 });

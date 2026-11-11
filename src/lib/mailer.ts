@@ -729,7 +729,7 @@ export async function kirimJadwalInterview(args: {
     ...(args.posisi ? [`Posisi: ${args.posisi}`] : []),
     '',
     `Hari & waktu: ${waktu}`,
-    `Perkiraan: ${args.menit} menit`,
+    `Durasi: ${args.menit} menit`,
     ...(args.lokasi ? [`Tempat: ${args.lokasi}`] : []),
     ...(args.pewawancara ? [`Pewawancara: ${args.pewawancara}`] : []),
   ];
@@ -752,11 +752,11 @@ export async function kirimJadwalInterview(args: {
     const lembar = args.lembar?.get(ke.toLowerCase());
     if (lembar) {
       return [
-        'Lembar kandidat — hasil tes, dan tempat Anda mengisi penilaian sesudah interview:',
+        'Lembar kandidat berisi hasil tes dan tempat Anda menilai sesudah interview:',
         '',
         lembar,
         '',
-        'Tautan ini tidak memerlukan login dan khusus untuk Anda — penilaian yang diisi lewat tautan ini tercatat atas nama Anda. Mohon tidak diteruskan kepada orang lain.',
+        'Link ini bisa dibuka tanpa login dan khusus untuk Anda. Penilaian yang diisi lewat link ini tercatat atas nama Anda. Mohon tidak diteruskan kepada orang lain.',
         '',
       ];
     }
@@ -772,10 +772,10 @@ export async function kirimJadwalInterview(args: {
     teks: [
       args.perubahan
         ? keKandidat
-          ? 'Jadwal interview berikut telah DIUBAH. Undangan pembaruan sudah dikirim ke kandidat yang bersangkutan.'
-          : 'Jadwal interview berikut telah DIUBAH. Kandidat dikabari tim rekrutmen secara terpisah.'
+          ? 'Jadwal interview berikut berubah. Undangan dengan jadwal baru sudah dikirim ke kandidat.'
+          : 'Jadwal interview berikut berubah. Tim rekrutmen mengabari kandidat secara terpisah.'
         : keKandidat
-          ? 'Anda dijadwalkan mengikuti interview berikut. Undangannya sudah dikirim ke kandidat yang bersangkutan.'
+          ? 'Anda dijadwalkan mengikuti interview berikut. Undangannya sudah dikirim ke kandidat.'
           : 'Anda dijadwalkan mengikuti interview berikut. Kandidat dikabari tim rekrutmen secara terpisah.',
       '',
       ...rincianInternal,
@@ -784,9 +784,9 @@ export async function kirimJadwalInterview(args: {
         ? [keKandidat ? 'Catatan yang dikirim ke kandidat:' : 'Catatan:', args.catatan, '']
         : []),
       ...blokTautan(ke),
-      'Jadwalnya terlampir sebagai berkas kalender — silakan tambahkan ke kalender Anda lewat tombol yang muncul di atas pesan ini.',
+      'Jadwalnya terlampir sebagai undangan kalender. Tambahkan ke kalender Anda lewat tombol di atas pesan ini.',
       '',
-      'Apabila berhalangan, mohon segera kabari tim rekrutmen agar dijadwalkan ulang.',
+      'Kalau berhalangan, segera kabari tim rekrutmen supaya dijadwalkan ulang.',
     ].join('\n'),
     ics: lampiran,
   });
@@ -929,7 +929,7 @@ export function kirimUji(ke: string): Promise<HasilKirim> {
       'Susunan yang dipakai surat-surat lain:',
       '',
       'Hari & waktu: Senin, 1 Januari 2027 pukul 08.00 WIB',
-      'Perkiraan: 60 menit',
+      'Durasi: 60 menit',
       'Tempat: Kantor Infarm',
       '',
       'Yang perlu diperhatikan:',
@@ -991,22 +991,22 @@ export async function kirimHasilKeUser(args: {
       sapaan,
       '',
       susulan
-        ? `Ada hasil tambahan untuk kandidat ${args.namaKandidat}${posisi}:`
+        ? `Ada hasil tambahan kandidat ${args.namaKandidat}${posisi}:`
         : `Berikut hasil tes kandidat ${args.namaKandidat}${posisi}:`,
       '',
       ...(susulan ? args.bagianBaru : args.bagian).map((b) => `- ${b}`),
       '',
       susulan
-        ? 'Tautannya sama dengan yang kami kirim sebelumnya, dan sekarang sudah memuat seluruh hasil yang tersedia — termasuk yang terdahulu:'
+        ? 'Linknya sama dengan sebelumnya, dan sekarang memuat semua hasil, termasuk yang lama:'
         : 'Silakan buka tautan berikut untuk membacanya:',
       '',
       args.link,
       '',
-      'Tautan ini tidak memerlukan login. Bapak/Ibu bisa membukanya langsung.',
+      'Link ini bisa dibuka langsung tanpa login.',
       '',
       `Berlaku sampai ${batas} WIB. Kalau ada hasil tahap berikutnya, kami kirimkan lagi lewat tautan yang sama.`,
       '',
-      'PENTING — cara membaca angkanya:',
+      'Cara membaca angkanya (penting):',
       '',
       // Peringatannya TIDAK dipotong-potong lagi. Ia satu paragraf utuh, dan
       // memotongnya tangan pada 72 huruf membuatnya patah di tengah kalimat

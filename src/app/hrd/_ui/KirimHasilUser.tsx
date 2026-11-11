@@ -5,6 +5,7 @@ import { kelasTombol } from './Tombol';
 import { KELAS_ISIAN } from './Isian';
 import Penegasan from './Penegasan';
 import { kelompokBagian, sebutanIzin, type BagianHasil } from '@/lib/hasil-user';
+import { PESAN_GAGAL_MEMUAT } from '@/lib/galat-klien';
 
 /**
  * Mengirim hasil tes satu kandidat ke user departemen pengguna.
@@ -161,7 +162,7 @@ export function PanelKirimUser({ sessionId }: { sessionId: string }) {
     setCabutSibuk(false);
     setCabutFor(null);
     if (!res?.ok) {
-      setError(json?.message ?? 'Tautan gagal dicabut.');
+      setError(json?.message ?? 'Link belum dicabut. Coba lagi.');
       return;
     }
     setMuatKe((n) => n + 1);
@@ -181,7 +182,7 @@ export function PanelKirimUser({ sessionId }: { sessionId: string }) {
       const json = (await res.json().catch(() => ({}))) as Partial<Isi> & { message?: string };
       if (batal) return;
       if (!res.ok) {
-        setError(json.message ?? 'Gagal memuat daftar user.');
+        setError(json.message ?? PESAN_GAGAL_MEMUAT);
         return;
       }
       const data = json as Isi;
@@ -225,7 +226,7 @@ export function PanelKirimUser({ sessionId }: { sessionId: string }) {
     };
     setBusy(false);
     if (!res.ok) {
-      setError(json.message ?? 'Pengiriman gagal.');
+      setError(json.message ?? 'Pengiriman gagal. Buka lagi panel ini dan cek status tiap user sebelum mengirim ulang.');
       return;
     }
     /**
@@ -263,7 +264,7 @@ export function PanelKirimUser({ sessionId }: { sessionId: string }) {
 
   if (error && !isi) {
     return (
-      <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-meta text-amber-900">
+      <p className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-meta text-rose-700">
         {error}
       </p>
     );
@@ -283,21 +284,18 @@ export function PanelKirimUser({ sessionId }: { sessionId: string }) {
           <p className="mt-0.5 text-meta text-zinc-700">{isi.labelBagian.join(' · ')}</p>
         ) : (
           <p className="mt-0.5 text-meta text-amber-800">
-            Belum ada hasil yang bisa dikirim — prescreeningnya belum diputuskan, psikotesnya
-            belum selesai dihitung, dan ujian tulisnya belum dijawab.
+            Belum ada hasil yang bisa dikirim.
           </p>
         )}
         <p className="mt-1 text-label leading-relaxed text-tinta-redup">
-          Tautannya <strong>satu per orang dan tidak berganti</strong>. Kalau nanti ada hasil tahap
-          berikutnya, kirim lagi dari sini — user membuka tautan yang sama dan menemukan semuanya.
+          Link-nya <strong>satu per user</strong>. Kalau ada hasil baru, kirim lagi dari sini dengan link yang
+          sama.
         </p>
       </div>
 
       {isi.users.length === 0 ? (
         <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-meta text-amber-900">
-          Lowongan kandidat ini belum punya daftar user. Tambahkan di{' '}
-          <strong>Pengaturan lowongan → Rincian</strong> lebih dulu — tanpa itu, tidak ada yang bisa dikirimi
-          hasilnya.
+          Lowongan ini belum punya user. Tambahkan dulu di <strong>Pengaturan lowongan → Rincian</strong>.
         </p>
       ) : (
         <ul className="mt-2 space-y-1.5">
@@ -376,7 +374,7 @@ export function PanelKirimUser({ sessionId }: { sessionId: string }) {
                   <div className="ml-9 mt-1.5 flex flex-wrap items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-meta text-tinta">
                     <span className="flex-1">
                       <strong>Cabut tautan {u.nama}?</strong> Halaman hasilnya tidak bisa dibuka lagi. Penilaian yang
-                      sudah diisinya tetap tersimpan. Mengirim lagi menerbitkan tautan baru; tautan lama tetap mati.
+                      sudah diisi tetap tersimpan.
                     </span>
                     <button type="button" onClick={() => setCabutFor(null)} disabled={cabutSibuk} className={kelasTombol('sekunder', 'kecil')}>
                       Batal
@@ -426,8 +424,8 @@ export function PanelKirimUser({ sessionId }: { sessionId: string }) {
         </label>
         {isi.users.some((u) => u.ikutProses && !u.dicabut) && (
           <span className="basis-full text-label text-tinta-redup">
-            Tautan penilai interview tidak memakai angka ini — berlaku selama proses kandidat berjalan, lalu 3 hari
-            sesudah keputusan akhir.
+            Link penilai interview tidak memakai angka ini. Link itu berlaku selama proses berjalan, sampai 3 hari
+            sesudah kandidat keluar.
           </span>
         )}
         <button
@@ -454,16 +452,14 @@ export function PanelKirimUser({ sessionId }: { sessionId: string }) {
       {/* Kalimat ini muncul SEBELUM tombolnya ditekan, bukan sesudah. Yang
           dikirim data pribadi orang, dan keputusan itu harus diambil sadar. */}
       <p className="mt-1.5 text-label leading-relaxed text-tinta-redup">
-        Suratnya memuat tautan tanpa login beserta peringatan bahwa skor DISC, Belbin, dan PAPI
-        tidak boleh dipakai membandingkan kandidat. Formulir data diri <strong>tidak pernah ikut</strong>,
-        dan dari prescreening yang terbaca hanya keputusan, sikap SoW, dan tanggalnya — catatan HRD
-        tidak ikut. Yang tercentang di atas menggantikan izin tautan sebelumnya.
+        Formulir data diri dan catatan HRD tidak pernah ikut. Centang “Bisa membaca” menggantikan izin link
+        sebelumnya.
       </p>
 
       {tanya && isi && (
         <Penegasan
           judul={`Kirim hasil ${isi.namaKandidat}?`}
-          keterangan="Surat berisi tautan hasil berangkat ke setiap user di bawah."
+          keterangan="Link hasil dikirim lewat email ke setiap user di bawah."
           labelLanjut={`Ya, kirim ke ${pilih.length} user`}
           sedang={busy}
           galat={error}
@@ -487,8 +483,8 @@ export function PanelKirimUser({ sessionId }: { sessionId: string }) {
               ))}
           </ul>
           <p className="m-0 rounded-[10px] border border-amber-200 bg-amber-50 px-3 py-2.5 text-amber-900">
-            Hasil yang sudah dikirim <strong>tidak bisa ditarik</strong>. Tautannya berlaku {hari} hari
-            dan bisa dibuka tanpa login oleh siapa pun yang memegangnya.
+            Siapa pun yang memegang link bisa membukanya tanpa login selama {hari} hari. Suratnya tidak bisa
+            ditarik, tapi link bisa dicabut.
           </p>
         </Penegasan>
       )}

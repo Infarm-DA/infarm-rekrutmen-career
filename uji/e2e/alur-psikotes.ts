@@ -74,7 +74,7 @@ async function masukLayar(browser: Browser, email: string, sandi: string) {
   pantau(page, 'hrd');
   await page.goto(`${BASE}/hrd/login`, { waitUntil: 'networkidle', timeout: 180_000 });
   await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Sandi', { exact: true }).fill(sandi);
+  await page.getByLabel('Password', { exact: true }).fill(sandi);
   await page.getByRole('button', { name: 'Masuk' }).click();
   await page.waitForURL(/\/hrd(\/)?$/, { timeout: 120_000 });
   return { ctx, page };

@@ -639,10 +639,9 @@ function EditorDiscAturan({
 }) {
   return (
     <div className="space-y-4">
-      <p className="max-w-baca text-isi text-tinta">
-        {draf.aturan.length} aturan, dievaluasi berurutan terhadap skor standar satu Line; nomor pertama yang cocok jadi No Profil.
-        Aturan hanya bisa <strong>diubah</strong> — tidak ditambah atau dibuang. Sebelum disimpan, setiap kombinasi jawaban yang
-        bisa terjadi diperiksa: perubahan yang membuat kombinasi kehilangan profil, atau membuat dua aturan bentrok, ditolak.
+      <p className="max-w-baca text-meta text-tinta-redup">
+        Aturan dibaca berurutan, dan nomor pertama yang cocok jadi No Profil. Aturan hanya bisa diubah, tidak ditambah atau
+        dibuang.
       </p>
       {memuat && <p className="text-meta text-tinta-redup">Menyusun kombinasi skor dari bank soal & norma berlaku…</p>}
       <div className="max-h-[560px] overflow-auto">

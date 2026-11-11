@@ -153,16 +153,18 @@ export function KoreksiNama({
   const k = b.koreksiNama;
   if (!k) return null;
   return (
-    <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
+    // Baris biasa tanpa kotak (audit copy batch 2): lencana amber sudah cukup
+    // menandai, kotak berwarna disisakan untuk SoW yang ditolak.
+    <div className="text-isi text-tinta">
       <p>
         <span className={`${lencana} mr-2 bg-amber-100 text-amber-800`}>nama di formulir berbeda</span>
-        Nama lengkap di formulir: <strong>{k.nama}</strong> — di lamaran: <strong>{k.namaLamaran ?? '(kosong)'}</strong>.
+        Formulir: <strong>{k.nama}</strong>, lamaran: <strong>{k.namaLamaran ?? '(kosong)'}</strong>.
       </p>
       {pakaiNama && (
         <button
           type="button"
           onClick={() => pakaiNama(k.nama)}
-          className="mt-2 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-meta font-semibold text-amber-900 hover:bg-amber-100"
+          className="mt-1.5 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-meta font-semibold text-amber-900 hover:bg-amber-100"
         >
           Pakai nama dari formulir…
         </button>
@@ -186,23 +188,23 @@ export function KoreksiNomor({
   const k = b.koreksiTelepon;
   if (!k) return null;
   return (
-    <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
+    // Baris biasa tanpa kotak (audit copy batch 2), pola sama dengan KoreksiNama.
+    <div className="text-isi text-tinta">
       <p>
         <span className={`${lencana} mr-2 bg-amber-100 text-amber-800`}>kandidat mengoreksi nomor</span>
-        Nomor WhatsApp di formulir: <strong>{k.nomor}</strong> — di lamaran:{' '}
-        <strong>{k.nomorLamaran ?? '(kosong)'}</strong>.
+        Formulir: <strong>{k.nomor}</strong>, lamaran: <strong>{k.nomorLamaran ?? '(kosong)'}</strong>.
       </p>
       {k.nomorProfil && (
-        <p className="mt-1 text-meta">
-          Nomor di profil psikotes: <strong>{k.nomorProfil}</strong> — nomor itu yang dipakai sistem selama
-          masih ada; tidak ikut berubah.
+        <p className="mt-1 text-meta text-tinta-redup">
+          Nomor di profil psikotes: <strong>{k.nomorProfil}</strong>. Aplikasi tetap memakai nomor ini, walau
+          nomor lamaran diubah.
         </p>
       )}
       {pakaiNomor && (
         <button
           type="button"
           onClick={() => pakaiNomor(k.nomor)}
-          className="mt-2 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-meta font-semibold text-amber-900 hover:bg-amber-100"
+          className="mt-1.5 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-meta font-semibold text-amber-900 hover:bg-amber-100"
         >
           Pakai nomor ini…
         </button>
@@ -226,11 +228,17 @@ export function PeringatanPosisi({ baris: b }: { baris: BarisJawaban }) {
     b.diisi.jabatan.trim().toLowerCase() !== b.lowonganTerbaca.jabatan.trim().toLowerCase();
   if (!bedaPosisi && !bedaJabatan) return null;
   return (
-    <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
-      <strong>Pilihan kandidat berbeda dari yang tercatat.</strong>{' '}
-      {bedaJabatan && `Jenjang: tercatat “${b.lowonganTerbaca?.jabatan}”, dipilih “${b.diisi.jabatan}”. `}
-      {bedaPosisi && `Posisi: tercatat “${b.lowonganTerbaca?.posisi}”, dipilih “${b.diisi.posisi}”. `}
-      Bukan kesalahan — salah satu dari keduanya perlu diperiksa.
+    // Teks amber tanpa kotak (audit copy batch 2): KotakSow bisa muncul
+    // bersamaan, dan kotak berwarna jendela ini disisakan untuknya.
+    <p className="text-meta text-amber-800">
+      <strong className="font-semibold">Pilihan kandidat berbeda:</strong>{' '}
+      {[
+        bedaJabatan && `jenjang tercatat “${b.lowonganTerbaca?.jabatan}”, dipilih “${b.diisi.jabatan}”`,
+        bedaPosisi && `posisi tercatat “${b.lowonganTerbaca?.posisi}”, dipilih “${b.diisi.posisi}”`,
+      ]
+        .filter(Boolean)
+        .join(', ')}
+      . Periksa mana yang benar.
     </p>
   );
 }
@@ -269,20 +277,22 @@ export function KotakSow({ baris: b, tanpaNaskahTampil = false }: { baris: Baris
   return (
     <div
       className={`flex flex-col gap-2 rounded-xl border px-4 py-3.5 ${
-        ditolak ? 'border-amber-200 bg-amber-50' : 'border-brand-200 bg-brand-50'
+        // Disetujui = kartu putih biasa (audit copy batch 2): persetujuan keadaan
+        // biasa, dan hijau bukan penanda penilaian.
+        ditolak ? 'border-amber-200 bg-amber-50' : 'border-zinc-200 bg-white'
       }`}
     >
-      <span className={`${labelBagian} ${ditolak ? 'text-amber-800' : 'text-brand-800'}`}>SoW</span>
-      <p className={`text-dasar font-semibold ${ditolak ? 'text-amber-900' : 'text-brand-800'}`}>
+      <span className={`${labelBagian} ${ditolak ? 'text-amber-800' : ''}`}>SoW</span>
+      <p className={`text-dasar font-semibold ${ditolak ? 'text-amber-900' : 'text-tinta'}`}>
         {ditolak ? 'Tidak menyetujui SoW' : 'Menyetujui SoW'}
       </p>
-      <p className={`text-isi ${ditolak ? 'text-amber-900' : 'text-brand-800'}`}>
+      <p className={`text-isi ${ditolak ? 'text-amber-900' : 'text-tinta'}`}>
         Kandidat menekan <strong>“{ditolak ? n.labelTolak : n.labelSetuju}”</strong> pada {n.judul}
         {versi}, {waktuWib(ditolak ? b.ditolakPada : b.dijawabPada)}.
-        {ditolak && ' Ini hanya keterangan — keputusan lanjut atau tidak tetap di HRD.'}
+        {ditolak && ' Lanjut tetap bisa dipilih.'}
       </p>
       <details className="text-isi">
-        <summary className="cursor-pointer font-medium text-brand-800">Baca naskah SoW yang ia baca</summary>
+        <summary className="cursor-pointer font-medium text-brand-800">Lihat naskah SoW yang dibaca kandidat</summary>
         <div className="mt-2 rounded-lg border border-zinc-200 bg-white px-3 py-2.5">
           <NaskahTampil naskah={n.teks} className="text-isi text-tinta" />
         </div>

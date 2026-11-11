@@ -64,3 +64,18 @@ export async function getApiAdminUser(): Promise<HrdUserContext | null> {
   const user = await getApiHrdUser();
   return user?.role === UserRole.ADMIN ? user : null;
 }
+
+/**
+ * Seperti `getApiAdminUser()`, tapi membedakan DUA sebab penolakan (audit
+ * copywriting, November 2026): sesi login habis (401) dan akun bukan admin
+ * (403). Dulu keduanya null, jadi admin yang sesinya habis membaca "Hanya
+ * admin …" dan mengira hak aksesnya dicabut.
+ */
+export async function cekApiAdmin(): Promise<
+  { ok: true; user: HrdUserContext } | { ok: false; status: 401 | 403 }
+> {
+  const user = await getApiHrdUser();
+  if (!user) return { ok: false, status: 401 };
+  if (user.role !== UserRole.ADMIN) return { ok: false, status: 403 };
+  return { ok: true, user };
+}

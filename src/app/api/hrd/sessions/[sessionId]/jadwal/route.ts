@@ -7,6 +7,7 @@ import { statusPengiriman } from '@/lib/mailer';
 import { emailKandidat, nomorKandidat } from '@/lib/profil-kandidat';
 import { naskahEmailInterview } from '@/lib/naskah-interview';
 import { userJadwal } from '@/lib/jadwal-bahan';
+import { PESAN_SESI_HABIS } from '@/lib/galat-klien';
 
 export const dynamic = 'force-dynamic';
 
@@ -64,7 +65,7 @@ const isiJadwal = {
 
 export async function GET(_req: Request, { params }: { params: { sessionId: string } }) {
   const user = await getApiHrdUser();
-  if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
+  if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
 
   const sesi = await prisma.testSession.findUnique({
     where: { id: params.sessionId },

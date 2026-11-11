@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { galatKlien } from '@/lib/galat-klien';
+import { galatKlien, PESAN_GALAT_SERVER, PESAN_SESI_HABIS, PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
 import { z } from 'zod';
 import { getApiHrdUser } from '@/lib/guards';
 import {
@@ -60,10 +60,10 @@ const schema = z.discriminatedUnion('action', [
 
 export async function POST(req: Request, { params }: { params: { id: string } }) {
   const user = await getApiHrdUser();
-  if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
+  if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
 
   const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ message: 'Data tidak valid.' }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ message: PESAN_GAGAL_MENYIMPAN }, { status: 400 });
   const body = parsed.data;
 
   try {
@@ -108,7 +108,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       return NextResponse.json({ message: error.message }, { status: 409 });
     }
     // BUG-015: galat infrastruktur (Prisma, SMTP/IMAP) tidak diteruskan apa adanya.
-    const galat = galatKlien(error, 'Tindakan gagal.');
+    const galat = galatKlien(error, PESAN_GALAT_SERVER);
     return NextResponse.json({ message: galat.pesan }, { status: galat.internal ? 500 : 400 });
   }
 }
@@ -116,7 +116,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
 /** Lihat catatan yang sama pada route naskah — aturannya disamakan dengan sengaja. */
 export async function DELETE(req: Request, { params }: { params: { id: string } }) {
   const user = await getApiHrdUser();
-  if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
+  if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
 
   const keluarga = new URL(req.url).searchParams.get('keluarga') === '1';
 
@@ -131,6 +131,6 @@ export async function DELETE(req: Request, { params }: { params: { id: string } 
     if (error instanceof ScreeningError) {
       return NextResponse.json({ message: error.message }, { status: 409 });
     }
-    return NextResponse.json({ message: 'Tindakan gagal.' }, { status: 400 });
+    return NextResponse.json({ message: PESAN_GALAT_SERVER }, { status: 400 });
   }
 }

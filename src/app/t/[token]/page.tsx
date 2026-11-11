@@ -25,10 +25,10 @@ import {
 export const dynamic = 'force-dynamic';
 
 const messages: Record<SessionGuardError, string> = {
-  INVALID_TOKEN: 'Link tidak valid. Pastikan Anda membuka link lengkap dari email undangan.',
+  INVALID_TOKEN: 'Link tidak bisa dibuka. Pastikan Anda membuka link lengkap dari undangan.',
   NOT_FOUND: 'Link tidak ditemukan. Silakan hubungi tim rekrutmen Infarm.',
   EXPIRED: 'Masa berlaku link ini sudah habis. Silakan hubungi tim rekrutmen Infarm.',
-  CANCELLED: 'Sesi tes ini dibatalkan. Silakan hubungi tim rekrutmen Infarm.',
+  CANCELLED: 'Link tes ini dibatalkan. Hubungi tim rekrutmen Infarm.',
   ALREADY_COMPLETED: 'Tes Anda sudah selesai. Terima kasih.',
 };
 
@@ -241,7 +241,7 @@ export default async function SessionLandingPage({ params }: { params: { token: 
  * keputusan user; tombol StartPanel ikut diganti).
  *
  * Sebutan tombol "Mulai Sekarang" di naskah aslinya DIGANTI "Mulai tes sekarang /
- * Mulai bagian 1" (permintaan HRD, 15 September 2026) — persis tulisan tombol yang
+ * Mulai bagian 1" (permintaan HRD, 15 September 2026; "test" jadi "tes" 11 November 2026, audit copywriting) — persis tulisan tombol yang
  * menjalankan waktu: `StartPanel` untuk tes biasa, layar instruksi bagian CFIT.
  * Kalau salah satu tombol itu diganti tulisannya, kalimat di sini ikut diganti;
  * kandidat mencari tombol yang bunyinya persis sama.

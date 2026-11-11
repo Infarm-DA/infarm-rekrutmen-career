@@ -1,6 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import { PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
 import { useMemo, useRef, useState } from 'react';
 import { periksaNaskahTerbit } from '@/lib/screening';
 import { ubahGaya, ubahRata, type HasilSunting, type RataNaskah } from '@/lib/naskah-format';
@@ -166,7 +167,7 @@ export default function NaskahManager({
     const json = await res.json().catch(() => ({}));
     setBusy(null);
     if (!res.ok) {
-      setError(json.message ?? 'Tindakan gagal.');
+      setError(json.message ?? PESAN_GAGAL_MENYIMPAN);
       return null;
     }
     router.refresh();
@@ -206,7 +207,7 @@ export default function NaskahManager({
         labelTolak: 'Saya tidak bersedia',
         pesanSelesai:
           'Terima kasih. Jawaban Anda sudah kami terima dan akan ditinjau tim HRD. ' +
-          'Kalau lanjut, link tes akan kami kirim ke email Anda.',
+          'Kalau lolos, kami akan menghubungi Anda.',
       });
       setJudulBaru('');
       setKabar('Naskah baru dibuat. Isinya masih kosong — belum bisa dibuka kandidat mana pun.');
@@ -255,7 +256,7 @@ export default function NaskahManager({
       setDraf(null);
       setKabar(
         out.dipaksaBerlaku
-          ? `Terbit sebagai versi ${out.versi}, dan langsung berlaku karena naskah ini belum punya versi berlaku sama sekali. Versi berikutnya tidak akan begitu.`
+          ? `Terbit sebagai versi ${out.versi} dan langsung berlaku, karena belum ada versi yang berlaku.`
           : out.berlaku
             ? `Terbit sebagai versi ${out.versi} dan sejak sekarang inilah yang dibaca kandidat pada lowongan yang memakai naskah ini.`
             : `Terbit sebagai versi ${out.versi}, tapi BELUM berlaku — kandidat masih menerima versi yang lama. Tekan "Berlakukan versi ini" kalau sudah waktunya.`,
@@ -315,7 +316,7 @@ export default function NaskahManager({
         ? `"${out.judul}" dikeluarkan dari pustaka. ${out.dipakaiKandidat} kandidat sudah menyetujuinya, jadi naskahnya TIDAK dihapus — jawaban mereka tetap bisa dibuka seperti semula. Yang hilang hanya tempatnya di daftar ini dan di Rincian lowongan.`
         : `"${out.judul}" dihapus beserta ${out.versi} versinya. Belum ada kandidat yang menyetujuinya, jadi tidak ada yang hilang.`) +
         (lowongan.length > 0
-          ? ` Dilepaskan dari ${lowongan.length} lowongan: ${lowongan.join(', ')} — lowongan itu sekarang tanpa naskah, dan tautan screening-nya belum bisa diterbitkan sampai dipilihkan naskah lain.`
+          ? ` Dilepaskan dari ${lowongan.length} lowongan: ${lowongan.join(', ')}. Prescreening lowongan itu tetap terkirim, tanpa SoW.`
           : ''),
     );
   }
@@ -347,13 +348,11 @@ export default function NaskahManager({
           <div className="px-5 py-10 text-center">
             <p className="text-isi font-medium text-zinc-600">Pustaka naskah masih kosong.</p>
             <p className="mx-auto mt-2 max-w-xl text-isi text-tinta-redup">
-              SoW (ketentuan kerja) adalah yang dibaca kandidat di akhir tautan prescreening, lalu disetujui atau tidak. Kumpulkan semuanya di
-              sini — satu naskah bisa dipakai beberapa lowongan, dan tiap lowongan memilih naskah
-              mana yang dikirim ke pelamarnya di halaman <strong>Lowongan</strong>.
+              SoW (ketentuan kerja) dibaca kandidat di akhir tautan prescreening, lalu disetujui atau
+              tidak. Naskahnya dipilih per lowongan di <strong>Rincian lowongan</strong>.
             </p>
             <p className="mx-auto mt-2 max-w-xl text-isi text-tinta-redup">
-              Isinya <strong>tidak</strong> kami isi dengan contoh: SoW mengikat orang,
-              dan contoh yang sudah terpasang cepat atau lambat terbit apa adanya.
+              Tidak ada naskah contoh. Tulis SoW-nya sendiri.
             </p>
           </div>
         </Panel>
@@ -433,7 +432,7 @@ export default function NaskahManager({
 
                     <div className="mt-2.5 flex flex-wrap gap-1.5">
                       <button onClick={() => bacaNaskahIni(k)} className={tombolKecil}>
-                        Preview
+                        Lihat
                       </button>
 
                       {draft ? (
@@ -497,10 +496,10 @@ export default function NaskahManager({
                   judul={keluargaDibaca.judul || '(belum diberi judul)'}
                   hitung={
                     versiDibaca.terbitPada === null
-                      ? 'draf — belum bisa dibuka kandidat'
+                      ? 'draf, belum bisa dibuka kandidat'
                       : versiDibaca.dipakai
-                        ? `versi ${versiDibaca.versi} — inilah yang diterima kandidat`
-                        : `versi ${versiDibaca.versi} — versi lama`
+                        ? `versi ${versiDibaca.versi} · diterima kandidat`
+                        : `versi ${versiDibaca.versi} · tidak berlaku`
                   }
                 >
                   <button onClick={() => setLihatAkar(null)} className={tombolKecil}>
@@ -542,7 +541,7 @@ export default function NaskahManager({
                             { method: 'POST', body: JSON.stringify({ action: 'PAKAI' }) },
                             `pakai-${versiDibaca.id}`,
                           );
-                          if (out) setKabar(`Kembali memakai versi ${out.versi}.`);
+                          if (out) setKabar(`Versi ${out.versi} sekarang berlaku.`);
                         }}
                         disabled={busy !== null}
                         className={tombolKecil}
@@ -653,9 +652,8 @@ export default function NaskahManager({
                     className={`mt-1 ${kotakIsian}`}
                   />
                   <p className="mt-1 text-meta text-tinta-redup">
-                    Inilah yang Anda baca saat memilih naskah di halaman <strong>Lowongan</strong>.
-                    Sebutkan untuk siapa naskah ini — “Ketentuan 2” tidak bisa dibedakan dari yang
-                    lain enam bulan lagi.
+                    Judul ini muncul saat memilih naskah di <strong>Rincian lowongan</strong>.
+                    Sebutkan untuk siapa naskah ini.
                   </p>
                 </div>
 
@@ -680,11 +678,9 @@ export default function NaskahManager({
                     className={`${kotakIsian} rounded-t-none font-mono text-isi leading-relaxed`}
                   />
                   <p className="mt-1 text-meta text-tinta-redup">
-                    Yang tersimpan tetap <strong>teks, bukan HTML</strong> — tombol di atas cuma
-                    menaruh penanda seperti <code className="text-zinc-600">**tebal**</code> yang
-                    diterjemahkan aplikasi saat ditampilkan. Boleh ditempel langsung dari Word; yang
-                    ikut cuma tulisannya, bukan formatnya. Lihat hasilnya di{' '}
-                    <strong>Pratinjau</strong>.{' '}
+                    Tombol di atas menaruh penanda seperti{' '}
+                    <code className="text-zinc-600">**tebal**</code>. Teks dari Word bisa ditempel, tapi
+                    formatnya hilang.{' '}
                     <span className="tabular-nums">
                       {draf.naskah.length.toLocaleString('id-ID')}
                     </span>{' '}
@@ -790,9 +786,8 @@ export default function NaskahManager({
 
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-meta text-tinta-redup">
-                  <strong>Terbitkan</strong> membekukan naskahnya tanpa mengubah apa yang diterima
-                  kandidat — berguna untuk menyiapkan naskah pengganti lebih dulu. Yang menggantinya
-                  tombol <strong>Berlakukan versi ini</strong>, kapan pun.
+                  <strong>Terbitkan</strong> mengunci naskah tanpa mengubah yang diterima kandidat.
+                  Untuk memakainya, tekan <strong>Berlakukan versi ini</strong>.
                 </p>
                 <button
                   onClick={() =>
@@ -842,18 +837,17 @@ export default function NaskahManager({
 
             {hapus.persetujuan > 0 && (
               <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-800">
-                <strong>{hapus.persetujuan} kandidat sudah menyetujui versi ini.</strong> Server akan
-                menolak menghapusnya. Naskah yang mereka baca harus tetap bisa dibuka — itulah yang
-                membuktikan apa yang mereka setujui.
+                <strong>
+                  {hapus.persetujuan} kandidat sudah menyetujui versi ini, jadi tidak bisa dihapus.
+                </strong>{' '}
+                Naskah yang mereka setujui harus tetap bisa dibuka.
               </p>
             )}
 
             {hapus.dipakai && hapus.persetujuan === 0 && (
               <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
-                Ini versi yang <strong>sedang berlaku</strong>. Setelah dihapus, versi terbit
-                tertinggi yang tersisa otomatis menggantikannya. Kalau tidak ada yang tersisa,
-                naskah ini tidak punya versi berlaku sama sekali dan tautan screening yang
-                memakainya berhenti bisa diterbitkan.
+                Ini versi yang <strong>sedang berlaku</strong>. Penggantinya versi terbit tertinggi
+                yang tersisa, atau tanpa SoW kalau tidak ada.
               </p>
             )}
 
@@ -893,19 +887,14 @@ export default function NaskahManager({
             {(() => {
               const disetujui = buang.versi.reduce((n, v) => n + v.persetujuan, 0);
               return disetujui > 0 ? (
-                <p className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-isi text-zinc-700">
+                <p className="text-isi text-tinta">
                   <strong>{disetujui} kandidat sudah menyetujui naskah ini,</strong> jadi naskahnya
-                  tidak dihapus — hanya dikeluarkan dari pustaka. Jawaban yang sudah masuk tetap
-                  bisa dibuka apa adanya, lengkap dengan naskah yang mereka baca. Yang hilang cuma
-                  tempatnya di daftar ini dan pilihannya di halaman <strong>Lowongan</strong>.
+                  hanya dikeluarkan dari pustaka. Naskah yang mereka baca tetap bisa dibuka.
                 </p>
               ) : (
-                <p className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-isi text-zinc-700">
-                  Belum ada kandidat yang menyetujui naskah ini, jadi{' '}
-                  <strong>
-                    {buang.versi.length} versinya benar-benar dihapus dan tidak bisa dikembalikan
-                  </strong>
-                  .
+                <p className="text-isi text-tinta">
+                  Belum ada yang menyetujui, jadi{' '}
+                  <strong>{buang.versi.length} versinya dihapus permanen</strong>.
                 </p>
               );
             })()}
@@ -913,9 +902,7 @@ export default function NaskahManager({
             {buang.lowongan > 0 && (
               <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
                 <strong>{buang.lowongan} lowongan memakai naskah ini</strong> dan akan dilepaskan.
-                Lowongan itu jadi tanpa naskah, dan tautan screening-nya{' '}
-                <strong>berhenti bisa diterbitkan</strong> sampai dipilihkan naskah lain di halaman{' '}
-                <strong>Lowongan</strong>. Namanya kami sebutkan setelah ini.
+                Prescreening lowongan itu tetap terkirim, tanpa SoW.
               </p>
             )}
 
@@ -948,8 +935,8 @@ export default function NaskahManager({
           <div className="space-y-4 px-6 py-5">
 
             <p className="text-isi text-zinc-600">
-              Naskah baru dimulai dari <strong>kosong</strong>, bukan disalin dari yang sudah ada —
-              untuk itu tombolnya <strong>Buat versi baru</strong> pada naskah yang bersangkutan.
+              Naskah baru dimulai dari <strong>kosong</strong>. Untuk menyalin naskah lain, pakai{' '}
+              <strong>Buat versi baru</strong> di naskah itu.
             </p>
 
             <div>
@@ -969,16 +956,13 @@ export default function NaskahManager({
                 }}
               />
               <p className="mt-1 text-meta text-tinta-redup">
-                Sebutkan untuk siapa naskah ini. Judul inilah yang Anda baca saat memilih naskah di
-                halaman <strong>Lowongan</strong> — “Ketentuan 2” tidak bisa dibedakan dari yang
-                lain enam bulan lagi.
+                Sebutkan untuk siapa naskah ini. Judul ini muncul saat memilih naskah di{' '}
+                <strong>Rincian lowongan</strong>.
               </p>
             </div>
 
-            <p className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-meta text-zinc-600">
-              Yang dibuat di sini masih <strong>draf</strong>: belum bisa dibuka kandidat mana pun,
-              dan belum terpasang di lowongan mana pun. Keduanya butuh langkah tersendiri —
-              Terbitkan di sini, lalu pilih naskahnya di Rincian lowongan.
+            <p className="text-meta text-tinta-redup">
+              Naskah baru masih <strong>draf</strong>. Terbitkan di sini, lalu pilih di Rincian lowongan.
             </p>
 
             <KakiModal diDalamIsi>
@@ -1104,8 +1088,7 @@ function Pratinjau({
   return (
     <div className="bg-brand-25 px-5 py-6">
       <p className="mb-4 text-label font-semibold uppercase tracking-label text-soil">
-        Pratinjau — kotaknya tidak bisa diisi di sini. Pertanyaan tambahan datang dari form yang
-        dipilih di Rincian lowongan.
+        Pratinjau · pertanyaan lain dari dokumen di Rincian lowongan
       </p>
 
       <div className="mx-auto max-w-2xl space-y-5 rounded-xl border border-zinc-100 bg-white p-6 shadow-kartu">

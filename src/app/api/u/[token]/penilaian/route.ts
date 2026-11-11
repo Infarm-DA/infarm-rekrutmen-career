@@ -51,7 +51,7 @@ export async function POST(req: Request, { params }: { params: { token: string }
   }
 
   const body = schema.safeParse(await req.json().catch(() => null));
-  if (!body.success) return NextResponse.json({ message: 'Isian tidak terbaca.' }, { status: 400 });
+  if (!body.success) return NextResponse.json({ message: 'Isian tidak terbaca. Salin catatan Anda, muat ulang halaman, lalu isi lagi.' }, { status: 400 });
   const masalah = periksaPenilaian(body.data);
   if (masalah.length > 0) return NextResponse.json({ message: masalah.join(' ') }, { status: 400 });
 

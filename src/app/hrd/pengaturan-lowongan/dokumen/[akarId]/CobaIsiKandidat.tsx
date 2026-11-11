@@ -179,7 +179,7 @@ export default function CobaIsiKandidat({
           {judul || '(belum diberi judul)'} · {versi} · <strong>tidak ada yang tersimpan atau dikirim</strong>
         </>
       }
-      keteranganKaki="Pemeriksaan isian sama dengan halaman kandidat. Simulasi tidak membuat tautan, tidak menyimpan jawaban, dan tidak mengirim surat."
+      keteranganKaki="Pemeriksaan isian sama dengan halaman kandidat."
       kaki={
         <button type="button" onClick={tutup} className={kelasTombol('sekunder', 'sedang')}>
           Tutup
@@ -200,7 +200,7 @@ export default function CobaIsiKandidat({
             ]}
           />
           <span className="text-meta text-tinta-redup">
-            {terkirim ? 'Selesai — simulasi terkirim' : langkah.length > 1 ? `Langkah ${ke + 1} dari ${langkah.length}` : 'Satu halaman'}
+            {terkirim ? 'Simulasi selesai' : langkah.length > 1 ? `Langkah ${ke + 1} dari ${langkah.length}` : 'Satu halaman'}
           </span>
           <span className="flex-1" />
           <button type="button" onClick={ulang} className={kelasTombol('sekunder', 'kecil')}>
@@ -256,8 +256,8 @@ export default function CobaIsiKandidat({
                           <input value={telepon} onChange={(e) => setTelepon(e.target.value)} className={kotak} inputMode="tel" />
                         </IsianBaku>
                       )}
-                      <p className="rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-meta text-tinta-redup">
-                        Jenjang jabatan & posisi dipilih kandidat dari daftar lowongan — tidak bisa dicoba di sini.
+                      <p className="text-meta text-tinta-redup">
+                        Jenjang dan posisi dipilih kandidat dari daftar lowongan, jadi tidak bisa dicoba di sini.
                       </p>
                     </section>
                   )}
@@ -392,10 +392,9 @@ function Ringkasan({
 
   return (
     <div className="space-y-3 p-4 sm:p-6">
-      <div className="rounded-xl border border-brand-200 bg-brand-25 p-3 text-dasar text-brand-800">
-        <strong>Simulasi selesai — tidak ada yang terkirim.</strong> Di bawah ini jawaban seperti yang nanti dibaca
-        HRD di jendela Tinjau.
-      </div>
+      <p className="text-meta text-tinta-redup">
+        <strong>Simulasi selesai</strong>, tidak ada yang terkirim. Begini jawabannya terbaca di jendela Tinjau.
+      </p>
       <KartuIsianBaku baris={b} />
       <KartuJawaban baris={b} pertanyaan={b.pertanyaan} />
       <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-between">

@@ -61,7 +61,7 @@ export default async function SuratPage() {
           dibanding halaman lain — terasa melompat saat berpindah menu. */}
       <PageHeader
         judul="Surat belum terkirim"
-        keterangan="Setiap surat yang gagal terkirim tetap tercatat di sini sampai dibereskan. Baris hilang dari daftar hanya kalau pengirimannya akhirnya berhasil."
+        keterangan="Surat yang gagal terkirim tercatat di sini sampai berhasil dikirim ulang."
       />
 
       {/**
@@ -80,20 +80,15 @@ export default async function SuratPage() {
        */}
       {/* Selebar konten halaman (26 Oktober 2026) — kotak sempit memanjang ke bawah
           dan mendorong "Tidak ada surat yang tertinggal" jauh dari judulnya. */}
-      <p className="mt-2 rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-isi text-zinc-600">
-        <strong className="text-tinta">Yang tidak bisa dilihat daftar ini:</strong> “terkirim”
-        berarti suratnya diterima server email tujuan — bukan berarti sudah dibaca orangnya.
-        Alamat yang salah ketik tapi domainnya benar tetap diterima, lalu pantulannya masuk ke
-        kotak surat Infarm tanpa diketahui aplikasi. Kalau kandidat tidak juga menjawab, periksa
-        lagi ejaan alamatnya lewat <strong>Detail kandidat → Edit</strong>, lalu tekan{' '}
-        <strong>Kirim ulang undangan</strong> di tab Psikotes.
+      <p className="mt-2 text-meta text-tinta-redup">
+        “Terkirim” berarti diterima server email, belum tentu sampai. Kalau kandidat diam,
+        periksa ejaan alamatnya lewat <strong>Detail kandidat → Edit</strong>.
       </p>
 
       {!kirim.smtpSiap && (
         <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-isi text-amber-900">
-          <strong>Pengaturan pengiriman email belum diisi.</strong> Semua pengiriman ulang akan
-          gagal sampai <code>SMTP_*</code> dilengkapi. Periksa dengan{' '}
-          <code>npm run cek:mail</code>.
+          <strong>Pengaturan pengiriman email belum diisi.</strong> Kirim ulang akan selalu gagal
+          sampai pengembang mengisi pengaturan SMTP.
         </p>
       )}
 
@@ -104,8 +99,7 @@ export default async function SuratPage() {
               dan itu menjanjikan sesuatu yang tidak bisa diketahui aplikasi:
               yang tercatat cuma diterima-tidaknya oleh server email. */}
           <p className="mt-1 text-isi text-tinta-redup">
-            Tidak ada pengiriman yang ditolak server email. Sampai atau tidaknya ke orangnya tidak
-            bisa dipastikan dari sini.
+            Tidak ada surat yang ditolak server email.
           </p>
         </div>
       ) : (

@@ -165,7 +165,7 @@ export function PapiProfile({
         <h3 className="text-[15px] font-semibold text-tinta">Profil dua puluh faktor</h3>
         <p className="mt-0.5 text-meta text-tinta-redup">
           {soalDijawab} dari {soalTotal} soal dijawab · skala 0–{maksimal}
-          {soalDijawab !== soalTotal && ' — belum lengkap, periksa peringatan di atas'}
+          {soalDijawab !== soalTotal && ' (belum lengkap)'}
         </p>
         {catatanIpsatif && <p className="mt-0.5 text-meta text-tinta-redup">{catatanIpsatif}</p>}
 

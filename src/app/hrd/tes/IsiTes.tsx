@@ -209,18 +209,19 @@ export default async function IsiTes({ bolehUbah }: { bolehUbah: boolean }) {
   if (tests.length === 0) {
     return (
       <Kartu className="p-10 text-center text-isi text-tinta-redup">
-        Belum ada definisi test. Jalankan <code>npm run db:seed</code>.
+        Belum ada definisi tes. Jalankan <code>npm run db:seed</code>.
       </Kartu>
     );
   }
 
   return (
     <div className="space-y-4">
+      {panel.length === 0 ? (
+        <p className="m-0 text-meta text-tinta-redup">Kelengkapan: tidak ada yang menunggu.</p>
+      ) : (
       <section className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3.5 text-isi text-amber-900">
         <strong className="font-semibold">
-          {panel.length === 0
-            ? 'Kelengkapan — tidak ada yang menunggu HRD atau psikolog'
-            : `Kelengkapan — ${panel.length} hal menunggu HRD atau psikolog`}
+          {`Kelengkapan: ${panel.length} hal menunggu HRD atau psikolog`}
         </strong>
         {panel.length > 0 && (
           <ul className="mt-1.5 list-disc space-y-1 pl-5">
@@ -245,6 +246,7 @@ export default async function IsiTes({ bolehUbah }: { bolehUbah: boolean }) {
           </ul>
         )}
       </section>
+      )}
 
       <Kartu className="overflow-x-auto">
         <table className={`${KELAS_TABEL.tabel} min-w-[960px]`}>
@@ -387,10 +389,8 @@ export default async function IsiTes({ bolehUbah }: { bolehUbah: boolean }) {
 
       <p className="max-w-baca text-meta text-tinta-redup">
         {bolehUbah
-          ? 'Mematikan tes tidak mengubah link yang sudah dikirim. Setiap perubahan dicatat beserta siapa dan kapan.'
-          : 'Hanya admin yang bisa menyalakan atau mematikan tes. Setiap perubahan dicatat beserta siapa dan kapan.'}{' '}
-        Angka dan teks psikometri tidak pernah dikarang aplikasi — yang belum ada di dokumen sumbernya ditulis
-        “—”.
+          ? 'Mematikan tes tidak mengubah link yang sudah dikirim. Setiap perubahan dicatat.'
+          : 'Hanya admin yang bisa menyalakan atau mematikan tes.'}
       </p>
 
       <Rincian judul={`Riwayat perubahan (${catatan.length})`}>
@@ -413,10 +413,6 @@ export default async function IsiTes({ bolehUbah }: { bolehUbah: boolean }) {
       </Rincian>
 
       <Rincian judul="Riwayat norma per tes">
-        <p>
-          Norma versi lama sengaja tidak dihapus — hasil kandidat yang sudah dihitung merujuk versi yang dipakai
-          saat itu.
-        </p>
         {tests
           .filter((t) => t.normTables.length > 0)
           .map((t) => (

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { getApiAdminUser } from '@/lib/guards';
+import { cekApiAdmin } from '@/lib/guards';
+import { PESAN_SESI_HABIS } from '@/lib/galat-klien';
 import { dariBand, kodeNormaUntukDef, tulisCsvNorma, sebutanAsal } from '@/lib/norma';
 import { bacaVersiNorma, sidikTersimpan } from '@/lib/norma-simpan';
 
@@ -18,8 +19,12 @@ import { bacaVersiNorma, sidikTersimpan } from '@/lib/norma-simpan';
  * pembacanya tidak menerima komentar).
  */
 export async function GET(req: Request, { params }: { params: { id: string } }) {
-  const user = await getApiAdminUser();
-  if (!user) return NextResponse.json({ message: 'Unduh CSV norma khusus admin.' }, { status: 403 });
+  const cekAdmin = await cekApiAdmin();
+  if (!cekAdmin.ok) {
+    const message = cekAdmin.status === 401 ? PESAN_SESI_HABIS : 'Unduh CSV norma khusus admin.';
+    return NextResponse.json({ message }, { status: cekAdmin.status });
+  }
+  const user = cekAdmin.user;
 
   const tabel = await bacaVersiNorma(params.id);
   const kode = tabel ? kodeNormaUntukDef(tabel.testDefinition) : null;

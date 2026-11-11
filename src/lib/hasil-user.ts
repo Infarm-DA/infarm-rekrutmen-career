@@ -558,8 +558,7 @@ export function satuLowonganSaja(
       ok: false,
       alasan:
         `Yang tercentang berasal dari ${unik.length} lowongan yang berbeda. ` +
-        'Penerima hasil melekat pada lowongan, jadi kirimkan satu lowongan pada satu waktu — ' +
-        'saring dulu lewat kolom Posisi.',
+        'Kirim satu lowongan sekali jalan. Saring dulu lewat pilihan Posisi di atas tabel.',
     };
   }
 

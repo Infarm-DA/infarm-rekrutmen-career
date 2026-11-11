@@ -15,6 +15,7 @@ import IsiJawabanScreening, {
   saringBagian,
 } from './IsiJawabanScreening';
 import { type BarisJawaban } from '@/lib/screening-tampil';
+import { PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
 import { kelasTombol } from './Tombol';
 import { KELAS_ISIAN } from './Isian';
 
@@ -129,7 +130,7 @@ export default function TinjauJawaban({
 
     if (!res.ok) {
       const json = await res.json().catch(() => ({}));
-      setError(json.message ?? 'Gagal menyimpan keputusan.');
+      setError(json.message ?? PESAN_GAGAL_MENYIMPAN);
       return;
     }
 
@@ -139,7 +140,7 @@ export default function TinjauJawaban({
           // mengirim surat adalah tindakan yang tidak bisa ditarik, dan
           // menggabungkannya dengan keputusan meninjau berarti ada email yang
           // meninggalkan server sebelum HRD sempat memeriksa daftarnya.
-          'Dipindahkan ke tahap berikutnya — belum ada yang dikirim.'
+          'Dipindahkan ke tahap berikutnya. Belum ada yang dikirim.'
         : 'Dicadangkan. Belum ada yang dikirim.',
     );
   }
@@ -264,7 +265,7 @@ export default function TinjauJawaban({
             <label className="mb-1.5 block text-label font-semibold uppercase tracking-label text-soil" htmlFor="catatan-tinjau">
               Catatan HRD{' '}
               <span className="font-normal normal-case tracking-normal text-tinta-redup">
-                (opsional · alasan Tidak lolos dipilih di langkah berikutnya · tidak pernah sampai ke kandidat)
+                (opsional · tidak dikirim ke kandidat · alasan dipilih saat Tidak lolos)
               </span>
             </label>
             <input
@@ -284,8 +285,8 @@ export default function TinjauJawaban({
                 `ui-reference`: yang menutup di kiri, yang melanjutkan di kanan. */}
             <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
               <span className="min-w-[16rem] flex-1 text-meta text-tinta-redup">
-                {tulisanLanjut} hanya memindahkan kandidat — tidak mengirim apa pun; pengirimannya
-                dari tab tujuan.{tidakLolos && ' Tidak lolos membuka pilihan kabar lebih dulu.'}
+                {tulisanLanjut} hanya memindahkan kandidat, tidak mengirim apa pun. Kirim dari tab
+                tujuan.{tidakLolos && ' Tidak lolos membuka pilihan kabar lebih dulu.'}
               </span>
               <button
                 onClick={() => tidakLolos?.(catatan.trim())}

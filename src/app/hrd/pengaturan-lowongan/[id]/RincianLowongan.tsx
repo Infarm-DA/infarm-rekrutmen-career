@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { namaUntukKandidat, sebutanTesHrd } from '@/lib/nama-tes';
 import { JENJANG_JABATAN, bacaAnggaran, namaLowongan } from '@/lib/lowongan';
@@ -101,6 +102,9 @@ const judulKartu = 'text-dasar font-bold text-tinta';
 const catatan = 'mt-1 text-meta leading-relaxed text-tinta-redup';
 const kotakAmber =
   'mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-meta leading-relaxed text-amber-900';
+// Peringatan yang tidak menahan apa pun: baris amber tanpa kotak, supaya satu
+// kartu cuma punya satu kotak berwarna.
+const barisAmber = 'mt-2 text-meta leading-relaxed text-amber-800';
 const kotakKosong =
   'mt-2 rounded-lg border border-dashed border-zinc-200 px-3 py-5 text-center text-meta text-tinta-redup';
 // Tombol geser urutan (↑ ↓) sengaja lebih kecil dari tombol `kecil`: ia berderet
@@ -331,7 +335,7 @@ export default function RincianLowongan({
       const json = (await res.json().catch(() => ({}))) as { message?: string; diubahPada?: string | null };
       if (json.diubahPada) jaga.current = json.diubahPada;
       if (res.ok) return null;
-      return json.message ?? 'Tindakan gagal.';
+      return json.message ?? PESAN_GAGAL_MENYIMPAN;
     }
 
     const tersimpan: string[] = [];
@@ -380,7 +384,7 @@ export default function RincianLowongan({
         setBusy(false);
         setError(
           tersimpan.length > 0
-            ? `${tersimpan.join(' dan ')} sudah tersimpan, tetapi ${l.nama} tertahan: ${gagal}`
+            ? `${tersimpan.join(' dan ')} sudah tersimpan, tapi ${l.nama} gagal: ${gagal}`
             : gagal,
         );
         router.refresh();
@@ -394,7 +398,7 @@ export default function RincianLowongan({
     setAlasanDarurat('');
     setKabar(
       gantiNama
-        ? `Tersimpan. Nama lowongan sekarang “${namaBaru}” — email baru yang subjeknya masih menulis “${lowongan.nama}” berhenti cocok.`
+        ? `Tersimpan. Nama lowongan sekarang “${namaBaru}”. Email baru bersubjek “${lowongan.nama}” tidak cocok lagi ke lowongan ini.`
         : 'Perubahan tersimpan.',
     );
     router.refresh();
@@ -464,8 +468,7 @@ export default function RincianLowongan({
           <>
           <p className="text-isi leading-relaxed text-tinta">
             <strong className="tabular-nums">{sesiBerjalan.jumlah} kandidat</strong> lowongan ini sudah
-            menerima link psikotes dan tesnya belum selesai. Mereka <strong>TIDAK ikut berubah</strong> —
-            tetap mengerjakan paket lama:
+            menerima link psikotes dan belum selesai. Mereka <strong>tetap mengerjakan paket lama</strong>:
           </p>
           <ul className="mt-2 list-disc pl-5 text-isi text-tinta">
             {sesiBerjalan.nama.map((n, i) => (
@@ -478,10 +481,8 @@ export default function RincianLowongan({
             )}
           </ul>
           <p className="mt-3 text-meta leading-relaxed text-tinta-redup">
-            Kalau salah satunya memang harus mengerjakan paket baru, pakai{' '}
-            <strong>Sesuaikan tes</strong> di barisnya (tab Psikotes, Progress rekrutmen). Itu
-            menerbitkan <strong>link baru</strong> — link lama mati, dan kandidatnya harus diberi
-            tahu. Tes yang sudah selesai dikerjakan tidak hilang.
+            Untuk paket baru, pakai <strong>Sesuaikan tes</strong> di tab Psikotes. Link lamanya
+            ikut mati.
           </p>
           </>
           )}
@@ -618,8 +619,8 @@ export default function RincianLowongan({
               {gantiNama && (
                 <span className="text-amber-800">
                   {' '}
-                  — berubah dari “{lowongan.nama}”. Email baru yang subjeknya masih menulis nama lama
-                  berhenti cocok; lamaran yang sudah terhubung tidak terpengaruh.
+                  (berubah dari “{lowongan.nama}”). Email baru bersubjek nama lama tidak cocok lagi.
+                  Lamaran yang sudah masuk tidak terpengaruh.
                 </span>
               )}
               {namaBaru === null && (
@@ -632,8 +633,8 @@ export default function RincianLowongan({
           <section className={kartu}>
             <h2 className={judulKartu}>User peminta</h2>
             <p className={catatan}>
-              Yang berhak menerima hasil kandidat lowongan ini lewat tautan tanpa login, dan yang
-              diundang lebih dulu sebagai tamu interview.
+              Penerima hasil kandidat lewat link tanpa login. Yang ikut interview otomatis tercentang
+              sebagai tamu.
             </p>
             <div className="mt-3">
               <UserLowongan lowonganId={lowongan.id} users={users} />
@@ -671,12 +672,21 @@ export default function RincianLowongan({
                         ubah di Template pesan
                       </Link>
                     </p>
-                  ) : (
+                  ) : draf.prescreeningIds.length > 0 ? (
                     <p className={kotakAmber}>
-                      <strong>Belum ada template — belum bisa dikirimi prescreening.</strong>{' '}
-                      {draf.prescreeningIds.length > 0
-                        ? 'Soal prescreening sudah dipasang, jadi pelamar lowongan ini TERTAHAN di tab Lolos CV (berlencana) sampai templatenya ditulis.'
-                        : 'Tanpa soal prescreening dan tanpa template, tahap Lolos CV dilewati: pelamar lowongan ini langsung tampil di tab Psikotes.'}{' '}
+                      <strong>Belum ada template, prescreening belum bisa dikirim.</strong>{' '}
+                      Soal sudah dipasang, jadi pelamarnya tertahan di tab Lolos CV sampai template
+                      ditulis.{' '}
+                      <Link href="/hrd/template-pesan?tab=prescreening" className={KELAS_TAUTAN}>
+                        Tulis di Template pesan
+                      </Link>
+                      .
+                    </p>
+                  ) : (
+                    // Tanpa soal dan template, lowongan memang sah tanpa prescreening
+                    // (keputusan HRD 20 Oktober 2026), jadi cukup baris abu.
+                    <p className={catatan}>
+                      Belum ada template. Tanpa soal dan template, pelamar melewati Lolos CV.{' '}
                       <Link href="/hrd/template-pesan?tab=prescreening" className={KELAS_TAUTAN}>
                         Tulis di Template pesan
                       </Link>
@@ -685,9 +695,9 @@ export default function RincianLowongan({
                   )}
                   {halanganWa && <p className={kotakAmber}>{halanganWa}</p>}
                   {adaTemplate && memakaiSow(template ?? '') && !(sow.ok && sow.nilai) && (
-                    <p className={kotakAmber}>
-                      Template memakai <code>{'{{sow}}'}</code>, tapi tautan SoW di langkah 2 masih
-                      kosong — bagian itu akan kosong di pesan.
+                    <p className={barisAmber}>
+                      Template memakai <code>{'{{sow}}'}</code>, tapi link SoW di langkah 2 kosong,
+                      jadi bagian itu kosong di pesan.
                     </p>
                   )}
                 </div>
@@ -778,9 +788,9 @@ export default function RincianLowongan({
                     ))}
                   </Pilihan>
                   {naskahDipilih && naskahDipilih.versiAktif === null && (
-                    <p className={kotakAmber}>
-                      SoW ini <strong>belum punya versi yang terbit</strong> — tautannya tetap terbit,
-                      hanya tanpa SoW. Terbitkan di tab Dokumen.
+                    <p className={barisAmber}>
+                      SoW ini <strong>belum terbit</strong>, jadi prescreening terkirim tanpa SoW.
+                      Terbitkan di tab Dokumen.
                     </p>
                   )}
                 </>
@@ -805,7 +815,7 @@ export default function RincianLowongan({
                 />
               )}
               {pilihanTest.length === 0 ? (
-                <p className={kotakKosong}>Belum ada test yang terdaftar.</p>
+                <p className={kotakKosong}>Belum ada tes yang terdaftar.</p>
               ) : (
                 <fieldset disabled={terkunci} className="m-0 min-w-0 border-0 p-0 disabled:opacity-60">
                 <PilihUrut
@@ -824,10 +834,9 @@ export default function RincianLowongan({
               )}
               <p className={catatan}>Tidak memilih satu pun = tahap Psikotes dilewati.</p>
               {draf.testCodes.some((k) => pilihanTest.find((t) => t.kode === k)?.aktif === false) && (
-                <p className={kotakAmber}>
-                  Ada tes yang sedang <strong>dimatikan</strong> — pembuatan link akan menolaknya: link
-                  baru untuk kandidat lowongan ini tidak bisa terbit.
-                  Nyalakan tesnya, atau keluarkan dari paket.
+                <p className={barisAmber}>
+                  Ada tes yang <strong>dimatikan</strong>, jadi link psikotes lowongan ini tidak bisa
+                  dibuat. Nyalakan tesnya, atau keluarkan dari paket.
                 </p>
               )}
             </Langkah>
@@ -861,7 +870,7 @@ export default function RincianLowongan({
             <Langkah nomor={5} judul="Formulir data diri · ikut undangan interview">
               {pilihanForm.length === 0 ? (
                 <p className={kotakKosong}>
-                  Pustaka formulir masih kosong. Tautannya tetap sah — isinya empat isian baku.
+                  Pustaka masih kosong. Formulir tetap terkirim, isinya isian baku saja.
                 </p>
               ) : (
                 <PilihUrut
@@ -924,9 +933,8 @@ export default function RincianLowongan({
                   .join(' ')}
           </p>
           {berubah && (
-            <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-meta text-amber-900">
-              Ini menurut isian yang <strong>belum disimpan</strong>. Pelamar masih melewati
-              pemetaan lama sampai “Simpan perubahan” ditekan.
+            <p className="mt-3 text-meta text-tinta-redup">
+              Menurut isian yang <strong>belum disimpan</strong>.
             </p>
           )}
         </aside>

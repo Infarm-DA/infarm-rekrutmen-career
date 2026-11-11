@@ -176,17 +176,9 @@ export default function BankSoalCfit({
       {kunciGalat && <p className="m-0 text-meta text-rose-700">{kunciGalat}</p>}
       {kabar && <p className="m-0 text-isi text-brand-800">{kabar}</p>}
 
-      <KotakPeringatan className="flex gap-2.5 px-3.5 py-3 text-isi">
-        <span aria-hidden className="font-bold">
-          !
-        </span>
-        <div>
-          <strong>Menambah atau mengubah soal dikunci.</strong> Tabel IQ disusun untuk 50 soal dan 12,5 menit. Soal
-          tambahan membuat versi baru dan wajib disertai tabel IQ baru dari psikolog — belum tersedia. Yang bisa
-          dilakukan sekarang: <strong>mengganti gambar</strong> dengan pindaian yang lebih tajam, tanpa mengubah soal,
-          kunci, maupun norma.
-        </div>
-      </KotakPeringatan>
+      <p className="m-0 text-meta text-tinta-redup">
+        Soal tidak bisa ditambah atau diubah sampai ada tabel IQ baru dari psikolog. Yang bisa diganti hanya gambarnya.
+      </p>
 
       {!tabelSiap ? (
         <KotakPeringatan className="px-3.5 py-3 text-isi">

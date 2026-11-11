@@ -85,7 +85,7 @@ export default function PindahLolosCv({
       tinggiTetap
       lebar={kandidat.length > 1 ? true : 'sedang'}
       judul="Pindahkan ke Lolos CV"
-      keterangan={`${kandidat.length} kandidat · posisi dipetakan sekarang dan tidak ditanyakan lagi di tahap berikutnya`}
+      keterangan={`${kandidat.length} kandidat · posisi tidak ditanya lagi di tahap berikutnya`}
       keteranganKaki={
         kosong > 0 ? (
           <span className="font-semibold text-amber-800">{kosong} posisi belum dipilih</span>
@@ -121,7 +121,7 @@ export default function PindahLolosCv({
       <div className="space-y-4">
         {lowongan.length === 0 && (
           <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
-            Belum ada lowongan. Buka lowongannya dulu di Pengaturan lowongan — posisi wajib dipilih.
+            Belum ada lowongan. Buat dulu lewat “Buka lowongan baru” di Pengaturan lowongan.
           </p>
         )}
 
@@ -170,7 +170,7 @@ export default function PindahLolosCv({
                       <input
                         value={telepon[k.id]}
                         onChange={(e) => setTelepon((s) => ({ ...s, [k.id]: e.target.value }))}
-                        placeholder="Kosong — kirim lewat email"
+                        placeholder="Boleh kosong"
                         inputMode="tel"
                         aria-label={`Nomor WhatsApp ${k.nama}`}
                         className={`${KELAS_ISIAN} w-full`}

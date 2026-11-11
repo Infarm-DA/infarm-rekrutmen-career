@@ -131,15 +131,14 @@ export function CfitProfile({
 
           {iqBerupaBatas && (
             <p className="mt-1 max-w-xs text-meta text-zinc-600">
-              Untuk {benar} jawaban benar, tabel HRD memberi <strong>batas</strong>, bukan angka.
-              Bukan kekurangan aplikasi — angka persisnya memang tidak ada, jadi hasil ini tidak
-              bisa disandingkan sebagai angka dengan kandidat lain.
+              Untuk {benar} jawaban benar, tabel HRD memberi <strong>batas</strong>, bukan angka
+              persis. Jadi hasil ini tidak bisa dibandingkan sebagai angka dengan kandidat lain.
             </p>
           )}
           {iq === null && !iqBerupaBatas && (
             <p className="mt-1 max-w-xs text-meta text-amber-700">
-              Tabel konversi tidak punya baris untuk {benar} jawaban benar. Ini semestinya tidak
-              mungkin — lihat peringatan di atas. Angkanya <strong>tidak ditebak</strong>.
+              Tabel konversi tidak punya baris untuk {benar} jawaban benar, jadi IQ{' '}
+              <strong>belum bisa ditentukan</strong>.
             </p>
           )}
         </div>
@@ -167,8 +166,8 @@ export function CfitProfile({
 
       <p className="mt-4 text-meta text-tinta-redup">
         Dari {jumlahSoal} soal, {dapatDinilai} bisa dinilai. IQ dihitung dari{' '}
-        <strong>jumlah benar saja</strong> — jawaban salah tidak mengurangi apa pun, dan tiap bagian
-        tidak punya bobot sendiri.
+        <strong>jumlah benar saja</strong>. Jawaban salah tidak mengurangi nilai, dan semua bagian
+        berbobot sama.
         {soalKunciGanda > 0 && (
           <>
             {' '}
@@ -210,7 +209,7 @@ export function CfitProfile({
                       soal − benar − salah (totalnya di kartu atas), dan di layar
                       320px keduanya membuat kolom % terpotong. */}
                   <th className="hidden py-2 pr-3 text-right sm:table-cell">Kosong</th>
-                  <th className="hidden w-[34%] py-2 pr-3 sm:table-cell">Benar dari soalnya</th>
+                  <th className="hidden w-[34%] py-2 pr-3 sm:table-cell">Grafik benar</th>
                   <th className="py-2 text-right">%</th>
                 </tr>
               </thead>

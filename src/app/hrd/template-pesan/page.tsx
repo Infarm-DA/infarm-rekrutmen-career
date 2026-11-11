@@ -45,7 +45,7 @@ const JENIS_PESAN: { kunci: Tab; judul: string; keterangan: string }[] = [
   },
   // Alur lama (tautan /s/ dari tab "Tes teknis (alur lama)") — sesi gabung memakai template di atas.
   { kunci: 'tes-teknis', judul: 'Tes teknis (alur lama)', keterangan: 'Email · WhatsApp · tautan ujian alur lama' },
-  { kunci: 'interview', judul: 'Undangan interview', keterangan: 'Email · WhatsApp beberapa variasi, dirotasi' },
+  { kunci: 'interview', judul: 'Undangan interview', keterangan: 'Email · WhatsApp beberapa versi, dirotasi' },
   { kunci: 'tidak-lolos', judul: 'Tidak lolos', keterangan: 'Email · WhatsApp beberapa versi · semua tahap' },
 ];
 
@@ -260,9 +260,7 @@ async function TabPrescreening({ pilih, tampilDitutup }: { pilih?: string; tampi
           </Link>
         )}
         <p className="mt-2 px-1 text-meta text-tinta-redup">
-          Tidak ada template umum. Lowongan yang memasang soal prescreening tapi belum punya template:
-          pelamarnya tertahan di Lolos CV. Tanpa soal dan tanpa template: tanpa prescreening. Lowongan lewat
-          aplikasi tidak tampil di sini.
+          Tidak ada template umum. Lowongan lewat aplikasi tidak tampil di sini.
         </p>
       </Kartu>
       {terpilih && bahan ? (

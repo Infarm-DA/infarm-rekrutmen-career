@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
-import { galatKlien } from '@/lib/galat-klien';
-import { Prisma } from '@prisma/client';
+import { galatKlien, PESAN_SESI_HABIS, PESAN_GALAT_SERVER, PESAN_GAGAL_MENYIMPAN, pesanIsian } from '@/lib/galat-klien';
+import { Prisma, UserRole } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
-import { getApiAdminUser, getApiHrdUser } from '@/lib/guards';
+import { cekApiAdmin, getApiHrdUser } from '@/lib/guards';
 import { periksaUbahPaket, samaUrutan } from '@/lib/kunci-paket';
 import { jumlahPenerimaLink, paketTersimpan } from '@/lib/kunci-paket-db';
 import { catatPengaturan } from '@/lib/catatan-pengaturan';
@@ -277,15 +277,19 @@ function bidangAturUser(b: {
 export async function POST(req: Request, { params }: { params: { id: string } }) {
   const mentah: unknown = await req.json().catch(() => null);
   const parsed = schema.safeParse(mentah);
-  if (!parsed.success) return NextResponse.json({ message: 'Data tidak valid.' }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ message: pesanIsian(parsed.error, PESAN_GAGAL_MENYIMPAN, z.defaultErrorMap) }, { status: 400 });
   const body = parsed.data;
   // Dibaca terpisah dari skema tindakan: `discriminatedUnion` membuang kunci
   // yang tidak ia kenal, dan bidang ini berlaku untuk tiga tindakan sekaligus.
   const diubahPada = penjagaDuaHrd.safeParse(mentah);
 
-  const user =
-    body.action === 'GABUNG' || body.action === 'PRATINJAU_GABUNG' ? await getApiAdminUser() : await getApiHrdUser();
-  if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
+  const user = await getApiHrdUser();
+  if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
+  // Gabungkan khusus admin. Dicek sesudah login supaya admin yang sesinya habis
+  // tidak membaca "hanya admin" (dulu keduanya berbunyi "Tidak diizinkan.").
+  if ((body.action === 'GABUNG' || body.action === 'PRATINJAU_GABUNG') && user.role !== UserRole.ADMIN) {
+    return NextResponse.json({ message: 'Hanya admin yang bisa menggabungkan lowongan.' }, { status: 403 });
+  }
 
   const posisi = await prisma.position.findUnique({
     where: { id: params.id },
@@ -644,7 +648,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       return NextResponse.json({ message: error.message, ...tambahan }, { status: 409 });
     }
     // BUG-015: galat infrastruktur (Prisma, SMTP/IMAP) tidak diteruskan apa adanya.
-    const galat = galatKlien(error, 'Tindakan gagal.');
+    const galat = galatKlien(error, PESAN_GALAT_SERVER);
     return NextResponse.json({ message: galat.pesan, ...tambahan }, { status: galat.internal ? 500 : 400 });
   }
 }
@@ -658,8 +662,12 @@ export async function POST(req: Request, { params }: { params: { id: string } })
  * menutupnya (nonaktif) atau menggabungkannya.
  */
 export async function DELETE(_req: Request, { params }: { params: { id: string } }) {
-  const user = await getApiAdminUser();
-  if (!user) return NextResponse.json({ message: 'Khusus administrator.' }, { status: 401 });
+  const cekAdmin = await cekApiAdmin();
+  if (!cekAdmin.ok) {
+    const message = cekAdmin.status === 401 ? PESAN_SESI_HABIS : 'Hanya admin yang bisa menghapus lowongan.';
+    return NextResponse.json({ message }, { status: cekAdmin.status });
+  }
+  const user = cekAdmin.user;
 
   const posisi = await prisma.position.findUnique({
     where: { id: params.id },

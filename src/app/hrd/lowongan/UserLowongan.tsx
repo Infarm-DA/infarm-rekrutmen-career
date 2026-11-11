@@ -1,10 +1,12 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import { PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
 import { useState } from 'react';
 import { kelasTombol } from '../_ui/Tombol';
 import { KELAS_ISIAN } from '../_ui/Isian';
 import { KELAS_TABEL } from '../_ui/Tabel';
+import { Rincian } from '../_ui/Rincian';
 import { BAGIAN_TERIMA, LABEL_HASIL_TES, LABEL_BAGIAN_PENDEK, sempitkanIzin, terimaHasilTes, type BagianHasil } from '@/lib/hasil-user';
 
 /**
@@ -147,7 +149,7 @@ export function UserLowongan({
     setBusy(null);
     if (!res.ok) {
       const json = (await res.json().catch(() => ({}))) as { message?: string };
-      setError(json.message ?? 'Tindakan gagal.');
+      setError(json.message ?? PESAN_GAGAL_MENYIMPAN);
       return false;
     }
     router.refresh();
@@ -181,8 +183,8 @@ export function UserLowongan({
     <div>
       {urut.length === 0 ? (
         <p className="rounded-lg border border-dashed border-zinc-200 px-3 py-4 text-center text-meta text-tinta-redup">
-          Belum ada. Selama daftar ini kosong, hasil tes lowongan ini tidak bisa dikirim ke siapa
-          pun, dan tidak ada tamu interview yang diisikan lebih dulu.
+          Belum ada user. Hasil tes belum bisa dikirim ke siapa pun, dan tamu interview tidak terisi
+          otomatis.
         </p>
       ) : (
         <div className="overflow-x-auto rounded-lg border border-zinc-100">
@@ -268,11 +270,11 @@ export function UserLowongan({
                                 hasil milik {u.nama} akan kehilangan bagian <strong>{bagian}</strong>
                                 {d.dicabut > 0 && (
                                   <>
-                                    {' '}— <strong className="tabular-nums">{d.dicabut}</strong> di antaranya
-                                    tidak menyisakan bagian apa pun dan ikut dicabut
+                                    , dan <strong className="tabular-nums">{d.dicabut}</strong> di antaranya ikut
+                                    dicabut
                                   </>
                                 )}
-                                . Mencentang kembali tidak mengembalikannya; hasilnya harus dikirim ulang.
+                                . Mencentang lagi tidak mengembalikannya, hasilnya harus dikirim ulang.
                               </p>
                               <div className="mt-2 flex justify-end gap-2">
                                 <button
@@ -311,12 +313,12 @@ export function UserLowongan({
                             {u.tautanBerlaku > 0 ? (
                               <>
                                 <strong className="tabular-nums">{u.tautanBerlaku}</strong> tautan hasil
-                                milik {u.nama} akan dicabut — halaman hasilnya tidak bisa dibuka lagi.
+                                milik {u.nama} akan dicabut dan tidak bisa dibuka lagi. Mengaktifkan lagi tidak
+                                memulihkannya.
                               </>
                             ) : (
-                              <>{u.nama} belum memegang tautan hasil yang masih berlaku.</>
-                            )}{' '}
-                            Mengaktifkan kembali tidak memulihkan tautan lama; hasil harus dikirim ulang.
+                              <>{u.nama} tidak punya tautan hasil yang masih berlaku.</>
+                            )}
                           </p>
                           <div className="mt-2 flex justify-end gap-2">
                             <button
@@ -344,8 +346,8 @@ export function UserLowongan({
                       ) : !u.aktif && tanyaAktifkan === u.id ? (
                         <div className="ml-auto max-w-xs rounded-lg border border-zinc-200 bg-zinc-50 p-2 text-left text-meta text-tinta">
                           <p>
-                            {u.nama} aktif lagi: bisa dipilih saat mengirim hasil dan menjadwalkan interview.{' '}
-                            <strong>Tautan hasil lamanya tidak pulih</strong> — kirim ulang hasilnya kalau perlu.
+                            {u.nama} bisa dipilih lagi saat mengirim hasil dan menjadwalkan interview.{' '}
+                            <strong>Tautan hasil lamanya tidak pulih</strong>, kirim ulang kalau perlu.
                           </p>
                           <div className="mt-2 flex justify-end gap-2">
                             <button
@@ -394,12 +396,12 @@ export function UserLowongan({
           satu layar adalah tempat paling mudah untuk mengira pekerjaan sudah
           tersimpan padahal belum. */}
       <p className="mt-2 text-meta leading-relaxed text-tinta-redup">
-        Pilihan &ldquo;Terima hasil&rdquo; jadi centang bawaan saat HRD mengirim hasil; tetap bisa
-        diubah saat mengirim. Mencabut centangnya juga menghapus bagian itu dari tautan hasil yang
-        sudah terkirim ke orang itu. <strong>Formulir data diri tidak pernah dikirim ke user</strong>, dan
-        dari prescreening yang terbaca hanya keputusan serta sikap SoW — catatan HRD tidak ikut.
-        Setiap centang tersimpan langsung, tidak ikut tombol &ldquo;Simpan perubahan&rdquo;.
+        Centang langsung tersimpan, tanpa &ldquo;Simpan perubahan&rdquo;. &ldquo;Terima hasil&rdquo; jadi
+        pilihan bawaan saat mengirim hasil.
       </p>
+      <Rincian judul="Selengkapnya" className="mt-2">
+        <p>User hanya membaca keputusan prescreening dan sikap SoW, tanpa catatan HRD.</p>
+      </Rincian>
 
       {tambahBuka ? (
         <div className="mt-3 rounded-lg border border-zinc-200 bg-zinc-50 p-3">

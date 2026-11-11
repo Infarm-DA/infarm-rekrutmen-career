@@ -44,7 +44,7 @@ export default async function ProfilePage({ params }: { params: { token: string 
       <PemberitahuanVersi className="mb-6" />
       <h1 className="text-judul-modal font-bold text-tinta">Formulir Data Diri</h1>
       <p className="mt-1 text-dasar text-zinc-600">
-        Isi dengan data yang benar. Data ini dipakai tim rekrutmen untuk mengidentifikasi hasil test
+        Isi dengan data yang benar. Tim rekrutmen memakainya untuk mencocokkan hasil tes dengan
         Anda.
       </p>
       <ProfileForm

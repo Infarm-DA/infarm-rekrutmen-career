@@ -205,7 +205,7 @@ export async function simpanPenilaian(args: {
     const lamaran = await tx.application.findFirst({ where: { testSessionId: args.sessionId }, select: { id: true } });
     const tab = lamaran ? ((await bacaTabSatuLamaran(lamaran.id))?.tab ?? null) : null;
     if (penilaianTerkunci(hasil?.interviewOutcome, tab)) {
-      throw new PenilaianError('Penilaian sudah ditutup — tim rekrutmen sudah memutuskan kelanjutan kandidat ini.');
+      throw new PenilaianError('Penilaian sudah ditutup karena tim rekrutmen sudah memutuskan kelanjutan kandidat ini.');
     }
     const lama = await tx.penilaianInterview.findUnique({
       where: { resultLinkId: args.resultLinkId },

@@ -202,8 +202,7 @@ export async function syncMailbox(olehId?: string | null): Promise<SyncOutcome> 
   const cfg = readMailEnv();
   if (!cfg) {
     throw new MailboxError(
-      'Pengaturan mailbox belum lengkap. Isi IMAP_HOST, IMAP_USER, dan IMAP_PASSWORD ' +
-        'di environment variable, lalu jalankan ulang.',
+      'Pengaturan mailbox belum lengkap. Minta administrator mengisi pengaturan IMAP, lalu tarik email lagi.',
     );
   }
 

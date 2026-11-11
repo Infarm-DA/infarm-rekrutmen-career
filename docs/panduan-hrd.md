@@ -56,8 +56,8 @@ disusun 31 Oktober 2026).
 
 ### Masuk
 
-Buka alamat aplikasi, isi **Email** dan **Sandi**, lalu tekan **Masuk**. Lupa
-sandi? Hubungi administrator — sandi tidak bisa diatur ulang sendiri.
+Buka alamat aplikasi, isi **Email** dan **Password**, lalu tekan **Masuk**. Lupa
+password? Hubungi administrator, karena password tidak bisa diatur ulang sendiri.
 
 ![Halaman masuk](panduan/gambar/00-masuk.png)
 *Halaman masuk.*

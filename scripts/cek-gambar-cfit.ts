@@ -90,13 +90,14 @@ benar(
   rGambarKandidat.includes('bolehAmbilGambarCfit('),
 );
 const rKunci = readFileSync('src/app/api/hrd/psikotes/cfit/kunci/route.ts', 'utf8');
-benar('route kunci khusus admin', rKunci.includes('getApiAdminUser'));
+// Sejak batch 2 audit copywriting: cekApiAdmin() (401 sesi habis, 403 bukan admin).
+benar('route kunci khusus admin', rKunci.includes('cekApiAdmin()'));
 benar('route kunci mencatat pembukaan', rKunci.includes("'KUNCI_CFIT_DIBUKA'"));
 benar(
   'route kunci mencatat SEBELUM membaca kunci',
   rKunci.indexOf('catatPengaturan(') > 0 && rKunci.indexOf('catatPengaturan(') < rKunci.indexOf('tx.testItem.findMany'),
 );
-benar('route ganti gambar khusus admin', readFileSync('src/app/api/hrd/psikotes/cfit/gambar/route.ts', 'utf8').includes('getApiAdminUser'));
+benar('route ganti gambar khusus admin', readFileSync('src/app/api/hrd/psikotes/cfit/gambar/route.ts', 'utf8').includes('cekApiAdmin()'));
 
 // ── 2. Tidak ada alamat publik ───────────────────────────────────────────────
 const isiPublic = existsSync('public') ? readdirSync('public').map((n) => n.toLowerCase()) : [];

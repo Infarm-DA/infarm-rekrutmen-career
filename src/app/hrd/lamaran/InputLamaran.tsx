@@ -242,10 +242,8 @@ function IsiTarikEmail({ aktif }: { aktif: boolean }) {
       </p>
 
       {!aktif && (
-        <p className={`mt-3 ${KELAS_PERINGATAN} px-3.5 py-3 text-isi`}>
-          Pengaturan mailbox belum diisi, jadi penarikan tidak bisa dijalankan. Isi{' '}
-          <code>IMAP_HOST</code>, <code>IMAP_USER</code>, dan <code>IMAP_PASSWORD</code> lebih
-          dulu. Dua cara lain di sebelah tetap bisa dipakai.
+        <p className="mt-3 text-meta text-tinta-redup">
+          Mailbox belum diatur, jadi email belum bisa ditarik. Pakai Ketik manual atau CSV Glints.
         </p>
       )}
 

@@ -15,6 +15,47 @@
  */
 export const PESAN_GALAT_SERVER = 'Terjadi kesalahan di server. Coba lagi; kalau berulang, hubungi administrator.';
 
+/**
+ * Set pesan galat umum yang dipakai layar (audit copywriting, November 2026).
+ * Sebelumnya tiap layar menulis bunyinya sendiri ("Tindakan gagal.", "Gagal
+ * memuat.", "Jaringan terputus."), dan tidak satu pun menyebut apa yang harus
+ * dilakukan. Pesan yang menyebut hal KHUSUS (mis. "Jawaban belum terkirim")
+ * tetap ditulis di tempatnya; set ini hanya untuk keadaan yang memang umum.
+ * Galat server tetap `PESAN_GALAT_SERVER` di atas.
+ */
+/** 401 dari route HRD: token login habis atau akunnya dinonaktifkan. */
+export const PESAN_SESI_HABIS = 'Sesi login Anda sudah berakhir atau akun Anda nonaktif. Masuk lagi, lalu ulangi.';
+/** `fetch` gagal sebelum ada jawaban dari server. */
+export const PESAN_KONEKSI_PUTUS = 'Koneksi terputus. Periksa internet Anda, lalu coba lagi.';
+/** Data untuk jendela atau panel tidak bisa dibaca. */
+export const PESAN_GAGAL_MEMUAT = 'Data gagal dimuat. Muat ulang halaman, lalu coba lagi.';
+/** Simpan atau kirim ditolak tanpa pesan yang lebih jelas dari server. */
+export const PESAN_GAGAL_MENYIMPAN = 'Belum tersimpan. Coba lagi, dan muat ulang halaman kalau tetap gagal.';
+/** Kirim (surat, link, pesan) ditolak tanpa pesan yang lebih jelas dari server. */
+export const PESAN_GAGAL_MENGIRIM = 'Belum terkirim. Coba lagi, dan muat ulang halaman kalau tetap gagal.';
+
+/**
+ * Pesan isian dari zod yang boleh diteruskan ke layar (audit copywriting,
+ * batch 2). Skema route menulis sebagian pesannya sendiri dalam bahasa
+ * Indonesia ("Alamat tamu tidak sah."); kolom lain di skema yang sama memakai
+ * pesan bawaan zod yang berbahasa Inggris ("String must contain at most …").
+ * Yang diteruskan hanya pesan yang BERBEDA dari pesan bawaan; selebihnya
+ * `cadangan`.
+ *
+ * Peta bawaan zod diterima sebagai argumen (`z.defaultErrorMap`), bukan
+ * diimpor: modul ini tetap tanpa impor, dan dipakai juga oleh layar.
+ */
+export function pesanIsian<I extends { message: string }>(
+  error: { issues: readonly I[] },
+  cadangan: string,
+  petaBawaan: (isu: I, ctx: { defaultError: string; data: unknown }) => { message: string },
+): string {
+  const sendiri = error.issues.find(
+    (isu) => isu.message && isu.message !== petaBawaan(isu, { defaultError: '', data: undefined }).message,
+  );
+  return sendiri ? sendiri.message : cadangan;
+}
+
 export function galatInfrastruktur(error: unknown): boolean {
   if (!(error instanceof Error)) return false;
   // PrismaClientKnownRequestError, …UnknownRequestError, …ValidationError,

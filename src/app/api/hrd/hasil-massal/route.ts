@@ -13,6 +13,7 @@ import {
   type BagianHasil,
   type KandidatMassal,
 } from '@/lib/hasil-user';
+import { PESAN_SESI_HABIS } from '@/lib/galat-klien';
 
 /**
  * Ringkasan sebelum hasil dikirim untuk BEBERAPA KANDIDAT sekaligus.
@@ -45,7 +46,7 @@ const schema = z.object({
 
 export async function POST(req: Request) {
   const hrd = await getApiHrdUser();
-  if (!hrd) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
+  if (!hrd) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
 
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {

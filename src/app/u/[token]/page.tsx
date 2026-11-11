@@ -230,7 +230,7 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
   if (!tautan || !verifyResultHash(parsed.signature, tautan.tokenHash)) {
     return (
       <Pesan judul="Tautan tidak dikenali">
-        Tautan ini sudah tidak ada. Hubungi tim rekrutmen Infarm kalau Anda masih memerlukannya.
+        Link ini sudah tidak ada. Hubungi tim rekrutmen Infarm kalau masih perlu.
       </Pesan>
     );
   }
@@ -616,16 +616,16 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
               {butir.length === 0 && (
                 <p className="mt-5 rounded-xl border border-zinc-100 bg-white p-5 text-dasar text-tinta-redup shadow-kartu">
                   {tautan.dibekukanPada
-                    ? 'Belum ada hasil yang dikirimkan lewat tautan ini. Tim rekrutmen akan mengirimkannya — tautannya tetap sama.'
-                    : 'Belum ada hasil yang bisa ditampilkan. Kalau kandidatnya baru saja mengerjakan tes, hasilnya menyusul — tautan ini akan menampilkannya sendiri tanpa perlu tautan baru.'}
+                    ? 'Belum ada hasil yang dikirim lewat link ini. Begitu tim rekrutmen mengirimnya, hasilnya muncul di sini.'
+                    : 'Belum ada hasil yang bisa ditampilkan. Kalau kandidat baru selesai tes, hasilnya akan muncul sendiri di halaman ini.'}
                 </p>
               )}
 
               <footer className="mt-8 flex flex-wrap justify-between gap-x-6 gap-y-1 px-0.5 text-meta leading-relaxed text-tinta-redup">
                 <p>
                   {tautan.dibekukanPada
-                    ? 'Hasil tes yang ditampilkan adalah yang dikirimkan kepada Anda. Kalau ada hasil tahap berikutnya, tim rekrutmen akan mengirimkannya — tautannya tetap sama.'
-                    : 'Kalau ada hasil tahap berikutnya, halaman ini akan menampilkannya sendiri — tautannya tetap sama.'}
+                    ? 'Halaman ini menampilkan hasil tes yang dikirim kepada Anda. Hasil tahap berikutnya akan dikirim tim rekrutmen lewat link yang sama.'
+                    : 'Hasil tahap berikutnya akan muncul sendiri di halaman ini, tanpa link baru.'}
                 </p>
                 <p>
                   Dikirim HRD infarm.id Career untuk {tautan.nama}

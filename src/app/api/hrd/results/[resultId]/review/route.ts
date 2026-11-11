@@ -3,6 +3,7 @@ import { ResultStatus, ReviewAction } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { getApiHrdUser } from '@/lib/guards';
+import { PESAN_SESI_HABIS, PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
 
 const bodySchema = z.object({
   action: z.enum(['CONFIRMED_CORRECT', 'FLAGGED_FOR_PSYCHOLOGIST', 'UNFLAGGED', 'COMMENT']),
@@ -12,11 +13,11 @@ const bodySchema = z.object({
 /** Aksi review HRD. Setiap aksi tercatat di review_logs (append-only). */
 export async function POST(req: Request, { params }: { params: { resultId: string } }) {
   const user = await getApiHrdUser();
-  if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
+  if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
 
   const parsed = bodySchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return NextResponse.json({ message: 'Payload tidak valid.' }, { status: 400 });
+    return NextResponse.json({ message: PESAN_GAGAL_MENYIMPAN }, { status: 400 });
   }
 
   const result = await prisma.testResult.findUnique({ where: { id: params.resultId } });

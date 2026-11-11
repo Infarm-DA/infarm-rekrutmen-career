@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { getApiHrdUser } from '@/lib/guards';
 import { slugPosisi } from '@/lib/posisi';
 import { namaLowongan, rapikanJabatan } from '@/lib/lowongan';
+import { PESAN_SESI_HABIS } from '@/lib/galat-klien';
 
 export const dynamic = 'force-dynamic';
 
@@ -40,7 +41,7 @@ const schema = z.object({
  */
 export async function POST(req: Request) {
   const user = await getApiHrdUser();
-  if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
+  if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
 
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {

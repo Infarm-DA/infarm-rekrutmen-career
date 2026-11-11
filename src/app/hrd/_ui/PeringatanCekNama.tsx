@@ -18,16 +18,18 @@ export function PeringatanCekNama({
 }) {
   if (daftar.length === 0) return null;
   return (
-    <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
+    // Baris abu-abu tanpa kotak (audit copy batch 2): tidak menghalangi apa pun,
+    // jadi kotak berwarna jendela ini disisakan untuk yang menuntut tindakan.
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-meta text-tinta-redup">
       <p>
-        <strong className="font-semibold">Cek nama:</strong>{' '}
-        {daftar.length === 1 ? 'nama penerima ini' : `${daftar.length} nama penerima`} tampak seperti nama akun email —
-        nama itulah yang muncul di pesannya. Pengiriman tidak dihalangi.
+        <strong className="font-semibold text-tinta">Cek nama:</strong>{' '}
+        {daftar.length === 1 ? 'nama ini' : `${daftar.length} nama ini`} mirip nama akun email dan akan muncul di
+        pesan.
       </p>
-      <ul className="mt-1.5 flex flex-wrap gap-1.5">
+      <ul className="flex flex-wrap gap-x-3 gap-y-1">
         {daftar.map((k) => (
-          <li key={k.id} className="flex items-center gap-1.5 rounded-full bg-white px-2.5 py-0.5 text-meta">
-            <span className="font-semibold">{k.nama}</span>
+          <li key={k.id} className="flex items-center gap-1.5">
+            <span className="font-semibold text-tinta">{k.nama}</span>
             {ubahData && (
               <button type="button" onClick={() => ubahData(k.id)} className="font-semibold text-brand-700 underline hover:text-brand-750">
                 Edit data

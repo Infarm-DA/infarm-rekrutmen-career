@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { KotakPeringatan } from './KotakPeringatan';
 import { kalimatDuaHrd, type CatatanJendela, type JendelaDibuka } from '@/lib/jendela-dibuka-aturan';
 
 /**
@@ -58,11 +57,11 @@ export function PeringatanDuaHrd({
   }, [jendela]);
 
   if (!kalimat) return null;
+  // Teks amber tanpa kotak (keputusan 13, audit copy batch 2): hampir semua
+  // jendela pemakainya sudah punya satu kotak peringatan sendiri.
   return (
-    <KotakPeringatan className={className}>
-      <span>
-        <strong>Sedang dibuka HRD lain.</strong> {kalimat}
-      </span>
-    </KotakPeringatan>
+    <p className={`text-meta text-amber-800 ${className}`}>
+      <strong className="font-semibold">Sedang dibuka HRD lain.</strong> {kalimat}
+    </p>
   );
 }

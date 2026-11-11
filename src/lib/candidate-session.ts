@@ -5,6 +5,7 @@ import { parsePublicToken, verifySignature, verifyTokenHash } from './candidate-
 import { calculateAttemptResult } from './scoring/run';
 import { isAttemptFinished } from './attempt-status';
 import { alurGabung } from './alur-gabung';
+import { namaUntukKandidat } from './nama-tes';
 import { bukaRiwayat } from './riwayat-tahap';
 import { TRANSAKSI_RIWAYAT } from './riwayat-aturan';
 
@@ -188,8 +189,10 @@ export function bolehBukaAttempt(session: ResolvedSession, attemptId: string): I
       boleh: false,
       sebab: 'ADA_YANG_BERJALAN',
       pesan:
-        `Selesaikan dulu ${berjalan.testDefinition.name} — waktunya sedang berjalan. ` +
-        'Meninggalkannya sekarang membuat sisa waktunya tetap habis walau tidak dikerjakan.',
+        // Nama SAMARAN, bukan testDefinition.name — nama asli tes tidak boleh
+        // sampai ke layar kandidat (nama-tes.ts).
+        `Selesaikan dulu ${namaUntukKandidat(berjalan.testDefinition.code, berjalan.sequence)}. ` +
+        'Waktunya sedang berjalan dan tetap habis walau Anda tinggalkan.',
     };
   }
 
@@ -304,7 +307,7 @@ export async function startAttempt(attemptId: string) {
 export class MulaiDitolakError extends Error {
   readonly sebab = 'ADA_YANG_BERJALAN' as const;
   constructor() {
-    super('Ada test lain di sesi ini yang sedang berjalan. Selesaikan dulu test itu, lalu muat ulang halaman.');
+    super('Ada tes lain yang sedang berjalan. Selesaikan dulu tes itu, lalu muat ulang halaman.');
     this.name = 'MulaiDitolakError';
   }
 }

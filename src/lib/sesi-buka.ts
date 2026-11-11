@@ -75,8 +75,7 @@ export function periksaBukaKembali(sesi: SesiUntukBuka): HasilPeriksaBuka {
     return {
       bisa: false,
       pesan:
-        'Sesi ini dibatalkan, bukan kedaluwarsa. Aktifkan kembali dulu di halaman sesinya — ' +
-        'membatalkan dan kedaluwarsa dua hal yang berbeda, dan yang ini keputusan seseorang.',
+        'Sesi ini dibatalkan, bukan kedaluwarsa. Tekan “Aktifkan kembali” di halaman sesinya dulu.',
     };
   }
 
@@ -94,10 +93,8 @@ export function periksaBukaKembali(sesi: SesiUntukBuka): HasilPeriksaBuka {
     return {
       bisa: false,
       pesan:
-        'Seluruh test pada sesi ini sudah dikerjakan atau waktunya sudah habis. Membukanya ' +
-        'kembali berarti memberi satu orang waktu tambahan pada angka yang dibandingkan dengan ' +
-        'orang lain. Kalau kandidat memang perlu mengulang, buatkan sesi baru — hasil lamanya ' +
-        'tetap tersimpan.',
+        'Semua tes di sesi ini sudah selesai atau habis waktunya, jadi tidak bisa dibuka kembali. ' +
+        'Mengulang tes butuh sesi baru, hubungi administrator.',
     };
   }
 
@@ -162,7 +159,7 @@ export function periksaTanggalBuka(tanggal: string, sekarang: Date): HasilPeriks
   if (berlakuSampai.getTime() > batas) {
     return {
       ok: false,
-      pesan: `Paling lama ${MAKS_HARI_BUKA} hari dari sekarang. Link tes yang berlaku bertahun-tahun bukan link yang dijaga siapa pun.`,
+      pesan: `Paling lama ${MAKS_HARI_BUKA} hari dari sekarang. Pilih tanggal yang lebih dekat.`,
     };
   }
 

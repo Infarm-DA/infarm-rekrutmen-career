@@ -3,7 +3,7 @@ import { catatSaluranUndangan } from '@/lib/undangan-interview';
 import { siapkanAntreanInterview } from '@/lib/antrean-interview';
 import { batalkanKalenderPenilai, catatanPembatalan, type HasilPembatalan } from '@/lib/pembatalan-interview';
 import { periksaTempat } from '@/lib/jadwal-massal';
-import { galatKlien } from '@/lib/galat-klien';
+import { galatKlien, PESAN_GALAT_SERVER, PESAN_SESI_HABIS, PESAN_GAGAL_MENYIMPAN, pesanIsian } from '@/lib/galat-klien';
 import {
   ApplicationSource,
   ApplicationStatus,
@@ -31,6 +31,7 @@ import { isiTemplateKiriman, periksaTemplateKiriman } from '@/lib/template-kirim
 import { sebutanPosisi } from '@/lib/lowongan';
 import { bacaNomor } from '@/lib/whatsapp';
 import { TAB_PERJALANAN } from '@/lib/tahap';
+import { tabLamaranLabel } from '@/lib/labels';
 import { catatanSunting, periksaSunting, ringkasPerubahan } from '@/lib/lamaran-sunting';
 import { bacaWaktuWib, tanggalWibJamSimpan } from '@/lib/kalender';
 import { setHiringDecision, tolakSebelumTes } from '@/lib/sessions';
@@ -282,7 +283,7 @@ const bodySchema = z.discriminatedUnion('action', [
  */
 export async function GET(_req: Request, { params }: { params: { id: string } }) {
   const user = await getApiHrdUser();
-  if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
+  if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
 
   const lamaran = await prisma.application.findUnique({
     where: { id: params.id },
@@ -294,11 +295,11 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
 
 export async function POST(req: Request, { params }: { params: { id: string } }) {
   const user = await getApiHrdUser();
-  if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
+  if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
 
   const parsed = bodySchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return NextResponse.json({ message: 'Data tidak valid.' }, { status: 400 });
+    return NextResponse.json({ message: pesanIsian(parsed.error, PESAN_GAGAL_MENYIMPAN, z.defaultErrorMap) }, { status: 400 });
   }
   const body = parsed.data;
 
@@ -629,7 +630,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
               reviewerId: user.id,
               action: ReviewAction.COMMENT,
               note:
-                `Tidak lolos di tahap ${tahapKeluar}` +
+                `Tidak lolos di tahap ${tabLamaranLabel[tahapKeluar].text}` +
                 (body.action === 'TOLAK_SEBELUM_TES' ? '; link tes dibatalkan' : '') +
                 '.' +
                 (alasan ? ` Alasan: ${alasan}` : '') +
@@ -724,7 +725,9 @@ export async function POST(req: Request, { params }: { params: { id: string } })
               reviewerId: user.id,
               action: ReviewAction.COMMENT,
               note:
-                `Dicadangkan di tahap ${tahapCadangan}.` + (alasan ? ` Alasan: ${alasan}` : '') + (batal ? catatanPembatalan(batal) : ''),
+                `Dicadangkan di tahap ${tabLamaranLabel[tahapCadangan].text}.` +
+                (alasan ? ` Alasan: ${alasan}` : '') +
+                (batal ? catatanPembatalan(batal) : ''),
             },
           });
         }
@@ -860,7 +863,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
               reviewerId: user.id,
               action: ReviewAction.COMMENT,
               note:
-                `Kandidat mengundurkan diri di tahap ${tahapKeluar}. Alasan: ${alasanMundurTeks}` +
+                `Kandidat mengundurkan diri di tahap ${tabLamaranLabel[tahapKeluar].text}. Alasan: ${alasanMundurTeks}` +
                 (batal ? catatanPembatalan(batal) : ''),
             },
           });
@@ -1227,7 +1230,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       return NextResponse.json({ message: error.message }, { status: 500 });
     }
     // BUG-015: galat infrastruktur (Prisma, SMTP/IMAP) tidak diteruskan apa adanya.
-    const galat = galatKlien(error, 'Tindakan gagal.');
+    const galat = galatKlien(error, PESAN_GALAT_SERVER);
     return NextResponse.json({ message: galat.pesan }, { status: galat.internal ? 500 : 400 });
   }
 }

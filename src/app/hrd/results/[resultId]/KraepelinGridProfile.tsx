@@ -240,9 +240,7 @@ export function KraepelinGridProfile({
             Tombol PINDAH ditekan {jumlahPindah} kali dari {penandaSeharusnya ?? '?'} yang
             seharusnya.
           </strong>{' '}
-          Selisihnya ikut menentukan nilai: kekurangan memindahkan sebanyak itu dari benar ke
-          salah, kelebihan menambah salah. Angka mentahnya tetap terbaca di tabel bawah — yang
-          turun bukan hitungannya, melainkan jumlah pindahnya.
+          Selisihnya ikut menentukan nilai, angka mentahnya ada di tabel bawah.
         </p>
       )}
 
@@ -360,28 +358,15 @@ export function KraepelinGridProfile({
         </div>
         {koreksiPindah ? (
           <p className="mt-2 text-meta text-tinta-redup">
-            Pada bentuk ini kandidat sendiri yang menekan PINDAH, jadi{' '}
-            <strong>selisihnya IKUT menentukan nilai</strong>. Kekurangan memindahkan sebanyak itu
-            dari benar ke salah — soal yang terjawab karena tidak menekan pindah memang tidak
-            pernah jadi haknya, dan tanpa koreksi jumlah benar bisa menembus 99 yang jadi puncak
-            skala. Kelebihan hanya menambah salah: soal yang bisa dijawab sudah berkurang dengan
-            sendirinya.
+            Kandidat sendiri yang menekan PINDAH, jadi{' '}
+            <strong>selisihnya ikut menentukan nilai</strong>. Kekurangan memindahkan benar ke
+            salah, kelebihan hanya menambah salah.
           </p>
         ) : (
-          <>
-            <p className="mt-2 text-meta text-tinta-redup">
-              Tiga baris terakhir <strong>tidak menentukan nilai apa pun</strong> pada bentuk ini —
-              ada di sini supaya bisa disandingkan dengan berkas Excel HRD. Pada tes manual,
-              selisih pindah ikut menambah jumlah salah; pada bentuk perpindahan otomatis tidak,
-              karena kandidat hanya bisa berkelebihan <strong>waktu</strong>, bukan berkelebihan
-              soal — dan sisa waktu tidak bisa dipakai apa-apa karena jawaban sebelumnya tidak
-              bisa dikoreksi.
-            </p>
-            <p className="mt-1 text-meta text-tinta-redup">
-              Akibatnya, untuk angka mentah yang sama, <strong>nilai ketelitian di sini bisa
-              berbeda dari hitungan Excel</strong>. Itu bukan salah hitung.
-            </p>
-          </>
+          <p className="mt-2 text-meta text-tinta-redup">
+            Tiga baris terakhir tidak menentukan nilai di bentuk ini, jadi Ketelitian bisa beda dari
+            hitungan Excel HRD.
+          </p>
         )}
       </details>
 
@@ -410,10 +395,9 @@ export function KraepelinGridProfile({
       ) : null}
 
       {skorKecepatan === null || skorKetelitian === null ? (
-        <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-meta text-amber-900">
-          Skor yang bertanda &quot;—&quot; belum bisa ditentukan karena tidak ada rentang norma
-          yang cocok. Angkanya <strong>tidak</strong> dibulatkan ke rentang terdekat. Periksa{' '}
-          <code>prisma/data/kraepelin-norma.csv</code> lalu import ulang.
+        <p className="mt-3 text-meta text-tinta-redup">
+          Skor bertanda &quot;—&quot; belum bisa ditentukan karena tidak ada rentang norma yang
+          cocok.
         </p>
       ) : null}
 
@@ -480,9 +464,16 @@ export function KraepelinGridProfile({
               itulah gunanya baris ini ada. Tanpa rumusnya, HRD hanya bisa
               memercayai angkanya — dan yang tidak bisa dihitung ulang tidak bisa
               dibantah kalau suatu hari terasa keliru. */}
-          <p className="mt-1.5 text-meta text-tinta-redup">
+          <p
+            className="mt-1.5 text-meta text-tinta-redup"
+            title={
+              kehabisanSoal
+                ? 'Dibulatkan ke atas karena setiap aba-aba yang sempat berbunyi sudah jadi kewajibannya. Dikurangi satu karena aba-aba yang jatuh tepat saat pengerjaannya selesai tidak bisa ditekan.'
+                : undefined
+            }
+          >
             {kehabisanSoal
-              ? `Seluruh soal habis sebelum waktunya, jadi pembandingnya mengikuti lamanya ia mengerjakan: ${waktuPengerjaanDetik} detik ÷ 15 detik, dibulatkan ke ATAS, lalu − 1 = ${penandaSeharusnya ?? '—'}. Dibulatkan ke atas karena setiap aba-aba yang sempat berbunyi sudah jadi kewajibannya; dikurangi satu karena aba-aba yang jatuh tepat saat pengerjaannya selesai tidak bisa ditekan.`
+              ? `Seluruh soal habis sebelum waktunya, jadi pembandingnya ikut lama mengerjakan: ${waktuPengerjaanDetik} detik ÷ 15 detik, dibulatkan ke atas, lalu − 1 = ${penandaSeharusnya ?? '—'}.`
               : 'Waktunya habis, jadi pembandingnya sama dengan tes penuh: 480 detik ÷ 15 detik − 1 = 31.'}
           </p>
         </div>
@@ -494,9 +485,9 @@ export function KraepelinGridProfile({
             Jumlah benar &amp; salah per bagian
           </h3>
           <p className="mt-1 text-meta text-tinta-redup">
-            Satu bagian = satu selang waktu antar perpindahan, panjangnya sama untuk semua
-            kandidat. Yang dibaca bentuknya: naik di awal berarti pemanasan, turun di akhir
-            berarti kelelahan, naik-turun tak beraturan berarti kurang stabil. Bagian ini{' '}
+            Satu bagian = soal di antara dua kali PINDAH, jadi panjangnya bisa berbeda. Naik di
+            awal berarti pemanasan, turun di akhir berarti kelelahan, naik-turun berarti kurang
+            stabil. Grafik ini{' '}
             <strong>tidak masuk</strong> skor Kecepatan maupun Ketelitian.
           </p>
           {/* Legenda BERTULISAN — warna saja bukan keterangan (aturan F).
@@ -688,11 +679,9 @@ export function KraepelinGridProfile({
           ) : null}
         </>
       ) : (
-        <p className="mt-6 rounded-lg border border-amber-200 bg-amber-50 p-3 text-meta text-amber-900">
-          Grafik per bagian tidak bisa dibuat: perpindahan baru terjadi{' '}
-          {jumlahPindah === 0 ? 'nol kali' : `${jumlahPindah} kali`}, sedangkan grafik butuh minimal
-          dua bagian. Karena perpindahan berjalan otomatis, ini biasanya berarti pengerjaannya
-          berhenti sangat cepat.
+        <p className="mt-6 text-meta text-tinta-redup">
+          Grafik per bagian butuh minimal dua bagian, sedangkan PINDAH baru ditekan{' '}
+          {jumlahPindah === 0 ? 'nol kali' : `${jumlahPindah} kali`}.
         </p>
       )}
 
@@ -708,17 +697,14 @@ export function KraepelinGridProfile({
         />
       </dl>
 
-      <p className="mt-4 rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-meta text-zinc-600">
+      <p className="mt-4 text-meta text-tinta-redup">
         {normaNama ? (
           <>
-            Skor 1–7 berasal dari <strong>{normaNama}</strong> versi {normaVersi}. Batas rentangnya
-            milik psikolog dan tersimpan sebagai data, bukan di dalam program — kalau HRD
-            merevisinya, hasil ini bisa dihitung ulang tanpa mengubah aplikasi.
+            Skor 1–7 dari <strong>{normaNama}</strong> versi {normaVersi}.
           </>
         ) : (
           <>
-            Tidak ada tabel norma aktif, jadi skor 1–7 tidak bisa ditentukan. Jalankan{' '}
-            <code>npm run import:kraepelin-norma</code>, lalu tekan &quot;Hitung ulang&quot;.
+            Skor 1–7 belum bisa ditentukan karena normanya belum ada.
           </>
         )}
       </p>

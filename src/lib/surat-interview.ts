@@ -86,7 +86,7 @@ export function suratUndanganInterview(a: {
   ];
   const form = a.tautanForm
     ? [
-        'Sebelum hari tersebut, mohon Bapak/Ibu melengkapi formulir data kandidat melalui tautan berikut:',
+        'Sebelum hari interview, mohon Bapak/Ibu melengkapi formulir data kandidat di link berikut:',
         '',
         a.tautanForm,
         '',
@@ -103,7 +103,7 @@ export function suratUndanganInterview(a: {
       ]
     : [];
   const awalan = a.perubahan
-    ? ['Jadwal interview Bapak/Ibu di Infarm mengalami perubahan. Berikut jadwal yang berlaku sekarang.', '']
+    ? ['Jadwal interview Bapak/Ibu di Infarm berubah. Berikut jadwal yang baru.', '']
     : [];
   const isi = a.pembuka.isi.trim();
   const teks = POLA_RINCIAN.test(isi)

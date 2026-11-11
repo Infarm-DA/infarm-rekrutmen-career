@@ -435,8 +435,8 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
   return (
     <div>
       <p className="mb-4 text-isi text-tinta-redup">
-        Untuk pelamar yang datanya tidak bisa ditarik otomatis. Hanya email yang wajib — sisanya
-        boleh menyusul, kecuali kalau kandidatnya dimasukkan di tahap yang bukan awal.
+        Untuk pelamar yang datanya tidak bisa ditarik otomatis. Hanya email yang wajib, kecuali
+        kalau kandidat masuk langsung di Lolos CV atau Psikotes.
       </p>
 
       {error && <p className="mb-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{error}</p>}
@@ -504,7 +504,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
           />
         </Bidang>
 
-        <Bidang label="Email" wajib petunjuk="link test dikirim ke alamat ini">
+        <Bidang label="Email" wajib petunjuk="link tes dikirim ke alamat ini">
           <input
             type="email"
             value={isi.applicantEmail}
@@ -558,7 +558,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
           petunjuk={
             perluTanggal(tahap)
               ? 'kapan orangnya mulai diproses — bukan hari ini, kalau prosesnya sudah lama berjalan di luar'
-              : 'kosongkan kalau tidak tahu — dipakai hari ini'
+              : 'kosongkan kalau tidak tahu (diisi hari ini)'
           }
         >
           <input
@@ -715,8 +715,8 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
             Pengiriman link tes
           </p>
           <p className="mt-1 text-meta text-tinta-redup">
-            Tesnya dibaca dari posisi yang dipilih di atas, tidak dicentang satu per satu — sama
-            seperti tombol “Kirim link tes” di tab Lolos CV.
+            Tesnya mengikuti paket posisi di atas, sama seperti tombol “Kirim link psikotes” di
+            tab Psikotes.
           </p>
 
           {/* Isi paketnya disebutkan SEBELUM tombolnya ditekan. Karena tesnya
@@ -773,10 +773,9 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
               yang ditukar adalah catatan pengiriman, dan itu keputusan yang harus
               diambil SEBELUM tombolnya ditekan. */}
           {lewat === 'WA' && (
-            <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-meta text-amber-900">
-              Lewat WhatsApp, <strong>aplikasi tidak mengirim apa pun</strong> — linknya muncul di
-              layar dan Anda yang menekan kirim. Tidak ada catatan terkirim/gagal, jadi kalau
-              pesannya tidak sampai, tidak ada satu pun daftar yang menyebutkannya.
+            <p className="mt-3 text-meta text-tinta-redup">
+              Lewat WhatsApp, Anda sendiri yang menekan kirim. Tidak ada catatan terkirim atau
+              gagal.
             </p>
           )}
         </div>
@@ -820,7 +819,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
           </div>
           <p className="mt-1 text-meta text-tinta-redup">
             {lewat === 'EMAIL'
-              ? 'Inilah yang benar-benar dikirim aplikasi. Silakan disunting seperlunya sebelum menekan Simpan.'
+              ? 'Teks ini yang dikirim aplikasi. Sunting dulu kalau perlu.'
               : 'Naskah ini yang terbuka di WhatsApp Anda setelah link terbit. Masih bisa disunting lagi di sana sebelum ditekan kirim.'}
           </p>
 
@@ -868,9 +867,8 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
               menghapusnya baru tahu akibatnya dari kandidat yang diam. */}
           <p className="mt-2 text-meta text-tinta-redup">
             Tulisan <code className="rounded bg-white px-1 font-mono text-tinta">{PENANDA_LINK}</code> diganti
-            tautan tes yang sebenarnya saat dikirim — <strong>jangan dihapus</strong>. Nama, posisi,
-            daftar tes, dan tanggal berlakunya sudah terisi dari isian di atas; kalau salah satunya
-            diubah, naskah ini ikut menyesuaikan selama Anda belum menyuntingnya.
+            link tes saat dikirim, jadi <strong>jangan dihapus</strong>. Nama dan posisi terisi
+            dari isian di atas dan ikut berubah selama naskah belum Anda sunting.
           </p>
           {periksaNaskahPsikotes(pesan).peringatan.map((m) => (
             <p key={m} className={`${KELAS_PERINGATAN} mt-2 px-3 py-2 text-meta`}>
@@ -1023,9 +1021,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
       {tahap === 'PSIKOTES' && lewat === 'WA' && (
         <p className="mt-2 text-meta text-tinta-redup">
           Tombol <strong className="text-tinta">Buka WhatsApp</strong> muncul di layar
-          berikutnya, setelah linknya terbit. Di sini tautannya memang belum ada — itulah yang
-          diwakili tulisan <code className="rounded bg-zinc-100 px-1">{'{{link}}'}</code> pada
-          naskah di atas.
+          berikutnya, setelah linknya dibuat.
         </p>
       )}
 
@@ -1191,7 +1187,7 @@ function SetelahSimpan({ hasil, tutup }: { hasil: Hasil; tutup: () => void }) {
           </div>
 
           {!nomor.ok && hasil.terkirim === null && (
-            <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-2 text-meta text-amber-900">
+            <p className="mt-2 text-meta text-amber-800">
               Nomornya tidak bisa dipakai: {nomor.alasan} Salin linknya dan kirim lewat jalur lain.
             </p>
           )}
@@ -1212,7 +1208,7 @@ function SetelahSimpan({ hasil, tutup }: { hasil: Hasil; tutup: () => void }) {
         onClick={tutup}
         className={kelasTombol(adaTombolWa ? 'sekunder' : 'utama', 'besar', 'mt-4')}
       >
-        {hasil.link ? 'Selesai — catat pelamar berikutnya' : 'Catat pelamar berikutnya'}
+        Catat pelamar berikutnya
       </button>
     </div>
   );
