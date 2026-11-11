@@ -6,6 +6,7 @@ import JadwalInterview, { type JadwalSesi } from '@/app/hrd/_ui/JadwalInterview'
 import Modal from '@/app/hrd/_ui/Modal';
 import { kelasTombol } from '@/app/hrd/_ui/Tombol';
 import { Lencana } from '@/app/hrd/_ui/Lencana';
+import { PESAN_GAGAL_MEMUAT, PESAN_KONEKSI_PUTUS } from '@/lib/galat-klien';
 
 /**
  * Jadwal interview di halaman sesi (Lembar Kandidat, keputusan HRD T11).
@@ -38,7 +39,7 @@ export default function JadwalSesiPanel({
     const res = await fetch(`/api/hrd/sessions/${sessionId}/jadwal`).catch(() => null);
     const json = await res?.json().catch(() => null);
     if (!res?.ok || !json) {
-      setGalat(json?.message ?? 'Bahan jadwal gagal dibaca.');
+      setGalat(!res ? PESAN_KONEKSI_PUTUS : json?.message ?? PESAN_GAGAL_MEMUAT);
       return;
     }
     setBahan(json as JadwalSesi);

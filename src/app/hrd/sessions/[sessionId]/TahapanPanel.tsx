@@ -21,6 +21,7 @@ import { KELAS_ISIAN, KELAS_LABEL } from '../../_ui/Isian';
 import { PilihAlasanTidakLolos } from '../../_ui/PilihAlasanTidakLolos';
 import type { KodeAlasanTidakLolos } from '@/lib/alasan-tidak-lolos';
 import { Pilihan } from '@/app/hrd/_ui/Pilihan';
+import { PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
 
 /**
  * Tiga tahap setelah wawancara: hasil interview, penawaran kerja, masuk kerja.
@@ -45,7 +46,7 @@ const HASIL_INTERVIEW: { key: InterviewOutcome; label: string; keterangan: strin
   {
     key: 'PASSED',
     label: 'Lolos',
-    keterangan: 'Wawancara selesai dan hasilnya memadai. Penawaran bisa dicatat setelah ini.',
+    keterangan: 'Interview selesai dan hasilnya memadai. Penawaran bisa dicatat setelah ini.',
   },
   {
     key: 'NEXT_ROUND',
@@ -150,7 +151,7 @@ export function TahapanPanel(p: TahapanProps) {
     const json: HasilAksi = await res.json().catch(() => ({}));
     setBusy(null);
     if (!res.ok) {
-      setError(json.message ?? 'Gagal menyimpan.');
+      setError(json.message ?? PESAN_GAGAL_MENYIMPAN);
       return false;
     }
     router.refresh();
@@ -171,7 +172,7 @@ export function TahapanPanel(p: TahapanProps) {
         <div>
           <h2 className="m-0 text-label font-semibold uppercase tracking-label text-soil">Tahap setelah interview</h2>
           <p className="mt-1 text-isi text-tinta-redup">
-            Hasil wawancara, penawaran kerja, dan masuk kerja.
+            Hasil interview, penawaran kerja, dan masuk kerja.
           </p>
         </div>
         {p.diperbaruiOleh && (
@@ -182,9 +183,7 @@ export function TahapanPanel(p: TahapanProps) {
       {/* Kalimat ini menentukan apakah tombol ditekan dengan tenang. Tanpa itu,
           orang wajar mengira "Penawaran dikirim" berarti aplikasinya mengirim. */}
       <p className="mt-3 rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-meta text-zinc-600">
-        <strong>Aplikasi tidak mengirim surat apa pun dari bagian ini.</strong> Penawaran kerja
-        disusun dan dirundingkan di luar sistem — yang dicatat di sini hanya kejadiannya, supaya
-        lamanya proses dan alasan penolakan bisa ditinjau nanti.
+        <strong>Bagian ini tidak mengirim surat apa pun.</strong> Anda hanya mencatat kejadiannya.
       </p>
 
       {error && <p className="mt-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{error}</p>}
@@ -192,7 +191,7 @@ export function TahapanPanel(p: TahapanProps) {
       {/* ============ 1. HASIL WAWANCARA ============ */}
       <Blok
         nomor={1}
-        judul="Hasil wawancara"
+        judul="Hasil interview"
         lencana={p.hasil ? <Pil {...interviewOutcomeLabel[p.hasil]} /> : null}
       >
         {p.hasil && !ubahHasil ? (
@@ -210,7 +209,7 @@ export function TahapanPanel(p: TahapanProps) {
             }
             hapusTerkunci={
               p.offerStatus
-                ? 'Hapus dulu catatan penawaran di bawah sebelum mencabut hasil wawancara.'
+                ? 'Hapus dulu catatan penawaran di bawah sebelum mencabut hasil interview.'
                 : null
             }
             busy={busy}
@@ -218,7 +217,7 @@ export function TahapanPanel(p: TahapanProps) {
         ) : (
           <>
             <fieldset className="space-y-2">
-              <legend className="sr-only">Pilih hasil wawancara</legend>
+              <legend className="sr-only">Pilih hasil interview</legend>
               {HASIL_INTERVIEW.map((h) => (
                 <label
                   key={h.key}
@@ -256,7 +255,7 @@ export function TahapanPanel(p: TahapanProps) {
               value={hasilCatatan}
               onChange={(e) => setHasilCatatan(e.target.value)}
               rows={3}
-              placeholder="Apa yang menonjol, apa yang jadi pertimbangan. Ini yang dibaca ulang kalau ada yang bertanya berbulan-bulan kemudian."
+              placeholder="Apa yang menonjol dan apa yang jadi pertimbangan."
               className={`${KELAS_ISIAN} w-full`}
             />
             <p className="mt-1 text-meta text-tinta-redup">
@@ -399,8 +398,7 @@ export function TahapanPanel(p: TahapanProps) {
                   {/* Kenapa wajib: inilah satu-satunya bagian dari seluruh
                       catatan rekrutmen yang bisa mengubah keputusan perusahaan. */}
                   <p className="mt-1 text-meta text-tinta-redup">
-                    Kalau separuh penolakan beralasan sama, itu temuan yang tidak akan muncul dari
-                    data lain mana pun.
+                    Dari sini terlihat alasan yang paling sering, misalnya gaji.
                   </p>
                 </div>
               )}
@@ -520,7 +518,7 @@ export function TahapanPanel(p: TahapanProps) {
                   {/* Dua tanggal, bukan satu: selisihnya yang menunjukkan berapa
                       sering hari pertama bergeser. */}
                   <p className="mt-1 text-meta text-tinta-redup">
-                    Sengaja terpisah dari rencana — kalau bergeser, keduanya tetap terbaca.
+                    Isi tanggal sebenarnya walau berbeda dari rencana.
                   </p>
                 </div>
               </div>
@@ -578,8 +576,8 @@ export function TahapanPanel(p: TahapanProps) {
       {!bolehPenawaran && (
         <p className="mt-4 rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-meta text-tinta-redup">
           {p.hasil
-            ? 'Tahap penawaran hanya untuk kandidat yang hasil wawancaranya “lolos”.'
-            : 'Catat hasil wawancara dulu — tahap penawaran muncul setelahnya.'}
+            ? 'Tahap penawaran hanya untuk kandidat yang hasil interviewnya “lolos”.'
+            : 'Catat hasil interview dulu. Tahap penawaran muncul setelahnya.'}
         </p>
       )}
       {bolehPenawaran && !bolehMasuk && (

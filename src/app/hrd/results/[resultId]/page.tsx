@@ -357,8 +357,8 @@ export default async function ResultDetailPage({
               )}
               {banding && !('galat' in banding) && (
                 <p className="mt-3 text-meta text-tinta-redup">
-                  Menyimpan angka terbaru ke hasil ini dilakukan admin lewat &quot;Hitung ulang&quot; di atas, atau lewat
-                  hitung ulang rentang di halaman Norma &amp; tafsir. Yang sudah dikirim ke user tidak berubah.
+                  Admin bisa menyimpan angka terbaru lewat &quot;Hitung ulang&quot; di atas atau di halaman Norma
+                  &amp; tafsir. Yang sudah dikirim ke user tidak berubah.
                 </p>
               )}
             </section>
@@ -502,7 +502,7 @@ export default async function ResultDetailPage({
 
       {/* ---------- RIWAYAT REVIEW ---------- */}
       <Section
-        title="Riwayat review"
+        title="Riwayat tindakan"
         subtitle={result.reviewLogs.length === 0 ? 'Belum ada tindakan.' : undefined}
         collapsed={result.reviewLogs.length === 0}
       >

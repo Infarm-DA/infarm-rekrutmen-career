@@ -83,8 +83,8 @@ export default async function IsiSimulasi() {
       {/* Judulnya dari halaman Psikotes (Tahap H4) — judul kedua di sini membuat
           halaman berjudul dua kali. */}
       <p className="max-w-baca text-isi text-tinta-redup">
-        Kerjakan tesnya sendiri, persis seperti yang dialami kandidat. Tidak ada link yang dikirim ke siapa pun,
-        dan hasilnya tidak dihitung sebagai pelamar.
+        Kerjakan tesnya sendiri, persis seperti kandidat. Tidak ada yang dikirim ke siapa pun, dan hasilnya
+        tidak dinilai.
       </p>
 
       <SimulasiPanel

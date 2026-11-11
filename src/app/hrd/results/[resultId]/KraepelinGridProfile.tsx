@@ -359,12 +359,9 @@ export function KraepelinGridProfile({
         </div>
         {koreksiPindah ? (
           <p className="mt-2 text-meta text-tinta-redup">
-            Pada bentuk ini kandidat sendiri yang menekan PINDAH, jadi{' '}
-            <strong>selisihnya IKUT menentukan nilai</strong>. Kekurangan memindahkan sebanyak itu
-            dari benar ke salah — soal yang terjawab karena tidak menekan pindah memang tidak
-            pernah jadi haknya, dan tanpa koreksi jumlah benar bisa menembus 99 yang jadi puncak
-            skala. Kelebihan hanya menambah salah: soal yang bisa dijawab sudah berkurang dengan
-            sendirinya.
+            Kandidat sendiri yang menekan PINDAH, jadi{' '}
+            <strong>selisihnya ikut menentukan nilai</strong>. Kekurangan memindahkan benar ke
+            salah, kelebihan hanya menambah salah.
           </p>
         ) : (
           <>
@@ -410,9 +407,8 @@ export function KraepelinGridProfile({
 
       {skorKecepatan === null || skorKetelitian === null ? (
         <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-meta text-amber-900">
-          Skor yang bertanda &quot;—&quot; belum bisa ditentukan karena tidak ada rentang norma
-          yang cocok. Angkanya <strong>tidak</strong> dibulatkan ke rentang terdekat. Admin perlu
-          memeriksa normanya.
+          Skor bertanda &quot;—&quot; belum bisa ditentukan karena tidak ada rentang norma yang
+          cocok.
         </p>
       ) : null}
 
@@ -493,9 +489,9 @@ export function KraepelinGridProfile({
             Jumlah benar &amp; salah per bagian
           </h3>
           <p className="mt-1 text-meta text-tinta-redup">
-            Satu bagian = satu selang waktu antar perpindahan, panjangnya sama untuk semua
-            kandidat. Yang dibaca bentuknya: naik di awal berarti pemanasan, turun di akhir
-            berarti kelelahan, naik-turun tak beraturan berarti kurang stabil. Bagian ini{' '}
+            Satu bagian = soal di antara dua kali PINDAH, jadi panjangnya bisa berbeda. Naik di
+            awal berarti pemanasan, turun di akhir berarti kelelahan, naik-turun berarti kurang
+            stabil. Grafik ini{' '}
             <strong>tidak masuk</strong> skor Kecepatan maupun Ketelitian.
           </p>
           {/* Legenda BERTULISAN — warna saja bukan keterangan (aturan F).
@@ -714,8 +710,7 @@ export function KraepelinGridProfile({
           </>
         ) : (
           <>
-            Skor 1–7 belum bisa ditentukan karena norma belum dipasang. Admin perlu memasangnya
-            lalu menghitung ulang.
+            Skor 1–7 belum bisa ditentukan karena normanya belum ada.
           </>
         )}
       </p>

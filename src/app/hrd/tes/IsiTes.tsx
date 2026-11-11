@@ -209,7 +209,7 @@ export default async function IsiTes({ bolehUbah }: { bolehUbah: boolean }) {
   if (tests.length === 0) {
     return (
       <Kartu className="p-10 text-center text-isi text-tinta-redup">
-        Belum ada definisi test. Jalankan <code>npm run db:seed</code>.
+        Belum ada definisi tes. Jalankan <code>npm run db:seed</code>.
       </Kartu>
     );
   }

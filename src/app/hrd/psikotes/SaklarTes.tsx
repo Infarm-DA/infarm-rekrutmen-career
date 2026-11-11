@@ -89,13 +89,12 @@ export default function SaklarTes({
       {tanya && (
         <div className="w-64 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-meta text-amber-900">
           <p>
-            Matikan {nama}? Berhenti bisa dikirim ke kandidat baru. Link yang sudah dikirim tidak berubah.
+            Matikan {nama}? Tes ini tidak bisa dikirim lagi. Link yang sudah dikirim tetap berlaku.
           </p>
           {lowonganDibuka.length > 0 && (
             <p className="mt-1.5 text-rose-800">
-              Dipakai paket lowongan yang masih dibuka: <strong>{lowonganDibuka.join(', ')}</strong>. Link
-              baru untuk kandidat lowongan itu akan DITOLAK sampai tesnya dinyalakan lagi atau
-              dikeluarkan dari paketnya.
+              Masih dipakai lowongan <strong>{lowonganDibuka.join(', ')}</strong>. Link tes baru untuk
+              lowongan itu akan gagal dibuat.
             </p>
           )}
           <div className="mt-2 flex gap-1.5">

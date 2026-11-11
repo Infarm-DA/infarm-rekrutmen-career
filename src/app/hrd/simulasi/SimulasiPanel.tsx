@@ -200,15 +200,14 @@ export default function SimulasiPanel({
           />
         </div>
 
-        <h2 className="m-0 mt-6 text-dasar font-bold text-tinta">3. Test yang ingin dicoba</h2>
+        <h2 className="m-0 mt-6 text-dasar font-bold text-tinta">3. Tes yang ingin dicoba</h2>
         <p className="mt-1 text-meta text-tinta-redup">
-          Boleh lebih dari satu — urutannya bebas dikerjakan, sama seperti kandidat. Yang
-          ditampilkan hanya test yang sedang aktif.
+          Boleh lebih dari satu. Urutannya bebas, sama seperti kandidat.
         </p>
 
         {tersedia.length === 0 ? (
           <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
-            Belum ada test yang aktif. Nyalakan dulu di halaman <strong>Test &amp; norma</strong>.
+            Belum ada tes yang aktif. Admin bisa menyalakannya di tab <strong>Tes</strong>.
           </p>
         ) : (
           <div className="mt-4 grid gap-2 sm:grid-cols-2">
@@ -264,28 +263,21 @@ export default function SimulasiPanel({
          */}
         {mode === 'SAMA_PERSIS' ? (
           <p className="mt-4 rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-meta text-zinc-600">
-            Ini <strong className="text-tinta">layar yang sungguhan</strong>, tanpa satu pun
-            perbedaan dari yang dilihat kandidat. Waktunya berjalan sejak tombol Mulai ditekan dan
-            dicatat server, jadi <strong className="text-tinta">menutup tab tidak
-            menghentikannya</strong>, dan tes yang waktunya habis tertutup — sama seperti kandidat.
-            Satu-satunya yang berbeda tidak terlihat di layar:{' '}
-            <strong className="text-tinta">hasilnya tidak dihitung</strong> dan tidak tercatat
-            sebagai pelamar.
+            Ini <strong className="text-tinta">layar yang sungguhan</strong>, sama dengan yang
+            dilihat kandidat. Waktu berjalan sejak Mulai ditekan, dan{' '}
+            <strong className="text-tinta">menutup tab tidak menghentikannya</strong>. Bedanya cuma
+            satu: <strong className="text-tinta">hasilnya tidak dihitung</strong>.
           </p>
         ) : (
           <p className="mt-4 rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-meta text-zinc-600">
-            Yang <strong className="text-tinta">berbeda</strong> dari yang dikerjakan kandidat:
-            soalnya dipotong (DISC, PAPI, dan Belbin{' '}
-            <strong className="text-tinta">5 soal</strong>; Kraepelin{' '}
+            Bedanya dengan kandidat: soal dipotong (DISC, PAPI, Belbin{' '}
+            <strong className="text-tinta">5 soal</strong>, Kraepelin{' '}
             <strong className="text-tinta">20 soal</strong>), CFIT memakai{' '}
-            <strong className="text-tinta">soal contoh</strong> — bukan soal aslinya, supaya bank
-            soalnya tidak ikut terekam —{' '}
-            <strong className="text-tinta">waktunya tidak berjalan</strong>, aba-aba
-            &ldquo;pindah&rdquo; di Kraepelin dimatikan, dan ada tombol{' '}
-            <strong className="text-tinta">Selesai latihan</strong> serta{' '}
-            <strong className="text-tinta">Lanjut ke bagian</strong> yang tidak dimiliki
-            kandidat. Hasilnya tidak dihitung. Bentuk soal, cara menjawab, dan urutan bagiannya sama
-            persis.
+            <strong className="text-tinta">soal contoh</strong>,{' '}
+            <strong className="text-tinta">waktu tidak berjalan</strong>, dan aba-aba
+            &ldquo;pindah&rdquo; mati. Ada tombol{' '}
+            <strong className="text-tinta">Selesai latihan</strong> yang tidak dimiliki kandidat.
+            Hasilnya tidak dihitung.
           </p>
         )}
       </section>

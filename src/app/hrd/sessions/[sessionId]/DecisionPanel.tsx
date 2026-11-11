@@ -31,7 +31,7 @@ const PILIHAN: { key: HiringDecision; label: string; keterangan: string }[] = [
   {
     key: 'INTERVIEW',
     label: 'Lanjut interview',
-    keterangan: 'Hasil test memadai, diteruskan ke tahap wawancara.',
+    keterangan: 'Hasil tes memadai, lanjut ke interview.',
   },
   {
     key: 'RESERVE',
@@ -136,16 +136,15 @@ export function DecisionPanel({
 
   return (
     <section className="rounded-xl border border-zinc-100 bg-white shadow-kartu p-5">
-      <h2 className="m-0 text-label font-semibold uppercase tracking-label text-soil">Keputusan setelah test</h2>
+      <h2 className="m-0 text-label font-semibold uppercase tracking-label text-soil">Keputusan setelah tes</h2>
       <p className="mt-1 text-isi text-tinta-redup">
-        Berbeda dari “Konfirmasi hasil benar” di halaman hasil — yang itu soal ketepatan
-        perhitungan, yang ini soal kelanjutan pelamarnya.
+        Di sini Anda memutuskan kandidat lanjut atau tidak. Ini bukan “Konfirmasi hasil benar”
+        di halaman hasil.
       </p>
 
       {!adaHasil && (
         <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
-          Kandidat ini belum menyelesaikan satu test pun, jadi belum ada hasil yang bisa dibaca.
-          Keputusan baru bisa dicatat setelah ada test yang selesai.
+          Belum ada tes yang selesai, jadi keputusan belum bisa dicatat.
         </p>
       )}
 
@@ -170,11 +169,11 @@ export function DecisionPanel({
             <>
               <strong>Keputusan tersimpan, tetapi suratnya tidak terkirim.</strong>{' '}
               {emailStatus.sebab === 'DIMATIKAN'
-                ? 'Surat pemberitahuan sedang dimatikan lewat MAIL_PENOLAKAN_AKTIF.'
+                ? 'Surat penolakan sedang dimatikan di pengaturan server.'
                 : emailStatus.sebab === 'BELUM_DIATUR'
-                  ? 'Pengaturan pengiriman email belum diisi.'
+                  ? 'Pengaturan email di server belum diisi.'
                   : emailStatus.alasan}{' '}
-              Kabari pelamar sendiri kalau memang perlu.
+              Kabari kandidat sendiri kalau perlu.
             </>
           )}
         </p>
@@ -185,7 +184,7 @@ export function DecisionPanel({
           <p className="font-medium">{terpilih?.label}</p>
           {note && <p className="mt-1 text-isi text-zinc-600">Alasan: {note}</p>}
           <p className="mt-1 text-meta text-tinta-redup">
-            Diputuskan {decidedBy ?? 'entah siapa'}
+            Diputuskan {decidedBy ?? '(nama tidak tercatat)'}
             {decidedAt
               ? ` · ${new Date(decidedAt).toLocaleString('id-ID', {
                   dateStyle: 'medium',
@@ -294,18 +293,14 @@ export function DecisionPanel({
               umum yang aman. */}
           {pilih === 'REJECTED' && penolakanMenyala ? (
             <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-meta text-amber-900">
-              <strong>Pelamar akan menerima surat pemberitahuan.</strong> Surat yang sudah terkirim
-              tidak bisa ditarik kembali. Alasan yang Anda tulis <strong>tidak</strong> ikut
-              dikirim — itu catatan internal.
+              <strong>Kandidat akan menerima surat penolakan.</strong> Surat ini tidak bisa ditarik,
+              tapi alasan dan catatan Anda tidak ikut dikirim.
             </p>
           ) : (
             <p className="mt-3 text-meta text-tinta-redup">
-              {pilih === 'RESERVE'
-                ? 'Kandidat cadangan tidak menerima surat apa pun. '
-                : 'Aplikasi tidak mengirim pemberitahuan apa pun ke pelamar untuk keputusan ini. '}
-              Keputusannya tercatat untuk keperluan internal dan ikut masuk riwayat sesi.
-              {pilih === 'INTERVIEW' &&
-                ' Undangan interview dikirim terpisah setelah jadwalnya diatur.'}
+              {pilih === 'INTERVIEW'
+                ? 'Belum ada yang dikirim ke kandidat. Undangan interview dikirim setelah jadwalnya diatur.'
+                : 'Kandidat tidak menerima surat apa pun untuk keputusan ini.'}
             </p>
           )}
         </div>
@@ -347,8 +342,7 @@ export function DecisionPanel({
           labelLanjut="Ya, simpan & kirim"
           catatan={
             <>
-              Alasan yang Anda tulis <strong>tidak</strong> ikut dikirim — ia hanya tersimpan untuk
-              HRD.
+              Alasan dan catatan Anda <strong>tidak</strong> ikut dikirim.
             </>
           }
           onBatal={() => setTanyaTolak(false)}
