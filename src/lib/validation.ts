@@ -8,10 +8,10 @@ import { z } from 'zod';
 const PESAN_JAWABAN = 'Jawaban tidak terbaca. Muat ulang halaman, lalu jawab lagi.';
 
 export const candidateProfileSchema = z.object({
-  fullName: z.string().min(3, 'Nama minimal 3 karakter').max(120, 'Nama terlalu panjang (maksimal 120 huruf).'),
-  email: z.string().max(254, 'Alamat email terlalu panjang.').email('Email tidak valid'),
-  phone: z.string().min(8, 'Nomor HP tidak valid').max(25, 'Nomor HP terlalu panjang.'),
-  birthDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Format tanggal YYYY-MM-DD'),
+  fullName: z.string().min(3, 'Nama minimal 3 huruf.').max(120, 'Nama terlalu panjang (maksimal 120 huruf).'),
+  email: z.string().max(254, 'Alamat email terlalu panjang.').email('Periksa lagi email Anda.'),
+  phone: z.string().min(8, 'Nomor HP terlalu pendek.').max(25, 'Nomor HP terlalu panjang.'),
+  birthDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Periksa tanggal lahir.'),
   gender: z.enum(['MALE', 'FEMALE']),
   address: z.string().max(400, 'Alamat terlalu panjang (maksimal 400 huruf).').optional().or(z.literal('')),
   /**
@@ -151,7 +151,7 @@ export const passwordSchema = z
   .string()
   .min(MIN_PASSWORD_LENGTH, `Password minimal ${MIN_PASSWORD_LENGTH} karakter`)
   .max(200, 'Password terlalu panjang (maksimal 200 huruf).')
-  .refine((v) => !/^changeme/i.test(v), 'Jangan pakai password bawaan');
+  .refine((v) => !/^changeme/i.test(v), 'Password tidak boleh diawali changeme.');
 
 export const newHrdUserSchema = z.object({
   name: z.string().min(3, 'Nama minimal 3 karakter').max(120, 'Nama terlalu panjang (maksimal 120 huruf).'),

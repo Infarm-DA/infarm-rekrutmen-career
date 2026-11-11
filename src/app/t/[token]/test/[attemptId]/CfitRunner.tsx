@@ -1102,8 +1102,7 @@ function LayarInstruksi({
         <PemutarVideo video={video} className="mt-4" />
       ) : (
         <p className="mt-4 rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-          Video instruksi bagian ini belum tersedia. Perhatikan contoh pada soal pertama sebelum
-          menjawab, dan ingat bahwa jawaban salah tidak mengurangi nilai.
+          Video instruksi bagian ini belum tersedia. Jawaban salah tidak mengurangi nilai.
         </p>
       )}
 

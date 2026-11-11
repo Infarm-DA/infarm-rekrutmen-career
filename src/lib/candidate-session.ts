@@ -306,7 +306,7 @@ export async function startAttempt(attemptId: string) {
 export class MulaiDitolakError extends Error {
   readonly sebab = 'ADA_YANG_BERJALAN' as const;
   constructor() {
-    super('Ada test lain di sesi ini yang sedang berjalan. Selesaikan dulu test itu, lalu muat ulang halaman.');
+    super('Ada tes lain yang sedang berjalan. Selesaikan dulu tes itu, lalu muat ulang halaman.');
     this.name = 'MulaiDitolakError';
   }
 }

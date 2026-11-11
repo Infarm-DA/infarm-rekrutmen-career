@@ -119,9 +119,9 @@ export default function AksiKirim({
           <span className="text-brand-800">Semua {satuan} sudah terisi.</span>
         ) : (
           <span className="text-amber-900">
-            {sisa} {satuan} belum terisi · tombol kirim muncul setelah semuanya lengkap ·{' '}
+            {sisa} {satuan} belum terisi. Tombol kirim muncul setelah semua terisi.{' '}
             <button type="button" onClick={onLompat} className="font-medium text-brand-600 underline hover:text-brand-750">
-              tunjukkan
+              Buka yang kosong
             </button>
           </span>
         )}

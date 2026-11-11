@@ -48,21 +48,20 @@ export default async function DonePage({
         {pending.length > 0 ? (
           <>
             <p className="mt-4 text-dasar text-zinc-600">
-              Masih ada {pending.length} test yang harus Anda kerjakan.
+              Masih ada {pending.length} tes yang perlu Anda kerjakan.
             </p>
             <Link
               href={`/t/${params.token}`}
               className={kelasTombol('utama', 'sedang', 'mt-4')}
             >
-              Lanjut ke test berikutnya
+              Kembali ke daftar tes
             </Link>
           </>
         ) : (
           <>
             <p className="mt-4 text-dasar text-tinta-redup">
-              Seluruh rangkaian test sudah selesai dan semua jawaban Anda sudah tersimpan. Tim
-              rekrutmen Infarm akan menghubungi Anda untuk tahap selanjutnya. Halaman ini boleh
-              ditutup.
+              Semua tes sudah selesai. Tim rekrutmen Infarm akan menghubungi Anda untuk tahap
+              berikutnya. Halaman ini boleh ditutup.
             </p>
             {/* Tombol ke halaman utama (21 September 2026, masukan uji coba): halaman
                 yang cuma berisi "terima kasih" tanpa jalan ke mana pun membuat

@@ -27,8 +27,8 @@ const montserrat = Montserrat({
 });
 
 export const metadata: Metadata = {
-  title: 'Test Rekrutmen — Infarm',
-  description: 'Platform test rekrutmen online Infarm',
+  title: 'Tes Rekrutmen Infarm',
+  description: 'Tes rekrutmen online Infarm',
   robots: { index: false, follow: false },
 };
 

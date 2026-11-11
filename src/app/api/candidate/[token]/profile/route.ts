@@ -15,13 +15,13 @@ export async function POST(req: Request, { params }: { params: { token: string }
     return NextResponse.json({ message: 'Link ini sudah tidak berlaku. Muat ulang halaman untuk melihat keterangannya.', code: guard.error }, { status: 403 });
   }
   if (guard.session.candidateId) {
-    return NextResponse.json({ message: 'Data diri sudah pernah dikirim.' }, { status: 409 });
+    return NextResponse.json({ message: 'Data diri Anda sudah tersimpan. Muat ulang halaman untuk lanjut.' }, { status: 409 });
   }
 
   const parsed = candidateProfileSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json(
-      { message: parsed.error.issues[0]?.message ?? 'Data tidak valid.' },
+      { message: parsed.error.issues[0]?.message ?? 'Periksa lagi isian Anda.' },
       { status: 400 },
     );
   }
@@ -88,7 +88,7 @@ export async function POST(req: Request, { params }: { params: { token: string }
   });
 
   if (!terpasang) {
-    return NextResponse.json({ message: 'Data diri sudah pernah dikirim.' }, { status: 409 });
+    return NextResponse.json({ message: 'Data diri Anda sudah tersimpan. Muat ulang halaman untuk lanjut.' }, { status: 409 });
   }
   return NextResponse.json({ ok: true });
 }

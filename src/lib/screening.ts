@@ -1250,7 +1250,7 @@ export function periksaIsianKandidat(
     masalah.push({
       kunci: 'email',
       nomor: null,
-      pesan: 'Alamat email sepertinya belum benar. Ke alamat inilah link tes nanti dikirim.',
+      pesan: 'Alamat email belum benar. Periksa lagi penulisannya.',
     });
   }
 

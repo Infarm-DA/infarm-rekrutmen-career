@@ -78,7 +78,7 @@ export default async function SessionLandingPage({ params }: { params: { token: 
           layar lebar ia tetap di kolom kanan. */}
       <div className="grid gap-8 lg:grid-cols-2 lg:items-start">
       <div className="min-w-0">
-      <h1 className="text-judul font-bold text-tinta">Test Rekrutmen Infarm</h1>
+      <h1 className="text-judul font-bold text-tinta">Tes Rekrutmen Infarm</h1>
       <p className="mt-1 text-zinc-600">
         {session.candidate ? `Halo, ${session.candidate.fullName}.` : 'Selamat datang.'} Ikuti
         tahapan di bawah secara berurutan.
@@ -167,13 +167,12 @@ export default async function SessionLandingPage({ params }: { params: { token: 
           saja; aplikasinya tetap tidak mengunci urutan, jadi kandidat yang
           terlanjur mulai dari tengah tidak terhalang. */}
       <p className="mt-6 text-dasar text-tinta-redup">
-        Kerjakan test secara <strong>berurutan</strong>, dari nomor paling atas. Begitu sebuah test
-        dimulai, waktunya berjalan terus sampai habis, jadi selesaikan dulu sebelum berpindah ke
-        test berikutnya.
+        Kerjakan tes <strong>berurutan</strong>, dari nomor paling atas. Begitu tes dimulai,
+        waktunya terus berjalan. Selesaikan dulu sebelum pindah ke tes berikutnya.
       </p>
       <p className="mt-2 text-dasar text-tinta-redup">
-        Batas waktu dihitung di server. Begitu waktu habis, jawaban Anda otomatis terkirim dan test
-        tidak dapat dibuka lagi. Jangan menutup browser saat mengerjakan.
+        Begitu waktu habis, jawaban Anda terkirim otomatis. Tes itu tidak bisa dibuka lagi.
+        Menutup browser tidak menghentikan waktu.
       </p>
       </div>
 

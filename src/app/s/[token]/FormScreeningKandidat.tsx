@@ -21,6 +21,7 @@ import {
   type PilihanLowongan,
   TANPA_NASKAH,
 } from '@/lib/screening';
+import { PESAN_KONEKSI_PUTUS } from '@/lib/galat-klien';
 import { NaskahTampil } from '@/app/_ui/NaskahTampil';
 import { kelasTombol } from '@/app/hrd/_ui/Tombol';
 import { KELAS_ISIAN_KANDIDAT } from '@/app/hrd/_ui/Isian';
@@ -108,7 +109,7 @@ const kotak =
 
 /** Kalimat formulir data diri — ditulis pemilik 30 Oktober 2026; HRD boleh menggantinya. */
 const JUDUL_DATA_DIRI = 'Formulir Data Diri';
-const KAKI_DATA_DIRI = 'Jika ada pertanyaan, balas email undangan ini atau hubungi tim rekrutmen.';
+const KAKI_DATA_DIRI = 'Ada pertanyaan? Balas pesan undangan interview dari tim rekrutmen.';
 
 export default function FormScreeningKandidat({
   token,
@@ -358,7 +359,7 @@ export default function FormScreeningKandidat({
           : 'Terima kasih sudah memberi tahu kami. Lamaran Anda kami tutup untuk lowongan ini.',
       );
     } catch {
-      setKabar('Sambungan terputus. Coba lagi.');
+      setKabar(PESAN_KONEKSI_PUTUS);
     } finally {
       setSibuk(false);
     }
@@ -474,8 +475,8 @@ export default function FormScreeningKandidat({
               // isiannya tidak diwajibkan, karena orang yang membuka halaman ini
               // tidak bisa berbuat apa pun soal itu.
               <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-dasar text-amber-800">
-                Daftar jenjang jabatan dan posisi belum tersedia, jadi kedua isian itu dilewati.
-                Posisi yang Anda lamar sudah kami catat dari lamaran Anda.
+                Jenjang jabatan dan posisi tidak perlu diisi. Posisi Anda sudah kami catat dari
+                lamaran.
               </p>
             ) : (
               <>
@@ -677,7 +678,7 @@ export default function FormScreeningKandidat({
           jadi ajakan membalas WhatsApp di sana menunjuk pesan yang tidak ada.
           Prescreening memang datang lewat WhatsApp — kalimatnya tetap. */}
       <p className="mx-auto mt-4 max-w-2xl text-center text-meta text-tinta-redup">
-        {dataDiri ? KAKI_DATA_DIRI : 'Kalau ada yang tidak jelas, balas saja pesan WhatsApp dari tim rekrutmen Infarm.'}
+        {dataDiri ? KAKI_DATA_DIRI : 'Ada yang tidak jelas? Balas pesan tim rekrutmen yang berisi link ini.'}
       </p>
     </main>
   );
@@ -1093,7 +1094,7 @@ function IsianRupiah({ nilai, ubah }: { nilai: string; ubah: (n: NilaiJawaban) =
       </div>
       {nilai.trim() !== '' && (
         <span className={`mt-1 block text-meta ${angka === null ? 'text-rose-600' : 'text-tinta-redup'}`}>
-          {angka === null ? 'Belum terbaca sebagai angka rupiah.' : tulisRupiah(angka)}
+          {angka === null ? 'Tulis angka saja, mis. 15000000.' : tulisRupiah(angka)}
         </span>
       )}
     </div>

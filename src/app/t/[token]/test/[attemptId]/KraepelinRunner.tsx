@@ -166,7 +166,7 @@ export default function KraepelinRunner({
       method: 'POST',
     });
     if (!res.ok && res.status !== 409) {
-      setCatatan('Gagal mengirim. Coba muat ulang halaman ini.');
+      setCatatan('Belum terkirim. Muat ulang halaman ini.');
       return;
     }
     tutup('submitted');
@@ -305,10 +305,7 @@ export default function KraepelinRunner({
               )}
               <div className="mt-4 rounded border border-brand-200 bg-brand-50 p-4 text-sm text-brand-800">
                 <p className="font-semibold">Satu kolom latihan dulu.</p>
-                <p className="mt-1">
-                  Tidak dinilai. Gunanya supaya Anda merasakan perpindahan kolom sebelum tes yang
-                  sebenarnya dimulai.
-                </p>
+                <p className="mt-1">Latihan ini tidak dinilai.</p>
               </div>
             </>
           ) : (
@@ -533,16 +530,14 @@ function PeriksaKeyboard({ testName, onLanjut }: { testName: string; onLanjut: (
           {testName} perlu dikerjakan dari komputer
         </h1>
         <p className="mt-3 text-sm text-amber-900">
-          Tes ini mengukur kecepatan berhitung, dan seluruh jawabannya diketik lewat tombol angka.
-          Mengetik di papan ketik layar jauh lebih lambat — hasilnya tidak bisa dibandingkan dengan
-          kandidat lain, jadi angkanya tidak akan berarti apa-apa.
+          Tes ini dijawab lewat tombol angka di keyboard. Papan ketik layar terlalu lambat untuk
+          tes ini.
         </p>
         <p className="mt-3 text-sm text-amber-900">
-          Silakan buka link yang sama dari komputer atau laptop. Kemajuan Anda tidak hilang.
+          Buka link yang sama dari komputer atau laptop. Kemajuan Anda tidak hilang.
         </p>
         <p className="mt-4 rounded border border-amber-300 bg-white p-3 text-xs text-zinc-600">
-          Perangkat Anda sebenarnya punya keyboard fisik? Tekan tombol angka mana pun sekarang untuk
-          melanjutkan.
+          Punya keyboard fisik? Tekan tombol angka mana pun untuk melanjutkan.
         </p>
       </div>
     </main>
