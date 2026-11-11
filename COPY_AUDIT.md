@@ -1,6 +1,6 @@
 # Audit copywriting: Rekrutmen Infarm
 
-Diaudit 10 November 2026 atas `main` @ `914b029`. Batch 1 (prioritas tinggi) sudah diterapkan, lihat "Status penerapan" di bawah. **Batch 2 masih draf**, lihat "Batch 2 — draf" sebelum Lampiran.
+Diaudit 10 November 2026 atas `main` @ `914b029`. Batch 1 (prioritas tinggi) sudah diterapkan, lihat "Status penerapan" di bawah. **Batch 2 sudah diterapkan** di branch `copy-audit-batch-2` (belum di-merge), lihat "Batch 2 — draf" sebelum Lampiran.
 Sapaan acuan: **Anda**, karena seluruh aplikasi sudah memakainya. Surat resmi ke kandidat tetap "Bapak/Ibu".
 
 ## Ringkasan
@@ -1052,6 +1052,41 @@ Draf saja, **belum ada kode yang diubah** (branch `copy-audit-batch-2`). Cakupan
 | **Total** | **379** | **79** | **165** | **66** | **89** | **10** |
 
 Aturan kotak: maksimal satu kotak berwarna per jendela/panel dalam keadaan biasa. Kotak galat yang hanya muncul saat ada galat didaftar tapi tidak dihitung.
+
+## Status penerapan batch 2 (11 November 2026, branch `copy-audit-batch-2`, belum di-merge/push)
+
+Diterapkan dari draf di bawah, setelah keputusan pemilik. Teks akhir ada di commit. Kolom "draf baru" adalah rujukan, dan beberapa baris disesuaikan saat diterapkan.
+
+| Commit | Isi |
+|---|---|
+| `fe04a9d` | kode: `cekApiAdmin()` (401 sesi habis vs 403 bukan admin, 14 tempat), `PESAN_GAGAL_MENGIRIM`, jendela "Kirim form screening massal" dihapus, "Password" di layar login + 5 skrip uji + panduan HRD |
+| `ff750d7` | `cek:gambar-cfit` mengenali `cekApiAdmin()` |
+| `beacc42` · `e6e13c4` · `87cb4cb` · `2526acf` · `4bff6ee` · `e6334ce` · `39601c4` | teks area A · B · C · D · F · E1 · E2 (F menambah `pesanIsian()` di galat-klien.ts untuk meneruskan pesan zod berbahasa Indonesia) |
+| `0400184` · `db4f8ab` · `a04645d` · `9340239` | tampilan kotak area C · D · E1 · E2 |
+
+**Teks:** 379 baris draf. Hampir semua diterapkan. Yang dilewati:
+- baris "(tidak diubah)";
+- keputusan 9 (pesan dua versi admin/HRD): halaman hasil :223/:241, antrean WA "Lihat link tes" per jenis;
+- baris yang berkasnya milik area lain dan sudah dikerjakan pemiliknya.
+
+**Kotak:** semua baris dikerjakan. Yang tetap punya dua kotak berwarna, hanya kalau dua keadaan URGEN terjadi bersamaan: tab tes di Tinjau hasil ("Perlu diperhatikan" + "Perhitungannya gagal"), tab Aturan profil DISC (hitung ulang belum selesai + tanpa aturan), dan tabel user peminta (dua penegasan sesaat).
+
+**Penyimpangan yang disengaja:**
+- Teks yang dicari uji/skrip dipertahankan potongannya, misalnya "Kandidat belum menyatakan sikap terhadap SoW", "ikut dicabut", "Tidak ada lamaran yang menunggu diputuskan", `role="note"`.
+- SuntingLamaran memakai `LABEL_SUMBER` (sumber lama tampil sebagai label, bukan kode `MANUAL`).
+- JadwalInterview tetap `PESAN_GAGAL_MENYIMPAN`, karena fungsinya juga dipakai "Simpan jadwalnya saja".
+- Ikon ⓘ belum ada di repo, jadi dipakai `Rincian` ("Selengkapnya").
+
+**Masuk batch 3 / belum dikerjakan:**
+- baris rendah yang hanya P4/P9 (mis. em dash di TahapanPanel "Catat penawaran dulu — …");
+- "tautan" yang masih bercampur di surat hasil & judul /u;
+- README.md & docs/uji-manual.md "Test Rekrutmen Infarm";
+- 4 route yang meneruskan `issues[0].message` mentah (bisa pakai `pesanIsian()`);
+- `newHrdUserSchema` ("Nama minimal 3 karakter");
+- `KELAS_PERINGATAN` tak terpakai di InputLamaran.tsx;
+- keterangan foto di `uji/screenshot/foto-progress.ts:373`.
+
+**Pekerjaan kode yang ditunda** (lihat keputusan): fetch tanpa `.catch`, fitur "Ulang tes", aturan gabung lowongan.
 
 ## 15 contoh sebelum → sesudah
 
