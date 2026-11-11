@@ -83,7 +83,7 @@ export function BelbinProfile({
           <h3 className="text-[15px] font-semibold text-tinta">Profil sembilan peran</h3>
           <p className="mt-0.5 text-meta text-tinta-redup">
             Total {totalPoin} dari {totalPoinSeharusnya} poin
-            {totalPoin !== totalPoinSeharusnya && ' — tidak genap, periksa peringatan di atas'}
+            {totalPoin !== totalPoinSeharusnya && ' (jumlahnya tidak sesuai)'}
           </p>
           {catatanIpsatif && <p className="mt-0.5 text-meta text-tinta-redup">{catatanIpsatif}</p>}
           <RadarChart roles={roles} />

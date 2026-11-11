@@ -192,7 +192,7 @@ export default function DiscRunner({
     }
     if (!res.ok && res.status !== 409) {
       setClosing(false);
-      setNotice('Gagal mengirim. Coba lagi.');
+      setNotice('Jawaban belum terkirim. Tekan Selesai & kirim lagi.');
       return;
     }
     finish('submitted');

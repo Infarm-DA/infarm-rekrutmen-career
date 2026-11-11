@@ -200,7 +200,7 @@ export default function PapiRunner({
     }
     if (!res.ok && res.status !== 409) {
       setClosing(false);
-      setNotice('Gagal mengirim. Coba lagi.');
+      setNotice('Jawaban belum terkirim. Tekan Selesai & kirim lagi.');
       return;
     }
     finish('submitted');
@@ -272,8 +272,8 @@ export default function PapiRunner({
       />
 
       <p className="mt-2 text-xs text-zinc-500">
-        Tekan pilihan yang sama untuk membatalkannya. Kedua pernyataan boleh terasa sama-sama
-        cocok atau sama-sama kurang cocok — pilih yang paling mendekati.
+        Tekan pilihan yang sama untuk membatalkannya. Kalau kedua pernyataan terasa sama-sama
+        cocok atau sama-sama kurang cocok, pilih yang paling mendekati.
       </p>
 
       {notice && <p className="mt-3 rounded bg-amber-50 p-3 text-sm text-amber-800">{notice}</p>}

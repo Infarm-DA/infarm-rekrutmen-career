@@ -27,6 +27,7 @@ import { isiTemplateKiriman, periksaTemplateKiriman } from '@/lib/template-kirim
 import { sebutanPosisi } from '@/lib/lowongan';
 import { bacaNomor } from '@/lib/whatsapp';
 import { TAB_PERJALANAN } from '@/lib/tahap';
+import { tabLamaranLabel } from '@/lib/labels';
 import { catatanSunting, periksaSunting, ringkasPerubahan } from '@/lib/lamaran-sunting';
 import { bacaWaktuWib, tanggalWibJamSimpan } from '@/lib/kalender';
 import { setHiringDecision, tolakSebelumTes } from '@/lib/sessions';
@@ -619,7 +620,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
               reviewerId: user.id,
               action: ReviewAction.COMMENT,
               note:
-                `Tidak lolos di tahap ${tahapKeluar}` +
+                `Tidak lolos di tahap ${tabLamaranLabel[tahapKeluar].text}` +
                 (body.action === 'TOLAK_SEBELUM_TES' ? '; link tes dibatalkan' : '') +
                 '.' +
                 (alasan ? ` Alasan: ${alasan}` : '') +
@@ -679,7 +680,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
               testSessionId: lamaran.testSessionId,
               reviewerId: user.id,
               action: ReviewAction.COMMENT,
-              note: `Dicadangkan di tahap ${tahapCadangan}.` + (alasan ? ` Alasan: ${alasan}` : ''),
+              note: `Dicadangkan di tahap ${tabLamaranLabel[tahapCadangan].text}.` + (alasan ? ` Alasan: ${alasan}` : ''),
             },
           });
         }
@@ -786,7 +787,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
               reviewerId: user.id,
               action: ReviewAction.COMMENT,
               note:
-                `Kandidat mengundurkan diri di tahap ${tahapKeluar}.` +
+                `Kandidat mengundurkan diri di tahap ${tabLamaranLabel[tahapKeluar].text}.` +
                 (body.alasan?.trim() ? ` Alasan: ${body.alasan.trim()}` : ''),
             },
           });

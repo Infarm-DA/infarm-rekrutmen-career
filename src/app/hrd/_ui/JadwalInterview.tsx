@@ -508,9 +508,9 @@ export default function JadwalInterview({
           )}
           <p className="mt-1.5 text-meta text-tinta-redup">
             {kabar === 'EMAIL'
-              ? `Email ke ${jadwal.tujuan} dari template undangan interview — tercatat terkirim atau gagal.`
+              ? `Email ke ${jadwal.tujuan} memakai template undangan interview. Hasil kirimnya tercatat.`
               : kabar === 'WHATSAPP'
-                ? 'Panel WhatsApp terbuka di jendela ini sesudah disimpan — Anda yang menekan kirim. Tidak ada catatan terkirim; tautan formulir ikut di pesan lewat {{link_formulir}}.'
+                ? 'Sesudah disimpan, panel WhatsApp terbuka di jendela ini, lalu Anda menekan Kirim. Tidak ada catatan terkirim. Link formulir ikut di pesan lewat {{link_formulir}}.'
                 : 'Kandidat sudah tahu jadwalnya. Tautan formulir tetap dikirim lewat saluran di bawah.'}
           </p>
 

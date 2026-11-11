@@ -45,7 +45,7 @@ async function main() {
   const tombol = page.getByRole('button', { name: /Mulai test sekarang/ });
   await tombol.click({ timeout: 120_000 });
   await page.waitForTimeout(1_500);
-  const pesanMulai = await page.getByText(/Gagal memulai test/).count();
+  const pesanMulai = await page.getByText(/Gagal memulai tes/).count();
   const tombolHidup = await tombol.isEnabled({ timeout: 2_000 }).catch(() => false);
   putusStart = false;
   let pesanJawab = -1; // -1 = tidak bisa diuji: tombol Mulai macet (bug 1)

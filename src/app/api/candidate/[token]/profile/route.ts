@@ -12,7 +12,7 @@ class SudahDikirim extends Error {}
 export async function POST(req: Request, { params }: { params: { token: string } }) {
   const guard = await resolveCandidateSession(params.token);
   if (!guard.ok) {
-    return NextResponse.json({ message: 'Sesi tidak valid.', code: guard.error }, { status: 403 });
+    return NextResponse.json({ message: 'Link ini sudah tidak berlaku. Muat ulang halaman untuk melihat keterangannya.', code: guard.error }, { status: 403 });
   }
   if (guard.session.candidateId) {
     return NextResponse.json({ message: 'Data diri sudah pernah dikirim.' }, { status: 409 });

@@ -155,7 +155,7 @@ export default function CatatKeputusanWa({
       label="Catat keputusan prescreening"
       judul="Catat keputusan prescreening"
       keterangan={data ? `${data.nama} · ${data.posisi ?? 'belum dipetakan'} · mode WhatsApp` : 'Memuat…'}
-      keteranganKaki={`“Lanjut” hanya memindahkan kandidat ke tab ${tujuanLanjut} — tidak mengirim apa pun.`}
+      keteranganKaki={`“Lanjut” hanya memindahkan kandidat ke tab ${tujuanLanjut}, tidak mengirim apa pun.`}
       kaki={
         <>
           <button

@@ -14,8 +14,8 @@ import { kelasTombol } from '@/app/hrd/_ui/Tombol';
  * ada membuat kandidat mencarinya sepanjang tes.
  */
 const CATATAN_BAWAAN = [
-  'Waktu mulai berjalan begitu Anda menekan tombol di bawah dan dicatat di server.',
-  'Menutup atau me-refresh halaman TIDAK mereset waktu.',
+  'Waktu mulai berjalan begitu Anda menekan tombol di bawah.',
+  'Menutup atau memuat ulang halaman tidak mereset waktu.',
   'Saat waktu habis, jawaban Anda otomatis terkirim.',
 ];
 
@@ -65,7 +65,7 @@ export default function StartPanel({
     }
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
-      setError(body.message ?? 'Gagal memulai test.');
+      setError(body.message ?? 'Gagal memulai tes. Muat ulang halaman, lalu coba lagi.');
       setBusy(false);
       return;
     }

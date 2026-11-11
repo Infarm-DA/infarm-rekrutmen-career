@@ -41,7 +41,7 @@ export default async function DonePage({
         </h1>
         <p className="mt-2 text-zinc-600">
           {timeUp
-            ? 'Batas waktu test telah tercapai dan jawaban Anda otomatis tersimpan.'
+            ? 'Waktu tes sudah habis. Jawaban Anda tersimpan otomatis.'
             : 'Terima kasih, jawaban Anda sudah tersimpan.'}
         </p>
 

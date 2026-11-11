@@ -131,15 +131,14 @@ export function CfitProfile({
 
           {iqBerupaBatas && (
             <p className="mt-1 max-w-xs text-meta text-zinc-600">
-              Untuk {benar} jawaban benar, tabel HRD memberi <strong>batas</strong>, bukan angka.
-              Bukan kekurangan aplikasi — angka persisnya memang tidak ada, jadi hasil ini tidak
-              bisa disandingkan sebagai angka dengan kandidat lain.
+              Untuk {benar} jawaban benar, tabel HRD memberi <strong>batas</strong>, bukan angka
+              persis. Jadi hasil ini tidak bisa dibandingkan sebagai angka dengan kandidat lain.
             </p>
           )}
           {iq === null && !iqBerupaBatas && (
             <p className="mt-1 max-w-xs text-meta text-amber-700">
-              Tabel konversi tidak punya baris untuk {benar} jawaban benar. Ini semestinya tidak
-              mungkin — lihat peringatan di atas. Angkanya <strong>tidak ditebak</strong>.
+              Tabel konversi tidak punya baris untuk {benar} jawaban benar. Angkanya{' '}
+              <strong>tidak ditebak</strong>. Admin perlu memeriksa normanya.
             </p>
           )}
         </div>

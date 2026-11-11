@@ -299,7 +299,7 @@ export async function terbitkanLinkTes(args: {
   {
     if (!positionId) {
       throw new AksiLamaranError(
-        'Lamaran ini belum terhubung ke lowongan mana pun, jadi paket tesnya tidak bisa dibaca. Tetapkan lowongannya lewat “Tandai lolos CV”, atau pilih tesnya sendiri dari halaman Kandidat.',
+        'Lamaran ini belum terhubung ke lowongan, jadi paket tesnya belum bisa ditentukan. Pilih lowongannya lewat “Ubah data & posisi” di menu ⋯, lalu kirim lagi.',
         400,
       );
     }

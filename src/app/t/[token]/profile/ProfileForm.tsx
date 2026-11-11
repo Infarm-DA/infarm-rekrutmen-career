@@ -6,6 +6,7 @@ import { PENDIDIKAN, perluKeteranganPendidikan, periksaPendidikan } from '@/lib/
 import { kelasTombol } from '@/app/hrd/_ui/Tombol';
 import { KELAS_ISIAN_KANDIDAT } from '@/app/hrd/_ui/Isian';
 import { Pilihan } from '@/app/hrd/_ui/Pilihan';
+import { PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
 
 /**
  * Formulir data diri kandidat.
@@ -90,8 +91,8 @@ export default function ProfileForm({
     });
 
     if (!res.ok) {
-      const body = await res.json().catch(() => ({ message: 'Gagal menyimpan data.' }));
-      setError(body.message ?? 'Gagal menyimpan data.');
+      const body = await res.json().catch(() => ({ message: PESAN_GAGAL_MENYIMPAN }));
+      setError(body.message ?? PESAN_GAGAL_MENYIMPAN);
       setSaving(false);
       return;
     }
@@ -157,11 +158,10 @@ export default function ProfileForm({
           nomornya keliru, tidak ada catatan pengiriman apa pun di WhatsApp yang
           bisa memberi tahu bahwa pesannya sampai ke orang lain. */}
       <p className="rounded-lg border border-brand-200 bg-brand-25 p-3 text-meta text-brand-800">
-        Email dan nomor di atas sudah kami isi dari data lamaran Anda.{' '}
-        <strong>Boleh Anda ubah</strong> kalau ada yang keliru — dan kalau diubah,{' '}
-        <strong>ke situlah</strong> seluruh kabar rekrutmen berikutnya kami kirim: undangan
-        wawancara, form lanjutan, sampai hasil akhirnya. Pastikan keduanya yang benar-benar Anda
-        pakai.
+        Email dan nomor di atas kami ambil dari data lamaran Anda.{' '}
+        <strong>Boleh Anda ubah</strong> kalau keliru. Semua kabar rekrutmen berikutnya{' '}
+        <strong>dikirim ke email dan nomor ini</strong>, termasuk undangan interview dan hasil
+        akhir.
       </p>
 
       <div className="grid gap-4 sm:grid-cols-2">
@@ -243,8 +243,7 @@ export default function ProfileForm({
             </p>
             <p className="mt-1 text-meta text-tinta-redup">
               Diisi tim rekrutmen dan tidak bisa diubah di sini. Kalau ini bukan posisi yang Anda
-              lamar, <strong>hubungi tim rekrutmen</strong> sebelum mengerjakan tesnya — jangan
-              dilanjutkan dulu.
+              lamar, <strong>hubungi tim rekrutmen</strong> dulu sebelum mengerjakan tes.
             </p>
           </>
         ) : (

@@ -241,8 +241,7 @@ export function KraepelinGridProfile({
             seharusnya.
           </strong>{' '}
           Selisihnya ikut menentukan nilai: kekurangan memindahkan sebanyak itu dari benar ke
-          salah, kelebihan menambah salah. Angka mentahnya tetap terbaca di tabel bawah — yang
-          turun bukan hitungannya, melainkan jumlah pindahnya.
+          salah, kelebihan menambah salah. Angka mentahnya tetap terbaca di tabel bawah.
         </p>
       )}
 
@@ -412,8 +411,8 @@ export function KraepelinGridProfile({
       {skorKecepatan === null || skorKetelitian === null ? (
         <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-meta text-amber-900">
           Skor yang bertanda &quot;—&quot; belum bisa ditentukan karena tidak ada rentang norma
-          yang cocok. Angkanya <strong>tidak</strong> dibulatkan ke rentang terdekat. Periksa{' '}
-          <code>prisma/data/kraepelin-norma.csv</code> lalu import ulang.
+          yang cocok. Angkanya <strong>tidak</strong> dibulatkan ke rentang terdekat. Admin perlu
+          memeriksa normanya.
         </p>
       ) : null}
 
@@ -689,10 +688,9 @@ export function KraepelinGridProfile({
         </>
       ) : (
         <p className="mt-6 rounded-lg border border-amber-200 bg-amber-50 p-3 text-meta text-amber-900">
-          Grafik per bagian tidak bisa dibuat: perpindahan baru terjadi{' '}
+          Grafik per bagian tidak bisa dibuat: PINDAH baru terjadi{' '}
           {jumlahPindah === 0 ? 'nol kali' : `${jumlahPindah} kali`}, sedangkan grafik butuh minimal
-          dua bagian. Karena perpindahan berjalan otomatis, ini biasanya berarti pengerjaannya
-          berhenti sangat cepat.
+          dua bagian. Biasanya PINDAH tidak ditekan, atau pengerjaannya berhenti sangat cepat.
         </p>
       )}
 
@@ -711,14 +709,13 @@ export function KraepelinGridProfile({
       <p className="mt-4 rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-meta text-zinc-600">
         {normaNama ? (
           <>
-            Skor 1–7 berasal dari <strong>{normaNama}</strong> versi {normaVersi}. Batas rentangnya
-            milik psikolog dan tersimpan sebagai data, bukan di dalam program — kalau HRD
-            merevisinya, hasil ini bisa dihitung ulang tanpa mengubah aplikasi.
+            Skor 1–7 berasal dari <strong>{normaNama}</strong> versi {normaVersi}, dengan batas
+            rentang dari psikolog. Kalau normanya direvisi, hasil ini bisa dihitung ulang.
           </>
         ) : (
           <>
-            Tidak ada tabel norma aktif, jadi skor 1–7 tidak bisa ditentukan. Jalankan{' '}
-            <code>npm run import:kraepelin-norma</code>, lalu tekan &quot;Hitung ulang&quot;.
+            Skor 1–7 belum bisa ditentukan karena norma belum dipasang. Admin perlu memasangnya
+            lalu menghitung ulang.
           </>
         )}
       </p>
