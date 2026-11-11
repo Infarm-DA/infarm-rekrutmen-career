@@ -78,7 +78,7 @@ export function videoBolehUntuk(kunci: KunciVideo, tes: TesUntukVideo): boolean 
   return tujuanTes(tes) === DAFTAR[kunci].tujuan;
 }
 
-/** Video pembuka di halaman petunjuk sebelum "Mulai test sekarang", kalau ada. */
+/** Video pembuka di halaman petunjuk sebelum "Mulai tes sekarang", kalau ada. */
 export function kunciVideoPembuka(tes: TesUntukVideo): KunciVideo | null {
   const tujuan = tujuanTes(tes);
   if (tujuan === 'CFIT') return 'cfit-pembuka';

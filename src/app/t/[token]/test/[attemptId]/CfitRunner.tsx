@@ -588,7 +588,7 @@ export default function CfitRunner({
           testName={testName}
           // Petunjuk TERTULIS tidak tampil di layar bagian (keputusan akhir HRD,
           // 14 September 2026): layar ini tempat VIDEO instruksi bagiannya, dan
-          // naskah yang sama sudah dibaca di halaman sebelum "Mulai test sekarang".
+          // naskah yang sama sudah dibaca di halaman sebelum "Mulai tes sekarang".
           // Sempat dibuang, dikembalikan, lalu dibuang lagi hari itu setelah
           // videonya terpasang — jangan dikembalikan tanpa menanyakannya.
           instructions={null}

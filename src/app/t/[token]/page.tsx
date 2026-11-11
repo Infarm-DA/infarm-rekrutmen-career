@@ -187,8 +187,8 @@ export default async function SessionLandingPage({ params }: { params: { token: 
  * "Informasi Penting Pelaksanaan Psikotest" — naskah HRD (15 September 2026),
  * dipasang APA ADANYA termasuk emojinya.
  *
- * Sebutan tombol "Mulai Sekarang" di naskah aslinya DIGANTI "Mulai test sekarang /
- * Mulai bagian 1" (permintaan HRD, 15 September 2026) — persis tulisan tombol yang
+ * Sebutan tombol "Mulai Sekarang" di naskah aslinya DIGANTI "Mulai tes sekarang /
+ * Mulai bagian 1" (permintaan HRD, 15 September 2026; "test" jadi "tes" 11 November 2026, audit copywriting) — persis tulisan tombol yang
  * menjalankan waktu: `StartPanel` untuk tes biasa, layar instruksi bagian CFIT.
  * Kalau salah satu tombol itu diganti tulisannya, kalimat di sini ikut diganti;
  * kandidat mencari tombol yang bunyinya persis sama.
@@ -218,10 +218,10 @@ function InfoPsikotes() {
         <li>Sisa waktu pengerjaan tidak akan ditampilkan selama proses tes berlangsung.</li>
         <li>
           Pastikan Anda sudah siap dan memiliki waktu yang cukup sebelum menekan tombol{' '}
-          <strong>“Mulai test sekarang” / “Mulai bagian 1”.</strong>
+          <strong>“Mulai tes sekarang” / “Mulai bagian 1”.</strong>
         </li>
         <li>
-          Setelah tombol “Mulai test sekarang” / “Mulai bagian 1” ditekan,{' '}
+          Setelah tombol “Mulai tes sekarang” / “Mulai bagian 1” ditekan,{' '}
           <strong>waktu pengerjaan akan langsung berjalan secara otomatis.</strong>
         </li>
         <li>
@@ -236,7 +236,7 @@ function InfoPsikotes() {
 
       <p className="mt-4 rounded-lg bg-brand-50 p-3 text-tinta">
         ⏱️ Pastikan Anda benar-benar siap sebelum menekan{' '}
-        <strong>“Mulai test sekarang” / “Mulai bagian 1”</strong>, karena
+        <strong>“Mulai tes sekarang” / “Mulai bagian 1”</strong>, karena
         setelah tombol ditekan, proses pengerjaan langsung dimulai dan waktu tidak dapat dihentikan.
       </p>
 

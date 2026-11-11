@@ -409,7 +409,7 @@ jawaban". Begitu kandidat membalas, tekan **Catat keputusan**:
 ### Yang dilihat kandidat
 
 Kandidat membuka link, mengisi data diri, lalu mengerjakan tes satu per satu.
-Waktu tes baru berjalan saat kandidat menekan **Mulai test sekarang**. Pada
+Waktu tes baru berjalan saat kandidat menekan **Mulai tes sekarang**. Pada
 Tes Kerja B (CFIT), tiap bagian punya video instruksi dan baru dimulai saat
 kandidat menekan **Mulai bagian 1**, **Mulai bagian 2**, dan seterusnya.
 

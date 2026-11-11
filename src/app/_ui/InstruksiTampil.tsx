@@ -8,7 +8,7 @@ import type { PotonganNaskah } from '@/lib/naskah-format';
  * aturan yang sama dengan `NaskahTampil`. Yang tersimpan di database tetap teks
  * apa adanya; komponen ini membacanya jadi elemen React satu per satu.
  *
- * DIPAKAI DI DUA TEMPAT untuk satu test: layar "Mulai test sekarang"
+ * DIPAKAI DI DUA TEMPAT untuk satu test: layar "Mulai tes sekarang"
  * (`StartPanel`) dan sekali lagi di atas soal pertama pada runner-nya. Satu
  * komponen, bukan dua: petunjuk yang tergambar berbeda di dua layar membuat
  * kandidat mengira isinya memang berbeda, lalu membaca ulang yang sudah

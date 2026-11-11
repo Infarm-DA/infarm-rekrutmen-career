@@ -73,7 +73,7 @@ async function main() {
       await r.continue();
     });
     await page.goto(`${BASE}${new URL(s.link).pathname}/test/${s.attempt.id}`, { waitUntil: 'networkidle', timeout: 180_000 });
-    await page.getByRole('button', { name: /Mulai test sekarang/ }).click({ timeout: 120_000 });
+    await page.getByRole('button', { name: /Mulai tes sekarang/ }).click({ timeout: 120_000 });
     await page.getByRole('button', { name: /^Mulai bagian 1$/ }).click({ timeout: 120_000 });
     const nav = page.getByRole('navigation', { name: 'Soal bagian 1' }).getByRole('button');
     await nav.last().click({ timeout: 60_000 });

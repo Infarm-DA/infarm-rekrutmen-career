@@ -68,7 +68,7 @@ async function halamanT(p: Page) {
     const nama: Record<string, string> = { PAPI: 'papi', DISC: 'disc', BELBIN: 'belbin', KRAEPELIN_KOTAK: 'kraepelin', CFIT: 'cfit' };
     for (const a of at) {
       await buka(p, `${jalur(K('psi-profil-diisi').link)}/test/${a.id}`);
-      await foto(p, `t-petunjuk-${nama[a.testDefinition.code]}`, { folder: F, tampak: `Petunjuk ${a.testDefinition.code} — "Mulai test sekarang" TIDAK ditekan` });
+      await foto(p, `t-petunjuk-${nama[a.testDefinition.code]}`, { folder: F, tampak: `Petunjuk ${a.testDefinition.code} — "Mulai tes sekarang" TIDAK ditekan` });
     }
   }
   const dn = K('psi-menunggu').link;
@@ -142,7 +142,7 @@ async function runner(p: Page) {
     const n = nama[a.testDefinition.code];
     const u = `${jalur(link)}/test/${a.id}`;
     await buka(p, u);
-    if (!(await tekan(p, /Mulai test sekarang/))) {
+    if (!(await tekan(p, /Mulai tes sekarang/))) {
       tidakTersedia(`t-soal-${n}`, 'tombol Mulai tidak ada (tes lain sedang berjalan?)', F);
       continue;
     }
@@ -191,7 +191,7 @@ async function runner(p: Page) {
     for (const a of at2) {
       const u = `${jalur(rv)}/test/${a.id}`;
       await buka(p, u);
-      await tekan(p, /Mulai test sekarang/);
+      await tekan(p, /Mulai tes sekarang/);
       await diam(p, 1500);
       if (a.testDefinition.code === 'KRAEPELIN_KOTAK') {
         await foto(p, 't-soal-kraepelin-rekam-video', { folder: F, tampak: 'Kraepelin simulasi rekam video — LATIHAN, "Selesai latihan"' });

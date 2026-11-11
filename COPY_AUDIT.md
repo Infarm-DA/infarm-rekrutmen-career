@@ -92,7 +92,7 @@ Diterapkan: **semua 103 baris prioritas tinggi** (bertanda ✅ batch 1 di kolom 
 
 | Hal | Keadaan sekarang | Menunggu |
 |---|---|---|
-| Tombol **"Mulai test sekarang"** → "Mulai tes sekarang" | dikembalikan ke "Mulai test sekarang" (tombol, regex di uji/, kutipan CLAUDE.md) | HRD setuju mengganti naskah InfoPsikotes (terkunci), yang menyebut tombol itu kata per kata. Begitu disetujui, ganti tombol + naskah + regex uji/ + CLAUDE.md bersamaan |
+| Tombol **"Mulai test sekarang"** → "Mulai tes sekarang" | **diputuskan 11 November 2026: diganti.** Tombol, tiga sebutan tombol di naskah InfoPsikotes (hanya nama tombolnya), regex uji/, CLAUDE.md, dan docs/panduan-hrd.md ikut | selesai |
 
 ### Revisi sesudah review batch 1 (10 November 2026)
 
