@@ -77,7 +77,7 @@ export function PilihPosisiKandidat({
         ) : !nilai ? (
           <Lencana nada="amber">
             {k.ketikanTakCocok
-              ? `wajib dipilih — “${k.ketikanTakCocok}” tidak ada di daftar lowongan`
+              ? `wajib dipilih: “${k.ketikanTakCocok}” tidak ada di daftar lowongan`
               : 'wajib dipilih'}
           </Lencana>
         ) : null}

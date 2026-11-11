@@ -24,6 +24,7 @@ import { namaUntukKandidat, punyaNamaKandidat } from '@/lib/nama-tes';
 import { SaklarSegmen } from './SaklarSegmen';
 import { BarisHitungUlang, useStatusHitungUlang } from './jawaban/bersama';
 import { TampilanJawaban, type SaringAwal } from './jawaban/TampilanJawaban';
+import { PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
 
 /**
  * Hasil seluruh psikotes satu kandidat beserta tombol keputusannya.
@@ -161,7 +162,7 @@ function PrescreeningWa({ p }: { p: NonNullable<HasilSesi['prescreeningWa']> }) 
   return (
     <div className="space-y-4 rounded-xl border border-zinc-200 bg-white p-5 text-isi">
       <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900">
-        Prescreening lewat WhatsApp — jawaban ada di WhatsApp, tidak tercatat di aplikasi.
+        Jawaban prescreening ada di WhatsApp, tidak tercatat di aplikasi.
       </p>
       <dl className="divide-y divide-zinc-100">
         <div className="flex justify-between gap-3 py-2">
@@ -412,7 +413,7 @@ export default function TinjauHasilTes({
         // tab — kalau tetap ditandai, kegagalan sekali berarti tabnya mati
         // sampai jendelanya ditutup.
         diminta.current.delete(tab);
-        setJawabanError(json.message ?? 'Gagal membaca jawabannya.');
+        setJawabanError(json.message ?? 'Jawaban gagal dibaca. Pindah ke tab lain, lalu kembali untuk mencoba lagi.');
         return;
       }
       const json = await res.json();
@@ -505,7 +506,7 @@ export default function TinjauHasilTes({
 
     if (!res.ok) {
       const json = await res.json().catch(() => ({}));
-      setError(json.message ?? 'Gagal menyimpan keputusan.');
+      setError(json.message ?? PESAN_GAGAL_MENYIMPAN);
       return false;
     }
 
@@ -611,7 +612,7 @@ export default function TinjauHasilTes({
                 <span
                   title={
                     bacaSaja
-                      ? 'Diputuskan — hanya dibaca di tahap ini; keputusannya tidak diubah dari jendela ini.'
+                      ? 'Sudah diputuskan. Di tahap ini hanya bisa dibaca.'
                       : 'Diputuskan'
                   }
                 >
@@ -796,19 +797,19 @@ export default function TinjauHasilTes({
               // yang kedua berarti datanya memang tidak lengkap.
               <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-isi text-amber-800">
                 {tesAktif.statusHasil === 'CALCULATION_FAILED'
-                  ? 'Perhitungannya gagal. Admin bisa memulihkannya di halaman HASIL tes ini (dari halaman sesinya, buka hasil tes ini), tombol “Hitung skor…”.'
+                  ? 'Perhitungannya gagal. Minta admin membuka hasil tes ini dari halaman sesi, lalu menekan “Hitung skor”.'
                   : tesAktif.statusHasil === 'PENDING_CALCULATION'
                     ? 'Hasilnya belum dihitung.'
                     : tesAktif.statusHasil === 'BELUM_ADA'
-                      ? 'Test ini belum dikerjakan atau belum dikirim.'
-                      : 'Belum ada angka yang bisa ditampilkan untuk test ini.'}
+                      ? 'Tes ini belum dikerjakan atau belum dikirim.'
+                      : 'Belum ada angka untuk tes ini.'}
               </p>
             )}
 
           </div>
         ) : (
           <p className="py-8 text-center text-isi text-tinta-redup">
-            Sesi ini tidak punya test maupun jawaban form yang bisa ditinjau.
+            Belum ada tes atau jawaban formulir untuk ditinjau.
           </p>
         )}
       </div>
@@ -828,7 +829,7 @@ export default function TinjauHasilTes({
         * bukan mengirimkan bacaan.
         */}
       {kirimTerbuka && (
-        <Modal tutup={() => setKirimTerbuka(false)} judul="Kirim hasil ke user departemen pengguna" keterangan={hasil.nama}>
+        <Modal tutup={() => setKirimTerbuka(false)} judul="Kirim hasil ke user departemen" keterangan={hasil.nama}>
           <PanelKirimUser sessionId={hasil.sesiId} />
         </Modal>
       )}
@@ -846,7 +847,7 @@ export default function TinjauHasilTes({
 
         {hasil.keputusan && (
           <p className="mb-2 text-meta text-tinta-redup">
-            Keputusannya sudah tercatat (lihat kepala jendela). Menekan tombol lain akan menggantinya.
+            Keputusan sudah tercatat. Menekan tombol lain akan menggantinya.
           </p>
         )}
 

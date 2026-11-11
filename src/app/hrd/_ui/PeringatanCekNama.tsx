@@ -21,8 +21,8 @@ export function PeringatanCekNama({
     <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
       <p>
         <strong className="font-semibold">Cek nama:</strong>{' '}
-        {daftar.length === 1 ? 'nama penerima ini' : `${daftar.length} nama penerima`} tampak seperti nama akun email —
-        nama itulah yang muncul di pesannya. Pengiriman tidak dihalangi.
+        {daftar.length === 1 ? 'nama ini' : `${daftar.length} nama ini`} mirip nama akun email dan akan muncul di
+        pesan.
       </p>
       <ul className="mt-1.5 flex flex-wrap gap-1.5">
         {daftar.map((k) => (

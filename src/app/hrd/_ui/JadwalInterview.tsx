@@ -14,6 +14,7 @@ import { Pilihan } from './Pilihan';
 import { SaklarSegmen } from './SaklarSegmen';
 import { IconGembok } from './Icons';
 import { Lencana } from './Lencana';
+import { PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
 
 /**
  * "Atur jadwal & kirim" — SATU jendela untuk semua kandidat di tab Interview
@@ -228,7 +229,7 @@ export default function JadwalInterview({
     jalanRef.current = false;
     setSibuk(false);
     if (!res?.ok) {
-      setError(json.message ?? 'Gagal menyimpan jadwal.');
+      setError(json.message ?? PESAN_GAGAL_MENYIMPAN);
       return;
     }
 
@@ -338,7 +339,7 @@ export default function JadwalInterview({
             </div>
             {sudahLewat && (
               <span className="mt-1 block text-meta text-rose-600">
-                Waktunya sudah lewat. Undangan untuk waktu yang sudah lewat tidak muncul di kalender siapa pun.
+                Waktunya sudah lewat. Pilih tanggal dan jam yang akan datang.
               </span>
             )}
           </div>
@@ -369,7 +370,7 @@ export default function JadwalInterview({
             className={kotak}
           />
           <span className="mt-1 block text-meta text-tinta-redup">
-            Tautan rapatnya dibuat sendiri lalu ditempel di sini; aplikasi tidak membuatkannya.
+            Buat link rapatnya sendiri, lalu tempel di sini.
           </span>
         </div>
 
@@ -441,8 +442,8 @@ export default function JadwalInterview({
             <span className="mt-1 block text-meta text-rose-600">Bukan alamat email: {tamuSalah.join(', ')}</span>
           )}
           <p className="mt-2 text-meta text-tinta-redup">
-            Yang dicentang SELALU menerima undangan email beserta berkas kalender, dan tautan Lembar Kandidat
-            miliknya sendiri. Email lain hanya menerima undangan &amp; kalender — tanpa Lembar Kandidat.
+            User yang dicentang menerima undangan email, berkas kalender, dan link Lembar Kandidat miliknya.
+            Email lain tanpa Lembar Kandidat.
           </p>
         </fieldset>
 
@@ -461,11 +462,11 @@ export default function JadwalInterview({
           </label>
           {jadwal.teleponDariProfil ? (
             <span className="mt-1 block text-meta text-tinta-redup">
-              Dari formulir kandidat — nomor inilah yang dipakai pesan WhatsApp.
+              Dari formulir kandidat. Pesan WhatsApp memakai nomor ini.
             </span>
           ) : nomorBaca === null ? (
             <span className="mt-1 block text-meta text-amber-700">
-              Nomor kosong — jadwal tetap tersimpan, tapi pesan WhatsApp baru bisa dibuka setelah nomornya diisi.
+              Nomor masih kosong. Jadwal tetap tersimpan, tapi WhatsApp baru bisa dibuka setelah nomor diisi.
             </span>
           ) : nomorBaca.ok ? (
             <span className="mt-1 block text-meta text-brand-800">
@@ -528,7 +529,7 @@ export default function JadwalInterview({
                   className={kotak}
                 />
                 <span className="mt-1 block text-meta text-tinta-redup">
-                  Wajib — tercatat di riwayat kandidat apa adanya.
+                  Wajib. Tercatat di riwayat kandidat.
                 </span>
               </label>
               <div>
@@ -545,7 +546,7 @@ export default function JadwalInterview({
                   />
                 </div>
                 <p className="mt-1.5 text-meta text-tinta-redup">
-                  Pesannya template undangan interview yang sama — jadwal tertulis beserta tautan formulir.
+                  Pesannya dari template undangan interview, berisi jadwal dan link formulir.
                   {formLewat === 'WHATSAPP' ? ' Panel WhatsApp terbuka sesudah disimpan.' : ''}
                 </p>
               </div>
@@ -559,13 +560,13 @@ export default function JadwalInterview({
               <span className="flex-auto">
                 {formSudahDijawab ? (
                   <>
-                    Formulir data diri <strong>sudah diisi</strong> kandidat — tidak dikirim ulang.
+                    Formulir data diri <strong>sudah diisi</strong>, jadi tidak dikirim lagi.
                   </>
                 ) : jadwal.formSebelumnya ? (
-                  <>Formulir data diri ikut — tautan yang sama dengan kiriman sebelumnya (belum diisi).</>
+                  <>Formulir data diri ikut, dengan link yang sama seperti sebelumnya (belum diisi).</>
                 ) : (
                   <>
-                    Formulir data diri ikut{kandidatEmail ? ' di tempat {{rincian}}' : ''} — bisa diisi selama{' '}
+                    Formulir data diri ikut{kandidatEmail ? ' di tempat {{rincian}}' : ''} dan bisa diisi selama{' '}
                     <input
                       type="number"
                       min={1}
@@ -574,7 +575,7 @@ export default function JadwalInterview({
                       onChange={(e) => setFormHari(Number(e.target.value))}
                       className={`${KELAS_ISIAN} inline-block w-16 py-0.5`}
                     />{' '}
-                    hari sejak dikirim.
+                    hari.
                   </>
                 )}
               </span>
@@ -623,7 +624,7 @@ export default function JadwalInterview({
             <>
               Jadwalnya <strong>{mulai.replace('T', ' ')} WIB</strong>, {menit} menit
               {lokasi.trim() ? ` · ${lokasi.trim()}` : ''}.
-              {!kandidatEmail && ' Kandidat TIDAK menerima email — dikabari lewat WhatsApp.'}
+              {!kandidatEmail && ' Kandidat tidak dikirimi email.'}
             </>
           }
           onBatal={() => setTanyaKirim(false)}

@@ -7,6 +7,7 @@ import { kelasTombol } from './Tombol';
 import { Lencana } from './Lencana';
 import { KotakPeringatan } from './KotakPeringatan';
 import { PeringatanDuaHrd } from './PeringatanDuaHrd';
+import { PESAN_GAGAL_MEMUAT, PESAN_KONEKSI_PUTUS } from '@/lib/galat-klien';
 
 /**
  * "Sesuaikan tes" untuk SATU kandidat yang link psikotesnya sudah terbit
@@ -54,10 +55,10 @@ export default function JendelaSesuaikanTes({
       .then(async (res) => {
         const json = await res.json().catch(() => ({}));
         if (batal) return;
-        if (!res.ok) setError(json.message ?? 'Gagal membaca paket tes.');
+        if (!res.ok) setError(json.message ?? PESAN_GAGAL_MEMUAT);
         else setData(json);
       })
-      .catch(() => !batal && setError('Jaringan terputus.'));
+      .catch(() => !batal && setError(PESAN_KONEKSI_PUTUS));
     return () => {
       batal = true;
     };
@@ -72,10 +73,10 @@ export default function JendelaSesuaikanTes({
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'SESUAIKAN_TES', sidik: data.sidik }),
     }).catch(() => null);
-    const json = res ? await res.json().catch(() => ({})) : { message: 'Jaringan terputus.' };
+    const json = res ? await res.json().catch(() => ({})) : { message: PESAN_KONEKSI_PUTUS };
     setSibuk(false);
     if (!res?.ok) {
-      setError(json.message ?? 'Gagal menyesuaikan tesnya.');
+      setError(json.message ?? 'Tes gagal disesuaikan. Coba lagi.');
       return;
     }
     berhasil({ ditambah: json.ditambah ?? [], dibuang: json.dibuang ?? [] });
@@ -115,8 +116,7 @@ export default function JendelaSesuaikanTes({
       {!data && !error && <p className="text-isi text-tinta-redup">Membaca paket tes…</p>}
       {r && r.sudahCocok && (
         <p className="text-isi text-tinta">
-          Paket tesnya sudah sesuai dengan lowongan orang ini — tidak ada yang perlu diubah, dan
-          linknya tidak diganti.
+          Paket tes sudah sesuai dengan lowongannya. Link tidak diganti.
         </p>
       )}
       {r && !r.sudahCocok && (

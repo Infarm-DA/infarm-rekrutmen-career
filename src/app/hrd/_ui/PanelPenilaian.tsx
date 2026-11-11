@@ -159,8 +159,8 @@ export default function PanelPenilaian({
 
       {data.penilai.length === 0 ? (
         <p className="rounded-xl border border-zinc-200 bg-white p-4 text-isi text-tinta-redup">
-          Belum ada penilai. Penilai = user lowongan yang dicentang di jendela Atur jadwal; tautan Lembar Kandidat
-          mereka terbit saat undangan interview dikirim.
+          Belum ada penilai. Penilai adalah user yang dicentang di Atur jadwal, dan mendapat link saat undangan
+          dikirim.
         </p>
       ) : (
         <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white">
@@ -212,8 +212,8 @@ export default function PanelPenilaian({
         </div>
       )}
       <p className="text-meta text-tinta-redup">
-        Penilaian penilai adalah bahan bacaan. Hasil akhir dicatat HRD lewat “Catat hasil interview” di halaman sesi —
-        begitu Lolos, Tidak lolos, atau Kandidat tidak hadir dicatat, penilaian dikunci.
+        Penilaian dikunci begitu hasil Lolos, Tidak lolos, atau Kandidat tidak hadir dicatat lewat “Catat hasil
+        interview”.
       </p>
     </div>
   );

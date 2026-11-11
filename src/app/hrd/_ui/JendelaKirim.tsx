@@ -30,6 +30,7 @@ import {
   type JenisKiriman,
   type SaluranKiriman,
 } from '@/lib/template-kiriman';
+import { PESAN_GAGAL_MEMUAT, PESAN_KONEKSI_PUTUS } from '@/lib/galat-klien';
 
 /**
  * Jendela kirim — satu untuk 1 atau banyak kandidat (20 Oktober 2026,
@@ -209,7 +210,7 @@ async function panggil(body: unknown): Promise<{ ok: boolean; json: Record<strin
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   }).catch(() => null);
-  if (!res) return { ok: false, json: { message: 'Jaringan terputus.' } };
+  if (!res) return { ok: false, json: { message: PESAN_KONEKSI_PUTUS } };
   const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   return { ok: res.ok, json };
 }
@@ -306,7 +307,7 @@ export default function JendelaKirim({
     void panggil({ action: 'SIAPKAN', jenis, lamaranIds, ulang }).then(({ ok, json }) => {
       if (batal) return;
       if (!ok) {
-        setError(String(json.message ?? 'Gagal memuat.'));
+        setError(String(json.message ?? PESAN_GAGAL_MEMUAT));
         return;
       }
       setData(json as unknown as { kandidat: KandidatKirim[]; lowongan: LowonganKirim[]; namaTes?: string[] });
@@ -569,7 +570,7 @@ export default function JendelaKirim({
             e164: null,
             teks: null,
             dibukaPada: null,
-            alasan: 'Belum disiapkan — pengiriman dihentikan sebelum kandidat ini. Kirim lagi dari barisnya.',
+            alasan: 'Belum disiapkan karena pengiriman dihentikan. Kirim lagi dari barisnya.',
           });
         }
         break;
@@ -655,9 +656,7 @@ export default function JendelaKirim({
       judul={judul}
       keterangan={
         data
-          ? `${data.kandidat.length} kandidat · ${lowonganDipakai.length} lowongan · ${
-              lamaranIds.length === 1 ? 'dibuka dari tombol di baris' : 'dibuka dari centang'
-            }`
+          ? `${data.kandidat.length} kandidat · ${lowonganDipakai.length} lowongan`
           : 'Memuat…'
       }
       keteranganKaki={
@@ -719,9 +718,7 @@ export default function JendelaKirim({
             {ulang && (
               <KotakPeringatan>
                 <p>
-                  <strong>Link lama kandidat ini sudah mati.</strong> Paket tesnya baru disesuaikan, jadi
-                  hanya link baru yang berlaku. Kandidat <strong>harus diberi tahu</strong> lewat email atau
-                  WhatsApp di bawah. Tes yang sudah selesai tidak hilang.
+                  <strong>Link lama sudah mati.</strong> Kirim link barunya ke kandidat.
                 </p>
               </KotakPeringatan>
             )}
@@ -767,8 +764,7 @@ export default function JendelaKirim({
               </ul>
               {saluran === 'WHATSAPP' && lowonganDipakai.some((l) => versiLowongan(l).length > 1) && (
                 <p className="mt-1.5 text-meta text-tinta-redup">
-                  Versi pesan dibagi otomatis secara bergiliran mulai dari versi acak — pesan berurutan
-                  tidak pernah berbunyi sama. Ganti per kandidat kalau perlu.
+                  Versi pesan dibagi bergiliran. Ganti per kandidat kalau perlu.
                 </p>
               )}
               {terhalang.length > 0 && (
@@ -819,7 +815,7 @@ export default function JendelaKirim({
                           >
                             {t.nama.replace(/\s*\(.*\)$/, '')}{' '}
                             <span className="font-normal text-tinta-redup">{t.samaran}</span>
-                            {!t.aktif && <span className="text-rose-700"> · dimatikan — link tidak bisa terbit</span>}
+                            {!t.aktif && <span className="text-rose-700"> · dimatikan, link tidak bisa dibuat</span>}
                           </span>
                         ))}
                         {(l.paketTes ?? []).length === 0 && (
@@ -862,17 +858,16 @@ export default function JendelaKirim({
               </div>
               {lewatWa ? (
                 <p className="max-w-baca text-meta text-tinta-redup">
-                  Mode WhatsApp: yang dicatat hanya jam dibuka &amp; judul template — teks pesan dan jawaban
-                  kandidat tidak disimpan.
+                  Teks pesan dan jawaban kandidat tidak disimpan.
                 </p>
               ) : ulang ? (
                 <p className="max-w-baca text-meta text-tinta-redup">
-                  Link baru memakai masa berlaku sesinya — tidak ada yang diterbitkan ulang di sini.
+                  Link baru berlaku sampai tanggal yang sama dengan link lama.
                 </p>
               ) : (
               <label className="block">
                 <span className={labelBagian}>
-                  {jenis === 'PSIKOTES' ? 'Link sebenarnya berlaku' : 'Berlaku'}
+                  {jenis === 'PSIKOTES' ? 'Masa berlaku link' : 'Berlaku'}
                 </span>
                 <span className="mt-1.5 flex items-center gap-2 text-isi">
                   <input
@@ -911,8 +906,7 @@ export default function JendelaKirim({
             )}
             {jenis === 'PSIKOTES' && (
               <p className="text-meta text-tinta-redup">
-                Pesan bawaannya menyebut “24 jam” — sengaja lebih pendek dari masa berlaku, supaya kandidat
-                tidak mengulur.
+                Pesan bawaan menyebut “24 jam”. Itu sengaja lebih pendek dari masa berlaku link.
               </p>
             )}
 
@@ -1057,7 +1051,7 @@ export function PesanPerLowongan({
     l.template[saluran].sumber === 'LOWONGAN'
       ? 'default lowongan'
       : jenis === 'PRESCREENING_WA'
-        ? 'belum ada template — contoh awal'
+        ? 'belum ada template (contoh awal)'
         : l.template[saluran].sumber === 'UMUM'
           ? 'template umum'
           : 'template umum (bawaan aplikasi)';
@@ -1151,7 +1145,7 @@ export function PesanPerLowongan({
           <div className="px-3.5 py-3 text-isi text-tinta">
             <p className="text-meta text-tinta-redup">
               Pratinjau untuk <strong className="text-tinta">{contoh.nama}</strong>
-              {jumlahPer(l.positionId) > 1 ? ' (kandidat pertama)' : ''} — begini pesan yang dibuka di WhatsApp.
+              {jumlahPer(l.positionId) > 1 ? ' (kandidat pertama)' : ''}.
             </p>
             <div className="mt-2 whitespace-pre-wrap rounded-xl rounded-bl-sm bg-brand-100 px-3.5 py-3 leading-5">
               <TeksBerformat teks={terisi.teks} />
@@ -1194,15 +1188,14 @@ export function PesanPerLowongan({
       </div>
       {jenis === 'PSIKOTES' && (
         <p className="mt-1.5 text-meta text-tinta-redup">
-          Baris {'{{link}}'} wajib ada. Kalimat bertanda “disarankan” boleh diubah — yang membuangnya diberi
-          peringatan. Nama asli tes dan lama berlaku dalam hari selalu ditolak.
+          Baris {'{{link}}'} wajib ada. Nama asli tes dan masa berlaku dalam hari ditolak. Kalimat
+          “disarankan” boleh diubah.
         </p>
       )}
       {jenis === 'PRESCREENING_WA' ? (
         <p className="mt-1.5 text-meta text-tinta-redup">
-          Penanda diisi per kandidat saat dikirim: {'{{nama}}'}, {'{{posisi}}'}, {'{{pertanyaan}}'}{' '}
-          (opsional — soal dari pustaka prescreening lowongan; soal juga boleh ditulis langsung di pesan),
-          dan {'{{sow}}'} (tautan SoW dari Rincian lowongan — tidak perlu diketik di pesan).
+          Penanda yang diisi per kandidat: {'{{nama}}'}, {'{{posisi}}'}, {'{{pertanyaan}}'} (soal dari
+          pustaka, opsional), dan {'{{sow}}'} (link SoW dari Rincian lowongan).
         </p>
       ) : (
         <p className="mt-1.5 text-meta text-tinta-redup">
@@ -1221,7 +1214,7 @@ export function PesanPerLowongan({
               <strong>Pengiriman ini saja</strong>
               <span className="block text-meta text-tinta-redup">
                 {jenis === 'PRESCREENING_WA'
-                  ? 'Template default tidak berubah. Teks pesannya tidak disimpan — yang tercatat hanya judul template.'
+                  ? 'Template tidak berubah. Yang tercatat hanya judul template, bukan teks pesannya.'
                   : 'Template default tidak berubah. Teks yang terkirim tetap tersimpan di riwayat kandidat.'}
               </span>
             </span>
@@ -1238,9 +1231,9 @@ export function PesanPerLowongan({
               </strong>
               <span className="block text-meta text-tinta-redup">
                 {pemilih
-                  ? 'Setiap versi yang disunting (bertanda •) disimpan ke versinya sendiri — sama dengan menyuntingnya di halaman Template pesan.'
+                  ? 'Versi bertanda • disimpan ke versinya sendiri di Template pesan.'
                   : umum
-                    ? 'Pengiriman berikutnya untuk SEMUA lowongan memakai teks ini — sama dengan menyimpannya di halaman Template pesan.'
+                    ? 'Pengiriman berikutnya untuk semua lowongan memakai teks ini.'
                     : 'Pengiriman berikutnya untuk lowongan yang disunting memakai teks ini.'}
               </span>
             </span>
@@ -1443,8 +1436,8 @@ export function AntreanWa({
     gantiButir(kunci, {
       gagalCatat: {
         pesan:
-          'WhatsApp sudah terbuka tetapi BELUM TERCATAT (jaringan atau server gagal). Kalau pesannya sudah ' +
-          'Anda kirim, tekan “Catat sebagai dibuka”; jangan membukanya lagi.',
+          'WhatsApp sudah terbuka, tapi belum tercatat. Kalau pesannya sudah Anda kirim, tekan ' +
+          '“Catat sebagai dibuka” dan jangan buka lagi.',
         ulangi: true,
       },
     });
@@ -1460,7 +1453,7 @@ export function AntreanWa({
       tinggiTetap
       judul={antrean.judul}
       keterangan={`${antrean.butir.length} kandidat · antrean WhatsApp`}
-      keteranganKaki="Menutup jendela ini aman — antrean dibaca ulang dari server saat dibuka lagi."
+      keteranganKaki="Jendela ini aman ditutup. Antreannya bisa dilanjutkan nanti."
       kaki={
         <button onClick={tutup} className={kelasTombol('sekunder', 'sedang')}>
           Tutup
@@ -1475,10 +1468,7 @@ export function AntreanWa({
           </p>
         </KotakPeringatan>
         <p className="text-meta text-tinta-redup">
-          “Siapkan pesan” memeriksa ulang keadaan kandidat lalu menyusun pesannya dengan link yang
-          berlaku sekarang — bukan link baru, jadi yang mungkin sudah dipegang kandidat tetap berlaku.
-          Kandidat yang sudah ditolak, mengundurkan diri, linknya diganti, atau sudah dibuka HRD lain
-          dilewati beserta alasannya. Setiap link tes yang ditampilkan dicatat beserta nama Anda.
+          “Siapkan pesan” memeriksa ulang kandidat dan memakai link yang berlaku sekarang.
         </p>
         <div className="flex items-center justify-between text-isi">
           <p className={labelBagian}>Antrean</p>

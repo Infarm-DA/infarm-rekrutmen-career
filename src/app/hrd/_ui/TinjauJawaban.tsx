@@ -15,6 +15,7 @@ import IsiJawabanScreening, {
   saringBagian,
 } from './IsiJawabanScreening';
 import { type BarisJawaban } from '@/lib/screening-tampil';
+import { PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
 import { kelasTombol } from './Tombol';
 import { KELAS_ISIAN } from './Isian';
 
@@ -114,7 +115,7 @@ export default function TinjauJawaban({
 
     if (!res.ok) {
       const json = await res.json().catch(() => ({}));
-      setError(json.message ?? 'Gagal menyimpan keputusan.');
+      setError(json.message ?? PESAN_GAGAL_MENYIMPAN);
       return;
     }
 
@@ -249,7 +250,7 @@ export default function TinjauJawaban({
             <label className="mb-1.5 block text-label font-semibold uppercase tracking-label text-soil" htmlFor="catatan-tinjau">
               Catatan HRD{' '}
               <span className="font-normal normal-case tracking-normal text-tinta-redup">
-                (opsional · alasan Tidak lolos dipilih di langkah berikutnya · tidak pernah sampai ke kandidat)
+                (opsional · tidak dikirim ke kandidat · alasan dipilih saat Tidak lolos)
               </span>
             </label>
             <input

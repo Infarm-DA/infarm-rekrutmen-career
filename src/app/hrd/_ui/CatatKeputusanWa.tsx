@@ -11,6 +11,7 @@ import PilihJam from './PilihJam';
 import Penegasan from './Penegasan';
 import { bacaWaktuWib } from '@/lib/kalender';
 import { periksaJamMenjawab } from '@/lib/riwayat-aturan';
+import { PESAN_GAGAL_MEMUAT, PESAN_GAGAL_MENYIMPAN, PESAN_KONEKSI_PUTUS } from '@/lib/galat-klien';
 
 /**
  * Pop-up "Catat keputusan" prescreening lewat WhatsApp (keputusan HRD
@@ -98,13 +99,13 @@ export default function CatatKeputusanWa({
         const json = (await res.json().catch(() => ({}))) as Ringkasan & { message?: string };
         if (batal) return;
         if (!res.ok) {
-          setError(json.message ?? 'Gagal memuat.');
+          setError(json.message ?? PESAN_GAGAL_MEMUAT);
           return;
         }
         setData(json);
         if (json.sow) setSow(json.sow);
       })
-      .catch(() => !batal && setError('Jaringan terputus.'));
+      .catch(() => !batal && setError(PESAN_KONEKSI_PUTUS));
     return () => {
       batal = true;
     };
@@ -141,7 +142,7 @@ export default function CatatKeputusanWa({
     const json = res ? ((await res.json().catch(() => ({}))) as { message?: string }) : {};
     setSibuk(false);
     if (!res || !res.ok) {
-      setError(json.message ?? 'Keputusan tidak tersimpan.');
+      setError(json.message ?? PESAN_GAGAL_MENYIMPAN);
       return;
     }
     const nama = data?.nama ?? 'Kandidat';
@@ -221,7 +222,7 @@ export default function CatatKeputusanWa({
             />
           </div>
           <p className="mt-1.5 text-meta text-tinta-redup">
-            Keterangan saja — tidak mengunci apa pun. “Tidak setuju” tampil sebagai lencana amber.
+            Hanya catatan, tidak menahan langkah apa pun.
           </p>
         </section>
 
@@ -256,9 +257,8 @@ export default function CatatKeputusanWa({
             <p className="mt-1.5 text-meta text-rose-700">{masalahJam}</p>
           ) : (
             <p className="mt-1.5 text-meta text-tinta-redup">
-              Lihat jam balasan kandidat di WhatsApp. Kalau diisi, lama tahap Lolos CV terpisah jadi waktu
-              kandidat dan waktu HRD; kalau kosong, selangnya dihitung bercampur. Jawabannya sendiri tetap tidak
-              disimpan.
+              Lihat jam balasan di WhatsApp. Kalau diisi, waktu kandidat dan waktu HRD di tahap Lolos CV
+              dihitung terpisah.
             </p>
           )}
         </section>
@@ -267,7 +267,7 @@ export default function CatatKeputusanWa({
           <span className={labelBagian}>
             Catatan HRD{' '}
             <span className="font-normal normal-case tracking-normal text-tinta-redup">
-              (opsional · alasan Tidak lolos dipilih di langkah berikutnya · tidak pernah sampai ke kandidat)
+              (opsional · tidak dikirim ke kandidat · alasan dipilih saat Tidak lolos)
             </span>
           </span>
           <textarea

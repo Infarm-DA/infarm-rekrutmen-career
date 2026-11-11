@@ -88,7 +88,7 @@ export default function KonfirmasiKirim({
         <>
           Aplikasi akan mengirim <strong className="font-semibold text-tinta">{jenisSurat}</strong> ke{' '}
           <strong className="font-semibold text-tinta">
-            {penerima.length === 1 ? '1 kandidat' : `${penerima.length} kandidat`}
+            {penerima.length === 1 ? '1 penerima' : `${penerima.length} penerima`}
           </strong>
           .
         </>
@@ -126,7 +126,7 @@ export default function KonfirmasiKirim({
                 {p.email ? (
                   <span className="text-tinta-redup">&lt;{p.email}&gt;</span>
                 ) : (
-                  <span className="font-semibold text-amber-800">— tidak punya alamat email</span>
+                  <span className="font-semibold text-amber-800">(tidak punya alamat email)</span>
                 )}
               </li>
             ))}

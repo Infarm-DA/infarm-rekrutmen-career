@@ -24,6 +24,7 @@ import { tabLamaranLabel } from '@/lib/labels';
 import { bagiVersi, BATAS_EMAIL_SEKALI, pesanBatasEmail, periksaTemplateKiriman } from '@/lib/template-kiriman';
 import type { TabLamaran } from '@/lib/tahap';
 import type { JalurTidakLolos } from '@/lib/tidak-lolos';
+import { PESAN_GAGAL_MEMUAT, PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
 
 /**
  * Tidak lolos — 1 atau banyak kandidat (20 Oktober 2026, keputusan HRD
@@ -151,7 +152,7 @@ export default function JendelaTidakLolos({
           ),
         );
       })
-      .catch(() => !batal && setError('Gagal memuat template penolakan.'));
+      .catch(() => !batal && setError(PESAN_GAGAL_MEMUAT));
     return () => {
       batal = true;
     };
@@ -419,7 +420,7 @@ export default function JendelaTidakLolos({
         </ul>
         {kabar === 'WHATSAPP' && daftarVersi.length > 1 && (
           <p className="-mt-3 text-meta text-tinta-redup">
-            Versi pesan dibagi otomatis secara bergiliran mulai dari versi acak — ganti per kandidat kalau perlu.
+            Versi pesan dibagi bergiliran. Ganti per kandidat kalau perlu.
           </p>
         )}
 
@@ -428,12 +429,12 @@ export default function JendelaTidakLolos({
             <p className={labelBagian}>
               Posisi <span className="text-rose-600">*</span>{' '}
               <span className="normal-case tracking-normal text-meta font-normal text-tinta-redup">
-                — yang gugur di Inbox tetap dipetakan ke lowongan
+                (supaya tercatat di lowongan mana)
               </span>
             </p>
             {pemetaan.lowongan.length === 0 && (
               <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
-                Belum ada lowongan. Buka lowongannya dulu di Pengaturan lowongan — posisi wajib dipilih.
+                Belum ada lowongan. Buat dulu lewat “Buka lowongan baru” di Pengaturan lowongan.
               </p>
             )}
             {pemetaan.kandidat.length > 1 && (
@@ -475,7 +476,7 @@ export default function JendelaTidakLolos({
           <p className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-isi text-zinc-700">
             <span className={labelBagian}>Catatan dari jendela tinjauan</span>
             <span className="mt-1 block whitespace-pre-wrap">{catatanTambahan}</span>
-            <span className="mt-1 block text-meta text-tinta-redup">Disimpan di samping alasan — tidak dikirim ke kandidat.</span>
+            <span className="mt-1 block text-meta text-tinta-redup">Disimpan bersama alasan. Tidak dikirim ke kandidat.</span>
           </p>
         )}
 
@@ -487,7 +488,7 @@ export default function JendelaTidakLolos({
               nilai={kabar}
               onPilih={setKabar}
               pilihan={[
-                { kunci: 'EMAIL', teks: 'Email', mati: !penolakanMenyala, title: penolakanMenyala ? undefined : 'Surat penolakan sedang dimatikan (MAIL_PENOLAKAN_AKTIF).' },
+                { kunci: 'EMAIL', teks: 'Email', mati: !penolakanMenyala, title: penolakanMenyala ? undefined : 'Surat penolakan lewat email sedang dimatikan.' },
                 { kunci: 'WHATSAPP', teks: 'WhatsApp' },
                 { kunci: 'TIDAK', teks: 'Tidak dikabari' },
               ]}
@@ -603,7 +604,7 @@ export function JendelaMundur({
     const json = res ? await res.json().catch(() => ({})) : {};
     setSibuk(false);
     if (!res || !res.ok) {
-      setError(json.message ?? 'Gagal mencatat.');
+      setError(json.message ?? PESAN_GAGAL_MENYIMPAN);
       return;
     }
     selesai(`${kandidat.nama} tercatat mengundurkan diri di tahap ${label}.`, []);
@@ -615,7 +616,7 @@ export function JendelaMundur({
       label="Mengundurkan diri"
       judul="Mengundurkan diri"
       keterangan={`${kandidat.nama} · tahap ${label}`}
-      keteranganKaki="Tautan yang masih hidup tidak dimatikan — bisa dibatalkan dari tab Mengundurkan diri."
+      keteranganKaki="Link yang masih berlaku tidak dimatikan. Bisa dibatalkan dari tab Mengundurkan diri."
       kaki={
         <>
           <button onClick={tutup} className={kelasTombol('sekunder', 'sedang')}>
@@ -682,7 +683,7 @@ export function JendelaCadangan({
     const json = res ? await res.json().catch(() => ({})) : {};
     setSibuk(false);
     if (!res || !res.ok) {
-      setError(json.message ?? 'Gagal mencatat.');
+      setError(json.message ?? PESAN_GAGAL_MENYIMPAN);
       return;
     }
     selesai(`${kandidat.nama} dicadangkan di tahap ${label}. Tidak ada surat yang dikirim.`);
@@ -694,7 +695,7 @@ export function JendelaCadangan({
       label="Cadangan"
       judul="Cadangan"
       keterangan={`${kandidat.nama} · tahap ${label}`}
-      keteranganKaki="Tautan yang masih hidup tidak dimatikan — bisa dibatalkan dari tab Cadangan."
+      keteranganKaki="Link yang masih berlaku tidak dimatikan. Bisa dibatalkan dari tab Cadangan."
       kaki={
         <>
           <button onClick={tutup} className={kelasTombol('sekunder', 'sedang')}>
@@ -709,8 +710,7 @@ export function JendelaCadangan({
       <div className="space-y-3">
         {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{error}</p>}
         <p className="text-isi text-tinta">
-          Kandidat ini ditahan dulu — tidak dilanjutkan sekarang, tapi tidak ditutup. Ia pindah ke tab{' '}
-          <strong>Cadangan</strong> dan tidak menerima kabar apa pun.
+          Kandidat pindah ke tab <strong>Cadangan</strong> dan tidak dikabari apa pun.
         </p>
         <label className="block">
           <span className={labelBagian}>Alasan</span>{' '}

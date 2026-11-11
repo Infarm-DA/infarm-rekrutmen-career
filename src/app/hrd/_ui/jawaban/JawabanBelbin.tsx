@@ -22,7 +22,7 @@ export function JawabanBelbin({ data }: { data: DataBelbin }) {
       <section className={`${KELAS_KARTU_JAWABAN} overflow-hidden`}>
         <div className="px-5 pt-4">
           <p className={JUDUL_KECIL}>Poin per bagian dan peran</p>
-          <p className="mt-0.5 text-meta text-tinta-redup">Setiap bagian seharusnya berisi tepat 10 poin. Jumlah di baris bawah = total peran di Ringkasan.</p>
+          <p className="mt-0.5 text-meta text-tinta-redup">Tiap bagian seharusnya berisi tepat 10 poin. Baris jumlah sama dengan total peran di Ringkasan.</p>
         </div>
         <div className="mt-2 overflow-x-auto">
           <table className={KELAS_TABEL.tabel}>

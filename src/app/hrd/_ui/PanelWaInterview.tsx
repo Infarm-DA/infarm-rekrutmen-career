@@ -8,6 +8,7 @@ import { dataUndanganInterview, isiTemplate, periksaTemplate } from '@/lib/templ
 import { KELAS_ISIAN } from './Isian';
 import { Pilihan } from './Pilihan';
 import { TeksBerformat } from './TeksBerformat';
+import { PESAN_GAGAL_MEMUAT } from '@/lib/galat-klien';
 
 /**
  * Kirim undangan interview ke kandidat lewat WhatsApp (22 September 2026).
@@ -92,7 +93,7 @@ export default function PanelWaInterview({ sessionId }: { sessionId: string }) {
       if (batal) return;
       const da = (await a?.json().catch(() => null)) as (DataWa & { message?: string }) | null;
       if (!a?.ok || !da) {
-        setGalat(da?.message ?? 'Jadwal interviewnya gagal dibaca.');
+        setGalat(da?.message ?? PESAN_GAGAL_MEMUAT);
         return;
       }
       setData(da);
@@ -181,7 +182,7 @@ export default function PanelWaInterview({ sessionId }: { sessionId: string }) {
           className={`${KELAS_ISIAN} mt-1 w-full`}
         />
         {baca === null ? (
-          <span className="mt-1 block text-meta text-amber-700">Nomor belum ada — isi dulu.</span>
+          <span className="mt-1 block text-meta text-amber-700">Isi nomornya dulu.</span>
         ) : baca.ok ? (
           <span className="mt-1 block text-meta text-brand-800">
             Terbaca sebagai <strong>{baca.tampil}</strong>.
@@ -225,11 +226,11 @@ export default function PanelWaInterview({ sessionId }: { sessionId: string }) {
                 <TeksBerformat teks={teks} />
               </div>
               <p className="text-meta text-tinta-redup">
-                Bunyinya mengikuti template. Untuk mengubahnya, sunting templatenya di{' '}
+                Untuk mengubah bunyinya, sunting di{' '}
                 <Link href="/hrd/template-pesan?tab=interview" className="font-semibold underline">
                   Template pesan → Undangan interview
-                </Link>{' '}
-                — supaya bunyi yang dipakai tercatat dan bisa diganti-ganti untuk semua kandidat.
+                </Link>
+                .
               </p>
               {data?.formulirDiisi && (
                 <p className="rounded-lg bg-zinc-50 p-2.5 text-meta text-zinc-700">

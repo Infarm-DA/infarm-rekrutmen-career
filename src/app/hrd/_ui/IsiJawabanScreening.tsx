@@ -194,8 +194,8 @@ export function KoreksiNomor({
       </p>
       {k.nomorProfil && (
         <p className="mt-1 text-meta">
-          Nomor di profil psikotes: <strong>{k.nomorProfil}</strong> — nomor itu yang dipakai sistem selama
-          masih ada; tidak ikut berubah.
+          Nomor di profil psikotes: <strong>{k.nomorProfil}</strong>. Aplikasi tetap memakai nomor ini, walau
+          nomor lamaran diubah.
         </p>
       )}
       {pakaiNomor && (
@@ -230,7 +230,7 @@ export function PeringatanPosisi({ baris: b }: { baris: BarisJawaban }) {
       <strong>Pilihan kandidat berbeda dari yang tercatat.</strong>{' '}
       {bedaJabatan && `Jenjang: tercatat “${b.lowonganTerbaca?.jabatan}”, dipilih “${b.diisi.jabatan}”. `}
       {bedaPosisi && `Posisi: tercatat “${b.lowonganTerbaca?.posisi}”, dipilih “${b.diisi.posisi}”. `}
-      Bukan kesalahan — salah satu dari keduanya perlu diperiksa.
+      Periksa mana yang benar.
     </p>
   );
 }
@@ -279,10 +279,10 @@ export function KotakSow({ baris: b, tanpaNaskahTampil = false }: { baris: Baris
       <p className={`text-isi ${ditolak ? 'text-amber-900' : 'text-brand-800'}`}>
         Kandidat menekan <strong>“{ditolak ? n.labelTolak : n.labelSetuju}”</strong> pada {n.judul}
         {versi}, {waktuWib(ditolak ? b.ditolakPada : b.dijawabPada)}.
-        {ditolak && ' Ini hanya keterangan — keputusan lanjut atau tidak tetap di HRD.'}
+        {ditolak && ' Lanjut tetap bisa dipilih.'}
       </p>
       <details className="text-isi">
-        <summary className="cursor-pointer font-medium text-brand-800">Baca naskah SoW yang ia baca</summary>
+        <summary className="cursor-pointer font-medium text-brand-800">Lihat naskah SoW yang dibaca kandidat</summary>
         <div className="mt-2 rounded-lg border border-zinc-200 bg-white px-3 py-2.5">
           <NaskahTampil naskah={n.teks} className="text-isi text-tinta" />
         </div>
