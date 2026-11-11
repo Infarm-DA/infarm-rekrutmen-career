@@ -29,7 +29,7 @@ async function main() {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   await page.goto(`${BASE}/hrd/login`, { waitUntil: 'networkidle', timeout: 180_000 });
   await page.getByLabel('Email').fill(akun.email);
-  await page.getByLabel('Sandi', { exact: true }).fill(sandi);
+  await page.getByLabel('Password', { exact: true }).fill(sandi);
   await page.getByRole('button', { name: 'Masuk' }).click();
   await page.waitForURL(/\/hrd(\/)?$/, { timeout: 120_000 });
   await page.goto(`${BASE}/hrd/lamaran?tab=PSIKOTES&posisi=${lam.positionId}`, { waitUntil: 'networkidle', timeout: 180_000 });

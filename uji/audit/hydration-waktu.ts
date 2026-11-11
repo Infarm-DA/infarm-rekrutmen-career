@@ -30,7 +30,7 @@ async function main() {
   const page = await peramban.newPage();
   await page.goto(`${BASE}/hrd/login`, { waitUntil: 'networkidle', timeout: 180_000 });
   await page.getByLabel('Email').fill('uji.admin@contoh.test');
-  await page.getByLabel('Sandi', { exact: true }).fill(process.env.UJI_PASSWORD ?? '');
+  await page.getByLabel('Password', { exact: true }).fill(process.env.UJI_PASSWORD ?? '');
   await page.getByRole('button', { name: 'Masuk' }).click();
   await page.waitForURL(/\/hrd(\/)?$/, { timeout: 120_000 });
   // Pemanasan: halaman sesi dikompilasi dulu, supaya lamanya penyusunan stabil.

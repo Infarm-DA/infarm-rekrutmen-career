@@ -298,7 +298,7 @@ async function main() {
     await page.goto(`${BASE}/hrd/login`, { waitUntil: 'networkidle', timeout: 180_000 });
     const isi = async (pw: string) => {
       await page.getByLabel('Email').fill(akun.email);
-      await page.getByLabel('Sandi', { exact: true }).fill(pw);
+      await page.getByLabel('Password', { exact: true }).fill(pw);
       const jawab = page.waitForResponse((r) => r.url().includes('/api/auth/callback/credentials'), { timeout: 120_000 });
       await page.getByRole('button', { name: 'Masuk' }).click();
       await jawab;
@@ -451,7 +451,7 @@ async function main() {
     pantau(page, 'hrd-progress');
     await page.goto(`${BASE}/hrd/login`, { waitUntil: 'networkidle' });
     await page.getByLabel('Email').fill(akun.email);
-    await page.getByLabel('Sandi', { exact: true }).fill(sandi);
+    await page.getByLabel('Password', { exact: true }).fill(sandi);
     await page.getByRole('button', { name: 'Masuk' }).click();
     await page.waitForURL(/\/hrd(\/)?$/, { timeout: 120_000 });
     await page.goto(`${BASE}/hrd/lamaran?tab=PSIKOTES&posisi=${L.id}`, { waitUntil: 'networkidle', timeout: 180_000 });

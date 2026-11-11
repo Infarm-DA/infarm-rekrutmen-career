@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { getApiAdminUser } from '@/lib/guards';
+import { cekApiAdmin } from '@/lib/guards';
+import { PESAN_SESI_HABIS } from '@/lib/galat-klien';
 import { prisma } from '@/lib/prisma';
 import { catatPengaturan } from '@/lib/catatan-pengaturan';
 import { definisiBank } from '@/lib/cfit-gambar';
@@ -18,8 +19,12 @@ import { definisiBank } from '@/lib/cfit-gambar';
  * memindainya.
  */
 export async function POST() {
-  const user = await getApiAdminUser();
-  if (!user) return NextResponse.json({ message: 'Hanya admin yang boleh membuka kunci jawaban.' }, { status: 403 });
+  const cekAdmin = await cekApiAdmin();
+  if (!cekAdmin.ok) {
+    const message = cekAdmin.status === 401 ? PESAN_SESI_HABIS : 'Hanya admin yang boleh membuka kunci jawaban.';
+    return NextResponse.json({ message }, { status: cekAdmin.status });
+  }
+  const user = cekAdmin.user;
 
   const def = await definisiBank('ASLI');
   if (!def) return NextResponse.json({ message: 'Bank soal CFIT tidak ditemukan.' }, { status: 404 });

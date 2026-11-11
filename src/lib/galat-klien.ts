@@ -31,6 +31,8 @@ export const PESAN_KONEKSI_PUTUS = 'Koneksi terputus. Periksa internet Anda, lal
 export const PESAN_GAGAL_MEMUAT = 'Data gagal dimuat. Muat ulang halaman, lalu coba lagi.';
 /** Simpan atau kirim ditolak tanpa pesan yang lebih jelas dari server. */
 export const PESAN_GAGAL_MENYIMPAN = 'Belum tersimpan. Coba lagi, dan muat ulang halaman kalau tetap gagal.';
+/** Kirim (surat, link, pesan) ditolak tanpa pesan yang lebih jelas dari server. */
+export const PESAN_GAGAL_MENGIRIM = 'Belum terkirim. Coba lagi, dan muat ulang halaman kalau tetap gagal.';
 
 export function galatInfrastruktur(error: unknown): boolean {
   if (!(error instanceof Error)) return false;

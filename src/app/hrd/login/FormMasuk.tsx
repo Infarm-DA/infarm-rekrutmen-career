@@ -85,7 +85,7 @@ export function FormMasuk() {
 
             <div>
               <label className="mb-1.5 block text-dasar font-medium text-zinc-700" htmlFor="password">
-                Sandi
+                Password
               </label>
               <div className="relative">
                 <input
@@ -99,7 +99,7 @@ export function FormMasuk() {
                 <button
                   type="button"
                   onClick={() => setLihatSandi((v) => !v)}
-                  aria-label={lihatSandi ? 'Sembunyikan sandi' : 'Tampilkan sandi'}
+                  aria-label={lihatSandi ? 'Sembunyikan password' : 'Tampilkan password'}
                   className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-zinc-400 transition hover:text-zinc-600"
                 >
                   <MataIkon tertutup={lihatSandi} />
@@ -126,7 +126,7 @@ export function FormMasuk() {
           </button>
 
           <p className="mt-6 text-center text-meta text-tinta-redup">
-            Lupa sandi? <span className="font-medium text-tinta-redup">Hubungi administrator</span>{' '}
+            Lupa password? <span className="font-medium text-tinta-redup">Hubungi administrator</span>{' '}
             untuk mengatur ulang.
           </p>
         </form>

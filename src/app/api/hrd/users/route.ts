@@ -1,13 +1,18 @@
 import { NextResponse } from 'next/server';
 import { UserRole } from '@prisma/client';
-import { getApiAdminUser } from '@/lib/guards';
+import { cekApiAdmin } from '@/lib/guards';
+import { PESAN_SESI_HABIS } from '@/lib/galat-klien';
 import { newHrdUserSchema } from '@/lib/validation';
 import { UserActionError, createHrdUser } from '@/lib/users';
 
 /** Menambah akun HRD. Hanya admin. */
 export async function POST(req: Request) {
-  const admin = await getApiAdminUser();
-  if (!admin) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 403 });
+  const cekAdmin = await cekApiAdmin();
+  if (!cekAdmin.ok) {
+    const message = cekAdmin.status === 401 ? PESAN_SESI_HABIS : 'Hanya admin yang bisa mengelola akun pengguna.';
+    return NextResponse.json({ message }, { status: cekAdmin.status });
+  }
+  const admin = cekAdmin.user;
 
   const parsed = newHrdUserSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {

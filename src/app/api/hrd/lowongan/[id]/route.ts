@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
-import { galatKlien } from '@/lib/galat-klien';
-import { Prisma } from '@prisma/client';
+import { galatKlien, PESAN_SESI_HABIS } from '@/lib/galat-klien';
+import { Prisma, UserRole } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
-import { getApiAdminUser, getApiHrdUser } from '@/lib/guards';
+import { cekApiAdmin, getApiHrdUser } from '@/lib/guards';
 import {
   PosisiError,
   gabungPosisi,
@@ -258,9 +258,13 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   // yang tidak ia kenal, dan bidang ini berlaku untuk tiga tindakan sekaligus.
   const diubahPada = penjagaDuaHrd.safeParse(mentah);
 
-  const user =
-    body.action === 'GABUNG' || body.action === 'PRATINJAU_GABUNG' ? await getApiAdminUser() : await getApiHrdUser();
-  if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
+  const user = await getApiHrdUser();
+  if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
+  // Gabungkan khusus admin. Dicek sesudah login supaya admin yang sesinya habis
+  // tidak membaca "hanya admin" (dulu keduanya berbunyi "Tidak diizinkan.").
+  if ((body.action === 'GABUNG' || body.action === 'PRATINJAU_GABUNG') && user.role !== UserRole.ADMIN) {
+    return NextResponse.json({ message: 'Hanya admin yang bisa menggabungkan lowongan.' }, { status: 403 });
+  }
 
   const posisi = await prisma.position.findUnique({
     where: { id: params.id },
@@ -605,8 +609,12 @@ export async function POST(req: Request, { params }: { params: { id: string } })
  * menutupnya (nonaktif) atau menggabungkannya.
  */
 export async function DELETE(_req: Request, { params }: { params: { id: string } }) {
-  const user = await getApiAdminUser();
-  if (!user) return NextResponse.json({ message: 'Khusus administrator.' }, { status: 401 });
+  const cekAdmin = await cekApiAdmin();
+  if (!cekAdmin.ok) {
+    const message = cekAdmin.status === 401 ? PESAN_SESI_HABIS : 'Hanya admin yang bisa menghapus lowongan.';
+    return NextResponse.json({ message }, { status: cekAdmin.status });
+  }
+  const user = cekAdmin.user;
 
   const posisi = await prisma.position.findUnique({
     where: { id: params.id },

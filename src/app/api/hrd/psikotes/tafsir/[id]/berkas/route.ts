@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { getApiAdminUser } from '@/lib/guards';
+import { cekApiAdmin } from '@/lib/guards';
+import { PESAN_SESI_HABIS } from '@/lib/galat-klien';
 import { prisma } from '@/lib/prisma';
 import { kodeTafsirUntukDef, sebutanAsalTafsir, tulisBerkasTafsir, type IsiTafsir } from '@/lib/tafsir';
 
@@ -13,8 +14,12 @@ import { kodeTafsirUntukDef, sebutanAsalTafsir, tulisBerkasTafsir, type IsiTafsi
  * HANYA ADMIN, aturan yang sama dengan unduh CSV norma (K5).
  */
 export async function GET(req: Request, { params }: { params: { id: string } }) {
-  const user = await getApiAdminUser();
-  if (!user) return NextResponse.json({ message: 'Unduh berkas tafsir khusus admin.' }, { status: 403 });
+  const cekAdmin = await cekApiAdmin();
+  if (!cekAdmin.ok) {
+    const message = cekAdmin.status === 401 ? PESAN_SESI_HABIS : 'Unduh berkas tafsir khusus admin.';
+    return NextResponse.json({ message }, { status: cekAdmin.status });
+  }
+  const user = cekAdmin.user;
 
   const v = await prisma.tafsirVersi.findUnique({
     where: { id: params.id },

@@ -445,7 +445,6 @@ type Tindakan =
   | 'TINJAU_PRESCREENING'
   | 'CATAT_PRESCREENING_WA'
   | 'BUKA_KEMBALI_PRE'
-  | 'KIRIM_FORM'
   | 'KIRIM_UJIAN'
   | 'TINJAU_FORM'
   | 'KIRIM_TES'
@@ -660,7 +659,6 @@ const MASSAL_TAB: Record<
     | 'TUNDA'
     | 'TIDAK_LOLOS'
     | 'KIRIM_TES'
-    | 'KIRIM_FORM'
     | 'KIRIM_UJIAN'
     | 'KIRIM_UNDANGAN'
     | 'KIRIM_HASIL'
@@ -2292,7 +2290,6 @@ export default function LamaranList({
     router.refresh();
   }
 
-  const [formMassalFor, setFormMassalFor] = useState<string[] | null>(null);
   /** Kirim tautan ujian massal, dari tab Tes teknis. Lewat email saja. */
   const [ujianMassalFor, setUjianMassalFor] = useState<string[] | null>(null);
   /**
@@ -2305,7 +2302,6 @@ export default function LamaranList({
   /** Kirim undangan interview massal, dari tab Interview. Lewat email saja. */
   const [undanganMassalFor, setUndanganMassalFor] = useState<string[] | null>(null);
   const [undanganMassalHari, setUndanganMassalHari] = useState(14);
-  const [formMassalHari, setFormMassalHari] = useState(7);
 
   /**
    * Daftar pilihan posisi — SATU dropdown, urut menurut sebutannya.
@@ -2767,15 +2763,6 @@ export default function LamaranList({
               <>
                 {/* Yang belum diputuskan boleh ditandai lolos CV sekaligus.
                     Tidak ada surat yang keluar dari tindakan ini. */}
-                {MASSAL_TAB[tab].includes('KIRIM_FORM') && (
-                  <button
-                    onClick={() => setFormMassalFor(terpilih.map((i) => i.id))}
-                    className={kelasTombol('utama', 'kecil')}
-                  >
-                    Kirim form screening lewat email…
-                  </button>
-                )}
-
                 {MASSAL_TAB[tab].includes('KIRIM_PRESCREENING') && (
                   <button
                     onClick={() => {
@@ -5521,77 +5508,6 @@ export default function LamaranList({
                 className={kelasTombol('utama', 'sedang')}
               >
                 Kirim ke {undanganMassalFor.length} kandidat
-              </button>
-            </KakiModal>
-          </div>
-        </Modal>
-      )}
-
-      {formMassalFor && (
-        <Modal tutup={() => setFormMassalFor(null)} label="Kirim form screening lewat email"
-          judul={`Kirim form screening ke ${formMassalFor.length} kandidat?`}>
-          <div className="space-y-4">
-
-            <p className="text-isi text-zinc-600">
-              Naskah &amp; form dibaca dari <strong>lowongan masing-masing</strong>, jadi isinya
-              boleh berbeda antar orang. Lowongan yang tidak memakai naskah tetap terkirim, hanya
-              tanpa halaman perjanjiannya. Yang gagal <strong>disebutkan namanya</strong> — bukan
-              didiamkan.
-            </p>
-
-            <label className="block text-isi">
-              <span className="mb-1.5 block text-label font-semibold uppercase tracking-label text-soil">Tautan berlaku berapa hari</span>
-              <input
-                type="number"
-                min={1}
-                max={90}
-                value={formMassalHari}
-                onChange={(e) => setFormMassalHari(Number(e.target.value))}
-                className={`${KELAS_ISIAN} w-28`}
-              />
-            </label>
-
-            <p className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-meta text-zinc-600">
-              Tautan yang dikirim di sini <strong>sama</strong> dengan yang dibuka lewat tombol
-              WhatsApp — bukan tautan kedua. Yang suratnya gagal masuk ke{' '}
-              <Link href="/hrd/surat" className={KELAS_TAUTAN}>
-                Surat belum terkirim
-              </Link>{' '}
-              dan bisa dikirim ulang dari sana.
-            </p>
-
-            <KakiModal diDalamIsi>
-              <button
-                onClick={() => setFormMassalFor(null)}
-                className={kelasTombol('sekunder', 'sedang')}
-              >
-                Batal
-              </button>
-              <button
-                disabled={massalBusy !== null}
-                onClick={() => {
-                  const ids = formMassalFor;
-                  setTanyaKirim({
-                    judul: `Kirim tautan form ke ${ids.length} kandidat?`,
-                    jenisSurat: 'tautan form screening',
-                    penerima: items.filter((i) => ids.includes(i.id)).map(penerimaDari),
-                    labelLanjut: 'Ya, terbitkan & kirim semua',
-                    catatan: (
-                      <>
-                        Tautannya <strong>baru diterbitkan sekarang</strong> dan berlaku{' '}
-                        {formMassalHari} hari. Naskah dan formnya dibaca dari lowongan
-                        masing-masing.
-                      </>
-                    ),
-                    jalankan: () => {
-                      setFormMassalFor(null);
-                      void kirimFormMassal(ids, formMassalHari);
-                    },
-                  });
-                }}
-                className={kelasTombol('utama', 'sedang')}
-              >
-                Kirim lewat email
               </button>
             </KakiModal>
           </div>
