@@ -94,7 +94,7 @@ export function bacaNomor(mentah: string | null | undefined): NomorTerbaca {
   if (nasional.length < 9 || nasional.length > 12) {
     return {
       ok: false,
-      alasan: `Panjang nomornya tidak wajar (${nasional.length} angka setelah kode negara; ponsel Indonesia 9–12).`,
+      alasan: 'Jumlah angkanya tidak pas. Nomor ponsel yang diawali 08 panjangnya 10–13 angka.',
     };
   }
 

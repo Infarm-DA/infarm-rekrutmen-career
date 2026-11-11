@@ -719,7 +719,7 @@ export async function kirimJadwalInterview(args: {
     ...(args.posisi ? [`Posisi: ${args.posisi}`] : []),
     '',
     `Hari & waktu: ${waktu}`,
-    `Perkiraan: ${args.menit} menit`,
+    `Durasi: ${args.menit} menit`,
     ...(args.lokasi ? [`Tempat: ${args.lokasi}`] : []),
     ...(args.pewawancara ? [`Pewawancara: ${args.pewawancara}`] : []),
   ];
@@ -774,9 +774,9 @@ export async function kirimJadwalInterview(args: {
         ? [keKandidat ? 'Catatan yang dikirim ke kandidat:' : 'Catatan:', args.catatan, '']
         : []),
       ...blokTautan(ke),
-      'Jadwalnya terlampir sebagai berkas kalender — silakan tambahkan ke kalender Anda lewat tombol yang muncul di atas pesan ini.',
+      'Jadwalnya terlampir sebagai undangan kalender. Tambahkan ke kalender Anda lewat tombol di atas pesan ini.',
       '',
-      'Apabila berhalangan, mohon segera kabari tim rekrutmen agar dijadwalkan ulang.',
+      'Kalau berhalangan, segera kabari tim rekrutmen supaya dijadwalkan ulang.',
     ].join('\n'),
     ics: lampiran,
   });
@@ -849,7 +849,7 @@ export function kirimUji(ke: string): Promise<HasilKirim> {
       'Susunan yang dipakai surat-surat lain:',
       '',
       'Hari & waktu: Senin, 1 Januari 2027 pukul 08.00 WIB',
-      'Perkiraan: 60 menit',
+      'Durasi: 60 menit',
       'Tempat: Kantor Infarm',
       '',
       'Yang perlu diperhatikan:',
@@ -922,7 +922,7 @@ export async function kirimHasilKeUser(args: {
       '',
       args.link,
       '',
-      'Tautan ini tidak memerlukan login. Bapak/Ibu bisa membukanya langsung.',
+      'Link ini bisa dibuka langsung tanpa login.',
       '',
       `Berlaku sampai ${batas} WIB. Kalau ada hasil tahap berikutnya, kami kirimkan lagi lewat tautan yang sama.`,
       '',

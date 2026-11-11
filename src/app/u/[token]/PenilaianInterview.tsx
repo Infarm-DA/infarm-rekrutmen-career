@@ -67,7 +67,7 @@ export default function PenilaianInterview({
     const json = (await res?.json().catch(() => ({}))) as { message?: string } | undefined;
     setSibuk(false);
     if (!res?.ok) {
-      setGalat(json?.message ?? 'Penilaian gagal dikirim. Coba lagi sebentar lagi.');
+      setGalat(json?.message ?? 'Penilaian belum terkirim. Periksa internet Anda, lalu kirim lagi.');
       return;
     }
     setUbah(false);

@@ -230,7 +230,7 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
   if (!tautan || !verifyResultHash(parsed.signature, tautan.tokenHash)) {
     return (
       <Pesan judul="Tautan tidak dikenali">
-        Tautan ini sudah tidak ada. Hubungi tim rekrutmen Infarm kalau Anda masih memerlukannya.
+        Link ini sudah tidak ada. Hubungi tim rekrutmen Infarm kalau masih perlu.
       </Pesan>
     );
   }
