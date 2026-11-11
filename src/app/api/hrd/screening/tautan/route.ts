@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { galatKlien } from '@/lib/galat-klien';
+import { galatKlien, PESAN_GALAT_SERVER, PESAN_SESI_HABIS, PESAN_GAGAL_MENGIRIM } from '@/lib/galat-klien';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { getApiHrdUser } from '@/lib/guards';
@@ -56,10 +56,10 @@ const schema = z.object({
 
 export async function POST(req: Request) {
   const user = await getApiHrdUser();
-  if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
+  if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
 
   const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ message: 'Data tidak valid.' }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ message: PESAN_GAGAL_MENGIRIM }, { status: 400 });
   const body = parsed.data;
 
   try {
@@ -215,7 +215,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ message: error.message }, { status: 409 });
     }
     // BUG-015: galat infrastruktur (Prisma, SMTP/IMAP) tidak diteruskan apa adanya.
-    const galat = galatKlien(error, 'Tindakan gagal.');
+    const galat = galatKlien(error, PESAN_GALAT_SERVER);
     return NextResponse.json({ message: galat.pesan }, { status: galat.internal ? 500 : 400 });
   }
 }

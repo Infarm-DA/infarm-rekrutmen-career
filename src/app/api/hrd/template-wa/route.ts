@@ -9,6 +9,7 @@ import {
   daftarTemplateWa,
   jadikanBawaanTemplateWa,
 } from '@/lib/template-wa-store';
+import { PESAN_SESI_HABIS, PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,7 +22,7 @@ const jenisSchema = z.enum(JENIS_TEMPLATE_WA);
 
 export async function GET(req: Request) {
   const user = await getApiHrdUser();
-  if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
+  if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
   const jenis = jenisSchema.safeParse(new URL(req.url).searchParams.get('jenis') ?? 'UNDANGAN_INTERVIEW');
   if (!jenis.success) return NextResponse.json({ message: 'Jenis tidak dikenal.' }, { status: 400 });
   return NextResponse.json({ templates: await daftarTemplateWa(jenis.data) });
@@ -53,7 +54,7 @@ const aktifSchema = z.object({
 
 export async function POST(req: Request) {
   const user = await getApiHrdUser();
-  if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
+  if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
   const body = await req.json().catch(() => null);
   const aktif = aktifSchema.safeParse(body);
   if (aktif.success) {
@@ -80,7 +81,7 @@ export async function POST(req: Request) {
     }
   }
   const parsed = buatSchema.safeParse(body);
-  if (!parsed.success) return NextResponse.json({ message: 'Data tidak valid.' }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ message: PESAN_GAGAL_MENYIMPAN }, { status: 400 });
   try {
     const t = await buatTemplateWa(parsed.data, user.id);
     return NextResponse.json({ ok: true, id: t.id });

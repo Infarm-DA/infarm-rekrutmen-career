@@ -90,7 +90,7 @@ const SESUDAH_PSIKOTES: readonly TabLamaran[] = [
 export function pilihTidakLolos(d: DasarTidakLolos): PilihanTidakLolos {
   if (d.tab === 'TIDAK_LOLOS') return { boleh: false, sebab: 'Kandidat ini sudah tidak lolos.' };
   if (d.tab === 'MENGUNDURKAN_DIRI') {
-    return { boleh: false, sebab: 'Kandidat ini mengundurkan diri — batalkan dulu kalau keliru.' };
+    return { boleh: false, sebab: 'Kandidat ini mengundurkan diri. Kalau keliru, pakai “Batalkan mengundurkan diri” dulu.' };
   }
 
   const wajib = adaHasilDitinjau(d) || SESUDAH_PSIKOTES.includes(d.tab);

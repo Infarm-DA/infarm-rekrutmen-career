@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getApiHrdUser } from '@/lib/guards';
 import { HasilLinkError, cabutTautanHasil } from '@/lib/hasil-link';
+import { PESAN_SESI_HABIS, PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
 
 /**
  * "Cabut tautan" di panel Kirim hasil ke user (Lembar Kandidat, Oktober 2026).
@@ -14,9 +15,9 @@ const schema = z.object({ positionUserId: z.string().min(1).max(60) });
 
 export async function POST(req: Request, { params }: { params: { sessionId: string } }) {
   const user = await getApiHrdUser();
-  if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
+  if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
   const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ message: 'Data tidak valid.' }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ message: PESAN_GAGAL_MENYIMPAN }, { status: 400 });
   try {
     const r = await cabutTautanHasil({ sessionId: params.sessionId, positionUserId: parsed.data.positionUserId, olehId: user.id });
     return NextResponse.json({ ok: true, nama: r.nama });

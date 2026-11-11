@@ -85,7 +85,7 @@ const BAWAAN_NASKAH = {
   labelTolak: 'Saya tidak bersedia',
   pesanSelesai:
     'Terima kasih. Jawaban Anda sudah kami terima dan akan ditinjau tim HRD. ' +
-    'Kalau lanjut, link tes akan kami kirim ke email Anda.',
+    'Kalau lolos, kami akan menghubungi Anda.',
 };
 
 const isiNaskah = {
@@ -281,9 +281,7 @@ export async function hapusVersiNaskah(id: string) {
 
   if (baris._count.lowongan > 0) {
     throw new ScreeningError(
-      `Naskah ini masih dipakai ${baris._count.lowongan} lowongan. Lepaskan dulu di halaman ` +
-        'Lowongan — kalau dihapus sekarang, lowongan itu kehilangan naskahnya tanpa ada yang ' +
-        'memberi tahu, dan tautan screening-nya berhenti bisa diterbitkan.',
+      `SoW ini masih dipakai ${baris._count.lowongan} lowongan. Lepaskan dulu di Rincian lowongan, atau pakai “Hapus naskah”.`,
     );
   }
 
@@ -863,8 +861,7 @@ export async function hapusVersiForm(id: string) {
 
   if (form._count.paketLowongan > 0) {
     throw new ScreeningError(
-      `Form ini masih dipakai ${form._count.paketLowongan} lowongan. Lepaskan dulu di halaman ` +
-        'Lowongan, atau hapus seluruh formnya sekaligus.',
+      `Dokumen ini masih dipakai ${form._count.paketLowongan} lowongan. Lepaskan dulu di Rincian lowongan, atau pakai “Hapus dokumen”.`,
     );
   }
 

@@ -6,6 +6,7 @@ import { getApiHrdUser } from '@/lib/guards';
 import { periksaTanggalBuka } from '@/lib/sesi-buka';
 import { periksaBukaTautan, sebutanTautan } from '@/lib/tautan-buka';
 import { denganRiwayat, RiwayatGagalError } from '@/lib/riwayat-tahap';
+import { PESAN_SESI_HABIS, PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
 
 export const dynamic = 'force-dynamic';
 
@@ -52,10 +53,10 @@ const schema = z.object({
 
 export async function POST(req: Request, { params }: { params: { id: string } }) {
   const user = await getApiHrdUser();
-  if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
+  if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
 
   const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ message: 'Data tidak valid.' }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ message: PESAN_GAGAL_MENYIMPAN }, { status: 400 });
   const body = parsed.data;
 
   const tautan = await prisma.screeningSubmission.findUnique({

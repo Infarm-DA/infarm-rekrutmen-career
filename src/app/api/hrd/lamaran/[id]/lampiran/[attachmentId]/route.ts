@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { getApiHrdUser } from '@/lib/guards';
 import { LampiranBesarError, MailboxError, ambilLampiran } from '@/lib/mailbox';
 import { catatCvDibuka } from '@/lib/lamaran-dibuka';
+import { PESAN_SESI_HABIS } from '@/lib/galat-klien';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -38,7 +39,7 @@ export async function GET(
   { params }: { params: { id: string; attachmentId: string } },
 ) {
   const user = await getApiHrdUser();
-  if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
+  if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
 
   // Lampiran harus benar-benar milik lamaran di URL — id di path yang
   // menentukan, bukan sekadar id lampiran yang ditebak.

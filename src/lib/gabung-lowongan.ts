@@ -109,9 +109,8 @@ export function bentrokTautan(langkah: LangkahUser[], tautan: TautanGabung[]): s
 
 export function pesanBentrok(bentrok: string[]): string {
   return (
-    'Tidak bisa digabung: user peminta yang sama sudah dikirimi tautan hasil kandidat yang sama dari KEDUA lowongan — ' +
-    `${bentrok.join('; ')}. Salah satu tautan harus dicabut lebih dulu, dan itu keputusan orang, bukan program. ` +
-    'Nonaktifkan user tersebut di salah satu lowongan, lalu gabungkan lagi.'
+    'Tidak bisa digabung. User peminta yang sama sudah menerima link hasil kandidat yang sama di kedua lowongan: ' +
+    `${bentrok.join('; ')}. Hubungi administrator untuk menggabungkannya.`
   );
 }
 

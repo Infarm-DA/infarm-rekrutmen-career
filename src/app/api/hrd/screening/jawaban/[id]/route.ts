@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { galatKlien } from '@/lib/galat-klien';
+import { galatKlien, PESAN_GALAT_SERVER, PESAN_SESI_HABIS, PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
 import { HasilTinjauanScreening } from '@prisma/client';
 import { z } from 'zod';
 import { getApiHrdUser } from '@/lib/guards';
@@ -47,7 +47,7 @@ const schema = z.object({
  */
 export async function GET(_req: Request, { params }: { params: { id: string } }) {
   const user = await getApiHrdUser();
-  if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
+  if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
 
   const baris = await jawabanSatu(params.id);
   if (!baris) {
@@ -66,10 +66,10 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
 
 export async function POST(req: Request, { params }: { params: { id: string } }) {
   const user = await getApiHrdUser();
-  if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
+  if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
 
   const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ message: 'Data tidak valid.' }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ message: PESAN_GAGAL_MENYIMPAN }, { status: 400 });
 
   if (parsed.data.hasil === HasilTinjauanScreening.TIDAK_LOLOS) {
     return NextResponse.json(
@@ -92,7 +92,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       return NextResponse.json({ message: error.message }, { status: 409 });
     }
     // BUG-015: galat infrastruktur (Prisma, SMTP/IMAP) tidak diteruskan apa adanya.
-    const galat = galatKlien(error, 'Tindakan gagal.');
+    const galat = galatKlien(error, PESAN_GALAT_SERVER);
     return NextResponse.json({ message: galat.pesan }, { status: galat.internal ? 500 : 400 });
   }
 }

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { galatKlien } from '@/lib/galat-klien';
+import { galatKlien, PESAN_GALAT_SERVER, PESAN_SESI_HABIS, PESAN_GAGAL_MENYIMPAN, pesanIsian } from '@/lib/galat-klien';
 import { HiringDecision, JenisSurat, ReviewAction } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
@@ -331,7 +331,7 @@ function rupiah(n: number) {
  */
 export async function GET(_req: Request, { params }: { params: { sessionId: string } }) {
   const user = await getApiHrdUser();
-  if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
+  if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
 
   try {
     const ringkas = await ringkasBukaKembali(params.sessionId);
@@ -351,11 +351,11 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
 
 export async function POST(req: Request, { params }: { params: { sessionId: string } }) {
   const user = await getApiHrdUser();
-  if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
+  if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
 
   const parsed = bodySchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return NextResponse.json({ message: 'Payload tidak valid.' }, { status: 400 });
+    return NextResponse.json({ message: pesanIsian(parsed.error, PESAN_GAGAL_MENYIMPAN, z.defaultErrorMap) }, { status: 400 });
   }
   const body = parsed.data;
 
@@ -634,7 +634,7 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
         });
         if (!attempt) {
           return NextResponse.json(
-            { message: 'Test tidak ditemukan pada sesi ini.' },
+            { message: 'Tes tidak ditemukan di sesi ini. Muat ulang halaman.' },
             { status: 404 },
           );
         }
@@ -993,7 +993,7 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
       return NextResponse.json({ message: error.message }, { status: 409 });
     }
     // BUG-015: galat infrastruktur (Prisma, SMTP/IMAP) tidak diteruskan apa adanya.
-    const galat = galatKlien(error, 'Aksi gagal.');
+    const galat = galatKlien(error, PESAN_GALAT_SERVER);
     return NextResponse.json({ message: galat.pesan }, { status: galat.internal ? 500 : 400 });
   }
 }

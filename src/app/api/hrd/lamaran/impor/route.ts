@@ -3,6 +3,7 @@ import { ApplicationSource } from '@prisma/client';
 import { z } from 'zod';
 import { getApiHrdUser } from '@/lib/guards';
 import { ImportError, importApplications } from '@/lib/applications';
+import { PESAN_SESI_HABIS } from '@/lib/galat-klien';
 
 export const dynamic = 'force-dynamic';
 // BUG-017: 2.000 baris × beberapa kueri berurutan melewati batas bawaan
@@ -29,7 +30,7 @@ const bodySchema = z.object({
  */
 export async function POST(req: Request) {
   const user = await getApiHrdUser();
-  if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
+  if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
 
   const parsed = bodySchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {

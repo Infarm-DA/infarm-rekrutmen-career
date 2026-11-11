@@ -114,7 +114,7 @@ export async function createTestSession(
   const byCode = new Map(definitions.map((d) => [d.code, d]));
   const missing = input.testCodes.filter((c) => !byCode.has(c));
   if (missing.length > 0) {
-    throw new Error(`Test tidak ditemukan atau tidak aktif: ${missing.join(', ')}`);
+    throw new Error(`Tes ini sedang dimatikan atau tidak ada: ${missing.join(', ')}. Nyalakan di Psikotes → Tes, lalu ulangi.`);
   }
 
   const token = issueCandidateToken();
@@ -331,7 +331,7 @@ export async function extendSession(sessionId: string, days: number, olehId: str
     );
   }
   if (session.status === SessionStatus.COMPLETED) {
-    throw new SessionActionError('Sesi ini sudah selesai — memperpanjang link tidak ada gunanya.');
+    throw new SessionActionError('Sesi ini sudah selesai. Linknya tidak perlu diperpanjang.');
   }
 
   const base = Math.max(Date.now(), session.expiresAt.getTime());
@@ -565,7 +565,7 @@ export async function grantExtraTime(attemptId: string, minutes: number, olehId:
       testDefinition: { select: { scoringMethod: true } },
     },
   });
-  if (!attempt) throw new SessionActionError('Test tidak ditemukan.');
+  if (!attempt) throw new SessionActionError('Tes tidak ditemukan di sesi ini. Muat ulang halaman.');
 
   // BUG-010: tes berwaktu baku per bagian tidak bisa ditambah waktunya.
   const ditolak = tambahWaktuDitolak(attempt.testDefinition.scoringMethod);
@@ -702,8 +702,7 @@ export async function setHiringDecision(
   const adaYangSelesai = session.attempts.some((a) => isAttemptFinished(a.status));
   if (!adaYangSelesai) {
     throw new SessionActionError(
-      'Kandidat ini belum menyelesaikan satu test pun. Keputusan lanjut/tidak sebaiknya diambil ' +
-        'setelah ada hasil yang bisa dibaca.',
+      'Kandidat ini belum menyelesaikan satu tes pun. Keputusan baru bisa diambil setelah ada hasilnya.',
     );
   }
 

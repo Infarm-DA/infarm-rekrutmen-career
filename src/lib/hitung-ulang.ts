@@ -114,7 +114,7 @@ export async function hitungUlangSatuHasil(a: {
   });
   if (!hasil) throw new HitungUlangError('Hasil tidak ditemukan.', 404);
   if (hasil.testAttempt.testSession.simulasi) {
-    throw new HitungUlangError('Hasil sesi simulasi tidak pernah dihitung — angkanya tidak milik siapa pun.', 409);
+    throw new HitungUlangError('Hasil simulasi tidak dihitung, jadi tidak bisa dihitung ulang.', 409);
   }
   const norma = a.normTableId
     ? await prisma.normTable.findUnique({
@@ -570,7 +570,7 @@ export async function mulaiHitungUlang(args: {
     const nama = (await namaPengguna([terbuka.olehId])).get(terbuka.olehId ?? '') ?? 'akun lain';
     throw new HitungUlangError(
       `Hitung ulang oleh ${nama} (rentang ${terbuka.dari} s.d. ${terbuka.sampai}) belum selesai. ` +
-        'Lanjutkan jalan itu, atau tunggu sampai selesai.',
+        'Tekan “Lanjutkan hitung ulang”, atau tunggu sampai selesai.',
       409,
     );
   }

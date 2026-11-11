@@ -214,8 +214,7 @@ export async function terbitkanLinkTes(args: {
 
   if (lamaran.testSessionId) {
     throw new AksiLamaranError(
-      'Lamaran ini sudah pernah dibuatkan link. Kalau linknya hilang, terbitkan link ' +
-        'baru dari halaman sesinya — jangan membuat sesi kedua untuk orang yang sama.',
+      'Lamaran ini sudah punya link tes. Muat ulang halaman, lalu pakai “Lihat link tes” di tab Psikotes.',
       409,
     );
   }
@@ -288,8 +287,8 @@ export async function terbitkanLinkTes(args: {
     if (!bolehKirimPsikotes({ paket: paketTahap, prescreening: pre, formKandidat: form })) {
       throw new AksiLamaranError(
         pre === null
-          ? 'Lowongan ini memakai prescreening, dan keputusannya belum dicatat untuk kandidat ini. Kirim prescreening dari tab Lolos CV dulu — link psikotes baru bisa diterbitkan setelah diputuskan "Lanjut ke psikotes".'
-          : 'Prescreening kandidat ini belum diputuskan lanjut. Catat keputusannya di tab Lolos CV dulu — link psikotes baru bisa diterbitkan setelah diputuskan "Lanjut ke psikotes".',
+          ? 'Keputusan prescreening kandidat ini belum dicatat. Kirim prescreening dari tab Lolos CV, lalu pilih “Lanjut ke psikotes”.'
+          : 'Prescreening kandidat ini belum diputuskan lanjut. Pilih “Lanjut ke psikotes” di tab Lolos CV dulu.',
         409,
       );
     }
@@ -315,7 +314,7 @@ export async function terbitkanLinkTes(args: {
     kodeTes = paket.map((t) => t.kode);
     if (kodeTes.length === 0) {
       throw new AksiLamaranError(
-        'Lowongan untuk lamaran ini belum punya paket tes yang aktif. Susun paketnya di Rincian lowongan — link tanpa tes adalah sesi yang tidak bisa diselesaikan siapa pun.',
+        'Lowongan kandidat ini belum punya paket tes. Susun paketnya di Rincian lowongan, lalu kirim lagi.',
         400,
       );
     }
@@ -357,7 +356,7 @@ export async function terbitkanLinkTes(args: {
     });
     if (tertaut.count === 0) {
       throw new AksiLamaranError(
-        'Lamaran ini baru saja dibuatkan link oleh permintaan lain. Muat ulang halaman — jangan membuat sesi kedua untuk orang yang sama.',
+        'Lamaran ini baru saja dibuatkan link, mungkin oleh HRD lain. Muat ulang halaman.',
         409,
       );
     }
@@ -626,7 +625,7 @@ export async function jadwalkanInterviewLangsung(args: {
     });
     if (tertaut.count === 0) {
       throw new AksiLamaranError(
-        'Lamaran ini baru saja dijadwalkan oleh permintaan lain. Muat ulang halaman — jangan membuat sesi kedua untuk orang yang sama.',
+        'Lamaran ini baru saja dijadwalkan, mungkin oleh HRD lain. Muat ulang halaman.',
         409,
       );
     }

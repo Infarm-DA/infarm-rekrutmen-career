@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { cekApiAdmin } from '@/lib/guards';
-import { PESAN_SESI_HABIS } from '@/lib/galat-klien';
+import { PESAN_SESI_HABIS, PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
 import { TesAktifError, lowonganDibukaPerTes, ubahAktifTes } from '@/lib/tes-aktif-simpan';
 
 /**
@@ -31,7 +31,7 @@ export async function POST(req: Request) {
   const admin = cekAdmin.user;
 
   const parsed = bodySchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ message: 'Data tidak valid.' }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ message: PESAN_GAGAL_MENYIMPAN }, { status: 400 });
 
   if (!parsed.data.aktif && !parsed.data.sadarLowongan) {
     const dipakai = (await lowonganDibukaPerTes(parsed.data.kode)).get(parsed.data.kode) ?? [];

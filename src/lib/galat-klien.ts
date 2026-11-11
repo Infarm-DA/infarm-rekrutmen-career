@@ -34,6 +34,28 @@ export const PESAN_GAGAL_MENYIMPAN = 'Belum tersimpan. Coba lagi, dan muat ulang
 /** Kirim (surat, link, pesan) ditolak tanpa pesan yang lebih jelas dari server. */
 export const PESAN_GAGAL_MENGIRIM = 'Belum terkirim. Coba lagi, dan muat ulang halaman kalau tetap gagal.';
 
+/**
+ * Pesan isian dari zod yang boleh diteruskan ke layar (audit copywriting,
+ * batch 2). Skema route menulis sebagian pesannya sendiri dalam bahasa
+ * Indonesia ("Alamat tamu tidak sah."); kolom lain di skema yang sama memakai
+ * pesan bawaan zod yang berbahasa Inggris ("String must contain at most …").
+ * Yang diteruskan hanya pesan yang BERBEDA dari pesan bawaan; selebihnya
+ * `cadangan`.
+ *
+ * Peta bawaan zod diterima sebagai argumen (`z.defaultErrorMap`), bukan
+ * diimpor: modul ini tetap tanpa impor, dan dipakai juga oleh layar.
+ */
+export function pesanIsian<I extends { message: string }>(
+  error: { issues: readonly I[] },
+  cadangan: string,
+  petaBawaan: (isu: I, ctx: { defaultError: string; data: unknown }) => { message: string },
+): string {
+  const sendiri = error.issues.find(
+    (isu) => isu.message && isu.message !== petaBawaan(isu, { defaultError: '', data: undefined }).message,
+  );
+  return sendiri ? sendiri.message : cadangan;
+}
+
 export function galatInfrastruktur(error: unknown): boolean {
   if (!(error instanceof Error)) return false;
   // PrismaClientKnownRequestError, …UnknownRequestError, …ValidationError,

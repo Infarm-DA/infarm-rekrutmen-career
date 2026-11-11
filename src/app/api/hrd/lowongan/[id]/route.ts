@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { galatKlien, PESAN_SESI_HABIS } from '@/lib/galat-klien';
+import { galatKlien, PESAN_SESI_HABIS, PESAN_GALAT_SERVER, PESAN_GAGAL_MENYIMPAN, pesanIsian } from '@/lib/galat-klien';
 import { Prisma, UserRole } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
@@ -252,7 +252,7 @@ function bidangAturUser(b: {
 export async function POST(req: Request, { params }: { params: { id: string } }) {
   const mentah: unknown = await req.json().catch(() => null);
   const parsed = schema.safeParse(mentah);
-  if (!parsed.success) return NextResponse.json({ message: 'Data tidak valid.' }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ message: pesanIsian(parsed.error, PESAN_GAGAL_MENYIMPAN, z.defaultErrorMap) }, { status: 400 });
   const body = parsed.data;
   // Dibaca terpisah dari skema tindakan: `discriminatedUnion` membuang kunci
   // yang tidak ia kenal, dan bidang ini berlaku untuk tiga tindakan sekaligus.
@@ -595,7 +595,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       return NextResponse.json({ message: error.message, ...tambahan }, { status: 409 });
     }
     // BUG-015: galat infrastruktur (Prisma, SMTP/IMAP) tidak diteruskan apa adanya.
-    const galat = galatKlien(error, 'Tindakan gagal.');
+    const galat = galatKlien(error, PESAN_GALAT_SERVER);
     return NextResponse.json({ message: galat.pesan, ...tambahan }, { status: galat.internal ? 500 : 400 });
   }
 }

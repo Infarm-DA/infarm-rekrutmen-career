@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { galatKlien } from '@/lib/galat-klien';
+import { galatKlien, PESAN_GALAT_SERVER, PESAN_SESI_HABIS, PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
 import { JenisSurat, JenisTautan, Prisma, StatusKiriman } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
@@ -184,10 +184,10 @@ const fmtTenggat = (d: Date) =>
 
 export async function POST(req: Request) {
   const user = await getApiHrdUser();
-  if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
+  if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
 
   const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ message: 'Data tidak valid.' }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ message: PESAN_GAGAL_MENYIMPAN }, { status: 400 });
   const body = parsed.data;
 
   try {
@@ -329,7 +329,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ message: error.message }, { status: 409 });
     }
     // BUG-015: galat infrastruktur (Prisma, SMTP/IMAP) tidak diteruskan apa adanya.
-    const galat = galatKlien(error, 'Tindakan gagal.');
+    const galat = galatKlien(error, PESAN_GALAT_SERVER);
     return NextResponse.json({ message: galat.pesan }, { status: galat.internal ? 500 : 400 });
   }
 }
@@ -570,7 +570,7 @@ async function kirimSatu(
   // Tidak ada yang diterbitkan dan tidak ada teks yang disimpan: hanya masuk
   // antrean (judul template + nomor). "Dibuka" dicatat saat tombolnya ditekan.
   if (b.jenis === 'PRESCREENING_WA') {
-    if (b.saluran !== 'WHATSAPP') throw new KirimanError('Prescreening lewat WhatsApp hanya lewat WhatsApp.');
+    if (b.saluran !== 'WHATSAPP') throw new KirimanError('Prescreening ini hanya bisa dikirim lewat WhatsApp.');
     const h = await halanganKirimWa(l.id);
     if (h) throw new KirimanError(h);
     const pesan = await pesanWaUntuk(l.id, b.isi, b.templateId);

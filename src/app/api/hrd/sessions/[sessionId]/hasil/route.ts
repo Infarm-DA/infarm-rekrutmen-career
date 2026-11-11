@@ -6,6 +6,7 @@ import { prisma } from '@/lib/prisma';
 import { getApiHrdUser } from '@/lib/guards';
 import { bolehDibandingkan, ringkasHasil } from '@/lib/hasil-ringkas';
 import { sebutanPosisi } from '@/lib/lowongan';
+import { PESAN_SESI_HABIS } from '@/lib/galat-klien';
 
 export const dynamic = 'force-dynamic';
 
@@ -144,7 +145,7 @@ function jawabanTerakhir(
 
 export async function GET(_req: Request, { params }: { params: { sessionId: string } }) {
   const user = await getApiHrdUser();
-  if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
+  if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
 
   const sesi = await prisma.testSession.findUnique({
     where: { id: params.sessionId },

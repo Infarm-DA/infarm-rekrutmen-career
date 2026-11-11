@@ -7,6 +7,7 @@ import { getApiHrdUser } from '@/lib/guards';
 import { sebutanPosisi } from '@/lib/lowongan';
 import { nomorKandidat } from '@/lib/profil-kandidat';
 import { namaTesDb } from '@/lib/kiriman';
+import { PESAN_SESI_HABIS, PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,7 +20,7 @@ export const dynamic = 'force-dynamic';
  */
 export async function GET(_req: Request, { params }: { params: { sessionId: string } }) {
   const user = await getApiHrdUser();
-  if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
+  if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
 
   const sesi = await prisma.testSession.findUnique({
     where: { id: params.sessionId },
@@ -91,9 +92,9 @@ const catatSchema = z.object({
 
 export async function POST(req: Request, { params }: { params: { sessionId: string } }) {
   const user = await getApiHrdUser();
-  if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
+  if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
   const parsed = catatSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ message: 'Data tidak valid.' }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ message: PESAN_GAGAL_MENYIMPAN }, { status: 400 });
 
   const ada = await prisma.testSession.findUnique({
     where: { id: params.sessionId },

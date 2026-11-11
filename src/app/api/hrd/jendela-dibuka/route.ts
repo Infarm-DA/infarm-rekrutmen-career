@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { getApiHrdUser } from '@/lib/guards';
 import { catatDanBacaJendela, lepasJendela } from '@/lib/jendela-dibuka';
 import { JENDELA_DIBUKA, MAKS_JENDELA_SEKALI, type JendelaDibuka } from '@/lib/jendela-dibuka-aturan';
+import { PESAN_SESI_HABIS } from '@/lib/galat-klien';
 
 /**
  * Peringatan dua HRD (H7c, 21 Oktober 2026).
@@ -26,7 +27,7 @@ const Badan = z.object({
 
 export async function POST(req: Request) {
   const user = await getApiHrdUser();
-  if (!user) return NextResponse.json({ message: 'Sesi berakhir. Masuk lagi.' }, { status: 401 });
+  if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
 
   const parsed = Badan.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ message: 'Permintaan tidak valid.' }, { status: 400 });
