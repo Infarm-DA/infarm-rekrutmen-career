@@ -185,9 +185,9 @@ export function IsiGlints() {
           <strong>Export CSV</strong>, lalu unggah berkasnya di sini. Glints tidak menyediakan
           API untuk employer, jadi langkah unduh-unggah ini memang manual.
         </p>
-        <p className="mt-2 text-isi text-amber-800">
-          Ekspor CSV hanya tersedia pada paket berbayar tertentu. Kalau menu itu tidak ada di
-          akun Anda, pakai <strong>Ketik manual</strong> untuk memasukkan pelamar satu per satu.
+        <p className="mt-2 text-meta text-tinta-redup">
+          Ekspor CSV hanya ada di paket Glints tertentu. Kalau menunya tidak ada, pakai{' '}
+          <strong>Ketik manual</strong>.
         </p>
       </div>
 

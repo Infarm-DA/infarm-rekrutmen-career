@@ -1245,13 +1245,19 @@ export default async function LamaranPage({
           kirim.smtpSiap && kirim.penolakanMenyala ? (
             <span
               title="Kalau Tidak lolos dikabari lewat Email, suratnya langsung terkirim dan tidak bisa ditarik. Alasan yang dipilih tidak ikut dikirim."
-              className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-meta text-amber-900"
+              className="text-meta text-tinta-redup"
             >
               <strong>Surat penolakan menyala</strong> · Pilihan Email di Tidak lolos langsung mengirim surat
             </span>
           ) : undefined
         }
       />
+
+      {!mailAktif && (
+        <p className="mt-2 text-meta text-tinta-redup">
+          <strong>Pengaturan mailbox belum diisi</strong>, jadi email lamaran belum bisa ditarik.
+        </p>
+      )}
 
       {!kirim.smtpSiap && (
         <div className="mt-3.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-isi text-amber-900">
@@ -1260,17 +1266,6 @@ export default async function LamaranPage({
             Email tidak akan terkirim, tapi link tes tetap bisa disalin lewat “Lihat link tes”.
             Minta pengembang mengisi pengaturan SMTP (<code>SMTP_HOST</code>,{' '}
             <code>SMTP_USER</code>, <code>SMTP_PASSWORD</code>, <code>SMTP_FROM_EMAIL</code>).
-          </p>
-        </div>
-      )}
-
-      {!mailAktif && (
-        <div className="mt-3.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-isi text-amber-900">
-          <p className="font-medium">Pengaturan mailbox belum diisi</p>
-          <p className="mt-1">
-            Isi <code>IMAP_HOST</code>, <code>IMAP_USER</code>, dan <code>IMAP_PASSWORD</code> di
-            environment variable, lalu muat ulang halaman ini. Selama belum diisi, penarikan email
-            tidak bisa dijalankan — bagian aplikasi yang lain tetap berfungsi normal.
           </p>
         </div>
       )}

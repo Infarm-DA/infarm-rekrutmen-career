@@ -79,7 +79,7 @@ export default async function SuratPage() {
        */}
       {/* Selebar konten halaman (26 Oktober 2026) — kotak sempit memanjang ke bawah
           dan mendorong "Tidak ada surat yang tertinggal" jauh dari judulnya. */}
-      <p className="mt-2 rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-isi text-zinc-600">
+      <p className="mt-2 text-meta text-tinta-redup">
         “Terkirim” berarti diterima server email, belum tentu sampai. Kalau kandidat diam,
         periksa ejaan alamatnya lewat <strong>Rincian → Ubah data</strong>.
       </p>

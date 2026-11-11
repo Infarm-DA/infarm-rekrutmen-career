@@ -340,7 +340,7 @@ export default function KandidatTable({
                 </ul>
 
                 {terpilih.skorBermasalah && (
-                  <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-meta text-amber-900">
+                  <p className="mt-2 text-meta text-tinta-redup">
                     Ada skor yang belum jadi: perhitungannya gagal atau masih menunggu. Admin
                     bisa menghitung ulang dari halaman hasil tesnya.
                   </p>

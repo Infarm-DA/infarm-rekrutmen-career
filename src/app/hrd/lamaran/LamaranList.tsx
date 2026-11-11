@@ -5243,7 +5243,7 @@ export default function LamaranList({
                           menjanjikannya ke kandidat — dan yang menemukan
                           selisihnya adalah orang yang sedang dinilai. */}
                       {bukaKeadaan.tetapTertutup.length > 0 && (
-                        <p className="rounded-xl border border-zinc-200 bg-white p-3 text-zinc-600">
+                        <p className="text-zinc-700">
                           <strong>Tetap tertutup:</strong>{' '}
                           {bukaKeadaan.tetapTertutup.join(', ')} (sudah dikerjakan atau waktunya
                           habis). Tes ini tidak bisa dibuka lagi.
@@ -5363,10 +5363,9 @@ export default function LamaranList({
           judul={`Kirim tautan ujian ke ${ujianMassalFor.length} kandidat?`}>
           <div className="space-y-4">
 
-            <p className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-isi text-zinc-700">
-              Isi ujiannya dibaca dari <strong>lowongan masing-masing</strong>, jadi kandidat untuk
-              lowongan berbeda menerima soal yang berbeda. Yang lowongannya belum punya ujian akan
-              gagal, dan namanya disebutkan.
+            <p className="text-meta text-tinta-redup">
+              Soal ujian mengikuti lowongan masing-masing. Yang lowongannya belum punya ujian gagal
+              dan disebut namanya.
             </p>
 
             <PeringatanMassalWa />
@@ -5437,10 +5436,9 @@ export default function LamaranList({
         >
           <div className="space-y-4">
 
-            <p className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-isi text-zinc-700">
-              Yang dikirim adalah <strong>jadwal yang sudah tersimpan</strong> masing-masing orang.
-              Jadwalnya <strong>tidak diubah</strong> — yang belum punya jadwal akan gagal, dan
-              namanya disebutkan. <strong>Form kandidat ikut</strong> di dalam undangan yang sama.
+            <p className="text-meta text-tinta-redup">
+              Yang dikirim jadwal yang sudah tersimpan, beserta link formulir data diri. Kandidat
+              yang belum dijadwalkan gagal dan disebut namanya.
             </p>
 
             {/* Alasannya perlu disebut supaya tidak dikira tombolnya rusak:
@@ -5710,10 +5708,7 @@ function PanelWa({
               <>
                 <p className="font-medium text-amber-800">{nomor.alasan}</p>
                 <p className="mt-1 text-meta text-zinc-600">
-                  Tautannya tetap bisa diterbitkan — salin lalu kirim sendiri lewat email atau
-                  saluran lain. Nomornya <strong>tidak ditebak</strong>: menebak berarti sesekali
-                  mengirim data pelamar ini ke nomor orang lain, dan tidak ada tanda apa pun saat
-                  itu terjadi.
+                  Link tetap bisa dibuat, lalu salin dan kirim sendiri.
                 </p>
               </>
             )}
@@ -5721,9 +5716,8 @@ function PanelWa({
 
           {lama && (
             <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-isi text-amber-900">
-              Pelamar ini <strong>sudah pernah</strong> dikirimi tautan ujian. Menerbitkan yang
-              baru <strong>mematikan tautan yang lama</strong> — kalau dia sedang mengisinya,
-              isiannya hilang.
+              Pelamar ini <strong>sudah pernah</strong> dikirimi link ujian. Membuat link baru{' '}
+              <strong>mematikan link lama</strong>, dan isian yang sedang dia ketik hilang.
             </p>
           )}
 
@@ -5742,14 +5736,12 @@ function PanelWa({
            * dilihatnya.
            */}
           {kedaluwarsa && (
-            <div className="mt-3 rounded-xl border border-brand-300 bg-white p-3">
-              <p className="text-isi font-semibold text-brand-800">
-                Tautan lamanya cuma kedaluwarsa — bisa dihidupkan lagi
+            <div className="mt-3 rounded-xl border border-zinc-200 bg-white p-3">
+              <p className="text-isi font-semibold text-tinta">
+                Link lamanya cuma kedaluwarsa, bisa dihidupkan lagi
               </p>
-              <p className="mt-1 text-meta text-zinc-600">
-                Tautan yang sudah dipegang kandidat tetap berlaku; yang berubah cuma
-                tanggalnya. <strong>Tidak ada pesan baru yang perlu dikirim</strong>, dan isian
-                yang sedang diketiknya tidak hilang.
+              <p className="mt-1 text-meta text-tinta-redup">
+                Link yang dipegang kandidat berlaku lagi tanpa pesan baru, dan isiannya tetap ada.
               </p>
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <input
@@ -5768,8 +5760,7 @@ function PanelWa({
                 </button>
               </div>
               <p className="mt-2 text-meta text-tinta-redup">
-                Kalau isinya memang harus berubah — pertanyaan ujiannya diperbarui —
-                terbitkan tautan baru di bawah.
+                Buat link baru hanya kalau soal ujiannya berubah.
               </p>
             </div>
           )}
@@ -5932,7 +5923,7 @@ function PanelWa({
               Salin tautan
             </button>
           </div>
-          <p className="mt-1 text-meta text-amber-800">
+          <p className="mt-1 text-meta text-tinta-redup">
             Link ini <strong>tidak ditampilkan lagi</strong> setelah panel ditutup. Kalau hilang,
             buat link baru.
           </p>
@@ -5957,11 +5948,9 @@ function PanelWa({
               // menyuruh menyalin tangan berarti menyuruh mengerjakan sendiri
               // hal yang sudah bisa dikerjakan aplikasi — dan yang dikirim
               // tangan tidak tercatat di "Surat belum terkirim" kalau gagal.
-              <p className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-isi text-amber-900">
-                Nomornya tidak bisa dipakai membuka WhatsApp ({nomor.alasan}).{' '}
-                Kirim lewat email: tutup panel ini, centang baris orangnya, lalu pakai{' '}
-                <strong>“Kirim tautan ujian…”</strong> di bilah yang muncul. Pengiriman email
-                tercatat, dan yang gagal masuk ke “Surat belum terkirim”.
+              <p className="text-meta text-tinta-redup">
+                Nomor ini tidak bisa dipakai untuk WhatsApp ({nomor.alasan}). Kirim lewat email
+                dengan <strong>“Kirim tautan ujian…”</strong> di bilah massal.
               </p>
             )}
             <button
@@ -6003,7 +5992,7 @@ function PanelWa({
  */
 function PeringatanMassalWa() {
   return (
-    <p className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-isi text-amber-900">
+    <p className="text-meta text-tinta-redup">
       <strong>Pengiriman massal hanya lewat email.</strong> Untuk WhatsApp, kirim dari baris
       masing-masing.
     </p>

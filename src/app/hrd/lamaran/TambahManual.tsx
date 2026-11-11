@@ -764,7 +764,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
               yang ditukar adalah catatan pengiriman, dan itu keputusan yang harus
               diambil SEBELUM tombolnya ditekan. */}
           {lewat === 'WA' && (
-            <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-meta text-amber-900">
+            <p className="mt-3 text-meta text-tinta-redup">
               Lewat WhatsApp, Anda sendiri yang menekan kirim. Tidak ada catatan terkirim atau
               gagal.
             </p>
@@ -1172,7 +1172,7 @@ function SetelahSimpan({ hasil, tutup }: { hasil: Hasil; tutup: () => void }) {
           </div>
 
           {!nomor.ok && hasil.terkirim === null && (
-            <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-2 text-meta text-amber-900">
+            <p className="mt-2 text-meta text-amber-800">
               Nomornya tidak bisa dipakai: {nomor.alasan} Salin linknya dan kirim lewat jalur lain.
             </p>
           )}

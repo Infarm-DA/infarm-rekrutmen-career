@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { bacaNomor } from '@/lib/whatsapp';
 import { sebutanLowongan } from '@/lib/lowongan';
 import { opsiLowongan, tandaPilihanDitutup } from '@/lib/lowongan-pilihan';
-import { SUMBER_PILIHAN, perluKeterangan, type SumberPilihan } from '@/lib/sumber-lamaran';
+import { LABEL_SUMBER, SUMBER_PILIHAN, perluKeterangan, type SumberPilihan } from '@/lib/sumber-lamaran';
 import { periksaSunting } from '@/lib/lamaran-sunting';
 import type { LamaranItem, LowonganPilihan } from './LamaranList';
 import { kelasTombol } from '../_ui/Tombol';
@@ -225,6 +225,12 @@ export function SuntingLamaran({
               </option>
             ))}
           </Pilihan>
+          {sumberAsliHilang && (
+            <span className="mt-1 block text-meta text-tinta-redup">
+              Sumber lamaran ini, <strong>{LABEL_SUMBER[lamaran.source]}</strong>, tidak ada di
+              pilihan. Kalau disimpan, sumbernya diganti pilihan di atas.
+            </span>
+          )}
         </Kotak>
         )}
 
@@ -257,14 +263,6 @@ export function SuntingLamaran({
           className={KELAS_ISIAN}
         />
       </Kotak>
-
-      {sumberAsliHilang && !dariEmail && (
-        <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-meta text-amber-900">
-          Lamaran ini tercatat berasal dari <strong>{lamaran.source}</strong>, yang ditetapkan
-          aplikasi sendiri dan tidak ada di daftar pilihan. Menyimpan formulir ini akan
-          menggantinya dengan pilihan di kotak “Dari mana pelamarnya datang”.
-        </p>
-      )}
 
       {/**
        * Akibat mengubah email pada orang yang SUDAH punya sesi tes — dikatakan
