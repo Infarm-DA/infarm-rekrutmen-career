@@ -31,12 +31,12 @@ type Tujuan =
   | 'sourceUrl';
 
 const TUJUAN: { key: Tujuan; label: string; wajib?: boolean; petunjuk?: string }[] = [
-  { key: 'applicantEmail', label: 'Email pelamar', wajib: true, petunjuk: 'tanpa ini link test tidak bisa dikirim' },
+  { key: 'applicantEmail', label: 'Email pelamar', wajib: true, petunjuk: 'tanpa ini link tes tidak bisa dikirim' },
   { key: 'applicantName', label: 'Nama pelamar' },
   { key: 'phone', label: 'No. HP' },
   { key: 'positionApplied', label: 'Posisi dilamar' },
   { key: 'receivedAt', label: 'Tanggal melamar', petunjuk: 'dibaca sebagai hari/bulan/tahun' },
-  { key: 'externalId', label: 'ID lamaran', petunjuk: 'kalau ada — mencegah data ganda lebih akurat' },
+  { key: 'externalId', label: 'ID lamaran', petunjuk: 'kalau ada, data ganda lebih mudah dicegah' },
   { key: 'sourceUrl', label: 'Link profil di Glints' },
 ];
 

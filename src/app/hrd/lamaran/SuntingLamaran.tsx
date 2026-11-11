@@ -137,7 +137,7 @@ export function SuntingLamaran({
      */
     selesai(
       json.tesPerluDisesuaikan
-        ? 'Data lamaran tersimpan. Lowongannya berubah, tapi paket TESNYA belum — ia dibekukan saat link dibuat. Tekan “Sesuaikan tes” pada baris orangnya di tab Psikotes — itu menerbitkan link baru yang harus dikirim ke kandidat.'
+        ? 'Data lamaran tersimpan. Lowongannya berubah, tapi paket tesnya masih yang lama. Tekan “Sesuaikan tes” di baris orangnya di tab Psikotes, lalu kirim link barunya.'
         : undefined,
     );
   }
@@ -276,10 +276,8 @@ export function SuntingLamaran({
        */}
       {lamaran.testSessionId && email.trim().toLowerCase() !== lamaran.applicantEmail && (
         <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-meta text-amber-900">
-          Orang ini sudah punya sesi tes. Alamat barunya akan dipakai untuk surat{' '}
-          <strong>berikutnya</strong>; undangan yang terlanjur berangkat ke alamat lama tidak bisa
-          ditarik kembali. Kalau linknya perlu dikirim ulang, pakai tombol{' '}
-          <strong>Lihat link tes</strong> di tab Psikotes — bukan menerbitkan link baru.
+          Undangan yang sudah terkirim ke alamat lama tidak bisa ditarik. Untuk mengirim ulang ke
+          alamat baru, pakai <strong>Kirim ulang undangan</strong> di tab Psikotes.
         </p>
       )}
 

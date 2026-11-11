@@ -63,7 +63,7 @@ export function FormMasuk() {
             Infarm Rekrutmen
           </h1>
           <p className="mt-1.5 text-center text-dasar text-tinta-redup">
-            Masuk untuk melihat hasil test kandidat.
+            Masuk ke dashboard rekrutmen.
           </p>
 
           <div className="mt-8 space-y-5">

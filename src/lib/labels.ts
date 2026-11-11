@@ -218,13 +218,13 @@ export const tabLamaranLabel: Record<
     text: 'Inbox',
     urut: 1,
     keterangan:
-      'Lamaran yang CV-nya belum diputuskan. Yang lolos dipindahkan ke Lolos CV — posisinya dipetakan saat itu, sekali saja.',
+      'Lamaran yang CV-nya belum diputuskan. Posisinya dipilih saat dipindah ke Lolos CV.',
   },
   LOLOS_CV: {
     text: 'Lolos CV',
     urut: 2,
     keterangan:
-      'Posisi sudah dipetakan. Kirim prescreening (beserta SoW) dari sini, lalu tinjau jawabannya. “Lanjut ke psikotes” hanya memindahkan kandidat — tidak mengirim apa pun.',
+      'Kirim prescreening (beserta SoW) dari sini, lalu tinjau jawabannya. Tombol “Lanjut” hanya memindahkan kandidat, tidak mengirim apa pun.',
   },
   PSIKOTES: {
     text: 'Psikotes',
@@ -244,7 +244,7 @@ export const tabLamaranLabel: Record<
     text: 'Interview',
     urut: 5,
     keterangan:
-      'Lolos tahap sebelumnya — tes teknis, psikotes, atau langsung dari Lolos CV kalau lowongannya tidak memakai keduanya. Atur jadwal, kirim undangannya ke kandidat & pewawancara, beserta form data diri.',
+      'Lolos tahap sebelumnya. Atur jadwal, lalu kirim undangan ke kandidat (beserta formulir data diri) dan ke pewawancara.',
   },
   HASIL_INTERVIEW: {
     text: 'Hasil interview',
@@ -272,13 +272,13 @@ export const tabLamaranLabel: Record<
     // tab "Tunda" tersendiri dibuang. Keterangannya menyebut keduanya, supaya
     // yang membukanya tidak mengira isinya cuma pembanding setelah tes.
     keterangan:
-      'Ditahan dan belum ditutup — baik yang ditunda di tahap CV maupun yang disimpan sebagai pembanding. Bisa dibuka kembali kapan pun.',
+      'Ditahan di tahap mana pun, belum ditutup. Bisa dikembalikan kapan saja lewat “Batalkan cadangan” di menu ⋯.',
   },
   MENGUNDURKAN_DIRI: {
     text: 'Mengundurkan diri',
     urut: 10,
     keterangan:
-      'Kandidat yang mengundurkan diri — di tahap mana pun, termasuk yang menolak penawaran. Sengaja terpisah dari Tidak lolos: orang ini kita inginkan, dia yang tidak mau. Tahapnya tertulis di tiap baris.',
+      'Kandidat yang mundur di tahap mana pun, termasuk yang menolak penawaran. Tahapnya tertulis di tiap baris.',
   },
   TIDAK_LOLOS: {
     text: 'Tidak lolos',

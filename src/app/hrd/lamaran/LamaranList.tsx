@@ -1477,9 +1477,8 @@ export default function LamaranList({
               penerima: [penerimaDari(it)],
               catatan: (
                 <>
-                  <strong>Link tesnya tidak berubah</strong> — yang lama tetap berlaku, tidak ada
-                  yang diterbitkan dan tidak ada yang dimatikan. Alamatnya dibaca ulang, jadi kalau
-                  baru dibetulkan lewat “Ubah data”, surat ini yang berangkat ke alamat barunya.
+                  <strong>Linknya tetap yang lama</strong>, tidak ada link baru. Surat dikirim ke
+                  alamat yang tercatat sekarang, termasuk yang baru dibetulkan lewat “Ubah data”.
                 </>
               ),
               jalankan: () => void kirimUlangUndangan(it),
@@ -2178,13 +2177,11 @@ export default function LamaranList({
     }
     if (json.terkirim) {
       setNotice(
-        `Undangan tes dikirim ulang ke ${json.tujuan}. Link yang dipakai tetap yang lama — ` +
-          'kalau kandidat sudah menerima yang pertama, keduanya membuka tes yang sama.',
+        `Undangan tes dikirim ulang ke ${json.tujuan}. Linknya tetap yang lama, jadi kedua surat membuka tes yang sama.`,
       );
     } else {
       setError(
-        `Undangannya tetap tidak terkirim ke ${json.tujuan}. ${json.alasan ?? ''} ` +
-          'Kegagalan ini tercatat di “Surat belum terkirim”.',
+        `Undangan ke ${json.tujuan} masih gagal terkirim. ${json.alasan ?? ''} Kirim ulang dari “Surat belum terkirim”.`,
       );
     }
     router.refresh();
@@ -2282,8 +2279,8 @@ export default function LamaranList({
     setBukaFor(null);
     setNotice(
       `Sesi ${bukaLamaran.applicantName ?? bukaLamaran.applicantEmail} dibuka kembali sampai ` +
-        `${waktuTampil(json.expiresAt as string)}. Link yang sudah dipegang kandidat berlaku lagi — ` +
-        'tidak ada surat baru yang dikirim, jadi kabari sendiri kalau perlu. ' +
+        `${waktuTampil(json.expiresAt as string)}. Link lama kandidat berlaku lagi. ` +
+        'Aplikasi tidak mengirim surat, jadi kabari kandidatnya sendiri. ' +
         `Yang bisa dikerjakan: ${terbuka.join(', ')}.` +
         (tertutup.length > 0 ? ` Tetap tertutup: ${tertutup.join(', ')}.` : ''),
     );
@@ -2468,7 +2465,7 @@ export default function LamaranList({
     if (gagal.length > 0) {
       // Yang gagal disebut satu per satu. "3 dari 12 gagal" tanpa nama berarti
       // HRD harus menebak siapa yang perlu diulang.
-      setError(`${gagal.length} gagal — ${gagal.join(' · ')}`);
+      setError(`${gagal.length} gagal: ${gagal.join(' · ')}`);
     }
     if (berhasil > 0) setNotice(kabar(berhasil));
   }
@@ -2532,12 +2529,12 @@ export default function LamaranList({
     setPilih([]);
     router.refresh();
 
-    if (gagal.length > 0) setError(`${gagal.length} perlu diperiksa — ${gagal.join(' · ')}`);
+    if (gagal.length > 0) setError(`${gagal.length} perlu diperiksa: ${gagal.join(' · ')}`);
     if (terkirim > 0) {
       setNotice(
         `${terkirim} ${jenis === 'UJIAN' ? 'tautan ujian' : 'tautan form kandidat'} dikirim lewat email.` +
           (terbitTanpaEmail > 0
-            ? ` ${terbitTanpaEmail} tautan terbit tapi suratnya gagal — ada di "Surat belum terkirim".`
+            ? ` ${terbitTanpaEmail} link dibuat tapi emailnya gagal. Kirim ulang dari "Surat belum terkirim".`
             : ''),
       );
     }
@@ -2609,7 +2606,7 @@ export default function LamaranList({
     setPilih([]);
     router.refresh();
 
-    if (gagal.length > 0) setError(`${gagal.length} perlu diperiksa — ${gagal.join(' · ')}`);
+    if (gagal.length > 0) setError(`${gagal.length} perlu diperiksa: ${gagal.join(' · ')}`);
     if (terkirim > 0) {
       setNotice(`${terkirim} undangan interview beserta form kandidatnya dikirim lewat email.`);
     }
@@ -2721,8 +2718,8 @@ export default function LamaranList({
 
       {sesiTanpaLamaran > 0 && (
         <p className={`${KELAS_KARTU} px-3.5 py-3 text-isi text-zinc-600`}>
-          Ada <strong>{sesiTanpaLamaran}</strong> kandidat yang dibuatkan link tes langsung tanpa
-          lewat lamaran. Mereka <strong>tidak muncul di halaman ini</strong> — bukanya di{' '}
+          Ada <strong>{sesiTanpaLamaran}</strong> kandidat yang dibuatkan link tes tanpa lamaran.
+          Mereka <strong>tidak muncul di halaman ini</strong>, tapi ada di{' '}
           <Link href="/hrd" className={KELAS_TAUTAN}>
             halaman Kandidat
           </Link>
@@ -2752,7 +2749,7 @@ export default function LamaranList({
                 </>
               ) : (
                 tab === 'BELUM_SCREENING'
-                  ? 'Satu pop-up yang sama dengan tombol di baris — hanya isinya banyak orang.'
+                  ? 'Jendelanya sama dengan tombol di baris, untuk banyak orang sekaligus.'
                   : tab === 'LOLOS_CV' || tab === 'PSIKOTES'
                     ? 'Masing-masing memakai isi dan template lowongannya sendiri. WhatsApp tampil sebagai antrean yang Anda buka satu per satu.'
                     : 'Yang dipilih dikerjakan satu per satu; yang gagal disebut namanya.'
@@ -2773,7 +2770,7 @@ export default function LamaranList({
                       const aplikasi = terpilih.filter((i) => !(i.modePrescreening === 'WHATSAPP' && !i.prescreening));
                       if (wa.length > 0 && aplikasi.length > 0) {
                         setNotice(
-                          `Yang dicentang mencampur dua cara prescreening — kirim terpisah. Lewat WhatsApp: ${wa
+                          `Yang dicentang mencampur dua cara prescreening. Kirim terpisah. Lewat WhatsApp: ${wa
                             .map((i) => i.applicantName ?? i.applicantEmail)
                             .join(', ')}. Lewat aplikasi: ${aplikasi
                             .map((i) => i.applicantName ?? i.applicantEmail)
@@ -2938,7 +2935,7 @@ export default function LamaranList({
               )}{' '}
               terputus di tengah.
             </strong>{' '}
-            Menurut server — bukan menurut peramban ini:
+            Menurut catatan server:
           </p>
           <p className="mt-1">
             Sudah diproses: {terputus.sudah.length > 0 ? terputus.sudah.join(', ') : 'belum ada'}.
@@ -3339,9 +3336,9 @@ export default function LamaranList({
         <tr>
           <td colSpan={KOLOM_TABEL} className="px-4 py-12 text-center text-isi text-tinta-redup">
             {totalLamaran === 0
-              ? 'Belum ada lamaran tercatat. Tekan “+ Input lamaran” untuk mengetik pelamar satu per satu, mengimpor CSV, atau menarik lamaran dari mailbox.'
+              ? 'Belum ada lamaran. Tekan “+ Input lamaran” untuk menarik email, mengetik manual, atau mengimpor CSV.'
               : tab === 'BELUM_SCREENING'
-                ? 'Tidak ada lamaran yang menunggu discreening. Semua sudah diputuskan.'
+                ? 'Tidak ada lamaran yang menunggu diputuskan.'
                 : `Belum ada lamaran di “${tabLamaranLabel[tab].text}”.`}
           </td>
         </tr>
@@ -4024,7 +4021,7 @@ export default function LamaranList({
                     router.refresh();
                   } catch {
                     setError(
-                      'Sambungan terputus. Tautannya belum tentu gagal — muat ulang halaman dan periksa dulu sebelum menerbitkan lagi.',
+                      'Koneksi terputus, tapi linknya mungkin sudah dibuat. Muat ulang halaman dan periksa dulu sebelum membuat lagi.',
                     );
                   } finally {
                     setBusy(null);
@@ -4059,7 +4056,7 @@ export default function LamaranList({
                     // itu justru gunanya jalur ini, dan HRD yang mengira ada
                     // pesan baru akan menunggu balasan yang tidak akan datang.
                     setNotice(
-                      `Tautan ujian dibuka kembali sampai ${sampai}. Tautan yang sudah dipegang kandidat berlaku lagi — tidak ada pesan baru yang dikirim.`,
+                      `Link ujian dibuka kembali sampai ${sampai}. Link lama kandidat berlaku lagi, tanpa pesan baru.`,
                     );
                     router.refresh();
                   } catch {
@@ -4256,7 +4253,7 @@ export default function LamaranList({
           judulKecil={sunting ? undefined : 'Rincian lamaran'}
           keterangan={
             sunting
-              ? 'Yang bisa diubah di sini hanya keterangan yang diketik orang. Tahap, sesi tes, dan jawaban kandidat tidak ikut — masing-masing punya tombolnya sendiri.'
+              ? 'Tahap, tes, dan jawaban kandidat tidak bisa diubah di sini.'
               : undefined
           }
           aksiKepala={
@@ -4785,7 +4782,7 @@ export default function LamaranList({
                 positionId: per.get(id)!.positionId,
                 telepon: per.get(id)!.telepon,
               }),
-              (n) => `${n} kandidat dipindahkan. Tidak ada pesan yang dikirim — kirim dari tab tujuannya.`,
+              (n) => `${n} kandidat dipindahkan. Belum ada pesan yang dikirim. Kirim dari tab tujuannya.`,
             );
           }}
         />
@@ -4838,9 +4835,8 @@ export default function LamaranList({
           }
         >
           <p className="text-isi text-amber-900">
-            Link yang sekarang akan <strong>langsung berhenti bekerja</strong>. Kalau kandidat menyimpannya, dia perlu
-            link yang baru. Progres dan jawaban yang sudah masuk tidak hilang. Sesudahnya jendela kirim (email atau
-            antrean WhatsApp) terbuka — sampai link barunya terkirim, barisnya berlencana merah “link baru belum dikirim”.
+            Link yang sekarang <strong>langsung mati</strong>, tapi jawaban yang sudah masuk tetap tersimpan.
+            Sesudah ini, kirim link barunya lewat jendela kirim yang terbuka.
           </p>
           {relinkGalat && <p className="mt-2 text-meta text-rose-700">{relinkGalat}</p>}
         </Modal>
@@ -4858,8 +4854,8 @@ export default function LamaranList({
               hasil.dibuang.length ? `dikeluarkan ${hasil.dibuang.join(', ')}` : null,
             ].filter(Boolean);
             setNotice(
-              `Tes ${sesuaikanFor.nama} disesuaikan (${bagian.join('; ')}) dan LINK BARU diterbitkan — ` +
-                'link lamanya sudah tidak berlaku. Kirim link barunya ke kandidat.',
+              `Tes ${sesuaikanFor.nama} disesuaikan (${bagian.join(' · ')}) dan link baru sudah dibuat. ` +
+                'Link lama sudah mati, jadi kirim link barunya ke kandidat.',
             );
             setKirimFor({ jenis: 'PSIKOTES', ids: [sesuaikanFor.lamaranId], ulang: { nama: sesuaikanFor.nama } });
             setSesuaikanFor(null);
@@ -4891,7 +4887,7 @@ export default function LamaranList({
             setKirimFor(null);
             setPilih([]);
             setNotice(kabar);
-            setError(gagal.length > 0 ? `${gagal.length} gagal — ${gagal.join(' · ')}` : null);
+            setError(gagal.length > 0 ? `${gagal.length} gagal: ${gagal.join(' · ')}` : null);
             router.refresh();
           }}
           onAntrean={(butir) => {
@@ -4996,7 +4992,7 @@ export default function LamaranList({
             setHasilFor(null);
             setPilih([]);
             setNotice(kabar);
-            setError(gagal.length > 0 ? `${gagal.length} gagal — ${gagal.join(' · ')}` : null);
+            setError(gagal.length > 0 ? `${gagal.length} gagal: ${gagal.join(' · ')}` : null);
             router.refresh();
           }}
           onAntrean={(butir) => {
@@ -5144,7 +5140,7 @@ export default function LamaranList({
              */}
             <p className="text-isi text-zinc-700">
               Ini <strong className="text-tinta">link yang sama</strong> dengan yang sudah
-              dikirim — bukan link baru. Yang lama tetap berlaku, dan tidak ada yang dimatikan.
+              dikirim, bukan link baru. Tidak ada link yang dimatikan.
             </p>
 
             {linkError && (
@@ -5199,8 +5195,8 @@ export default function LamaranList({
           judul={`Buka kembali sesi — ${bukaLamaran.applicantName ?? bukaLamaran.applicantEmail}`}
           keterangan={
             <>
-              Link yang <strong>sudah dipegang kandidat</strong> berlaku lagi. Tidak ada link baru,
-              dan tidak ada surat yang dikirim aplikasi — kabari sendiri lewat WhatsApp atau email.
+              Link yang <strong>sudah dipegang kandidat</strong> berlaku lagi. Aplikasi tidak
+              mengirim surat, jadi kabari kandidatnya sendiri.
             </>
           }
         >
@@ -5225,8 +5221,8 @@ export default function LamaranList({
                     </>
                   ) : (
                     <>
-                      Masih berlaku sampai <strong>{waktuTampil(bukaKeadaan.expiresAt)}</strong> —
-                      yang ini memajukan batasnya, bukan menghidupkan yang mati.
+                      Masih berlaku sampai <strong>{waktuTampil(bukaKeadaan.expiresAt)}</strong>.
+                      Tanggal di bawah jadi batas barunya.
                     </>
                   )}
                 </p>
@@ -5249,11 +5245,8 @@ export default function LamaranList({
                       {bukaKeadaan.tetapTertutup.length > 0 && (
                         <p className="rounded-xl border border-zinc-200 bg-white p-3 text-zinc-600">
                           <strong>Tetap tertutup:</strong>{' '}
-                          {bukaKeadaan.tetapTertutup.join(', ')} — sudah dikerjakan atau waktunya
-                          habis. Ini tidak bisa dilonggarkan: skor CFIT dan Kraepelin
-                          dibandingkan antar kandidat, dan waktu tambahan mengubah angkanya tanpa
-                          memunculkan apa pun. Kalau perlu diulang dari awal, buatkan{' '}
-                          <strong>sesi baru</strong> — hasil lamanya tetap tersimpan.
+                          {bukaKeadaan.tetapTertutup.join(', ')} (sudah dikerjakan atau waktunya
+                          habis). Tes ini tidak bisa dibuka lagi.
                         </p>
                       )}
                     </div>
@@ -5299,8 +5292,7 @@ export default function LamaranList({
                           kode: membuka kembali sesi berarti memberi satu orang
                           kesempatan yang tidak diberikan kepada yang lain. */}
                       <p className="mt-1 text-meta text-tinta-redup">
-                        Tercatat beserta nama Anda. Pertanyaan “kenapa dia boleh” datang
-                        berbulan-bulan kemudian, dan catatan ini satu-satunya yang menjawabnya.
+                        Alasan ini tercatat beserta nama Anda.
                       </p>
                       {bukaMasalahAlasan && (
                         <p className="mt-1 text-meta text-rose-600">{bukaMasalahAlasan}</p>
@@ -5941,8 +5933,8 @@ function PanelWa({
             </button>
           </div>
           <p className="mt-1 text-meta text-amber-800">
-            Tautan ini <strong>tidak bisa ditampilkan lagi</strong> setelah panel ditutup — yang
-            tersimpan hanya sidiknya. Kalau hilang, terbitkan yang baru.
+            Link ini <strong>tidak ditampilkan lagi</strong> setelah panel ditutup. Kalau hilang,
+            buat link baru.
           </p>
 
           <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -6012,14 +6004,8 @@ function PanelWa({
 function PeringatanMassalWa() {
   return (
     <p className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-isi text-amber-900">
-      <strong>Pengiriman massal hanya lewat email.</strong> WhatsApp tidak bisa diborong — tombol
-      kirim terakhirnya ditekan orang, jadi “massal” di sana berarti membuka puluhan jendela
-      sekaligus. Kalau ada satu-dua orang yang harus lewat WhatsApp, kirimkan lewat menu{' '}
-      <strong>Tindakan</strong> di barisnya masing-masing.
-      <span className="mt-1 block text-meta">
-        Lewat email pengirimannya <strong>tercatat</strong>: yang gagal masuk ke “Surat belum
-        terkirim” dan bisa dikirim ulang. Lewat WhatsApp tidak ada catatan sama sekali.
-      </span>
+      <strong>Pengiriman massal hanya lewat email.</strong> Untuk WhatsApp, kirim dari baris
+      masing-masing.
     </p>
   );
 }
