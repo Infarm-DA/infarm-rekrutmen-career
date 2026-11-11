@@ -380,9 +380,7 @@ export default function NormaPanel({
                   </table>
                 </div>
                 <p className="mt-3 text-meta text-tinta-redup">
-                  Baris pertama dan terakhir tiap tabel berlaku terbuka (nilai di luar tabel memakai baris terdekat).
-                  Sel yang dikosongkan tetap kosong — skor standarnya tampil kosong beserta peringatan, tidak diisi
-                  angka hasil interpolasi. Nilai semula terbaca saat kursor diarahkan ke sel kuning.
+                  Nilai di luar tabel memakai baris terdekat. Sel kosong tetap kosong, tidak diisi tebakan.
                 </p>
               </>
             )

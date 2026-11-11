@@ -244,7 +244,7 @@ export function SessionActions({
       {newLink && (
         <div className="mt-4 rounded-lg border border-brand-200 bg-brand-25 p-4">
           <p className="mb-2 text-isi font-medium text-brand-800">
-            Link baru dibuat. Salin sekarang — link ini tidak bisa ditampilkan lagi.
+            Link baru sudah dibuat. Salin sekarang, link ini tidak ditampilkan lagi.
           </p>
           <div className="flex flex-col gap-2 sm:flex-row">
             <input
@@ -270,7 +270,7 @@ export function SessionActions({
       )}
 
       {kabar && (
-        <p className="mt-4 rounded-lg border border-brand-200 bg-brand-25 p-3 text-isi text-brand-800">{kabar}</p>
+        <p className="mt-4 text-isi text-brand-800">{kabar}</p>
       )}
 
       {kirimUlang && (
@@ -315,9 +315,9 @@ export function SessionActions({
       )}
 
       {panel === 'cancel' && (
-        <div className="mt-4 rounded-lg border border-rose-200 bg-rose-50 p-4">
-          <label className="mb-1 block text-isi font-medium text-rose-900" htmlFor="cancel-reason">
-            Alasan pembatalan <span className="font-normal text-rose-700">(opsional, tercatat)</span>
+        <div className="mt-4 rounded-lg border border-zinc-200 bg-zinc-50 p-4">
+          <label className={`mb-1 block ${KELAS_LABEL}`} htmlFor="cancel-reason">
+            Alasan pembatalan <span className="font-normal text-tinta-redup">(opsional, tercatat)</span>
           </label>
           <textarea
             id="cancel-reason"
@@ -325,7 +325,7 @@ export function SessionActions({
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             placeholder="mis. kandidat mengundurkan diri"
-            className="w-full rounded-lg border border-rose-200 px-3 py-2 text-isi"
+            className={`${KELAS_ISIAN} w-full`}
           />
           <div className="mt-2 flex gap-2">
             <button
@@ -342,7 +342,7 @@ export function SessionActions({
               Jangan jadi
             </button>
           </div>
-          <p className="mt-2 text-meta text-rose-700">
+          <p className="mt-2 text-meta text-tinta-redup">
             Bisa diaktifkan kembali kapan saja. Tidak ada data yang dihapus.
           </p>
         </div>
@@ -478,8 +478,8 @@ export function ExtraTimeButton({
             <>
               <p className="m-0 rounded-[10px] border border-amber-200 bg-amber-50 px-3 py-2.5 text-amber-900">
                 Tes ini <strong>sudah tertutup</strong>. Menambah waktu membukanya lagi untuk{' '}
-                <strong>{nama}</strong>, dihitung dari sekarang. Hasilnya jadi tidak setara dengan
-                kandidat lain.
+                <strong>{nama}</strong>, dihitung dari sekarang, dan hasilnya jadi tidak setara
+                dengan kandidat lain.
               </p>
               <label className={`block ${KELAS_LABEL}`} htmlFor={`alasan-${attemptId}`}>
                 Alasan (wajib, tercatat)

@@ -209,15 +209,6 @@ export default async function ResultDetailPage({
           ` · dikirim ke ${salinan.length} user${salinanBeda.length > 0 ? ' — sebagian melihat versi lain (lihat di bawah)' : ', sama dengan yang dilihat user'}`}
       </p>
 
-      {normaBeda && (
-        <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
-          Hasil ini dihitung dengan norma {result.normTable!.name} versi {result.normTable!.version}. Norma yang
-          berlaku sekarang versi {normaBerlaku!.version}. &quot;Hitung ulang&quot; (hanya admin) meminta versi norma
-          dipilih tegas dan memakai rumus hasil ini sendiri; angka sebelumnya tetap tercatat di riwayat, dan yang
-          sudah dikirim ke user tidak berubah.
-        </p>
-      )}
-
       {result.errorMessage && (
         <p className="mt-4 rounded-lg border border-rose-200 bg-rose-50 p-4 text-isi text-rose-800">
           Perhitungan gagal: {result.errorMessage}

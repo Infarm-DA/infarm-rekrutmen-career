@@ -92,7 +92,7 @@ export default function SaklarTes({
             Matikan {nama}? Tes ini tidak bisa dikirim lagi. Link yang sudah dikirim tetap berlaku.
           </p>
           {lowonganDibuka.length > 0 && (
-            <p className="mt-1.5 text-rose-800">
+            <p className="mt-1.5">
               Masih dipakai lowongan <strong>{lowonganDibuka.join(', ')}</strong>. Link tes baru untuk
               lowongan itu akan gagal dibuat.
             </p>

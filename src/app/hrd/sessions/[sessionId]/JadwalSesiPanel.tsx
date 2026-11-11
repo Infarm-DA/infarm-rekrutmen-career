@@ -67,11 +67,7 @@ export default function JadwalSesiPanel({
           {ringkas ? 'Ubah jadwal' : 'Atur jadwal & kirim'}
         </button>
       </div>
-      <p className="mt-2 text-meta text-tinta-redup">
-        Jendelanya sama dengan Progress rekrutmen — saluran kandidat, formulir data diri, dan Lembar Kandidat untuk
-        para penilai diatur di sana.
-      </p>
-      {kabar && <p className="mt-3 rounded-xl bg-brand-50 p-3 text-isi text-brand-800">{kabar}</p>}
+      {kabar && <p className="mt-3 text-isi text-brand-800">{kabar}</p>}
 
       {buka && (
         <Modal tutup={() => setBuka(false)} label="Jadwal interview" tinggiTetap={Boolean(bahan) && !galat}>

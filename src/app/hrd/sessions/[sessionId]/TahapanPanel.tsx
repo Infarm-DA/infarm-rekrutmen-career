@@ -182,7 +182,7 @@ export function TahapanPanel(p: TahapanProps) {
 
       {/* Kalimat ini menentukan apakah tombol ditekan dengan tenang. Tanpa itu,
           orang wajar mengira "Penawaran dikirim" berarti aplikasinya mengirim. */}
-      <p className="mt-3 rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-meta text-zinc-600">
+      <p className="mt-3 text-meta text-tinta-redup">
         <strong>Bagian ini tidak mengirim surat apa pun.</strong> Anda hanya mencatat kejadiannya.
       </p>
 
@@ -574,14 +574,14 @@ export function TahapanPanel(p: TahapanProps) {
           dibiarkan hilang tanpa penjelasan — tombol yang tidak muncul terbaca
           sebagai aplikasi rusak. */}
       {!bolehPenawaran && (
-        <p className="mt-4 rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-meta text-tinta-redup">
+        <p className="mt-4 text-meta text-tinta-redup">
           {p.hasil
             ? 'Tahap penawaran hanya untuk kandidat yang hasil interviewnya “lolos”.'
             : 'Catat hasil interview dulu. Tahap penawaran muncul setelahnya.'}
         </p>
       )}
       {bolehPenawaran && !bolehMasuk && (
-        <p className="mt-4 rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-meta text-tinta-redup">
+        <p className="mt-4 text-meta text-tinta-redup">
           {p.offerStatus
             ? 'Catatan masuk kerja hanya untuk penawaran yang sudah diterima kandidat.'
             : 'Catat penawaran dulu — tahap masuk kerja muncul setelah penawarannya diterima.'}

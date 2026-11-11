@@ -206,7 +206,7 @@ export default function SimulasiPanel({
         </p>
 
         {tersedia.length === 0 ? (
-          <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
+          <p className="mt-4 text-meta text-tinta-redup">
             Belum ada tes yang aktif. Admin bisa menyalakannya di tab <strong>Tes</strong>.
           </p>
         ) : (
@@ -347,8 +347,8 @@ export default function SimulasiPanel({
           </p>
           {tanyaHapus.mode === 'REKAM_VIDEO' && (
             <p className="m-0 rounded-[10px] border border-amber-200 bg-amber-50 px-3 py-2.5 text-amber-900">
-              Ini simulasi <strong>rekam video</strong>. Kalau perekaman belum selesai, tab yang sedang
-              dipakai merekam akan berhenti bekerja.
+              Ini simulasi <strong>rekam video</strong>. Kalau perekaman belum selesai, tab yang dipakai
+              merekam ikut berhenti.
             </p>
           )}
         </Penegasan>

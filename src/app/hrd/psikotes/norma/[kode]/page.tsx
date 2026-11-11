@@ -221,9 +221,16 @@ export default async function NormaPage({
               (`polaDiscTanpaRumus`). Aturan tidak pernah diisi aplikasi; pola
               ini menunggu psikolog. */}
           {tab === 'aturan' && kode === 'DISC' && (
-            <section id="tanpa-aturan" className="scroll-mt-20 rounded-xl border border-amber-200 bg-amber-50 p-4 text-isi text-amber-900">
+            <section
+              id="tanpa-aturan"
+              className={`scroll-mt-20 ${
+                polaTanpaAturan.length === 0
+                  ? 'text-meta text-tinta-redup'
+                  : 'rounded-xl border border-amber-200 bg-amber-50 p-4 text-isi text-amber-900'
+              }`}
+            >
               <div className="flex flex-wrap items-center gap-2">
-                <strong className="font-semibold">
+                <strong className={polaTanpaAturan.length === 0 ? 'font-normal' : 'font-semibold'}>
                   {polaTanpaAturan.length === 0
                     ? 'Semua kombinasi tanda sudah punya aturan.'
                     : `${polaTanpaAturan.length} kombinasi belum ada aturannya`}
@@ -247,9 +254,7 @@ export default async function NormaPage({
                     ))}
                   </ul>
                   <p className="mt-2 max-w-baca text-meta">
-                    Line yang tandanya jatuh ke pola ini tampil tanpa profil dan diberi peringatan &quot;perlu penilaian
-                    psikolog&quot;. Aturannya hanya dari dokumen psikolog — tambahkan lewat &quot;Ubah aturan di layar&quot;
-                    atau unggah berkas aturan, setelah psikolog menetapkannya.
+                    Line dengan pola ini tampil tanpa profil. Aturannya ditambahkan setelah psikolog menetapkannya.
                   </p>
                 </>
               )}
@@ -269,7 +274,7 @@ export default async function NormaPage({
           />
           )}
           <p className="max-w-baca text-meta text-tinta-redup">
-            Kalimat dan aturan hanya dari dokumen HRD atau psikolog — yang dikosongkan ditolak, tidak diisi apa pun.{' '}
+            Kalimat dan aturan hanya dari dokumen HRD atau psikolog.{' '}
             {kode === 'PAPI' && 'Butir tafsir per rentang skor bagian dari norma (tab Norma), karena berversi bersama batasnya. '}
             {kode === 'DISC' && 'Aturan penentuan No Profil ada di tab Aturan profil; jumlahnya tetap 40. '}
           </p>
@@ -456,9 +461,7 @@ export default async function NormaPage({
             </>
           )}
           <p className="max-w-baca text-meta text-tinta-redup">
-            Versi lama tidak pernah dihapus — hasil kandidat merujuk versi norma DAN versi tafsir yang dipakai saat dihitung.
-            Sidik adalah SHA-256 atas isi datanya. Dari terminal: <code>npm run periksa:norma</code>,{' '}
-            <code>npm run import:tafsir -- --kode {kode} --periksa</code>.
+            Versi lama tidak pernah dihapus.
           </p>
         </>
       )}
@@ -485,25 +488,17 @@ function BandingRepo({
   jenis: 'CSV' | 'berkas';
 }) {
   return (
-    <div
-      className={`rounded-xl border px-4 py-3 text-isi ${
-        sama || tidakTerbaca ? 'border-brand-200 bg-brand-50 text-brand-800' : 'border-amber-200 bg-amber-50 text-amber-900'
-      }`}
+    <p
+      className={`m-0 text-meta ${sama || tidakTerbaca ? 'text-tinta-redup' : 'text-amber-800'}`}
+      title={`Berkas repo: ${berkas.join(' + ')}. Versi berlaku: ${versi}${lewatLayar ? ', dibuat lewat layar' : ''}.`}
     >
-      {tidakTerbaca ? (
-        <>Berkas di repo tidak terbaca di server ini, jadi kesamaannya dengan versi berlaku tidak bisa dipastikan.</>
-      ) : sama ? (
-        <>
-          Berkas di repo ({berkas.join(' + ')}) sama persis dengan versi {versi} yang berlaku.
-        </>
-      ) : (
-        <>
-          Versi {versi} yang berlaku <strong>berbeda</strong> dari berkas di repo ({berkas.join(' + ')})
-          {lewatLayar ? ', karena dibuat lewat layar' : ''}.{' '}
-          {bolehUbah ? `Unduh ${jenis} versi ini (tab Riwayat versi) lalu commit ke repo` : `Minta admin mengunduh ${jenis} versi ini lalu meng-commit-nya ke repo`},
-          supaya impor berikutnya dari terminal tidak mengembalikan isi lama.
-        </>
-      )}
-    </div>
+      {tidakTerbaca
+        ? 'Berkas di repo tidak terbaca di server ini, jadi kesamaannya belum bisa dipastikan.'
+        : sama
+          ? 'Sama dengan berkas di repo.'
+          : bolehUbah
+            ? 'Berbeda dari berkas di repo. Unduh versi ini di tab Riwayat versi untuk disamakan.'
+            : 'Berbeda dari berkas di repo. Admin bisa mengunduh versi ini di tab Riwayat versi untuk disamakan.'}
+    </p>
   );
 }

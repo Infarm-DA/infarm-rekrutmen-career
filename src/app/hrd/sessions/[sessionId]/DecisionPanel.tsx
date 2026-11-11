@@ -143,7 +143,7 @@ export function DecisionPanel({
       </p>
 
       {!adaHasil && (
-        <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
+        <p className="mt-4 text-meta text-tinta-redup">
           Belum ada tes yang selesai, jadi keputusan belum bisa dicatat.
         </p>
       )}
@@ -157,17 +157,17 @@ export function DecisionPanel({
           di bawah halaman ini, yang mencatat terkirim atau tidaknya. */}
       {emailStatus && (
         <p
-          className={`mt-4 rounded-lg border p-3 text-isi ${
+          className={`mt-4 text-isi ${
             emailStatus.terkirim
-              ? 'border-brand-200 bg-brand-50 text-brand-800'
-              : 'border-amber-200 bg-amber-50 text-amber-900'
+              ? 'text-brand-800'
+              : 'rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900'
           }`}
         >
           {emailStatus.terkirim ? (
-            'Surat pemberitahuan sudah dikirim ke pelamar.'
+            'Surat penolakan sudah dikirim ke kandidat.'
           ) : (
             <>
-              <strong>Keputusan tersimpan, tetapi suratnya tidak terkirim.</strong>{' '}
+              <strong>Keputusan tersimpan, tapi surat penolakan tidak terkirim.</strong>{' '}
               {emailStatus.sebab === 'DIMATIKAN'
                 ? 'Surat penolakan sedang dimatikan di pengaturan server.'
                 : emailStatus.sebab === 'BELUM_DIATUR'
@@ -327,7 +327,7 @@ export function DecisionPanel({
           {decision === 'REJECTED' && (
             <p className="m-0 rounded-[10px] border border-amber-200 bg-amber-50 px-3 py-2.5 text-amber-900">
               Surat penolakan yang sudah terkirim <strong>tidak bisa ditarik</strong>. Kalau kandidat
-              sudah menerimanya, kabari dia secara terpisah.
+              sudah menerimanya, kabari dia sendiri.
             </p>
           )}
         </Penegasan>

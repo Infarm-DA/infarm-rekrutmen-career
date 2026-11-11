@@ -129,7 +129,7 @@ export default async function HasilGabunganPage({ params }: { params: { sessionI
               </header>
 
               {belumSiap.length > 0 && (
-                <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-isi text-amber-900">
+                <p className="mt-4 text-meta text-tinta-redup">
                   {belumSiap.length} tes belum punya hasil:{' '}
                   {belumSiap.map((a) => a.testDefinition.name).join(', ')}. Yang tampil di bawah hanya
                   hasil yang sudah ada.
