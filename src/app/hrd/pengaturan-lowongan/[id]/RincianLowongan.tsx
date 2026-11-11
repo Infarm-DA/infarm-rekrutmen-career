@@ -100,6 +100,9 @@ const judulKartu = 'text-dasar font-bold text-tinta';
 const catatan = 'mt-1 text-meta leading-relaxed text-tinta-redup';
 const kotakAmber =
   'mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-meta leading-relaxed text-amber-900';
+// Peringatan yang tidak menahan apa pun: baris amber tanpa kotak, supaya satu
+// kartu cuma punya satu kotak berwarna.
+const barisAmber = 'mt-2 text-meta leading-relaxed text-amber-800';
 const kotakKosong =
   'mt-2 rounded-lg border border-dashed border-zinc-200 px-3 py-5 text-center text-meta text-tinta-redup';
 // Tombol geser urutan (↑ ↓) sengaja lebih kecil dari tombol `kecil`: ia berderet
@@ -450,10 +453,8 @@ export default function RincianLowongan({
             )}
           </ul>
           <p className="mt-3 text-meta leading-relaxed text-tinta-redup">
-            Kalau salah satunya memang harus mengerjakan paket baru, pakai{' '}
-            <strong>Sesuaikan tes</strong> di barisnya (tab Psikotes, Progress rekrutmen). Itu
-            menerbitkan <strong>link baru</strong> — link lama mati, dan kandidatnya harus diberi
-            tahu. Tes yang sudah selesai dikerjakan tidak hilang.
+            Untuk paket baru, pakai <strong>Sesuaikan tes</strong> di tab Psikotes. Link lamanya
+            ikut mati.
           </p>
           </>
           )}
@@ -643,12 +644,21 @@ export default function RincianLowongan({
                         ubah di Template pesan
                       </Link>
                     </p>
-                  ) : (
+                  ) : draf.prescreeningIds.length > 0 ? (
                     <p className={kotakAmber}>
                       <strong>Belum ada template, prescreening belum bisa dikirim.</strong>{' '}
-                      {draf.prescreeningIds.length > 0
-                        ? 'Soal sudah dipasang, jadi pelamarnya tertahan di tab Lolos CV sampai template ditulis.'
-                        : 'Tanpa soal dan template, pelamar melewati Lolos CV. Tujuannya ada di Perjalanan pelamar.'}{' '}
+                      Soal sudah dipasang, jadi pelamarnya tertahan di tab Lolos CV sampai template
+                      ditulis.{' '}
+                      <Link href="/hrd/template-pesan?tab=prescreening" className={KELAS_TAUTAN}>
+                        Tulis di Template pesan
+                      </Link>
+                      .
+                    </p>
+                  ) : (
+                    // Tanpa soal dan template, lowongan memang sah tanpa prescreening
+                    // (keputusan HRD 20 Oktober 2026), jadi cukup baris abu.
+                    <p className={catatan}>
+                      Belum ada template. Tanpa soal dan template, pelamar melewati Lolos CV.{' '}
                       <Link href="/hrd/template-pesan?tab=prescreening" className={KELAS_TAUTAN}>
                         Tulis di Template pesan
                       </Link>
@@ -657,9 +667,9 @@ export default function RincianLowongan({
                   )}
                   {halanganWa && <p className={kotakAmber}>{halanganWa}</p>}
                   {adaTemplate && memakaiSow(template ?? '') && !(sow.ok && sow.nilai) && (
-                    <p className={kotakAmber}>
-                      Template memakai <code>{'{{sow}}'}</code>, tapi tautan SoW di langkah 2 masih
-                      kosong — bagian itu akan kosong di pesan.
+                    <p className={barisAmber}>
+                      Template memakai <code>{'{{sow}}'}</code>, tapi link SoW di langkah 2 kosong,
+                      jadi bagian itu kosong di pesan.
                     </p>
                   )}
                 </div>
@@ -750,9 +760,9 @@ export default function RincianLowongan({
                     ))}
                   </Pilihan>
                   {naskahDipilih && naskahDipilih.versiAktif === null && (
-                    <p className={kotakAmber}>
-                      SoW ini <strong>belum punya versi yang terbit</strong> — tautannya tetap terbit,
-                      hanya tanpa SoW. Terbitkan di tab Dokumen.
+                    <p className={barisAmber}>
+                      SoW ini <strong>belum terbit</strong>, jadi prescreening terkirim tanpa SoW.
+                      Terbitkan di tab Dokumen.
                     </p>
                   )}
                 </>
@@ -779,7 +789,7 @@ export default function RincianLowongan({
               )}
               <p className={catatan}>Tidak memilih satu pun = tahap Psikotes dilewati.</p>
               {draf.testCodes.some((k) => pilihanTest.find((t) => t.kode === k)?.aktif === false) && (
-                <p className={kotakAmber}>
+                <p className={barisAmber}>
                   Ada tes yang <strong>dimatikan</strong>, jadi link psikotes lowongan ini tidak bisa
                   dibuat. Nyalakan tesnya, atau keluarkan dari paket.
                 </p>
@@ -875,9 +885,8 @@ export default function RincianLowongan({
                   .join(' ')}
           </p>
           {berubah && (
-            <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-meta text-amber-900">
-              Ini menurut isian yang <strong>belum disimpan</strong>. Pelamar masih melewati
-              pemetaan lama sampai “Simpan perubahan” ditekan.
+            <p className="mt-3 text-meta text-tinta-redup">
+              Menurut isian yang <strong>belum disimpan</strong>.
             </p>
           )}
         </aside>

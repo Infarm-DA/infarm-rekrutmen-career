@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { kelasTombol } from '../_ui/Tombol';
 import { KELAS_ISIAN } from '../_ui/Isian';
 import { KELAS_TABEL } from '../_ui/Tabel';
+import { Rincian } from '../_ui/Rincian';
 import { BAGIAN_TERIMA, LABEL_BAGIAN_PENDEK, sempitkanIzin } from '@/lib/hasil-user';
 
 /**
@@ -260,11 +261,11 @@ export function UserLowongan({
                                 hasil milik {u.nama} akan kehilangan bagian <strong>{bagian}</strong>
                                 {d.dicabut > 0 && (
                                   <>
-                                    {' '}— <strong className="tabular-nums">{d.dicabut}</strong> di antaranya
-                                    tidak menyisakan bagian apa pun dan ikut dicabut
+                                    , dan <strong className="tabular-nums">{d.dicabut}</strong> di antaranya ikut
+                                    dicabut
                                   </>
                                 )}
-                                . Mencentang kembali tidak mengembalikannya; hasilnya harus dikirim ulang.
+                                . Mencentang lagi tidak mengembalikannya, hasilnya harus dikirim ulang.
                               </p>
                               <div className="mt-2 flex justify-end gap-2">
                                 <button
@@ -303,12 +304,12 @@ export function UserLowongan({
                             {u.tautanBerlaku > 0 ? (
                               <>
                                 <strong className="tabular-nums">{u.tautanBerlaku}</strong> tautan hasil
-                                milik {u.nama} akan dicabut — halaman hasilnya tidak bisa dibuka lagi.
+                                milik {u.nama} akan dicabut dan tidak bisa dibuka lagi. Mengaktifkan lagi tidak
+                                memulihkannya.
                               </>
                             ) : (
-                              <>{u.nama} belum memegang tautan hasil yang masih berlaku.</>
-                            )}{' '}
-                            Mengaktifkan kembali tidak memulihkan tautan lama; hasil harus dikirim ulang.
+                              <>{u.nama} tidak punya tautan hasil yang masih berlaku.</>
+                            )}
                           </p>
                           <div className="mt-2 flex justify-end gap-2">
                             <button
@@ -336,8 +337,8 @@ export function UserLowongan({
                       ) : !u.aktif && tanyaAktifkan === u.id ? (
                         <div className="ml-auto max-w-xs rounded-lg border border-zinc-200 bg-zinc-50 p-2 text-left text-meta text-tinta">
                           <p>
-                            {u.nama} aktif lagi: bisa dipilih saat mengirim hasil dan menjadwalkan interview.{' '}
-                            <strong>Tautan hasil lamanya tidak pulih</strong> — kirim ulang hasilnya kalau perlu.
+                            {u.nama} bisa dipilih lagi saat mengirim hasil dan menjadwalkan interview.{' '}
+                            <strong>Tautan hasil lamanya tidak pulih</strong>, kirim ulang kalau perlu.
                           </p>
                           <div className="mt-2 flex justify-end gap-2">
                             <button
@@ -389,6 +390,9 @@ export function UserLowongan({
         Centang langsung tersimpan, tanpa &ldquo;Simpan perubahan&rdquo;. &ldquo;Terima hasil&rdquo; jadi
         pilihan bawaan saat mengirim hasil.
       </p>
+      <Rincian judul="Selengkapnya" className="mt-2">
+        <p>User hanya membaca keputusan prescreening dan sikap SoW, tanpa catatan HRD.</p>
+      </Rincian>
 
       {tambahBuka ? (
         <div className="mt-3 rounded-lg border border-zinc-200 bg-zinc-50 p-3">

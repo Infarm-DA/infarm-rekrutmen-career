@@ -32,7 +32,7 @@ import { KELAS_ISIAN, KELAS_LABEL } from '../../../_ui/Isian';
 import { kelasTombol } from '../../../_ui/Tombol';
 import { SaklarSegmen } from '../../../_ui/SaklarSegmen';
 import { Lencana } from '../../../_ui/Lencana';
-import { IconGembok, IconPeringatan } from '../../../_ui/Icons';
+import { IconGembok } from '../../../_ui/Icons';
 import { useTahanKeluar } from '../../../_ui/useTahanKeluar';
 import { waktuTampil } from '../../../screening/_ui';
 import type { KeluargaForm, VersiForm } from '../../../screening/pustaka-dokumen';
@@ -458,10 +458,11 @@ export default function PenyuntingDokumen({
         </span>
       </p>
 
-      {/* Kotak amber SEBELUM menyimpan: lowongan DIBUKA yang memakai dokumen ini. */}
+      {/* Baris abu SEBELUM menyimpan: lowongan DIBUKA yang memakai dokumen ini.
+          Kotak berwarna satu-satunya di halaman ini untuk draf yang akan tertimpa.
+          role="note" dibaca uji/m1/m1.spec.ts. */}
       {keluarga.dipakaiDi.length > 0 && (
-        <p role="note" className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
-          <IconPeringatan className="mt-0.5 h-4 w-4 shrink-0" />
+        <p role="note" className="text-meta text-tinta-redup">
           <span>
             Dipasang di {keluarga.dipakaiDi.length} lowongan yang dibuka:{' '}
             {keluarga.dipakaiDi.map((l, i) => (
@@ -471,9 +472,7 @@ export default function PenyuntingDokumen({
                 {peran === 'PRESCREENING' && ` (lewat ${l.mode === 'WHATSAPP' ? 'WhatsApp' : 'aplikasi'})`}
               </span>
             ))}
-            . Menyimpan sebagai versi {versiBerikut} membuat pengiriman berikutnya memakai versi {versiBerikut}.{' '}
-            {peran === 'PRESCREENING' ? 'Pesan dan tautan' : 'Tautan'} yang sudah terkirim tidak berubah. “Simpan draf”
-            tidak mengubah apa pun yang dikirim.
+            . Menyimpan sebagai versi {versiBerikut} membuat pengiriman berikutnya memakai versi {versiBerikut}.
           </span>
         </p>
       )}
@@ -1221,12 +1220,6 @@ function KartuPertanyaan({
             Opsional. Link Google Drive, Docs, atau Sheets dengan akses “Siapa saja yang memiliki link”.
           </span>
         </label>
-      )}
-
-      {peran === 'UJIAN' && p.bentuk === 'TAUTAN' && (
-        <p className="rounded-lg bg-zinc-50 p-2 text-meta text-zinc-600">
-          Kandidat menjawab dengan menempel satu tautan. HRD membukanya di tab baru saat meninjau.
-        </p>
       )}
 
       <label className="block">

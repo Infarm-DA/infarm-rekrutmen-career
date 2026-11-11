@@ -837,9 +837,10 @@ export default function NaskahManager({
 
             {hapus.persetujuan > 0 && (
               <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-800">
-                <strong>{hapus.persetujuan} kandidat sudah menyetujui versi ini.</strong> Server akan
-                menolak menghapusnya. Naskah yang mereka baca harus tetap bisa dibuka — itulah yang
-                membuktikan apa yang mereka setujui.
+                <strong>
+                  {hapus.persetujuan} kandidat sudah menyetujui versi ini, jadi tidak bisa dihapus.
+                </strong>{' '}
+                Naskah yang mereka setujui harus tetap bisa dibuka.
               </p>
             )}
 
@@ -886,17 +887,14 @@ export default function NaskahManager({
             {(() => {
               const disetujui = buang.versi.reduce((n, v) => n + v.persetujuan, 0);
               return disetujui > 0 ? (
-                <p className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-isi text-zinc-700">
+                <p className="text-isi text-tinta">
                   <strong>{disetujui} kandidat sudah menyetujui naskah ini,</strong> jadi naskahnya
                   hanya dikeluarkan dari pustaka. Naskah yang mereka baca tetap bisa dibuka.
                 </p>
               ) : (
-                <p className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-isi text-zinc-700">
-                  Belum ada kandidat yang menyetujui naskah ini, jadi{' '}
-                  <strong>
-                    {buang.versi.length} versinya benar-benar dihapus dan tidak bisa dikembalikan
-                  </strong>
-                  .
+                <p className="text-isi text-tinta">
+                  Belum ada yang menyetujui, jadi{' '}
+                  <strong>{buang.versi.length} versinya dihapus permanen</strong>.
                 </p>
               );
             })()}
@@ -963,10 +961,8 @@ export default function NaskahManager({
               </p>
             </div>
 
-            <p className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-meta text-zinc-600">
-              Yang dibuat di sini masih <strong>draf</strong>: belum bisa dibuka kandidat mana pun,
-              dan belum terpasang di lowongan mana pun. Keduanya butuh langkah tersendiri —
-              Terbitkan di sini, lalu pilih naskahnya di Rincian lowongan.
+            <p className="text-meta text-tinta-redup">
+              Naskah baru masih <strong>draf</strong>. Terbitkan di sini, lalu pilih di Rincian lowongan.
             </p>
 
             <KakiModal diDalamIsi>

@@ -626,7 +626,7 @@ export default function DaftarDokumen({
             {hapusVersi.dipakai && hapusVersi.terkirim === 0 && (
               <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
                 Ini versi yang <strong>sedang berlaku</strong>. Setelah dihapus, versi terbit tertinggi
-                yang tersisa menggantikannya.
+                yang tersisa jadi berlaku.
               </p>
             )}
             <p className="text-isi text-tinta-redup">Penghapusan ini tidak bisa dibatalkan.</p>
@@ -667,15 +667,13 @@ export default function DaftarDokumen({
           />
           <div className="space-y-4 px-6 py-5">
             {buang.versi.reduce((n, v) => n + v.terkirim, 0) > 0 ? (
-              <p className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-isi text-zinc-700">
-                <strong>Dokumen ini sudah dikirim ke {buang.versi.reduce((n, v) => n + v.terkirim, 0)} kandidat,</strong>{' '}
-                jadi pertanyaannya tidak dihapus — hanya dikeluarkan dari pustaka. Jawaban yang sudah masuk
-                tetap bisa dibaca lengkap.
+              <p className="text-isi text-tinta">
+                <strong>Sudah dikirim ke {buang.versi.reduce((n, v) => n + v.terkirim, 0)} kandidat,</strong> jadi
+                dokumen ini hanya dikeluarkan dari pustaka. Jawaban yang masuk tetap bisa dibaca.
               </p>
             ) : (
-              <p className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-isi text-zinc-700">
-                Belum pernah dikirim ke siapa pun, jadi{' '}
-                <strong>{buang.versi.length} versinya benar-benar dihapus dan tidak bisa dikembalikan</strong>.
+              <p className="text-isi text-tinta">
+                Belum pernah dikirim, jadi <strong>{buang.versi.length} versinya dihapus permanen</strong>.
               </p>
             )}
             {buang.lowongan > 0 && (

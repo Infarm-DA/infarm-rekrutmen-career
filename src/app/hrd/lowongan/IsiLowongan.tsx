@@ -159,22 +159,20 @@ export default async function IsiLowongan() {
       {(belumRinci > 0 || soalTanpaTemplate.length > 0) && (
         <div className="mt-3 space-y-3">
           {belumRinci > 0 && (
-            <Peringatan
-              ringkas={
-                <>
-                  <strong>{belumRinci} lowongan yang dibuka belum punya jenjang dan posisi.</strong> Isi lewat{' '}
-                  <strong>Rincian lowongan</strong>.
-                </>
-              }
-            />
+            // Tidak menahan pelamar mana pun, jadi cukup baris abu. Kotak satu-satunya
+            // di tab ini untuk soal tanpa template di bawah.
+            <p className="text-meta text-tinta-redup">
+              {belumRinci} lowongan yang dibuka belum punya jenjang dan posisi. Isi lewat{' '}
+              <strong>Rincian lowongan</strong>.
+            </p>
           )}
 
           {soalTanpaTemplate.length > 0 && (
             <Peringatan
               ringkas={
                 <strong>
-                  {soalTanpaTemplate.length} lowongan memasang soal prescreening, tapi belum punya
-                  template WhatsApp.
+                  {soalTanpaTemplate.length} lowongan punya soal prescreening tapi belum punya template
+                  WhatsApp.
                 </strong>
               }
             >

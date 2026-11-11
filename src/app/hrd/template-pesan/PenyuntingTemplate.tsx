@@ -423,12 +423,11 @@ export default function PenyuntingTemplate({
         </div>
 
         {lowonganDitutup && (
-          <p className="mt-3 rounded-xl bg-zinc-100 px-3 py-2 text-meta text-zinc-700">
-            <strong>Lowongan ini ditutup.</strong>{' '}
+          // Lencana "lowongan ditutup" sudah di kepala kartu, jadi cukup baris abu.
+          <p className="mt-3 text-meta text-tinta-redup">
             {lowonganDitutup.kandidatLolosCv > 0
-              ? `${lowonganDitutup.kandidatLolosCv} kandidat masih di Lolos CV — versi di bawah tetap dirotasi untuk mereka dan masih bisa disunting.`
-              : 'Tidak ada kandidat di Lolos CV lagi — versinya tetap tersimpan dan bisa disalin ke lowongan baru.'}{' '}
-            Menutup lowongan tidak menonaktifkan versinya.
+              ? `${lowonganDitutup.kandidatLolosCv} kandidat masih di Lolos CV dan tetap menerima versi di bawah.`
+              : 'Tidak ada kandidat di Lolos CV lagi. Versinya bisa disalin ke lowongan baru.'}
           </p>
         )}
 
@@ -497,33 +496,56 @@ export default function PenyuntingTemplate({
                 </button>
               )}
             </div>
-            <p className="rounded-xl bg-brand-50 px-3 py-2 text-meta text-brand-800">
+            {/* Keterangan, bukan peringatan: baris abu. Satu-satunya yang amber
+                prescreening tanpa versi aktif, karena itu memindahkan kandidat. */}
+            <p
+              className={`text-meta ${
+                jumlahAktif === 0 && daftarVersi.length > 0 && jenis === 'PRESCREENING_WA'
+                  ? 'text-amber-800'
+                  : 'text-tinta-redup'
+              }`}
+            >
               {jumlahAktif > 1
                 ? jenis === 'UNDANGAN_INTERVIEW'
-                  ? `↻ Dirotasi otomatis di antara ${jumlahAktif} versi aktif — panel kirim WA interview memilih acak, menghindari yang terakhir dipakai.`
+                  ? `↻ Dirotasi di antara ${jumlahAktif} versi aktif. Panel kirim memilih acak, tidak mengulang versi terakhir.`
                   : `↻ Dirotasi di antara ${jumlahAktif} versi aktif, jadi pesan berurutan tidak berbunyi sama.`
                 : jumlahAktif === 1
-                  ? 'Tidak dirotasi — hanya satu versi aktif. Tambah versi supaya pesan berurutan tidak berbunyi sama.'
+                  ? 'Hanya satu versi aktif, jadi tidak dirotasi.'
                   : daftarVersi.length > 0
                     ? jenis === 'PRESCREENING_WA'
-                      ? `Tidak ada versi aktif — ${akibatTanpaVersi}.`
+                      ? `Tidak ada versi aktif, jadi ${akibatTanpaVersi}.`
                       : jenis === 'UNDANGAN_INTERVIEW'
-                        ? 'Tidak ada versi aktif — panel kirim WA interview meminta HRD memilih versi dulu.'
-                        : 'Tidak ada versi aktif — yang terkirim naskah bawaan aplikasi.'
-                    : 'Belum ada versi tersimpan.'}{' '}
-              Email tidak dirotasi.
+                        ? 'Tidak ada versi aktif. Panel kirim WA interview meminta HRD memilih versi.'
+                        : 'Tidak ada versi aktif, jadi yang terkirim naskah bawaan aplikasi.'
+                    : 'Belum ada versi tersimpan.'}
+              {jenis !== 'PRESCREENING_WA' && ' Email tidak dirotasi.'}
             </p>
           </div>
         )}
 
         {!mulai ? (
-          <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-isi text-amber-900">
-            <p className="font-semibold">Belum ada template, prescreening lowongan ini belum bisa dikirim.</p>
-            <p className="mt-1 max-w-baca text-meta">
-              {(jumlahSoal ?? 0) > 0
-                ? 'Lowongan ini memasang soal prescreening, jadi selama tidak ada template kandidat barunya tertahan di Lolos CV.'
-                : 'Tanpa template dan soal, kandidat lowongan ini melewati prescreening ke tahap berikutnya.'}
-            </p>
+          // Kotak amber hanya kalau soal sudah dipasang (pelamar tertahan). Tanpa
+          // soal dan template, lowongan sah tanpa prescreening: cukup teks abu.
+          <div
+            className={
+              (jumlahSoal ?? 0) > 0
+                ? 'mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-isi text-amber-900'
+                : 'mt-4 text-isi text-tinta-redup'
+            }
+          >
+            {(jumlahSoal ?? 0) > 0 ? (
+              <>
+                <p className="font-semibold">Belum ada template, prescreening lowongan ini belum bisa dikirim.</p>
+                <p className="mt-1 max-w-baca text-meta">
+                  Pelamarnya tertahan di Lolos CV sampai template disimpan.
+                </p>
+              </>
+            ) : (
+              <p className="max-w-baca text-meta">
+                Belum ada template. Tanpa template dan soal, kandidat lowongan ini melewati prescreening ke
+                tahap berikutnya.
+              </p>
+            )}
             <div className="mt-3 flex flex-wrap gap-2">
               <button
                 type="button"
@@ -640,13 +662,21 @@ export default function PenyuntingTemplate({
                 </li>
               ))}
               {hasil.peringatan.map((m) => (
-                <li key={`!${m}`} className="flex gap-2.5 rounded-xl bg-amber-50 px-3 py-2 text-isi text-amber-900">
+                <li key={`!${m}`} className="flex gap-2.5 px-3 py-1 text-isi text-amber-800">
                   <span aria-hidden="true" className="font-bold">
                     !
                   </span>
                   <span>{m}</span>
                 </li>
               ))}
+              {halangan && (
+                <li className="flex gap-2.5 px-3 py-1 text-isi text-amber-800">
+                  <span aria-hidden="true" className="font-bold">
+                    !
+                  </span>
+                  <span>Boleh disimpan, tapi belum bisa dikirim: {halangan}</span>
+                </li>
+              )}
               {hasil.terpenuhi.map((m) => (
                 <li key={`v${m}`} className="flex gap-2.5 px-3 py-1 text-isi text-tinta">
                   <span aria-hidden="true" className="font-bold text-brand-600">
@@ -656,11 +686,6 @@ export default function PenyuntingTemplate({
                 </li>
               ))}
             </ul>
-            {halangan && (
-              <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-meta text-amber-900">
-                Boleh disimpan, tapi belum bisa dikirim: {halangan}
-              </p>
-            )}
 
             {kabar && (
               <p
@@ -674,12 +699,13 @@ export default function PenyuntingTemplate({
 
             {tanyaHapus && versi && (
               <div className="mt-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-800">
-                Hapus {sebutanVersi(versi)}? Riwayat kandidat yang pernah menerimanya tetap menyebut namanya.
-                {aktifTerakhir && (
+                Hapus {sebutanVersi(versi)}?{' '}
+                {aktifTerakhir ? (
                   <>
-                    {' '}
-                    Ini versi aktif <strong>terakhir</strong> lowongan ini — sesudahnya {akibatTanpaVersi}.
+                    Ini versi aktif <strong>terakhir</strong>, jadi sesudahnya {akibatTanpaVersi}.
                   </>
+                ) : (
+                  'Riwayat kandidat yang pernah menerimanya tidak berubah.'
                 )}
                 <div className="mt-2 flex gap-2">
                   <button type="button" onClick={() => setTanyaHapus(false)} className={kelasTombol('sekunder')}>
