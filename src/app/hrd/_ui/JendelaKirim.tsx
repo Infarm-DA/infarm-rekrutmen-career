@@ -1420,7 +1420,7 @@ export function AntreanWa({
     setSibukButir(kunci, null);
     if (!res) {
       // Jaringan — butirnya tetap bisa dicoba lagi.
-      gantiButir(kunci, { gagalCatat: { pesan: 'Jaringan terputus saat menyiapkan pesan. Coba lagi.', ulangi: false } });
+      gantiButir(kunci, { gagalCatat: { pesan: 'Koneksi terputus saat menyiapkan pesan. Coba lagi.', ulangi: false } });
       return;
     }
     if (!res.ok) {

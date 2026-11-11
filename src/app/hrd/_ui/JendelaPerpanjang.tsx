@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { PESAN_KONEKSI_PUTUS } from '@/lib/galat-klien';
 import Modal from './Modal';
 import PilihJam from './PilihJam';
 import { kelasTombol } from './Tombol';
@@ -86,7 +87,7 @@ export default function JendelaPerpanjang({
     const json = res ? await res.json().catch(() => ({})) : {};
     setSibuk(false);
     if (!res || !res.ok) {
-      setError(json.message ?? (res ? 'Gagal memperpanjang link.' : 'Jaringan terputus.'));
+      setError(json.message ?? (res ? 'Gagal memperpanjang link.' : PESAN_KONEKSI_PUTUS));
       return;
     }
     setHasil({ link: String(json.link), expiresAt: String(json.expiresAt) });

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
 import { useRouter } from 'next/navigation';
 import type { NadaLencana } from '@/lib/lencana';
 import type { KunciVideo } from '@/lib/video-instruksi';
@@ -59,7 +60,7 @@ export default function VideoManager({ baris, bolehUbah }: { baris: BarisVideo[]
       });
       const data = (await res.json().catch(() => null)) as { message?: string; berubah?: string[] } | null;
       if (!res.ok) {
-        setKabar({ nada: 'galat', teks: data?.message ?? 'Gagal menyimpan.' });
+        setKabar({ nada: 'galat', teks: data?.message ?? PESAN_GAGAL_MENYIMPAN });
         return;
       }
       setKabar({

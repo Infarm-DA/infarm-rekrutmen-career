@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { PESAN_KONEKSI_PUTUS } from '@/lib/galat-klien';
 import { SaklarSegmen } from '../_ui/SaklarSegmen';
 import PenyuntingTemplate, { type PenyimpanVersi, type TersimpanTampil, type VersiTampil } from './PenyuntingTemplate';
 import { KartuUmum } from './KartuUmum';
@@ -41,7 +42,7 @@ const JUDUL_OTOMATIS = /^Versi [A-Z]$/;
 async function minta(url: string, init: RequestInit) {
   const res = await fetch(url, { headers: { 'Content-Type': 'application/json' }, ...init }).catch(() => null);
   const json = (await res?.json().catch(() => null)) as { message?: string; id?: string } | null;
-  return { ok: Boolean(res?.ok), message: json?.message ?? (res ? undefined : 'Jaringan terputus.'), id: json?.id };
+  return { ok: Boolean(res?.ok), message: json?.message ?? (res ? undefined : PESAN_KONEKSI_PUTUS), id: json?.id };
 }
 
 const PENYIMPAN_WA: PenyimpanVersi = {

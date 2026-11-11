@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
 import { useRouter } from 'next/navigation';
 import { bacaTinjauan } from '@/lib/tafsir';
 import { KELAS_ISIAN } from '../../../_ui/Isian';
@@ -44,7 +45,7 @@ export default function TandaiDitinjau({ jenis, versiId }: { jenis: 'NORMA' | 'T
           });
           const d = (await res.json().catch(() => ({}))) as { message?: string };
           setSedang(false);
-          if (!res.ok) return setGalat(d.message ?? 'Gagal menyimpan.');
+          if (!res.ok) return setGalat(d.message ?? PESAN_GAGAL_MENYIMPAN);
           setBuka(false);
           router.refresh();
         }}

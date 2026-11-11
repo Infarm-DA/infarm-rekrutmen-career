@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
 import { useRouter } from 'next/navigation';
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { Pil } from '../_ui/Panel';
@@ -2501,7 +2502,7 @@ export default function LamaranList({
     const json = res ? await res.json().catch(() => ({})) : {};
     setBusy(null);
     if (!res || !res.ok) {
-      setError(json.message ?? 'Tindakan gagal.');
+      setError(json.message ?? PESAN_GAGAL_MENYIMPAN);
       return;
     }
     setNotice(kabar);
@@ -2520,7 +2521,7 @@ export default function LamaranList({
     const json = await res.json().catch(() => ({}));
     setBusy(null);
     if (!res.ok) {
-      setError(json.message ?? 'Tindakan gagal.');
+      setError(json.message ?? PESAN_GAGAL_MENYIMPAN);
       return null;
     }
     router.refresh();
@@ -5016,7 +5017,7 @@ export default function LamaranList({
                     body: JSON.stringify(body),
                   }).catch(() => null);
                   const json = res ? await res.json().catch(() => ({})) : {};
-                  if (!res?.ok) return json.message ?? 'Tindakan gagal.';
+                  if (!res?.ok) return json.message ?? PESAN_GAGAL_MENYIMPAN;
                   // Tanpa kabar = jendela tetap terbuka (tanda tidak hadir, 6 November
                   // 2026): lencana & tombolnya berganti di tempat.
                   if (kabar) {

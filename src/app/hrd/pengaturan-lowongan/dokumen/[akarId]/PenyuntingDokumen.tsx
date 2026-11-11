@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
 import { useRouter } from 'next/navigation';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import {
@@ -355,7 +356,7 @@ export default function PenyuntingDokumen({
     const out = await res.json().catch(() => ({}));
     setBusy(null);
     if (!res.ok) {
-      setError({ pesan: out.message ?? 'Gagal menyimpan.', konflik: Boolean(out.konflik) });
+      setError({ pesan: out.message ?? PESAN_GAGAL_MENYIMPAN, konflik: Boolean(out.konflik) });
       return;
     }
     setTersimpan(JSON.stringify(kirim));

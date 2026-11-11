@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
 import { useRouter } from 'next/navigation';
 import { ALASAN_MIN, bacaRentangHitungUlang, periksaAlasan } from '@/lib/norma';
 import { bacaTinjauan } from '@/lib/tafsir';
@@ -165,7 +166,7 @@ export default function PenerapanPanel({
       });
       const data = (await res.json().catch(() => ({}))) as { message?: string; masalah?: string[]; versi?: number };
       if (!res.ok) {
-        setGalat({ pesan: data.message ?? 'Gagal menyimpan.', daftar: data.masalah ?? [] });
+        setGalat({ pesan: data.message ?? PESAN_GAGAL_MENYIMPAN, daftar: data.masalah ?? [] });
         return;
       }
       setKabar(

@@ -82,7 +82,7 @@ export default function ReviewActions({
     const body = res ? await res.json().catch(() => ({})) : {};
     setBusy(null);
     if (!res || !res.ok) {
-      setError(body.message ?? 'Jaringan terputus — hitung ulang belum tentu berjalan. Muat ulang halaman untuk memeriksa.');
+      setError(body.message ?? 'Koneksi terputus, jadi hitung ulang belum tentu berjalan. Muat ulang halaman untuk memeriksa.');
       return;
     }
     setHitungBuka(false);

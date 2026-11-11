@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
 import { bacaNomor } from '@/lib/whatsapp';
 import { sebutanLowongan } from '@/lib/lowongan';
 import { opsiLowongan, tandaPilihanDitutup } from '@/lib/lowongan-pilihan';
@@ -126,7 +127,7 @@ export function SuntingLamaran({
     setBusy(false);
 
     if (!res.ok) {
-      setError(json.message ?? 'Gagal menyimpan.');
+      setError(json.message ?? PESAN_GAGAL_MENYIMPAN);
       return;
     }
     /**

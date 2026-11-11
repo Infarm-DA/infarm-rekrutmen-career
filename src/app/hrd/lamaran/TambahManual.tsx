@@ -1,6 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import { PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
 import { useEffect, useState } from 'react';
 import { bacaNomor, naskahTesWa, tautanWa } from '@/lib/whatsapp';
 import KonfirmasiKirim from '../_ui/KonfirmasiKirim';
@@ -385,7 +386,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
       return;
     }
     if (!res.ok) {
-      setError(json.message ?? 'Gagal menyimpan.');
+      setError(json.message ?? PESAN_GAGAL_MENYIMPAN);
       return;
     }
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
+import { PESAN_GAGAL_MENYIMPAN, PESAN_GAGAL_MEMUAT } from '@/lib/galat-klien';
 import { useState } from 'react';
 import type { RingkasGabung } from '@/lib/posisi';
 import { kelasTombol } from '../../_ui/Tombol';
@@ -82,7 +82,7 @@ export default function KelolaLowongan({
       body: JSON.stringify({ action: 'PRATINJAU_GABUNG', keId }),
     }).catch(() => null);
     const json = res ? await res.json().catch(() => ({})) : {};
-    setPratinjau(res?.ok ? (json as RingkasGabung) : { galat: json.message ?? 'Pratinjau gagal dibaca.' });
+    setPratinjau(res?.ok ? (json as RingkasGabung) : { galat: json.message ?? PESAN_GAGAL_MEMUAT });
   }
 
   async function gabung() {

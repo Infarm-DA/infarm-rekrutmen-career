@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { PESAN_GAGAL_MEMUAT } from '@/lib/galat-klien';
 import {
   LABEL_REKOMENDASI,
   NADA_REKOMENDASI,
@@ -113,7 +114,7 @@ export default function PanelPenilaian({
     const res = await fetch(`/api/hrd/sessions/${sesiId}/penilaian`).catch(() => null);
     const json = (await res?.json().catch(() => null)) as (Data & { message?: string }) | null;
     if (!res?.ok || !json) {
-      setGalat(json?.message ?? 'Penilaian gagal dibaca.');
+      setGalat(json?.message ?? PESAN_GAGAL_MEMUAT);
       return;
     }
     setData(json);
