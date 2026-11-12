@@ -96,7 +96,7 @@ export default function JendelaJadwal({
         .map((b) => ({
           nama: b.nama,
           sebab: b.tersimpan
-            ? `sudah dijadwalkan ${b.tersimpan.mulaiTeks} — ubah lewat "Jadwalkan ulang"`
+            ? `sudah dijadwalkan ${b.tersimpan.mulaiTeks}, ubah lewat "Jadwalkan ulang"`
             : (b.alasanTidakBoleh ?? 'belum diputuskan lanjut interview'),
         })),
     [bahan],
@@ -117,7 +117,7 @@ export default function JendelaJadwal({
   const [kemajuan, setKemajuan] = useState<{ selesai: number; total: number } | null>(null);
   const [galat, setGalat] = useState<string | null>(null);
   const jalanRef = useRef(false);
-  useTahanKeluar(kemajuan !== null, 'Jadwal sedang disimpan satu per satu — jangan tinggalkan halaman ini sampai selesai.');
+  useTahanKeluar(kemajuan !== null, 'Jadwal sedang disimpan. Jangan tinggalkan halaman ini sampai selesai.');
 
   // Penilai: user lowongan (sama untuk semua — satu lowongan); bawaan = "ikut interview".
   const users = jalan[0]?.users ?? bahan?.[0]?.users ?? [];
@@ -238,7 +238,7 @@ export default function JendelaJadwal({
     setKemajuan(null);
     const teks =
       `${berhasil.length} jadwal tersimpan` +
-      (simpanSaja ? ' — belum ada yang dikirim.' : lewatWa ? ' — masuk antrean WhatsApp; buka satu per satu.' : ' dan undangannya dikirim.') +
+      (simpanSaja ? '. Belum ada yang dikirim.' : lewatWa ? '. Pesannya masuk antrean WhatsApp.' : ' dan undangannya dikirim.') +
       (tanpaNomor.length ? ` Nomor WhatsApp belum terbaca (tidak masuk antrean): ${tanpaNomor.join(' · ')}.` : '') +
       (belum.length ? ` Belum terkirim: ${belum.join(' · ')}` : '') +
       (gagal.length ? ` Gagal: ${gagal.join(' · ')}` : '') +
@@ -250,7 +250,7 @@ export default function JendelaJadwal({
     selesai(teks, lewatWa && !simpanSaja && berhasil.length > tanpaNomor.length);
   }
 
-  const judul = `Atur jadwal & kirim undangan — ${sasaran.length} kandidat`;
+  const judul = `Atur jadwal & kirim undangan · ${sasaran.length} kandidat`;
 
   return (
     <Modal tutup={tutup} lebar="jadwal" label={judul} tinggiTetap tahan={kemajuan !== null}>
@@ -264,7 +264,7 @@ export default function JendelaJadwal({
         {!bahan && !galatMuat && <p className="text-isi text-tinta-redup">Membaca data kandidat…</p>}
         {bahan && lewat.length > 0 && (
           <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
-            <strong>Dilewati {lewat.length}:</strong> {lewat.map((l) => `${l.nama} — ${l.sebab}`).join(' · ')}
+            <strong>Dilewati {lewat.length}:</strong> {lewat.map((l) => `${l.nama} (${l.sebab})`).join(' · ')}
           </p>
         )}
 
@@ -518,16 +518,16 @@ export default function JendelaJadwal({
               </div>
               <p className="mt-2 text-meta text-tinta-redup">
                 {saluran === 'EMAIL'
-                  ? `Email dari template Undangan interview ke ${jalan.length} kandidat — tercatat terkirim atau gagal per kandidat. Formulir data diri ikut untuk yang belum mengisi, berlaku 14 hari.`
+                  ? `Email undangan dikirim ke ${jalan.length} kandidat dan tercatat per kandidat. Yang belum mengisi formulir data diri ikut menerima linknya (berlaku 14 hari).`
                   : saluran === 'WHATSAPP'
-                    ? `Sesudah disimpan, antrean WhatsApp terbuka: satu “Buka WhatsApp” per kandidat — Anda yang menekan kirim. Tautan formulir ikut di pesan. Penilai tetap menerima email.`
-                    : 'Kandidat sudah tahu jadwalnya. Tautan formulir tetap dikirim lewat saluran di bawah. Penilai tetap menerima email.'}
+                    ? `Sesudah disimpan, antrean WhatsApp terbuka. Anda membuka dan mengirim pesannya satu per satu. Link formulir ikut di pesan. Penilai tetap menerima email.`
+                    : 'Kandidat sudah tahu jadwalnya. Link formulir tetap dikirim lewat saluran di bawah. Penilai tetap menerima email.'}
               </p>
               {!templateEmailSiap && (
                 <p className="mt-1.5 text-meta text-amber-800">
-                  Template email interview belum dibuat —{' '}
+                  Template email interview belum dibuat.{' '}
                   <Link href="/hrd/template-pesan?tab=interview" className="font-semibold underline">
-                    buat di Template pesan → Undangan interview
+                    Buat di Template pesan → Undangan interview
                   </Link>
                   .
                 </p>
@@ -537,8 +537,8 @@ export default function JendelaJadwal({
               )}
               {nomorSalah.length > 0 && (
                 <p className="mt-1.5 text-meta text-amber-800">
-                  Nomor WhatsApp belum terbaca: {nomorSalah.map((b) => b.nama).join(', ')} — jadwalnya tetap tersimpan; pesannya
-                  baru bisa dibuka setelah nomornya dibetulkan lewat Detail kandidat.
+                  Nomor WhatsApp belum terbaca: {nomorSalah.map((b) => b.nama).join(', ')}. Jadwalnya tetap tersimpan. Betulkan nomornya lewat
+                  Detail kandidat untuk membuka pesannya.
                 </p>
               )}
               {saluran === 'LUAR' && (

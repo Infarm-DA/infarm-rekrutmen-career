@@ -63,8 +63,8 @@ export default function JendelaKirimUlang({
       const masuk = json.antrean?.nomorTerbaca !== false;
       selesai(
         masuk
-          ? `Undangan untuk ${nama} masuk antrean WhatsApp — "Undangan dibuka · WhatsApp" tercatat saat dibuka.`
-          : `Nomor WhatsApp ${nama} belum terbaca — betulkan lewat Ubah data, lalu ulangi.`,
+          ? `Undangan untuk ${nama} masuk antrean WhatsApp. Statusnya tercatat saat pesannya dibuka.`
+          : `Nomor WhatsApp ${nama} belum terbaca. Betulkan lewat Ubah data, lalu ulangi.`,
         masuk,
       );
       return;
@@ -97,7 +97,7 @@ export default function JendelaKirimUlang({
             />
           </div>
           <p className="mt-2 text-meta text-tinta-redup">
-            Bawaannya saluran undangan terakhir{saluranTerakhir ? '' : ' (belum pernah tercatat — Email)'}. Penilai tidak
+            Bawaannya saluran undangan terakhir{saluranTerakhir ? '' : ' (belum pernah tercatat, bawaan Email)'}. Penilai tidak
             dikirimi ulang lewat jendela ini.
           </p>
           {saluran === 'LUAR' && (
@@ -112,7 +112,7 @@ export default function JendelaKirimUlang({
         </div>
         {saluran === 'WHATSAPP' && (
           <p className="rounded-xl bg-zinc-50 p-3 text-meta text-zinc-600">
-            Pesan masuk <strong>antrean WhatsApp</strong> (bilah di atas tabel) — Anda yang membuka WhatsApp dan
+            Pesan masuk <strong>antrean WhatsApp</strong> di bilah atas tabel. Anda yang membuka WhatsApp dan
             menekan kirim. Keterangan baris jadi “Undangan dibuka · WhatsApp” saat dibuka.
           </p>
         )}

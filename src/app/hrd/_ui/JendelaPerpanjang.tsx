@@ -118,7 +118,7 @@ export default function JendelaPerpanjang({
       label="Perpanjang link"
       judul="Perpanjang link"
       keterangan={`${nama} · ${sebutan}`}
-      keteranganKaki={hasil ? 'Link tetap sama — kandidat memakai tautan yang sudah dipegangnya.' : 'Tidak ada pesan yang dikirim.'}
+      keteranganKaki={hasil ? 'Link tetap sama. Kandidat memakai link yang sudah diterimanya.' : 'Tidak ada pesan yang dikirim.'}
       kaki={
         hasil ? (
           <button onClick={tutupJendela} className={kelasTombol('utama', 'sedang')}>
@@ -146,8 +146,8 @@ export default function JendelaPerpanjang({
         {hasil ? (
           <>
             <p className="m-0 text-isi text-tinta">
-              Berlaku sampai <strong>{waktuWib(hasil.expiresAt)}</strong>. Linknya tidak berganti; kalau kandidat
-              kehilangan pesannya, salin dan kirimkan lagi dari sini.
+              Berlaku sampai <strong>{waktuWib(hasil.expiresAt)}</strong>. Linknya tetap sama. Kalau kandidat
+              kehilangan pesannya, salin dan kirim lagi dari sini.
             </p>
             <div className="flex gap-2">
               <input readOnly value={hasil.link} onFocus={(e) => e.target.select()} className={`${KELAS_ISIAN} min-w-0 flex-1`} />

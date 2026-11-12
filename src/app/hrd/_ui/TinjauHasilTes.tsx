@@ -693,7 +693,7 @@ export default function TinjauHasilTes({
                 )}
               </span>
               {hasil.labelPaket && (
-                <span title="Paket yang diterima kandidat ini — tidak ikut berubah walau paket lowongannya diubah.">
+                <span title="Paket yang diterima kandidat ini. Tidak berubah walau paket lowongannya diubah.">
                   <span className="text-meta text-tinta-redup">Paket</span> {hasil.labelPaket}
                 </span>
               )}
@@ -762,7 +762,7 @@ export default function TinjauHasilTes({
                 href={`/hrd/results/${tesAktif.resultId}`}
                 target="_blank"
                 rel="noreferrer noopener"
-                title="Khusus admin — pilih versi norma dan tulis alasannya di halaman hasil"
+                title="Khusus admin. Pilih versi norma dan tulis alasannya di halaman hasil."
                 className="font-medium text-brand-700 hover:text-brand-750"
               >
                 Hitung ulang ↗
@@ -780,7 +780,7 @@ export default function TinjauHasilTes({
         ) : tab === TAB_UJIAN && hasil.tesTeknisGabung === 'BELUM' ? (
           <p className="rounded-xl border border-zinc-200 bg-white p-4 text-isi text-tinta-redup">
             Tes teknis belum dikerjakan kandidat. Tes ini terbuka setelah semua psikotes selesai, lewat link
-            yang sama. Keputusan baru bisa diambil setelah tes teknisnya dijawab — kecuali link kedaluwarsa.
+            yang sama. Keputusan baru bisa diambil setelah tes teknisnya dijawab, kecuali link kedaluwarsa.
           </p>
         ) : tab === TAB_PRE && hasil.prescreeningWa ? (
           <PrescreeningWa p={hasil.prescreeningWa} />
@@ -842,7 +842,7 @@ export default function TinjauHasilTes({
 
             {(tesAktif.userBeda?.length ?? 0) > 0 && (
               <p className="text-meta text-tinta-redup">
-                User melihat versi lain hasil ini, sesuai saat dikirim: {tesAktif.userBeda!.join('; ')}.
+                User melihat versi lain hasil ini, sesuai saat dikirim: {tesAktif.userBeda!.join(' · ')}.
                 Bandingkan di halaman hasil tes.
               </p>
             )}
@@ -1088,7 +1088,7 @@ function KakiInterview({ aksi, nama }: { aksi: AksiInterviewTinjau; nama: string
     if (tandaLokal === aksi.tidakHadir) setTandaLokal(null);
   }, [tandaLokal, aksi.tidakHadir]);
   const offering: BolehAksiInterview = tidakHadir
-    ? { boleh: false, sebab: 'Kandidat bertanda tidak hadir — hapus tandanya dulu.' }
+    ? { boleh: false, sebab: 'Kandidat bertanda tidak hadir. Hapus tandanya dulu.' }
     : aksi.offering;
 
   // Sebab tombol yang mati, dikelompokkan supaya kalimat yang sama tidak ditulis dua kali.

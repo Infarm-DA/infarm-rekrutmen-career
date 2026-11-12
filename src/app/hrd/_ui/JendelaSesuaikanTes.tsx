@@ -90,7 +90,7 @@ export default function JendelaSesuaikanTes({
   return (
     <Modal
       tutup={tutup}
-      judul={`Sesuaikan tes — ${nama}`}
+      judul={`Sesuaikan tes · ${nama}`}
       keterangan={data ? `Mengikuti paket lowongan ${data.lowongan}` : 'Memuat…'}
       keteranganKaki="Link baru dikirim di langkah berikutnya."
       kaki={
@@ -128,7 +128,7 @@ export default function JendelaSesuaikanTes({
               <li key={t.kode} className="flex items-center justify-between gap-3 px-3.5 py-2">
                 <span className="text-tinta">{t.nama}</span>
                 <Lencana nada={t.disentuh ? 'hijau' : 'netral'}>
-                  {t.disentuh ? 'tetap — sudah dikerjakan, tidak hilang' : 'tetap'}
+                  {t.disentuh ? 'tetap, sudah dikerjakan' : 'tetap'}
                 </Lencana>
               </li>
             ))}

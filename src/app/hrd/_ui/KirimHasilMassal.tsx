@@ -164,7 +164,7 @@ export default function KirimHasilMassal({
       };
 
       if (!res.ok) {
-        baris.push(`✗ ${k.nama} — ${json.message ?? 'pengiriman gagal'}`);
+        baris.push(`✗ ${k.nama}: ${json.message ?? 'pengiriman gagal'}`);
       } else {
         for (const h of json.hasil ?? []) {
           if (h.terkirim) {

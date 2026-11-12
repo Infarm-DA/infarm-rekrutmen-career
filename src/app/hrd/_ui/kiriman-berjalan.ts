@@ -216,7 +216,7 @@ function catatJawaban(s: SpekKiriman, b: ButirKirim, r: JawabanButir) {
   }
   const wa = r.json.wa as { kirimanId?: string | null } | undefined;
   if (wa?.kirimanId) s.n += 1;
-  else s.gagal.push(`${b.nama}: link sudah terbit tetapi gagal masuk antrean. Kirim lewat “Lihat link tes” di barisnya.`);
+  else s.gagal.push(`${b.nama}: link sudah dibuat, tapi gagal masuk antrean. Salin linknya lewat menu ⋯ → Salin link, lalu kirim sendiri.`);
 }
 
 function susunRingkas(s: SpekKiriman, tidakDiproses: string[]): string {

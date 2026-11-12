@@ -69,7 +69,7 @@ export function GantiLink({
           Ganti link
         </button>
         <p className="mt-1 text-meta text-tinta-redup">
-          Untuk link yang bocor atau salah kirim. Link lama langsung mati — khusus admin.
+          Untuk link yang bocor atau salah kirim. Link lama langsung mati. Khusus admin.
         </p>
       </div>
     );
@@ -90,7 +90,7 @@ export function GantiLink({
         </div>
         <p className="m-0 text-meta text-amber-800">
           Kandidat belum tahu linknya berganti. Barisnya bertanda “link baru belum dikirim” sampai link ini
-          benar-benar terkirim — menyalinnya lalu mengirim sendiri tidak melepas tanda itu.
+          terkirim lewat aplikasi. Menyalin lalu mengirim sendiri tidak menghapus tanda itu.
         </p>
         {galat && <p className="m-0 text-meta text-rose-700">{galat}</p>}
       </div>
@@ -131,7 +131,7 @@ export function GantiLink({
         <>
           <p className="m-0 font-semibold text-rose-900">Ganti link {nama}?</p>
           <p className="m-0 text-meta text-rose-900">
-            Link lama langsung mati — termasuk kalau kandidat sedang mengerjakan tesnya. Jawaban yang sudah
+            Link lama langsung mati, juga saat kandidat sedang mengerjakan tes. Jawaban yang sudah
             tersimpan tidak hilang. Kandidat harus dikirimi link baru.
           </p>
           <div className="flex flex-wrap gap-2">

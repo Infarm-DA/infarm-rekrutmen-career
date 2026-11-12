@@ -231,7 +231,7 @@ export default function JendelaKirim({
    */
   ulang?: boolean;
 }) {
-  const judul = ulang ? 'Kirim link psikotes BARU' : JUDUL[jenis];
+  const judul = ulang ? 'Kirim link psikotes baru' : JUDUL[jenis];
   const [data, setData] = useState<{ kandidat: KandidatKirim[]; lowongan: LowonganKirim[]; namaTes?: string[] } | null>(
     null,
   );
@@ -581,7 +581,7 @@ export default function JendelaKirim({
           alasan: !ok
             ? String(json.message ?? 'gagal disiapkan')
             : !wa?.kirimanId
-              ? 'Link sudah terbit tetapi gagal masuk antrean. Kirim lewat “Lihat link tes” di barisnya.'
+              ? 'Link sudah dibuat, tapi gagal masuk antrean. Salin linknya lewat menu ⋯ → Salin link, lalu kirim sendiri.'
               : null,
           ...(wa?.teksLokal ? { teksLokal: wa.teksLokal } : {}),
           ...(wa?.judul ? { judul: wa.judul } : {}),
@@ -637,7 +637,7 @@ export default function JendelaKirim({
           ? 'Yang dicatat hanya jam WA dibuka & judul template. Tidak ada yang terkirim otomatis.'
           : saluran === 'EMAIL'
             ? 'Sebelum dikirim, aplikasi menampilkan surat, penerima, dan alamatnya.'
-            : 'Tautan diterbitkan saat antrean disiapkan. Tidak ada yang terkirim otomatis.'
+            : 'Link dibuat saat antrean disiapkan. Tidak ada yang terkirim otomatis.'
       }
       kaki={
         <>
@@ -1243,7 +1243,7 @@ function IsiPertanyaanWa({
             <span className="ml-2 font-normal text-meta text-tinta-redup">
               {memakaiPertanyaan(pesanUntuk(l).isi)
                 ? `${l.prescreeningWa?.jumlahSoal ?? 0} soal dari pustaka`
-                : 'pesan tidak memakai {{pertanyaan}} — soal ditulis langsung di pesan'}
+                : 'pesan tidak memakai {{pertanyaan}}, soal ditulis langsung di pesan'}
             </span>
           </summary>
           <div className="border-t border-zinc-100 px-3.5 py-3">
@@ -1489,7 +1489,7 @@ export function AntreanWa({
                         href={tautanWa(b.e164!, b.teks)}
                         target="_blank"
                         rel="noopener noreferrer"
-                        title="Pesan yang sama — jangan dikirim dua kali"
+                        title="Pesan yang sama. Jangan dikirim dua kali."
                         className={kelasTombol('sekunder', 'kecil')}
                       >
                         Buka lagi

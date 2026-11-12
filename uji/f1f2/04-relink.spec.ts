@@ -26,7 +26,7 @@ test('4. RELINK — kirim link (email), Buat link baru, tutup tanpa kirim → le
   const relink = admin.page.waitForResponse((x) => x.url().includes(`/api/hrd/sessions/${sesiId}`) && x.request().method() === 'POST');
   await admin.page.getByRole('button', { name: 'Ya, buat link baru' }).click();
   expect((await relink).status()).toBe(200);
-  const baru = admin.page.getByRole('dialog', { name: 'Kirim link psikotes BARU' });
+  const baru = admin.page.getByRole('dialog', { name: 'Kirim link psikotes baru' });
   await expect(baru, 'jendela kirim langsung terbuka').toBeVisible();
   await baru.getByRole('button', { name: 'Tutup' }).first().click();
   await expect(admin.page.getByText(/BELUM dikirim/)).toBeVisible();

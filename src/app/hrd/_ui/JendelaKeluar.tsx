@@ -516,7 +516,7 @@ export default function JendelaTidakLolos({
         <PilihAlasanTidakLolos nilai={alasanKode} ubah={setAlasanKode} />
         {banyak && (
           <p className="-mt-3 text-meta text-tinta-redup">
-            Alasan ini berlaku untuk semua kandidat — boleh diganti per kandidat lewat pilihan di samping namanya.
+            Alasan ini berlaku untuk semua kandidat. Ganti per kandidat lewat pilihan di samping namanya.
           </p>
         )}
         {catatanTambahan && (
@@ -667,11 +667,11 @@ export function KonfirmasiTidakLolos({
   // Cara kabarnya berangkat — keterangan, bukan peringatan.
   const caraKabar =
     kabar === 'WHATSAPP'
-      ? 'Pesan WhatsApp disiapkan sebagai antrean — Anda yang membuka dan menekan kirim satu per satu.'
+      ? 'Pesan WhatsApp masuk antrean. Anda membuka dan mengirimnya satu per satu.'
       : kabar === 'EMAIL' && !penolakanMenyala
-        ? 'Surat penolakan sedang dimatikan, jadi tidak ada email yang berangkat — hanya dicatat di aplikasi.'
+        ? 'Surat penolakan sedang dimatikan. Penolakannya hanya dicatat, tanpa email.'
         : kabar === 'EMAIL' && kandidat.some((k) => !k.email)
-          ? 'Kandidat tanpa alamat email tidak menerima surat — hanya dicatat di aplikasi.'
+          ? 'Kandidat tanpa alamat email tidak menerima surat. Penolakannya hanya dicatat.'
           : null;
   const sebutanKabar = (k: { email: string | null }) => {
     const s = saluranUntuk(k);

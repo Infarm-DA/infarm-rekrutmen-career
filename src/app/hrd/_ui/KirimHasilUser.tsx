@@ -236,8 +236,8 @@ export function PanelKirimUser({ sessionId }: { sessionId: string }) {
     setKabar([
       ...(json.hasil ?? []).map((h) =>
         h.terkirim
-          ? `✓ ${h.nama} — terkirim ke ${h.email}`
-          : `✗ ${h.nama} — GAGAL: ${h.alasan ?? 'tidak diketahui'}`,
+          ? `✓ ${h.nama}: terkirim ke ${h.email}`
+          : `✗ ${h.nama}: gagal, ${h.alasan ?? 'sebabnya tidak diketahui'}`,
       ),
       ...(json.gagal ?? []).map((g) => `✗ ${g}`),
     ]);

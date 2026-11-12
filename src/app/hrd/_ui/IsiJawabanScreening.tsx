@@ -89,7 +89,7 @@ export default function IsiJawabanScreening({
         {pertanyaan.length === 0 ? (
           <p className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-isi text-zinc-600">
             Kandidat ini <strong>tidak diberi ujian tulis</strong>. Lowongannya memang tidak
-            memasang tes teknis di Rincian lowongan saat tautannya diterbitkan.
+            memasang tes teknis di Rincian lowongan saat linknya dibuat.
           </p>
         ) : (
           <KartuJawaban baris={b} pertanyaan={pertanyaan} />
@@ -363,7 +363,7 @@ export function KeteranganTautan({
 }) {
   return (
     <dl className="grid gap-x-6 gap-y-2 text-isi sm:grid-cols-2">
-      <Baris label="Tautan diterbitkan">
+      <Baris label="Link dibuat">
         {waktuWib(b.dibuatPada)}
         {b.diterbitkanOleh && <span className="text-zinc-400"> · oleh {b.diterbitkanOleh}</span>}
       </Baris>
@@ -625,7 +625,7 @@ function IsiJawaban({ baris: b, p }: { baris: BarisJawaban; p: BarisJawaban['per
           {nilai}
         </a>
         <p className="text-meta text-tinta-redup">
-          Dibuka di tab baru. Hanya http/https yang diterima; berkasnya tidak disimpan di aplikasi.
+          Dibuka di tab baru. Berkasnya tidak disimpan di aplikasi.
         </p>
       </>
     ) : (

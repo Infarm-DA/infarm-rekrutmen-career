@@ -150,14 +150,14 @@ export default function JendelaJadwalUlang({
     jalanRef.current = false;
     setSibuk(false);
     if (!res?.ok) return setGalat(json.message ?? 'Gagal menyimpan jadwal baru.');
-    const teks = `Jadwal baru tersimpan; jadwal lama masuk Riwayat${tidakHadirOleh ? ' dan tanda tidak hadir dihapus' : ''}.`;
+    const teks = `Jadwal baru tersimpan. Jadwal lama masuk Riwayat${tidakHadirOleh ? ' dan tanda tidak hadir dihapus' : ''}.`;
     if (saluran === 'WHATSAPP' || saluran === 'LUAR') {
       // Antrean WhatsApp interview disimpan di server (keputusan 5 November 2026).
       const masuk = Boolean(json.antrean) && json.antrean.nomorTerbaca !== false;
       selesai(
         `${teks} ${
           !masuk
-            ? 'Nomor WhatsApp kandidat belum terbaca — betulkan lewat Ubah data, lalu Kirim ulang undangan.'
+            ? 'Nomor WhatsApp kandidat belum terbaca. Betulkan lewat Ubah data, lalu tekan Kirim ulang undangan.'
             : saluran === 'WHATSAPP'
               ? 'Pesan perubahan jadwal masuk antrean WhatsApp.'
               : 'Tautan formulir masuk antrean WhatsApp.'
@@ -314,9 +314,9 @@ export default function JendelaJadwalUlang({
               </div>
               <p className="mt-2 text-meta text-tinta-redup">
                 {saluran === 'EMAIL'
-                  ? `Email “Perubahan jadwal interview” ke ${bahan.tujuan ?? '—'} — tercatat terkirim atau gagal.`
+                  ? `Email “Perubahan jadwal interview” dikirim ke ${bahan.tujuan ?? '—'} dan tercatat.`
                   : saluran === 'WHATSAPP'
-                    ? 'Panel WhatsApp terbuka sesudah disimpan — Anda yang menekan kirim.'
+                    ? 'Sesudah disimpan, pesannya masuk antrean WhatsApp. Anda yang menekan kirim.'
                     : 'Kandidat sudah tahu jadwal barunya.'}
               </p>
               {saluran === 'LUAR' && (
