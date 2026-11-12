@@ -323,7 +323,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
           periksaNaskahPsikotes(pesan).tolak.join(' ') || null,
           lewat === 'EMAIL' ? periksaPerihalUndangan(perihal) : null,
           lewat === 'WA' && !nomorWa.ok
-            ? `Nomornya belum bisa dipakai membuka WhatsApp — ${nomorWa.alasan} Betulkan dulu, atau kirim lewat email.`
+            ? `Nomor ini belum bisa membuka WhatsApp. ${nomorWa.alasan} Betulkan dulu, atau kirim lewat email.`
             : null,
           // Aturan yang sama dengan server (H7b, P3): tes mati di paket menolak
           // link, jadi Simpan ditahan di sini — bukan lamaran yang terbentuk
@@ -559,7 +559,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
           wajib={perluTanggal(tahap)}
           petunjuk={
             perluTanggal(tahap)
-              ? 'kapan orangnya mulai diproses — bukan hari ini, kalau prosesnya sudah lama berjalan di luar'
+              ? 'tanggal kandidat mulai diproses, bukan hari ini kalau prosesnya sudah lama berjalan di luar'
               : 'kosongkan kalau tidak tahu (diisi hari ini)'
           }
         >
@@ -603,7 +603,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
           petunjuk={
             perluLowongan(tahap)
               ? 'paket tesnya dibaca dari sini'
-              : 'boleh menyusul — ditanyakan lagi saat menandai lolos CV'
+              : 'boleh menyusul, ditanyakan lagi saat menandai lolos CV'
           }
         >
           <Pilihan
@@ -734,13 +734,13 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
                 </ul>
               ) : (
                 <p className="mt-1 text-amber-800">
-                  Posisi ini belum punya paket tes yang aktif — link tesnya tidak akan bisa terbit.
+                  Posisi ini belum punya paket tes yang aktif. Link tesnya tidak bisa dibuat.
                   Susun paketnya di Pengaturan lowongan → Rincian lowongan.
                 </p>
               )}
               {dipilih.tesMati.length > 0 && (
                 <p className="mt-1 text-rose-800">
-                  Sedang dimatikan: {dipilih.tesMati.map((k) => dipilih.namaTes[k] ?? k).join(', ')} — link tidak bisa terbit sampai tesnya
+                  Sedang dimatikan: {dipilih.tesMati.map((k) => dipilih.namaTes[k] ?? k).join(', ')}. Link tidak bisa dibuat sampai tesnya
                   dinyalakan atau dikeluarkan dari paket lowongan.
                 </p>
               )}
@@ -928,7 +928,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
             ))}
           </ul>
           <p className="mt-2">
-            “Pakai lamaran ini” meneruskan lamaran yang sudah ada ke tahap yang dipilih — nama dan
+            “Pakai lamaran ini” meneruskan lamaran yang sudah ada ke tahap yang dipilih. Nama dan
             email yang baru diketik diabaikan, dan catatan lamanya tidak dihapus.
           </p>
           <button
@@ -975,7 +975,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
           />
         </dl>
         <p className="mt-3 text-meta text-tinta-redup">
-          Salah ketik masih bisa dibetulkan sesudahnya — buka <strong>Detail kandidat</strong> (menu ⋯) pada baris
+          Salah ketik bisa dibetulkan nanti lewat <strong>Detail kandidat</strong> (menu ⋯) pada baris
           orangnya, lalu tekan <strong>Edit</strong>. Tidak perlu mencatat lamaran baru.
         </p>
       </div>
@@ -1045,7 +1045,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
           sedang={busy}
           catatan={
             <>
-              Lamarannya dicatat, ditandai lolos CV, lalu link tesnya diterbitkan dan undangannya
+              Lamarannya dicatat, ditandai lolos CV, lalu link tesnya dibuat dan undangannya
               dikirim — <strong>tiga langkah sekaligus</strong>. Link berlaku {hari} hari.
               {dipilih && <> Paket tes: {dipilih.tes.map((k) => dipilih.namaTes[k] ?? k).join(', ') || '—'}.</>}
             </>
@@ -1128,7 +1128,7 @@ function SetelahSimpan({ hasil, tutup }: { hasil: Hasil; tutup: () => void }) {
         {hasil.terkirim === false && hasil.jatahHabis && <p className="mt-1">{hasil.jatahHabis}</p>}
         {hasil.terkirim === false && (
           <p className="mt-1">
-            Undangan tesnya <strong>tidak terkirim</strong>. Linknya ada di bawah — salin dan kirim
+            Undangan tesnya <strong>tidak terkirim</strong>. Linknya ada di bawah. Salin dan kirim
             sendiri, atau ulangi pengirimannya dari daftar “Surat belum terkirim”.
           </p>
         )}
@@ -1158,7 +1158,7 @@ function SetelahSimpan({ hasil, tutup }: { hasil: Hasil; tutup: () => void }) {
           {sampai && (
             <p className="mt-1 text-meta text-tinta-redup">
               Berlaku sampai {sampaiTeks}. Kalau kedaluwarsa, sesinya bisa dibuka kembali dari tab
-              Psikotes — tanpa membuat link baru, dan tanpa kandidat perlu menerima tautan lagi.
+              Psikotes tanpa membuat link baru, jadi kandidat tidak perlu menerima link lagi.
             </p>
           )}
 

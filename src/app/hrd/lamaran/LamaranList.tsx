@@ -344,7 +344,7 @@ type HasilKirim =
 const statusLabel: Record<LamaranItem['status'], { text: string; cls: string }> = {
   NEW: { text: 'Inbox', cls: 'bg-zinc-100 text-zinc-600' },
   LOLOS_CV: { text: 'Lolos CV', cls: 'bg-brand-100 text-brand-800' },
-  LINKED: { text: 'Lolos — sudah dibuatkan link', cls: 'bg-brand-100 text-brand-800' },
+  LINKED: { text: 'Lolos, sudah dibuatkan link', cls: 'bg-brand-100 text-brand-800' },
   // Nilai enum di database tetap ON_HOLD; yang diganti tulisan di layarnya
   // (29 Agustus 2026). Mengganti nilai enum Postgres butuh migrasi dan memutus
   // baris lama yang sudah tercatat — dan tidak ada yang didapat dari itu.
@@ -3110,7 +3110,7 @@ export default function LamaranList({
                         .filter((i) => !i.tidakLolosMassal)
                         .map((i) => `${i.applicantName ?? i.applicantEmail}: ${i.tidakLolos.boleh ? 'tinjau satu per satu dulu' : i.tidakLolos.sebab}`);
                       if (jalan.length === 0) {
-                        setError(`Tidak ada yang bisa ditandai tidak lolos — ${lewat.join(' · ')}`);
+                        setError(`Tidak ada yang bisa ditandai tidak lolos: ${lewat.join(' · ')}`);
                         return;
                       }
                       setError(null);
@@ -4233,7 +4233,7 @@ export default function LamaranList({
                     });
                     const out = await res.json().catch(() => null);
                     if (!res.ok) {
-                      setError(out?.message ?? 'Tautan gagal diterbitkan.');
+                      setError(out?.message ?? 'Link gagal dibuat.');
                       return;
                     }
                     const berlakuSampai = new Intl.DateTimeFormat('id-ID', {
@@ -4317,7 +4317,7 @@ export default function LamaranList({
                     await navigator.clipboard.writeText(teks);
                     setNotice('Tersalin.');
                   } catch {
-                    setError('Browser menolak menyalin — blok teksnya lalu salin manual.');
+                    setError('Browser menolak menyalin. Blok teksnya, lalu salin manual.');
                   }
                 }}
               />
@@ -4491,7 +4491,7 @@ export default function LamaranList({
             setRincianFor(null);
             setSunting(false);
           }}
-          label={`Detail kandidat — ${rincianLamaran.applicantName ?? rincianLamaran.applicantEmail}`}
+          label={`Detail kandidat · ${rincianLamaran.applicantName ?? rincianLamaran.applicantEmail}`}
           // Judulnya berganti selagi formulir sunting terbuka — jendelanya
           // sama, isinya yang berganti (lihat catatan di bawah).
           // Saat membaca: NAMA jadi judul besar dan "Rincian lamaran" sebutan
@@ -5296,7 +5296,7 @@ export default function LamaranList({
               void massal(
                 daftar.map((i) => i.id),
                 { action: 'PINDAH_PSIKOTES' },
-                (n) => `${n} kandidat dipindahkan ke tahap berikutnya. Belum ada yang dikirim — kirim dari tab tujuannya.`,
+                (n) => `${n} kandidat dipindahkan ke tahap berikutnya. Belum ada yang dikirim. Kirim dari tab tujuannya.`,
               );
             }}
           >
@@ -5314,7 +5314,7 @@ export default function LamaranList({
               }))}
             />
             <p className="m-0 text-meta text-tinta-redup">
-              Hanya memindahkan — tidak ada pesan yang dikirim. Prescreening lewat WhatsApp: jawabannya tidak
+              Hanya memindahkan, tanpa mengirim pesan. Prescreening lewat WhatsApp: jawabannya tidak
               dicatat di aplikasi, yang tercatat hanya keputusan ini.
             </p>
           </Penegasan>
@@ -5352,7 +5352,7 @@ export default function LamaranList({
                 { action: 'DECIDE', decision: pindah ? 'INTERVIEW' : 'RESERVE' },
                 (n) =>
                   pindah
-                    ? `${n} kandidat dipindahkan ke tahap berikutnya. Belum ada yang dikirim — kirim dari tab tujuannya.`
+                    ? `${n} kandidat dipindahkan ke tahap berikutnya. Belum ada yang dikirim. Kirim dari tab tujuannya.`
                     : `${n} kandidat dicadangkan. Belum ada yang dikirim.`,
                 (id) => `/api/hrd/sessions/${sesiDari.get(id)}`,
                 lewat,
@@ -5375,8 +5375,8 @@ export default function LamaranList({
             <p className="m-0 text-meta text-tinta-redup">
               {pindah && jalan.length > 0 && jalan.every((i) => i.alurGabung)
                 ? // Alur gabung (9i butir 22): psikotes & tes teknis diputuskan bersama.
-                  'Kandidat dinyatakan lolos psikotes dan tes teknis, lalu pindah ke tab Interview — sama dengan tombol di Tinjau hasil. Tidak ada pesan yang dikirim.'
-                : 'Keputusan atas hasil tesnya — sama dengan tombol di Tinjau hasil. Tidak ada pesan yang dikirim.'}
+                  'Kandidat lolos psikotes dan tes teknis, lalu pindah ke tab Interview. Tidak ada pesan yang dikirim.'
+                : 'Keputusan atas hasil tesnya. Tidak ada pesan yang dikirim.'}
             </p>
           </Penegasan>
         );
@@ -5594,7 +5594,7 @@ export default function LamaranList({
         <Modal
           tutup={() => setLinkFor(null)}
           label="Salin link"
-          judul={`${linkJenis === 'tes' ? 'Link tes' : 'Link prescreening'} — ${linkLamaran.applicantName ?? linkLamaran.applicantEmail}`}
+          judul={`${linkJenis === 'tes' ? 'Link tes' : 'Link prescreening'} · ${linkLamaran.applicantName ?? linkLamaran.applicantEmail}`}
         >
           <div>
             {/**
@@ -5627,7 +5627,7 @@ export default function LamaranList({
                     <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-meta text-amber-900">
                       Link ini <strong>sudah kedaluwarsa</strong> sejak{' '}
                       {new Date(linkTenggat).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' })}{' '}
-                      WIB — kandidat tidak bisa membukanya. Perpanjang dulu lewat menu ⋯ → Perpanjang link.
+                      WIB, jadi kandidat tidak bisa membukanya. Perpanjang lewat menu ⋯ → Perpanjang link.
                     </p>
                   ) : (
                     <p className="mt-3 text-meta text-tinta-redup">
@@ -6186,12 +6186,12 @@ function PanelWa({
           {hasil.email ? (
             hasil.email.terkirim ? (
               <p className="rounded-xl border border-brand-300 bg-white p-3 text-isi text-brand-800">
-                Tautan diterbitkan dan <strong>sudah dikirim lewat email</strong> ke{' '}
+                Link dibuat dan <strong>sudah dikirim lewat email</strong> ke{' '}
                 {it.applicantEmail}. Berlaku sampai {hasil.berlakuSampai}.
               </p>
             ) : (
               <p className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-isi text-amber-900">
-                Tautan diterbitkan, tetapi <strong>emailnya tidak terkirim</strong>:{' '}
+                Link dibuat, tapi <strong>emailnya tidak terkirim</strong>:{' '}
                 {hasil.email.alasan} Salin tautannya di bawah lalu kirim sendiri, atau kirim ulang
                 dari{' '}
                 <Link href="/hrd/surat" className={KELAS_TAUTAN}>
@@ -6202,8 +6202,8 @@ function PanelWa({
             )
           ) : (
             <p className="text-isi font-medium text-brand-800">
-              Tautan sudah diterbitkan, berlaku sampai {hasil.berlakuSampai}. Belum ada yang
-              dikirim — langkah terakhir ada di WhatsApp Anda.
+              Link sudah dibuat, berlaku sampai {hasil.berlakuSampai}. Belum ada yang
+              dikirim. Langkah terakhir ada di WhatsApp Anda.
             </p>
           )}
 
@@ -6529,7 +6529,7 @@ function lencanaKeadaan(it: LamaranItem): { teks: string; nada: 'hijau' | 'netra
         sub:
           it.prescreening || it.prescreeningLewatWa
             ? 'lolos prescreening'
-            : 'langsung dari Lolos CV — lowongan tanpa prescreening',
+            : 'langsung dari Lolos CV (lowongan tanpa prescreening)',
       };
     case 'KEDALUWARSA':
       return {

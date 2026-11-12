@@ -93,7 +93,7 @@ export default function InputLamaran({
             ke atas membuat jalan kembali ke tab lain hilang dari layar. */}
         <KepalaModal
           judul="Input lamaran"
-          keterangan="Tiga cara memasukkan pelamar ke daftar. Hasilnya sama — yang berbeda cuma dari mana datanya datang."
+          keterangan="Tiga cara memasukkan pelamar. Hasilnya sama, bedanya hanya sumber datanya."
           tutup={() => setBuka(false)}
         />
   
@@ -218,14 +218,14 @@ function IsiTarikEmail({ aktif }: { aktif: boolean }) {
     if (totalDilewati) bagian.push(`${totalDilewati} dilewati (sudah pernah tercatat)`);
     if (uidBerubah) bagian.push('penomoran mailbox berubah, penarikan diulang dari awal');
     if (gagal) {
-      bagian.push('berhenti karena gagal — sisanya belum ditarik');
+      bagian.push('berhenti karena gagal, sisanya belum ditarik');
     } else if (masihAda) {
       // Berhenti sebelum habis punya DUA sebab, dan bedanya perlu terbaca:
       // yang satu keputusan orangnya, yang lain batas pengaman di atas.
       bagian.push(
         berhenti.current
-          ? 'dihentikan — masih ada sisa, tekan lagi untuk melanjutkan'
-          : `berhenti di batas ${BATAS_PUTARAN} putaran — tekan lagi untuk melanjutkan`,
+          ? 'dihentikan, masih ada sisa. Tekan lagi untuk melanjutkan'
+          : `berhenti di batas ${BATAS_PUTARAN} putaran. Tekan lagi untuk melanjutkan`,
       );
     } else {
       bagian.push('mailbox sudah tertarik sampai habis');

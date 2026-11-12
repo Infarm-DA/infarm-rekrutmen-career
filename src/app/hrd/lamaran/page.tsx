@@ -1397,7 +1397,7 @@ export default async function LamaranPage({
         <div className="mt-3.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-isi text-amber-900">
           <p className="font-medium">Pengiriman email belum diatur</p>
           <p className="mt-1">
-            Email tidak akan terkirim, tapi link tes tetap bisa disalin lewat “Lihat link tes”.
+            Email tidak akan terkirim, tapi link tes tetap bisa disalin lewat Salin link di menu ⋯.
             Minta pengembang mengisi pengaturan SMTP (<code>SMTP_HOST</code>,{' '}
             <code>SMTP_USER</code>, <code>SMTP_PASSWORD</code>, <code>SMTP_FROM_EMAIL</code>).
           </p>

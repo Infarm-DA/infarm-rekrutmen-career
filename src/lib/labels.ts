@@ -107,7 +107,7 @@ export const tahapLabel: Record<Tahap, { text: string; cls: string; urut: number
   },
   MENUNGGU_TINJAUAN: { text: 'Menunggu tinjauan HRD', cls: 'bg-brand-100 text-brand-800', urut: 0.2 },
   LOLOS_SCREENING: {
-    text: 'Lolos screening — belum dibuatkan link',
+    text: 'Lolos screening, belum dibuatkan link',
     cls: 'bg-brand-100 text-brand-800',
     urut: 0.3,
   },
@@ -231,14 +231,14 @@ export const tabLamaranLabel: Record<
     text: 'Psikotes & Tes teknis',
     urut: 3,
     keterangan:
-      'Satu link: data diri, psikotes, lalu tes teknis (terbuka setelah psikotes selesai). Link dikirim dari sini; paketnya mengikuti lowongan masing-masing. Keputusan diambil setelah keduanya selesai.',
+      'Satu link untuk data diri, psikotes, dan tes teknis. Keputusan diambil setelah psikotes dan tes teknis selesai.',
   },
   // Alur lama saja (9i Tahap 7): tab ini hanya digambar selama masih ada isinya.
   TES_TEKNIS: {
     text: 'Tes teknis (alur lama)',
     urut: 4,
     keterangan:
-      'Lolos psikotes. Kirim tautan tes teknisnya di sini; yang sudah selesai naik ke atas.',
+      'Lolos psikotes. Kirim link tes teknisnya dari sini. Yang sudah selesai ada di atas.',
   },
   INTERVIEW: {
     // "Interview" saja (20 Oktober 2026, keputusan HRD bagian 1) — form data
@@ -247,7 +247,7 @@ export const tabLamaranLabel: Record<
     urut: 5,
     keterangan:
       // Teks mockup 9j papan 1 — tab Interview & Hasil interview digabung.
-      'Atur jadwal, kirim undangan ke kandidat & penilai, lalu putuskan setelah interview. Penilaian user hanya bahan bacaan — Anda boleh memutuskan kapan saja.',
+      'Atur jadwal, kirim undangan ke kandidat & penilai, lalu putuskan setelah interview. Penilaian user hanya bahan bacaan. Anda boleh memutuskan kapan saja.',
   },
   OFFERING: {
     text: 'Offering',

@@ -161,7 +161,7 @@ export default async function HrdDashboardPage({
       <SaringKandidat lowongan={opsi.map((o) => ({ id: o.id, nama: o.nama }))} departemen={departemen.map((d) => ({ id: d.id, nama: d.nama }))} />
       {departemenId && (
         <p className="mt-2 text-meta text-tinta-redup">
-          Saringan departemen tidak terbawa ke Progress rekrutmen — kotak di bawah membuka tab tanpa saringan.
+          Saringan departemen tidak ikut ke Progress rekrutmen. Kotak di bawah membuka tab tanpa saringan.
         </p>
       )}
 
@@ -285,10 +285,10 @@ export default async function HrdDashboardPage({
           </p>
         )}
         <p>
-          Pencatatan jam tiap aksi mulai 23 Okt 2026 22.19 WIB; sebelum itu dari perkiraan data lama.
+          Pencatatan jam tiap aksi mulai 23/10/2026 22.19 WIB. Sebelumnya dari perkiraan data lama.
           {ringkasan.tahunTanpaLibur.length > 0 && ` Libur ${ringkasan.tahunTanpaLibur.join(', ')} belum dicatat, jadi hanya akhir pekan yang libur.`}
           {ringkasan.emailTerusanHrd > 0 &&
-            ` ${ringkasan.emailTerusanHrd} lamaran beralamat hrd@infarm.co.id (kemungkinan CV terusan) — betulkan email kandidatnya lewat Detail kandidat → Edit.`}
+            ` ${ringkasan.emailTerusanHrd} lamaran beralamat hrd@infarm.co.id (kemungkinan CV terusan). Betulkan email kandidatnya lewat Detail kandidat → Edit.`}
         </p>
           </>
         }
