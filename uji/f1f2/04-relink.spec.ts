@@ -29,7 +29,7 @@ test('4. RELINK — kirim link (email), Buat link baru, tutup tanpa kirim → le
   const baru = admin.page.getByRole('dialog', { name: 'Kirim link psikotes baru' });
   await expect(baru, 'jendela kirim langsung terbuka').toBeVisible();
   await baru.getByRole('button', { name: 'Tutup' }).first().click();
-  await expect(admin.page.getByText(/BELUM dikirim/)).toBeVisible();
+  await expect(admin.page.getByText(/belum dikirim, dan link lamanya sudah mati/)).toBeVisible();
 
   const s = await prisma.testSession.findUniqueOrThrow({ where: { id: sesiId }, select: { linkBaruSejak: true } });
   expect(s.linkBaruSejak, 'link_baru_sejak terisi').not.toBeNull();

@@ -41,7 +41,7 @@ test('5 & 6. Hasil ke user beku + versi norma; K1 cabut izin menyempitkan lalu m
   // Penegasan sebelum surat hasil berangkat (27 Oktober 2026, c8af9d3).
   await admin.page.getByRole('button', { name: 'Ya, kirim ke 1 user' }).click();
   expect((await kirimR).status()).toBe(200);
-  await expect(dlg.getByText(/terkirim ke|GAGAL/).first()).toBeVisible();
+  await expect(dlg.getByText(/terkirim ke|gagal,/).first()).toBeVisible();
 
   // SMTP email B kadang habis waktu (login 12–15 dtk vs batas 15 dtk). Kalau
   // gagal, kirim ulang lewat "Surat belum terkirim" — tautan yang sama.
