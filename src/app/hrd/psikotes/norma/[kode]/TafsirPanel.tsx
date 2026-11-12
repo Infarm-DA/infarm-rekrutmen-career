@@ -557,7 +557,7 @@ function EditorBelbin({ draf, asli, ubah, mati }: PropEditor<'BELBIN'>) {
   const ubahP = (g: (x: (typeof draf.peran)[number]) => void) => ubah((d) => d.kode === 'BELBIN' && g(d.peran[i]));
   return (
     <div className="space-y-4">
-      <p className="text-meta text-tinta-redup">Belbin dibaca di dalam diri satu orang (ipsatif) — tidak ada tabel norma.</p>
+      <p className="text-meta text-tinta-redup">Belbin dibaca dalam diri satu orang (ipsatif), jadi tanpa tabel norma.</p>
       <div className="flex flex-wrap gap-1.5">
         {draf.peran.map((x) => (
           <ChipSaring key={x.kode} aktif={x.kode === kode} onClick={() => setKode(x.kode)}>

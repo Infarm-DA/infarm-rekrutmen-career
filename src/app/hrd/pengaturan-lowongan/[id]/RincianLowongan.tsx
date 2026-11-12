@@ -603,13 +603,7 @@ export default function RincianLowongan({
                   className={`${kotakIsian} tabular-nums`}
                 />
               </div>
-              {!anggaran.ok ? (
-                <p className="mt-1 text-meta text-amber-800">{anggaran.alasan}</p>
-              ) : (
-                <p className={catatan}>
-                  Tidak pernah tampil ke kandidat, ke user peminta, maupun di surat apa pun.
-                </p>
-              )}
+              {!anggaran.ok && <p className="mt-1 text-meta text-amber-800">{anggaran.alasan}</p>}
             </div>
 
             {/* Nama hasil hitungan DIPERLIHATKAN — ia kunci pencocokan subjek
@@ -921,15 +915,15 @@ export default function RincianLowongan({
           <p className="mt-3 border-t border-zinc-100 pt-3 text-meta leading-relaxed text-tinta-redup">
             {userTerima.length === 0
               ? 'Belum ada user yang menerima hasil.'
-              : userTerima
-                  .map((u) => {
-                    const b = [
-                      u.terimaPrescreening && 'prescreening',
-                      // Izin gabungan (9i butir 8): satu centang untuk keduanya.
-                      u.terimaPsikotes && u.terimaUjian && 'tes (psikotes & tes teknis)',
-                    ].filter(Boolean);
-                    return `Hasil ${b.join(', ')} bisa dikirim ke ${u.nama}.`;
-                  })
+              : [
+                  // Dikelompokkan per jenis hasil (12 November 2026): satu kalimat
+                  // per jenis, bukan per user. Izin gabungan (9i butir 8): satu
+                  // centang untuk psikotes & tes teknis.
+                  ['Hasil tes (psikotes & tes teknis)', userTerima.filter((u) => u.terimaPsikotes && u.terimaUjian)] as const,
+                  ['Hasil prescreening', userTerima.filter((u) => u.terimaPrescreening)] as const,
+                ]
+                  .filter(([, daftar]) => daftar.length > 0)
+                  .map(([jenis, daftar]) => `${jenis} bisa dikirim ke ${daftar.map((u) => u.nama).join(', ')}.`)
                   .join(' ')}
           </p>
           {berubah && (

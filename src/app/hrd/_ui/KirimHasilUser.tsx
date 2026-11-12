@@ -398,9 +398,12 @@ export function PanelKirimUser({ sessionId }: { sessionId: string }) {
                         {k.label}
                       </label>
                     ))}
-                    {u.izin.length > 0 && (
-                      <span className="text-label text-tinta-redup">· sekarang: {sebutanIzin(u.izin)}</span>
-                    )}
+                    {/* Hanya kalau centangnya berbeda dari izin link yang sudah terbit
+                        (12 November 2026): kalau sama, tulisannya cuma mengulang centang. */}
+                    {u.izin.length > 0 &&
+                      [...u.izin].sort().join() !== [...(bagianUser[u.id] ?? [])].sort().join() && (
+                        <span className="text-label text-tinta-redup">· sebelumnya: {sebutanIzin(u.izin)}</span>
+                      )}
                   </div>
                 )}
               </li>

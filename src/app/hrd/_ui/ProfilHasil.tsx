@@ -54,9 +54,9 @@ export const DISC_TANPA_PROFIL_USER = 'Pola jawaban ini belum punya profil — p
  * hasil; `/u` tidak memasangnya (keterangannya di surat).
  */
 export const KALIMAT_IPSATIF =
-  'Skor DISC, PAPI, dan Belbin hanya bermakna di dalam diri satu orang — jangan dibandingkan antar kandidat. IQ CFIT pengecualian: memang dibuat untuk dibandingkan.';
+  'Skor DISC, PAPI, dan Belbin hanya dibaca dalam diri satu orang. Jangan dibandingkan antar kandidat, kecuali IQ CFIT.';
 
-export const PENGANTAR_DESKRIPSI_DISC_USER = 'Gambaran umum gaya kerja, bukan diagnosis; konfirmasi lewat interview.';
+export const PENGANTAR_DESKRIPSI_DISC_USER = 'Gambaran umum gaya kerja, bukan diagnosis. Konfirmasi lewat interview.';
 
 export function ProfilHasil({
   tes,

@@ -1505,7 +1505,7 @@ export function AntreanWa({
         <div className="flex items-center justify-between text-isi">
           <p className={labelBagian}>Antrean</p>
           <p className="text-meta text-tinta-redup">
-            {dibuka} dari {bisaWa.length} dibuka · urutan bisa dilompati; yang belum dibuka tetap “Belum dikirim”
+            {dibuka} dari {bisaWa.length} dibuka · boleh tidak berurutan
           </p>
         </div>
         <ol className="divide-y divide-zinc-100 rounded-xl border border-zinc-200">

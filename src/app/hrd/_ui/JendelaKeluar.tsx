@@ -743,7 +743,7 @@ export function KonfirmasiTidakLolos({
         {caraKabar && <p className="m-0">{caraKabar}</p>}
       </KotakPeringatan>
       <p className={labelBagian}>
-        Periksa daftar ini — {n} kandidat{tahap ? `, gugur di ${tabLamaranLabel[tahap].text}` : ''}
+        Periksa daftar ini · {n} kandidat{tahap ? ` · gugur di ${tabLamaranLabel[tahap].text}` : ''}
       </p>
       <div className="max-h-72 overflow-y-auto rounded-xl border border-zinc-200">
         <table className="w-full table-fixed border-collapse text-isi">
@@ -761,7 +761,11 @@ export function KonfirmasiTidakLolos({
                 <tr key={k.id} className="border-t border-zinc-100 align-top">
                   <td className="px-3 py-2">
                     <span className="block font-semibold text-tinta">{k.nama}</span>
-                    {emailBerangkat && <span className="block break-words text-meta text-tinta-redup">{k.email || '(tanpa email)'}</span>}
+                    {emailBerangkat && (
+                      <span className="block truncate text-meta text-tinta-redup" title={k.email || undefined}>
+                        {k.email || '(tanpa email)'}
+                      </span>
+                    )}
                   </td>
                   <td className="px-3 py-2 text-tinta">{kode ? LABEL_ALASAN_TIDAK_LOLOS[kode] : '—'}</td>
                   <td className="px-3 py-2 text-tinta">{sebutanKabar(k)}</td>
