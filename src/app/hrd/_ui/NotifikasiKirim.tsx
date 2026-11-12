@@ -25,8 +25,12 @@ export function NotifikasiKirim() {
   const daftar = useSyncExternalStore(langganKiriman, bacaKiriman, bacaKirimanServer);
   const router = useRouter();
 
+  // Saat dibuka, lalu tiap 15 detik: tab lain yang ditutup di tengah
+  // pengiriman diambil alih begitu detaknya basi.
   useEffect(() => {
     void lanjutkanTersimpan();
+    const t = window.setInterval(() => void lanjutkanTersimpan(), 15_000);
+    return () => window.clearInterval(t);
   }, []);
 
   // Tindakan massal Progress rekrutmen tidak tersimpan: muat ulang & tutup tab

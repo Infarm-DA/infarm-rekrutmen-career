@@ -63,6 +63,8 @@ type SpekKiriman = {
   sebelumMuatUlang: number;
   /** Detak terakhir tab yang menjalankannya. Tab lain tidak ikut melanjutkan selama masih segar. */
   detak: number;
+  /** Tab yang menjalankannya (`sessionStorage`, tetap sama setelah muat ulang di tab itu). */
+  pemilik?: string;
 };
 
 export type KirimanBerjalan = {
@@ -146,6 +148,24 @@ function simpanSpek(s: SpekKiriman) {
 
 function hapusSpek(id: string) {
   tulisTersimpan(bacaTersimpan().filter((x) => x.id !== id));
+}
+
+/**
+ * Tanda tab ini. `sessionStorage` bertahan saat tab yang sama dimuat ulang,
+ * tapi berbeda antar tab, jadi tab yang dimuat ulang langsung mengambil lagi
+ * kirimannya sendiri, sedangkan tab lain menunggu detaknya basi.
+ */
+function tabSaya(): string {
+  try {
+    let id = window.sessionStorage.getItem('infarm.hrd.tab');
+    if (!id) {
+      id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+      window.sessionStorage.setItem('infarm.hrd.tab', id);
+    }
+    return id;
+  } catch {
+    return 'tanpa-sesi';
+  }
 }
 
 /** Ada kiriman tersimpan yang belum selesai (kotak "pengiriman terputus" mengalah). */
@@ -283,6 +303,7 @@ export function jalankanKiriman(
     dilewati: [],
     sebelumMuatUlang: 0,
     detak: Date.now(),
+    pemilik: tabSaya(),
   };
   simpanSpek(s);
   umumkan([
@@ -323,23 +344,36 @@ export function akhiriLacak(id: string, teks: string, gagal: string[]): void {
   ubah(id, { hasil: { teks, gagal } });
 }
 
-let sudahDicek = false;
+const sedangDiurus = new Set<string>();
+/** Jeda sebelum bertanya ke server: permintaan yang terputus saat muat ulang bisa masih diproses server. */
+const JEDA_SEBELUM_CEK_MS = 5_000;
 
 /**
- * Dipanggil sekali per muat halaman oleh `NotifikasiKirim`: lanjutkan kiriman
- * tersimpan yang ditinggalkan (detaknya basi). Server ditanya dulu siapa yang
- * sudah diproses sejak kiriman itu dimulai. Kalau server tidak menjawab,
- * kirimannya TIDAK dilanjutkan: lebih baik berhenti daripada terkirim dua kali.
+ * Dipanggil `NotifikasiKirim` saat halaman dibuka dan lalu berkala: lanjutkan
+ * kiriman tersimpan milik tab ini (muat ulang), atau milik tab lain yang
+ * detaknya sudah basi (tab ditutup). Server ditanya dulu siapa yang sudah
+ * diproses sejak kiriman itu dimulai. Kalau server tidak menjawab, kirimannya
+ * TIDAK dilanjutkan: lebih baik berhenti daripada terkirim dua kali.
  */
 export async function lanjutkanTersimpan(): Promise<void> {
-  if (sudahDicek) return;
-  sudahDicek = true;
   const sekarang = Date.now();
-  const tinggal = bacaTersimpan().filter((s) => sekarang - (s.detak ?? 0) > DETAK_BASI_MS);
+  const saya = tabSaya();
+  const tinggal = bacaTersimpan().filter(
+    (s) =>
+      !sedangDiurus.has(s.id) &&
+      !daftar.some((k) => k.id === s.id) &&
+      (s.pemilik === saya || sekarang - (s.detak ?? 0) > DETAK_BASI_MS),
+  );
   for (const s of tinggal) {
-    if (daftar.some((k) => k.id === s.id)) continue;
+    sedangDiurus.add(s.id);
     s.detak = Date.now();
+    s.pemilik = saya;
     simpanSpek(s);
+    umumkan([
+      ...daftar,
+      { id: s.id, judul: s.judul, selesai: s.dicoba.length, total: s.butir.length, berhenti: false, dilanjutkan: true, hasil: null },
+    ]);
+    await new Promise((selesai) => window.setTimeout(selesai, JEDA_SEBELUM_CEK_MS));
     const belum = s.butir.filter((b) => !s.dicoba.includes(b.lamaranId)).map((b) => b.lamaranId);
     let pasti = true;
     for (let i = 0; i < belum.length && pasti; i += 200) {
@@ -362,28 +396,16 @@ export async function lanjutkanTersimpan(): Promise<void> {
     }
     if (!pasti) {
       hapusSpek(s.id);
-      umumkan([
-        ...daftar,
-        {
-          id: s.id,
-          judul: s.judul,
-          selesai: s.dicoba.length,
-          total: s.butir.length,
-          berhenti: false,
-          dilanjutkan: true,
-          hasil: {
-            teks: 'Pengiriman sebelum muat ulang tidak bisa dilanjutkan karena server tidak menjawab. Periksa tabnya, lalu kirim lagi yang belum.',
-            gagal: [...s.gagal, ...s.dilewati],
-          },
+      ubah(s.id, {
+        hasil: {
+          teks: 'Pengiriman sebelum muat ulang tidak bisa dilanjutkan karena server tidak menjawab. Periksa tabnya, lalu kirim lagi yang belum.',
+          gagal: [...s.gagal, ...s.dilewati],
         },
-      ]);
+      });
       continue;
     }
     simpanSpek(s);
-    umumkan([
-      ...daftar,
-      { id: s.id, judul: s.judul, selesai: s.dicoba.length, total: s.butir.length, berhenti: false, dilanjutkan: true, hasil: null },
-    ]);
+    ubah(s.id, { selesai: s.dicoba.length });
     void laksanakan(s);
   }
 }
