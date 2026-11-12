@@ -3,7 +3,6 @@
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import Modal, { KepalaModal } from '../_ui/Modal';
-import { KELAS_PERINGATAN } from '../_ui/KotakPeringatan';
 import { BilahTab } from '../_ui/Tab';
 import { IsiManual } from './TambahManual';
 import { IsiGlints } from './ImporGlints';

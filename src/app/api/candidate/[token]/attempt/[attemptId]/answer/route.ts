@@ -1,3 +1,5 @@
+import { z } from 'zod';
+import { pesanIsian } from '@/lib/galat-klien';
 import { NextResponse } from 'next/server';
 import { ScoringMethod, TestType } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
@@ -79,7 +81,7 @@ export async function POST(
     const disc = discAnswerSchema.safeParse(answer);
     if (!disc.success) {
       return NextResponse.json(
-        { message: disc.error.issues[0]?.message ?? 'Jawaban tidak valid.' },
+        { message: pesanIsian(disc.error, 'Jawaban tidak valid.', z.defaultErrorMap) },
         { status: 400 },
       );
     }

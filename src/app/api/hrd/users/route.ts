@@ -1,7 +1,8 @@
+import { z } from 'zod';
 import { NextResponse } from 'next/server';
 import { UserRole } from '@prisma/client';
 import { cekApiAdmin } from '@/lib/guards';
-import { PESAN_SESI_HABIS } from '@/lib/galat-klien';
+import { PESAN_GAGAL_MENYIMPAN, PESAN_SESI_HABIS, pesanIsian } from '@/lib/galat-klien';
 import { newHrdUserSchema } from '@/lib/validation';
 import { UserActionError, createHrdUser } from '@/lib/users';
 
@@ -18,7 +19,7 @@ export async function POST(req: Request) {
   if (!parsed.success) {
     // Pesan zod ditulis berbahasa Indonesia, jadi bisa langsung ditampilkan.
     return NextResponse.json(
-      { message: parsed.error.issues[0]?.message ?? 'Data tidak valid.' },
+      { message: pesanIsian(parsed.error, PESAN_GAGAL_MENYIMPAN, z.defaultErrorMap) },
       { status: 400 },
     );
   }

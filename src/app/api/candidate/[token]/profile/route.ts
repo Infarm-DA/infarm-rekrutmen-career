@@ -1,3 +1,5 @@
+import { z } from 'zod';
+import { pesanIsian } from '@/lib/galat-klien';
 import { NextResponse } from 'next/server';
 import { SessionStatus } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
@@ -21,7 +23,7 @@ export async function POST(req: Request, { params }: { params: { token: string }
   const parsed = candidateProfileSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json(
-      { message: parsed.error.issues[0]?.message ?? 'Periksa lagi isian Anda.' },
+      { message: pesanIsian(parsed.error, 'Periksa lagi isian Anda.', z.defaultErrorMap) },
       { status: 400 },
     );
   }

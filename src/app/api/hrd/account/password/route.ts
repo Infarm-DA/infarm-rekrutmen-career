@@ -1,8 +1,9 @@
+import { z } from 'zod';
 import { NextResponse } from 'next/server';
 import { getApiHrdUser } from '@/lib/guards';
 import { changeOwnPasswordSchema } from '@/lib/validation';
 import { UserActionError, changeOwnPassword } from '@/lib/users';
-import { PESAN_SESI_HABIS } from '@/lib/galat-klien';
+import { PESAN_GAGAL_MENYIMPAN, PESAN_SESI_HABIS, pesanIsian } from '@/lib/galat-klien';
 
 /** Ganti password sendiri. Berlaku untuk semua peran, bukan admin saja. */
 export async function POST(req: Request) {
@@ -12,7 +13,7 @@ export async function POST(req: Request) {
   const parsed = changeOwnPasswordSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json(
-      { message: parsed.error.issues[0]?.message ?? 'Data tidak valid.' },
+      { message: pesanIsian(parsed.error, PESAN_GAGAL_MENYIMPAN, z.defaultErrorMap) },
       { status: 400 },
     );
   }

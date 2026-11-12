@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { galatKlien, PESAN_GALAT_SERVER, PESAN_SESI_HABIS } from '@/lib/galat-klien';
+import { galatKlien, PESAN_GALAT_SERVER, PESAN_SESI_HABIS, pesanIsian } from '@/lib/galat-klien';
 import { z } from 'zod';
 import { getApiHrdUser } from '@/lib/guards';
 import { SimulasiError, hapusSimulasi, mulaiSimulasi } from '@/lib/simulasi';
@@ -31,7 +31,7 @@ export async function POST(req: Request) {
   const parsed = bodySchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json(
-      { message: parsed.error.issues[0]?.message ?? 'Permintaan tidak dikenali.' },
+      { message: pesanIsian(parsed.error, 'Permintaan tidak dikenali.', z.defaultErrorMap) },
       { status: 400 },
     );
   }

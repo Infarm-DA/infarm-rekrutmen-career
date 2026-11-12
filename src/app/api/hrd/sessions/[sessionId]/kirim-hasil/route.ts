@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { getApiHrdUser } from '@/lib/guards';
 import { lingkunganUji } from '@/lib/lingkungan';
-import { PESAN_GALAT_SERVER, PESAN_SESI_HABIS } from '@/lib/galat-klien';
+import { PESAN_GAGAL_MENYIMPAN, PESAN_GALAT_SERVER, PESAN_SESI_HABIS, pesanIsian } from '@/lib/galat-klien';
 import {
   HasilLinkError,
   SCREENING_UNTUK_HASIL,
@@ -171,7 +171,7 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json(
-      { message: parsed.error.issues[0]?.message ?? 'Data tidak valid.' },
+      { message: pesanIsian(parsed.error, PESAN_GAGAL_MENYIMPAN, z.defaultErrorMap) },
       { status: 400 },
     );
   }
