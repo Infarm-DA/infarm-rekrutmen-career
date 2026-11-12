@@ -131,7 +131,7 @@ C10 penting: server berjalan di UTC, dan ini bagian yang pernah salah.
 - [ ] **D2** Ketiga test muncul dalam satu halaman. Angkanya **sama persis** dengan yang tertera di halaman hasil masing-masing (bandingkan lewat "Lihat rincian").
 - [ ] **D3** Tabel DISC berjudul **"Skor standar"** — pastikan angkanya memang skor standar, bukan tally.
 - [ ] **D4** Peringatan dari ketiga test terkumpul di bagian atas, masing-masing diberi nama test-nya.
-- [ ] **D5** Tekan **Cetak / simpan PDF**. Pada pratinjau: menu navigasi, tombol, dan tautan "Lihat rincian" **hilang**; kop "Test Rekrutmen Infarm" **muncul**.
+- [ ] **D5** Tekan **Cetak / simpan PDF**. Pada pratinjau: menu navigasi, tombol, dan tautan "Lihat rincian" **hilang**; kop "Tes Rekrutmen Infarm" **muncul**.
 - [ ] **D6** **Batang perbandingan Belbin tetap berwarna** di pratinjau cetak — bukan kotak kosong.
 - [ ] **D7** Tidak ada kartu test yang terpotong di tengah antar halaman.
 

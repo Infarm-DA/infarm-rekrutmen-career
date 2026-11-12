@@ -2646,3 +2646,35 @@ Pesan cadangan "Data tidak valid." ikut diganti `PESAN_GAGAL_MENYIMPAN` di route
 | Antrean WhatsApp (`JendelaKirim`) | amber: jeda antarpesan | URGEN | tetap kotak, satu kalimat (poin 4) |
 
 **Belum diperiksa di batch ini:** fetch tanpa `.catch` dan fitur "Ulang tes" (pekerjaan kode yang ditunda), serta aturan gabung lowongan.
+
+## Status penerapan batch 3 (12 November 2026, branch `copy-audit-batch-3`, belum di-merge/push)
+
+| Commit | Isi |
+|---|---|
+| `ed378ec` · `1dd1888` · `2749403` · `6ebb472` · `08a0581` · `5c96ee9` | teks area C · D · E1 · E2 · A & B · F |
+| `a33ed6c` | `cek:tahap` & `cek:jadwal` mengikuti kalimat baru |
+| `4908b2d` | penyeragaman "link" (±146 baris, 45 berkas) |
+| `c1db9e8` | tampilan kotak: antrean WhatsApp satu kalimat, "Dilewati" & galat Perpanjang link jadi teks satu baris |
+| `1df92a9` | kode: `pesanIsian()` di 10 route, impor `KELAS_PERINGATAN` dibuang |
+
+**Diterapkan dengan koreksi pemilik:** labels.ts:234 "…setelah psikotes dan tes teknis selesai", "Salin link, lalu kirim sendiri", "Browser" (bukan "Peramban"), whatsapp.ts tetap "sepertinya", riwayat-aturan "Tunggu sebentar, lalu coba lagi", "(belum pernah tercatat, bawaan Email)".
+
+**Tidak diubah (terkunci):** rumus pembanding PINDAH di KraepelinGridProfile (hanya kalimat pembukanya), "Rahasia — mohon tidak diteruskan" di /u, petunjuk di `InfoPelaksanaan` (`t/[token]/page.tsx`, panel InfoPsikotes), kalimat sesi lama di Tinjau hasil ("Langkah berikutnya (tautan tes teknis…", dikunci `cek:tahap`).
+
+**Dicek ke kode:**
+- `simulasi.ts:206`: hanya pembuatnya yang bisa menghapus simulasi, admin tidak punya jalan pintas. Kalimat "Hanya pembuatnya yang bisa menghapus." sesuai.
+- `StartPanel.tsx:68`, `SessionActions.tsx` "Aksi gagal.", `TahapanPanel.tsx` "Gagal menyimpan.": sudah benar sebelum batch ini (poin 2a tinggal `whatsapp.ts`).
+- [P6-dicek] tambahan: `api/hrd/sessions/[sessionId]/route.ts:621` dan `api/hrd/kiriman/route.ts:534`, `lib/kiriman.ts:845` masih menyuruh "Buka kembali", padahal tombolnya sudah diganti Perpanjang link. Dibetulkan.
+
+**Uji & pemeriksa yang ikut disesuaikan:** `uji/f1f2/04-relink.spec.ts`, `uji/perbaikan/05-interview-email.spec.ts`, `uji/m1/m1.spec.ts`, `uji/peringatan/01-penegasan.spec.ts`, `uji/rilis9i/rilis9i.spec.ts`, keterangan di `uji/screenshot/*`, `scripts/cek-tahap.ts`, `cek-jadwal.ts`, `cek-screening.ts`, `cek-hasil-user.ts`, `laporan-sow-template.ts`.
+
+## Pertanyaan untuk HRD
+
+Keputusan yang tertunda dari audit copywriting, di satu tempat. Sampai dijawab, teksnya dibiarkan apa adanya.
+
+| # | Pertanyaan | Tempat | Keadaan sekarang |
+|---|---|---|---|
+| 1 | Kata "tautan" di naskah WhatsApp dan email: ikut diganti "link"? | naskah bawaan di `lib/template-kiriman.ts`, `lib/whatsapp.ts`, `lib/mailer.ts`, `lib/surat-interview.ts`, `lib/surat-html.ts`, dan template yang disimpan HRD di Template pesan | masih "tautan". "Tautan berlaku sampai 24 jam kedepan" dan "mohon tidak diteruskan" dikunci `cek:undangan` & `cek:whatsapp` |
+| 2 | Bunyi naskah InfoPsikotes ("Informasi Penting Pelaksanaan Psikotes") boleh dirapikan? Misalnya "Silakan ikuti seluruh instruksi…" dan "waktu pengerjaan akan langsung berjalan secara otomatis" | `src/app/t/[token]/page.tsx`, `InfoPelaksanaan` | apa adanya |
+| 3 | Kalimat petunjuk CFIT "Tekan pilihan yang sama untuk membatalkan jawaban atau pilih jawaban lain untuk menghapusnya": "menghapusnya" keliru, pilihan lain menggantikan jawaban, bukan menghapus. Usul: "Tekan pilihan yang sama untuk membatalkan, atau pilih huruf lain untuk mengganti." | `src/app/t/[token]/test/[attemptId]/CfitRunner.tsx:808–809` | apa adanya, tanpa titik di akhir |
+| 4 | Judul "Form screening" di halaman link kandidat | judul cadangan `TANPA_NASKAH.judul` (`lib/screening.ts`), tampil di `/s/` untuk link yang bukan tes teknis dan bukan formulir data diri | HRD melaporkan judul ini muncul di halaman tes teknis. Perlu contoh link-nya untuk memastikan jalurnya. Usul judul: "Pertanyaan awal" |

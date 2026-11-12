@@ -1,4 +1,4 @@
-# Test Rekrutmen Infarm
+# Tes Rekrutmen Infarm
 
 Web app test rekrutmen online. Kandidat mengakses via link unik tanpa login;
 hasil masuk ke dashboard HRD yang butuh login.
