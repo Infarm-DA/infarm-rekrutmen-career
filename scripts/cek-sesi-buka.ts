@@ -43,7 +43,9 @@ import {
   periksaTesKhusus,
   rencanaSesuaikanTes,
   samaIsiTes,
+  statusSesudahUbahTes,
   urutkanTesKhusus,
+  versiTesSesi,
   tenggatWib,
   type PengerjaanUntukBuka,
 } from '../src/lib/sesi-buka';
@@ -422,7 +424,15 @@ console.log('\nLink baru menyalakan lencana "link baru belum dikirim" (temuan au
   }
   const ubah = badan('sesuaikanTesDenganLowongan');
   benar('Ubah tes: link TETAP (token tidak diganti, linkBaruSejak tidak diisi)', ubah.length > 0 && !ubah.includes('issueCandidateToken') && !ubah.includes('linkBaruSejak'));
-  benar('Ubah tes: baris sesi dikunci & tes yang sudah dimulai diperiksa ulang di dalam transaksi', ubah.includes('FOR UPDATE') && ubah.includes('Kandidat baru saja mulai mengerjakan'));
+  benar('Ubah tes: baris sesi dikunci & rencana dihitung ulang dari status terkini di dalam transaksi', ubah.includes('FOR UPDATE') && /FOR UPDATE[\s\S]*rencanaSesuaikanTes\(/.test(ubah));
+  // Kasus 3 (dua admin): versi yang dibaca jendela dibandingkan DI BAWAH KUNCI.
+  benar('Ubah tes: versi susunan dibandingkan sesudah FOR UPDATE (dua admin tidak saling menimpa)', /FOR UPDATE[\s\S]*opsi\.versi !== versiKini/.test(ubah));
+  // Kasus 3 (kedaluwarsa): diperiksa ulang di bawah kunci, bukan hanya saat pratinjau.
+  benar('Ubah tes: masa berlaku/batal/selesai diperiksa ulang di dalam transaksi', /FOR UPDATE[\s\S]*periksaSesiBisaDiubah\(s\)/.test(ubah));
+  // Kandidat menekan Mulai di antara baca & hapus: jumlah terhapus meleset → batal.
+  benar('Ubah tes: jumlah yang terhapus diperiksa, meleset = seluruh transaksi batal', ubah.includes('hapus.count !== kodeDibuang.length'));
+  // Kasus 2: status dihitung ulang dari tes tersisa.
+  benar('Ubah tes: status sesi dihitung statusSesudahUbahTes() (bisa jadi SELESAI)', ubah.includes('statusSesudahUbahTes({') && ubah.includes('completedAt: status === SessionStatus.COMPLETED'));
   benar('Ubah tes: yang dibuang hanya attempt NOT_STARTED', /deleteMany\(\{\s*where: \{ testSessionId: sessionId, status: AttemptStatus\.NOT_STARTED/.test(ubah));
 }
 
@@ -590,19 +600,18 @@ console.log('\nPerpanjang link (9h):');
   // 9i: 'Perpanjang +N hari' di halaman sesi dihapus dari layar — satu-satunya jalan Perpanjang link di tab.
   const sa = readFileSync('src/app/hrd/sessions/[sessionId]/SessionActions.tsx', 'utf8');
   benar('halaman sesi tidak lagi mengirim EXTEND', !sa.includes("action: 'EXTEND'"));
-  // Sesuaikan tes khusus admin, hanya yang belum mulai, alasan wajib (9i C7).
-  const BELUM = [{ status: AttemptStatus.NOT_STARTED }, { status: AttemptStatus.NOT_STARTED }];
-  const MULAI = [{ status: AttemptStatus.SUBMITTED }, { status: AttemptStatus.NOT_STARTED }];
+  // Ubah tes khusus admin, alasan wajib (9i C7); aturan PER TES sejak 12 November 2026.
   const ALASAN = 'lowongan keliru dipetakan';
-  sama('sesuaikan: admin, belum mulai, beralasan → boleh', periksaSesuaikanTes({ admin: true, attempts: BELUM, alasan: ALASAN }), null);
-  benar('sesuaikan: HRD biasa → ditolak', periksaSesuaikanTes({ admin: false, attempts: BELUM, alasan: ALASAN }) !== null);
-  benar('sesuaikan: sudah mulai → ditolak', periksaSesuaikanTes({ admin: true, attempts: MULAI, alasan: ALASAN }) !== null);
-  benar('sesuaikan: alasan kosong → ditolak', periksaSesuaikanTes({ admin: true, attempts: BELUM, alasan: '' }) !== null);
-  benar('sesuaikan: alasan terlalu pendek → ditolak', periksaSesuaikanTes({ admin: true, attempts: BELUM, alasan: 'salah' }) !== null);
+  sama('ubah tes: admin, belum mulai, beralasan → boleh', periksaSesuaikanTes({ admin: true, statusSesi: SessionStatus.PROFILE_COMPLETED, alasan: ALASAN }), null);
+  sama('ubah tes: admin, SEBAGIAN tes sudah dikerjakan → tetap boleh (aturan per tes)', periksaSesuaikanTes({ admin: true, statusSesi: SessionStatus.IN_PROGRESS, alasan: ALASAN }), null);
+  benar('ubah tes: sesi SELESAI → ditolak', periksaSesuaikanTes({ admin: true, statusSesi: SessionStatus.COMPLETED, alasan: ALASAN }) !== null);
+  benar('ubah tes: HRD biasa → ditolak', periksaSesuaikanTes({ admin: false, statusSesi: SessionStatus.PENDING, alasan: ALASAN }) !== null);
+  benar('ubah tes: alasan kosong → ditolak', periksaSesuaikanTes({ admin: true, statusSesi: SessionStatus.PENDING, alasan: '' }) !== null);
+  benar('ubah tes: alasan terlalu pendek → ditolak', periksaSesuaikanTes({ admin: true, statusSesi: SessionStatus.PENDING, alasan: 'salah' }) !== null);
   const rS = readFileSync('src/app/api/hrd/sessions/[sessionId]/route.ts', 'utf8');
   benar('route: Sesuaikan tes memakai periksaSesuaikanTes() dengan peran dari guard', rS.includes("admin: user.role === 'ADMIN'") && rS.includes('periksaSesuaikanTes({'));
   const ll = readFileSync('src/app/hrd/lamaran/LamaranList.tsx', 'utf8');
-  benar('layar: tombol Ubah tes hanya untuk admin & yang belum mulai', /adminSaya &&\s*!it\.tesDimulai &&\s*it\.keadaan !== 'KEDALUWARSA' &&\s*bolehDiTab\('SESUAIKAN_TES'\)/.test(ll));
+  benar('layar: tombol Ubah tes untuk admin selama masih ada tes yang belum selesai', /adminSaya &&\s*it\.tesSelesai < it\.tesTotal &&\s*it\.keadaan !== 'KEDALUWARSA' &&\s*bolehDiTab\('SESUAIKAN_TES'\)/.test(ll));
   // Ganti link di Detail kandidat (9i butir 9): khusus admin, alasan wajib.
   sama('ganti link: admin beralasan → boleh', periksaGantiLink({ admin: true, alasan: 'link bocor ke grup WA' }), null);
   benar('ganti link: HRD biasa → ditolak', periksaGantiLink({ admin: false, alasan: 'link bocor ke grup WA' }) !== null);
@@ -936,6 +945,34 @@ console.log('\nTes disusun khusus per kandidat (keputusan HRD 12 November 2026)'
   sama('rencana khusus: CFIT dibuang, DISC ditambah', [r.dibuang.map((x) => x.kode), r.ditambah.map((x) => x.kode)], [['CFIT'], ['DISC']]);
   const r2 = rencanaSesuaikanTes([{ kode: 'CFIT', nama: 'CFIT', status: AttemptStatus.SUBMITTED }], [{ kode: 'PAPI', nama: 'PAPI' }]);
   sama('rencana khusus: tes yang sudah dikerjakan menahan seluruh perubahan', r2.tertahan, ['CFIT']);
+  // ---- Kasus 1: aturan PER TES ----
+  const perTes = rencanaSesuaikanTes(
+    [
+      { kode: 'DISC', nama: 'DISC', status: AttemptStatus.SUBMITTED },
+      { kode: 'PAPI', nama: 'PAPI', status: AttemptStatus.NOT_STARTED },
+    ],
+    [{ kode: 'DISC', nama: 'DISC' }, { kode: 'CFIT', nama: 'CFIT' }],
+  );
+  sama('per tes: DISC selesai tetap, CFIT ditambah, PAPI (belum dimulai) dibuang', [perTes.tetap.map((x) => [x.kode, x.disentuh]), perTes.ditambah.map((x) => x.kode), perTes.dibuang.map((x) => x.kode), perTes.tertahan], [[['DISC', true]], ['CFIT'], ['PAPI'], []]);
+  const tesBerjalan = rencanaSesuaikanTes(
+    [{ kode: 'PAPI', nama: 'PAPI', status: AttemptStatus.IN_PROGRESS }],
+    [{ kode: 'DISC', nama: 'DISC' }],
+  );
+  sama('per tes: tes yang SEDANG dikerjakan tidak bisa dibuang', tesBerjalan.tertahan, ['PAPI']);
+  // ---- Kasus 2: semua tes sisa dibuang → status dari tes yang tersisa ----
+  const S = AttemptStatus;
+  sama('status: tes tersisa semua selesai → SELESAI', statusSesudahUbahTes({ sisa: [{ status: S.SUBMITTED }], gabung: false, tesTeknis: null, dataDiriDiisi: true }), SessionStatus.COMPLETED);
+  sama('status: waktu habis juga dihitung selesai', statusSesudahUbahTes({ sisa: [{ status: S.AUTO_SUBMITTED }, { status: S.SUBMITTED }], gabung: false, tesTeknis: null, dataDiriDiisi: true }), SessionStatus.COMPLETED);
+  sama('status: alur gabung, psikotes selesai, tes teknis BELUM dijawab → tetap berjalan', statusSesudahUbahTes({ sisa: [{ status: S.SUBMITTED }], gabung: true, tesTeknis: { dijawab: false }, dataDiriDiisi: true }), SessionStatus.IN_PROGRESS);
+  sama('status: alur gabung, tes teknis sudah dijawab → SELESAI', statusSesudahUbahTes({ sisa: [{ status: S.SUBMITTED }], gabung: true, tesTeknis: { dijawab: true }, dataDiriDiisi: true }), SessionStatus.COMPLETED);
+  sama('status: ada tes yang sedang dikerjakan → berjalan', statusSesudahUbahTes({ sisa: [{ status: S.IN_PROGRESS }, { status: S.NOT_STARTED }], gabung: false, tesTeknis: null, dataDiriDiisi: true }), SessionStatus.IN_PROGRESS);
+  sama('status: belum ada yang dimulai, data diri sudah diisi', statusSesudahUbahTes({ sisa: [{ status: S.NOT_STARTED }], gabung: false, tesTeknis: null, dataDiriDiisi: true }), SessionStatus.PROFILE_COMPLETED);
+  sama('status: belum ada yang dimulai, data diri belum diisi', statusSesudahUbahTes({ sisa: [{ status: S.NOT_STARTED }], gabung: false, tesTeknis: null, dataDiriDiisi: false }), SessionStatus.PENDING);
+  // ---- Kasus 3: versi susunan (dua admin) ----
+  const t0 = new Date('2026-11-12T08:00:00Z');
+  benar('versi: susunan berubah → versi berubah', versiTesSesi(['PAPI', 'DISC'], null) !== versiTesSesi(['PAPI'], null));
+  benar('versi: penanda khusus berubah → versi berubah', versiTesSesi(['PAPI'], null) !== versiTesSesi(['PAPI'], t0));
+  sama('versi: susunan & penanda sama → versi sama (kandidat mulai mengerjakan tidak mengubahnya)', versiTesSesi(['PAPI'], t0), versiTesSesi(['PAPI'], new Date(t0)));
   // Kode yang membaca penanda: Progress rekrutmen tidak menyebut sesi khusus "tidak cocok".
   const pg = readFileSync('src/app/hrd/lamaran/page.tsx', 'utf8');
   benar('Progress rekrutmen: sesi bertanda khusus tidak dianggap "tidak cocok"', /tesTidakCocok: Boolean\(\s*!a\.testSession\?\.tesKhususPada/.test(pg));

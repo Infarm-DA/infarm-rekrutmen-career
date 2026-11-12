@@ -1656,14 +1656,15 @@ export default function LamaranList({
         </button>
       ));
     }
-    // "Ubah tes" (12 November 2026, menggantikan "Sesuaikan tes"): khusus admin,
-    // hanya yang belum mulai (9i C7), link tetap sama. Muncul untuk setiap sesi
+    // "Ubah tes" (12 November 2026, menggantikan "Sesuaikan tes"): khusus admin
+    // (9i C7), link tetap sama, aturan PER TES — selama masih ada tes yang belum
+    // selesai; tes yang sudah dimulai terkunci di jendelanya. Muncul untuk setiap sesi
     // yang masih bisa diubah, bukan hanya yang "tidak cocok" — tesnya sekarang
     // boleh disusun khusus. Server menolak selainnya.
     if (
       it.testSessionId &&
       adminSaya &&
-      !it.tesDimulai &&
+      it.tesSelesai < it.tesTotal &&
       it.keadaan !== 'KEDALUWARSA' &&
       bolehDiTab('SESUAIKAN_TES')
     ) {
@@ -5238,7 +5239,9 @@ export default function LamaranList({
             setNotice(
               hasil.berubah
                 ? `Tes ${sesuaikanFor.nama} diubah (${bagian.join(' · ')})${hasil.khusus ? ', disusun khusus' : ''}. ` +
-                    'Linknya tetap sama. Kabari kandidat supaya membuka ulang linknya.'
+                    (hasil.selesai
+                      ? 'Semua tes yang tersisa sudah dikerjakan, jadi sesinya selesai.'
+                      : 'Linknya tetap sama. Kabari kandidat supaya membuka ulang linknya.')
                 : `Tes ${sesuaikanFor.nama} ${hasil.khusus ? 'ditandai disusun khusus' : 'disamakan lagi dengan paket lowongan'}. Isi tesnya tidak berubah.`,
             );
             setSesuaikanFor(null);
@@ -5246,7 +5249,7 @@ export default function LamaranList({
             // Kabar ke kandidat lewat jalur yang sudah ada (keputusan HRD, nomor 5):
             // undangan yang sama, link yang sama. Hanya kalau undangannya memang
             // pernah dikirim aplikasi — aturan tombol "Kirim ulang undangan".
-            if (hasil.berubah && it.undanganPernahDikirim) {
+            if (hasil.berubah && !hasil.selesai && it.undanganPernahDikirim) {
               setTanyaKirim({
                 judul: 'Kirim ulang undangan tes?',
                 jenisSurat: 'undangan psikotes',

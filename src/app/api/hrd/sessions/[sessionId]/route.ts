@@ -18,7 +18,6 @@ import {
   setHiringDecision,
   sesuaikanTesDenganLowongan,
   bacaSesuaikanTes,
-  sidikLink,
   setJadwalInterview,
   tandaiLinkBaruSampai,
 } from '@/lib/sessions';
@@ -143,7 +142,8 @@ const bodySchema = z.discriminatedUnion('action', [
    */
   z.object({
     action: z.literal('SESUAIKAN_TES'),
-    sidik: z.string().min(1).max(64).optional(),
+    /** Versi susunan tes yang dibaca jendela (`versiTesSesi()`) — penjaga dua admin. */
+    versi: z.string().min(1).max(400).optional(),
     /** Susunan tes khusus; kosong/null = samakan dengan paket lowongan. */
     kode: z.array(z.string().min(1).max(40)).max(10).nullish(),
     /** Wajib (9i C7) — diperiksa `periksaSesuaikanTes()`. */
@@ -432,11 +432,11 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
   if (body.action === 'PRATINJAU_SESUAIKAN' || body.action === 'SESUAIKAN_TES') {
     const sesiCek = await prisma.testSession.findUniqueOrThrow({
       where: { id: params.sessionId },
-      select: { attempts: { select: { status: true } } },
+      select: { status: true },
     });
     const salah = periksaSesuaikanTes({
       admin: user.role === 'ADMIN',
-      attempts: sesiCek.attempts,
+      statusSesi: sesiCek.status,
       alasan: body.action === 'SESUAIKAN_TES' ? body.alasan : 'pratinjau, alasan diisi saat menyimpan',
     });
     if (salah) return NextResponse.json({ message: salah }, { status: user.role === 'ADMIN' ? 409 : 403 });
@@ -444,7 +444,7 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
   if (body.action === 'PRATINJAU_SESUAIKAN') {
     try {
       const kode = body.kode && body.kode.length > 0 ? body.kode : null;
-      const { session, rencana, lowongan, paket, bisaDikirim, samaDenganPaket } = await bacaSesuaikanTes(
+      const { session, rencana, lowongan, paket, bisaDikirim, samaDenganPaket, versi, terkunci } = await bacaSesuaikanTes(
         params.sessionId,
         kode,
       );
@@ -452,7 +452,8 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
         ok: true,
         lowongan,
         rencana,
-        sidik: sidikLink(session.tokenHash),
+        versi,
+        terkunci,
         /** Bahan pemilih jendela "Ubah tes". */
         kini: session.attempts.map((a) => a.testDefinition.code),
         paket: paket.map((t) => ({ kode: t.kode, nama: t.nama })),
@@ -728,7 +729,7 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
       case 'SESUAIKAN_TES': {
         const out = await sesuaikanTesDenganLowongan(params.sessionId, {
           kode: body.kode && body.kode.length > 0 ? body.kode : null,
-          sidik: body.sidik,
+          versi: body.versi,
           olehId: user.id,
         });
         note =
@@ -739,13 +740,15 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
             : (out.khusus ? 'Mengubah tes kandidat ini (susunan khusus, berbeda dari paket lowongan).' : 'Menyamakan tes kandidat ini dengan paket lowongan.') +
               ' Link tetap sama.' +
               (out.ditambah.length > 0 ? ` Ditambahkan: ${out.ditambah.join(', ')}.` : '') +
-              (out.dibuang.length > 0 ? ` Dikeluarkan: ${out.dibuang.join(', ')}.` : '')) +
+              (out.dibuang.length > 0 ? ` Dikeluarkan: ${out.dibuang.join(', ')}.` : '') +
+              (out.selesai ? ' Semua tes yang tersisa sudah dikerjakan, jadi sesinya selesai.' : '')) +
           ` Alasan (admin): ${(body.alasan ?? '').trim()}`;
         payload = {
           ditambah: out.ditambah,
           dibuang: out.dibuang,
           sudahCocok: out.sudahCocok,
           khusus: out.khusus,
+          selesai: out.selesai,
         };
         break;
       }

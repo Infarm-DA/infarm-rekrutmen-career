@@ -10,9 +10,11 @@ import { PeringatanDuaHrd } from './PeringatanDuaHrd';
 import { PESAN_GAGAL_MEMUAT, PESAN_KONEKSI_PUTUS } from '@/lib/galat-klien';
 
 /**
- * "Ubah tes" untuk SATU kandidat yang link psikotesnya sudah terbit dan belum
- * mulai mengerjakan (keputusan HRD 12 November 2026; menggantikan "Sesuaikan
- * tes" 21 Oktober 2026). KHUSUS ADMIN, alasan wajib (9i C7).
+ * "Ubah tes" untuk SATU kandidat yang link psikotesnya sudah terbit (keputusan
+ * HRD 12 November 2026; menggantikan "Sesuaikan tes" 21 Oktober 2026). KHUSUS
+ * ADMIN, alasan wajib (9i C7). Aturan PER TES: tes yang sudah dimulai/selesai
+ * tampil tercentang dan terkunci; tes yang belum dimulai boleh ditambah atau
+ * dibuang selama link berlaku dan sesinya belum selesai.
  *
  * **Link tetap sama.** Daftar tes kandidat dibaca dari database setiap kali
  * halamannya dibuka, jadi kandidat cukup memuat ulang. Sesudah berhasil,
@@ -23,14 +25,16 @@ import { PESAN_GAGAL_MEMUAT, PESAN_KONEKSI_PUTUS } from '@/lib/galat-klien';
  * lowongan". Tes teknis tidak ikut (keputusan HRD, nomor 2).
  *
  * Pratinjau dibaca server (`PRATINJAU_SESUAIKAN`) dengan aturan yang SAMA
- * dengan pelaksananya (`rencanaSesuaikanTes()`), dan sidik link yang dibaca di
- * sini dikirim balik (penjaga dua HRD).
+ * dengan pelaksananya (`rencanaSesuaikanTes()`), dan `versi` susunan yang dibaca
+ * di sini dikirim balik: kalau admin lain sudah menyimpan, ditolak (penjaga dua admin).
  */
 type Pratinjau = {
   lowongan: string;
   rencana: RencanaSesuaikan;
-  sidik: string;
+  versi: string;
   kini: string[];
+  /** Sudah dimulai/selesai — terkunci. */
+  terkunci: string[];
   paket: { kode: string; nama: string }[];
   bisaDikirim: { kode: string; nama: string }[];
   samaDenganPaket: boolean;
@@ -59,7 +63,7 @@ export default function JendelaSesuaikanTes({
   lamaranId: string;
   nama: string;
   tutup: () => void;
-  berhasil: (r: { ditambah: string[]; dibuang: string[]; khusus: boolean; berubah: boolean }) => void;
+  berhasil: (r: { ditambah: string[]; dibuang: string[]; khusus: boolean; berubah: boolean; selesai: boolean }) => void;
 }) {
   const [data, setData] = useState<Pratinjau | null>(null);
   const [pilih, setPilih] = useState<string[] | null>(null);
@@ -138,7 +142,7 @@ export default function JendelaSesuaikanTes({
     setError(null);
     const { ok, json } = await minta(sesiId, {
       action: 'SESUAIKAN_TES',
-      sidik: data.sidik,
+      versi: data.versi,
       // Sama dengan paket lowongan = dikirim kosong: server menyamakan dan
       // melepas penanda "khusus".
       kode: samaPaket ? null : pilih,
@@ -154,6 +158,7 @@ export default function JendelaSesuaikanTes({
       dibuang: json.dibuang ?? [],
       khusus: Boolean(json.khusus),
       berubah: !json.sudahCocok,
+      selesai: Boolean(json.selesai),
     });
   }
 
@@ -187,7 +192,8 @@ export default function JendelaSesuaikanTes({
               {!samaPaket && kodePaket.length > 0 && (
                 <button
                   type="button"
-                  onClick={() => setPilih(kodePaket)}
+                  // Tes yang sudah dimulai tetap ikut walau tidak ada di paket.
+                  onClick={() => setPilih([...new Set([...kodePaket, ...data.terkunci])])}
                   className="text-meta font-medium text-brand-700 underline-offset-2 hover:underline"
                 >
                   Samakan dengan paket lowongan
@@ -202,11 +208,15 @@ export default function JendelaSesuaikanTes({
                       <input
                         type="checkbox"
                         checked={pilih.includes(t.kode)}
+                        disabled={data.terkunci.includes(t.kode)}
                         onChange={(e) => centang(t.kode, e.target.checked)}
                       />
                       {t.nama}
                     </span>
-                    {kodePaket.includes(t.kode) && <Lencana nada="netral">paket lowongan</Lencana>}
+                    <span className="flex gap-1.5">
+                      {data.terkunci.includes(t.kode) && <Lencana nada="hijau">sudah dimulai, terkunci</Lencana>}
+                      {kodePaket.includes(t.kode) && <Lencana nada="netral">paket lowongan</Lencana>}
+                    </span>
                   </label>
                 </li>
               ))}

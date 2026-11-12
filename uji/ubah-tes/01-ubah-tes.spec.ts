@@ -101,10 +101,12 @@ test('Ubah tes: saat kirim (khusus kandidat), sesudah terbit (link tetap), hak &
   const hal = await anon.get(`/t/${tokenDari(linkA)}/test/${belbinA.id}`, { maxRedirects: 0 });
   expect([307, 308], 'halaman tes yang dibuang mengarah ke daftar tes').toContain(hal.status());
 
-  // ---- D. Sudah mulai → tidak bisa diubah lagi ----
+  // ---- D. Aturan PER TES: tes yang sedang dikerjakan terkunci, tes lain boleh ditambah ----
   const papiA = await prisma.testAttempt.findFirstOrThrow({ where: { testSessionId: sA.id }, select: { id: true } });
   await kirim(anon, `/api/candidate/${tokenDari(linkA)}/attempt/${papiA.id}/start`, {});
-  await ditolak(admin.api, `/api/hrd/sessions/${sA.id}`, { action: 'SESUAIKAN_TES', kode: ['PAPI', 'DISC'], alasan: ALASAN }, [409]);
+  await ditolak(admin.api, `/api/hrd/sessions/${sA.id}`, { action: 'SESUAIKAN_TES', kode: ['DISC'], alasan: ALASAN }, [409]);
+  await aksiSesi(admin.api, sA.id, { action: 'SESUAIKAN_TES', kode: ['PAPI', 'DISC'], alasan: ALASAN });
+  expect(await kodeTes(sA.id), 'PAPI (sedang dikerjakan) tetap, DISC ditambah').toEqual(['PAPI', 'DISC']);
 
   // ---- E. Layar: jendela kirim (C) dan jendela Ubah tes (B) ----
   const page = hrd1.page;

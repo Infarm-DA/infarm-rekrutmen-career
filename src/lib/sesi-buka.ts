@@ -3,6 +3,7 @@ import { AttemptStatus, SessionStatus } from '@prisma/client';
 // jendela di halaman Progress rekrutmen yang `'use client'`, dan lewat sana
 // `candidate-session` menyeret `node:crypto` ke bundel browser.
 import { isAttemptFinished } from './attempt-status';
+import { sesiSelesai } from './alur-gabung';
 
 /**
  * Aturan membuka kembali sesi tes yang sudah kedaluwarsa.
@@ -308,10 +309,12 @@ export function rencanaSesuaikanTes(sesi: TesSesi[], paket: TesPaket[]): Rencana
 }
 
 // ============================================================
-// SESUAIKAN TES — KHUSUS ADMIN (keputusan HRD 30–31 Oktober 2026, 9i C7)
-// Disembunyikan untuk HRD biasa; admin hanya untuk kandidat yang BELUM MULAI tes
-// (belum ada attempt yang dimulai), alasan wajib dan tercatat. Paket lowongan
-// dikunci setelah link pertama (9i C1), jadi ini jalan darurat per kandidat.
+// UBAH TES — KHUSUS ADMIN (keputusan HRD 30–31 Oktober 2026, 9i C7; aturan PER
+// TES sejak 12 November 2026). Disembunyikan untuk HRD biasa; alasan wajib dan
+// tercatat. Tes yang sudah dimulai/selesai TERKUNCI (tidak bisa dibuang); tes
+// yang belum dimulai boleh ditambah atau dibuang selama link berlaku dan sesinya
+// belum selesai. Paket lowongan dikunci setelah link pertama (9i C1), jadi ini
+// jalan darurat per kandidat.
 // ============================================================
 
 /**
@@ -324,16 +327,52 @@ export function periksaGantiLink(d: { admin: boolean; alasan: string | null | un
   return periksaAlasanBuka(d.alasan ?? '');
 }
 
+/**
+ * Boleh membuka "Ubah tes"? `null` = boleh. Aturan PER TES (12 November 2026):
+ * kandidat yang sudah mengerjakan sebagian tetap boleh diubah — yang terkunci
+ * hanya tes yang sudah dimulai (dijaga `rencanaSesuaikanTes()`). Yang ditolak
+ * di sini cuma sesi yang SELESAI: semua tesnya sudah dikerjakan, dan membukanya
+ * lagi memberi satu orang tes tambahan sesudah hasilnya ditinjau (9h, jawaban
+ * HRD 3). Link yang lewat masa berlaku ditolak pelaksananya.
+ */
 export function periksaSesuaikanTes(d: {
   admin: boolean;
-  attempts: { status: AttemptStatus }[];
+  statusSesi: SessionStatus;
   alasan: string | null | undefined;
 }): string | null {
   if (!d.admin) return 'Ubah tes hanya untuk admin.';
-  if (d.attempts.some((a) => a.status !== AttemptStatus.NOT_STARTED)) {
-    return 'Kandidat sudah mulai mengerjakan, jadi tesnya tidak bisa diubah lagi.';
+  if (d.statusSesi === SessionStatus.COMPLETED) {
+    return 'Kandidat sudah menyelesaikan semua tesnya, jadi tesnya tidak bisa diubah lagi.';
   }
   return periksaAlasanBuka(d.alasan ?? '');
+}
+
+/**
+ * Versi susunan tes satu sesi — dibaca jendela "Ubah tes" saat dibuka dan
+ * dikirim balik saat menyimpan (penjaga dua admin). Berubah kalau susunan tes
+ * atau penanda "khusus"-nya berubah; TIDAK berubah karena kandidat mulai
+ * mengerjakan (yang itu dijaga aturan per tes di dalam transaksi).
+ */
+export function versiTesSesi(kodeUrut: readonly string[], tesKhususPada: Date | null): string {
+  return `${kodeUrut.join(',')}|${tesKhususPada ? tesKhususPada.toISOString() : '-'}`;
+}
+
+/**
+ * Status sesi sesudah tesnya diubah — dari status tes yang TERSISA. Aturan
+ * selesainya `sesiSelesai()` (alur gabung: psikotes selesai DAN tes teknis
+ * dijawab), sama dengan `closeAttempt()`. Membuang semua tes yang belum dimulai
+ * bisa menyisakan tes yang semuanya selesai — tanpa ini sesinya macet "berjalan"
+ * padahal tidak ada lagi yang bisa dikerjakan.
+ */
+export function statusSesudahUbahTes(d: {
+  sisa: readonly { status: AttemptStatus }[];
+  gabung: boolean;
+  tesTeknis: { dijawab: boolean } | null;
+  dataDiriDiisi: boolean;
+}): SessionStatus {
+  if (sesiSelesai({ gabung: d.gabung, attempts: d.sisa, tesTeknis: d.tesTeknis })) return SessionStatus.COMPLETED;
+  if (d.sisa.some((a) => a.status !== AttemptStatus.NOT_STARTED)) return SessionStatus.IN_PROGRESS;
+  return d.dataDiriDiisi ? SessionStatus.PROFILE_COMPLETED : SessionStatus.PENDING;
 }
 
 // ============================================================

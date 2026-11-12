@@ -1,6 +1,6 @@
 import { AttemptStatus, HiringDecision, JenisTautan, Prisma as PrismaNS, SessionStatus, StatusScreening, type TestSession } from '@prisma/client';
 import { prisma } from './prisma';
-import { ALUR_GABUNG, PESAN_TES_TEKNIS_BELUM, sesiSelesai } from './alur-gabung';
+import { ALUR_GABUNG, PESAN_TES_TEKNIS_BELUM, alurGabung, sesiSelesai } from './alur-gabung';
 import { buildCandidateLink, issueCandidateToken, rebuildCandidateLink } from './candidate-token';
 import { catatPengaturan } from './catatan-pengaturan';
 import { isAttemptFinished } from './candidate-session';
@@ -15,7 +15,9 @@ import {
   periksaTesKhusus,
   rencanaSesuaikanTes,
   samaIsiTes,
+  statusSesudahUbahTes,
   urutkanTesKhusus,
+  versiTesSesi,
 } from './sesi-buka';
 import { paketLowongan, tesBisaDikirim } from './posisi';
 import { paketTahapLowongan } from './screening-paket';
@@ -1279,7 +1281,9 @@ export async function tandaiLinkBaruSampai(sessionId: string, sidik?: string | n
 
 /**
  * Membaca bahan "Ubah tes" satu sesi. `kodeTarget` null = samakan dengan paket
- * lowongan; berisi = susunan khusus (sudah dirapikan urutannya di sini).
+ * lowongan; berisi = susunan khusus (urutannya dirapikan di sini). Pemeriksaan
+ * keadaan sesi di sini untuk pratinjau; yang MENJAGA ada di dalam transaksi
+ * pelaksananya.
  */
 export async function bacaSesuaikanTes(sessionId: string, kodeTarget: string[] | null = null) {
   const session = await prisma.testSession.findUnique({
@@ -1304,12 +1308,7 @@ export async function bacaSesuaikanTes(sessionId: string, kodeTarget: string[] |
     },
   });
   if (!session) throw new SessionActionError('Sesi tidak ditemukan.');
-  if (session.status === SessionStatus.CANCELLED) {
-    throw new SessionActionError('Sesi ini dibatalkan. Aktifkan kembali dulu sebelum mengubah tesnya.');
-  }
-  if (session.status === SessionStatus.EXPIRED || session.expiresAt.getTime() <= Date.now()) {
-    throw new SessionActionError('Masa berlaku link ini sudah lewat. Perpanjang link dulu, baru ubah tesnya.');
-  }
+  periksaSesiBisaDiubah(session);
   if (!session.positionId) {
     throw new SessionActionError(
       'Sesi ini belum terhubung ke lowongan mana pun, jadi paket tesnya belum bisa ditentukan. Tetapkan lowongannya dulu lewat Detail kandidat → Edit pada lamarannya.',
@@ -1318,7 +1317,11 @@ export async function bacaSesuaikanTes(sessionId: string, kodeTarget: string[] |
 
   const [paket, bisa] = await Promise.all([paketLowongan(session.positionId), tesBisaDikirim()]);
   const kodePaket = paket.map((t) => t.kode);
-  const namaDari = new Map([...paket.map((t) => [t.kode, t.nama] as const), ...bisa.map((t) => [t.kode, t.nama] as const)]);
+  const namaDari = new Map([
+    ...paket.map((t) => [t.kode, t.nama] as const),
+    ...bisa.map((t) => [t.kode, t.nama] as const),
+    ...session.attempts.map((a) => [a.testDefinition.code, a.testDefinition.name] as const),
+  ]);
 
   let target: { kode: string; nama: string }[];
   if (kodeTarget === null) {
@@ -1330,17 +1333,16 @@ export async function bacaSesuaikanTes(sessionId: string, kodeTarget: string[] |
     }
     target = paket.map((t) => ({ kode: t.kode, nama: t.nama }));
   } else {
-    const salah = periksaTesKhusus(kodeTarget, bisa.map((t) => t.kode));
+    // Tes yang SUDAH ADA di sesi boleh tetap dicentang walau sedang dimatikan —
+    // ia tidak dibuat baru, cuma dibiarkan. Yang ditambah harus aktif.
+    const kodeSesi = session.attempts.map((a) => a.testDefinition.code);
+    const salah = periksaTesKhusus(kodeTarget, [...new Set([...bisa.map((t) => t.kode), ...kodeSesi])]);
     if (salah) throw new SessionActionError(salah);
     target = urutkanTesKhusus(kodeTarget, kodePaket).map((k) => ({ kode: k, nama: namaDari.get(k) ?? k }));
   }
 
   const rencana = rencanaSesuaikanTes(
-    session.attempts.map((a) => ({
-      kode: a.testDefinition.code,
-      nama: a.testDefinition.name,
-      status: a.status,
-    })),
+    session.attempts.map((a) => ({ kode: a.testDefinition.code, nama: a.testDefinition.name, status: a.status })),
     target,
   );
   return {
@@ -1351,131 +1353,171 @@ export async function bacaSesuaikanTes(sessionId: string, kodeTarget: string[] |
     bisaDikirim: bisa,
     /** Susunan target sama isinya dengan paket lowongan — penanda khusus dilepas. */
     samaDenganPaket: samaIsiTes(target.map((t) => t.kode), kodePaket),
+    /** Penjaga dua admin: dikirim balik saat menyimpan. */
+    versi: versiTesSesi(session.attempts.map((a) => a.testDefinition.code), session.tesKhususPada),
+    /** Tes yang sudah dimulai/selesai — terkunci, tidak bisa dibuang. */
+    terkunci: session.attempts.filter((a) => a.status !== AttemptStatus.NOT_STARTED).map((a) => a.testDefinition.code),
     lowongan: session.position?.name ?? '—',
   };
 }
 
+/** Sesi dibatalkan, lewat masa berlaku, atau selesai — tidak bisa diubah tesnya. */
+function periksaSesiBisaDiubah(s: { status: SessionStatus; expiresAt: Date }) {
+  if (s.status === SessionStatus.CANCELLED) {
+    throw new SessionActionError('Sesi ini dibatalkan. Aktifkan kembali dulu sebelum mengubah tesnya.');
+  }
+  if (s.status === SessionStatus.EXPIRED || s.expiresAt.getTime() <= Date.now()) {
+    throw new SessionActionError('Masa berlaku link ini sudah lewat. Perpanjang link dulu, baru ubah tesnya.');
+  }
+  if (s.status === SessionStatus.COMPLETED) {
+    throw new SessionActionError('Kandidat sudah menyelesaikan semua tesnya, jadi tesnya tidak bisa diubah lagi.');
+  }
+}
+
 /**
- * "Ubah tes" satu sesi — LINK TETAP SAMA (keputusan HRD 12 November 2026).
- * Lihat kepala bagian ini untuk aturannya.
+ * "Ubah tes" satu sesi — LINK TETAP SAMA, aturan PER TES (keputusan HRD
+ * 12 November 2026). Lihat kepala bagian ini untuk alasannya.
+ *
+ * Seluruh keputusan diambil DI DALAM transaksi, dengan baris sesi terkunci
+ * (`FOR UPDATE`) dan tes dibaca ulang di sana:
+ *  - **dua admin**: `versi` yang dibaca jendela harus masih sama; kalau admin
+ *    lain sudah menyimpan, ditolak — tidak ada susunan yang tertimpa diam-diam;
+ *  - **kandidat keburu mulai**: rencana dihitung ulang dari status terkini, dan
+ *    yang dihapus hanya baris `NOT_STARTED` — kalau jumlahnya meleset, seluruh
+ *    transaksi dibatalkan;
+ *  - **masa berlaku / batal / selesai** diperiksa ulang di bawah kunci.
+ * Statusnya dihitung ulang dari tes yang tersisa (`statusSesudahUbahTes()`):
+ * membuang semua tes yang belum dimulai bisa membuat sesinya SELESAI.
  */
 export async function sesuaikanTesDenganLowongan(
   sessionId: string,
-  opsi: { kode?: string[] | null; sidik?: string; olehId?: string | null } = {},
+  opsi: { kode?: string[] | null; versi?: string; olehId?: string | null } = {},
 ) {
-  const { session, target, rencana, samaDenganPaket } = await bacaSesuaikanTes(sessionId, opsi.kode ?? null);
-
-  if (opsi.sidik !== undefined && opsi.sidik !== sidikLink(session.tokenHash)) {
-    throw new SessionActionError(
-      'Link kandidat ini sudah diganti orang lain sejak jendela ini dibuka. Tutup jendelanya dan buka lagi.',
-    );
-  }
-  if (rencana.tertahan.length > 0) {
-    throw new SessionActionError(
-      `Tidak bisa diubah: ${rencana.tertahan.join(', ')} sudah dikerjakan kandidat, sementara susunan yang baru tidak memuatnya. ` +
-        'Kalau memang harus diganti, buat sesi baru. Hasil yang sudah ada tetap tersimpan.',
-    );
-  }
-  const tandaBaru = samaDenganPaket ? null : new Date();
-  if (rencana.sudahCocok) {
-    // Isinya sudah sama; yang mungkin berubah cuma penandanya (disamakan lagi
-    // dengan paket lowongan, atau sebaliknya).
-    if (Boolean(session.tesKhususPada) !== Boolean(tandaBaru)) {
-      await prisma.testSession.update({
-        where: { id: sessionId },
-        data: { tesKhususPada: tandaBaru, tesKhususOlehId: tandaBaru ? (opsi.olehId ?? null) : null },
-      });
-    }
-    return { ditambah: [] as string[], dibuang: [] as string[], sudahCocok: true, khusus: tandaBaru !== null };
-  }
-
+  const { target, samaDenganPaket } = await bacaSesuaikanTes(sessionId, opsi.kode ?? null);
   const kodeTarget = target.map((t) => t.kode);
-  const kodeDibuang = rencana.dibuang.map((t) => t.kode);
-
-  const defs = await prisma.testDefinition.findMany({
-    where: { code: { in: rencana.ditambah.map((t) => t.kode) }, isActive: true },
-    select: { id: true, code: true, durationSeconds: true },
-  });
-  // Tes dimatikan di antara pembacaan dan baris ini: kabar "ditambah" tidak
-  // boleh menyebut tes yang tidak dibuat.
-  if (defs.length !== rencana.ditambah.length) {
-    throw new SessionActionError('Daftar tes yang aktif baru saja berubah. Tutup jendelanya dan buka lagi.');
-  }
-
-  /**
-   * `@@unique([test_session_id, sequence])` yang menentukan URUTAN langkahnya:
-   * seluruh baris dipindahkan dulu ke rentang sementara yang pasti kosong
-   * (1000+), baru diturunkan ke nomor akhirnya.
-   */
+  const tandaBaru = samaDenganPaket ? null : new Date();
   const SEMENTARA = 1000;
 
-  await prisma.$transaction(async (tx) => {
-    // Kunci baris sesi, lalu periksa ULANG di dalam transaksi: kandidat bisa
-    // menekan "Mulai" di antara pratinjau dan simpan. Tes yang sudah dimulai
-    // tidak pernah dibuang, dan sesi yang sudah mulai tidak diubah sama sekali.
-    await tx.$queryRaw`SELECT id FROM test_sessions WHERE id = ${sessionId} FOR UPDATE`;
-    const kini = await tx.testAttempt.findMany({
-      where: { testSessionId: sessionId },
-      select: { id: true, status: true, testDefinition: { select: { code: true } } },
-    });
-    if (kini.some((a) => a.status !== AttemptStatus.NOT_STARTED)) {
-      throw new SessionActionError('Kandidat baru saja mulai mengerjakan, jadi tesnya tidak bisa diubah lagi. Muat ulang halaman.');
-    }
-    const kodeKini = kini.map((a) => a.testDefinition.code);
-    if (!samaIsiTes(kodeKini, session.attempts.map((a) => a.testDefinition.code))) {
-      throw new SessionActionError('Tes kandidat ini baru saja diubah orang lain. Tutup jendelanya dan buka lagi.');
-    }
-
-    if (kodeDibuang.length > 0) {
-      await tx.testAttempt.deleteMany({
-        where: { testSessionId: sessionId, status: AttemptStatus.NOT_STARTED, testDefinition: { code: { in: kodeDibuang } } },
-      });
-    }
-
-    const tinggal = kini.filter((a) => kodeTarget.includes(a.testDefinition.code));
-    for (const [i, a] of tinggal.entries()) {
-      await tx.testAttempt.update({ where: { id: a.id }, data: { sequence: SEMENTARA + i } });
-    }
-    for (const [i, t] of defs.entries()) {
-      await tx.testAttempt.create({
-        data: {
-          testSessionId: sessionId,
-          testDefinitionId: t.id,
-          sequence: SEMENTARA + tinggal.length + i,
-          // Durasi DISALIN, sama seperti saat sesi dibuat.
-          durationSeconds: t.durationSeconds,
+  // Riwayat tahap (M2a): hanya kalau tabnya berubah — yaitu sesinya jadi SELESAI.
+  return denganRiwayatSesi(
+    sessionId,
+    { keadaan: 'selesai', olehId: opsi.olehId ?? null, hanyaJikaBerubah: true },
+    async (tx) => {
+      await tx.$queryRaw`SELECT id FROM test_sessions WHERE id = ${sessionId} FOR UPDATE`;
+      const s = await tx.testSession.findUniqueOrThrow({
+        where: { id: sessionId },
+        select: {
+          status: true,
+          expiresAt: true,
+          candidateId: true,
+          tesKhususPada: true,
+          alur: true,
+          tesTeknis: { where: { jenis: JenisTautan.UJIAN }, orderBy: { createdAt: 'desc' }, take: 1, select: { status: true } },
+          attempts: {
+            orderBy: { sequence: 'asc' },
+            select: { id: true, status: true, testDefinition: { select: { code: true, name: true } } },
+          },
         },
       });
-    }
-    // Nomor urut mengikuti susunan target (paket lowongan dulu, sisanya di ekor).
-    const tersisa = await tx.testAttempt.findMany({
-      where: { testSessionId: sessionId },
-      select: { id: true, testDefinition: { select: { code: true } } },
-    });
-    for (const a of tersisa) {
-      await tx.testAttempt.update({
-        where: { id: a.id },
-        data: { sequence: kodeTarget.indexOf(a.testDefinition.code) + 1 },
+      const versiKini = versiTesSesi(s.attempts.map((a) => a.testDefinition.code), s.tesKhususPada);
+      if (opsi.versi !== undefined && opsi.versi !== versiKini) {
+        throw new SessionActionError('Tes kandidat ini baru saja diubah orang lain. Tutup jendelanya dan buka lagi.');
+      }
+      periksaSesiBisaDiubah(s);
+
+      const rencana = rencanaSesuaikanTes(
+        s.attempts.map((a) => ({ kode: a.testDefinition.code, nama: a.testDefinition.name, status: a.status })),
+        target,
+      );
+      if (rencana.tertahan.length > 0) {
+        throw new SessionActionError(
+          `Tidak bisa diubah: ${rencana.tertahan.join(', ')} sudah dimulai atau selesai, jadi terkunci. Biarkan tercentang.`,
+        );
+      }
+      if (rencana.sudahCocok) {
+        // Isinya sudah sama; yang mungkin berubah cuma penandanya.
+        if (Boolean(s.tesKhususPada) !== Boolean(tandaBaru)) {
+          await tx.testSession.update({
+            where: { id: sessionId },
+            data: { tesKhususPada: tandaBaru, tesKhususOlehId: tandaBaru ? (opsi.olehId ?? null) : null },
+          });
+        }
+        return { ditambah: [] as string[], dibuang: [] as string[], sudahCocok: true, khusus: tandaBaru !== null, selesai: false };
+      }
+
+      const defs = await tx.testDefinition.findMany({
+        where: { code: { in: rencana.ditambah.map((t) => t.kode) }, isActive: true },
+        select: { id: true, code: true, durationSeconds: true },
       });
-    }
+      if (defs.length !== rencana.ditambah.length) {
+        throw new SessionActionError('Daftar tes yang aktif baru saja berubah. Tutup jendelanya dan buka lagi.');
+      }
 
-    // Belum ada tes yang dimulai (diperiksa di atas): status kembali ke titik
-    // sebelum mulai. Sesi COMPLETED tidak mungkin sampai sini.
-    await tx.testSession.update({
-      where: { id: sessionId },
-      data: {
-        status: session.candidateId ? SessionStatus.PROFILE_COMPLETED : SessionStatus.PENDING,
-        completedAt: null,
-        tesKhususPada: tandaBaru,
-        tesKhususOlehId: tandaBaru ? (opsi.olehId ?? null) : null,
-      },
-    });
-  });
+      const kodeDibuang = rencana.dibuang.map((t) => t.kode);
+      if (kodeDibuang.length > 0) {
+        const hapus = await tx.testAttempt.deleteMany({
+          where: { testSessionId: sessionId, status: AttemptStatus.NOT_STARTED, testDefinition: { code: { in: kodeDibuang } } },
+        });
+        // Kandidat menekan "Mulai" pada tes yang hendak dibuang, di antara baca dan
+        // hapus: barisnya tidak lagi NOT_STARTED dan tidak terhapus. Batalkan
+        // seluruhnya — tes yang sudah dimulai tidak pernah dibuang.
+        if (hapus.count !== kodeDibuang.length) {
+          throw new SessionActionError('Kandidat baru saja mulai mengerjakan tes yang hendak dibuang. Muat ulang halaman.');
+        }
+      }
 
-  return {
-    ditambah: rencana.ditambah.map((t) => t.nama),
-    dibuang: rencana.dibuang.map((t) => t.nama),
-    sudahCocok: false,
-    khusus: tandaBaru !== null,
-  };
+      // `@@unique([test_session_id, sequence])`: pindahkan dulu ke rentang
+      // sementara yang pasti kosong (1000+), baru turunkan ke nomor akhirnya.
+      const tinggal = s.attempts.filter((a) => !kodeDibuang.includes(a.testDefinition.code));
+      for (const [i, a] of tinggal.entries()) {
+        await tx.testAttempt.update({ where: { id: a.id }, data: { sequence: SEMENTARA + i } });
+      }
+      for (const [i, t] of defs.entries()) {
+        await tx.testAttempt.create({
+          data: {
+            testSessionId: sessionId,
+            testDefinitionId: t.id,
+            sequence: SEMENTARA + tinggal.length + i,
+            // Durasi DISALIN, sama seperti saat sesi dibuat.
+            durationSeconds: t.durationSeconds,
+          },
+        });
+      }
+      const sisa = await tx.testAttempt.findMany({
+        where: { testSessionId: sessionId },
+        select: { id: true, status: true, testDefinition: { select: { code: true } } },
+      });
+      for (const a of sisa) {
+        await tx.testAttempt.update({
+          where: { id: a.id },
+          data: { sequence: kodeTarget.indexOf(a.testDefinition.code) + 1 },
+        });
+      }
+
+      const tt = s.tesTeknis[0];
+      const status = statusSesudahUbahTes({
+        sisa,
+        gabung: alurGabung(s),
+        tesTeknis: tt ? { dijawab: tt.status !== 'MENUNGGU' } : null,
+        dataDiriDiisi: Boolean(s.candidateId),
+      });
+      await tx.testSession.update({
+        where: { id: sessionId },
+        data: {
+          status,
+          completedAt: status === SessionStatus.COMPLETED ? new Date() : null,
+          tesKhususPada: tandaBaru,
+          tesKhususOlehId: tandaBaru ? (opsi.olehId ?? null) : null,
+        },
+      });
+
+      return {
+        ditambah: rencana.ditambah.map((t) => t.nama),
+        dibuang: rencana.dibuang.map((t) => t.nama),
+        sudahCocok: false,
+        khusus: tandaBaru !== null,
+        selesai: status === SessionStatus.COMPLETED,
+      };
+    },
+  );
 }
