@@ -32,6 +32,8 @@ const isiHasil = {
   decidedAt: true,
   completedAt: true,
   invitedEmail: true,
+  // Tes disusun khusus (12 November 2026) — disebut di kepala Tinjau hasil.
+  tesKhususPada: true,
   candidate: { select: { fullName: true, email: true, positionApplied: true } },
   position: { select: { name: true, jabatan: true, posisi: true } },
   decidedBy: { select: { name: true } },
@@ -247,6 +249,7 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
           versi: f.form.version,
         })),
       }),
+      tesKhusus: sesi.tesKhususPada !== null,
       selesaiPada: sesi.completedAt?.toISOString() ?? null,
       keputusan: sesi.hiringDecision as string | null,
       catatanKeputusan: sesi.decisionNote,

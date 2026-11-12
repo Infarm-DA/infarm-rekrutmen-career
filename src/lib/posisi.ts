@@ -2,6 +2,7 @@ import type { Prisma } from '@prisma/client';
 import { prisma } from './prisma';
 import { susunPaket } from './lowongan';
 import { KODE_CONTOH } from './simulasi-soal';
+import { URUTAN_TES_BAKU } from './sesi-buka';
 import { bentrokTautan, pesanBentrok, rencanaGabungUser, rencanaTemplate } from './gabung-lowongan';
 import { kunciSasaran } from './template-kiriman';
 
@@ -172,6 +173,23 @@ export async function paketLowongan(positionId: string) {
     aktif: b.test.isActive,
     durasiDetik: b.test.durationSeconds,
   }));
+}
+
+/**
+ * Tes psikotes yang boleh dipilih saat menyusun tes khusus satu kandidat
+ * (12 November 2026): yang AKTIF, tanpa bank soal contoh (`KODE_CONTOH` —
+ * tidak pernah boleh dikirim ke kandidat). Urut `URUTAN_TES_BAKU`.
+ */
+export async function tesBisaDikirim(): Promise<{ kode: string; nama: string }[]> {
+  const defs = await prisma.testDefinition.findMany({
+    where: { isActive: true, code: { notIn: KODE_CONTOH } },
+    select: { code: true, name: true },
+  });
+  const urut = (k: string) => {
+    const i = URUTAN_TES_BAKU.indexOf(k);
+    return i === -1 ? URUTAN_TES_BAKU.length : i;
+  };
+  return defs.sort((a, b) => urut(a.code) - urut(b.code)).map((d) => ({ kode: d.code, nama: d.name }));
 }
 
 /** Daftar lowongan untuk kotak pilihan. Yang aktif didahulukan. */

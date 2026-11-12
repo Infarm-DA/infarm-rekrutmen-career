@@ -536,7 +536,7 @@ console.log('\nLowongan ditutup disembunyikan dari daftar pilihan (M1)');
   // 6a: ringkasan paket di jendela kirim link PERTAMA lowongan.
   sama('kunci: keterangan link pertama', KETERANGAN_LINK_PERTAMA, 'Setelah link pertama terkirim, isian ini dikunci.');
   const rK = readFileSync(join(AKAR, 'src/app/api/hrd/kiriman/route.ts'), 'utf8');
-  benar('kiriman SIAPKAN: linkPertama hanya kalau belum ada penerima & bukan link baru', rK.includes('if (!ulang && (await jumlahPenerimaLink(pid)) === 0) {'));
+  benar('kiriman SIAPKAN: linkPertama hanya kalau belum ada penerima & bukan link baru', rK.includes('jumlahPenerima = await jumlahPenerimaLink(pid);') && rK.includes('if (!ulang && jumlahPenerima === 0) {'));
   const rJ = readFileSync(join(AKAR, 'src/app/hrd/_ui/JendelaKirim.tsx'), 'utf8');
   benar('jendela kirim menampilkan keterangan link pertama', rJ.includes('{KETERANGAN_LINK_PERTAMA}') && rJ.includes('l.linkPertama &&'));
   // C4: label versi paket dari isi beku.

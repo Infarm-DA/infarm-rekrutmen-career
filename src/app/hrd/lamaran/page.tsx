@@ -217,6 +217,8 @@ const ISI_LAMARAN = {
       // H7c — P10 & lencana "link baru belum dikirim"; dibaca tahap.ts.
       ujianSaatLolos: true,
       linkBaruSejak: true,
+      // Tes disusun khusus (12 November 2026) — bukan "tidak cocok" dengan paket lowongan.
+      tesKhususPada: true,
       // Alur gabung (9i Tahap 6) — dibaca tahap.ts.
       alur: true,
       candidateId: true,
@@ -1110,7 +1112,11 @@ export default async function LamaranPage({
      * Sesi tanpa lowongan tidak ditandai: paketnya memang tidak bisa dibaca,
      * dan tombolnya nanti menolak dengan kalimatnya sendiri.
      */
+    // Tes yang SENGAJA disusun khusus (12 November 2026) tidak dianggap "tidak
+    // cocok": tombol penyesuaian tidak boleh mengajak membetulkannya.
+    tesKhusus: Boolean(a.testSession?.tesKhususPada),
     tesTidakCocok: Boolean(
+      !a.testSession?.tesKhususPada &&
       a.testSession?.positionId &&
         paketLowongan.has(a.testSession.positionId) &&
         paketLowongan.get(a.testSession.positionId) !==

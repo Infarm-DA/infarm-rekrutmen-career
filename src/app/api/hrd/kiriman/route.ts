@@ -8,7 +8,7 @@ import { sebutanPosisi, tolakTesMati } from '@/lib/lowongan';
 import { bacaNomor } from '@/lib/whatsapp';
 import { namaUntukKandidat, sebutanTesHrd } from '@/lib/nama-tes';
 import { paketScreening, pisahPaket } from '@/lib/screening-paket';
-import { paketLowongan } from '@/lib/posisi';
+import { paketLowongan, tesBisaDikirim } from '@/lib/posisi';
 import { jumlahPenerimaLink } from '@/lib/kunci-paket-db';
 import { isiTesLowongan, isiTesSesi } from '@/lib/isi-tes-db';
 import { terbitkanTautan } from '@/lib/screening-link';
@@ -146,6 +146,11 @@ const schema = z.discriminatedUnion('action', [
     ulang: z.boolean().optional(),
     /** Versi WhatsApp yang dipakai kandidat ini (rotasi atau pilihan HRD) — dicatat. */
     templateId: z.string().min(1).max(60).nullish(),
+    /**
+     * Tes psikotes disusun khusus untuk kandidat ini (12 November 2026) — hanya
+     * link psikotes PERTAMA. Kosong/tidak disebut = paket lowongan.
+     */
+    tesKhusus: z.array(z.string().min(1).max(40)).max(10).nullish(),
   }),
   /**
    * Sejak H7b (21 Oktober 2026) DIBUKA_WA merujuk BUTIR antrean lewat id-nya —
@@ -195,7 +200,7 @@ export async function POST(req: Request) {
       case 'SIAPKAN':
         return NextResponse.json({
           ok: true,
-          ...(await siapkan(body.jenis, body.tahap ?? null, body.lamaranIds, body.ulang === true)),
+          ...(await siapkan(body.jenis, body.tahap ?? null, body.lamaranIds, body.ulang === true, user.role === 'ADMIN')),
         });
 
       case 'TEMPLATE': {
@@ -380,6 +385,7 @@ async function siapkan(
   tahap: string | null,
   ids: string[],
   ulang = false,
+  admin = false,
 ) {
   if (ulang && jenis !== 'PSIKOTES') throw new KirimanError('Link baru hanya untuk link psikotes.');
   const kandidat = [];
@@ -445,6 +451,10 @@ async function siapkan(
     // Link PERTAMA lowongan ini (9i 6a): jendela kirim menampilkan ringkasan paket
     // psikotes + tes teknis dan bahwa sesudahnya paket terkunci.
     let linkPertama: { ujian: string[] } | null = null;
+    // "Ubah tes" (12 November 2026): kunci paket & penjaga dua HRD untuk
+    // "Jadikan paket lowongan".
+    let jumlahPenerima = 0;
+    let diubahPada: string | null = null;
     // Alur gabung (9i Tahap 6): tes teknis ikut link ini.
     let tesTeknis: string[] = [];
     let nama = 'Belum dipetakan';
@@ -475,9 +485,13 @@ async function siapkan(
       }));
       const ujian = pisahPaket((await paketScreening(pid)).forms).ujian;
       tesTeknis = ujian.map((f) => `${f.judul || '(tanpa judul)'} v${f.version ?? '?'}`);
-      if (!ulang && (await jumlahPenerimaLink(pid)) === 0) {
+      jumlahPenerima = await jumlahPenerimaLink(pid);
+      if (!ulang && jumlahPenerima === 0) {
         linkPertama = { ujian: tesTeknis };
       }
+      diubahPada =
+        (await prisma.position.findUnique({ where: { id: pid }, select: { updatedAt: true } }))?.updatedAt.toISOString() ??
+        null;
     }
     const adaSow = isiTautan ? isiTautan.sow !== null : true;
     const prescreeningWa =
@@ -491,6 +505,8 @@ async function siapkan(
       paketTes,
       tesTeknis,
       linkPertama,
+      jumlahPenerima,
+      diubahPada,
       prescreeningWa,
       /**
        * Versi WhatsApp aktif (27 Oktober 2026) — jendela kirim membaginya ke
@@ -511,7 +527,17 @@ async function siapkan(
   }
   // Nama asli tes dari database — supaya pemeriksa di layar menolak hal yang
   // sama dengan server, bukan cuma daftar tetap di `nama-tes.ts`.
-  return { kandidat, lowongan, namaTes: await namaTesDb() };
+  // Pemilih "Ubah tes" (12 November 2026): tes yang aktif dan boleh dikirim,
+  // dengan sebutan HRD & samaran — hanya untuk link psikotes pertama.
+  const tesPilihan =
+    jenis === 'PSIKOTES' && !ulang
+      ? (await tesBisaDikirim()).map((t, i) => ({
+          kode: t.kode,
+          nama: sebutanTesHrd(t.nama, t.kode),
+          samaran: namaUntukKandidat(t.kode, i + 1),
+        }))
+      : [];
+  return { kandidat, lowongan, namaTes: await namaTesDb(), tesPilihan, admin };
 }
 
 /**
@@ -553,6 +579,7 @@ async function kirimSatu(
     isi: string;
     ulang?: boolean;
     templateId?: string | null;
+    tesKhusus?: string[] | null;
   },
   olehId: string,
 ) {
@@ -680,7 +707,10 @@ async function kirimSatu(
   // yang memasang tautannya. Gerbang Lolos CV dijaga di sana.
   // Template gabungan (9i Tahap 8): {{isi_tes}} diisi server — link baru dari sesi
   // yang sudah ada membaca SESINYA, link pertama membaca paket lowongan.
-  const isiTes = b.ulang && l.testSessionId ? await isiTesSesi(l.testSessionId) : await isiTesLowongan(l.positionId);
+  const isiTes =
+    b.ulang && l.testSessionId
+      ? await isiTesSesi(l.testSessionId)
+      : await isiTesLowongan(l.positionId, { tesKhusus: (b.tesKhusus ?? []).length > 0 });
   const terisi = isiTemplateKiriman(b.isi, { nama, posisi, ...isiTes });
   const perihal = b.perihal ? isiTemplateKiriman(b.perihal, { nama, posisi, ...isiTes }).teks : null;
 
@@ -751,6 +781,7 @@ async function kirimSatu(
     pesan: terisi.teks,
     perihal,
     ...(b.saluran === 'WHATSAPP' ? { telepon: l.phone } : {}),
+    tesKhusus: b.tesKhusus ?? null,
   });
   if (b.saluran === 'EMAIL') {
     const tujuan = l.applicantEmail;

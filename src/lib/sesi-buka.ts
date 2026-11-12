@@ -329,9 +329,59 @@ export function periksaSesuaikanTes(d: {
   attempts: { status: AttemptStatus }[];
   alasan: string | null | undefined;
 }): string | null {
-  if (!d.admin) return 'Sesuaikan tes hanya untuk admin.';
+  if (!d.admin) return 'Ubah tes hanya untuk admin.';
   if (d.attempts.some((a) => a.status !== AttemptStatus.NOT_STARTED)) {
-    return 'Kandidat sudah mulai mengerjakan, jadi paket tesnya tidak bisa disesuaikan lagi.';
+    return 'Kandidat sudah mulai mengerjakan, jadi tesnya tidak bisa diubah lagi.';
   }
   return periksaAlasanBuka(d.alasan ?? '');
+}
+
+// ============================================================
+// TES DISUSUN KHUSUS PER KANDIDAT (keputusan HRD 12 November 2026)
+//
+// Paket lowongan tetap bawaannya. "Ubah tes" — di jendela kirim (semua HRD,
+// sebelum link terbit) atau di baris kandidat (khusus admin, sesudah link terbit
+// dan belum mulai) — menyusun tes psikotes satu kandidat. Link TIDAK diganti:
+// daftar tes dibaca dari database setiap kali halaman kandidat dibuka, jadi
+// cukup dimuat ulang. Tes teknis tidak ikut (keputusan HRD, nomor 2).
+// ============================================================
+
+/** Urutan tampil tes di pemilih — sama dengan Psikotes → Tes. */
+export const URUTAN_TES_BAKU = ['PAPI', 'DISC', 'BELBIN', 'KRAEPELIN_KOTAK', 'KRAEPELIN', 'CFIT'];
+
+/**
+ * Urutan kerja tes yang disusun khusus: yang ada di paket lowongan mengikuti
+ * urutan paket (bagian dari keputusan HRD di Rincian lowongan), sisanya di ekor
+ * menurut `URUTAN_TES_BAKU`.
+ */
+export function urutkanTesKhusus(kode: readonly string[], paket: readonly string[]): string[] {
+  const posisi = (k: string) => {
+    const p = paket.indexOf(k);
+    if (p !== -1) return p;
+    const b = URUTAN_TES_BAKU.indexOf(k);
+    return paket.length + (b === -1 ? URUTAN_TES_BAKU.length : b);
+  };
+  return [...new Set(kode)].sort((a, b) => posisi(a) - posisi(b));
+}
+
+/** Isi tes sama, urutan tidak dihitung — pembanding "tidak cocok" Progress rekrutmen juga begitu. */
+export function samaIsiTes(a: readonly string[], b: readonly string[]): boolean {
+  const x = [...new Set(a)].sort();
+  const y = [...new Set(b)].sort();
+  return x.length === y.length && x.every((k, i) => k === y[i]);
+}
+
+/**
+ * Susunan tes khusus boleh dipakai? `null` = boleh. `bisaDikirim` = kode tes
+ * yang aktif dan bukan bank soal contoh — dihitung server, dibaca layar.
+ * Psikotes kosong ditolak: kandidat tanpa satu pun psikotes bukan "tes yang
+ * lebih pendek", melainkan lowongan tes teknis saja, dan itu diatur di paket
+ * lowongan.
+ */
+export function periksaTesKhusus(kode: readonly string[], bisaDikirim: readonly string[]): string | null {
+  if (kode.length === 0) return 'Pilih minimal satu tes.';
+  if (new Set(kode).size !== kode.length) return 'Ada tes yang terpilih dua kali.';
+  const asing = kode.filter((k) => !bisaDikirim.includes(k));
+  if (asing.length > 0) return `Tes ${asing.join(', ')} tidak aktif atau tidak bisa dikirim ke kandidat.`;
+  return null;
 }

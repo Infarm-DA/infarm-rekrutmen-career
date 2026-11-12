@@ -1713,6 +1713,15 @@ model TestSession {
   /// "link baru belum dikirim" di tab Psikotes.
   linkBaruSejak DateTime? @map("link_baru_sejak")
 
+  /// Tes psikotes kandidat ini DISUSUN KHUSUS, berbeda dari paket lowongannya
+  /// (12 November 2026, keputusan HRD): "Ubah tes" di jendela kirim atau di baris
+  /// kandidat. Diisi saat susunannya disimpan, dikosongkan kalau disamakan lagi
+  /// dengan paket lowongan. Kandidat bertanda ini tidak dianggap "tidak cocok
+  /// dengan paket lowongan". Oleh = id HRD, tanpa foreign key (pola
+  /// `tidak_hadir_oleh_id`).
+  tesKhususPada   DateTime? @map("tes_khusus_pada")
+  tesKhususOlehId String?   @map("tes_khusus_oleh_id")
+
   /// Alur gabung psikotes + tes teknis (9i, 31 Oktober 2026): 'GABUNG' = satu link,
   /// data diri -> psikotes -> tes teknis (terkunci sampai psikotes selesai, dijaga
   /// server). NULL = sesi lama. Teks, bukan enum. Lihat `alur-gabung.ts`.

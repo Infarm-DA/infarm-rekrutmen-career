@@ -19,7 +19,11 @@ export async function POST(
   }
 
   const attempt = guard.session.attempts.find((a) => a.id === params.attemptId);
-  if (!attempt) return NextResponse.json({ message: 'Test tidak ditemukan.' }, { status: 404 });
+  // Tes yang dikeluarkan lewat "Ubah tes" (12 November 2026, link tetap sama):
+  // halaman kandidat yang masih terbuka menampilkan daftar lama.
+  if (!attempt) {
+    return NextResponse.json({ message: 'Daftar tes Anda sudah diperbarui. Muat ulang halaman ini.' }, { status: 404 });
+  }
   if (!guard.session.candidateId) {
     return NextResponse.json({ message: 'Isi formulir data diri dulu.' }, { status: 409 });
   }

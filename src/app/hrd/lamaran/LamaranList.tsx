@@ -201,6 +201,8 @@ export type LamaranItem = {
   testSessionId: string | null;
   /** Paket tes sesinya sudah tidak cocok dengan lowongannya. */
   tesTidakCocok: boolean;
+  /** Tes psikotes disusun khusus untuk kandidat ini (12 November 2026). */
+  tesKhusus: boolean;
   /** Undangan tesnya pernah dikirim aplikasi (bukan lewat WhatsApp). */
   undanganPernahDikirim: boolean;
   /** Sesi tanpa tes: langsung dari Lolos CV ke interview (22 September 2026). */
@@ -1654,14 +1656,20 @@ export default function LamaranList({
         </button>
       ));
     }
-    // Khusus admin, hanya yang belum mulai (9i C7) — server menolak selainnya.
-    if (it.testSessionId && it.tesTidakCocok && adminSaya && !it.tesDimulai && bolehDiTab('SESUAIKAN_TES')) {
+    // "Ubah tes" (12 November 2026, menggantikan "Sesuaikan tes"): khusus admin,
+    // hanya yang belum mulai (9i C7), link tetap sama. Muncul untuk setiap sesi
+    // yang masih bisa diubah, bukan hanya yang "tidak cocok" — tesnya sekarang
+    // boleh disusun khusus. Server menolak selainnya.
+    if (
+      it.testSessionId &&
+      adminSaya &&
+      !it.tesDimulai &&
+      it.keadaan !== 'KEDALUWARSA' &&
+      bolehDiTab('SESUAIKAN_TES')
+    ) {
       tambah('SESUAIKAN_TES', false, (kelas) => (
-        <button
-          onClick={() => sesuaikanTes(it)}
-          className={kelas}
-        >
-          Sesuaikan tes
+        <button onClick={() => sesuaikanTes(it)} className={kelas}>
+          {it.tesTidakCocok ? 'Ubah tes (beda dari paket lowongan)' : 'Ubah tes'}
         </button>
       ));
     }
@@ -2082,11 +2090,12 @@ export default function LamaranList({
   const [relinkFor, setRelinkFor] = useState<LamaranItem | null>(null);
   const [relinkSibuk, setRelinkSibuk] = useState(false);
   const [relinkGalat, setRelinkGalat] = useState<string | null>(null);
-  /** Jendela "Sesuaikan tes" (21 Oktober 2026) — menerbitkan link baru. */
+  /** Jendela "Ubah tes" (12 November 2026) — link tetap sama. */
   const [sesuaikanFor, setSesuaikanFor] = useState<{
     lamaranId: string;
     sesiId: string;
     nama: string;
+    item: LamaranItem;
   } | null>(null);
   /**
    * Penegasan "Pindahkan ke Psikotes" (keputusan 9g, 30 Oktober 2026) — satu
@@ -2367,6 +2376,7 @@ export default function LamaranList({
       lamaranId: it.id,
       sesiId: it.testSessionId,
       nama: it.applicantName ?? it.applicantEmail,
+      item: it,
     });
   }
 
@@ -5220,17 +5230,36 @@ export default function LamaranList({
           nama={sesuaikanFor.nama}
           tutup={() => setSesuaikanFor(null)}
           berhasil={(hasil) => {
+            const it = sesuaikanFor.item;
             const bagian = [
               hasil.ditambah.length ? `ditambahkan ${hasil.ditambah.join(', ')}` : null,
               hasil.dibuang.length ? `dikeluarkan ${hasil.dibuang.join(', ')}` : null,
             ].filter(Boolean);
             setNotice(
-              `Tes ${sesuaikanFor.nama} disesuaikan (${bagian.join(' · ')}) dan link baru sudah dibuat. ` +
-                'Link lama sudah mati, jadi kirim link barunya ke kandidat.',
+              hasil.berubah
+                ? `Tes ${sesuaikanFor.nama} diubah (${bagian.join(' · ')})${hasil.khusus ? ', disusun khusus' : ''}. ` +
+                    'Linknya tetap sama. Kabari kandidat supaya membuka ulang linknya.'
+                : `Tes ${sesuaikanFor.nama} ${hasil.khusus ? 'ditandai disusun khusus' : 'disamakan lagi dengan paket lowongan'}. Isi tesnya tidak berubah.`,
             );
-            setKirimFor({ jenis: 'PSIKOTES', ids: [sesuaikanFor.lamaranId], ulang: { nama: sesuaikanFor.nama } });
             setSesuaikanFor(null);
             router.refresh();
+            // Kabar ke kandidat lewat jalur yang sudah ada (keputusan HRD, nomor 5):
+            // undangan yang sama, link yang sama. Hanya kalau undangannya memang
+            // pernah dikirim aplikasi — aturan tombol "Kirim ulang undangan".
+            if (hasil.berubah && it.undanganPernahDikirim) {
+              setTanyaKirim({
+                judul: 'Kirim ulang undangan tes?',
+                jenisSurat: 'undangan psikotes',
+                penerima: [penerimaDari(it)],
+                catatan: (
+                  <>
+                    Tesnya baru saja diubah. <strong>Linknya tetap yang lama</strong>, dan begitu dibuka
+                    kandidat langsung melihat daftar tes yang baru.
+                  </>
+                ),
+                jalankan: () => void kirimUlangUndangan(it),
+              });
+            }
           }}
         />
       )}

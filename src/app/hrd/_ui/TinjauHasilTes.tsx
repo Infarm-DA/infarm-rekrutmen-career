@@ -103,6 +103,8 @@ export type HasilSesi = {
   posisiDipetakan?: boolean;
   /** Label versi paket dari isi yang dibekukan (9i C4) — `labelVersiPaket()`. */
   labelPaket?: string | null;
+  /** Tes psikotes disusun khusus untuk kandidat ini (12 November 2026). */
+  tesKhusus?: boolean;
   selesaiPada: string | null;
   keputusan: string | null;
   catatanKeputusan: string | null;
@@ -696,6 +698,11 @@ export default function TinjauHasilTes({
                 <span title="Paket yang diterima kandidat ini. Tidak berubah walau paket lowongannya diubah.">
                   <span className="text-meta text-tinta-redup">Paket</span> {hasil.labelPaket}
                 </span>
+              )}
+              {hasil.tesKhusus && (
+                <Lencana nada="amber" title="Berbeda dari paket lowongannya. Diubah lewat Ubah tes.">
+                  Tes disusun khusus untuk kandidat ini
+                </Lencana>
               )}
               {hasil.email && <span>{hasil.email}</span>}
               {hasil.selesaiPada && (

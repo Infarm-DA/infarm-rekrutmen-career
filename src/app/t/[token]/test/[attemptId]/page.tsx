@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { notFound, redirect } from 'next/navigation';
+import { redirect } from 'next/navigation';
 import { AttemptStatus, ScoringMethod, TestType } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { bolehBukaAttempt, resolveCandidateSession, timeState } from '@/lib/candidate-session';
@@ -32,7 +32,10 @@ export default async function TestPage({
   if (!guard.session.candidateId) redirect(`/t/${params.token}/profile`);
 
   const inSession = guard.session.attempts.find((a) => a.id === params.attemptId);
-  if (!inSession) notFound();
+  // Tes yang sudah dikeluarkan lewat "Ubah tes" (12 November 2026, link tetap sama):
+  // halaman lama kandidat masih menautkannya. Kembali ke daftar tes, yang dibaca
+  // ulang dari database — bukan halaman 404 yang membuat kandidat mengira linknya rusak.
+  if (!inSession) redirect(`/t/${params.token}`);
 
   // Urutan bebas; yang ditolak hanya test yang sudah selesai, dan berpindah
   // meninggalkan test yang timernya sedang berjalan. Lihat bolehBukaAttempt().

@@ -6,6 +6,7 @@ import Modal from './Modal';
 import KonfirmasiKirim from './KonfirmasiKirim';
 import { SaklarSegmen } from './SaklarSegmen';
 import { Lencana } from './Lencana';
+import UbahTesKirim, { type TesPilihan } from './UbahTesKirim';
 import { kelasTombol } from './Tombol';
 import { KELAS_ISIAN } from './Isian';
 import { KotakPeringatan } from './KotakPeringatan';
@@ -107,6 +108,9 @@ export type LowonganKirim = {
   linkPertama?: { ujian: string[] } | null;
   /** Tes teknis yang ikut link ini (alur gabung, 9i Tahap 6). */
   tesTeknis?: string[];
+  /** "Ubah tes" (12 November 2026): penerima link = kunci paket; penjaga dua HRD. */
+  jumlahPenerima?: number;
+  diubahPada?: string | null;
   template: Record<SaluranKiriman, TemplateKirim>;
   /**
    * Versi WhatsApp aktif (27 Oktober 2026), urut A, B, C — dibagi ke kandidat
@@ -176,6 +180,15 @@ export type Antrean = {
   butir: ButirAntrean[];
 };
 
+type DataKirim = {
+  kandidat: KandidatKirim[];
+  lowongan: LowonganKirim[];
+  namaTes?: string[];
+  /** Pemilih "Ubah tes" — hanya link psikotes pertama. */
+  tesPilihan?: TesPilihan[];
+  admin?: boolean;
+};
+
 const JUDUL: Record<'PRESCREENING' | 'PSIKOTES' | 'PRESCREENING_WA', string> = {
   PRESCREENING: 'Kirim prescreening',
   PSIKOTES: 'Kirim link psikotes',
@@ -232,9 +245,13 @@ export default function JendelaKirim({
   ulang?: boolean;
 }) {
   const judul = ulang ? 'Kirim link psikotes baru' : JUDUL[jenis];
-  const [data, setData] = useState<{ kandidat: KandidatKirim[]; lowongan: LowonganKirim[]; namaTes?: string[] } | null>(
-    null,
-  );
+  const [data, setData] = useState<DataKirim | null>(null);
+  /**
+   * Tes disusun khusus per kandidat (12 November 2026) — id lamaran → kode tes.
+   * Tidak disebut = paket lowongan. Ikut di badan KIRIM kandidat itu saja.
+   */
+  const [tesKhusus, setTesKhusus] = useState<Record<string, string[]>>({});
+  const [ubahTesFor, setUbahTesFor] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Prescreening WhatsApp tidak punya jalur email (keputusan HRD 4.3).
   const lewatWa = jenis === 'PRESCREENING_WA';
@@ -282,7 +299,7 @@ export default function JendelaKirim({
         setError(String(json.message ?? PESAN_GAGAL_MEMUAT));
         return;
       }
-      setData(json as unknown as { kandidat: KandidatKirim[]; lowongan: LowonganKirim[]; namaTes?: string[] });
+      setData(json as unknown as DataKirim);
     });
     return () => {
       batal = true;
@@ -476,7 +493,17 @@ export default function JendelaKirim({
         lamaranId: k.id,
         nama: k.nama,
         url: '/api/hrd/kiriman',
-        body: { action: 'KIRIM', jenis, lamaranId: k.id, saluran: 'EMAIL', validForDays: hari, perihal: p.perihal, isi: p.isi, ulang },
+        body: {
+          action: 'KIRIM',
+          jenis,
+          lamaranId: k.id,
+          saluran: 'EMAIL',
+          validForDays: hari,
+          perihal: p.perihal,
+          isi: p.isi,
+          ulang,
+          ...(tesKhusus[k.id] ? { tesKhusus: tesKhusus[k.id] } : {}),
+        },
       });
     }
     let i = 0;
@@ -544,6 +571,7 @@ export default function JendelaKirim({
           isi: p.isi,
           ulang,
           ...(versiId ? { templateId: versiId } : {}),
+          ...(tesKhusus[k.id] ? { tesKhusus: tesKhusus[k.id] } : {}),
         },
       });
     }
@@ -690,6 +718,78 @@ export default function JendelaKirim({
                       {k.posisi ?? 'belum dipetakan'}
                     </span>
                     {k.halangan && <Lencana nada="amber">dilewati — {k.halangan}</Lencana>}
+                    {/* Ubah tes (12 November 2026): tes psikotes kandidat ini saja, atau
+                        jadikan paket lowongan. Hanya link psikotes PERTAMA. */}
+                    {!k.halangan && jenis === 'PSIKOTES' && !ulang && k.positionId && (data.tesPilihan ?? []).length > 0 && (
+                      <span className="ml-auto flex items-center gap-2">
+                        {tesKhusus[k.id] && (
+                          <Lencana nada="amber">
+                            tes diubah: {tesKhusus[k.id].map((kd) => (data.tesPilihan ?? []).find((x) => x.kode === kd)?.nama.replace(/\s*\(.*\)$/, '') ?? kd).join(', ')}
+                          </Lencana>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setUbahTesFor((x) => (x === k.id ? null : k.id))}
+                          disabled={sibuk !== null}
+                          className="text-meta font-medium text-brand-700 underline-offset-2 hover:underline"
+                        >
+                          Ubah tes
+                        </button>
+                      </span>
+                    )}
+                    {ubahTesFor === k.id && (() => {
+                      const l = lowonganOf(k);
+                      if (!l || !l.positionId) return null;
+                      const paket = (l.paketTes ?? []).map((x) => x.kode);
+                      return (
+                        <UbahTesKirim
+                          namaKandidat={k.nama}
+                          tesPilihan={data.tesPilihan ?? []}
+                          paket={paket}
+                          awal={tesKhusus[k.id] ?? paket}
+                          lowongan={{ positionId: l.positionId, nama: l.nama, jumlahPenerima: l.jumlahPenerima ?? 0, diubahPada: l.diubahPada ?? null }}
+                          admin={data.admin === true}
+                          batal={() => setUbahTesFor(null)}
+                          pakaiUntukKandidat={(kode) => {
+                            setTesKhusus((s) => {
+                              const baru = { ...s };
+                              if (kode) baru[k.id] = kode;
+                              else delete baru[k.id];
+                              return baru;
+                            });
+                            setUbahTesFor(null);
+                          }}
+                          paketLowonganDiubah={(kode, diubahPada) => {
+                            const pilihan = data.tesPilihan ?? [];
+                            setData((d) =>
+                              d && {
+                                ...d,
+                                lowongan: d.lowongan.map((x) =>
+                                  x.positionId !== l.positionId
+                                    ? x
+                                    : {
+                                        ...x,
+                                        diubahPada,
+                                        paketTes: kode.map((kd) => {
+                                          const p = pilihan.find((y) => y.kode === kd);
+                                          return { kode: kd, nama: p?.nama ?? kd, samaran: p?.samaran ?? '', aktif: true };
+                                        }),
+                                      },
+                                ),
+                              },
+                            );
+                            // Paket baru berlaku untuk semua kandidat lowongan ini: susunan
+                            // khusus kandidat ini dilepas (kini sama dengan paketnya).
+                            setTesKhusus((s) => {
+                              const baru = { ...s };
+                              delete baru[k.id];
+                              return baru;
+                            });
+                            setUbahTesFor(null);
+                          }}
+                        />
+                      );
+                    })()}
                     {/* Versi WhatsApp (27 Oktober 2026): dipilih rotasi, boleh
                         diganti untuk orang ini saja. */}
                     {!k.halangan && saluran === 'WHATSAPP' && (() => {

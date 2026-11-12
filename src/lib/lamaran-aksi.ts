@@ -24,7 +24,8 @@ import { createSesiTanpaTes, createTestSession, setJadwalInterview, tandaiUndang
 import { kirimUndanganInterview } from '@/lib/undangan-interview';
 import { kirimUndanganTest } from '@/lib/mailer';
 import { catatKirim } from '@/lib/pengiriman';
-import { cocokkanPosisi, paketLowongan } from '@/lib/posisi';
+import { cocokkanPosisi, paketLowongan, tesBisaDikirim } from '@/lib/posisi';
+import { periksaTesKhusus, samaIsiTes, urutkanTesKhusus } from '@/lib/sesi-buka';
 import { sebutanPosisi, tolakTesMati } from '@/lib/lowongan';
 import { paketTahapLowongan } from '@/lib/screening-paket';
 import { bolehKirimPsikotes } from '@/lib/tahap';
@@ -214,6 +215,13 @@ export async function terbitkanLinkTes(args: {
    * rekrutmen TIDAK boleh mengirimnya.
    */
   lewatiGerbang?: boolean;
+  /**
+   * Tes psikotes DISUSUN KHUSUS untuk kandidat ini (12 November 2026, keputusan
+   * HRD) — "Ubah tes" di jendela kirim. Kosong/tidak disebut = paket lowongan,
+   * seperti seluruh pemanggil lama. Diperiksa `periksaTesKhusus()` atas tes yang
+   * aktif; urutannya mengikuti paket lowongan, sisanya di ekor.
+   */
+  tesKhusus?: string[] | null;
 }): Promise<HasilLinkTes> {
   const lamaran = await prisma.application.findUnique({ where: { id: args.lamaranId } });
   if (!lamaran) throw new AksiLamaranError('Lamaran tidak ditemukan.', 404);
@@ -301,6 +309,8 @@ export async function terbitkanLinkTes(args: {
   }
 
   let kodeTes: string[] = [];
+  /** Susunan khusus yang memang berbeda dari paket lowongan. */
+  let tesKhusus = false;
   {
     if (!positionId) {
       throw new AksiLamaranError(
@@ -315,9 +325,16 @@ export async function terbitkanLinkTes(args: {
     // Tes yang sedang dimatikan MENOLAK seluruh link (H7b, P3) — dulu dibuang
     // diam-diam, dan kandidat mengerjakan paket yang lebih pendek tanpa ada
     // layar yang menyebutnya. Diperiksa sebelum apa pun ditulis.
-    const tolak = tolakTesMati(lowongan?.name ?? 'ini', paket);
-    if (tolak) throw new AksiLamaranError(tolak, 409);
-    kodeTes = paket.map((t) => t.kode);
+    if (args.tesKhusus && args.tesKhusus.length > 0) {
+      const salah = periksaTesKhusus(args.tesKhusus, (await tesBisaDikirim()).map((t) => t.kode));
+      if (salah) throw new AksiLamaranError(salah, 400);
+      kodeTes = urutkanTesKhusus(args.tesKhusus, paket.map((t) => t.kode));
+      tesKhusus = !samaIsiTes(kodeTes, paket.map((t) => t.kode));
+    } else {
+      const tolak = tolakTesMati(lowongan?.name ?? 'ini', paket);
+      if (tolak) throw new AksiLamaranError(tolak, 409);
+      kodeTes = paket.map((t) => t.kode);
+    }
     // Lowongan tes teknis saja (9i butir 4): sesi tanpa tes bertanda GABUNG +
     // tautan tes teknis. Ditolak hanya kalau lowongannya juga tanpa tes teknis.
     if (kodeTes.length === 0 && !(await paketTahapLowongan(positionId))?.ujian) {
@@ -379,7 +396,11 @@ export async function terbitkanLinkTes(args: {
     // sama, termasuk yang lolos dari penautan bersyarat di atas.
     await tx.testSession.update({
       where: { id: session.id },
-      data: { applicationId: lamaran.id, ...(positionId ? { positionId } : {}) },
+      data: {
+        applicationId: lamaran.id,
+        ...(positionId ? { positionId } : {}),
+        ...(tesKhusus ? { tesKhususPada: new Date(), tesKhususOlehId: args.olehId } : {}),
+      },
     });
     // Tes teknis ikut link yang sama (9i butir 2), di transaksi yang sama: link
     // psikotes yang terbit tanpa tes teknisnya berarti kandidat tidak pernah
@@ -482,6 +503,18 @@ export async function terbitkanLinkTes(args: {
           : `Undangan tes tidak terkirim ke ${lamaran.applicantEmail}: ${email.alasan}`,
     },
   });
+  if (tesKhusus) {
+    // Jejak susunan khusus (12 November 2026): pertanyaan "kenapa tes orang ini
+    // beda dari kandidat lain di lowongan yang sama" dijawab di sini.
+    await prisma.reviewLog.create({
+      data: {
+        testSessionId: session.id,
+        reviewerId: args.olehId,
+        action: ReviewAction.COMMENT,
+        note: `Tes disusun khusus untuk kandidat ini saat link dibuat: ${kodeTes.join(', ')} (paket lowongan tidak diubah).`,
+      },
+    });
+  }
 
   return {
     isiTes,

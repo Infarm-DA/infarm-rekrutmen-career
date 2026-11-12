@@ -135,19 +135,22 @@ const bodySchema = z.discriminatedUnion('action', [
    * tetap milik lowongan lama — "Buat link tes" menolak karena orangnya sudah
    * punya sesi, dan "Terbitkan link baru" cuma mengganti tautannya.
    *
-   * Sejak 21 Oktober 2026 (keputusan HRD) ia MENERBITKAN LINK BARU — link lama
-   * mati di transaksi yang sama. Tes yang sudah disentuh tetap tidak pernah
+   * Sejak 12 November 2026 (keputusan HRD) namanya "Ubah tes": LINK TETAP SAMA,
+   * dan tesnya boleh disusun khusus (`kode`), bukan hanya disamakan dengan
+   * paket lowongan (`kode` kosong). Tes yang sudah disentuh tetap tidak pernah
    * dibuang. `sidik` = sidik link yang dibaca jendela pratinjau; kalau sudah
    * berganti, ditolak (penjaga dua HRD).
    */
   z.object({
     action: z.literal('SESUAIKAN_TES'),
     sidik: z.string().min(1).max(64).optional(),
+    /** Susunan tes khusus; kosong/null = samakan dengan paket lowongan. */
+    kode: z.array(z.string().min(1).max(40)).max(10).nullish(),
     /** Wajib (9i C7) — diperiksa `periksaSesuaikanTes()`. */
     alasan: z.string().max(2000).optional(),
   }),
-  /** Pratinjau jendela "Sesuaikan tes" — BACA saja, tidak tercatat. */
-  z.object({ action: z.literal('PRATINJAU_SESUAIKAN') }),
+  /** Pratinjau jendela "Ubah tes" — BACA saja, tidak tercatat. */
+  z.object({ action: z.literal('PRATINJAU_SESUAIKAN'), kode: z.array(z.string().min(1).max(40)).max(10).nullish() }),
   z.object({
     action: z.literal('EXTRA_TIME'),
     attemptId: z.string().min(1).max(100),
@@ -440,12 +443,22 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
   }
   if (body.action === 'PRATINJAU_SESUAIKAN') {
     try {
-      const { session, rencana, lowongan } = await bacaSesuaikanTes(params.sessionId);
+      const kode = body.kode && body.kode.length > 0 ? body.kode : null;
+      const { session, rencana, lowongan, paket, bisaDikirim, samaDenganPaket } = await bacaSesuaikanTes(
+        params.sessionId,
+        kode,
+      );
       return NextResponse.json({
         ok: true,
         lowongan,
         rencana,
         sidik: sidikLink(session.tokenHash),
+        /** Bahan pemilih jendela "Ubah tes". */
+        kini: session.attempts.map((a) => a.testDefinition.code),
+        paket: paket.map((t) => ({ kode: t.kode, nama: t.nama })),
+        bisaDikirim,
+        samaDenganPaket,
+        khusus: session.tesKhususPada !== null,
       });
     } catch (error) {
       if (error instanceof SessionActionError) {
@@ -713,21 +726,26 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
       }
 
       case 'SESUAIKAN_TES': {
-        const out = await sesuaikanTesDenganLowongan(params.sessionId, { sidik: body.sidik, olehId: user.id });
-        note = out.sudahCocok
-          ? 'Memeriksa paket tes sesi ini. Sudah sesuai dengan lowongannya.'
-          : 'Menyesuaikan tes dengan paket lowongan dan membuat link baru. Link lama tidak berlaku lagi.' +
-            (out.ditambah.length > 0 ? ` Ditambahkan: ${out.ditambah.join(', ')}.` : '') +
-            (out.dibuang.length > 0 ? ` Dikeluarkan: ${out.dibuang.join(', ')}.` : '') +
-            ` Alasan (admin): ${(body.alasan ?? '').trim()}`;
-        // Link barunya TIDAK ikut dikirim ke layar: ia disusun ulang di server
-        // saat dikirim lewat jendela kirim (`PSIKOTES_ULANG`), atau dibuka lewat
-        // "Lihat link tes" yang tercatat — aturan yang sama dengan link lain.
+        const out = await sesuaikanTesDenganLowongan(params.sessionId, {
+          kode: body.kode && body.kode.length > 0 ? body.kode : null,
+          sidik: body.sidik,
+          olehId: user.id,
+        });
+        note =
+          (out.sudahCocok
+            ? out.khusus
+              ? 'Menandai tes sesi ini sebagai susunan khusus. Isi tesnya tidak berubah.'
+              : 'Memeriksa tes sesi ini. Sudah sama dengan paket lowongan.'
+            : (out.khusus ? 'Mengubah tes kandidat ini (susunan khusus, berbeda dari paket lowongan).' : 'Menyamakan tes kandidat ini dengan paket lowongan.') +
+              ' Link tetap sama.' +
+              (out.ditambah.length > 0 ? ` Ditambahkan: ${out.ditambah.join(', ')}.` : '') +
+              (out.dibuang.length > 0 ? ` Dikeluarkan: ${out.dibuang.join(', ')}.` : '')) +
+          ` Alasan (admin): ${(body.alasan ?? '').trim()}`;
         payload = {
           ditambah: out.ditambah,
           dibuang: out.dibuang,
           sudahCocok: out.sudahCocok,
-          linkBaru: out.link !== null,
+          khusus: out.khusus,
         };
         break;
       }

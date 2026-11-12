@@ -40,7 +40,10 @@ import {
   periksaTenggatBaru,
   periksaSesuaikanTes,
   periksaGantiLink,
+  periksaTesKhusus,
   rencanaSesuaikanTes,
+  samaIsiTes,
+  urutkanTesKhusus,
   tenggatWib,
   type PengerjaanUntukBuka,
 } from '../src/lib/sesi-buka';
@@ -401,21 +404,26 @@ console.log('\nKirim (submit) kandidat — temuan I2:');
 
 console.log('\nLink baru menyalakan lencana "link baru belum dikirim" (temuan audit 2 / N1)');
 {
-  // Penerbit link baru ada dua: "Terbitkan link baru" (RELINK, juga kirim ulang
-  // di Surat belum terkirim) dan "Sesuaikan tes". Keduanya WAJIB mengisi
-  // `linkBaruSejak` di perintah tulis token yang sama — yang lupa membuat
-  // kandidat memegang link mati sementara barisnya terbaca "menunggu kandidat".
+  // Penerbit link baru: "Terbitkan link baru" (RELINK, juga kirim ulang di
+  // Surat belum terkirim). Ia WAJIB mengisi `linkBaruSejak` di perintah tulis
+  // token yang sama — yang lupa membuat kandidat memegang link mati sementara
+  // barisnya terbaca "menunggu kandidat". "Ubah tes" (dulu "Sesuaikan tes")
+  // BUKAN penerbit lagi sejak 12 November 2026: linknya tetap sama.
   const sesi = readFileSync('src/lib/sessions.ts', 'utf8');
   const badan = (nama: string) => {
     const i = sesi.indexOf(`export async function ${nama}(`);
     const j = sesi.indexOf('\nexport ', i + 1);
     return i < 0 ? '' : sesi.slice(i, j < 0 ? undefined : j);
   };
-  for (const f of ['reissueSessionLink', 'sesuaikanTesDenganLowongan']) {
+  for (const f of ['reissueSessionLink']) {
     const b = badan(f);
     benar(`${f}() mengganti token DAN mengisi linkBaruSejak`, b.includes('tokenHash: token.tokenHash') && b.includes('linkBaruSejak: new Date()'));
     benar(`${f}() menulis bersyarat tokenId lama (dua HRD)`, /updateMany\(\{\s*where: \{ id: sessionId, tokenId:/.test(b));
   }
+  const ubah = badan('sesuaikanTesDenganLowongan');
+  benar('Ubah tes: link TETAP (token tidak diganti, linkBaruSejak tidak diisi)', ubah.length > 0 && !ubah.includes('issueCandidateToken') && !ubah.includes('linkBaruSejak'));
+  benar('Ubah tes: baris sesi dikunci & tes yang sudah dimulai diperiksa ulang di dalam transaksi', ubah.includes('FOR UPDATE') && ubah.includes('Kandidat baru saja mulai mengerjakan'));
+  benar('Ubah tes: yang dibuang hanya attempt NOT_STARTED', /deleteMany\(\{\s*where: \{ testSessionId: sessionId, status: AttemptStatus\.NOT_STARTED/.test(ubah));
 }
 
 console.log('\nJawaban /time di runner: galat sementara diulang, bukan "waktu habis" (BUG-002, 28 Oktober 2026)');
@@ -594,7 +602,7 @@ console.log('\nPerpanjang link (9h):');
   const rS = readFileSync('src/app/api/hrd/sessions/[sessionId]/route.ts', 'utf8');
   benar('route: Sesuaikan tes memakai periksaSesuaikanTes() dengan peran dari guard', rS.includes("admin: user.role === 'ADMIN'") && rS.includes('periksaSesuaikanTes({'));
   const ll = readFileSync('src/app/hrd/lamaran/LamaranList.tsx', 'utf8');
-  benar('layar: tombol Sesuaikan tes hanya untuk admin & yang belum mulai', ll.includes('it.tesTidakCocok && adminSaya && !it.tesDimulai'));
+  benar('layar: tombol Ubah tes hanya untuk admin & yang belum mulai', /adminSaya &&\s*!it\.tesDimulai &&\s*it\.keadaan !== 'KEDALUWARSA' &&\s*bolehDiTab\('SESUAIKAN_TES'\)/.test(ll));
   // Ganti link di Detail kandidat (9i butir 9): khusus admin, alasan wajib.
   sama('ganti link: admin beralasan → boleh', periksaGantiLink({ admin: true, alasan: 'link bocor ke grup WA' }), null);
   benar('ganti link: HRD biasa → ditolak', periksaGantiLink({ admin: false, alasan: 'link bocor ke grup WA' }) !== null);
@@ -908,6 +916,37 @@ void ujiAntreanSimpan().then(ujiAntreanUrut).then(() => {
   // pemanggilnya sejak Tahap 5–6) — pembacanya kedua jendela di atas.
   benar('jendela jadwal lama dibuang dari Progress rekrutmen', !existsSync('src/app/hrd/_ui/JadwalInterview.tsx') && !ll.includes('bukaJadwal('));
 }
+console.log('\nTes disusun khusus per kandidat (keputusan HRD 12 November 2026)');
+{
+  const AKTIF = ['PAPI', 'DISC', 'BELBIN', 'KRAEPELIN_KOTAK', 'CFIT'];
+  sama('khusus: susunan sah → boleh', periksaTesKhusus(['PAPI', 'DISC'], AKTIF), null);
+  benar('khusus: kosong → ditolak (lowongan tes teknis saja diatur di paket lowongan)', periksaTesKhusus([], AKTIF) !== null);
+  benar('khusus: kembar → ditolak', periksaTesKhusus(['PAPI', 'PAPI'], AKTIF) !== null);
+  benar('khusus: tes tidak aktif / bank soal contoh → ditolak', periksaTesKhusus(['PAPI', 'CFIT_CONTOH'], AKTIF) !== null);
+  sama('urutan: ikut paket lowongan, sisanya di ekor menurut urutan baku', urutkanTesKhusus(['CFIT', 'BELBIN', 'DISC'], ['DISC', 'PAPI', 'BELBIN']), ['DISC', 'BELBIN', 'CFIT']);
+  sama('urutan: tanpa paket = urutan baku', urutkanTesKhusus(['CFIT', 'PAPI'], []), ['PAPI', 'CFIT']);
+  benar('sama isi: urutan tidak dihitung', samaIsiTes(['DISC', 'PAPI'], ['PAPI', 'DISC']));
+  benar('sama isi: beda isi terbaca beda', !samaIsiTes(['DISC'], ['PAPI', 'DISC']));
+  // Rencana atas susunan khusus: tes yang sudah dikerjakan tidak pernah dibuang.
+  const sesi = [
+    { kode: 'PAPI', nama: 'PAPI', status: AttemptStatus.NOT_STARTED },
+    { kode: 'CFIT', nama: 'CFIT', status: AttemptStatus.NOT_STARTED },
+  ];
+  const r = rencanaSesuaikanTes(sesi, [{ kode: 'PAPI', nama: 'PAPI' }, { kode: 'DISC', nama: 'DISC' }]);
+  sama('rencana khusus: CFIT dibuang, DISC ditambah', [r.dibuang.map((x) => x.kode), r.ditambah.map((x) => x.kode)], [['CFIT'], ['DISC']]);
+  const r2 = rencanaSesuaikanTes([{ kode: 'CFIT', nama: 'CFIT', status: AttemptStatus.SUBMITTED }], [{ kode: 'PAPI', nama: 'PAPI' }]);
+  sama('rencana khusus: tes yang sudah dikerjakan menahan seluruh perubahan', r2.tertahan, ['CFIT']);
+  // Kode yang membaca penanda: Progress rekrutmen tidak menyebut sesi khusus "tidak cocok".
+  const pg = readFileSync('src/app/hrd/lamaran/page.tsx', 'utf8');
+  benar('Progress rekrutmen: sesi bertanda khusus tidak dianggap "tidak cocok"', /tesTidakCocok: Boolean\(\s*!a\.testSession\?\.tesKhususPada/.test(pg));
+  const aksi = readFileSync('src/lib/lamaran-aksi.ts', 'utf8');
+  benar('link pertama: susunan khusus diperiksa periksaTesKhusus() & ditandai di sesi', aksi.includes('periksaTesKhusus(args.tesKhusus') && aksi.includes('tesKhususPada: new Date()'));
+  const halTes = readFileSync('src/app/t/[token]/test/[attemptId]/page.tsx', 'utf8');
+  benar('kandidat: tes yang sudah dikeluarkan kembali ke daftar tes, bukan 404', halTes.includes('if (!inSession) redirect(') && !halTes.includes('notFound('));
+  const uk = readFileSync('src/app/hrd/_ui/UbahTesKirim.tsx', 'utf8');
+  benar('jendela kirim: "Jadikan paket lowongan" lewat route PAKET yang sama, dengan darurat kalau terkunci', uk.includes("action: 'PAKET'") && uk.includes('darurat: { alasan'));
+}
+
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
   if (gagal > 0) process.exitCode = 1;
 });

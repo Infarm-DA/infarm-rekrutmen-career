@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { MIN_ALASAN_BUKA, type RencanaSesuaikan } from '@/lib/sesi-buka';
+import { useEffect, useMemo, useState } from 'react';
+import { MIN_ALASAN_BUKA, samaIsiTes, type RencanaSesuaikan } from '@/lib/sesi-buka';
 import { KELAS_ISIAN } from './Isian';
 import Modal from './Modal';
 import { kelasTombol } from './Tombol';
@@ -10,21 +10,43 @@ import { PeringatanDuaHrd } from './PeringatanDuaHrd';
 import { PESAN_GAGAL_MEMUAT, PESAN_KONEKSI_PUTUS } from '@/lib/galat-klien';
 
 /**
- * "Sesuaikan tes" untuk SATU kandidat yang link psikotesnya sudah terbit
- * (keputusan HRD 21 Oktober 2026).
+ * "Ubah tes" untuk SATU kandidat yang link psikotesnya sudah terbit dan belum
+ * mulai mengerjakan (keputusan HRD 12 November 2026; menggantikan "Sesuaikan
+ * tes" 21 Oktober 2026). KHUSUS ADMIN, alasan wajib (9i C7).
  *
- * Sejak keputusan itu penyesuaian MENERBITKAN LINK BARU — link lama mati
- * seketika. Karena itu jendela ini tidak pernah langsung menjalankan apa pun:
- * ia lebih dulu menyebut persis tes mana yang ditambah, dibuang, dan tetap
- * (yang sudah dikerjakan ditandai "tidak hilang"), lalu MENUNTUT centang bahwa
- * HRD akan memberi tahu kandidat. Sesudah berhasil, pemanggilnya langsung
- * membuka jendela kirim bersama untuk link barunya.
+ * **Link tetap sama.** Daftar tes kandidat dibaca dari database setiap kali
+ * halamannya dibuka, jadi kandidat cukup memuat ulang. Sesudah berhasil,
+ * pemanggilnya menawarkan "Kirim ulang undangan" (link yang sama).
+ *
+ * Tesnya boleh disamakan dengan paket lowongan ATAU disusun khusus. Yang khusus
+ * ditandai di sesinya, dan tidak lagi dianggap "tidak cocok dengan paket
+ * lowongan". Tes teknis tidak ikut (keputusan HRD, nomor 2).
  *
  * Pratinjau dibaca server (`PRATINJAU_SESUAIKAN`) dengan aturan yang SAMA
  * dengan pelaksananya (`rencanaSesuaikanTes()`), dan sidik link yang dibaca di
- * sini dikirim balik: kalau HRD lain mengganti linknya di antara keduanya,
- * penyesuaian ini ditolak, bukan menimpa.
+ * sini dikirim balik (penjaga dua HRD).
  */
+type Pratinjau = {
+  lowongan: string;
+  rencana: RencanaSesuaikan;
+  sidik: string;
+  kini: string[];
+  paket: { kode: string; nama: string }[];
+  bisaDikirim: { kode: string; nama: string }[];
+  samaDenganPaket: boolean;
+  khusus: boolean;
+};
+
+async function minta(sesiId: string, body: unknown) {
+  const res = await fetch(`/api/hrd/sessions/${sesiId}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  }).catch(() => null);
+  const json = res ? await res.json().catch(() => ({})) : { message: PESAN_KONEKSI_PUTUS };
+  return { ok: Boolean(res?.ok), json };
+}
+
 export default function JendelaSesuaikanTes({
   sesiId,
   lamaranId,
@@ -37,157 +59,206 @@ export default function JendelaSesuaikanTes({
   lamaranId: string;
   nama: string;
   tutup: () => void;
-  /** Link baru sudah terbit — pemanggil membuka jendela kirim. */
-  berhasil: (r: { ditambah: string[]; dibuang: string[] }) => void;
+  berhasil: (r: { ditambah: string[]; dibuang: string[]; khusus: boolean; berubah: boolean }) => void;
 }) {
-  const [data, setData] = useState<{ lowongan: string; rencana: RencanaSesuaikan; sidik: string } | null>(null);
+  const [data, setData] = useState<Pratinjau | null>(null);
+  const [pilih, setPilih] = useState<string[] | null>(null);
+  const [rencana, setRencana] = useState<RencanaSesuaikan | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [paham, setPaham] = useState(false);
-  /** Wajib (khusus admin, 9i C7) — tercatat apa adanya. */
   const [alasan, setAlasan] = useState('');
   const [sibuk, setSibuk] = useState(false);
 
+  // Bahan awal: susunan yang berlaku sekarang.
   useEffect(() => {
     let batal = false;
-    void fetch(`/api/hrd/sessions/${sesiId}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'PRATINJAU_SESUAIKAN' }),
-    })
-      .then(async (res) => {
-        const json = await res.json().catch(() => ({}));
-        if (batal) return;
-        if (!res.ok) setError(json.message ?? PESAN_GAGAL_MEMUAT);
-        else setData(json);
-      })
-      .catch(() => !batal && setError(PESAN_KONEKSI_PUTUS));
+    void minta(sesiId, { action: 'PRATINJAU_SESUAIKAN' }).then(({ ok, json }) => {
+      if (batal) return;
+      if (!ok) {
+        setError(json.message ?? PESAN_GAGAL_MEMUAT);
+        return;
+      }
+      const d = json as Pratinjau;
+      setData(d);
+      setPilih(d.kini);
+    });
     return () => {
       batal = true;
     };
   }, [sesiId]);
 
-  async function jalankan() {
-    if (!data) return;
-    setSibuk(true);
-    setError(null);
-    const res = await fetch(`/api/hrd/sessions/${sesiId}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'SESUAIKAN_TES', sidik: data.sidik, alasan: alasan.trim() }),
-    }).catch(() => null);
-    const json = res ? await res.json().catch(() => ({})) : { message: PESAN_KONEKSI_PUTUS };
-    setSibuk(false);
-    if (!res?.ok) {
-      setError(json.message ?? 'Tes gagal disesuaikan. Coba lagi.');
+  // Perubahannya dibaca ULANG dari server tiap kali centangnya berubah — aturan
+  // yang sama dengan pelaksananya, bukan hitungan kedua di layar.
+  const kunciPilih = (pilih ?? []).join(',');
+  useEffect(() => {
+    if (!data || !pilih || pilih.length === 0) {
+      setRencana(null);
       return;
     }
-    berhasil({ ditambah: json.ditambah ?? [], dibuang: json.dibuang ?? [] });
+    let batal = false;
+    void minta(sesiId, { action: 'PRATINJAU_SESUAIKAN', kode: pilih }).then(({ ok, json }) => {
+      if (batal) return;
+      if (ok) {
+        setRencana((json as Pratinjau).rencana);
+        setError(null);
+      } else setError(json.message ?? PESAN_GAGAL_MEMUAT);
+    });
+    return () => {
+      batal = true;
+    };
+    // `pilih` dibaca lewat kuncinya — larik baru dengan isi sama tidak perlu dibaca ulang.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kunciPilih, data, sesiId]);
+
+  const daftar = useMemo(() => {
+    if (!data) return [];
+    // Tes yang sedang dimatikan tapi masih ada di sesi tetap terlihat, supaya bisa dibuang.
+    const ada = new Set(data.bisaDikirim.map((t) => t.kode));
+    const lama = data.kini.filter((k) => !ada.has(k)).map((k) => ({ kode: k, nama: `${k} (dimatikan)` }));
+    return [...data.bisaDikirim, ...lama];
+  }, [data]);
+
+  const kodePaket = data?.paket.map((t) => t.kode) ?? [];
+  const samaPaket = pilih ? samaIsiTes(pilih, kodePaket) : false;
+  // Berubah = isinya berbeda dari yang berlaku, atau penanda "khusus"-nya ikut berganti.
+  const berubah = Boolean(data && pilih && (!samaIsiTes(pilih, data.kini) || data.khusus === samaPaket));
+  const bisa =
+    berubah &&
+    (pilih?.length ?? 0) > 0 &&
+    rencana !== null &&
+    rencana.tertahan.length === 0 &&
+    alasan.trim().length >= MIN_ALASAN_BUKA;
+
+  function centang(kode: string, nyala: boolean) {
+    setPilih((p) => (p ? (nyala ? [...p, kode] : p.filter((k) => k !== kode)) : p));
   }
 
-  const r = data?.rencana;
-  const bisa = r && !r.sudahCocok && r.tertahan.length === 0;
+  async function simpan() {
+    if (!data || !pilih) return;
+    setSibuk(true);
+    setError(null);
+    const { ok, json } = await minta(sesiId, {
+      action: 'SESUAIKAN_TES',
+      sidik: data.sidik,
+      // Sama dengan paket lowongan = dikirim kosong: server menyamakan dan
+      // melepas penanda "khusus".
+      kode: samaPaket ? null : pilih,
+      alasan: alasan.trim(),
+    });
+    setSibuk(false);
+    if (!ok) {
+      setError(json.message ?? 'Tes gagal diubah. Coba lagi.');
+      return;
+    }
+    berhasil({
+      ditambah: json.ditambah ?? [],
+      dibuang: json.dibuang ?? [],
+      khusus: Boolean(json.khusus),
+      berubah: !json.sudahCocok,
+    });
+  }
 
   return (
     <Modal
       tutup={tutup}
-      judul={`Sesuaikan tes · ${nama}`}
-      keterangan={data ? `Mengikuti paket lowongan ${data.lowongan}` : 'Memuat…'}
-      keteranganKaki="Link baru dikirim di langkah berikutnya."
+      judul={`Ubah tes · ${nama}`}
+      keterangan={
+        data ? `Paket lowongan ${data.lowongan}: ${data.paket.map((t) => t.nama).join(', ') || '—'}` : 'Memuat…'
+      }
+      keteranganKaki="Link tetap sama. Kandidat cukup membuka ulang linknya."
       kaki={
         <>
           <button type="button" onClick={tutup} className={kelasTombol('sekunder')}>
-            {bisa ? 'Batal' : 'Tutup'}
+            Batal
           </button>
-          {bisa && (
-            <button
-              type="button"
-              onClick={() => void jalankan()}
-              disabled={!paham || sibuk || alasan.trim().length < MIN_ALASAN_BUKA}
-              className={kelasTombol('utama')}
-            >
-              {sibuk ? 'Menyesuaikan…' : 'Sesuaikan & terbitkan link baru'}
-            </button>
-          )}
+          <button type="button" onClick={() => void simpan()} disabled={!bisa || sibuk} className={kelasTombol('utama')}>
+            {sibuk ? 'Menyimpan…' : 'Simpan tes'}
+          </button>
         </>
       }
     >
       <PeringatanDuaHrd lamaranIds={[lamaranId]} jendela="SESUAIKAN_TES" className="mb-3" />
-      {error && (
-        <p className="mb-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{error}</p>
-      )}
-      {!data && !error && <p className="text-isi text-tinta-redup">Membaca paket tes…</p>}
-      {r && r.sudahCocok && (
-        <p className="text-isi text-tinta">
-          Paket tes sudah sesuai dengan lowongannya. Link tidak diganti.
-        </p>
-      )}
-      {r && !r.sudahCocok && (
+      {error && <p className="mb-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{error}</p>}
+      {!data && !error && <p className="text-isi text-tinta-redup">Membaca tes kandidat…</p>}
+      {data && pilih && (
         <div className="space-y-3">
-          <ul className="divide-y divide-zinc-100 rounded-xl border border-zinc-200 text-isi">
-            {r.tetap.map((t) => (
-              <li key={t.kode} className="flex items-center justify-between gap-3 px-3.5 py-2">
-                <span className="text-tinta">{t.nama}</span>
-                <Lencana nada={t.disentuh ? 'hijau' : 'netral'}>
-                  {t.disentuh ? 'tetap, sudah dikerjakan' : 'tetap'}
-                </Lencana>
-              </li>
-            ))}
-            {r.ditambah.map((t) => (
-              <li key={t.kode} className="flex items-center justify-between gap-3 px-3.5 py-2">
-                <span className="text-tinta">{t.nama}</span>
-                <Lencana nada="amber">ditambahkan</Lencana>
-              </li>
-            ))}
-            {r.dibuang.map((t) => (
-              <li key={t.kode} className="flex items-center justify-between gap-3 px-3.5 py-2">
-                <span className="text-tinta-redup line-through">{t.nama}</span>
-                <Lencana nada="netral">dikeluarkan — belum dikerjakan</Lencana>
-              </li>
-            ))}
-          </ul>
-
-          {r.tertahan.length > 0 ? (
-            <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">
-              Tidak bisa disesuaikan: <strong>{r.tertahan.join(', ')}</strong> sudah dikerjakan, tapi
-              tidak ada di paket lowongan yang baru. Kalau harus diganti, buat sesi baru (hasil lama
-              tetap tersimpan).
-            </p>
-          ) : (
-            <>
-              <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-800">
-                <p>
-                  Link lama langsung mati, termasuk untuk kandidat yang sedang mengerjakan.{' '}
-                  <strong>Kirim link barunya ke kandidat.</strong>
-                </p>
-              </div>
-              <p className="text-meta text-tinta-redup">
-                Kalau jendela kirim ditutup tanpa mengirim, link baru bisa dikirim lewat “Kirim link baru” di
-                barisnya.
+          <div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-isi font-semibold text-tinta">Tes psikotes kandidat ini</span>
+              {!samaPaket && kodePaket.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setPilih(kodePaket)}
+                  className="text-meta font-medium text-brand-700 underline-offset-2 hover:underline"
+                >
+                  Samakan dengan paket lowongan
+                </button>
+              )}
+            </div>
+            <ul className="mt-2 divide-y divide-zinc-100 rounded-xl border border-zinc-200 text-isi">
+              {daftar.map((t) => (
+                <li key={t.kode}>
+                  <label className="flex cursor-pointer items-center justify-between gap-3 px-3.5 py-2">
+                    <span className="flex items-center gap-2 text-tinta">
+                      <input
+                        type="checkbox"
+                        checked={pilih.includes(t.kode)}
+                        onChange={(e) => centang(t.kode, e.target.checked)}
+                      />
+                      {t.nama}
+                    </span>
+                    {kodePaket.includes(t.kode) && <Lencana nada="netral">paket lowongan</Lencana>}
+                  </label>
+                </li>
+              ))}
+            </ul>
+            {pilih.length === 0 ? (
+              <p className="mt-1 text-meta text-rose-700">Pilih minimal satu tes.</p>
+            ) : (
+              <p className="mt-1 text-meta text-tinta-redup">
+                {samaPaket
+                  ? 'Sama dengan paket lowongan.'
+                  : 'Berbeda dari paket lowongan: kandidat ini ditandai “tes disusun khusus”. Paket lowongannya tidak berubah.'}
               </p>
-              <label className="block text-isi text-tinta">
-                <span className="font-semibold">Alasan (wajib, khusus admin — tercatat)</span>
-                <textarea
-                  value={alasan}
-                  onChange={(e) => setAlasan(e.target.value)}
-                  rows={2}
-                  placeholder="mis. lowongan keliru dipetakan saat link dibuat"
-                  className={`${KELAS_ISIAN} mt-1 w-full`}
-                />
-                {alasan.trim().length < MIN_ALASAN_BUKA && (
-                  <span className="mt-1 block text-meta text-tinta-redup">Minimal {MIN_ALASAN_BUKA} huruf.</span>
-                )}
-              </label>
-              <label className="flex items-start gap-2 text-isi text-tinta">
-                <input
-                  type="checkbox"
-                  checked={paham}
-                  onChange={(e) => setPaham(e.target.checked)}
-                  className="mt-0.5"
-                />
-                <span>Saya akan memberi tahu kandidat link barunya.</span>
-              </label>
-            </>
+            )}
+          </div>
+
+          {rencana && berubah && (rencana.ditambah.length > 0 || rencana.dibuang.length > 0) && (
+            <ul className="flex flex-wrap gap-1.5">
+              {rencana.ditambah.map((t) => (
+                <li key={`+${t.kode}`}>
+                  <Lencana nada="amber">ditambahkan: {t.nama}</Lencana>
+                </li>
+              ))}
+              {rencana.dibuang.map((t) => (
+                <li key={`-${t.kode}`}>
+                  <Lencana nada="netral">dikeluarkan: {t.nama}</Lencana>
+                </li>
+              ))}
+            </ul>
           )}
+          {rencana && rencana.tertahan.length > 0 && (
+            <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">
+              {rencana.tertahan.join(', ')} sudah dikerjakan, jadi tidak bisa dikeluarkan.
+            </p>
+          )}
+
+          <label className="block text-isi text-tinta">
+            <span className="font-semibold">Alasan (wajib, khusus admin, tercatat)</span>
+            <textarea
+              value={alasan}
+              onChange={(e) => setAlasan(e.target.value)}
+              rows={2}
+              placeholder="mis. kandidat ini tidak perlu CFIT"
+              className={`${KELAS_ISIAN} mt-1 w-full`}
+            />
+            {alasan.trim().length < MIN_ALASAN_BUKA && (
+              <span className="mt-1 block text-meta text-tinta-redup">Minimal {MIN_ALASAN_BUKA} huruf.</span>
+            )}
+          </label>
+          <p className="text-meta text-tinta-redup">
+            Sesudah disimpan, kabari kandidat supaya membuka ulang linknya. Aplikasi menawarkan “Kirim ulang
+            undangan” dengan link yang sama.
+          </p>
         </div>
       )}
     </Modal>
