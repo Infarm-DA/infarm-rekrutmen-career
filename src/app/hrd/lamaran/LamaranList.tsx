@@ -3270,122 +3270,72 @@ export default function LamaranList({
               )}
             </Pilihan>
           </label>
-          {/* CHIP SARINGAN PER KEADAAN (20 Oktober 2026, keputusan HRD bagian 2)
-              — Lolos CV & Psikotes. Angkanya dari server (dihitung dari baris
-              yang sama dengan angka tab), dan memilih chip berpindah ALAMAT:
-              browser cuma memegang satu halaman. */}
-          {perKeadaan && (TAB_BERCHIP as readonly string[]).includes(tab) && (
-            <>
-              <ChipSaring
-                aktif={keadaanDipilih === null}
-                onClick={() => {
-                  setPilih([]);
-                  if (keadaanDipilih !== null) pindah(alamatDengan({ keadaan: null, hal: 1 }));
-                }}
-              >
-                Semua {jumlah(tab)}
-              </ChipSaring>
-              {KEADAAN_BERCHIP.filter((k) => chipTampil(tab, k, perKeadaan[k], keadaanDipilih)).map((k) => (
-                <ChipSaring
-                  key={k}
-                  aktif={keadaanDipilih === k}
-                  onClick={() => {
-                    setPilih([]);
-                    if (keadaanDipilih !== k) pindah(alamatDengan({ keadaan: k, hal: 1 }));
-                  }}
-                >
-                  {k === 'SIAP_DITINJAU' && (
-                    <span className="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-brand-600" aria-hidden />
-                  )}
-                  {LABEL_CHIP[tab === 'PSIKOTES' ? 'PSIKOTES' : 'LOLOS_CV'][k]} {perKeadaan[k]}
-                </ChipSaring>
-              ))}
-            </>
+          {/* SARINGAN KEADAAN = DROPDOWN (12 November 2026, permintaan HRD) —
+              menggantikan deretan chip yang membuat baris ini bergulir mendatar.
+              Angkanya tetap dari server, memilih tetap berpindah ALAMAT. */}
+          {perKeadaan && tab === 'LOLOS_CV' && (
+            <SaringPilihan
+              id="saring-keadaan"
+              label="Keadaan"
+              nilai={keadaanDipilih}
+              semua={`Semua ${jumlah(tab)}`}
+              opsi={KEADAAN_BERCHIP.filter((k) => chipTampil(tab, k, perKeadaan[k], keadaanDipilih)).map((k) => ({
+                nilai: k,
+                teks: `${LABEL_CHIP.LOLOS_CV[k]} ${perKeadaan[k]}`,
+              }))}
+              onUbah={(v) => {
+                setPilih([]);
+                pindah(alamatDengan({ keadaan: v, hal: 1 }));
+              }}
+            />
           )}
-          {/* CHIP tab Interview (9j butir 2) — empat keadaan, SELALU tampil
-              (juga yang nol, seperti mockup papan 1). Angkanya dari server. */}
           {perKeadaan && tab === 'INTERVIEW' && (
-            <>
-              <ChipSaring
-                aktif={keadaanDipilih === null}
-                onClick={() => {
-                  setPilih([]);
-                  if (keadaanDipilih !== null) pindah(alamatDengan({ keadaan: null, hal: 1 }));
-                }}
-              >
-                Semua {jumlah(tab)}
-              </ChipSaring>
-              {KEADAAN_BERCHIP_INTERVIEW.filter((k) => k !== 'SURAT_TERTAHAN' || perKeadaan[k] > 0 || keadaanDipilih === k).map((k) => (
-                <ChipSaring
-                  key={k}
-                  aktif={keadaanDipilih === k}
-                  onClick={() => {
-                    setPilih([]);
-                    if (keadaanDipilih !== k) pindah(alamatDengan({ keadaan: k, hal: 1 }));
-                  }}
-                >
-                  {LABEL_KEADAAN_INTERVIEW[k].teks} {perKeadaan[k]}
-                </ChipSaring>
-              ))}
-            </>
+            <SaringPilihan
+              id="saring-keadaan"
+              label="Keadaan"
+              nilai={keadaanDipilih}
+              semua={`Semua ${jumlah(tab)}`}
+              opsi={KEADAAN_BERCHIP_INTERVIEW.filter((k) => k !== 'SURAT_TERTAHAN' || perKeadaan[k] > 0 || keadaanDipilih === k).map((k) => ({
+                nilai: k,
+                teks: `${LABEL_KEADAAN_INTERVIEW[k].teks} ${perKeadaan[k]}`,
+              }))}
+              onUbah={(v) => {
+                setPilih([]);
+                pindah(alamatDengan({ keadaan: v, hal: 1 }));
+              }}
+            />
           )}
-          {/* CHIP LENCANA tab "Psikotes & Tes teknis" (9i Tahap 7) — sama dengan
-              lencana baris, dihitung server. "Link baru belum dikirim" hanya
-              kalau ada isinya. */}
           {perLencana && tab === 'PSIKOTES' && (
-            <>
-              <ChipSaring
-                aktif={lencanaDipilih === null}
-                onClick={() => {
-                  setPilih([]);
-                  if (lencanaDipilih !== null) pindah(alamatDengan({ lencana: null, hal: 1 }));
-                }}
-              >
-                Semua {jumlah(tab)}
-              </ChipSaring>
-              {LENCANA_BERCHIP.filter((k) => k !== 'LINK_BARU_BELUM_DIKIRIM' || perLencana[k] > 0 || lencanaDipilih === k).map((k) => (
-                <ChipSaring
-                  key={k}
-                  aktif={lencanaDipilih === k}
-                  onClick={() => {
-                    setPilih([]);
-                    if (lencanaDipilih !== k) pindah(alamatDengan({ lencana: k, hal: 1 }));
-                  }}
-                >
-                  {k === 'SELESAI' && (
-                    <span className="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-brand-600" aria-hidden />
-                  )}
-                  {LABEL_LENCANA[k]} {perLencana[k]}
-                </ChipSaring>
-              ))}
-            </>
+            <SaringPilihan
+              id="saring-lencana"
+              label="Keadaan"
+              nilai={lencanaDipilih}
+              semua={`Semua ${jumlah(tab)}`}
+              opsi={LENCANA_BERCHIP.filter((k) => k !== 'LINK_BARU_BELUM_DIKIRIM' || perLencana[k] > 0 || lencanaDipilih === k).map((k) => ({
+                nilai: k,
+                teks: `${LABEL_LENCANA[k]} ${perLencana[k]}`,
+              }))}
+              onUbah={(v) => {
+                setPilih([]);
+                pindah(alamatDengan({ lencana: v, hal: 1 }));
+              }}
+            />
           )}
-          {/* CHIP ALASAN TIDAK LOLOS (26 Oktober 2026) — tab Tidak lolos saja.
-              Angkanya dari server; memilih chip berpindah ALAMAT. */}
           {perAlasan && tab === 'TIDAK_LOLOS' && (
-            <>
-              <ChipSaring
-                aktif={alasanDipilih === null}
-                onClick={() => {
-                  setPilih([]);
-                  if (alasanDipilih !== null) pindah(alamatDengan({ alasan: null, hal: 1 }));
-                }}
-              >
-                Semua alasan {jumlah(tab)}
-              </ChipSaring>
-              {SARING_ALASAN.filter((k) => perAlasan[k] > 0 || alasanDipilih === k).map((k) => (
-                <ChipSaring
-                  key={k}
-                  aktif={alasanDipilih === k}
-                  onClick={() => {
-                    setPilih([]);
-                    if (alasanDipilih !== k) pindah(alamatDengan({ alasan: k, hal: 1 }));
-                  }}
-                >
-                  {LABEL_SARING_ALASAN[k]} {perAlasan[k]}
-                </ChipSaring>
-              ))}
-            </>
+            <SaringPilihan
+              id="saring-alasan"
+              label="Alasan"
+              nilai={alasanDipilih}
+              semua={`Semua alasan ${jumlah(tab)}`}
+              opsi={SARING_ALASAN.filter((k) => perAlasan[k] > 0 || alasanDipilih === k).map((k) => ({
+                nilai: k,
+                teks: `${LABEL_SARING_ALASAN[k]} ${perAlasan[k]}`,
+              }))}
+              onUbah={(v) => {
+                setPilih([]);
+                pindah(alamatDengan({ alasan: v, hal: 1 }));
+              }}
+            />
           )}
           {antreanTab && !antreanTerbuka && (
             <button
@@ -6625,6 +6575,42 @@ function waktuDibuka(iso: string, kini: number): string {
  * bukan jendela mengambang di halaman ini — berkas kiriman orang luar tidak
  * pernah digambar di dalam halaman aplikasi.
  */
+/** Saringan berbentuk dropdown di baris atas tabel (12 November 2026). Gaya sama dengan saringan Posisi. */
+function SaringPilihan<T extends string>({
+  id,
+  label,
+  nilai,
+  semua,
+  opsi,
+  onUbah,
+}: {
+  id: string;
+  label: string;
+  nilai: T | null;
+  semua: string;
+  opsi: { nilai: T; teks: string }[];
+  onUbah: (nilai: T | null) => void;
+}) {
+  return (
+    <label htmlFor={id} className="flex items-center gap-1.5 text-meta text-zinc-600">
+      {label}
+      <Pilihan
+        id={id}
+        value={nilai ?? ''}
+        onChange={(e) => onUbah((e.target.value || null) as T | null)}
+        className={`${KELAS_ISIAN} max-w-[18rem] py-1.5 ${nilai ? 'border-brand-600 bg-brand-100 font-medium text-brand-800' : ''}`}
+      >
+        <option value="">{semua}</option>
+        {opsi.map((o) => (
+          <option key={o.nilai} value={o.nilai}>
+            {o.teks}
+          </option>
+        ))}
+      </Pilihan>
+    </label>
+  );
+}
+
 function Lampiran({
   lamaranId,
   berkas,
