@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
+import { PESAN_GAGAL_TINDAKAN } from '@/lib/galat-klien';
 import { useState } from 'react';
 import type { HrdUserRow } from '@/lib/users';
 import { MIN_PASSWORD_LENGTH } from '@/lib/validation';
@@ -52,7 +52,7 @@ export default function UserManager({
     setBusyId(null);
 
     if (!res.ok) {
-      setError(json.message ?? PESAN_GAGAL_MENYIMPAN);
+      setError(json.message ?? PESAN_GAGAL_TINDAKAN);
       return false;
     }
     if (sukses) setNotice(sukses);

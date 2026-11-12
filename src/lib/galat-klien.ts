@@ -33,6 +33,8 @@ export const PESAN_GAGAL_MEMUAT = 'Data gagal dimuat. Muat ulang halaman, lalu c
 export const PESAN_GAGAL_MENYIMPAN = 'Belum tersimpan. Coba lagi, dan muat ulang halaman kalau tetap gagal.';
 /** Kirim (surat, link, pesan) ditolak tanpa pesan yang lebih jelas dari server. */
 export const PESAN_GAGAL_MENGIRIM = 'Belum terkirim. Coba lagi, dan muat ulang halaman kalau tetap gagal.';
+/** Tindakan campuran (ubah status, tandai, aktif/nonaktif) ditolak tanpa pesan yang lebih jelas. */
+export const PESAN_GAGAL_TINDAKAN = 'Belum berhasil. Coba lagi, dan muat ulang halaman kalau tetap gagal.';
 
 /**
  * Pesan isian dari zod yang boleh diteruskan ke layar (audit copywriting,
