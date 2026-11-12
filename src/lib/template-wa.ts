@@ -48,8 +48,8 @@ export const PENANDA_TEMPLATE = [
   { kunci: 'posisi', keterangan: 'Posisi yang dilamar' },
   { kunci: 'tanggal', keterangan: 'Hari & tanggal interview, mis. Senin, 28 September 2026' },
   { kunci: 'jam', keterangan: 'Jam mulai, mis. 08.00 - Selesai' },
-  { kunci: 'lokasi', keterangan: 'Tempat atau tautan rapat daring' },
-  { kunci: 'link_formulir', keterangan: 'Tautan formulir data diri kandidat — wajib' },
+  { kunci: 'lokasi', keterangan: 'Tempat atau link rapat daring' },
+  { kunci: 'link_formulir', keterangan: 'Link formulir data diri kandidat — wajib' },
   { kunci: 'batas_formulir', keterangan: 'Batas mengisi formulir, mis. 12 November 2026' },
 ] as const;
 export type KunciPenanda = (typeof PENANDA_TEMPLATE)[number]['kunci'];

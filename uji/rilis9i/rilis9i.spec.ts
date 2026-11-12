@@ -110,7 +110,7 @@ test('1. Surat & panel /t per kombinasi lowongan ({{isi_tes}}, {{aturan_waktu}},
     const surat = suratUntuk(k.email).at(-1)!;
     expect(surat.teks, `${c.kunci}: {{isi_tes}}`).toContain(`lolos ke tahap ${c.isi}.`);
     expect(surat.teks.includes(KALIMAT_ATURAN_WAKTU), `${c.kunci}: {{aturan_waktu}}`).toBe(c.aturan);
-    expect(surat.teks, `${c.kunci}: "24 jam" tetap`).toContain('24 jam kedepan');
+    expect(surat.teks, `${c.kunci}: "24 jam" tetap`).toContain('24 jam ke depan');
     expect(surat.teks, `${c.kunci}: tanpa penanda mentah`).not.toMatch(/\{\{/);
 
     const html = await (await anon.get(`/t/${tokenDari(link)}`)).text();

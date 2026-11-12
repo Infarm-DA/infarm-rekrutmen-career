@@ -98,7 +98,7 @@ export function suratUndanganInterview(a: {
               }).format(a.formSampai)}.`,
             ]
           : []),
-        'Tautan tersebut hanya berlaku untuk Bapak/Ibu, mohon tidak diteruskan kepada orang lain.',
+        'Link tersebut hanya berlaku untuk Bapak/Ibu, mohon tidak diteruskan kepada orang lain.',
         '',
       ]
     : [];

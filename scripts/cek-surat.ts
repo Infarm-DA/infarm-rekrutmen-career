@@ -73,7 +73,7 @@ console.log('\nTautan\n');
    * ditekan siapa pun, dan tidak ada error yang muncul saat itu terjadi.
    */
   const lain = suratHtml('https://contoh.co.id/apa-saja');
-  benar('alamat lain tetap bertulisan', lain.includes('Buka tautan'));
+  benar('alamat lain tetap bertulisan', lain.includes('Buka link'));
 
   /**
    * Tautan yang MENEMPEL di tengah kalimat tidak boleh jadi tombol — itu
@@ -104,7 +104,7 @@ console.log('\nBlok rincian\n');
    * dua tapi tidak punya isi sesudahnya — kalau ikut terbaca sebagai rincian,
    * ia tergambar sebagai tabel bersel kosong tepat di atas tabel sungguhannya.
    */
-  const pengantar = suratHtml('Silakan buka tautan berikut untuk membacanya:');
+  const pengantar = suratHtml('Silakan buka link berikut untuk membacanya:');
   benar('kalimat berakhiran titik dua bukan rincian', !pengantar.includes('<table'));
 
   /**
@@ -137,12 +137,12 @@ console.log('\nTombol, tebal, dan logo (21 Oktober 2026)\n');
    * kalimat pengantarnya tidak hilang.
    */
   const html = suratHtml(
-    'Silakan kerjakan lewat tautan berikut:\nhttps://infarm-rekrutmen.vercel.app/t/AbC.dEf\n\nTerima kasih,',
+    'Silakan kerjakan lewat link berikut:\nhttps://infarm-rekrutmen.vercel.app/t/AbC.dEf\n\nTerima kasih,',
     { logoUrl: null },
   );
   benar('tautan di bawah pengantar jadi tombol', html.includes('>Mulai tes</a>'));
   benar('alamat mentahnya tidak tertulis sebagai teks', !html.includes('>https://infarm-rekrutmen.vercel.app/t/AbC.dEf<'));
-  benar('kalimat pengantarnya tetap ada', html.includes('Silakan kerjakan lewat tautan berikut:'));
+  benar('kalimat pengantarnya tetap ada', html.includes('Silakan kerjakan lewat link berikut:'));
 
   const tebal = suratHtml('Lamaran untuk posisi *Data Analyst* dan **24 jam** saja.', { logoUrl: null });
   benar('*teks* jadi tebal', tebal.includes('<strong>Data Analyst</strong>'));

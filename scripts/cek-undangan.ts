@@ -28,6 +28,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   BATAS_EMAIL_SEKALI,
+  barisTerkunci,
   jamJatahLonggar,
   pesanJatahHabis,
   pukulWib,
@@ -301,7 +302,7 @@ console.log('\n== Template kiriman ==');
     naskahTesWa({ ...CONTOH, tautan, isiTes: 'tes psikotes', aturanWaktu: aturanWaktuUntuk({ psikotes: true }) }),
   );
   benar('tes teknis saja tidak menyebut tombol Mulai', !naskahTesWa({ ...CONTOH, tautan, isiTes: 'tes teknis', aturanWaktu: '' }).includes('tombol Mulai'));
-  benar('kalimat "24 jam" tetap untuk tes teknis saja', naskahTesWa({ ...CONTOH, tautan, isiTes: 'tes teknis', aturanWaktu: '' }).includes('24 jam kedepan'));
+  benar('kalimat "24 jam" tetap untuk tes teknis saja', naskahTesWa({ ...CONTOH, tautan, isiTes: 'tes teknis', aturanWaktu: '' }).includes('24 jam ke depan'));
   benar('{{aturan_waktu}} sah di PSIKOTES', penandaUntuk('PSIKOTES').includes('aturan_waktu'));
   benar('{{aturan_waktu}} TIDAK sah di UJIAN', !penandaUntuk('UJIAN').includes('aturan_waktu'));
   benar('{{aturan_waktu}} TIDAK sah di PENOLAKAN', !penandaUntuk('PENOLAKAN').includes('aturan_waktu'));
@@ -347,12 +348,29 @@ console.log('\n== Template kiriman ==');
   benar('psikotes tanpa {{link}} ditolak', tolak(psikotes.isi.replace(PENANDA_LINK, '')));
 
   // DILONGGARKAN DENGAN SADAR (Tahap H3): dulu keduanya DITOLAK.
-  const tanpa24 = buang(psikotes.isi, '24 jam kedepan');
-  benar('psikotes tanpa "24 jam kedepan" BOLEH disimpan', !tolak(tanpa24));
+  const tanpa24 = buang(psikotes.isi, '24 jam ke depan');
+  benar('psikotes tanpa "24 jam ke depan" BOLEH disimpan', !tolak(tanpa24));
   benar('… tapi diperingatkan', ingatkan(tanpa24).some((m) => m.includes('24 jam')));
   const tanpaTerus = buang(psikotes.isi, 'mohon tidak diteruskan');
   benar('psikotes tanpa "mohon tidak diteruskan" BOLEH disimpan', !tolak(tanpaTerus));
   benar('… tapi diperingatkan', ingatkan(tanpaTerus).some((m) => /mohon tidak diteruskan/i.test(m)));
+  // Bunyi LAMA ("Tautan … kedepan", sebelum 12 November 2026) masih ada di
+  // template yang disimpan HRD. Ia tidak boleh tiba-tiba diperingatkan atau
+  // kehilangan tanda "disarankan" hanya karena naskah bawaannya berganti.
+  const lama = psikotes.isi.replace(/\bLink\b/g, 'Tautan').replace('ke depan', 'kedepan');
+  benar('naskah bawaan memakai bunyi baru (Link … ke depan)', psikotes.isi.includes('Link berlaku sampai 24 jam ke depan'));
+  benar('template bunyi lama memang berbeda', lama.includes('Tautan berlaku sampai 24 jam kedepan'));
+  sama('template bunyi lama tanpa peringatan', ingatkan(lama), []);
+  benar('template bunyi lama tidak ditolak', !tolak(lama));
+  for (const [nama, baris] of [
+    ['baru', '*Link berlaku sampai 24 jam ke depan.*'],
+    ['lama', '*Tautan berlaku sampai 24 jam kedepan.*'],
+    ['campuran 1', '*Tautan berlaku sampai 24 jam ke depan.*'],
+    ['campuran 2', '*Link berlaku sampai 24 jam kedepan.*'],
+    ['teruskan (baru)', '*Link ini hanya untuk Anda, mohon tidak diteruskan kepada orang lain.*'],
+    ['teruskan (lama)', '*Tautan ini hanya untuk Anda, mohon tidak diteruskan kepada orang lain.*'],
+  ] as const) sama(`baris disarankan dikenali: ${nama}`, barisTerkunci('PSIKOTES', baris), 'DISARANKAN');
+  sama('baris biasa tidak ditandai', barisTerkunci('PSIKOTES', 'Halo Budi'), null);
   const jam48 = psikotes.isi.replace('24 jam', '48 jam');
   benar('"24 jam" diganti "48 jam" BOLEH disimpan', !tolak(jam48));
   benar('… tapi diperingatkan dan angkanya disebut', ingatkan(jam48).some((m) => m.includes('48 jam')));
@@ -399,7 +417,7 @@ console.log('\n== Template kiriman ==');
   benar('penanda asing ditolak', tolak(psikotes.isi + ' {{jabatan}}'));
   benar(
     'baris bebas boleh disunting tanpa ditolak',
-    !tolak(psikotes.isi.replace('Silakan kerjakan lewat tautan berikut:', 'Silakan kerjakan psikotesnya di sini:')),
+    !tolak(psikotes.isi.replace('Silakan kerjakan lewat link berikut:', 'Silakan kerjakan psikotesnya di sini:')),
   );
   benar(
     'email tanpa perihal ditolak',

@@ -1231,7 +1231,8 @@ Keempat pilihan pelaksanaan Tahap 5 (konsistensi mapping) **disetujui**:
     kode lama menolak penanda baru — HRD menyunting semua template itu di produksi agar
     memakai `{{isi_tes}}` dan `{{aturan_waktu}}`, lalu memeriksa pratinjau ketiga
     kombinasi. Masuk daftar periksa rilis di CLAUDE.md.
-26. **Kalimat waktu.** "Tautan berlaku sampai 24 jam kedepan" TETAP untuk semua
+26. **Kalimat waktu.** "Tautan berlaku sampai 24 jam kedepan" (sejak 12 November 2026
+    berbunyi "Link berlaku sampai 24 jam ke depan", keputusan HRD) TETAP untuk semua
     kombinasi; aturan pemeriksaannya tidak berubah. Penanda baru **`{{aturan_waktu}}`**,
     hanya sah di jenis ini, diisi server: ada psikotes → "Setiap tes psikotes memiliki
     batas waktu yang berjalan sejak Anda menekan tombol Mulai."; tes teknis saja →

@@ -81,31 +81,31 @@ export const LABEL_JENIS_KIRIMAN: Record<JenisKiriman, string> = {
 export const PENANDA_KIRIMAN = [
   { kunci: 'nama', keterangan: 'Nama kandidat' },
   { kunci: 'posisi', keterangan: 'Posisi yang dilamar' },
-  { kunci: 'link', keterangan: 'Tautan untuk kandidat — wajib pada prescreening & psikotes' },
-  { kunci: 'tenggat', keterangan: 'Batas tautan berlaku (tidak dipakai di undangan psikotes)' },
+  { kunci: 'link', keterangan: 'Link untuk kandidat — wajib pada prescreening & psikotes' },
+  { kunci: 'tenggat', keterangan: 'Batas link berlaku (tidak dipakai di undangan psikotes)' },
   {
     kunci: 'pertanyaan',
     keterangan: 'Soal dari pustaka prescreening lowongan, bernomor — opsional, hanya prescreening WhatsApp',
   },
   {
     kunci: 'sow',
-    keterangan: 'Tautan SoW Google Docs dari Rincian lowongan — opsional, hanya prescreening WhatsApp',
+    keterangan: 'Link SoW Google Docs dari Rincian lowongan — opsional, hanya prescreening WhatsApp',
   },
   // Undangan interview (26 Oktober 2026) — kunci & bunyi yang sama dengan
   // `PENANDA_TEMPLATE` di `template-wa.ts`, jadi email & WA satu bunyi.
   { kunci: 'tanggal', keterangan: 'Hari & tanggal interview, mis. Senin, 28 September 2026' },
   { kunci: 'jam', keterangan: 'Jam mulai, mis. 08.00 - Selesai' },
-  { kunci: 'lokasi', keterangan: 'Tempat atau tautan rapat daring' },
+  { kunci: 'lokasi', keterangan: 'Tempat atau link rapat daring' },
   // Email undangan interview saja (27 Oktober 2026): tempat rincian jadwal +
   // tautan formulir disisipkan, supaya penutup surat ikut bisa disunting.
   {
     kunci: 'rincian',
-    keterangan: 'Rincian jadwal (hari & waktu, tempat, catatan) dan tautan formulir — disusun otomatis dari jadwal kandidat',
+    keterangan: 'Rincian jadwal (hari & waktu, tempat, catatan) dan link formulir — disusun otomatis dari jadwal kandidat',
   },
   // WhatsApp undangan interview saja (Lembar Kandidat, Oktober 2026): formulir
   // data diri SELALU ikut undangan interview, dan versi WhatsApp menulis
   // kalimatnya sendiri — tidak ada yang ditempel diam-diam (aturan {{rincian}}).
-  { kunci: 'link_formulir', keterangan: 'Tautan formulir data diri kandidat — wajib di WhatsApp undangan interview' },
+  { kunci: 'link_formulir', keterangan: 'Link formulir data diri kandidat — wajib di WhatsApp undangan interview' },
   // Template gabungan (9i butir 9, Tahap 8): isi link menurut lowongan kandidatnya.
   {
     kunci: 'isi_tes',
@@ -190,11 +190,17 @@ export function memakaiSow(isi: string): boolean {
  * terkunci (ditolak kalau dibuang); sekarang yang membuangnya cuma
  * diperingatkan — lihat kepala berkas. Dibandingkan tanpa peduli besar-kecil
  * huruf.
+ *
+ * Bunyi baru sejak 12 November 2026 ("Link … ke depan", keputusan HRD).
+ * Bunyi LAMA ("Tautan … kedepan") tetap dikenali lewat
+ * `KALIMAT_DISARANKAN_LAMA`: template yang sudah disimpan HRD memakainya, dan
+ * tidak boleh kehilangan tandanya hanya karena naskah bawaannya berganti.
  */
 export const KALIMAT_DISARANKAN_PSIKOTES = [
-  'Tautan berlaku sampai 24 jam kedepan',
+  'Link berlaku sampai 24 jam ke depan',
   'mohon tidak diteruskan kepada orang lain',
 ] as const;
+export const KALIMAT_DISARANKAN_LAMA = ['Tautan berlaku sampai 24 jam kedepan'] as const;
 
 /**
  * Lama berlaku yang bisa terbaca LEBIH PANJANG dari tenggat sesungguhnya.
@@ -431,7 +437,7 @@ export function periksaTemplateKiriman(
   // dikenal" menyesatkan, karena penandanya memang ada di halaman yang sama.
   if (!dikenal.has('sow') && semua.includes('sow')) {
     tolak.push(
-      '{{sow}} hanya bisa dipakai di template prescreening WhatsApp. Pesan ini tidak membawa tautan SoW lowongan.',
+      '{{sow}} hanya bisa dipakai di template prescreening WhatsApp. Pesan ini tidak membawa link SoW lowongan.',
     );
   }
   const asing = [...new Set(semua.filter((k) => !dikenal.has(k) && k !== 'sow'))];
@@ -474,10 +480,10 @@ export function periksaTemplateKiriman(
       const n = penandaKiriman(isi).filter((k) => k === 'link_formulir').length;
       if (n === 0) {
         tolak.push(
-          'Wajib memuat {{link_formulir}} — formulir data diri selalu ikut undangan interview, dan tanpa penanda ini kandidat tidak menerima tautannya.',
+          'Wajib memuat {{link_formulir}} — formulir data diri selalu ikut undangan interview, dan tanpa penanda ini kandidat tidak menerima linknya.',
         );
       } else if (n > 1) tolak.push('{{link_formulir}} hanya boleh sekali.');
-      else terpenuhi.push('{{link_formulir}} ada — tautan formulir data diri disisipkan di situ.');
+      else terpenuhi.push('{{link_formulir}} ada — link formulir data diri disisipkan di situ.');
     }
     // Email (27 Oktober 2026): {{rincian}} = tempat rincian jadwal disisipkan,
     // dan penutup ditulis HRD sendiri — yang tertulis itulah suratnya, tidak
@@ -509,14 +515,14 @@ export function periksaTemplateKiriman(
       const pakaiSow = semua.includes('sow');
       if (konteks.tautanSow && !pakaiSow) {
         peringatan.push(
-          'Lowongan ini punya tautan SoW, tapi {{sow}} tidak dipakai — kandidat tidak menerima tautan SoW-nya.',
+          'Lowongan ini punya link SoW, tapi {{sow}} tidak dipakai — kandidat tidak menerima link SoW-nya.',
         );
       } else if (!konteks.tautanSow && pakaiSow) {
         peringatan.push(
-          '{{sow}} dipakai, tapi lowongan ini belum punya tautan SoW — bagian itu akan kosong. Isi tautannya di Rincian lowongan.',
+          '{{sow}} dipakai, tapi lowongan ini belum punya link SoW — bagian itu akan kosong. Isi linknya di Rincian lowongan.',
         );
       } else if (pakaiSow) {
-        terpenuhi.push('{{sow}} ada — lowongan ini punya tautan SoW.');
+        terpenuhi.push('{{sow}} ada — lowongan ini punya link SoW.');
       }
     }
     return { tolak, peringatan, terpenuhi };
@@ -525,15 +531,15 @@ export function periksaTemplateKiriman(
   if (t.jenis !== 'PENOLAKAN') {
     if (!isi.includes(PENANDA_LINK)) {
       tolak.push(
-        `Wajib memuat ${PENANDA_LINK} — tanpa itu kandidat menerima pesan tanpa satu pun cara membuka tautannya.`,
+        `Wajib memuat ${PENANDA_LINK} — tanpa itu kandidat menerima pesan tanpa satu pun cara membuka linknya.`,
       );
     } else {
-      terpenuhi.push(`${PENANDA_LINK} ada — wajib; di situlah tautan kandidat disisipkan.`);
+      terpenuhi.push(`${PENANDA_LINK} ada — wajib; di situlah link kandidat disisipkan.`);
     }
   }
   // Penolakan tidak boleh membawa tautan apa pun: tidak ada yang bisa dibuka.
   if (t.jenis === 'PENOLAKAN' && isi.includes(PENANDA_LINK)) {
-    tolak.push(`Pesan penolakan tidak memuat ${PENANDA_LINK} — tidak ada tautan untuk kandidat ini.`);
+    tolak.push(`Pesan penolakan tidak memuat ${PENANDA_LINK} — tidak ada link untuk kandidat ini.`);
   }
 
   if (t.jenis === 'PSIKOTES') {
@@ -821,18 +827,18 @@ export function naskahScreeningEmail(args: {
     `Terima kasih atas lamaran yang Bapak/Ibu kirimkan${posisi} ke Infarm. Lamaran Bapak/Ibu sudah kami baca, dan kami ingin melanjutkan ke tahap berikutnya.`,
     '',
     args.adaNaskah === false
-      ? 'Mohon luangkan waktu untuk mengisi beberapa pertanyaan singkat pada tautan berikut:'
-      : 'Mohon luangkan waktu untuk membaca ketentuan kerja (SoW) dan mengisi beberapa pertanyaan singkat pada tautan berikut:',
+      ? 'Mohon luangkan waktu untuk mengisi beberapa pertanyaan singkat pada link berikut:'
+      : 'Mohon luangkan waktu untuk membaca ketentuan kerja (SoW) dan mengisi beberapa pertanyaan singkat pada link berikut:',
     '',
     args.tautan,
     '',
-    `Tautan berlaku sampai ${args.berlakuSampai} WIB.`,
+    `Link berlaku sampai ${args.berlakuSampai} WIB.`,
     '',
     'Setelah jawaban Bapak/Ibu masuk, tim kami akan meninjaunya dan mengabari langkah selanjutnya lewat email ini.',
     '',
-    'Tautan ini khusus untuk Bapak/Ibu, mohon tidak dibagikan.',
+    'Link ini khusus untuk Bapak/Ibu, mohon tidak dibagikan.',
     '',
-    'Apabila tautan tidak dapat dibuka, silakan balas email ini.',
+    'Apabila link tidak dapat dibuka, silakan balas email ini.',
     '',
     'Hormat kami,',
     'Tim Rekrutmen Infarm',
@@ -875,8 +881,11 @@ export function naskahPenolakan(args: { nama: string | null }): string {
 export function barisTerkunci(jenis: JenisKiriman, baris: string): 'WAJIB_ADA' | 'DISARANKAN' | null {
   if (baris.includes(PENANDA_LINK)) return jenis === 'PENOLAKAN' ? null : 'WAJIB_ADA';
   if (jenis !== 'PSIKOTES') return null;
-  const kecil = baris.toLowerCase();
-  return KALIMAT_DISARANKAN_PSIKOTES.some((k) => kecil.includes(k.toLowerCase())) ? 'DISARANKAN' : null;
+  // "tautan"/"link" dan "kedepan"/"ke depan" dianggap sama, jadi bunyi lama,
+  // bunyi baru, dan campuran keduanya (disunting setengah) sama-sama dikenali.
+  const seragam = (s: string) => s.toLowerCase().replace(/\btautan\b/g, 'link').replace(/\bkedepan\b/g, 'ke depan');
+  const b = seragam(baris);
+  return [...KALIMAT_DISARANKAN_PSIKOTES, ...KALIMAT_DISARANKAN_LAMA].some((k) => b.includes(seragam(k))) ? 'DISARANKAN' : null;
 }
 
 /** Nama kandidat contoh di pratinjau — jelas bertanda contoh, bukan orang sungguhan. */
@@ -887,7 +896,7 @@ export const NAMA_CONTOH_PRATINJAU = 'Kandidat Contoh';
  * tautan kandidat baru terbit saat dikirim, dan alamat karangan yang mirip
  * aslinya akan disalin orang lalu dikira rusak.
  */
-export const TAUTAN_CONTOH_PRATINJAU = '‹tautan untuk kandidat — diterbitkan saat dikirim›';
+export const TAUTAN_CONTOH_PRATINJAU = '‹link untuk kandidat — diterbitkan saat dikirim›';
 
 /**
  * Pesan yang SUDAH TERISI untuk ditinjau — halaman Template pesan (kandidat

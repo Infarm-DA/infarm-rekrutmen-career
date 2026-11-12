@@ -118,7 +118,7 @@ function sebutanTautan(url: string): string {
   if (url.includes('/t/')) return 'Mulai tes';
   if (url.includes('/s/')) return 'Buka formulir';
   if (url.includes('/u/')) return 'Lihat hasil tes';
-  return 'Buka tautan';
+  return 'Buka link';
 }
 
 /**

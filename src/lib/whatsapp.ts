@@ -158,11 +158,11 @@ export function naskahScreeningWa(args: {
     `Terima kasih sudah mengirimkan lamaran${posisi} ke Infarm. Lamaran Anda sudah kami baca, dan kami ingin melanjutkan ke tahap berikutnya.`,
     '',
     args.adaNaskah === false
-      ? 'Mohon luangkan waktu untuk mengisi beberapa pertanyaan singkat di tautan berikut:'
-      : 'Mohon luangkan waktu untuk membaca ketentuan kerja (SoW) dan mengisi beberapa pertanyaan singkat di tautan berikut:',
+      ? 'Mohon luangkan waktu untuk mengisi beberapa pertanyaan singkat di link berikut:'
+      : 'Mohon luangkan waktu untuk membaca ketentuan kerja (SoW) dan mengisi beberapa pertanyaan singkat di link berikut:',
     args.tautan,
     '',
-    `Tautan berlaku sampai ${args.berlakuSampai}.`,
+    `Link berlaku sampai ${args.berlakuSampai}.`,
     '',
     'Setelah jawaban Anda masuk, tim kami akan meninjaunya dan mengabari langkah selanjutnya lewat email.',
     '',
@@ -252,7 +252,7 @@ export function naskahTesWa(args: {
      * 2026: `naskahUndanganTesEmail()` sekarang memanggil fungsi ini apa adanya.
      * Mengubah naskah ini berarti mengubah keduanya.
      */
-    'Silakan kerjakan lewat tautan berikut:',
+    'Silakan kerjakan lewat link berikut:',
     args.tautan,
     '',
     /**
@@ -275,9 +275,9 @@ export function naskahTesWa(args: {
      * satunya arah yang aman untuk berbeda adalah menyebut tenggat yang lebih
      * pendek. `cek:whatsapp` menguncinya.
      */
-    '*Tautan berlaku sampai 24 jam kedepan.*',
+    '*Link berlaku sampai 24 jam ke depan.*',
     '',
-    '*Tautan ini hanya untuk Anda, mohon tidak diteruskan kepada orang lain.* Kerjakan di tempat yang tenang dan pastikan sambungan internet stabil.',
+    '*Link ini hanya untuk Anda, mohon tidak diteruskan kepada orang lain.* Kerjakan di tempat yang tenang dan pastikan sambungan internet stabil.',
     '',
     // Aturan waktu berdiri di barisnya sendiri (31 Oktober 2026): untuk tes teknis
     // saja ia tidak berlaku, dan barisnya hilang tanpa menyisakan baris kosong.

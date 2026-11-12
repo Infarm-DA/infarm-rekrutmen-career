@@ -80,9 +80,10 @@ benar adalah dua hal lain, dan keduanya jangan dilanggar:
     karena yang dicari orang justru "kunci jawaban PAPI Kostick". **Naskah
     undangan lewat EMAIL ikut berhenti menyebutnya sejak 14 September 2026** —
     lihat "Email & WhatsApp satu bunyi" di bawah.
-  - **Tenggatnya berupa LAMANYA, bukan tanggal batas** — "Tautan berlaku sampai
-    24 jam kedepan" (bunyinya diganti HRD 14 September 2026; sebelumnya "24 jam
-    setelah tes dikirim", artinya sama) — dan **"24 jam" DITULIS TETAP, berapa pun
+  - **Tenggatnya berupa LAMANYA, bukan tanggal batas** — "Link berlaku sampai
+    24 jam ke depan" (bunyinya diganti HRD 14 September 2026, lalu "Tautan … kedepan"
+    jadi "Link … ke depan" 12 November 2026; sebelumnya "24 jam setelah tes
+    dikirim", artinya sama) — dan **"24 jam" DITULIS TETAP, berapa pun
     `validForDays` yang dipilih HRD.** Bawaannya 7 hari dan HRD boleh memilih
     1–90, jadi kalimat ini memang **tidak sama dengan masa berlaku
     sesungguhnya**. Itu disengaja: tenggat panjang membuat kandidat mengulur
@@ -5372,7 +5373,8 @@ Kabar penolakan memakai potongan yang sama (`_ui/JendelaKeluar.tsx`).
   yang dipindah ke `template-kiriman.ts`). Jendelanya menyebut sumbernya.
 - Penanda `{{nama}} {{posisi}} {{link}} {{tenggat}}`; `{{link}}` wajib (dan
   dilarang di penolakan). **Kalimat terkunci undangan psikotes tetap dikunci**:
-  "Tautan berlaku sampai 24 jam kedepan", "mohon tidak diteruskan kepada orang
+  "Link berlaku sampai 24 jam ke depan" (bunyi lama "Tautan … kedepan" tetap
+  dikenali, `KALIMAT_DISARANKAN_LAMA`), "mohon tidak diteruskan kepada orang
   lain", tanpa nama asli tes, tanpa "N hari", tanpa `{{tenggat}}` — tampil abu
   bergembok, ditolak saat simpan DAN saat kirim (`periksaTemplateKiriman()`,
   satu pemeriksa; `cek:undangan`). Template umum psikotes yang diisi =

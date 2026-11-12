@@ -998,13 +998,13 @@ export async function kirimHasilKeUser(args: {
       '',
       susulan
         ? 'Linknya sama dengan sebelumnya, dan sekarang memuat semua hasil, termasuk yang lama:'
-        : 'Silakan buka tautan berikut untuk membacanya:',
+        : 'Silakan buka link berikut untuk membacanya:',
       '',
       args.link,
       '',
       'Link ini bisa dibuka langsung tanpa login.',
       '',
-      `Berlaku sampai ${batas} WIB. Kalau ada hasil tahap berikutnya, kami kirimkan lagi lewat tautan yang sama.`,
+      `Berlaku sampai ${batas} WIB. Kalau ada hasil tahap berikutnya, kami kirimkan lagi lewat link yang sama.`,
       '',
       'Cara membaca angkanya (penting):',
       '',
@@ -1013,7 +1013,7 @@ export async function kirimHasilKeUser(args: {
       // persis di bagian surat yang paling perlu dibaca sampai habis.
       args.peringatan,
       '',
-      'Tautan ini berisi data pribadi pelamar dan khusus untuk Bapak/Ibu. Mohon tidak diteruskan kepada orang lain.',
+      'Link ini berisi data pribadi pelamar dan khusus untuk Bapak/Ibu. Mohon tidak diteruskan kepada orang lain.',
       '',
       'Hormat kami,',
       'Tim Rekrutmen Infarm',
