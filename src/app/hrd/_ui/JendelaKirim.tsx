@@ -1440,8 +1440,7 @@ export function AntreanWa({
       <div className="space-y-4">
         <KotakPeringatan>
           <p>
-            Buka WhatsApp satu per satu dan tekan Kirim sendiri. <strong>Beri jeda antarpesan</strong> supaya
-            nomor Anda tidak ditandai spam.
+            <strong>Beri jeda antarpesan</strong> supaya nomor Anda tidak ditandai spam.
           </p>
         </KotakPeringatan>
         <p className="text-meta text-tinta-redup">

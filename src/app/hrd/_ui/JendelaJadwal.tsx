@@ -263,7 +263,7 @@ export default function JendelaJadwal({
         {galatMuat && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{galatMuat}</p>}
         {!bahan && !galatMuat && <p className="text-isi text-tinta-redup">Membaca data kandidat…</p>}
         {bahan && lewat.length > 0 && (
-          <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
+          <p className="text-meta text-amber-800">
             <strong>Dilewati {lewat.length}:</strong> {lewat.map((l) => `${l.nama} (${l.sebab})`).join(' · ')}
           </p>
         )}

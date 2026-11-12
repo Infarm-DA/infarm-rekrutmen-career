@@ -141,7 +141,7 @@ export default function JendelaPerpanjang({
       }
     >
       <div className="space-y-4">
-        {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{error}</p>}
+        {error && <p className="m-0 text-meta text-rose-700">{error}</p>}
 
         {hasil ? (
           <>
