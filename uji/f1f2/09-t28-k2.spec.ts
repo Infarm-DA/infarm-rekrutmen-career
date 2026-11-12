@@ -30,14 +30,14 @@ test('9. T2.8 — kotak Pindahkan ke Lolos CV menyebut mode WhatsApp, template, 
   console.log('[9] tanpa template:', t1);
   expect(t1).toMatch(/lewat WhatsApp/);
   expect(t1).toMatch(/belum ada — belum bisa dikirim/);
-  expect(t1).toMatch(/Tautan SoW \(Google Docs\): ?belum ada/);
+  expect(t1).toMatch(/Link SoW \(Google Docs\): ?belum ada/);
   expect(t1).not.toMatch(/SoW\/prescreening yang belum terbit/);
 
   const t2 = await kotakPindah(admin.page, I2.id, k2.nama);
   console.log('[9] lengkap:', t2);
   expect(t2).toMatch(/lewat WhatsApp/);
   expect(t2).toMatch(/Template: ?ada/);
-  expect(t2).toMatch(/Tautan SoW \(Google Docs\): ?ada/);
+  expect(t2).toMatch(/Link SoW \(Google Docs\): ?ada/);
   expect((await prisma.application.findUniqueOrThrow({ where: { id: k1.id } })).status, 'Batal — tidak disimpan').toBe('NEW');
 });
 

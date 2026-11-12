@@ -556,7 +556,7 @@ export default function JendelaJadwal({
                     />
                   </label>
                   <div>
-                    <span className={LABEL}>Kirim tautan formulir lewat</span>
+                    <span className={LABEL}>Kirim link formulir lewat</span>
                     <div className="mt-2">
                       <SaklarSegmen
                         label="Kirim link formulir lewat"

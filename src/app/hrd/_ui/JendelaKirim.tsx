@@ -966,7 +966,7 @@ export default function JendelaKirim({
       {tanya && data && (
         <KonfirmasiKirim
           judul={`${JUDUL[jenis]} ke ${siap.length} kandidat?`}
-          jenisSurat={jenis === 'PRESCREENING' ? 'tautan prescreening' : 'undangan psikotes'}
+          jenisSurat={jenis === 'PRESCREENING' ? 'link prescreening' : 'undangan psikotes'}
           penerima={siap.map((k) => ({ nama: k.nama, email: k.email || null }))}
           catatan={<>Satu email per kandidat, dikirim berurutan. Yang gagal disebut namanya.</>}
           sedang={sibuk !== null}

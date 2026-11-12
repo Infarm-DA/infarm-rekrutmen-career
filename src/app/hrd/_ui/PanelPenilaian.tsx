@@ -263,7 +263,7 @@ export default function PanelPenilaian({
                     <td className="px-3.5 py-3">
                       <span className="block font-semibold text-tinta">{p.nama}</span>
                       {p.jabatan && <span className="block text-meta text-tinta-redup">{p.jabatan}</span>}
-                      {p.dicabut && <span className="block text-meta text-rose-700">tautan dicabut</span>}
+                      {p.dicabut && <span className="block text-meta text-rose-700">link dicabut</span>}
                     </td>
                     <td className="px-3.5 py-3">
                       {p.penilaian ? (

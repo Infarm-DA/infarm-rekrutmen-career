@@ -348,7 +348,7 @@ export default function NaskahManager({
           <div className="px-5 py-10 text-center">
             <p className="text-isi font-medium text-zinc-600">Pustaka naskah masih kosong.</p>
             <p className="mx-auto mt-2 max-w-xl text-isi text-tinta-redup">
-              SoW (ketentuan kerja) dibaca kandidat di akhir tautan prescreening, lalu disetujui atau
+              SoW (ketentuan kerja) dibaca kandidat di akhir link prescreening, lalu disetujui atau
               tidak. Naskahnya dipilih per lowongan di <strong>Rincian lowongan</strong>.
             </p>
             <p className="mx-auto mt-2 max-w-xl text-isi text-tinta-redup">

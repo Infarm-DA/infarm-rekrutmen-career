@@ -373,7 +373,7 @@ export function PanelKirimUser({ sessionId }: { sessionId: string }) {
                 {cabutFor === u.id && (
                   <div className="ml-9 mt-1.5 flex flex-wrap items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-meta text-tinta">
                     <span className="flex-1">
-                      <strong>Cabut tautan {u.nama}?</strong> Halaman hasilnya tidak bisa dibuka lagi. Penilaian yang
+                      <strong>Cabut link {u.nama}?</strong> Halaman hasilnya tidak bisa dibuka lagi. Penilaian yang
                       sudah diisi tetap tersimpan.
                     </span>
                     <button type="button" onClick={() => setCabutFor(null)} disabled={cabutSibuk} className={kelasTombol('sekunder', 'kecil')}>
@@ -414,7 +414,7 @@ export function PanelKirimUser({ sessionId }: { sessionId: string }) {
 
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <label className="flex items-center gap-2 text-meta text-zinc-600">
-          <span className="font-medium">Tautan berlaku</span>
+          <span className="font-medium">Link berlaku</span>
           <input
             type="number"
             min={1}

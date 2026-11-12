@@ -1040,7 +1040,7 @@ export default function TinjauHasilTes({
                 ke tab <strong>{tujuanTampil}</strong>.
               </p>
               <p className="m-0 text-meta text-tinta-redup">
-                Belum ada yang dikirim ke kandidat. Langkah berikutnya (tautan tes teknis atau jadwal
+                Belum ada yang dikirim ke kandidat. Langkah berikutnya (link tes teknis atau jadwal
                 interview) dikirim dari tab tujuan. Keputusan ini masih bisa dicabut dari halaman sesi.
               </p>
             </>

@@ -199,7 +199,7 @@ test.describe.serial('M1', () => {
     expect(opsi).toContain('Pilihan ganda');
     expect(opsi).toContain('Link hasil kerja');
     await page.getByLabel('Jenis jawaban').selectOption('TAUTAN');
-    await page.getByLabel('Tautan bahan untuk kandidat').fill('docs.google.com/spreadsheets/d/contoh');
+    await page.getByLabel('Link bahan untuk kandidat').fill('docs.google.com/spreadsheets/d/contoh');
     await expect(page.getByRole('link', { name: 'Buka bahan soal ↗' })).toBeVisible();
     await page.getByRole('button', { name: 'Simpan sebagai versi 1' }).click();
     await expect(page.getByText('Tersimpan sebagai versi 1')).toBeVisible();

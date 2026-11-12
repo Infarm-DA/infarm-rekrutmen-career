@@ -225,7 +225,7 @@ export default function TinjauJawaban({
               </p>
             )}
             <details className="rounded-xl border border-zinc-200 px-4 py-3">
-              <summary className="cursor-pointer text-isi font-semibold text-tinta">Keterangan tautan</summary>
+              <summary className="cursor-pointer text-isi font-semibold text-tinta">Keterangan link</summary>
               <div className="mt-3">
                 <KeteranganTautan baris={b} />
               </div>

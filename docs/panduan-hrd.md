@@ -115,7 +115,7 @@ Kerjakan daftar ini sekali, sebelum meloloskan pelamar pertama.
   langsung masuk tahap Psikotes.
 - [ ] *Tulis template prescreening WhatsApp* untuk setiap lowongan yang memakai
   prescreening. Saat ini baru lowongan TRIAL yang punya.
-- [ ] *Isi tautan SoW* (Google Docs) di Rincian lowongan kalau pelamar perlu
+- [ ] *Isi link SoW* (Google Docs) di Rincian lowongan kalau pelamar perlu
   membaca ketentuan kerja. Pastikan akses dokumennya "Siapa saja yang memiliki
   link".
 - [ ] *Isi user peminta* di setiap lowongan: siapa yang ikut interview dan
@@ -180,7 +180,7 @@ menunjukkan tahap mana yang akan dilalui pelamar.*
 
 1. **Prescreening** — pilih **Lewat WhatsApp — jawaban tidak disimpan** (yang
    dipakai sehari-hari), lalu centang soal prescreening dari pustaka kalau ada.
-2. **Tautan SoW (Google Docs)** — tempel tautan dokumennya. Kosong = tidak
+2. **Link SoW (Google Docs)** — tempel link dokumennya. Kosong = tidak
    memakai SoW.
 3. **Paket psikotes** — tekan tes yang dipakai, sesuai urutan dikerjakan.
 4. **Tes teknis** — dikerjakan lewat **link yang sama** dengan psikotes, dan baru terbuka
@@ -251,12 +251,12 @@ data diri, jenis form harus ada lebih dulu (**+ Tambah jenis**).
    - `{{nama}}` — nama pelamar
    - `{{posisi}}` — nama lowongan
    - `{{pertanyaan}}` — soal dari pustaka (opsional)
-   - `{{sow}}` — tautan SoW dari Rincian lowongan
+   - `{{sow}}` — link SoW dari Rincian lowongan
 4. Periksa kotak **Pemeriksaan sebelum disimpan** dan pratinjau di kanan.
 5. Tekan **Simpan template**.
 
 ![Template prescreening WhatsApp](panduan/gambar/03-template-prescreening.png)
-*Pratinjau di kanan sudah terisi soal dan tautan SoW lowongan itu.*
+*Pratinjau di kanan sudah terisi soal dan link SoW lowongan itu.*
 
 ### Template undangan psikotes & tes teknis, dan Tidak lolos (opsional)
 
@@ -422,7 +422,7 @@ Jawaban, sikap SoW, dan catatan **tidak dicatat** di aplikasi; jawabannya tetap 
 WhatsApp. Keputusan massal boleh untuk siapa saja, termasuk yang sudah menjawab.
 
 Untuk prescreening **lewat aplikasi**, jawabannya tersimpan: tekan **Tinjau hasil**, baca
-jawabannya, lalu pakai tombol keputusan yang sama di bawah jendela. Kalau tautannya
+jawabannya, lalu pakai tombol keputusan yang sama di bawah jendela. Kalau linknya
 kedaluwarsa sebelum dijawab, pakai **Perpanjang link** (bagian 5). "Batalkan lolos CV"
 tidak ada lagi.
 
@@ -500,7 +500,7 @@ Setiap baris berlencana keadaan, beserta kanal pengirimannya (Email/WA):
 selesai, tes teknis belum** · **Selesai** · **Kedaluwarsa**.
 
 "Dibuka" berarti kandidat sudah **mengisi data diri** — sekadar membuka halaman tidak
-dihitung, karena pemindai antivirus juga membuka tautan. Chip di atas tabel menyaring
+dihitung, karena pemindai antivirus juga membuka link. Chip di atas tabel menyaring
 menurut lencana yang sama.
 
 ### Membantu kandidat yang bermasalah
@@ -708,7 +708,7 @@ dikabari.
    sisa jatah M per jam"**. Kalau lebih dari jatahnya, pengiriman ditolak — bagi pilihannya.
    **Simpan jadwalnya saja** menyimpan tanpa mengirim apa pun.
 
-Penilai selalu menerima email beserta undangan kalender dan **Lembar Kandidat** (tautan untuk
+Penilai selalu menerima email beserta undangan kalender dan **Lembar Kandidat** (link untuk
 membaca hasil tes dan mengisi penilaian), apa pun cara kandidat dikabari. Formulir data diri
 selalu ikut ke kandidat kalau belum diisi.
 
@@ -795,13 +795,13 @@ tombol **Batalkan sesi** tidak muncul. Halaman sesi tetap bisa dibuka lewat
 2. Centang user yang akan dikirimi, dan bagian yang boleh dibacanya
    (**Prescreening**, **Hasil tes (psikotes & tes teknis)**). Centangnya terisi dari
    pengaturan Rincian lowongan.
-3. Atur **Tautan berlaku** (bawaan 30 hari).
+3. Atur **Link berlaku** (bawaan 30 hari).
 4. Tekan **Kirim ke 1 user** (angkanya sesuai jumlah yang dicentang).
 
 ![Kirim hasil ke user](panduan/gambar/10-kirim-hasil-user.png)
 *Yang dicentang lebih dulu: user yang belum pernah dikirimi.*
 
-User menerima email berisi tautan. Tautan itu dibuka tanpa login, dan isinya
+User menerima email berisi link. Link itu dibuka tanpa login, dan isinya
 hanya bagian yang diizinkan.
 
 ![Halaman yang dibaca user](panduan/gambar/10-halaman-user.png)
@@ -809,7 +809,7 @@ hanya bagian yang diizinkan.
 
 Halaman user berlogo **infarm.id Career**. Di bagian atas: nama kandidat,
 lowongan, tanggal tes selesai, dan tiga keterangan — **Untuk <nama user>**,
-**Rahasia — mohon tidak diteruskan**, dan **Tautan berlaku sampai <tanggal>**.
+**Rahasia — mohon tidak diteruskan**, dan **Link berlaku sampai <tanggal>**.
 Bilah tab tetap terlihat saat digulir. Kalau user mencetak halamannya (Ctrl+P),
 semua tes tercetak berurutan, bagian yang terlipat ikut tercetak terbuka, dan
 setiap halaman kertas memuat nama kandidat serta tulisan "Rahasia".
@@ -822,7 +822,7 @@ setiap halaman kertas memuat nama kandidat serta tulisan "Rahasia".
 > **Perlu diingat — hasil yang sudah dikirim membeku**, termasuk jawaban tes teknis.
 > User membaca hasil persis seperti saat dikirim. Tes teknis yang dijawab sesudah
 > kiriman terakhir baru tampil setelah Anda mengirim lagi — jadi kirim hasil sesudah
-> psikotes dan tes teknis lengkap. Tautannya tetap sama.
+> psikotes dan tes teknis lengkap. Linknya tetap sama.
 
 > **Perlu diingat — banyak kandidat sekaligus.** Di tab Psikotes & Tes teknis, saring satu
 > lowongan lewat **Posisi**, centang kandidatnya, lalu pakai **Kirim hasil ke
@@ -1093,7 +1093,7 @@ Menu **⋯** → **Detail kandidat** → **Edit**. Jangan mencatat lamaran baru.
 
 - Menyalakan/mematikan tes, mengubah norma, kalimat tafsir, dan aturan profil
   DISC (lihat [7a](#7a-norma--tafsir-administrator)), mengganti gambar soal, dan menyunting
-  tautan video (menu **Psikotes**). HRD biasa bisa melihat, tapi tidak bisa
+  link video (menu **Psikotes**). HRD biasa bisa melihat, tapi tidak bisa
   mengubah.
 - Mengelola akun di **Pengguna**.
 - **Ganti link** kandidat, **Sesuaikan tes** per kandidat (hanya yang belum mulai), dan

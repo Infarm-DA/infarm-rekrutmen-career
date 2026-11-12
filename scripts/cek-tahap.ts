@@ -2496,7 +2496,7 @@ console.log('\nTombol yang dibuang dari tab Psikotes & Tes teknis (9h butir 2):'
   sesuai('Tinjau hasil: label versi paket tetap di kepala', th.includes('hasil.labelPaket &&'), true);
   // 9i butir 22: kalimat Pindahkan sesi gabung.
   sesuai('jendela Pindahkan sesi gabung: lolos psikotes dan tes teknis, tanpa tautan tes teknis', th.includes("'psikotes dan tes teknis'") && th.includes('Jadwal interview diatur dan dikirim dari tab Interview.'), true);
-  sesuai('jendela Pindahkan sesi lama: kalimat lama tetap', th.includes('Langkah berikutnya (tautan tes teknis atau jadwal'), true);
+  sesuai('jendela Pindahkan sesi lama: kalimat lama tetap', th.includes('Langkah berikutnya (link tes teknis atau jadwal'), true);
   sesuai('massal Pindahkan sesi gabung: kalimat gabung', readFileSync('src/app/hrd/lamaran/LamaranList.tsx', 'utf8').includes('Kandidat lolos psikotes dan tes teknis, lalu pindah ke tab Interview'), true);
   sesuai('Cabut keputusan sesi gabung ikut mengosongkan lolos tes teknis (kalimat "masih bisa dicabut" tetap benar)', shd.includes("where: { testSessionId: sessionId, jenis: JenisTautan.UJIAN, hasilTinjauan: 'LANJUT' },"), true);
   // Aksi massal tab gabungan: aturan yang sama per baris (keputusanTes dari server) + dilewati beserta sebab.

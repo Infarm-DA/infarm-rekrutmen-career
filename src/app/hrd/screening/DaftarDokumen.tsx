@@ -280,7 +280,7 @@ export default function DaftarDokumen({
           <p className="max-w-baca text-meta leading-relaxed text-tinta-redup">
             Pustaka SoW hanya dipakai lowongan yang prescreening-nya <strong>lewat aplikasi</strong>:
             kandidat membacanya di akhir link lalu menekan setuju atau tidak. Lowongan lewat WhatsApp
-            memakai <strong>tautan Google Docs</strong> di Rincian lowongan.
+            memakai <strong>link Google Docs</strong> di Rincian lowongan.
           </p>
           <NaskahManager keluarga={naskah} isianBaku={isianBaku} />
         </div>

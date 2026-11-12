@@ -266,7 +266,7 @@ export function UserLowongan({
                           return (
                             <div className="mt-2 max-w-sm rounded-lg border border-amber-200 bg-amber-50 p-2 text-meta text-amber-900">
                               <p>
-                                <strong className="tabular-nums">{d.disempitkan + d.dicabut}</strong> tautan
+                                <strong className="tabular-nums">{d.disempitkan + d.dicabut}</strong> link
                                 hasil milik {u.nama} akan kehilangan bagian <strong>{bagian}</strong>
                                 {d.dicabut > 0 && (
                                   <>
@@ -312,12 +312,12 @@ export function UserLowongan({
                           <p>
                             {u.tautanBerlaku > 0 ? (
                               <>
-                                <strong className="tabular-nums">{u.tautanBerlaku}</strong> tautan hasil
+                                <strong className="tabular-nums">{u.tautanBerlaku}</strong> link hasil
                                 milik {u.nama} akan dicabut dan tidak bisa dibuka lagi. Mengaktifkan lagi tidak
                                 memulihkannya.
                               </>
                             ) : (
-                              <>{u.nama} tidak punya tautan hasil yang masih berlaku.</>
+                              <>{u.nama} tidak punya link hasil yang masih berlaku.</>
                             )}
                           </p>
                           <div className="mt-2 flex justify-end gap-2">

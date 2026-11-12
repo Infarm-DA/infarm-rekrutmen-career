@@ -550,7 +550,7 @@ function LencanaSoal({ p }: { p: BarisJawaban['pertanyaan'][number] }) {
   if (p.bentuk === 'TEKS_PANJANG' || p.bentuk === 'TEKS_SINGKAT') {
     return <span className={`${kelas} bg-zinc-100 text-zinc-600`}>uraian</span>;
   }
-  if (p.bentuk === 'TAUTAN') return <span className={`${kelas} bg-zinc-100 text-zinc-600`}>tautan</span>;
+  if (p.bentuk === 'TAUTAN') return <span className={`${kelas} bg-zinc-100 text-zinc-600`}>link</span>;
   return null;
 }
 

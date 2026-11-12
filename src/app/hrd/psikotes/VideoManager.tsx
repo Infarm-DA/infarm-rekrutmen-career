@@ -80,7 +80,7 @@ export default function VideoManager({ baris, bolehUbah }: { baris: BarisVideo[]
       <Kartu className="overflow-hidden">
         <div className="hidden gap-3.5 border-b border-zinc-200 bg-zinc-50 px-4 py-2.5 md:grid md:grid-cols-[minmax(180px,240px)_minmax(0,1fr)_minmax(180px,260px)]">
           <span className={KELAS_LABEL}>Video</span>
-          <span className={KELAS_LABEL}>Tautan YouTube</span>
+          <span className={KELAS_LABEL}>Link YouTube</span>
           <span className={KELAS_LABEL}>Yang diputar sekarang</span>
         </div>
         {baris.map((b) => {
@@ -163,7 +163,7 @@ export default function VideoManager({ baris, bolehUbah }: { baris: BarisVideo[]
               Video CFIT direkam dari <strong>Simulasi mode rekam video</strong>, dengan soal contoh.
               Siapa pun yang memegang linknya bisa menonton.
             </li>
-            <li>Tautan Google Drive ditolak.</li>
+            <li>Link Google Drive ditolak.</li>
             <li>Kosong = diputar dari berkas Supabase kalau ada, dan itu memakan kuota pengiriman data.</li>
           </ul>
         </Kartu>

@@ -110,7 +110,7 @@ export const LABEL_BENTUK: Record<BentukJawaban, string> = {
   PILIHAN_BANYAK: 'Pilih beberapa',
   YA_TIDAK: 'Ya / Tidak',
   TANGGAL: 'Tanggal',
-  TAUTAN: 'Tautan (portofolio)',
+  TAUTAN: 'Link (portofolio)',
   RUPIAH: 'Rupiah',
   RENTANG_RUPIAH: 'Rentang rupiah (dari–sampai)',
   EMAIL: 'Alamat email',

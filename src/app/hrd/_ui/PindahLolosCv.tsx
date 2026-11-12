@@ -227,7 +227,7 @@ export default function PindahLolosCv({
                         ) : (
                           <strong className="text-amber-800">belum ada — belum bisa dikirim</strong>
                         )}
-                        . Tautan SoW (Google Docs):{' '}
+                        . Link SoW (Google Docs):{' '}
                         {l.sowUrl ? 'ada' : <span className="text-amber-800">belum ada — {'{{sow}}'} akan kosong</span>}
                         . Menunggu dikirim dari tab Lolos CV.
                       </>

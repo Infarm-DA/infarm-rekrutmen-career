@@ -4197,13 +4197,13 @@ export default function LamaranList({
                               ? 'Kirim link ujian tulis?'
                               : 'Kirim link form?',
                           jenisSurat:
-                            it.tab === 'TES_TEKNIS' ? 'tautan ujian tulis' : 'tautan form',
+                            it.tab === 'TES_TEKNIS' ? 'link ujian tulis' : 'link form',
                           penerima: [penerimaDari(it)],
                           labelLanjut: 'Ya, terbitkan & kirim',
                           catatan: (
                             <>
-                              Tautannya <strong>baru diterbitkan sekarang</strong> dan berlaku{' '}
-                              {waHari} hari. Kalau orang ini sudah pernah dikirimi tautan sejenis,{' '}
+                              Linknya <strong>baru diterbitkan sekarang</strong> dan berlaku{' '}
+                              {waHari} hari. Kalau orang ini sudah pernah dikirimi link sejenis,{' '}
                               <strong>yang lama mati</strong>.
                             </>
                           ),
@@ -5735,12 +5735,12 @@ export default function LamaranList({
                   const ids = ujianMassalFor;
                   setTanyaKirim({
                     judul: `Kirim link ujian tulis ke ${ids.length} kandidat?`,
-                    jenisSurat: 'tautan ujian tulis',
+                    jenisSurat: 'link ujian tulis',
                     penerima: items.filter((i) => ids.includes(i.id)).map(penerimaDari),
                     labelLanjut: 'Ya, terbitkan & kirim semua',
                     catatan: (
                       <>
-                        Tautannya <strong>baru diterbitkan sekarang</strong> dan berlaku{' '}
+                        Linknya <strong>baru diterbitkan sekarang</strong> dan berlaku{' '}
                         {ujianMassalHari} hari. Dikirim satu per satu; yang gagal disebut namanya.
                       </>
                     ),
@@ -5817,7 +5817,7 @@ export default function LamaranList({
                   const ids = undanganMassalFor;
                   setTanyaKirim({
                     judul: `Kirim undangan interview ke ${ids.length} kandidat?`,
-                    jenisSurat: 'undangan interview beserta tautan form kandidat',
+                    jenisSurat: 'undangan interview beserta link form kandidat',
                     penerima: items.filter((i) => ids.includes(i.id)).map(penerimaDari),
                     labelLanjut: 'Ya, kirim semua',
                     catatan: (
@@ -6278,7 +6278,7 @@ function PanelWa({
               // tangan tidak tercatat di "Surat belum terkirim" kalau gagal.
               <p className="text-meta text-tinta-redup">
                 Nomor ini tidak bisa dipakai untuk WhatsApp ({nomor.alasan}). Kirim lewat email
-                dengan <strong>“Kirim tautan ujian…”</strong> di bilah massal.
+                dengan <strong>“Kirim link psikotes…”</strong> di bilah massal.
               </p>
             )}
             <button

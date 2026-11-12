@@ -1302,7 +1302,7 @@ function KartuPertanyaan({
 
       {bisaBertautanBahan(peran, p.bentuk) && (
         <label className="block">
-          <span className={`block ${KELAS_LABEL}`}>Tautan bahan untuk kandidat</span>
+          <span className={`block ${KELAS_LABEL}`}>Link bahan untuk kandidat</span>
           <input
             value={p.tautanBahan ?? ''}
             onChange={(e) => ubah({ tautanBahan: e.target.value || null })}

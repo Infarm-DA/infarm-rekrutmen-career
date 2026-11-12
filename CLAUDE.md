@@ -8778,7 +8778,7 @@ kolom barunya.
   interview lanjutan" tidak mengunci. Route tanpa login `POST /api/u/[token]/penilaian`.
 - **HRD**: label baris "formulir belum diisi/diisi" (T5), "N dari M penilai
   mengisi", "penilaian berubah"; tab Penilaian interview di Tinjau hasil
-  (`PanelPenilaian`); "Cabut tautan" per orang di Kirim hasil
+  (`PanelPenilaian`); "Cabut link" per orang di Kirim hasil
   (`cabutTautanHasil()`, penilaian tetap tersimpan). Tanpa email pengingat (T6).
 - Dikunci `cek:hasil-user`, `cek:whatsapp`; `cek:lowongan` memindai `api/u` &
   `lembar-kandidat.ts`.
