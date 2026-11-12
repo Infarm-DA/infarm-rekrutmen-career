@@ -184,7 +184,7 @@ console.log(
   periksa('Offline: kosong ditolak', !periksaTempat('OFFLINE', '').ok);
 
   periksa('jatah: kalimat "akan mengirim N surat, sisa jatah M per jam"', ringkasJatah(3, 140).teks === 'Akan mengirim 3 surat, sisa jatah 140 per jam.' && ringkasJatah(3, 140).boleh);
-  periksa('jatah: N > M ditolak dengan saran membagi', !ringkasJatah(12, 5).boleh && ringkasJatah(12, 5).teks.includes('bagi pilihannya'));
+  periksa('jatah: N > M ditolak dengan saran membagi', !ringkasJatah(12, 5).boleh && ringkasJatah(12, 5).teks.includes('Bagi pilihannya'));
   periksa('jatah: tepat sama boleh', ringkasJatah(5, 5).boleh);
 
   periksa('saluran: tiga keterangan baris', [teksSaluran('EMAIL'), teksSaluran('WHATSAPP'), teksSaluran('LUAR'), teksSaluran(null)].join('|') ===

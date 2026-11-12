@@ -1931,7 +1931,7 @@ console.log('\nTidak lolos di tab mana pun:');
     sesuai('putuskan: tes teknis saja, belum dijawab → tidak', K({ keadaan: 'MENUNGGU_KANDIDAT', tesSelesai: 0, alurGabung: true, ujianDijawab: false, bolehTolakSebelumTes: true }).pindah.boleh, false);
     {
       const pada = new Date(Date.UTC(2026, 10, 6, 3, 32));
-      sesuai('dua HRD: bunyi Offering', kalimatSudahDiputuskan({ tujuan: 'OFFERING', nama: 'Rina', pada }), 'Kandidat ini sudah dipindahkan oleh Rina pukul 10.32 — sekarang di tab Offering.');
+      sesuai('dua HRD: bunyi Offering', kalimatSudahDiputuskan({ tujuan: 'OFFERING', nama: 'Rina', pada }), 'Kandidat ini sudah dipindahkan oleh Rina pukul 10.32, sekarang di tab Offering.');
       sesuai('dua HRD: Cadangan', kalimatSudahDiputuskan({ tujuan: 'CADANGAN', nama: 'Rina', pada }).includes('sudah dicadangkan oleh Rina pukul 10.32'), true);
       sesuai('dua HRD: tanpa nama', kalimatSudahDiputuskan({ tujuan: 'TIDAK_LOLOS', nama: null, pada }).includes('sudah ditandai tidak lolos oleh HRD lain'), true);
       const pipa = readFileSync('src/lib/pipeline.ts', 'utf8');
@@ -2497,7 +2497,7 @@ console.log('\nTombol yang dibuang dari tab Psikotes & Tes teknis (9h butir 2):'
   // 9i butir 22: kalimat Pindahkan sesi gabung.
   sesuai('jendela Pindahkan sesi gabung: lolos psikotes dan tes teknis, tanpa tautan tes teknis', th.includes("'psikotes dan tes teknis'") && th.includes('Jadwal interview diatur dan dikirim dari tab Interview.'), true);
   sesuai('jendela Pindahkan sesi lama: kalimat lama tetap', th.includes('Langkah berikutnya (tautan tes teknis atau jadwal'), true);
-  sesuai('massal Pindahkan sesi gabung: kalimat gabung', readFileSync('src/app/hrd/lamaran/LamaranList.tsx', 'utf8').includes('Kandidat dinyatakan lolos psikotes dan tes teknis, lalu pindah ke tab Interview'), true);
+  sesuai('massal Pindahkan sesi gabung: kalimat gabung', readFileSync('src/app/hrd/lamaran/LamaranList.tsx', 'utf8').includes('Kandidat lolos psikotes dan tes teknis, lalu pindah ke tab Interview'), true);
   sesuai('Cabut keputusan sesi gabung ikut mengosongkan lolos tes teknis (kalimat "masih bisa dicabut" tetap benar)', shd.includes("where: { testSessionId: sessionId, jenis: JenisTautan.UJIAN, hasilTinjauan: 'LANJUT' },"), true);
   // Aksi massal tab gabungan: aturan yang sama per baris (keputusanTes dari server) + dilewati beserta sebab.
   const dPending = dasarTidakLolos(L(sesiG({ dataDiri: true, status: 'IN_PROGRESS', attempts: [{ status: 'SUBMITTED' }] }), UJIAN_BELUM), 'PSIKOTES', 'MENUNGGU_KANDIDAT', true);
