@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useRouter } from 'next/navigation';
 import { kelasTombol } from './Tombol';
 import {
   bacaKiriman,
@@ -8,6 +9,7 @@ import {
   buangKiriman,
   hentikanKiriman,
   langganKiriman,
+  lanjutkanTersimpan,
 } from './kiriman-berjalan';
 
 /**
@@ -15,22 +17,26 @@ import {
  * Dipasang di layout HRD, jadi tetap terlihat walau jendela kirimnya sudah
  * ditutup atau HRD pindah halaman di dalam aplikasi.
  *
- * Muat ulang dan menutup tab tetap menghentikan pengiriman, jadi keduanya
- * ditanyakan dulu selama masih ada yang berjalan.
+ * Sejak B1 (hari yang sama) muat ulang tidak menghentikannya: komponen ini
+ * melanjutkan kiriman tersimpan saat halaman HRD dibuka (`lanjutkanTersimpan`).
+ * Karena itu tidak ada lagi pertanyaan sebelum muat ulang.
  */
 export function NotifikasiKirim() {
   const daftar = useSyncExternalStore(langganKiriman, bacaKiriman, bacaKirimanServer);
-  const berjalan = daftar.some((k) => !k.hasil);
+  const router = useRouter();
 
   useEffect(() => {
-    if (!berjalan) return;
-    const tahan = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-      e.returnValue = '';
-    };
-    window.addEventListener('beforeunload', tahan);
-    return () => window.removeEventListener('beforeunload', tahan);
-  }, [berjalan]);
+    void lanjutkanTersimpan();
+  }, []);
+
+  // Kiriman yang DILANJUTKAN tidak punya jendela yang menyegarkan tabel saat
+  // selesai, jadi disegarkan di sini.
+  const selesaiLanjutan = daftar.filter((k) => k.dilanjutkan && k.hasil).length;
+  const sebelum = useRef(0);
+  useEffect(() => {
+    if (selesaiLanjutan > sebelum.current) router.refresh();
+    sebelum.current = selesaiLanjutan;
+  }, [selesaiLanjutan, router]);
 
   if (daftar.length === 0) return null;
   return (
@@ -62,7 +68,10 @@ export function NotifikasiKirim() {
           ) : (
             <>
               <div className="flex items-center justify-between gap-2">
-                <p className="font-semibold">{k.judul}</p>
+                <p className="font-semibold">
+                  {k.judul}
+                  {k.dilanjutkan && <span className="font-normal text-tinta-redup"> · dilanjutkan</span>}
+                </p>
                 <span className="tabular-nums text-meta text-tinta-redup">
                   {k.selesai}/{k.total}
                 </span>
@@ -75,7 +84,7 @@ export function NotifikasiKirim() {
               </div>
               <div className="mt-2 flex items-center justify-between gap-2">
                 <p className="text-meta text-tinta-redup">
-                  {k.berhenti ? 'Berhenti setelah kandidat ini.' : 'Jendela boleh ditutup. Jangan muat ulang halaman.'}
+                  {k.berhenti ? 'Berhenti setelah kandidat ini.' : 'Jendela boleh ditutup. Muat ulang tidak menghentikannya.'}
                 </p>
                 {!k.berhenti && (
                   <button type="button" onClick={() => hentikanKiriman(k.id)} className={kelasTombol('bahayaGaris', 'kecil')}>

@@ -1,18 +1,69 @@
 /**
  * Pengiriman berurutan yang SEDANG berjalan di peramban ini (model notifikasi,
- * 12 November 2026, permintaan HRD).
+ * 12 November 2026, permintaan HRD), dan sejak B1 (hari yang sama) BISA
+ * DILANJUTKAN SETELAH HALAMAN DIMUAT ULANG.
  *
- * Dulu perulangan kirim hidup di dalam jendelanya: menutup jendela berarti
- * menghentikan pengiriman. Sekarang jendelanya boleh ditutup. Perulangan tetap
- * berjalan (janji JavaScript tidak ikut mati saat komponennya dilepas), dan
- * kemajuannya dibaca dari sini oleh `NotifikasiKirim` di bilah HRD. Karena
- * bilahnya ada di layout, pindah halaman di dalam aplikasi juga tidak
- * menghentikannya. Yang menghentikannya: muat ulang, tutup tab, atau tombol
- * Hentikan di notifikasi.
+ * Jendela kirim/Tidak lolos tidak lagi menjalankan perulangannya sendiri.
+ * Mereka menyusun daftar permintaan (satu per kandidat), lalu menyerahkannya ke
+ * `jalankanKiriman()`. Daftar itu disimpan di `localStorage` beserta siapa yang
+ * sudah dicoba. Kalau halamannya dimuat ulang atau tab ditutup, halaman HRD
+ * berikutnya di peramban yang sama (`NotifikasiKirim` di layout) menemukan
+ * sisanya, bertanya ke SERVER siapa yang sudah diproses (`STATUS_KIRIM`, supaya
+ * permintaan yang sempat sampai sebelum dimuat ulang tidak dikirim dua kali),
+ * lalu melanjutkan sisanya.
  *
- * Disimpan di memori modul, bukan state React: jendela pengirimnya bisa sudah
- * dilepas saat kemajuannya masih diperbarui.
+ * Yang disimpan: id lamaran, nama, badan permintaan (perihal & isi pesan
+ * bertanda {{link}}, BUKAN tautannya, karena link disusun server). Dihapus
+ * begitu selesai. Tanpa server: menutup peramban = berhenti sampai halaman HRD
+ * dibuka lagi. Antrean di server menyusul kalau dibutuhkan (rencana Tahap 5).
  */
+
+import { tulisGagalKirim } from '@/lib/template-kiriman';
+import { PESAN_KONEKSI_PUTUS } from '@/lib/galat-klien';
+import type { JenisCatatanKirim } from './catatan-kirim';
+
+/** Cara membaca jawaban server tiap kandidat. */
+export type JenisHasil = 'EMAIL' | 'ANTREAN_WA' | 'TIDAK_LOLOS';
+
+export type ButirKirim = {
+  lamaranId: string;
+  nama: string;
+  url: string;
+  body: Record<string, unknown>;
+};
+
+export type HasilKiriman = {
+  n: number;
+  gagal: string[];
+  dilewati: string[];
+  /** Nama yang belum dicoba karena Hentikan. */
+  tidakDiproses: string[];
+  ringkas: string;
+};
+
+export type JawabanButir = { ok: boolean; status: number | null; json: Record<string, unknown> };
+
+type SpekKiriman = {
+  id: string;
+  judul: string;
+  /** Untuk `STATUS_KIRIM` saat dilanjutkan. */
+  jenisCatatan: JenisCatatanKirim;
+  jenisHasil: JenisHasil;
+  /** Bahan kalimat ringkasan. */
+  sebutan: string;
+  tahapTeks?: string;
+  tanpaKabar?: boolean;
+  mulai: string;
+  butir: ButirKirim[];
+  /** lamaranId yang sudah dicoba (berhasil, gagal, atau dilewati). */
+  dicoba: string[];
+  n: number;
+  gagal: string[];
+  dilewati: string[];
+  sebelumMuatUlang: number;
+  /** Detak terakhir tab yang menjalankannya. Tab lain tidak ikut melanjutkan selama masih segar. */
+  detak: number;
+};
 
 export type KirimanBerjalan = {
   id: string;
@@ -21,14 +72,16 @@ export type KirimanBerjalan = {
   total: number;
   /** HRD menekan Hentikan. Berlaku sebelum kandidat berikutnya. */
   berhenti: boolean;
-  /** Terisi saat perulangannya selesai. */
+  /** Dilanjutkan setelah halaman dimuat ulang. */
+  dilanjutkan: boolean;
   hasil: { teks: string; gagal: string[] } | null;
 };
+
+/* ---------- notifikasi (memori) ---------- */
 
 let daftar: KirimanBerjalan[] = [];
 const KOSONG: KirimanBerjalan[] = [];
 const pendengar = new Set<() => void>();
-let nomor = 0;
 
 function umumkan(baru: KirimanBerjalan[]) {
   daftar = baru;
@@ -52,29 +105,252 @@ export function bacaKirimanServer(): KirimanBerjalan[] {
   return KOSONG;
 }
 
-export function mulaiKiriman(judul: string, total: number): string {
-  nomor += 1;
-  const id = `kirim-${nomor}`;
-  umumkan([...daftar, { id, judul, selesai: 0, total, berhenti: false, hasil: null }]);
-  return id;
-}
-
-export function majukanKiriman(id: string, selesai: number): void {
-  ubah(id, { selesai });
-}
-
 export function hentikanKiriman(id: string): void {
   ubah(id, { berhenti: true });
 }
 
-export function harusBerhenti(id: string): boolean {
-  return daftar.find((k) => k.id === id)?.berhenti ?? false;
-}
-
-export function akhiriKiriman(id: string, teks: string, gagal: string[]): void {
-  ubah(id, { hasil: { teks, gagal } });
-}
-
 export function buangKiriman(id: string): void {
   umumkan(daftar.filter((k) => k.id !== id));
+}
+
+/* ---------- penyimpanan peramban (localStorage) ---------- */
+
+const KUNCI = 'infarm.hrd.kirimanTersimpan';
+/** Tab yang menjalankan memperbarui detak tiap 10 dtk; lebih lama dari ini = ditinggalkan. */
+const DETAK_BASI_MS = 30_000;
+
+function bacaTersimpan(): SpekKiriman[] {
+  try {
+    const mentah = window.localStorage.getItem(KUNCI);
+    const isi = mentah ? (JSON.parse(mentah) as unknown) : [];
+    return Array.isArray(isi) ? (isi as SpekKiriman[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function tulisTersimpan(semua: SpekKiriman[]) {
+  try {
+    if (semua.length === 0) window.localStorage.removeItem(KUNCI);
+    else window.localStorage.setItem(KUNCI, JSON.stringify(semua));
+  } catch {
+    // Tanpa penyimpanan, pengiriman tetap jalan. Hanya tidak bisa dilanjutkan setelah muat ulang.
+  }
+}
+
+function simpanSpek(s: SpekKiriman) {
+  tulisTersimpan([...bacaTersimpan().filter((x) => x.id !== s.id), s]);
+}
+
+function hapusSpek(id: string) {
+  tulisTersimpan(bacaTersimpan().filter((x) => x.id !== id));
+}
+
+/** Ada kiriman tersimpan yang belum selesai (kotak "pengiriman terputus" mengalah). */
+export function adaKirimanTersimpan(): boolean {
+  return bacaTersimpan().length > 0;
+}
+
+/* ---------- pelaksana ---------- */
+
+async function minta(url: string, body: Record<string, unknown>): Promise<JawabanButir> {
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  }).catch(() => null);
+  if (!res) return { ok: false, status: null, json: { message: PESAN_KONEKSI_PUTUS } };
+  const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  return { ok: res.ok, status: res.status, json };
+}
+
+type EmailHasil = { terkirim: boolean; alasan?: string; sebab?: string } | null | undefined;
+
+/** Satu aturan membaca jawaban per jenis, sama untuk jalan langsung dan lanjutan. */
+function catatJawaban(s: SpekKiriman, b: ButirKirim, r: JawabanButir) {
+  const pesan = String(r.json.message ?? (r.status === null ? 'jaringan terputus' : 'gagal'));
+  if (s.jenisHasil === 'TIDAK_LOLOS') {
+    if (!r.ok) {
+      // 409 = ditolak aturan → "dilewati". Selain itu gagal dan perlu diulang.
+      (r.status === 409 ? s.dilewati : s.gagal).push(`${b.nama}: ${pesan}`);
+      return;
+    }
+    s.n += 1;
+    const email = r.json.email as EmailHasil;
+    if (b.body.kabar === 'EMAIL' && email && !email.terkirim && email.sebab !== 'DIMATIKAN') {
+      s.gagal.push(tulisGagalKirim(b.nama, 'ditandai tidak lolos, surat tidak terkirim', email));
+    }
+    return;
+  }
+  if (!r.ok) {
+    s.gagal.push(`${b.nama}: ${pesan}`);
+    return;
+  }
+  if (s.jenisHasil === 'EMAIL') {
+    const email = r.json.email as EmailHasil;
+    if (email && !email.terkirim) s.gagal.push(tulisGagalKirim(b.nama, 'link terbit, email gagal terkirim', email));
+    else s.n += 1;
+    return;
+  }
+  const wa = r.json.wa as { kirimanId?: string | null } | undefined;
+  if (wa?.kirimanId) s.n += 1;
+  else s.gagal.push(`${b.nama}: link sudah terbit tetapi gagal masuk antrean. Kirim lewat “Lihat link tes” di barisnya.`);
+}
+
+function susunRingkas(s: SpekKiriman, tidakDiproses: string[]): string {
+  const dulu = s.sebelumMuatUlang > 0 ? ` ${s.sebelumMuatUlang} sudah diproses sebelum halaman dimuat ulang.` : '';
+  const henti = (sisa: string) => (tidakDiproses.length > 0 ? ` Dihentikan. ${sisa}: ${tidakDiproses.join(', ')}.` : '');
+  if (s.jenisHasil === 'TIDAK_LOLOS') {
+    return (
+      `${s.n} kandidat ditandai tidak lolos (tercatat “gugur di ${s.tahapTeks ?? '-'}”).` +
+      dulu +
+      (s.dilewati.length > 0 ? ` ${s.dilewati.length} dilewati.` : '') +
+      (s.tanpaKabar ? ' Tidak ada kabar yang dikirim.' : '') +
+      henti('Belum ditandai (tetap di tabnya)')
+    );
+  }
+  if (s.jenisHasil === 'EMAIL') {
+    return (
+      (s.n > 0 ? `${s.n} ${s.sebutan} terkirim lewat email.` : 'Tidak ada yang terkirim.') +
+      dulu +
+      henti('Belum dikirimi (tetap “belum dikirim”)')
+    );
+  }
+  return `${s.n} pesan siap di antrean WhatsApp. Buka lewat tombol “Antrean WhatsApp” di tabnya.` + dulu + henti('Belum disiapkan');
+}
+
+async function laksanakan(s: SpekKiriman, padaButir?: (b: ButirKirim, r: JawabanButir) => void): Promise<HasilKiriman> {
+  const detak = window.setInterval(() => {
+    s.detak = Date.now();
+    simpanSpek(s);
+  }, 10_000);
+  const tidakDiproses: string[] = [];
+  try {
+    for (const b of s.butir) {
+      if (s.dicoba.includes(b.lamaranId)) continue;
+      if (daftar.find((k) => k.id === s.id)?.berhenti) {
+        tidakDiproses.push(...s.butir.filter((x) => !s.dicoba.includes(x.lamaranId)).map((x) => x.nama));
+        break;
+      }
+      ubah(s.id, { selesai: s.dicoba.length });
+      const r = await minta(b.url, b.body);
+      catatJawaban(s, b, r);
+      s.dicoba.push(b.lamaranId);
+      s.detak = Date.now();
+      simpanSpek(s);
+      padaButir?.(b, r);
+    }
+  } finally {
+    window.clearInterval(detak);
+  }
+  hapusSpek(s.id);
+  const ringkas = susunRingkas(s, tidakDiproses);
+  ubah(s.id, { selesai: Math.min(s.dicoba.length, s.butir.length), hasil: { teks: ringkas, gagal: [...s.gagal, ...s.dilewati] } });
+  return { n: s.n, gagal: s.gagal, dilewati: s.dilewati, tidakDiproses, ringkas };
+}
+
+let nomor = 0;
+
+/**
+ * Jalankan pengiriman berurutan. Disimpan di peramban sebelum permintaan
+ * pertama, jadi muat ulang di tengah jalan bisa dilanjutkan. `padaButir`
+ * hanya untuk jendela yang memulainya (mis. menyusun antrean WhatsApp). Kalau
+ * dilanjutkan setelah muat ulang, ia tidak ada.
+ */
+export function jalankanKiriman(
+  o: {
+    judul: string;
+    jenisCatatan: JenisCatatanKirim;
+    jenisHasil: JenisHasil;
+    sebutan: string;
+    tahapTeks?: string;
+    tanpaKabar?: boolean;
+    butir: ButirKirim[];
+  },
+  padaButir?: (b: ButirKirim, r: JawabanButir) => void,
+): Promise<HasilKiriman> {
+  nomor += 1;
+  const id = `kirim-${Date.now().toString(36)}-${nomor}`;
+  const s: SpekKiriman = {
+    ...o,
+    id,
+    mulai: new Date().toISOString(),
+    dicoba: [],
+    n: 0,
+    gagal: [],
+    dilewati: [],
+    sebelumMuatUlang: 0,
+    detak: Date.now(),
+  };
+  simpanSpek(s);
+  umumkan([
+    ...daftar,
+    { id, judul: o.judul, selesai: 0, total: o.butir.length, berhenti: false, dilanjutkan: false, hasil: null },
+  ]);
+  return laksanakan(s, padaButir);
+}
+
+let sudahDicek = false;
+
+/**
+ * Dipanggil sekali per muat halaman oleh `NotifikasiKirim`: lanjutkan kiriman
+ * tersimpan yang ditinggalkan (detaknya basi). Server ditanya dulu siapa yang
+ * sudah diproses sejak kiriman itu dimulai. Kalau server tidak menjawab,
+ * kirimannya TIDAK dilanjutkan: lebih baik berhenti daripada terkirim dua kali.
+ */
+export async function lanjutkanTersimpan(): Promise<void> {
+  if (sudahDicek) return;
+  sudahDicek = true;
+  const sekarang = Date.now();
+  const tinggal = bacaTersimpan().filter((s) => sekarang - (s.detak ?? 0) > DETAK_BASI_MS);
+  for (const s of tinggal) {
+    if (daftar.some((k) => k.id === s.id)) continue;
+    s.detak = Date.now();
+    simpanSpek(s);
+    const belum = s.butir.filter((b) => !s.dicoba.includes(b.lamaranId)).map((b) => b.lamaranId);
+    let pasti = true;
+    for (let i = 0; i < belum.length && pasti; i += 200) {
+      const r = await minta('/api/hrd/kiriman', {
+        action: 'STATUS_KIRIM',
+        jenis: s.jenisCatatan,
+        lamaranIds: belum.slice(i, i + 200),
+        sejak: s.mulai,
+      });
+      if (!r.ok) {
+        pasti = false;
+        break;
+      }
+      for (const id of (r.json.diproses as string[] | undefined) ?? []) {
+        if (!s.dicoba.includes(id)) {
+          s.dicoba.push(id);
+          s.sebelumMuatUlang += 1;
+        }
+      }
+    }
+    if (!pasti) {
+      hapusSpek(s.id);
+      umumkan([
+        ...daftar,
+        {
+          id: s.id,
+          judul: s.judul,
+          selesai: s.dicoba.length,
+          total: s.butir.length,
+          berhenti: false,
+          dilanjutkan: true,
+          hasil: {
+            teks: 'Pengiriman sebelum muat ulang tidak bisa dilanjutkan karena server tidak menjawab. Periksa tabnya, lalu kirim lagi yang belum.',
+            gagal: [...s.gagal, ...s.dilewati],
+          },
+        },
+      ]);
+      continue;
+    }
+    simpanSpek(s);
+    umumkan([
+      ...daftar,
+      { id: s.id, judul: s.judul, selesai: s.dicoba.length, total: s.butir.length, berhenti: false, dilanjutkan: true, hasil: null },
+    ]);
+    void laksanakan(s);
+  }
 }

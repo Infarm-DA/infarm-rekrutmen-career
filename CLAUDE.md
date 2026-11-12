@@ -7094,8 +7094,13 @@ berlaku, dan antrean dibaca ulang dari server tiap dibuka. Butir lama tanpa
 > kemajuan dan tombol Hentikan pindah ke `NotifikasiKirim` (pojok kanan bawah,
 > dipasang di `hrd/layout.tsx`, penyimpannya `_ui/kiriman-berjalan.ts`). Pindah
 > halaman di dalam aplikasi tidak menghentikannya. Muat ulang & tutup tab
-> tetap menghentikannya dan ditanyakan dulu (`beforeunload`). Uraian di bawah
-> adalah riwayat. `TanyaHentikan` dibuang.
+> **juga TIDAK menghentikannya sejak B1** (hari yang sama): jendela menyusun
+> daftar permintaan lalu menyerahkannya ke `jalankanKiriman()`, yang menyimpannya
+> di `localStorage`. Halaman HRD berikutnya di peramban yang sama melanjutkan
+> sisanya setelah bertanya `STATUS_KIRIM` ke server (yang sempat sampai tidak
+> dikirim dua kali; server tidak menjawab = tidak dilanjutkan). Tutup peramban =
+> berhenti sampai halaman HRD dibuka lagi. Antrean di server tetap rencana
+> Tahap 5. Uraian di bawah adalah riwayat. `TanyaHentikan` dibuang.
 
 Selama perulangan pengiriman berjalan, `JendelaKirim` dan `JendelaKeluar`
 mengabaikan Esc dan klik di luar (`Modal.tahan`), dan Batal / ✕ **menanyakan

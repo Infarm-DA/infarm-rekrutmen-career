@@ -35,7 +35,7 @@ import {
 } from '@/lib/alasan-tidak-lolos';
 import JendelaKirim, { AntreanWa, type Antrean, type ButirAntrean } from '../_ui/JendelaKirim';
 import { bacaCatatanKirim, hapusCatatanKirim, type CatatanKirim } from '../_ui/catatan-kirim';
-import { bacaKiriman } from '../_ui/kiriman-berjalan';
+import { adaKirimanTersimpan, bacaKiriman } from '../_ui/kiriman-berjalan';
 import JendelaSesuaikanTes from '../_ui/JendelaSesuaikanTes';
 import JendelaTidakLolos, { JendelaCadangan, JendelaMundur } from '../_ui/JendelaKeluar';
 import { useTahanKeluar } from '../_ui/useTahanKeluar';
@@ -2226,8 +2226,8 @@ export default function LamaranList({
     belum: { id: string; nama: string }[];
   } | null>(null);
   useEffect(() => {
-    // Masih berjalan di tab ini (model notifikasi): bukan terputus.
-    if (bacaKiriman().some((k) => !k.hasil)) return;
+    // Masih berjalan, atau tersimpan dan dilanjutkan otomatis (B1): bukan terputus.
+    if (bacaKiriman().some((k) => !k.hasil) || adaKirimanTersimpan()) return;
     const catatan = bacaCatatanKirim();
     if (!catatan || catatan.kandidat.length === 0) return;
     let batal = false;

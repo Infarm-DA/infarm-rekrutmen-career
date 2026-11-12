@@ -15,8 +15,7 @@ import { IconGembok } from './Icons';
 import { PenyuntingPesan } from './PenyuntingPesan';
 import { TeksBerformat } from './TeksBerformat';
 import { uraiBaris } from '@/lib/format-pesan';
-import { akhiriKiriman, harusBerhenti, majukanKiriman, mulaiKiriman } from './kiriman-berjalan';
-import { hapusCatatanKirim, tandaiCatatanKirim, tulisCatatanKirim } from './catatan-kirim';
+import { jalankanKiriman, type ButirKirim } from './kiriman-berjalan';
 import { tautanWa } from '@/lib/whatsapp';
 import type { TabLamaran } from '@/lib/tahap';
 import {
@@ -30,7 +29,6 @@ import {
   pesanBatasEmail,
   periksaTemplateKiriman,
   pratinjauTemplate,
-  tulisGagalKirim,
   type JenisKiriman,
   type SaluranKiriman,
 } from '@/lib/template-kiriman';
@@ -466,57 +464,36 @@ export default function JendelaKirim({
       setSibuk(null);
       return;
     }
-    const gagal: string[] = [];
-    const tidakDiproses: string[] = [];
-    let n = 0;
-    const kid = mulaiKiriman(
-      `Mengirim ${jenis === 'PRESCREENING' ? 'prescreening' : 'link psikotes'} lewat email`,
-      siap.length,
-    );
-    tulisCatatanKirim({
-      jenis,
-      sebutan: `${jenis === 'PRESCREENING' ? 'prescreening' : 'link psikotes'} lewat email`,
-      kandidat: siap.map((k) => ({ id: k.id, nama: k.nama })),
-    });
-    setMaju({ selesai: 0, total: siap.length });
-    for (const [i, k] of siap.entries()) {
-      if (harusBerhenti(kid)) {
-        tidakDiproses.push(...siap.slice(i).map((x) => x.nama));
-        break;
-      }
-      setMaju({ selesai: i, total: siap.length });
-      majukanKiriman(kid, i);
+    const sebutan = jenis === 'PRESCREENING' ? 'prescreening' : 'link psikotes';
+    // Satu permintaan per kandidat, disimpan di peramban supaya bisa dilanjutkan
+    // setelah muat ulang (B1, 12 November 2026). Lihat `kiriman-berjalan.ts`.
+    const butirKirim: ButirKirim[] = [];
+    for (const k of siap) {
       const l = lowonganOf(k);
       if (!l) continue;
       const p = pesanUntuk(l);
-      const { ok, json } = await panggil({
-        action: 'KIRIM',
-        jenis,
+      butirKirim.push({
         lamaranId: k.id,
-        saluran: 'EMAIL',
-        validForDays: hari,
-        perihal: p.perihal,
-        isi: p.isi,
-        ulang,
+        nama: k.nama,
+        url: '/api/hrd/kiriman',
+        body: { action: 'KIRIM', jenis, lamaranId: k.id, saluran: 'EMAIL', validForDays: hari, perihal: p.perihal, isi: p.isi, ulang },
       });
-      const email = json.email as { terkirim: boolean; alasan?: string; sebab?: string } | null | undefined;
-      if (!ok) gagal.push(`${k.nama}: ${String(json.message ?? 'gagal')}`);
-      else if (email && !email.terkirim) gagal.push(tulisGagalKirim(k.nama, 'link terbit, email gagal terkirim', email));
-      else n += 1;
-      tandaiCatatanKirim(k.id);
     }
-    hapusCatatanKirim();
+    let i = 0;
+    setMaju({ selesai: 0, total: butirKirim.length });
+    const hasil = await jalankanKiriman(
+      {
+        judul: `Mengirim ${sebutan} lewat email`,
+        jenisCatatan: jenis,
+        jenisHasil: 'EMAIL',
+        sebutan,
+        butir: butirKirim,
+      },
+      () => setMaju({ selesai: ++i, total: butirKirim.length }),
+    );
     setMaju(null);
     setSibuk(null);
-    const ringkas =
-      (n > 0
-        ? `${n} ${jenis === 'PRESCREENING' ? 'prescreening' : 'link psikotes'} terkirim lewat email.`
-        : 'Tidak ada yang terkirim.') +
-      (tidakDiproses.length > 0
-        ? ` Pengiriman dihentikan. Belum dikirimi (tetap “belum dikirim”): ${tidakDiproses.join(', ')}.`
-        : '');
-    akhiriKiriman(kid, ringkas, gagal);
-    selesai(ringkas, gagal);
+    selesai(hasil.ringkas, hasil.gagal);
   }
 
   async function siapkanAntrean() {
@@ -528,34 +505,9 @@ export default function JendelaKirim({
       return;
     }
     const butir: ButirAntrean[] = [];
-    const kid = mulaiKiriman('Menyiapkan antrean WhatsApp', siap.length);
-    tulisCatatanKirim({
-      jenis,
-      sebutan: jenis === 'PRESCREENING_WA' ? 'prescreening lewat WhatsApp' : 'antrean WhatsApp',
-      kandidat: siap.map((k) => ({ id: k.id, nama: k.nama })),
-    });
-    for (const [i, k] of siap.entries()) {
-      if (harusBerhenti(kid)) {
-        // Yang belum disiapkan disebut di antrean, bukan hilang diam-diam.
-        for (const x of siap.slice(i)) {
-          butir.push({
-            kirimanId: null,
-            lamaranId: x.id,
-            jenis,
-            nama: x.nama,
-            posisi: x.posisi,
-            tampil: x.nomor?.tampil ?? x.nomorMentah,
-            e164: null,
-            teks: null,
-            dibukaPada: null,
-            alasan: 'Belum disiapkan karena pengiriman dihentikan. Kirim lagi dari barisnya.',
-          });
-        }
-        break;
-      }
-      setMaju({ selesai: i, total: siap.length });
-      majukanKiriman(kid, i);
-      tandaiCatatanKirim(k.id);
+    const butirKirim: ButirKirim[] = [];
+    const kandidatOf = new Map(siap.map((k) => [k.id, k]));
+    for (const k of siap) {
       if (!k.nomor) {
         butir.push({
           kirimanId: null,
@@ -575,53 +527,89 @@ export default function JendelaKirim({
       }
       const l = lowonganOf(k);
       if (!l) continue;
-      // Versi kandidat ini (rotasi atau pilihan HRD) — dicatat di butirnya.
+      // Versi kandidat ini (rotasi atau pilihan HRD), dicatat di butirnya.
       const versiId = versiDari(l, versiKandidat[k.id]).id;
       const p = pesanUntuk(l, versiId);
-      const { ok, json } = await panggil({
-        action: 'KIRIM',
-        jenis,
+      butirKirim.push({
         lamaranId: k.id,
-        saluran: 'WHATSAPP',
-        validForDays: hari,
-        perihal: null,
-        isi: p.isi,
-        ulang,
-        ...(versiId ? { templateId: versiId } : {}),
-      });
-      // Tautannya TIDAK kembali ke sini (H7b): butirnya dirujuk lewat
-      // `kirimanId`, dan teks bertautannya disusun saat "Siapkan pesan" — tepat
-      // sebelum WhatsApp dibuka, sesudah keadaan kandidat diperiksa ulang.
-      const wa = json.wa as
-        | { kirimanId: string | null; e164: string; tampil: string; teksLokal?: string; judul?: string }
-        | undefined;
-      butir.push({
-        kirimanId: ok ? (wa?.kirimanId ?? null) : null,
-        lamaranId: k.id,
-        jenis,
         nama: k.nama,
-        posisi: k.posisi,
-        tampil: wa?.tampil ?? k.nomor.tampil,
-        e164: wa?.e164 ?? null,
-        teks: null,
-        dibukaPada: null,
-        alasan: !ok
-          ? String(json.message ?? 'gagal disiapkan')
-          : !wa?.kirimanId
-            ? 'Tautannya sudah terbit tetapi gagal masuk antrean — kirim lewat "Lihat link tes" di barisnya.'
-            : null,
-        ...(wa?.teksLokal ? { teksLokal: wa.teksLokal } : {}),
-        ...(wa?.judul ? { judul: wa.judul } : {}),
+        url: '/api/hrd/kiriman',
+        body: {
+          action: 'KIRIM',
+          jenis,
+          lamaranId: k.id,
+          saluran: 'WHATSAPP',
+          validForDays: hari,
+          perihal: null,
+          isi: p.isi,
+          ulang,
+          ...(versiId ? { templateId: versiId } : {}),
+        },
       });
     }
-    hapusCatatanKirim();
+    const diproses = new Set<string>();
+    setMaju({ selesai: 0, total: butirKirim.length });
+    const hasil = await jalankanKiriman(
+      {
+        judul: 'Menyiapkan antrean WhatsApp',
+        jenisCatatan: jenis,
+        jenisHasil: 'ANTREAN_WA',
+        sebutan: 'antrean WhatsApp',
+        butir: butirKirim,
+      },
+      (b, { ok, json }) => {
+        diproses.add(b.lamaranId);
+        setMaju({ selesai: diproses.size, total: butirKirim.length });
+        const k = kandidatOf.get(b.lamaranId);
+        if (!k) return;
+        // Tautannya TIDAK kembali ke sini (H7b): butirnya dirujuk lewat
+        // `kirimanId`, dan teks bertautannya disusun saat "Siapkan pesan", tepat
+        // sebelum WhatsApp dibuka, sesudah keadaan kandidat diperiksa ulang.
+        const wa = json.wa as
+          | { kirimanId: string | null; e164: string; tampil: string; teksLokal?: string; judul?: string }
+          | undefined;
+        butir.push({
+          kirimanId: ok ? (wa?.kirimanId ?? null) : null,
+          lamaranId: k.id,
+          jenis,
+          nama: k.nama,
+          posisi: k.posisi,
+          tampil: wa?.tampil ?? k.nomor?.tampil ?? k.nomorMentah,
+          e164: wa?.e164 ?? null,
+          teks: null,
+          dibukaPada: null,
+          alasan: !ok
+            ? String(json.message ?? 'gagal disiapkan')
+            : !wa?.kirimanId
+              ? 'Link sudah terbit tetapi gagal masuk antrean. Kirim lewat “Lihat link tes” di barisnya.'
+              : null,
+          ...(wa?.teksLokal ? { teksLokal: wa.teksLokal } : {}),
+          ...(wa?.judul ? { judul: wa.judul } : {}),
+        });
+      },
+    );
+    // Yang belum disiapkan karena Hentikan disebut di antrean, bukan hilang diam-diam.
+    if (hasil.tidakDiproses.length > 0) {
+      for (const b of butirKirim) {
+        if (diproses.has(b.lamaranId)) continue;
+        const x = kandidatOf.get(b.lamaranId);
+        if (!x) continue;
+        butir.push({
+          kirimanId: null,
+          lamaranId: x.id,
+          jenis,
+          nama: x.nama,
+          posisi: x.posisi,
+          tampil: x.nomor?.tampil ?? x.nomorMentah,
+          e164: null,
+          teks: null,
+          dibukaPada: null,
+          alasan: 'Belum disiapkan karena pengiriman dihentikan. Kirim lagi dari barisnya.',
+        });
+      }
+    }
     setMaju(null);
     setSibuk(null);
-    akhiriKiriman(
-      kid,
-      `${butir.filter((b) => b.kirimanId).length} pesan siap di antrean WhatsApp. Buka lewat tombol “Antrean WhatsApp” di tabnya.`,
-      butir.filter((b) => b.alasan).map((b) => `${b.nama}: ${b.alasan}`),
-    );
     onAntrean(butir);
   }
 

@@ -9,7 +9,7 @@ import { SaklarSegmen } from './SaklarSegmen';
 import { kelasTombol } from './Tombol';
 import { KELAS_ISIAN } from './Isian';
 import { PesanPerLowongan, versiLowongan, type ButirAntrean, type LowonganKirim } from './JendelaKirim';
-import { akhiriKiriman, harusBerhenti, majukanKiriman, mulaiKiriman } from './kiriman-berjalan';
+import { jalankanKiriman, type ButirKirim } from './kiriman-berjalan';
 import { PilihAlasanTidakLolos } from './PilihAlasanTidakLolos';
 import {
   PilihPosisiKandidat,
@@ -20,9 +20,8 @@ import {
 } from './PemilihLowonganKandidat';
 import { KODE_ALASAN_TIDAK_LOLOS, LABEL_ALASAN_TIDAK_LOLOS, type KodeAlasanTidakLolos } from '@/lib/alasan-tidak-lolos';
 import { alasanMundur, DAFTAR_ALASAN_MUNDUR, periksaAlasanMundur } from '@/lib/alasan-mundur';
-import { hapusCatatanKirim, tandaiCatatanKirim, tulisCatatanKirim } from './catatan-kirim';
 import { tabLamaranLabel } from '@/lib/labels';
-import { bagiVersi, BATAS_EMAIL_SEKALI, pesanBatasEmail, periksaTemplateKiriman, tulisGagalKirim } from '@/lib/template-kiriman';
+import { bagiVersi, BATAS_EMAIL_SEKALI, pesanBatasEmail, periksaTemplateKiriman } from '@/lib/template-kiriman';
 import type { TabLamaran } from '@/lib/tahap';
 import { kabarTidakLolosUntuk, peringatanTidakLolos, type JalurTidakLolos, type KabarTidakLolos } from '@/lib/tidak-lolos';
 import { PESAN_GAGAL_MEMUAT, PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
@@ -258,34 +257,23 @@ export default function JendelaTidakLolos({
       }
     }
 
-    const gagal: string[] = [];
-    const dilewati: string[] = [];
     const antrean: ButirAntrean[] = [];
-    const tidakDiproses: string[] = [];
-    let n = 0;
-    const kid = mulaiKiriman('Menandai tidak lolos', kandidat.length);
-    tulisCatatanKirim({
-      jenis: 'PENOLAKAN',
-      sebutan: 'penandaan tidak lolos',
-      kandidat: kandidat.map((k) => ({ id: k.id, nama: k.nama })),
-    });
-    for (const [i, k] of kandidat.entries()) {
-      if (harusBerhenti(kid)) {
-        tidakDiproses.push(...kandidat.slice(i).map((x) => x.nama));
-        break;
-      }
-      setMaju({ selesai: i, total: kandidat.length });
-      majukanKiriman(kid, i);
-      tandaiCatatanKirim(k.id);
+    // Satu permintaan per kandidat, disimpan di peramban supaya bisa dilanjutkan
+    // setelah muat ulang (B1, 12 November 2026). Lihat `kiriman-berjalan.ts`.
+    const butirKirim: ButirKirim[] = [];
+    const info = new Map<string, { posisi: string | null }>();
+    for (const k of kandidat) {
       const l = lowongan?.find((x) => kunci(x.positionId) === kunci(posisiPer[k.id] ?? null)) ?? null;
       // Nama posisi di pesan WhatsApp antrean: pilihan Inbox, kalau ada.
       const sebutanPilihan = pemetaan?.lowongan.find((x) => x.id === posisiPilih[k.id])?.sebutan ?? null;
       const versiId = kabar === 'WHATSAPP' ? versiDari(versiKandidat[k.id]).id : null;
       const p = l ? pesanUntuk(l, versiId) : null;
-      const res = await fetch(`/api/hrd/lamaran/${k.id}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      info.set(k.id, { posisi: sebutanPilihan ?? l?.nama ?? null });
+      butirKirim.push({
+        lamaranId: k.id,
+        nama: k.nama,
+        url: `/api/hrd/lamaran/${k.id}`,
+        body: {
           action: k.aksi,
           dariTab: tahap,
           alasanKode: alasanUntuk(k.id),
@@ -297,52 +285,51 @@ export default function JendelaTidakLolos({
           perihal: kabar === 'EMAIL' ? (p?.perihal ?? null) : null,
           isi: kabar === 'TIDAK' ? null : (p?.isi ?? null),
           ...(versiId ? { templateId: versiId } : {}),
-        }),
-      }).catch(() => null);
-      const json = res ? await res.json().catch(() => ({})) : {};
-      if (!res || !res.ok) {
-        // 409 = ditolak aturan → "dilewati"; selain itu gagal dan perlu diulang.
-        (res?.status === 409 ? dilewati : gagal).push(`${k.nama}: ${json.message ?? (res ? 'gagal' : 'jaringan terputus')}`);
-        continue;
-      }
-      n += 1;
-      if (kabar === 'EMAIL' && json.email && !json.email.terkirim && json.email.sebab !== 'DIMATIKAN') {
-        gagal.push(tulisGagalKirim(k.nama, 'ditandai tidak lolos, surat tidak terkirim', json.email));
-      }
-      if (kabar === 'WHATSAPP') {
+        },
+      });
+    }
+    let selesaiN = 0;
+    setMaju({ selesai: 0, total: kandidat.length });
+    const hasil = await jalankanKiriman(
+      {
+        judul: 'Menandai tidak lolos',
+        jenisCatatan: 'PENOLAKAN',
+        jenisHasil: 'TIDAK_LOLOS',
+        sebutan: 'penandaan tidak lolos',
+        tahapTeks: tabLamaranLabel[tahap].text,
+        tanpaKabar: kabar === 'TIDAK',
+        butir: butirKirim,
+      },
+      (b, { ok, json }) => {
+        setMaju({ selesai: ++selesaiN, total: kandidat.length });
+        if (!ok || kabar !== 'WHATSAPP') return;
         // Teksnya tidak kembali ke sini (H7b): butirnya dirujuk lewat
         // `kirimanId` dan disiapkan ulang tepat sebelum WhatsApp dibuka.
+        const wa = json.wa as { kirimanId?: string | null; tampil?: string; e164?: string } | undefined;
         antrean.push({
-          kirimanId: json.wa?.kirimanId ?? null,
-          lamaranId: k.id,
+          kirimanId: wa?.kirimanId ?? null,
+          lamaranId: b.lamaranId,
           jenis: 'PENOLAKAN',
-          nama: k.nama,
-          posisi: sebutanPilihan ?? l?.nama ?? null,
-          tampil: json.wa?.tampil ?? null,
-          e164: json.wa?.e164 ?? null,
+          nama: b.nama,
+          posisi: info.get(b.lamaranId)?.posisi ?? null,
+          tampil: wa?.tampil ?? null,
+          e164: wa?.e164 ?? null,
           teks: null,
           dibukaPada: null,
-          alasan: !json.wa
-            ? (json.waAlasan ?? 'Nomor tidak terbaca.')
-            : !json.wa.kirimanId
+          alasan: !wa
+            ? String(json.waAlasan ?? 'Nomor tidak terbaca.')
+            : !wa.kirimanId
               ? 'Ditandai tidak lolos, tapi gagal masuk antrean WhatsApp. Kabari dari ponsel Anda.'
               : null,
         });
-      }
-    }
-    hapusCatatanKirim();
+      },
+    );
     setMaju(null);
     setSibuk(false);
     if (antrean.length > 0) {
       onAntrean(antrean);
     }
-    const ringkas =
-      `${n} kandidat ditandai tidak lolos (tercatat “gugur di ${tabLamaranLabel[tahap].text}”).` +
-      (dilewati.length > 0 ? ` ${n} berhasil, ${dilewati.length} dilewati.` : '') +
-      (kabar === 'TIDAK' ? ' Tidak ada kabar yang dikirim.' : '') +
-      (tidakDiproses.length > 0 ? ` Dihentikan. Belum ditandai (tetap di tabnya): ${tidakDiproses.join(', ')}.` : '');
-    akhiriKiriman(kid, ringkas, [...gagal, ...dilewati]);
-    selesai(ringkas, gagal, dilewati);
+    selesai(hasil.ringkas, hasil.gagal, hasil.dilewati);
   }
 
   const lowonganDipakai = lowongan ?? [];
