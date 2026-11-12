@@ -30,7 +30,7 @@ const EMAIL = EMAIL_UJI;
  * contoh dari seed (mis. lowongan C) tidak ikut terhapus. Ubah spek = ubah ini.
  */
 const IZIN = process.argv.includes('--izin');
-const POSISI_IZIN = ['Uji Izin ', 'Uji Izin Gabung ', 'Uji Dua HRD ', 'Uji Peringatan Dua HRD '];
+const POSISI_IZIN = ['Uji Izin ', 'Uji Izin Gabung ', 'Uji Dua HRD ', 'Uji Peringatan Dua HRD ', 'Uji Surat '];
 const PELAMAR_IZIN = ['Contoh Dua HRD WA ', 'Contoh Peringatan Dua HRD ', 'Contoh Surat '];
 
 async function sasaran() {

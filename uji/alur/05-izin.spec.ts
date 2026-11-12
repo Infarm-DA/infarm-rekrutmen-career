@@ -13,7 +13,6 @@ import {
   harapTab,
   kirim,
   lolosCv,
-  lowonganContoh,
   suratTertahan,
   suratUntuk,
   waDibuka,
@@ -176,15 +175,22 @@ test.describe('9b. Dua HRD memutuskan prescreening WhatsApp', () => {
 
 test.describe('10. Pengaman surat staging', () => {
   test('tidak ada surat yang berangkat; semua tujuan aslinya @contoh.test', async ({ admin }) => {
-    // Picu satu surat sendiri — skenario ini tidak boleh bergantung pada urutan.
-    const C = await lowonganContoh('C');
-    const k = await buatKandidat(admin, C.id, 'Surat');
-    await aksiLamaran(admin.api, k.id, { action: 'ABAIKAN', kabar: 'EMAIL', alasanKode: 'TEKNIS_BELUM_SESUAI', positionId: C.id });
-    expect(suratUntuk(k.email).length, 'surat penolakan tercatat sebagai tertahan').toBe(1);
+    // Picu satu surat sendiri — skenario ini tidak boleh bergantung pada urutan,
+    // juga tidak pada lowongan contoh dari seed (12 November 2026): staging yang
+    // isinya disalin dari produksi tidak punya lowongan "Contoh …".
+    const L = await buatLowonganUji(admin, { nama: 'Surat', tes: ['PAPI'] });
+    const k = await buatKandidat(admin, L.id, 'Surat');
+    await aksiLamaran(admin.api, k.id, { action: 'ABAIKAN', kabar: 'EMAIL', alasanKode: 'TEKNIS_BELUM_SESUAI', positionId: L.id });
+    const milikUji = suratUntuk(k.email);
+    expect(milikUji.length, 'surat penolakan tercatat sebagai tertahan').toBe(1);
 
-    const surat = suratTertahan();
-    for (const s of surat) {
+    // Tidak satu pun surat di berkas ini yang benar-benar berangkat.
+    for (const s of suratTertahan()) {
       expect(s.mode, `surat "${s.perihal}"`).toBe(process.env.MAIL_ALIHKAN_KE ? 'ALIHKAN' : 'TAHAN');
+    }
+    // Tujuan asli dicek pada surat milik skenario ini saja: berkas surat dev:staging
+    // juga memuat surat dari uji manual HRD, yang alamatnya bukan @contoh.test.
+    for (const s of milikUji) {
       for (const t of s.tujuanAsli) expect(t, `tujuan surat "${s.perihal}"`).toMatch(/@contoh\.test$/i);
     }
     // Lencana STAGING terpampang di bilah atas.
