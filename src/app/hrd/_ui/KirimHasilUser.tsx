@@ -139,12 +139,12 @@ export function PanelKirimUser({ sessionId }: { sessionId: string }) {
     }).catch(() => null);
     const json = (await res?.json().catch(() => ({}))) as { message?: string; tautan?: string } | undefined;
     if (!res?.ok || !json?.tautan) {
-      setTersalin({ id: u.id, teks: json?.message ?? 'Tautan gagal diambil.' });
+      setTersalin({ id: u.id, teks: json?.message ?? 'Link gagal diambil.' });
       return;
     }
     try {
       await navigator.clipboard.writeText(json.tautan);
-      setTersalin({ id: u.id, teks: 'Tautan tersalin.' });
+      setTersalin({ id: u.id, teks: 'Link tersalin.' });
     } catch {
       setTersalin({ id: u.id, teks: 'Salin manual:', tautan: json.tautan });
     }
@@ -278,7 +278,7 @@ export function PanelKirimUser({ sessionId }: { sessionId: string }) {
           baru atau mengulang yang sama. */}
       <div className="rounded-lg border border-zinc-200 bg-white px-3 py-2">
         <p className="text-label font-semibold uppercase tracking-label text-soil">
-          Yang bisa dibaca lewat tautannya
+          Yang bisa dibaca lewat linknya
         </p>
         {adaHasil ? (
           <p className="mt-0.5 text-meta text-zinc-700">{isi.labelBagian.join(' · ')}</p>
@@ -350,12 +350,12 @@ export function PanelKirimUser({ sessionId }: { sessionId: string }) {
                     {isi.salinTautan && u.tautanAda && (
                       <span className="inline-flex flex-wrap items-center gap-1.5">
                         <button type="button" onClick={() => void salin(u)} className={kelasTombol('sekunder', 'kecil')}>
-                          Salin tautan
+                          Salin link
                         </button>
                         <span className="text-label text-tinta-redup">Hanya di lingkungan uji.</span>
                         {tersalin?.id === u.id && <span className="text-label text-tinta">{tersalin.teks}</span>}
                         {tersalin?.id === u.id && tersalin.tautan && (
-                          <input readOnly value={tersalin.tautan} aria-label="Tautan hasil" className={`${KELAS_ISIAN} w-full`} />
+                          <input readOnly value={tersalin.tautan} aria-label="Link hasil" className={`${KELAS_ISIAN} w-full`} />
                         )}
                       </span>
                     )}
@@ -365,7 +365,7 @@ export function PanelKirimUser({ sessionId }: { sessionId: string }) {
                         onClick={() => setCabutFor(u.id)}
                         className={`${kelasTombol('bahayaGaris', 'kecil')} ml-auto`}
                       >
-                        Cabut tautan
+                        Cabut link
                       </button>
                     )}
                   </div>

@@ -224,7 +224,7 @@ export default function CobaIsiKandidat({
                   <div>
                     <h1 className="text-judul-modal font-bold text-tinta">{TANPA_NASKAH.judul}</h1>
                     <p className="mt-1 text-dasar text-tinta-redup">
-                      Isi paling lambat <strong>(tanggal batas tautan)</strong>. Sesudah itu tautan ini tidak bisa dibuka
+                      Isi paling lambat <strong>(tanggal batas link)</strong>. Sesudah itu link ini tidak bisa dibuka
                       lagi.
                     </p>
                     {langkah.length > 1 && (

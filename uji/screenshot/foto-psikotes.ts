@@ -54,7 +54,7 @@ async function video(p: Page) {
   if (await isian.count()) {
     await isian.fill('https://drive.google.com/file/d/contoh/view');
     await tunggu(500);
-    await foto(p, 'psikotes-video-tautan-ditolak', { folder: F, jenis: 'galat', tampak: 'Tautan Drive (lokal) → "belum bisa disimpan" — Simpan tautan TIDAK ditekan' });
+    await foto(p, 'psikotes-video-tautan-ditolak', { folder: F, jenis: 'galat', tampak: 'Tautan Drive (lokal) → "belum bisa disimpan" — Simpan link tidak ditekan' });
   }
 }
 

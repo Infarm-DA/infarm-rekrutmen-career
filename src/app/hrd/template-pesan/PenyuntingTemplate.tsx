@@ -859,7 +859,7 @@ export default function PenyuntingTemplate({
                     ? 'Jadwal dan link formulir disisipkan di tempat {{rincian}}. Jadwal di sini hanya contoh.'
                     : 'Tanpa {{rincian}}, surat ini tidak memuat jadwal. Sisipkan penandanya di tempat jadwal seharusnya muncul.'
                   : jenis === 'PSIKOTES'
-                    ? `{{isi_tes}} terisi "${penandaContoh?.isi_tes ?? ''}"; {{aturan_waktu}} ${penandaContoh?.aturan_waktu ? 'terisi kalimat batas waktu psikotes' : 'kosong, barisnya hilang (tes teknis tidak dihitung waktunya)'}. Saat dikirim, keduanya mengikuti lowongan (atau isi link) kandidat. Tautan kandidat baru diterbitkan saat dikirim.`
+                    ? `{{isi_tes}} terisi "${penandaContoh?.isi_tes ?? ''}"; {{aturan_waktu}} ${penandaContoh?.aturan_waktu ? 'terisi kalimat batas waktu psikotes' : 'kosong, barisnya hilang (tes teknis tidak dihitung waktunya)'}. Saat dikirim, keduanya mengikuti lowongan (atau isi link) kandidat. Link kandidat baru dibuat saat dikirim.`
                     : 'Link kandidat baru dibuat saat dikirim.'}
             </p>
           </>

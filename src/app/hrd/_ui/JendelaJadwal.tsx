@@ -559,7 +559,7 @@ export default function JendelaJadwal({
                     <span className={LABEL}>Kirim tautan formulir lewat</span>
                     <div className="mt-2">
                       <SaklarSegmen
-                        label="Kirim tautan formulir lewat"
+                        label="Kirim link formulir lewat"
                         nilai={formLewat}
                         onPilih={setFormLewat}
                         pilihan={[

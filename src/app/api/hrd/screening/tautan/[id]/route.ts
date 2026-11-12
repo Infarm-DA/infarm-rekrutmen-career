@@ -112,7 +112,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       emailTujuan: true,
     },
   });
-  if (!tautan) return NextResponse.json({ message: 'Tautan tidak ditemukan.' }, { status: 404 });
+  if (!tautan) return NextResponse.json({ message: 'Link tidak ditemukan.' }, { status: 404 });
 
   const sekarang = new Date();
 
@@ -179,7 +179,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         action: ReviewAction.COMMENT,
         note:
           `Membuka kembali ${sebutanTautan(tautan.jenis)} sampai ${kapan}, tanpa membuat ` +
-          `tautan baru.${body.catatan?.trim() ? ` Catatan: ${body.catatan.trim()}` : ''}`,
+          `link baru.${body.catatan?.trim() ? ` Catatan: ${body.catatan.trim()}` : ''}`,
       },
     });
   }

@@ -427,7 +427,7 @@ export default function FormScreeningKandidat({
               sudah lewat bagi orang yang baru diundang interview. */}
           <h1 className="text-judul-modal font-bold text-tinta">{tesTeknis ? 'Tes teknis' : dataDiri ? JUDUL_DATA_DIRI : TANPA_NASKAH.judul}</h1>
           <p className="mt-1 text-dasar text-tinta-redup">
-            Isi paling lambat <strong>{berlakuSampai}</strong>. Sesudah itu tautan ini tidak bisa
+            Isi paling lambat <strong>{berlakuSampai}</strong>. Sesudah itu link ini tidak bisa
             dibuka lagi.
           </p>
           {langkah.length > 1 && (
@@ -674,7 +674,7 @@ export default function FormScreeningKandidat({
               <p className="text-dasar font-medium text-tinta">
                 {naskah
                   ? 'Jawaban Anda tetap terkirim, dengan catatan Anda tidak menyetujui SoW. Sesudah ini link tidak bisa dibuka lagi. Lanjutkan?'
-                  : 'Setelah ini tautan tidak bisa dibuka lagi. Yakin?'}
+                  : 'Setelah ini link tidak bisa dibuka lagi. Yakin?'}
               </p>
               <p className="mt-1 text-meta text-tinta-redup">
                 Kalau salah tekan, hubungi tim rekrutmen. Mereka masih bisa mengirim link baru.

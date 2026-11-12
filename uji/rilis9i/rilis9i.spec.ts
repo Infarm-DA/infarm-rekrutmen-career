@@ -222,7 +222,7 @@ test('6. Kirim hasil gabung ke user lalu K1: cabut "Hasil tes" mematikan tautan 
   expect(sesudah.revokedAt, 'tautan tanpa sisa bagian dicabut').not.toBeNull();
   const pu = await prisma.positionUser.findUniqueOrThrow({ where: { id: U.id } });
   expect([pu.terimaPsikotes, pu.terimaUjian], 'kedua kolom ditulis sama').toEqual([false, false]);
-  expect(await (await anon.get(u)).text()).toContain('Tautan sudah tidak berlaku');
+  expect(await (await anon.get(u)).text()).toContain('Link sudah tidak berlaku');
 });
 
 test('7. Gulir halaman tidak tersangkut sesudah Tinjau hasil → Tidak lolos ditutup bersama', async ({ admin }) => {

@@ -198,7 +198,7 @@ PO('03-psikotes', 'sesuaikan-tes', { keadaan: 'tesTidakCocok', jangan: ['Sesuaik
 PO('03-psikotes', 'tegas-kirim-ulang-undangan', { jenis: 'tegas', jangan: ['Ya, kirim sekarang'] });
 PO('03-psikotes', 'kirim-link-baru', { keadaan: 'LINK_BARU_BELUM_DIKIRIM', jangan: ['Kirim N email'] });
 PO('03-psikotes', 'kirim-hasil-massal', { jangan: ['Kirim N surat', 'Ya, kirim sekarang'] });
-PO('04-tes-teknis', 'panel-wa-ujian', { pemicu: 'Kirim tautan ujian (baris terlipat)', jangan: ['Terbitkan tautan', 'Buka kembali sampai tanggal ini'] });
+PO('04-tes-teknis', 'panel-wa-ujian', { pemicu: 'Kirim tautan ujian (baris terlipat)', jangan: ['Buat link', 'Buka kembali sampai tanggal ini'] });
 PO('04-tes-teknis', 'ujian-massal', { jangan: ['Kirim ke N kandidat', 'Ya, terbitkan & kirim semua'] });
 PO('05-interview', 'jadwal-interview-email', { jangan: ['Simpan jadwalnya saja', 'Simpan & kirim undangan'] });
 PO('05-interview', 'jadwal-interview-wa', { pemicu: 'Kabari: WhatsApp', jangan: ['Simpan & buka WhatsApp'] });
@@ -318,7 +318,7 @@ b(`${PT}/01-tes`, 'tegas', 'psikotes-tes-matikan', { pemicu: 'saklar Aktif → m
 b(`${PT}/01-tes`, 'tooltip', 'psikotes-kelengkapan-tooltip', {});
 b(`${PT}/01-tes`, 'halaman', 'psikotes-riwayat-terbuka', { pemicu: '<details> Riwayat perubahan & Riwayat norma' });
 b(`${PT}/02-video-instruksi`, 'halaman', 'psikotes-video', { url: '/hrd/psikotes?tab=video' });
-b(`${PT}/02-video-instruksi`, 'galat', 'psikotes-video-tautan-ditolak', { pemicu: 'ketik tautan Drive (lokal)', jangan: ['Simpan tautan'] });
+b(`${PT}/02-video-instruksi`, 'galat', 'psikotes-video-tautan-ditolak', { pemicu: 'ketik tautan Drive (lokal)', jangan: ['Simpan link'] });
 b(`${PT}/03-simulasi`, 'halaman', 'psikotes-simulasi', { url: '/hrd/psikotes?tab=simulasi', efek: 'membuka tab ini menghapus simulasi SIAPA PUN yang tak dipakai >24 jam (bersihkanSimulasiLama)' });
 b(`${PT}/03-simulasi`, 'halaman', 'psikotes-simulasi-rekam-video', { pemicu: 'pilih Rekam video (lokal)', jangan: ['Mulai simulasi'] });
 b(`${PT}/03-simulasi`, 'tegas', 'psikotes-simulasi-hapus', { keadaan: 'ada simulasi milik akun', jangan: ['Ya, hapus'] });

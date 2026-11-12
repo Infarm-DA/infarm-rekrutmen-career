@@ -227,7 +227,7 @@ export function sebutanBentuk(peran: PeranForm, bentuk: BentukJawaban): string {
     case 'PILIHAN_BANYAK':
       return 'Pilihan ganda';
     case 'TAUTAN':
-      return peran === 'UJIAN' ? 'Tautan hasil kerja' : LABEL_BENTUK.TAUTAN;
+      return peran === 'UJIAN' ? 'Link hasil kerja' : LABEL_BENTUK.TAUTAN;
     default:
       return LABEL_BENTUK[bentuk];
   }
@@ -763,7 +763,7 @@ export function periksaFormTerbit(form: FormDraf): Masalah[] {
     const bahan = (p.tautanBahan ?? '').trim();
     if (bahan !== '') {
       if (!bisaBertautanBahan(form.peran, p.bentuk)) {
-        masalah.push({ pertanyaan: nomor, pesan: 'Tautan bahan hanya bisa dipasang pada soal tes teknis.' });
+        masalah.push({ pertanyaan: nomor, pesan: 'Link bahan hanya bisa dipasang pada soal tes teknis.' });
       } else if (bahan.length > BATAS_TAUTAN || bacaTautan(bahan) === null) {
         masalah.push({
           pertanyaan: nomor,
@@ -1415,7 +1415,7 @@ function periksaSatuJawaban(p: PertanyaanTerbit, nilai: NilaiJawaban, tulis: (pe
         break;
       case 'TAUTAN':
         if (teks.length > BATAS_TAUTAN) {
-          tulis('Tautannya terlalu panjang.');
+          tulis('Linknya terlalu panjang.');
         } else if (bacaTautan(teks) === null) {
           tulis(
             'Alamat linknya belum benar. Tempelkan satu alamat lengkap, mis. https://drive.google.com/…, tanpa keterangan tambahan.',

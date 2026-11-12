@@ -347,7 +347,7 @@ export function UserLowongan({
                         <div className="ml-auto max-w-xs rounded-lg border border-zinc-200 bg-zinc-50 p-2 text-left text-meta text-tinta">
                           <p>
                             {u.nama} bisa dipilih lagi saat mengirim hasil dan menjadwalkan interview.{' '}
-                            <strong>Tautan hasil lamanya tidak pulih</strong>, kirim ulang kalau perlu.
+                            <strong>Link hasil lamanya tidak pulih</strong>, kirim ulang kalau perlu.
                           </p>
                           <div className="mt-2 flex justify-end gap-2">
                             <button

@@ -211,7 +211,7 @@ test('Pengguna, lowongan, departemen, user peminta, jenis form, simulasi', async
   await kirim(admin.api, `/api/hrd/lowongan/${low.id}`, { action: 'USER_AKTIF', userId: userRow.id, aktif: false });
   await page.reload();
   await page.getByRole('row').filter({ hasText: 'Contoh User Penegasan' }).getByRole('button', { name: 'Aktifkan lagi' }).click();
-  await expect(page.getByText('Tautan hasil lamanya tidak pulih')).toBeVisible();
+  await expect(page.getByText('Link hasil lamanya tidak pulih')).toBeVisible();
   await foto(page, '14-aktifkan-lagi-user');
   await page.getByRole('button', { name: 'Ya, aktifkan' }).click();
   await expect

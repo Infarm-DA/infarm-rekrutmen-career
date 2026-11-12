@@ -197,7 +197,7 @@ test.describe.serial('M1', () => {
     const opsi = await page.getByLabel('Jenis jawaban').locator('option').allTextContents();
     // K-H (24 Oktober 2026): pilihan ganda TANPA kunci kini boleh di tes teknis.
     expect(opsi).toContain('Pilihan ganda');
-    expect(opsi).toContain('Tautan hasil kerja');
+    expect(opsi).toContain('Link hasil kerja');
     await page.getByLabel('Jenis jawaban').selectOption('TAUTAN');
     await page.getByLabel('Tautan bahan untuk kandidat').fill('docs.google.com/spreadsheets/d/contoh');
     await expect(page.getByRole('link', { name: 'Buka bahan soal ↗' })).toBeVisible();

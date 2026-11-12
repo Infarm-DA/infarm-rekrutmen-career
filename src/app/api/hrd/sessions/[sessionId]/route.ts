@@ -618,7 +618,7 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
           return NextResponse.json(
             {
               message:
-                'Masa berlaku link ini sudah lewat, jadi tautannya tidak bisa dibuka kandidat. Buka kembali sesinya dulu lewat tombol “Buka kembali”, baru kirim ulang undangannya.',
+                'Masa berlaku link ini sudah lewat, jadi kandidat tidak bisa membukanya. Perpanjang dulu lewat menu ⋯ → Perpanjang link, baru kirim ulang undangannya.',
             },
             { status: 409 },
           );

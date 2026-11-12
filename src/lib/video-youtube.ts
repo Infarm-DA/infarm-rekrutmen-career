@@ -105,12 +105,12 @@ export type HasilPeriksaTautan =
 export function periksaTautanVideo(teks: string): HasilPeriksaTautan {
   const t = teks.trim();
   if (t === '') return { kosong: true };
-  if (t.length > 500) return { kosong: false, id: null, tolak: 'Tautan terlalu panjang.' };
+  if (t.length > 500) return { kosong: false, id: null, tolak: 'Link terlalu panjang.' };
   if (tautanDrive(t)) {
     return {
       kosong: false,
       id: null,
-      tolak: 'Tautan Google Drive ditolak — Drive memblokir video yang sering diputar.',
+      tolak: 'Link Google Drive ditolak karena Drive memblokir video yang sering diputar.',
     };
   }
   const id = bacaIdYoutube(t);
@@ -118,7 +118,7 @@ export function periksaTautanVideo(teks: string): HasilPeriksaTautan {
     return {
       kosong: false,
       id: null,
-      tolak: 'Bukan tautan video YouTube yang terbaca — tempel tautan seperti https://youtu.be/XXXXXXXXXXX.',
+      tolak: 'Bukan link video YouTube yang terbaca. Tempel link seperti https://youtu.be/XXXXXXXXXXX.',
     };
   }
   return { kosong: false, id, tautan: t };

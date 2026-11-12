@@ -1088,8 +1088,8 @@ sama(
 
 // Sebutannya ikut jenisnya. Satu tautan yang disebut "form" padahal ujian
 // membuat HRD membuka kembali yang bukan dimaksudnya.
-sama('sebutan tautan ujian', sebutanTautan('UJIAN' as never), 'tautan ujian');
-sama('sebutan tautan form', sebutanTautan('FORM' as never), 'tautan form kandidat');
+sama('sebutan tautan ujian', sebutanTautan('UJIAN' as never), 'link ujian');
+sama('sebutan tautan form', sebutanTautan('FORM' as never), 'link form kandidat');
 
 // ============================================================
 // JENDELA TINJAU JAWABAN — 21 Oktober 2026
@@ -1233,7 +1233,7 @@ console.log('\nM1 — bulan & tahun, tautan bahan, petunjuk:');
   sama(
     'tautan bahan di prescreening ditolak',
     periksaFormTerbit({ ...ujian('https://docs.google.com/x'), peran: 'PRESCREENING' }).map((m) => m.pesan),
-    ['Tautan bahan hanya bisa dipasang pada soal tes teknis.'],
+    ['Link bahan hanya bisa dipasang pada soal tes teknis.'],
   );
   sama(
     'awalan tautan bahan dilengkapi saat dirapikan',
@@ -1281,7 +1281,7 @@ console.log('\nM1 — bulan & tahun, tautan bahan, petunjuk:');
     (['FORM', 'UJIAN', 'PRESCREENING'] as const).every((r) => BENTUK_UTAMA[r].every((b) => bentukTersedia(r).includes(b))),
     true,
   );
-  sama('sebutan "Tautan hasil kerja" di tes teknis', sebutanBentuk('UJIAN', 'TAUTAN'), 'Tautan hasil kerja');
+  sama('sebutan "Tautan hasil kerja" di tes teknis', sebutanBentuk('UJIAN', 'TAUTAN'), 'Link hasil kerja');
 
   // Kunci yang sudah ada TIDAK hilang saat versi baru disimpan lewat penyunting.
   const pre: FormDraf = {

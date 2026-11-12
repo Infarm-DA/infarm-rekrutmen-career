@@ -41,10 +41,10 @@ export type HasilPeriksaBukaTautan = { bisa: true } | { bisa: false; pesan: stri
 /** Sebutan tautan di layar, mengikuti alur tiga tautan (29 Agustus 2026). */
 export function sebutanTautan(jenis: JenisTautan): string {
   return jenis === JenisTautan.UJIAN
-    ? 'tautan ujian'
+    ? 'link ujian'
     : jenis === JenisTautan.PRESCREENING
-      ? 'tautan prescreening'
-      : 'tautan form kandidat';
+      ? 'link prescreening'
+      : 'link form kandidat';
 }
 
 /**
@@ -74,8 +74,8 @@ export function periksaBukaTautan(
     return {
       bisa: false,
       pesan:
-        'Kandidat sudah menyatakan tidak bersedia melanjutkan. Membuka kembali tautannya tidak ' +
-        'menarik pernyataan itu. Kalau dia berubah pikiran, terbitkan tautan baru supaya ' +
+        'Kandidat sudah menyatakan tidak bersedia melanjutkan. Membuka kembali linknya tidak ' +
+        'menarik pernyataan itu. Kalau dia berubah pikiran, buat link baru supaya ' +
         'jawabannya yang sekarang tercatat sebagai keputusan yang baru.',
     };
   }

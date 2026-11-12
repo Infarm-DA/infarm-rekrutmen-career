@@ -41,13 +41,13 @@ export function bacaTautanSow(teks: string | null | undefined): HasilTautanSow {
   const bersih = (teks ?? '').trim();
   if (bersih === '') return { ok: true, nilai: null };
   if (bersih.length > BATAS_TAUTAN_SOW) {
-    return { ok: false, alasan: `Tautan SoW terlalu panjang (lebih dari ${BATAS_TAUTAN_SOW} huruf) — periksa yang tertempel.` };
+    return { ok: false, alasan: `Link SoW terlalu panjang (lebih dari ${BATAS_TAUTAN_SOW} huruf). Periksa yang tertempel.` };
   }
   const tautan = bacaTautan(bersih);
   if (!tautan) {
     return {
       ok: false,
-      alasan: 'Tautan SoW tidak terbaca. Tempel alamat lengkap dokumennya, diawali https:// — tanpa spasi.',
+      alasan: 'Link SoW tidak terbaca. Tempel alamat lengkap dokumennya, diawali https:// tanpa spasi.',
     };
   }
   return { ok: true, nilai: tautan };

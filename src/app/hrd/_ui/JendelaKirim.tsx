@@ -737,7 +737,7 @@ export default function JendelaKirim({
             ) : (
             <section>
               <p className={labelBagian}>
-                {jenis === 'PRESCREENING' ? 'Isi tautan (dari pemetaan lowongan)' : 'Paket tes per lowongan'}
+                {jenis === 'PRESCREENING' ? 'Isi link (dari pemetaan lowongan)' : 'Paket tes per lowongan'}
               </p>
               {/* Kartu selebar isinya, bukan setengah kolom (27 Oktober 2026,
                   permintaan HRD): deret tes memanjang satu baris dulu, baru

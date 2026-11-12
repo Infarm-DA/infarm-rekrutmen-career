@@ -44,7 +44,7 @@ const JENIS_PESAN: { kunci: Tab; judul: string; keterangan: string }[] = [
     keterangan: 'Email · WhatsApp beberapa versi, dirotasi · isinya mengikuti lowongan',
   },
   // Alur lama (tautan /s/ dari tab "Tes teknis (alur lama)") — sesi gabung memakai template di atas.
-  { kunci: 'tes-teknis', judul: 'Tes teknis (alur lama)', keterangan: 'Email · WhatsApp · tautan ujian alur lama' },
+  { kunci: 'tes-teknis', judul: 'Tes teknis (alur lama)', keterangan: 'Email · WhatsApp · link ujian alur lama' },
   { kunci: 'interview', judul: 'Undangan interview', keterangan: 'Email · WhatsApp beberapa versi, dirotasi' },
   { kunci: 'tidak-lolos', judul: 'Tidak lolos', keterangan: 'Email · WhatsApp beberapa versi · semua tahap' },
 ];

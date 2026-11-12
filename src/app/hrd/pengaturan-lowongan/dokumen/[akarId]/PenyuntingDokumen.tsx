@@ -541,7 +541,7 @@ export default function PenyuntingDokumen({
             </>
           ) : peran === 'UJIAN' ? (
             <>
-              Dikerjakan kandidat lewat tautan aplikasi setelah psikotes. Jawaban tersimpan dan ditinjau HRD di
+              Dikerjakan kandidat lewat link aplikasi setelah psikotes. Jawaban tersimpan dan ditinjau HRD di
               pop-up Tinjau jawaban. Tidak ada kunci jawaban. HRD yang menilai.
             </>
           ) : (
@@ -890,7 +890,7 @@ export default function PenyuntingDokumen({
                 {teksPertanyaanWa(polos(isi).pertanyaan) || '(belum ada pertanyaan)'}
               </pre>
               <p className="text-meta text-tinta-redup">
-                Pesan lengkap (dengan sapaan dan tautan SoW) diatur di Template pesan.
+                Pesan lengkap (dengan sapaan dan link SoW) diatur di Template pesan.
               </p>
               {pemakaiWa.map((l) => (
                 <Link

@@ -30,7 +30,7 @@ export async function lihatTautan(args: { tautanId: string; olehId: string }) {
     where: { id: args.tautanId },
     select: { id: true, status: true, jenis: true, expiresAt: true, applicationId: true, tokenId: true, testSessionId: true },
   });
-  if (!tautan) throw new PerpanjangTautanError('Tautan tidak ditemukan.', 404);
+  if (!tautan) throw new PerpanjangTautanError('Link tidak ditemukan.', 404);
   if (tautan.testSessionId) {
     throw new PerpanjangTautanError('Tes teknis ini ikut link psikotes kandidat. Salin link psikotesnya.', 409);
   }
@@ -38,7 +38,7 @@ export async function lihatTautan(args: { tautanId: string; olehId: string }) {
     throw new PerpanjangTautanError('Prescreening lewat WhatsApp tidak punya link.', 409);
   }
   if (tautan.status !== 'MENUNGGU') {
-    throw new PerpanjangTautanError('Kandidat sudah menjawab tautan ini, jadi linknya tidak dibutuhkan lagi.', 409);
+    throw new PerpanjangTautanError('Kandidat sudah menjawab link ini, jadi linknya tidak dibutuhkan lagi.', 409);
   }
   const tokenId = tautan.tokenId;
   await prisma.$transaction((tx) =>
@@ -92,7 +92,7 @@ export async function perpanjangTautan(args: {
     where: { id: args.tautanId },
     select: { id: true, status: true, jenis: true, expiresAt: true, applicationId: true, tokenId: true, testSessionId: true },
   });
-  if (!tautan) throw new PerpanjangTautanError('Tautan tidak ditemukan.', 404);
+  if (!tautan) throw new PerpanjangTautanError('Link tidak ditemukan.', 404);
   // Tes teknis alur gabung (9i Tahap 6): satu masa berlaku dengan link psikotesnya.
   if (tautan.testSessionId) {
     throw new PerpanjangTautanError('Tes teknis ini ikut link psikotes kandidat. Perpanjang link psikotesnya.', 409);
@@ -116,7 +116,7 @@ export async function perpanjangTautan(args: {
       data: { expiresAt: tenggat.berlakuSampai },
     });
     if (n.count === 0) {
-      throw new PerpanjangTautanError('Tautan ini baru saja berubah. Muat ulang lalu coba lagi.', 409);
+      throw new PerpanjangTautanError('Link ini baru saja berubah. Muat ulang lalu coba lagi.', 409);
     }
     await catatPengaturan(tx, {
       jenis: 'PERPANJANG_LINK',

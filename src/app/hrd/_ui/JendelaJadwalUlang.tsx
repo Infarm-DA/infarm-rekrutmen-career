@@ -160,7 +160,7 @@ export default function JendelaJadwalUlang({
             ? 'Nomor WhatsApp kandidat belum terbaca. Betulkan lewat Ubah data, lalu tekan Kirim ulang undangan.'
             : saluran === 'WHATSAPP'
               ? 'Pesan perubahan jadwal masuk antrean WhatsApp.'
-              : 'Tautan formulir masuk antrean WhatsApp.'
+              : 'Link formulir masuk antrean WhatsApp.'
         }`,
         masuk,
       );

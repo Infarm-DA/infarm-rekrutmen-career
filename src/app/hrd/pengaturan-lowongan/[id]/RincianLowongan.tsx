@@ -728,7 +728,7 @@ export default function RincianLowongan({
             </Langkah>
 
             {/* 2 · SoW */}
-            <Langkah nomor={2} judul={lewatWa ? 'Tautan SoW (Google Docs)' : 'SoW'}>
+            <Langkah nomor={2} judul={lewatWa ? 'Link SoW (Google Docs)' : 'SoW'}>
               {lewatWa ? (
                 <>
                   <div className="flex gap-2">
@@ -736,7 +736,7 @@ export default function RincianLowongan({
                       value={draf.sowUrl}
                       onChange={(e) => ubah({ sowUrl: e.target.value })}
                       placeholder="https://docs.google.com/document/d/…/edit"
-                      aria-label="Tautan SoW"
+                      aria-label="Link SoW"
                       maxLength={500}
                       className={`${kotakIsian} min-w-0`}
                     />
@@ -763,7 +763,7 @@ export default function RincianLowongan({
               ) : (
                 <>
                   <p className={catatan}>
-                    Dibaca kandidat di akhir tautan prescreening, lalu disetujui atau tidak. Satu per
+                    Dibaca kandidat di akhir link prescreening, lalu disetujui atau tidak. Satu per
                     lowongan, boleh kosong. Disusun di tab Dokumen → <em>SoW lewat aplikasi</em>.
                   </p>
                   <Pilihan

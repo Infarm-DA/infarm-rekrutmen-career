@@ -122,7 +122,7 @@ async function main() {
   }
 
   console.log(`${nomor} template. Langkah HRD untuk tiap template prescreening:`);
-  console.log('  1. Tempel tautan SoW-nya di Pengaturan lowongan → Rincian lowongan → "Tautan SoW (Google Docs)".');
+  console.log('  1. Tempel tautan SoW-nya di Pengaturan lowongan → Rincian lowongan → "Link SoW (Google Docs)".');
   console.log('  2. Ganti tautan ketikan di template dengan {{sow}} (lewat jendela kirim → "Perbarui template default").\n');
 }
 

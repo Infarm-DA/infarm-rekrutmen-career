@@ -560,7 +560,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
               })
             : null;
         if (body.action === 'TOLAK_PRESCREENING' && !pre) {
-          return NextResponse.json({ message: 'Tautan prescreening tidak ditemukan.' }, { status: 404 });
+          return NextResponse.json({ message: 'Link prescreening tidak ditemukan.' }, { status: 404 });
         }
 
         // Riwayat tahap (M2a): keputusan, tahap keluar, dan baris `tidak_lolos`
@@ -665,7 +665,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
               })
             : null;
         if (pilihan.jalur === 'APLIKASI' && !preAplikasi) {
-          return NextResponse.json({ message: 'Tautan prescreening tidak ditemukan.' }, { status: 404 });
+          return NextResponse.json({ message: 'Link prescreening tidak ditemukan.' }, { status: 404 });
         }
         await denganRiwayat({ lamaranId: lamaran.id }, async (tx, riwayat) => {
           if (riwayat.sebelum.get(lamaran.id)?.tab !== 'LOLOS_CV') {

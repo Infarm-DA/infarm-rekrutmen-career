@@ -125,7 +125,7 @@ export const tahapLabel: Record<Tahap, { text: string; cls: string; urut: number
   TIDAK_BERSEDIA: { text: 'Menyatakan tidak bersedia', cls: 'bg-amber-100 text-amber-800', urut: -0.1 },
   GAGAL_SCREENING: { text: 'Gugur setelah form screening', cls: 'bg-zinc-100 text-zinc-600', urut: -0.2 },
   SCREENING_KEDALUWARSA: {
-    text: 'Tautan screening kedaluwarsa',
+    text: 'Link screening kedaluwarsa',
     cls: 'bg-zinc-100 text-zinc-600',
     urut: -0.3,
   },

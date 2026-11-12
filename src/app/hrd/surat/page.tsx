@@ -14,7 +14,7 @@ const judulJenis: Record<JenisSurat, string> = {
   PENOLAKAN_TEST: 'Pemberitahuan tidak lolos tes',
   JADWAL_INTERVIEW: 'Undangan interview',
   JADWAL_INTERVIEW_INTERNAL: 'Jadwal interview untuk pewawancara',
-  TAUTAN_SCREENING: 'Tautan form screening',
+  TAUTAN_SCREENING: 'Link form screening',
   HASIL_KE_USER: 'Hasil tes untuk user',
   PEMBATALAN_INTERVIEW: 'Pembatalan interview untuk penilai',
 };

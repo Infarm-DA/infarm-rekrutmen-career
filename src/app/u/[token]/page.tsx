@@ -103,7 +103,7 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
    */
   if (!parsed || !verifyResultSignature(parsed.tokenId, parsed.signature)) {
     return (
-      <Pesan judul="Tautan tidak dikenali">
+      <Pesan judul="Link tidak dikenali">
         Alamatnya mungkin terpotong saat disalin. Coba buka langsung dari email yang Anda terima,
         atau hubungi tim rekrutmen Infarm.
       </Pesan>
@@ -229,7 +229,7 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
 
   if (!tautan || !verifyResultHash(parsed.signature, tautan.tokenHash)) {
     return (
-      <Pesan judul="Tautan tidak dikenali">
+      <Pesan judul="Link tidak dikenali">
         Link ini sudah tidak ada. Hubungi tim rekrutmen Infarm kalau masih perlu.
       </Pesan>
     );
@@ -245,7 +245,7 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
   // yang berlaku selama proses kandidat berjalan (Lembar Kandidat, T7).
   if (!(await tautanLembarHidup(tautan))) {
     return (
-      <Pesan judul="Tautan sudah tidak berlaku">
+      <Pesan judul="Link sudah tidak berlaku">
         Hubungi tim rekrutmen Infarm bila Anda masih membutuhkannya.
       </Pesan>
     );
@@ -564,12 +564,12 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
                   </span>
                   {tautan.berlakuIkutProses ? (
                     <span className="rounded-full bg-zinc-100 px-2.5 py-1 text-meta font-medium text-zinc-700">
-                      Tautan berlaku selama proses kandidat berjalan
+                      Link berlaku selama proses kandidat berjalan
                     </span>
                   ) : (
                     tautan.expiresAt && (
                       <span className="rounded-full bg-zinc-100 px-2.5 py-1 text-meta font-medium text-zinc-700">
-                        Tautan berlaku sampai {tglPanjang(tautan.expiresAt)}
+                        Link berlaku sampai {tglPanjang(tautan.expiresAt)}
                       </span>
                     )
                   )}

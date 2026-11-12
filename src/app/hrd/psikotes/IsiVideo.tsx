@@ -59,14 +59,14 @@ export default async function IsiVideo({ bolehUbah }: { bolehUbah: boolean }) {
     <div className="space-y-3">
       {!terbaca && (
         <KotakPeringatan>
-          Tautan video belum bisa dibaca dari database — kemungkinan migrasi Tahap H4 belum dijalankan
+          Link video belum bisa dibaca dari database — kemungkinan migrasi Tahap H4 belum dijalankan
           (<code>npm run db:deploy</code>). Kandidat tetap bisa mengerjakan tes; videonya diputar dari berkas Supabase
           kalau ada.
         </KotakPeringatan>
       )}
       {supabase.keadaan === 'TANPA_ENV' && (
         <p className="max-w-baca text-meta text-tinta-redup">
-          Penyimpanan Supabase belum diatur di server ini, jadi video tanpa tautan YouTube tampil tanpa video.
+          Penyimpanan Supabase belum diatur di server ini, jadi video tanpa link YouTube tampil tanpa video.
         </p>
       )}
       <VideoManager baris={data} bolehUbah={bolehUbah && terbaca} />

@@ -327,7 +327,7 @@ export default function KirimHasilMassal({
                 )}
 
                 <label className="mt-4 flex items-center gap-2 text-meta text-zinc-600">
-                  Tautan berlaku
+                  Link berlaku
                   <input
                     type="number"
                     min={MIN_HARI}

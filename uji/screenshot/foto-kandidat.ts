@@ -322,11 +322,11 @@ async function halamanU(p: Page) {
         catat({ id: 'u-penilaian-tombol-mati', folder: F, tooltip: (await kirim.getAttribute('title')) ?? '', tampak: 'title tombol Kirim penilaian yang mati (teks saja)' });
         await p.getByText(/^Tidak lolos$/).first().click().catch(() => undefined);
         await foto(p, 'u-penilaian-tidak-lolos-wajib', { folder: F, tampak: 'Tidak lolos dipilih → catatan wajib', tambahan: true });
-        // Dicabut → "Tautan sudah tidak berlaku" (sesudah dipotret).
+        // Dicabut → "Link sudah tidak berlaku" (sesudah dipotret).
         await prisma.resultLink.update({ where: { tokenId: l.tokenId }, data: { revokedAt: new Date() } });
         catatData('tautan /u penilai dicabut untuk keadaan tidak berlaku', { email: l.email });
         await buka(p, jalur(m));
-        await foto(p, 'u-tidak-berlaku', { folder: F, jenis: 'galat', tampak: 'Tautan dicabut → "Tautan sudah tidak berlaku"' });
+        await foto(p, 'u-tidak-berlaku', { folder: F, jenis: 'galat', tampak: 'Tautan dicabut → "Link sudah tidak berlaku"' });
       }
     }
   }

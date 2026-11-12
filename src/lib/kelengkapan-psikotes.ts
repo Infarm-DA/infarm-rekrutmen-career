@@ -117,7 +117,7 @@ export function butirVideo(kosong: readonly KunciVideo[]): ButirKelengkapan | nu
   if (kosong.length === 0) return null;
   return {
     kode: null,
-    teks: `${kosong.length} tautan YouTube video instruksi masih kosong — diputar dari berkas Supabase kalau ada (memakan kuota), kalau tidak tanpa video.`,
+    teks: `${kosong.length} link YouTube video instruksi masih kosong — diputar dari berkas Supabase kalau ada (memakan kuota), kalau tidak tanpa video.`,
     ringkas: `${kosong.length} video tanpa YouTube`,
     asal: 'HITUNG',
     ke: 'video',

@@ -100,7 +100,7 @@ export default function JendelaPerpanjang({
       await navigator.clipboard.writeText(hasil.link);
       setTersalin(true);
     } catch {
-      setError('Gagal menyalin otomatis. Pilih tautannya lalu salin manual.');
+      setError('Gagal menyalin otomatis. Pilih linknya lalu salin manual.');
     }
   }
 

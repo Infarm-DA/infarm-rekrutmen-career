@@ -221,7 +221,7 @@ export function tautanFormulirDataDiri(t: { jenis: JenisTautan }): boolean {
 export async function simpanSementara(publicToken: string, isian: unknown, langkah: number) {
   const buka = await bukaTautan(publicToken);
   if (!buka.ok) throw new JawabanError(pesanTolak(buka.alasan));
-  if (!tautanFormulirDataDiri(buka.tautan)) throw new JawabanError('Tautan ini tidak bisa disimpan sementara.');
+  if (!tautanFormulirDataDiri(buka.tautan)) throw new JawabanError('Link ini tidak bisa disimpan sementara.');
   const hasil = await prisma.screeningSubmission.updateMany({
     where: { id: buka.tautan.id, status: StatusScreening.MENUNGGU, expiresAt: { gt: new Date() } },
     data: {
@@ -294,7 +294,7 @@ export async function terbitkanTautan(input: TerbitkanTautanInput) {
 
   const hari = input.validForDays ?? MASA_BERLAKU_BAWAAN;
   if (!Number.isInteger(hari) || hari < 1 || hari > 90) {
-    throw new ScreeningError('Masa berlaku tautan harus 1–90 hari.');
+    throw new ScreeningError('Masa berlaku link harus 1–90 hari.');
   }
 
   /**
@@ -374,7 +374,7 @@ export async function terbitkanTautan(input: TerbitkanTautanInput) {
       });
       if (baruSaja) {
         throw new ScreeningError(
-          `Tautan ini baru saja dikirim ke kandidat yang sama (kurang dari ${JEDA_KIRIM_ULANG_DETIK} detik lalu). ` +
+          `Link ini baru saja dikirim ke kandidat yang sama (kurang dari ${JEDA_KIRIM_ULANG_DETIK} detik lalu). ` +
             'Muat ulang halaman. Kalau ingin mengirim ulang, tunggu sebentar.',
         );
       }

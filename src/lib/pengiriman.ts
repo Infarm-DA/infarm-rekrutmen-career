@@ -315,7 +315,7 @@ export async function kirimUlang(deliveryId: string, olehId: string | null = nul
       const tautan = sasaranId ? await tautanUntukKirimUlang(sasaranId) : null;
       if (!sasaranId || !tautan) {
         throw new PengirimanError(
-          'Tautan screening-nya sudah tidak ada. Terbitkan tautan baru dari halaman Progress rekrutmen.',
+          'Link screening-nya sudah tidak ada. Buat link baru dari halaman Progress rekrutmen.',
         );
       }
 
@@ -359,7 +359,7 @@ export async function kirimUlang(deliveryId: string, olehId: string | null = nul
       const tautan = sasaranId ? await tautanHasilUntukKirimUlang(sasaranId) : null;
       if (!sasaranId || !tautan) {
         throw new PengirimanError(
-          'Tautan hasilnya sudah tidak ada. Kirim ulang dari tab Psikotes atau Tes teknis.',
+          'Link hasilnya sudah tidak ada. Kirim ulang dari tab Psikotes atau Tes teknis.',
         );
       }
       if (tautan.ditolak) throw new PengirimanError(tautan.ditolak);

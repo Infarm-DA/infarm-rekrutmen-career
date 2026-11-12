@@ -325,7 +325,7 @@ export function KartuRingkasan({
           </BarisKv>
         )}
         <BarisKv label="Uraian">{r.uraianDijawab} dijawab</BarisKv>
-        <BarisKv label="Tautan tugas">{r.tautanDilampirkan} dilampirkan</BarisKv>
+        <BarisKv label="Link tugas">{r.tautanDilampirkan} dilampirkan</BarisKv>
         <BarisKv label="Wajib tapi kosong">
           <span className={r.wajibKosong > 0 ? 'text-amber-700' : undefined}>{r.wajibKosong}</span>
         </BarisKv>

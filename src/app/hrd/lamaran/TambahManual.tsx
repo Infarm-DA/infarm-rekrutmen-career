@@ -667,7 +667,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
         )}
 
         <div className="sm:col-span-2">
-          <Bidang label="Link CV atau profil" petunjuk="mis. tautan Google Drive, atau profil di Glints">
+          <Bidang label="Link CV atau profil" petunjuk="mis. link Google Drive, atau profil di Glints">
             <input
               value={isi.sourceUrl}
               onChange={(e) => ubah('sourceUrl', e.target.value)}
@@ -1027,7 +1027,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
       )}
 
       <p className="mt-3 text-meta text-tinta-redup">
-        Berkas CV tidak diunggah ke sini. Simpan CV-nya di tempat biasa, lalu tempelkan tautannya di
+        Berkas CV tidak diunggah ke sini. Simpan CV-nya di tempat biasa, lalu tempelkan linknya di
         kolom “Link CV atau profil”.
       </p>
 

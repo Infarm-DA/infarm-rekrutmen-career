@@ -21,7 +21,7 @@ const schema = z.object({
   catatan: z.string().max(BATAS_CATATAN_PENILAIAN).default(''),
 });
 
-const tidakBerlaku = () => NextResponse.json({ message: 'Tautan ini sudah tidak berlaku.' }, { status: 403 });
+const tidakBerlaku = () => NextResponse.json({ message: 'Link ini sudah tidak berlaku.' }, { status: 403 });
 
 export async function POST(req: Request, { params }: { params: { token: string } }) {
   const parsed = parseResultToken(params.token);
@@ -47,7 +47,7 @@ export async function POST(req: Request, { params }: { params: { token: string }
   if (!(await tautanLembarHidup(tautan))) return tidakBerlaku();
   // Hanya penilai, dan hanya setelah interviewnya dijadwalkan.
   if (!punyaInterview(tautan.bagian) || !tautan.testSession.interviewAt) {
-    return NextResponse.json({ message: 'Tautan ini tidak memuat penilaian interview.' }, { status: 403 });
+    return NextResponse.json({ message: 'Link ini tidak memuat penilaian interview.' }, { status: 403 });
   }
 
   const body = schema.safeParse(await req.json().catch(() => null));

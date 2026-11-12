@@ -2689,7 +2689,7 @@ export default function LamaranList({
         if (json.email?.terkirim) terkirim += 1;
         else {
           terbitTanpaEmail += 1;
-          gagal.push(tulisGagalKirim(nama, 'tautan terbit, suratnya gagal', json.email));
+          gagal.push(tulisGagalKirim(nama, 'link dibuat, suratnya gagal', json.email));
         }
       }
       setMassalBusy({ selesai: i + 1, total: ids.length });
@@ -2702,7 +2702,7 @@ export default function LamaranList({
     if (gagal.length > 0) setError(`${gagal.length} perlu diperiksa: ${gagal.join(' · ')}`);
     if (terkirim > 0) {
       setNotice(
-        `${terkirim} ${jenis === 'UJIAN' ? 'tautan ujian' : 'tautan form kandidat'} dikirim lewat email.` +
+        `${terkirim} ${jenis === 'UJIAN' ? 'link ujian' : 'link form kandidat'} dikirim lewat email.` +
           (terbitTanpaEmail > 0
             ? ` ${terbitTanpaEmail} link dibuat tapi emailnya gagal. Kirim ulang dari "Surat belum terkirim".`
             : ''),
@@ -4194,8 +4194,8 @@ export default function LamaranList({
                         setTanyaKirim({
                           judul:
                             it.tab === 'TES_TEKNIS'
-                              ? 'Kirim tautan ujian tulis?'
-                              : 'Kirim tautan form?',
+                              ? 'Kirim link ujian tulis?'
+                              : 'Kirim link form?',
                           jenisSurat:
                             it.tab === 'TES_TEKNIS' ? 'tautan ujian tulis' : 'tautan form',
                           penerima: [penerimaDari(it)],
@@ -5697,8 +5697,8 @@ export default function LamaranList({
        * pertanyaan "kenapa di sini tidak ada" pasti muncul.
        */}
       {ujianMassalFor && (
-        <Modal tutup={() => setUjianMassalFor(null)} label="Kirim tautan ujian lewat email"
-          judul={`Kirim tautan ujian ke ${ujianMassalFor.length} kandidat?`}>
+        <Modal tutup={() => setUjianMassalFor(null)} label="Kirim link ujian lewat email"
+          judul={`Kirim link ujian ke ${ujianMassalFor.length} kandidat?`}>
           <div className="space-y-4">
 
             <p className="text-meta text-tinta-redup">
@@ -5734,7 +5734,7 @@ export default function LamaranList({
                 onClick={() => {
                   const ids = ujianMassalFor;
                   setTanyaKirim({
-                    judul: `Kirim tautan ujian tulis ke ${ids.length} kandidat?`,
+                    judul: `Kirim link ujian tulis ke ${ids.length} kandidat?`,
                     jenisSurat: 'tautan ujian tulis',
                     penerima: items.filter((i) => ids.includes(i.id)).map(penerimaDari),
                     labelLanjut: 'Ya, terbitkan & kirim semua',
@@ -6157,7 +6157,7 @@ function PanelWa({
                 max={90}
                 value={hari}
                 onChange={(e) => setHari(Number(e.target.value))}
-                aria-label="Masa berlaku tautan, dalam hari"
+                aria-label="Masa berlaku link, dalam hari"
                 className={`${KELAS_ISIAN} w-20`}
               />
               hari
@@ -6167,7 +6167,7 @@ function PanelWa({
               disabled={sedang}
               className={kelasTombol('utama', 'sedang')}
             >
-              {sedang ? 'Menerbitkan…' : 'Terbitkan tautan'}
+              {sedang ? 'Membuat…' : 'Buat link'}
             </button>
             <button
               onClick={tutup}
@@ -6248,7 +6248,7 @@ function PanelWa({
               onClick={() => salin(hasil.link)}
               className={kelasTombol('sekunder', 'sedang', 'shrink-0')}
             >
-              Salin tautan
+              Salin link
             </button>
           </div>
           <p className="mt-1 text-meta text-tinta-redup">

@@ -106,7 +106,7 @@ export default function VideoManager({ baris, bolehUbah }: { baris: BarisVideo[]
                   value={isian[b.kunci]}
                   onChange={(e) => setIsian((s) => ({ ...s, [b.kunci]: e.target.value }))}
                   placeholder="https://youtu.be/…"
-                  aria-label={`Tautan YouTube ${b.judul}`}
+                  aria-label={`Link YouTube ${b.judul}`}
                   disabled={!bolehUbah || sibuk}
                   className={`${KELAS_ISIAN} w-full ${tolak ? 'border-rose-400' : ''}`}
                 />
@@ -131,7 +131,7 @@ export default function VideoManager({ baris, bolehUbah }: { baris: BarisVideo[]
           <span className="mr-auto text-meta text-tinta-redup">
             {bolehUbah
               ? 'Berlaku seketika untuk kandidat berikutnya. Setiap perubahan dicatat beserta siapa dan kapan.'
-              : 'Hanya admin yang bisa mengubah tautan video.'}
+              : 'Hanya admin yang bisa mengubah link video.'}
           </span>
           {kabar && (
             <span className={`text-meta ${kabar.nada === 'baik' ? 'text-brand-700' : 'text-rose-700'}`}>{kabar.teks}</span>
@@ -146,7 +146,7 @@ export default function VideoManager({ baris, bolehUbah }: { baris: BarisVideo[]
                 disabled={sibuk || berubah.length === 0 || ditolak.length > 0}
                 onClick={simpan}
               >
-                {sibuk ? 'Menyimpan…' : 'Simpan tautan'}
+                {sibuk ? 'Menyimpan…' : 'Simpan link'}
               </Tombol>
             </>
           )}
@@ -161,7 +161,7 @@ export default function VideoManager({ baris, bolehUbah }: { baris: BarisVideo[]
             </li>
             <li>
               Video CFIT direkam dari <strong>Simulasi mode rekam video</strong>, dengan soal contoh.
-              Siapa pun yang memegang tautannya bisa menonton.
+              Siapa pun yang memegang linknya bisa menonton.
             </li>
             <li>Tautan Google Drive ditolak.</li>
             <li>Kosong = diputar dari berkas Supabase kalau ada, dan itu memakan kuota pengiriman data.</li>

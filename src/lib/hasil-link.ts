@@ -416,7 +416,7 @@ export async function nonaktifkanUserPeminta(userId: string, olehId: string): Pr
         reviewerId: olehId,
         action: ReviewAction.COMMENT,
         note:
-          `Tautan hasil untuk ${user.nama} dicabut karena user itu dinonaktifkan dari lowongan. ` +
+          `Link hasil untuk ${user.nama} dicabut karena user itu dinonaktifkan dari lowongan. ` +
           'Mengaktifkannya kembali tidak memulihkan link ini. Hasilnya harus dikirim ulang.',
       })),
     });
@@ -704,7 +704,7 @@ export async function cabutTautanHasil(args: { sessionId: string; positionUserId
     select: { id: true, nama: true, revokedAt: true },
   });
   if (!tautan) throw new HasilLinkError('Link untuk user ini belum pernah dibuat.', 404);
-  if (tautan.revokedAt) throw new HasilLinkError(`Tautan ${tautan.nama} sudah dicabut.`, 409);
+  if (tautan.revokedAt) throw new HasilLinkError(`Link ${tautan.nama} sudah dicabut.`, 409);
   await prisma.$transaction([
     prisma.resultLink.update({
       where: { id: tautan.id },

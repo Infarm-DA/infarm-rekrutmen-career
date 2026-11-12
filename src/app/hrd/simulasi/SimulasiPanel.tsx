@@ -342,7 +342,7 @@ export default function SimulasiPanel({
           onLanjut={() => hapus(tanyaHapus.id)}
         >
           <p className="m-0">
-            Simulasi ini beserta seluruh jawabannya dihapus dan tautannya berhenti bekerja. Tidak bisa
+            Simulasi ini beserta seluruh jawabannya dihapus dan linknya berhenti bekerja. Tidak bisa
             dibatalkan.
           </p>
           {tanyaHapus.mode === 'REKAM_VIDEO' && (

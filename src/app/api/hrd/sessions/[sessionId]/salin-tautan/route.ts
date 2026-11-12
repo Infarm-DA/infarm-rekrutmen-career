@@ -26,7 +26,7 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
     where: { testSessionId: params.sessionId, positionUserId: parsed.data.positionUserId, revokedAt: null },
     select: { tokenId: true, positionUser: { select: { nama: true } } },
   });
-  if (!tautan) return NextResponse.json({ message: 'Belum ada tautan yang berlaku untuk user ini. Kirim dulu.' }, { status: 404 });
+  if (!tautan) return NextResponse.json({ message: 'Belum ada link yang berlaku untuk user ini. Kirim dulu.' }, { status: 404 });
 
   await prisma.reviewLog.create({
     data: {
@@ -34,7 +34,7 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
       testResultId: null,
       reviewerId: user.id,
       action: ReviewAction.COMMENT,
-      note: `Menyalin tautan hasil untuk ${tautan.positionUser.nama} (lingkungan uji).`,
+      note: `Menyalin link hasil untuk ${tautan.positionUser.nama} (lingkungan uji).`,
     },
   });
   return NextResponse.json({ ok: true, tautan: rebuildResultLink(tautan.tokenId) });

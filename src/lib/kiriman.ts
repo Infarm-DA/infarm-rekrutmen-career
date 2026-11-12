@@ -832,7 +832,7 @@ function nilaiButir(b: BarisAntrean, olehId: string, sekarang: Date, bahan: Baha
   if (b.jenis === JenisKirimanDb.PRESCREENING_WA) {
     const pre = posisiTab.lamaran.prescreening;
     if (pre && (!pre.lewatWa || pre.hasilTinjauan)) {
-      return { ok: false, alasan: 'Keputusan prescreening kandidat ini sudah dicatat, atau ia memegang tautan aplikasi.' };
+      return { ok: false, alasan: 'Keputusan prescreening kandidat ini sudah dicatat, atau ia memegang link aplikasi.' };
     }
     return { ok: true, tokenId: null, sesiId: null };
   }
@@ -864,13 +864,13 @@ function nilaiButir(b: BarisAntrean, olehId: string, sekarang: Date, bahan: Baha
   }
 
   if (b.jenis === JenisKirimanDb.PRESCREENING) {
-    if (!b.screeningId) return { ok: false, alasan: 'Butir ini tidak menunjuk tautan prescreening mana pun.' };
+    if (!b.screeningId) return { ok: false, alasan: 'Butir ini tidak menunjuk link prescreening mana pun.' };
     const t = bahan.tautan;
-    if (!t || !t.tokenId) return { ok: false, alasan: 'Tautan prescreeningnya sudah tidak ada.' };
-    if (t.status !== StatusScreening.MENUNGGU) return { ok: false, alasan: 'Tautan prescreeningnya sudah dijawab.' };
-    if (t.expiresAt <= sekarang) return { ok: false, alasan: 'Tautan prescreeningnya sudah kedaluwarsa.' };
+    if (!t || !t.tokenId) return { ok: false, alasan: 'Link prescreeningnya sudah tidak ada.' };
+    if (t.status !== StatusScreening.MENUNGGU) return { ok: false, alasan: 'Link prescreeningnya sudah dijawab.' };
+    if (t.expiresAt <= sekarang) return { ok: false, alasan: 'Link prescreeningnya sudah kedaluwarsa.' };
     if (b.sidikLink && t.tokenHash && b.sidikLink !== sidikLink(t.tokenHash)) {
-      return { ok: false, alasan: 'Tautan prescreeningnya sudah diganti sesudah butir ini disiapkan.' };
+      return { ok: false, alasan: 'Link prescreeningnya sudah diganti sesudah butir ini disiapkan.' };
     }
     return { ok: true, tokenId: t.tokenId, sesiId: null };
   }

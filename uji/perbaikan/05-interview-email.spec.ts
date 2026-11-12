@@ -139,7 +139,7 @@ test.describe.serial('Undangan interview — satu jendela', () => {
     // aplikasi"; formulir lewat WhatsApp supaya kandidat tetap TIDAK menerima email.
     await saklar.getByRole('button', { name: 'Sudah dikabari di luar aplikasi' }).click();
     await dlg.getByPlaceholder('mis. ditelepon 27/10 pukul 10.15').fill('ditelepon HRD (uji)');
-    await dlg.getByRole('group', { name: 'Kirim tautan formulir lewat' }).getByRole('button', { name: 'WhatsApp', exact: true }).click();
+    await dlg.getByRole('group', { name: 'Kirim link formulir lewat' }).getByRole('button', { name: 'WhatsApp', exact: true }).click();
     const sebelum = suratTertahan().length;
     await dlg.getByRole('button', { name: /^Simpan & / }).click();
     const tanya = page.getByRole('dialog', { name: /kirim undangan/ });

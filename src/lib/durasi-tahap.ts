@@ -184,7 +184,7 @@ export const DEFINISI_BAGIAN: readonly DefinisiBagian[] = [
   {
     kunci: 'TEKNIS_TERBIT',
     tahap: 'TES_TEKNIS',
-    label: 'Masuk tab → tautan terbit',
+    label: 'Masuk tab → link dibuat',
     pihak: 'HRD',
     awal: masuk('TES_TEKNIS'),
     akhir: di('TES_TEKNIS', ['link_terbit']),
@@ -192,7 +192,7 @@ export const DEFINISI_BAGIAN: readonly DefinisiBagian[] = [
   {
     kunci: 'TEKNIS_JAWAB',
     tahap: 'TES_TEKNIS',
-    label: 'Tautan terbit → kandidat menjawab',
+    label: 'Link dibuat → kandidat menjawab',
     pihak: 'KANDIDAT',
     awal: di('TES_TEKNIS', ['link_terbit']),
     akhir: di('TES_TEKNIS', ['menjawab']),
