@@ -111,6 +111,13 @@ type Props = {
    * `kembali` = alamat daftar tes.
    */
   tesTeknis?: { alamat: string; kembali: string } | null;
+  /**
+   * Link tes teknis LAMA lewat `/s/` (jenis UJIAN, terbit sebelum alur gabung):
+   * judulnya "Tes teknis", bukan "Form screening" (12 November 2026, pertanyaan
+   * HRD nomor 4 di COPY_AUDIT.md). Hanya judul — jalur kirim & isiannya tetap
+   * milik `/s/`.
+   */
+  tesTeknisLama?: boolean;
 };
 
 const kotak =
@@ -131,6 +138,7 @@ export default function FormScreeningKandidat({
   dataDiri = false,
   sementara = null,
   tesTeknis = null,
+  tesTeknisLama = false,
 }: Props) {
   const alamat = tesTeknis?.alamat ?? `/api/screening/${token}`;
   const s0 = sementara?.isian;
@@ -425,7 +433,7 @@ export default function FormScreeningKandidat({
           {/* Formulir data diri berjudul sendiri (30 Oktober 2026, keputusan
               pemilik): "Form screening" terbaca seperti tahap seleksi yang
               sudah lewat bagi orang yang baru diundang interview. */}
-          <h1 className="text-judul-modal font-bold text-tinta">{tesTeknis ? 'Tes teknis' : dataDiri ? JUDUL_DATA_DIRI : TANPA_NASKAH.judul}</h1>
+          <h1 className="text-judul-modal font-bold text-tinta">{tesTeknis || tesTeknisLama ? 'Tes teknis' : dataDiri ? JUDUL_DATA_DIRI : TANPA_NASKAH.judul}</h1>
           <p className="mt-1 text-dasar text-tinta-redup">
             Isi paling lambat <strong>{berlakuSampai}</strong>. Sesudah itu link ini tidak bisa
             dibuka lagi.

@@ -1,4 +1,4 @@
-import { StatusScreening } from '@prisma/client';
+import { JenisTautan, StatusScreening } from '@prisma/client';
 import { bukaTautan, catatAkses, pesanTolak, pilihanLowongan, tautanFormulirDataDiri } from '@/lib/screening-link';
 import { isianBakuUntuk } from '@/lib/screening';
 import { bacaSementara } from '@/lib/isian-sementara';
@@ -132,6 +132,7 @@ export default async function HalamanScreening({ params }: { params: { token: st
         awal={awal}
         berlakuSampai={tanggalPanjang(tautan.expiresAt)}
         dataDiri={dataDiri}
+        tesTeknisLama={tautan.jenis === JenisTautan.UJIAN}
         sementara={sementara}
       />
     </>
