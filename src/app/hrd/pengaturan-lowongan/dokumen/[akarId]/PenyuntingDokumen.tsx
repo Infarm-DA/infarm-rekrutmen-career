@@ -463,7 +463,7 @@ export default function PenyuntingDokumen({
                 terkunci
                   ? pesanKunciDokumen(terkunciDi)
                   : samaDenganBerlaku
-                  ? `Isinya sama persis dengan versi ${versiBerlaku} yang berlaku — tidak ada yang perlu disimpan`
+                  ? `Isinya sama persis dengan versi ${versiBerlaku} yang berlaku. Tidak ada yang perlu disimpan`
                   : masalah.length > 0
                     ? `${masalah.length} hal perlu dibetulkan dulu`
                     : undefined
@@ -482,7 +482,7 @@ export default function PenyuntingDokumen({
             <IconGembok className="mt-0.5 h-4 w-4 shrink-0 text-zinc-500" />
             <span>
               <strong>{pesanKunciDokumen(terkunciDi)}</strong> Kandidat yang sudah menerima link tetap memakai
-              versi yang mereka terima. Simpan draf tetap boleh; untuk isi baru, gandakan dokumen ini lalu
+              versi yang mereka terima. Simpan draf tetap boleh. Untuk isi baru, gandakan dokumen ini lalu
               pasang salinannya di lowongan yang belum terkunci.
             </span>
           </p>
@@ -542,7 +542,7 @@ export default function PenyuntingDokumen({
           ) : peran === 'UJIAN' ? (
             <>
               Dikerjakan kandidat lewat tautan aplikasi setelah psikotes. Jawaban tersimpan dan ditinjau HRD di
-              pop-up Tinjau jawaban. Tidak ada kunci jawaban; HRD yang menilai.
+              pop-up Tinjau jawaban. Tidak ada kunci jawaban. HRD yang menilai.
             </>
           ) : (
             <>
@@ -687,7 +687,7 @@ export default function PenyuntingDokumen({
             </ol>
           )}
           <p className="mt-2 border-t border-zinc-100 px-1 pt-2 text-meta text-tinta-redup">
-            Seret untuk mengubah urutan — judul bagian ikut membawa isinya. Nomor dihitung ulang otomatis.
+            Seret untuk mengubah urutan. Judul bagian ikut membawa isinya. Nomor dihitung ulang otomatis.
           </p>
         </aside>
 
@@ -736,7 +736,7 @@ export default function PenyuntingDokumen({
                 <label className={`block ${KELAS_LABEL}`} htmlFor="petunjuk">
                   Petunjuk pengerjaan{' '}
                   <span className="font-normal normal-case tracking-normal text-tinta-redup">
-                    — tampil di halaman pertama, sebelum soal
+                    (tampil di halaman pertama, sebelum soal)
                   </span>
                 </label>
                 <textarea
@@ -826,8 +826,8 @@ export default function PenyuntingDokumen({
           <details className={`${KELAS_KARTU} p-4`}>
             <summary className="cursor-pointer text-isi font-medium text-tinta">Tempel banyak pertanyaan sekaligus</summary>
             <p className="mt-2 text-meta text-tinta-redup">
-              Satu baris jadi satu pertanyaan; baris berawalan <code>#</code> jadi judul bagian. Semua baris memakai satu
-              bentuk jawaban — betulkan per kartu sesudahnya.
+              Satu baris jadi satu pertanyaan. Baris berawalan <code>#</code> jadi judul bagian. Semua baris memakai satu
+              bentuk jawaban, betulkan per kartu sesudahnya.
             </p>
             <textarea
               value={tempel}
@@ -907,7 +907,7 @@ export default function PenyuntingDokumen({
               <p className="text-meta text-tinta-redup">
                 {peran === 'FORM'
                   ? 'Seperti yang dilihat kandidat, lebar layar ponsel. Isian baku tampil di atasnya.'
-                  : 'Seperti yang dilihat kandidat di halaman tautan. Isiannya bisa dicoba; tidak ada yang tersimpan.'}
+                  : 'Seperti yang dilihat kandidat. Isiannya bisa dicoba, tanpa tersimpan.'}
               </p>
               <div className={`rounded-lg bg-brand-50 p-3 ${peran === 'FORM' ? 'mx-auto max-w-[340px]' : ''}`}>
                 <div className="space-y-4 rounded-lg bg-white p-4">
@@ -966,7 +966,7 @@ export default function PenyuntingDokumen({
                 Coba isi seperti kandidat
               </button>
               <p className="text-meta text-tinta-redup">
-                Memakai isi yang sedang disunting — pertanyaan yang belum disimpan ikut dicoba. Tidak ada yang
+                Memakai isi yang sedang disunting. Pertanyaan yang belum disimpan ikut dicoba. Tidak ada yang
                 tersimpan atau dikirim.
               </p>
               <p className="text-meta text-tinta-redup">Nomor soal dihitung menyeluruh di semua bagian satu tautan.</p>
@@ -1319,7 +1319,7 @@ function KartuPertanyaan({
 
       <label className="block">
         <span className="text-meta text-tinta-redup">
-          {peran === 'FORM' ? 'Keterangan untuk kandidat (opsional)' : 'Keterangan untuk kandidat — opsional, tampil di bawah pertanyaan'}
+          {peran === 'FORM' ? 'Keterangan untuk kandidat (opsional)' : 'Keterangan untuk kandidat (opsional, tampil di bawah pertanyaan)'}
         </span>
         <input
           value={p.hint ?? ''}

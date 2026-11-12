@@ -228,8 +228,8 @@ async function TabPrescreening({ pilih, tampilDitutup }: { pilih?: string; tampi
                         {ada
                           ? `${aktif} versi aktif${versi.length > aktif ? ` · ${versi.length - aktif} nonaktif` : ''}`
                           : versi.length > 0
-                            ? 'tidak ada versi aktif — belum bisa dikirimi prescreening'
-                            : 'belum ada template — belum bisa dikirimi prescreening'}
+                            ? 'tidak ada versi aktif, belum bisa dikirimi prescreening'
+                            : 'belum ada template, belum bisa dikirimi prescreening'}
                       </span>
                       {tutup && (
                         <span className="block text-meta text-tinta-redup">
@@ -324,9 +324,9 @@ async function TabUmum({ jenis }: { jenis: 'PSIKOTES' | 'PENOLAKAN' | 'UJIAN' })
         dipakai={jenis === 'PENOLAKAN' ? 'dipakai semua lowongan & semua tahap' : 'dipakai semua lowongan'}
         keterangan={
           jenis === 'PSIKOTES'
-            ? 'Satu template untuk link psikotes dan tes teknis. {{isi_tes}} terisi menurut lowongan kandidat: psikotes saja, tes teknis saja, atau keduanya — jadi tidak perlu template per lowongan. Dipakai juga untuk "Kirim link tes teknis" dan Kirim ulang.'
+            ? 'Satu template untuk link psikotes dan tes teknis. {{isi_tes}} terisi menurut paket lowongan kandidat. Dipakai juga untuk "Kirim link tes teknis" dan Kirim ulang.'
             : jenis === 'UJIAN'
-              ? 'Hanya untuk tautan ujian ALUR LAMA (tab "Tes teknis (alur lama)"). Kandidat alur gabung menerima tes teknisnya lewat template undangan psikotes & tes teknis.'
+              ? 'Hanya untuk link tes teknis alur lama (tab "Tes teknis (alur lama)"). Kandidat alur baru menerima tes teknis lewat template Undangan psikotes & tes teknis.'
               : 'Satu bunyi untuk tahap mana pun. Template per tahap belum tersedia.'
         }
       />

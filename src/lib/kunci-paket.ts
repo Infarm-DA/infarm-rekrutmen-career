@@ -58,7 +58,7 @@ export function pesanKunciDokumen(lowongan: readonly string[]): string {
 export function periksaUbahDokumen(d: { lowongan: readonly string[]; darurat: DaruratPaket | null }): string | null {
   if (d.lowongan.length === 0) return null;
   if (!d.darurat) {
-    return `${pesanKunciDokumen(d.lowongan)} Simpan draf tetap boleh; untuk isi baru, gandakan dokumen ini lalu pasang salinannya di lowongan yang belum terkunci.`;
+    return `${pesanKunciDokumen(d.lowongan)} Simpan draf tetap boleh. Untuk isi baru, gandakan dokumen ini lalu pasang salinannya di lowongan yang belum terkunci.`;
   }
   if (!d.darurat.admin) return 'Jalan darurat membuka kunci dokumen hanya untuk admin.';
   return periksaAlasanBuka(d.darurat.alasan);

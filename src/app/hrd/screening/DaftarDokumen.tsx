@@ -575,7 +575,7 @@ export default function DaftarDokumen({
       {riwayat && (
         <Modal
           tutup={() => setRiwayat(null)}
-          judul={`Riwayat versi — ${riwayat.judul || '(belum diberi judul)'}`}
+          judul={`Riwayat versi · ${riwayat.judul || '(belum diberi judul)'}`}
           keterangan="Versi yang sudah terbit tidak bisa disunting. Yang berlaku dipakai pengiriman berikutnya."
         >
           <ul className="divide-y divide-zinc-100">
@@ -720,7 +720,7 @@ export default function DaftarDokumen({
                   const lowongan = Array.isArray(out.lowongan) ? (out.lowongan as string[]) : [];
                   setKabar(
                     (out.cara === 'ARSIP'
-                      ? `"${out.judul}" dikeluarkan dari pustaka. Sudah dikirim ke ${out.dipakaiKandidat} kandidat, jadi pertanyaannya TIDAK dihapus — jawaban yang sudah masuk tetap bisa dibaca lengkap.`
+                      ? `"${out.judul}" dikeluarkan dari pustaka. Sudah dikirim ke ${out.dipakaiKandidat} kandidat, jadi pertanyaannya tidak dihapus. Jawaban yang sudah masuk tetap bisa dibaca lengkap.`
                       : `"${out.judul}" dihapus beserta ${out.versi} versinya.`) +
                       (lowongan.length > 0 ? ` Dilepaskan dari ${lowongan.length} lowongan: ${lowongan.join(', ')}.` : ''),
                   );

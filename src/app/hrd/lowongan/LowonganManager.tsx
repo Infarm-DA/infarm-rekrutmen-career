@@ -292,7 +292,7 @@ function BukaLowonganBaru({
   const nama = namaLowongan(jabatan, posisi);
 
   async function simpan() {
-    if (!nama) return setError('Jenjang jabatan dan posisi wajib diisi — keduanya menyusun nama lowongannya.');
+    if (!nama) return setError('Jenjang jabatan dan posisi wajib diisi.');
     setBusy(true);
     setError(null);
     const res = await fetch('/api/hrd/lowongan', {

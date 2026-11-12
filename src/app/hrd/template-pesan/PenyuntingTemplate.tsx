@@ -354,7 +354,7 @@ export default function PenyuntingTemplate({
       ok: true,
       teks: aktif
         ? `${sebutanVersi(versi)} ikut dirotasi.`
-        : `${sebutanVersi(versi)} tidak ikut rotasi lagi — tetap tersimpan.`,
+        : `${sebutanVersi(versi)} tidak ikut rotasi lagi. Versinya tetap tersimpan.`,
     });
     router.refresh();
   }
@@ -584,7 +584,7 @@ export default function PenyuntingTemplate({
                 ) : (
                   <>
                     <Lencana nada="netral">bawaan aplikasi</Lencana> Belum ada template tersimpan untuk saluran
-                    ini — yang terkirim sekarang naskah bawaan di bawah.
+                    ini. Yang terkirim sekarang naskah bawaan di bawah.
                   </>
                 )}
               </p>
@@ -844,23 +844,23 @@ export default function PenyuntingTemplate({
             {pratinjau.kosong.length > 0 && (
               <p className="mt-2 text-meta text-amber-800">
                 Kosong di pratinjau: {pratinjau.kosong.map((k) => `{{${k}}}`).join(', ')}
-                {pratinjau.kosong.includes('sow') && ' — lowongan ini belum punya tautan SoW'}
-                {pratinjau.kosong.includes('pertanyaan') && ' — belum ada soal prescreening yang terbit'}.
+                {pratinjau.kosong.includes('sow') && ' (lowongan ini belum punya link SoW)'}
+                {pratinjau.kosong.includes('pertanyaan') && ' (belum ada soal prescreening yang terbit)'}.
               </p>
             )}
             <p className="mt-2 text-meta text-tinta-redup">
               Nama kandidatnya contoh.{' '}
               {jenis === 'PRESCREENING_WA'
-                ? 'Pertanyaan diambil dari prescreening yang dipasang di lowongan; SoW dari tautan di Rincian lowongan — keduanya data sungguhan.'
+                ? 'Pertanyaan dan link SoW diambil dari lowongan ini, bukan contoh.'
                 : jenis === 'UNDANGAN_INTERVIEW' && saluran === 'WHATSAPP'
-                  ? 'Jadwalnya contoh — saat dikirim, tanggal, jam, dan tempat dibaca dari jadwal kandidat.'
+                  ? 'Jadwalnya contoh. Saat dikirim, tanggal, jam, dan tempat diambil dari jadwal kandidat.'
                   : jenis === 'UNDANGAN_INTERVIEW'
                   ? /\{\{\s*rincian\s*\}\}/.test(isian.isi)
                     ? 'Jadwal dan link formulir disisipkan di tempat {{rincian}}. Jadwal di sini hanya contoh.'
-                    : 'Tanpa {{rincian}}, surat ini tidak memuat jadwal — sisipkan penandanya di tempat rincian jadwal seharusnya muncul.'
+                    : 'Tanpa {{rincian}}, surat ini tidak memuat jadwal. Sisipkan penandanya di tempat jadwal seharusnya muncul.'
                   : jenis === 'PSIKOTES'
-                    ? `{{isi_tes}} terisi "${penandaContoh?.isi_tes ?? ''}"; {{aturan_waktu}} ${penandaContoh?.aturan_waktu ? 'terisi kalimat batas waktu psikotes' : 'kosong — barisnya hilang (tes teknis tidak dihitung waktunya)'}. Saat dikirim, keduanya mengikuti lowongan (atau isi link) kandidat. Tautan kandidat baru diterbitkan saat dikirim.`
-                    : 'Tautan kandidat baru diterbitkan saat dikirim.'}
+                    ? `{{isi_tes}} terisi "${penandaContoh?.isi_tes ?? ''}"; {{aturan_waktu}} ${penandaContoh?.aturan_waktu ? 'terisi kalimat batas waktu psikotes' : 'kosong, barisnya hilang (tes teknis tidak dihitung waktunya)'}. Saat dikirim, keduanya mengikuti lowongan (atau isi link) kandidat. Tautan kandidat baru diterbitkan saat dikirim.`
+                    : 'Link kandidat baru dibuat saat dikirim.'}
             </p>
           </>
         ) : (
@@ -887,7 +887,7 @@ export default function PenyuntingTemplate({
             setMulai(true);
             setKabar({
               ok: true,
-              teks: `${jumlah} versi disalin dalam keadaan NONAKTIF — baca dulu, lalu centang "Aktif dalam rotasi".`,
+              teks: `${jumlah} versi disalin dalam keadaan nonaktif. Baca dulu, lalu centang "Aktif dalam rotasi".`,
             });
             router.refresh();
           }}

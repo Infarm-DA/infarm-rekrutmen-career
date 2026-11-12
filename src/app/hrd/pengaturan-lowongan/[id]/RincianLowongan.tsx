@@ -645,8 +645,8 @@ export default function RincianLowongan({
                 nilai={draf.modePrescreening}
                 onPilih={(m) => ubah({ modePrescreening: m })}
                 pilihan={[
-                  { kunci: 'WHATSAPP', teks: 'Lewat WhatsApp — jawaban tidak disimpan' },
-                  { kunci: 'APLIKASI', teks: 'Lewat aplikasi — jawaban tersimpan' },
+                  { kunci: 'WHATSAPP', teks: 'Lewat WhatsApp, jawaban tidak disimpan' },
+                  { kunci: 'APLIKASI', teks: 'Lewat aplikasi, jawaban tersimpan' },
                 ]}
               />
 
@@ -696,7 +696,7 @@ export default function RincianLowongan({
                 </div>
               ) : (
                 <p className={catatan}>
-                  Tautan form di aplikasi — jawaban kandidat tersimpan dan ditinjau lewat “Tinjau
+                  Link form di aplikasi. Jawaban kandidat tersimpan dan ditinjau lewat “Tinjau
                   jawaban”. Lowongan tanpa soal prescreening melewati tahap Lolos CV.
                 </p>
               )}
@@ -716,7 +716,7 @@ export default function RincianLowongan({
                     judul: f.judul,
                     keterangan:
                       f.versiAktif === null
-                        ? 'belum terbit — akan dilewati'
+                        ? 'belum terbit, akan dilewati'
                         : `v${f.versiAktif} berlaku · ${f.soalBerlaku.filter((s) => !adalahJudul(s.bentuk)).length} soal`,
                     peringatan: f.versiAktif === null,
                   }))}
@@ -848,7 +848,7 @@ export default function RincianLowongan({
                   pilihan={pilihanUjian.map((f) => ({
                     kunci: f.akarId,
                     judul: f.judul,
-                    keterangan: f.versiAktif === null ? 'belum terbit — akan dilewati' : `v${f.versiAktif} berlaku`,
+                    keterangan: f.versiAktif === null ? 'belum terbit, akan dilewati' : `v${f.versiAktif} berlaku`,
                     peringatan: f.versiAktif === null,
                   }))}
                   terpilih={draf.ujianIds}
@@ -870,7 +870,7 @@ export default function RincianLowongan({
                   pilihan={pilihanForm.map((f) => ({
                     kunci: f.akarId,
                     judul: f.judul,
-                    keterangan: f.versiAktif === null ? 'belum terbit — akan dilewati' : `v${f.versiAktif} berlaku`,
+                    keterangan: f.versiAktif === null ? 'belum terbit, akan dilewati' : `v${f.versiAktif} berlaku`,
                     peringatan: f.versiAktif === null,
                   }))}
                   terpilih={draf.formIds}
@@ -893,9 +893,9 @@ export default function RincianLowongan({
             <Perjalanan tahap="Lolos CV" dipakai={!!dipakai('LOLOS_CV')}>
               {dipakai('LOLOS_CV')
                 ? lewatWa
-                  ? `pertanyaan prescreening${sow.ok && sow.nilai ? ' + tautan SoW' : ''} lewat WhatsApp; HRD mencatat keputusan`
-                  : `tautan prescreening${naskahDipilih ? ' + SoW' : ''} di aplikasi; HRD meninjau jawaban`
-                : 'dilewati — lowongan ini tanpa prescreening'}
+                  ? `pertanyaan prescreening${sow.ok && sow.nilai ? ' + link SoW' : ''} lewat WhatsApp, HRD mencatat keputusan`
+                  : `link prescreening${naskahDipilih ? ' + SoW' : ''} di aplikasi, HRD meninjau jawaban`
+                : 'dilewati (lowongan ini tanpa prescreening)'}
             </Perjalanan>
             <Perjalanan tahap="Psikotes" dipakai={!!dipakai('PSIKOTES')}>
               {dipakai('PSIKOTES')

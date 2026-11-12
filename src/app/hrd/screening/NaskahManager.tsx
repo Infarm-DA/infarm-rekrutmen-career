@@ -210,7 +210,7 @@ export default function NaskahManager({
           'Kalau lolos, kami akan menghubungi Anda.',
       });
       setJudulBaru('');
-      setKabar('Naskah baru dibuat. Isinya masih kosong — belum bisa dibuka kandidat mana pun.');
+      setKabar('Naskah baru dibuat. Isinya masih kosong, belum bisa dibuka kandidat mana pun.');
     }
   }
 
@@ -236,7 +236,7 @@ export default function NaskahManager({
     if (!tersimpan) return;
 
     if (mode === 'SIMPAN') {
-      setKabar('Draf tersimpan. Belum bisa dibuka kandidat — tekan Terbitkan untuk itu.');
+      setKabar('Draf tersimpan. Belum bisa dibuka kandidat sampai Anda menekan Terbitkan.');
       return;
     }
 
@@ -259,7 +259,7 @@ export default function NaskahManager({
           ? `Terbit sebagai versi ${out.versi} dan langsung berlaku, karena belum ada versi yang berlaku.`
           : out.berlaku
             ? `Terbit sebagai versi ${out.versi} dan sejak sekarang inilah yang dibaca kandidat pada lowongan yang memakai naskah ini.`
-            : `Terbit sebagai versi ${out.versi}, tapi BELUM berlaku — kandidat masih menerima versi yang lama. Tekan "Berlakukan versi ini" kalau sudah waktunya.`,
+            : `Terbit sebagai versi ${out.versi}, tapi belum berlaku. Kandidat masih menerima versi lama.`,
       );
     }
   }
@@ -313,7 +313,7 @@ export default function NaskahManager({
     const lowongan = Array.isArray(out.lowongan) ? (out.lowongan as string[]) : [];
     setKabar(
       (out.cara === 'ARSIP'
-        ? `"${out.judul}" dikeluarkan dari pustaka. ${out.dipakaiKandidat} kandidat sudah menyetujuinya, jadi naskahnya TIDAK dihapus — jawaban mereka tetap bisa dibuka seperti semula. Yang hilang hanya tempatnya di daftar ini dan di Rincian lowongan.`
+        ? `"${out.judul}" dikeluarkan dari pustaka. ${out.dipakaiKandidat} kandidat sudah menyetujuinya, jadi naskahnya tidak dihapus. Jawaban mereka tetap bisa dibuka seperti semula. Yang hilang hanya tempatnya di daftar ini dan di Rincian lowongan.`
         : `"${out.judul}" dihapus beserta ${out.versi} versinya. Belum ada kandidat yang menyetujuinya, jadi tidak ada yang hilang.`) +
         (lowongan.length > 0
           ? ` Dilepaskan dari ${lowongan.length} lowongan: ${lowongan.join(', ')}. Prescreening lowongan itu tetap terkirim, tanpa SoW.`
@@ -591,7 +591,7 @@ export default function NaskahManager({
                     Pilih satu naskah di sebelah kiri.
                   </p>
                   <p className="mx-auto mt-2 max-w-md text-isi text-tinta-redup">
-                    Isinya muncul di sini persis seperti yang akan dibaca kandidat — termasuk tebal,
+                    Isinya muncul di sini persis seperti yang akan dibaca kandidat, termasuk tebal,
                     miring, dan perataannya.
                   </p>
                 </div>
@@ -625,7 +625,7 @@ export default function NaskahManager({
             {masalah.length > 0 && (
               <div className="border-b border-amber-200 bg-amber-50 px-5 py-3">
                 <p className="text-isi font-semibold text-amber-900">
-                  Belum bisa diterbitkan — {masalah.length} hal perlu dibereskan:
+                  Belum bisa diterbitkan. {masalah.length} hal perlu dibereskan:
                 </p>
                 <ul className="mt-1.5 space-y-0.5 text-isi text-amber-900">
                   {masalah.map((m, i) => (
@@ -731,7 +731,7 @@ export default function NaskahManager({
                     className={`mt-1 ${kotakIsian}`}
                   />
                   <p className="mt-1 text-meta text-tinta-redup">
-                    Jangan menjanjikan link tes langsung terkirim — jawabannya ditinjau dulu.
+                    Jangan menjanjikan link tes langsung terkirim. Jawabannya ditinjau dulu.
                   </p>
                 </div>
               </div>
@@ -762,7 +762,7 @@ export default function NaskahManager({
                   disabled={busy !== null || masalah.length > 0}
                   title={
                     masalah.length > 0
-                      ? 'Masih ada yang perlu dibereskan — daftarnya di atas.'
+                      ? 'Masih ada yang perlu dibereskan. Daftarnya di atas.'
                       : 'Dibekukan dan diberi nomor versi, tapi kandidat masih menerima versi yang berlaku sekarang.'
                   }
                   className={kelasTombol('sekunder', 'sedang')}
@@ -775,7 +775,7 @@ export default function NaskahManager({
                   disabled={busy !== null || masalah.length > 0}
                   title={
                     masalah.length > 0
-                      ? 'Masih ada yang perlu dibereskan — daftarnya di atas.'
+                      ? 'Masih ada yang perlu dibereskan. Daftarnya di atas.'
                       : 'Sejak ditekan, inilah naskah yang diterima kandidat.'
                   }
                   className={kelasTombol('utama', 'sedang')}

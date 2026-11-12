@@ -130,7 +130,7 @@ export default function SalinVersi({
             )}
           </select>
           <span className="mt-1 block text-meta text-tinta-redup">
-            Lowongan yang ditutup tetap bisa jadi sumber — mis. menyalin pesan periode lalu ke lowongan baru untuk
+            Lowongan yang ditutup tetap bisa jadi sumber, mis. menyalin pesan periode lalu ke lowongan baru untuk
             posisi yang sama.
           </span>
         </label>

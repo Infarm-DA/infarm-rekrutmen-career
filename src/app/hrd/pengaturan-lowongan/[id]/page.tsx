@@ -190,8 +190,8 @@ export default async function RincianLowonganPage({ params }: { params: { id: st
         {tanda && berjalan > 0 && (
           <>
             {' '}
-            — lowongan ini {tanda.teks === 'lowongan ditutup' ? 'sudah ditutup' : 'lewat tanggal tutupnya'},
-            tapi proses mereka tetap jalan; barisnya di Progress rekrutmen bertanda “{tanda.teks}”.
+            Lowongan ini {tanda.teks === 'lowongan ditutup' ? 'sudah ditutup' : 'lewat tanggal tutupnya'},
+            tapi proses mereka tetap jalan. Barisnya di Progress rekrutmen bertanda “{tanda.teks}”.
           </>
         )}
       </p>
