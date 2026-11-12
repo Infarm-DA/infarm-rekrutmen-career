@@ -2337,3 +2337,312 @@ Dikunci skrip pemeriksa (`cek:*`, `verify:*`, spec di `uji/`) atau ditetapkan HR
 | src/app/hrd/simulasi/SimulasiPanel.tsx:158 | `${t.jumlahSoal} soal contoh — bukan soal aslinya` | keputusan HRD (CLAUDE.md: Bank soal CONTOH CFIT) |
 | src/app/hrd/simulasi/SimulasiPanel.tsx:182, :251 | Rekam video instruksi · Mulai simulasi | uji/screenshot/foto-psikotes.ts, foto-susulan.ts |
 | src/app/hrd/psikotes/cfit/BankSoalCfit.tsx:166 | Tampilkan kunci | uji/screenshot/foto-psikotes.ts, foto-umum.ts |
+
+---
+
+# Batch 3 — draf (12 November 2026, branch `copy-audit-batch-3`, belum diterapkan)
+
+Cakupan: teks baru di `interview-ringkas` sejak titik percabangan `e9d63b2`, termasuk yang ditambah sesudah penggabungan (jendela jadwal interview, notifikasi pengiriman, dropdown saringan, `IsianTanggal`, B1). Ditambah sisa perbaikan audit yang tidak ikut masuk, penyeragaman "link", kotak antrean WhatsApp, sisa batch 2, dan kotak berwarna di layar baru.
+
+**Cara memilih baris.** Semua teks layar di berkas yang berubah sejak `e9d63b2` dipindai otomatis. Yang ditandai: tanda pisah panjang, titik koma, kata yang dihindari, kalimat lebih dari 18 kata, huruf besar untuk penekanan, dan kata "tautan". Hasil pindaian 725 tanda. Sebagian besar ternyata potongan kode (`throw error;`, nama aksi `'CADANGAN'`, kueri SQL) atau pesan yang hanya tampil ke pengembang (`lingkungan.ts`, log server), jadi dibuang. **Baris yang sudah sesuai aturan tidak dicantumkan.**
+
+Tanda pisah panjang yang dipakai sebagai **penanda nilai kosong** (`'—'` sendirian di sel atau di `?? '—'`) dibiarkan. Itu bukan tanda pisah kalimat.
+
+Baris bertanda [P6-dicek] berarti teks lamanya **salah** menurut kode, bukan sekadar gaya.
+
+## 15 contoh sebelum → sesudah
+
+| # | Tempat | Sebelum | Sesudah |
+|---|---|---|---|
+| 1 | Jendela Jadwal ulang, saluran WhatsApp [P6-dicek] | Panel WhatsApp terbuka sesudah disimpan — Anda yang menekan kirim. | Sesudah disimpan, pesannya masuk antrean WhatsApp. Anda yang menekan kirim. |
+| 2 | Jendela Atur jadwal, saluran WhatsApp | Sesudah disimpan, antrean WhatsApp terbuka: satu “Buka WhatsApp” per kandidat — Anda yang menekan kirim. Tautan formulir ikut di pesan. Penilai tetap menerima email. | Sesudah disimpan, antrean WhatsApp terbuka. Anda membuka dan mengirim pesannya satu per satu. Link formulir ikut di pesan. Penilai tetap menerima email. |
+| 3 | Jendela Atur jadwal, saluran Email | Email dari template Undangan interview ke N kandidat — tercatat terkirim atau gagal per kandidat. Formulir data diri ikut untuk yang belum mengisi, berlaku 14 hari. | Email undangan dikirim ke N kandidat dan tercatat per kandidat. Yang belum mengisi formulir data diri ikut menerima linknya (berlaku 14 hari). |
+| 4 | Jendela Atur jadwal, nomor salah | Nomor WhatsApp belum terbaca: A, B — jadwalnya tetap tersimpan; pesannya baru bisa dibuka setelah nomornya dibetulkan lewat Detail kandidat. | Nomor WhatsApp belum terbaca: A, B. Jadwalnya tetap tersimpan. Betulkan nomornya lewat Detail kandidat untuk membuka pesannya. |
+| 5 | Jendela Atur jadwal, kabar selesai | N jadwal tersimpan — masuk antrean WhatsApp; buka satu per satu. | N jadwal tersimpan. Pesannya masuk antrean WhatsApp. |
+| 6 | Pesan galat antrean WhatsApp & notifikasi [P6-dicek] | …gagal masuk antrean. Kirim lewat “Lihat link tes” di barisnya. | …gagal masuk antrean. Salin linknya lewat menu ⋯ → Salin link. |
+| 7 | Input lamaran, lamaran sudah punya link [P6-dicek] | Lamaran ini sudah punya link tes. Muat ulang halaman, lalu pakai “Lihat link tes” di tab Psikotes. | Lamaran ini sudah punya link tes. Muat ulang halaman, lalu pakai Salin link di menu ⋯. |
+| 8 | Keterangan tab Psikotes & Tes teknis | Satu link: data diri, psikotes, lalu tes teknis (terbuka setelah psikotes selesai). Link dikirim dari sini; paketnya mengikuti lowongan masing-masing. Keputusan diambil setelah keduanya selesai. | Satu link untuk data diri, psikotes, dan tes teknis. Keputusan diambil setelah keduanya selesai. |
+| 9 | Tidak lolos, surat dimatikan | Surat penolakan sedang dimatikan, jadi tidak ada email yang berangkat — hanya dicatat di aplikasi. | Surat penolakan sedang dimatikan. Penolakannya hanya dicatat, tanpa email. |
+| 10 | Perpanjang link, sesudah berhasil | Berlaku sampai X. Linknya tidak berganti; kalau kandidat kehilangan pesannya, salin dan kirimkan lagi dari sini. | Berlaku sampai X. Linknya tetap sama. Kalau kandidat kehilangan pesannya, salin dan kirim lagi dari sini. |
+| 11 | Ganti link | Barisnya bertanda “link baru belum dikirim” sampai link ini benar-benar terkirim — menyalinnya lalu mengirim sendiri tidak melepas tanda itu. | Barisnya bertanda “link baru belum dikirim” sampai link ini terkirim lewat aplikasi. Menyalin lalu mengirim sendiri tidak menghapus tanda itu. |
+| 12 | Hasil Kraepelin (juga di /u) | Nilainya tidak dikurangi, tapi ketelitian di sini diukur dari jawaban sesedikit itu — jangan dibaca setara dengan kandidat yang mengerjakan penuh. | Nilainya tidak dikurangi. Ketelitiannya diukur dari jawaban sesedikit itu, jadi jangan disamakan dengan kandidat yang mengerjakan penuh. |
+| 13 | Rincian lowongan, prescreening lewat aplikasi | tautan prescreening + SoW di aplikasi; HRD meninjau jawaban | link prescreening + SoW di aplikasi, HRD meninjau jawaban |
+| 14 | Template pesan, pratinjau prescreening | Pertanyaan diambil dari prescreening yang dipasang di lowongan; SoW dari tautan di Rincian lowongan — keduanya data sungguhan. | Pertanyaan dan link SoW diambil dari lowongan ini, bukan contoh. |
+| 15 | Kotak antrean WhatsApp (poin 4) | Buka WhatsApp satu per satu dan tekan Kirim sendiri. **Beri jeda antarpesan** supaya nomor Anda tidak ditandai spam. | **Beri jeda antarpesan** supaya nomor Anda tidak ditandai spam. |
+
+## Poin 1 · Teks baru yang belum pernah diaudit
+
+### 1a. Ditulis ulang (per baris)
+
+| file:baris | sekarang | draf baru | catatan |
+|---|---|---|---|
+| src/app/hrd/_ui/JendelaJadwal.tsx:521 | Email dari template Undangan interview ke ${n} kandidat — tercatat terkirim atau gagal per kandidat. Formulir data diri ikut untuk yang belum mengisi, berlaku 14 hari. | Email undangan dikirim ke ${n} kandidat dan tercatat per kandidat. Yang belum mengisi formulir data diri ikut menerima linknya (berlaku 14 hari). | dicek: `formValidForDays: 14` |
+| src/app/hrd/_ui/JendelaJadwal.tsx:523 | Sesudah disimpan, antrean WhatsApp terbuka: satu “Buka WhatsApp” per kandidat — Anda yang menekan kirim. Tautan formulir ikut di pesan. Penilai tetap menerima email. | Sesudah disimpan, antrean WhatsApp terbuka. Anda membuka dan mengirim pesannya satu per satu. Link formulir ikut di pesan. Penilai tetap menerima email. | |
+| src/app/hrd/_ui/JendelaJadwal.tsx:524 | Kandidat sudah tahu jadwalnya. Tautan formulir tetap dikirim lewat saluran di bawah. Penilai tetap menerima email. | Kandidat sudah tahu jadwalnya. Link formulir tetap dikirim lewat saluran di bawah. Penilai tetap menerima email. | link |
+| src/app/hrd/_ui/JendelaJadwal.tsx:528 | Template email interview belum dibuat — buat di Template pesan → Undangan interview. | Template email interview belum dibuat. Buat di Template pesan → Undangan interview. | |
+| src/app/hrd/_ui/JendelaJadwal.tsx:540 | Nomor WhatsApp belum terbaca: {nama} — jadwalnya tetap tersimpan; pesannya baru bisa dibuka setelah nomornya dibetulkan lewat Detail kandidat. | Nomor WhatsApp belum terbaca: {nama}. Jadwalnya tetap tersimpan. Betulkan nomornya lewat Detail kandidat untuk membuka pesannya. | |
+| src/app/hrd/_ui/JendelaJadwal.tsx:120 | Jadwal sedang disimpan satu per satu — jangan tinggalkan halaman ini sampai selesai. | Jadwal sedang disimpan. Jangan tinggalkan halaman ini sampai selesai. | |
+| src/app/hrd/_ui/JendelaJadwal.tsx:241 | ` — belum ada yang dikirim.` · ` — masuk antrean WhatsApp; buka satu per satu.` | `. Belum ada yang dikirim.` · `. Pesannya masuk antrean WhatsApp.` | ekor kabar "N jadwal tersimpan" |
+| src/app/hrd/_ui/JendelaJadwal.tsx:99 | `sudah dijadwalkan ${mulai} — ubah lewat "Jadwalkan ulang"` | `sudah dijadwalkan ${mulai}, ubah lewat "Jadwalkan ulang"` | sebab di daftar "Dilewati" |
+| src/app/hrd/_ui/JendelaJadwal.tsx:266 | `${nama} — ${sebab}` | `${nama} (${sebab})` | |
+| src/app/hrd/_ui/JendelaJadwal.tsx:253 | `Atur jadwal & kirim undangan — ${n} kandidat` | `Atur jadwal & kirim undangan · ${n} kandidat` | judul |
+| src/app/hrd/_ui/JendelaJadwalUlang.tsx:319 | Panel WhatsApp terbuka sesudah disimpan — Anda yang menekan kirim. | Sesudah disimpan, pesannya masuk antrean WhatsApp. Anda yang menekan kirim. | [P6-dicek] kode memasukkan ke antrean (`json.antrean`), bukan membuka panel |
+| src/app/hrd/_ui/JendelaJadwalUlang.tsx:317 | Email “Perubahan jadwal interview” ke ${tujuan} — tercatat terkirim atau gagal. | Email “Perubahan jadwal interview” dikirim ke ${tujuan} dan tercatat. | |
+| src/app/hrd/_ui/JendelaJadwalUlang.tsx:153 | Jadwal baru tersimpan; jadwal lama masuk Riwayat… | Jadwal baru tersimpan. Jadwal lama masuk Riwayat… | |
+| src/app/hrd/_ui/JendelaJadwalUlang.tsx:160 | Nomor WhatsApp kandidat belum terbaca — betulkan lewat Ubah data, lalu Kirim ulang undangan. | Nomor WhatsApp kandidat belum terbaca. Betulkan lewat Ubah data, lalu tekan Kirim ulang undangan. | |
+| src/app/hrd/_ui/JendelaKirimUlang.tsx:66 | Undangan untuk ${nama} masuk antrean WhatsApp — "Undangan dibuka · WhatsApp" tercatat saat dibuka. | Undangan untuk ${nama} masuk antrean WhatsApp. Statusnya tercatat saat pesannya dibuka. | |
+| src/app/hrd/_ui/JendelaKirimUlang.tsx:67 | Nomor WhatsApp ${nama} belum terbaca — betulkan lewat Ubah data, lalu ulangi. | Nomor WhatsApp ${nama} belum terbaca. Betulkan lewat Ubah data, lalu ulangi. | |
+| src/app/hrd/_ui/JendelaKirimUlang.tsx:100 | (belum pernah tercatat — Email) | (belum pernah tercatat, jadi Email) | |
+| src/app/hrd/_ui/JendelaKirimUlang.tsx:115 | Pesan masuk antrean WhatsApp (bilah di atas tabel) — Anda yang membuka WhatsApp dan… | Pesan masuk antrean WhatsApp di bilah atas tabel. Anda yang membuka WhatsApp dan… | |
+| src/app/hrd/_ui/JendelaPerpanjang.tsx:121 | Link tetap sama — kandidat memakai tautan yang sudah dipegangnya. | Link tetap sama. Kandidat memakai link yang sudah diterimanya. | |
+| src/app/hrd/_ui/JendelaPerpanjang.tsx:149 | Berlaku sampai X. Linknya tidak berganti; kalau kandidat kehilangan pesannya, salin dan kirimkan lagi dari sini. | Berlaku sampai X. Linknya tetap sama. Kalau kandidat kehilangan pesannya, salin dan kirim lagi dari sini. | |
+| src/app/hrd/_ui/GantiLink.tsx:72 | Untuk link yang bocor atau salah kirim. Link lama langsung mati — khusus admin. | Untuk link yang bocor atau salah kirim. Link lama langsung mati. Khusus admin. | |
+| src/app/hrd/_ui/GantiLink.tsx:92 | …sampai link ini benar-benar terkirim — menyalinnya lalu mengirim sendiri tidak melepas tanda itu. | …sampai link ini terkirim lewat aplikasi. Menyalin lalu mengirim sendiri tidak menghapus tanda itu. | |
+| src/app/hrd/_ui/GantiLink.tsx:134 | Link lama langsung mati — termasuk kalau kandidat sedang mengerjakan tesnya. Jawaban yang sudah… | Link lama langsung mati, juga saat kandidat sedang mengerjakan tes. Jawaban yang sudah… | |
+| src/app/hrd/_ui/JendelaKeluar.tsx:519 | Alasan ini berlaku untuk semua kandidat — boleh diganti per kandidat lewat pilihan di samping namanya. | Alasan ini berlaku untuk semua kandidat. Ganti per kandidat lewat pilihan di samping namanya. | |
+| src/app/hrd/_ui/JendelaKeluar.tsx:670 | Pesan WhatsApp disiapkan sebagai antrean — Anda yang membuka dan menekan kirim satu per satu. | Pesan WhatsApp masuk antrean. Anda membuka dan mengirimnya satu per satu. | |
+| src/app/hrd/_ui/JendelaKeluar.tsx:672 | Surat penolakan sedang dimatikan, jadi tidak ada email yang berangkat — hanya dicatat di aplikasi. | Surat penolakan sedang dimatikan. Penolakannya hanya dicatat, tanpa email. | "berangkat" |
+| src/app/hrd/_ui/JendelaKeluar.tsx:674 | Kandidat tanpa alamat email tidak menerima surat — hanya dicatat di aplikasi. | Kandidat tanpa alamat email tidak menerima surat. Penolakannya hanya dicatat. | |
+| src/app/hrd/_ui/JendelaKirim.tsx:584 | Link sudah terbit tetapi gagal masuk antrean. Kirim lewat “Lihat link tes” di barisnya. | Link sudah dibuat, tapi gagal masuk antrean. Salin linknya lewat menu ⋯ → Salin link. | [P6-dicek] tombol "Lihat link tes" sudah tidak ada |
+| src/app/hrd/_ui/kiriman-berjalan.ts:219 | ${nama}: link sudah terbit tetapi gagal masuk antrean. Kirim lewat “Lihat link tes” di barisnya. | ${nama}: link sudah dibuat, tapi gagal masuk antrean. Salin linknya lewat menu ⋯ → Salin link. | [P6-dicek] sama |
+| src/lib/lamaran-aksi.ts:223 | Lamaran ini sudah punya link tes. Muat ulang halaman, lalu pakai “Lihat link tes” di tab Psikotes. | Lamaran ini sudah punya link tes. Muat ulang halaman, lalu pakai Salin link di menu ⋯. | [P6-dicek] sama |
+| src/app/hrd/lamaran/page.tsx:1400 | Email tidak akan terkirim, tapi link tes tetap bisa disalin lewat “Lihat link tes”. | Email tidak akan terkirim, tapi link tes tetap bisa disalin lewat Salin link di menu ⋯. | [P6-dicek] sama |
+| src/app/hrd/_ui/JendelaKirim.tsx:640 | Tautan diterbitkan saat antrean disiapkan. Tidak ada yang terkirim otomatis. | Link dibuat saat antrean disiapkan. Tidak ada yang terkirim otomatis. | |
+| src/app/hrd/_ui/JendelaKirim.tsx:1492 | Pesan yang sama — jangan dikirim dua kali | Pesan yang sama. Jangan dikirim dua kali. | |
+| src/app/hrd/_ui/JendelaKirim.tsx:234 · sessions/[sessionId]/SessionActions.tsx:252, :304 | Kirim link psikotes BARU | Kirim link psikotes baru | huruf besar. :304 dicari `uji/f1f2/04-relink.spec.ts`, ubah ujinya bersamaan |
+| src/app/hrd/sessions/[sessionId]/SessionActions.tsx:237 | Link baru ${nama} BELUM dikirim, dan link lamanya sudah mati. Kirim dari tab Psikotes lewat “Kirim link baru”. | Link baru ${nama} belum dikirim, dan link lamanya sudah mati. Kirim dari tab Psikotes lewat “Kirim link baru”. | |
+| src/lib/labels.ts:234 | Satu link: data diri, psikotes, lalu tes teknis (terbuka setelah psikotes selesai). Link dikirim dari sini; paketnya mengikuti lowongan masing-masing. Keputusan diambil setelah keduanya selesai. | Satu link untuk data diri, psikotes, dan tes teknis. Keputusan diambil setelah keduanya selesai. | keterangan tab, maks 2 kalimat |
+| src/lib/labels.ts:241 | Lolos psikotes. Kirim tautan tes teknisnya di sini; yang sudah selesai naik ke atas. | Lolos psikotes. Kirim link tes teknisnya dari sini. Yang sudah selesai ada di atas. | tab Tes teknis (alur lama) |
+| src/lib/labels.ts:250 | …Penilaian user hanya bahan bacaan — Anda boleh memutuskan kapan saja. | …Penilaian user hanya bahan bacaan. Anda boleh memutuskan kapan saja. | |
+| src/lib/labels.ts:110 | Lolos screening — belum dibuatkan link | Lolos screening, belum dibuatkan link | |
+| src/app/hrd/lamaran/LamaranList.tsx:4236 | Tautan gagal diterbitkan. | Link gagal dibuat. | |
+| src/app/hrd/lamaran/LamaranList.tsx:4320 · sessions/[sessionId]/SessionActions.tsx:102 | Browser menolak menyalin — blok teksnya lalu salin manual. | Peramban menolak menyalin. Blok teksnya, lalu salin manual. | |
+| src/app/hrd/lamaran/LamaranList.tsx:5299, :5355 | ${n} kandidat dipindahkan ke tahap berikutnya. Belum ada yang dikirim — kirim dari tab tujuannya. | ${n} kandidat dipindahkan ke tahap berikutnya. Belum ada yang dikirim. Kirim dari tab tujuannya. | |
+| src/app/hrd/lamaran/LamaranList.tsx:5317 | Hanya memindahkan — tidak ada pesan yang dikirim. Prescreening lewat WhatsApp: … | Hanya memindahkan, tanpa mengirim pesan. Prescreening lewat WhatsApp: … | |
+| src/app/hrd/lamaran/LamaranList.tsx:5378 | Kandidat dinyatakan lolos psikotes dan tes teknis, lalu pindah ke tab Interview — sama dengan tombol di Tinjau hasil. Tidak ada pesan yang dikirim. | Kandidat lolos psikotes dan tes teknis, lalu pindah ke tab Interview. Tidak ada pesan yang dikirim. | buang yang jelas dari tombol |
+| src/app/hrd/lamaran/LamaranList.tsx:5379 | Keputusan atas hasil tesnya — sama dengan tombol di Tinjau hasil. Tidak ada pesan yang dikirim. | Keputusan atas hasil tesnya. Tidak ada pesan yang dikirim. | |
+| src/app/hrd/lamaran/LamaranList.tsx:5630 | …WIB — kandidat tidak bisa membukanya. Perpanjang dulu lewat menu ⋯ → Perpanjang link. | …WIB, jadi kandidat tidak bisa membukanya. Perpanjang lewat menu ⋯ → Perpanjang link. | |
+| src/app/hrd/lamaran/LamaranList.tsx:6189 | Tautan diterbitkan dan sudah dikirim lewat email ke… | Link dibuat dan sudah dikirim lewat email ke… | |
+| src/app/hrd/lamaran/LamaranList.tsx:6194 | Tautan diterbitkan, tetapi emailnya tidak terkirim: | Link dibuat, tapi emailnya tidak terkirim: | |
+| src/app/hrd/lamaran/LamaranList.tsx:6205–6206 | Tautan sudah diterbitkan, berlaku sampai X. Belum ada yang dikirim — langkah terakhir ada di WhatsApp Anda. | Link sudah dibuat, berlaku sampai X. Belum ada yang dikirim. Langkah terakhir ada di WhatsApp Anda. | |
+| src/app/hrd/lamaran/TambahManual.tsx:326 | Nomornya belum bisa dipakai membuka WhatsApp — ${alasan} Betulkan dulu, atau kirim lewat email. | Nomor ini belum bisa membuka WhatsApp. ${alasan} Betulkan dulu, atau kirim lewat email. | |
+| src/app/hrd/lamaran/TambahManual.tsx:562 | kapan orangnya mulai diproses — bukan hari ini, kalau prosesnya sudah lama berjalan di luar… | tanggal kandidat mulai diproses, bukan hari ini kalau prosesnya sudah lama berjalan di luar… | |
+| src/app/hrd/lamaran/TambahManual.tsx:737 | Posisi ini belum punya paket tes yang aktif — link tesnya tidak akan bisa terbit. | Posisi ini belum punya paket tes yang aktif. Link tesnya tidak bisa dibuat. | |
+| src/app/hrd/lamaran/TambahManual.tsx:743 | Sedang dimatikan: … — link tidak bisa terbit sampai tesnya… | Sedang dimatikan: …. Link tidak bisa dibuat sampai tesnya… | |
+| src/app/hrd/lamaran/TambahManual.tsx:978 | Salah ketik masih bisa dibetulkan sesudahnya — buka Detail kandidat (menu ⋯) pada baris… | Salah ketik bisa dibetulkan nanti lewat Detail kandidat (menu ⋯) pada baris… | |
+| src/app/hrd/lamaran/TambahManual.tsx:1048 | …lalu link tesnya diterbitkan dan undangannya… | …lalu link tesnya dibuat dan undangannya… | |
+| src/app/hrd/lamaran/TambahManual.tsx:1161 | …tab Psikotes — tanpa membuat link baru, dan tanpa kandidat perlu menerima tautan lagi. | …tab Psikotes tanpa membuat link baru, jadi kandidat tidak perlu menerima link lagi. | |
+| src/app/hrd/lamaran/InputLamaran.tsx:96 | Tiga cara memasukkan pelamar ke daftar. Hasilnya sama — yang berbeda cuma dari mana datanya datang. | Tiga cara memasukkan pelamar. Hasilnya sama, bedanya hanya sumber datanya. | |
+| src/app/hrd/page.tsx:288 | Pencatatan jam tiap aksi mulai 23 Okt 2026 22.19 WIB; sebelum itu dari perkiraan data lama. | Pencatatan jam tiap aksi mulai 23/10/2026 22.19 WIB. Sebelumnya dari perkiraan data lama. | tanggal dd/mm/yyyy |
+| src/app/hrd/page.tsx:291 | …(kemungkinan CV terusan) — betulkan email kandidatnya lewat Detail kandidat → Edit. | …(kemungkinan CV terusan). Betulkan email kandidatnya lewat Detail kandidat → Edit. | |
+| src/app/hrd/pengaturan-lowongan/[id]/page.tsx:193–194 | — lowongan ini sudah ditutup, tapi proses mereka tetap jalan; barisnya di Progress rekrutmen bertanda “…”. | Lowongan ini sudah ditutup, tapi proses mereka tetap jalan. Barisnya di Progress rekrutmen bertanda “…”. | |
+| src/app/hrd/pengaturan-lowongan/[id]/RincianLowongan.tsx:699 | Tautan form di aplikasi — jawaban kandidat tersimpan dan ditinjau lewat “Tinjau jawaban”. | Link form di aplikasi. Jawaban kandidat tersimpan dan ditinjau lewat “Tinjau jawaban”. | |
+| src/app/hrd/pengaturan-lowongan/[id]/RincianLowongan.tsx:896–897 | pertanyaan prescreening + tautan SoW lewat WhatsApp; HRD mencatat keputusan · tautan prescreening + SoW di aplikasi; HRD meninjau jawaban | pertanyaan prescreening + link SoW lewat WhatsApp, HRD mencatat keputusan · link prescreening + SoW di aplikasi, HRD meninjau jawaban | kartu Perjalanan pelamar |
+| src/app/hrd/pengaturan-lowongan/dokumen/[akarId]/PenyuntingDokumen.tsx:485 · src/lib/kunci-paket.ts:61 | …Simpan draf tetap boleh; untuk isi baru, gandakan dokumen ini lalu pasang salinannya… | …Simpan draf tetap boleh. Untuk isi baru, gandakan dokumen ini lalu pasang salinannya… | |
+| src/app/hrd/pengaturan-lowongan/dokumen/[akarId]/PenyuntingDokumen.tsx:829–830 | Satu baris jadi satu pertanyaan; baris berawalan # jadi judul bagian. Semua baris memakai satu bentuk jawaban — betulkan per kartu sesudahnya. | Satu baris jadi satu pertanyaan. Baris berawalan # jadi judul bagian. Semua baris memakai satu bentuk jawaban, betulkan per kartu sesudahnya. | |
+| src/app/hrd/pengaturan-lowongan/dokumen/[akarId]/PenyuntingDokumen.tsx:910 | Seperti yang dilihat kandidat di halaman tautan. Isiannya bisa dicoba; tidak ada yang tersimpan. | Seperti yang dilihat kandidat. Isiannya bisa dicoba, tanpa tersimpan. | |
+| src/app/hrd/_ui/IsiJawabanScreening.tsx:92 | …saat tautannya diterbitkan. | …saat linknya dibuat. | |
+| src/app/hrd/_ui/IsiJawabanScreening.tsx:366 | Tautan diterbitkan | Link dibuat | label baris keterangan |
+| src/app/hrd/_ui/IsiJawabanScreening.tsx:628 | Dibuka di tab baru. Hanya http/https yang diterima; berkasnya tidak disimpan di aplikasi. | Dibuka di tab baru. Berkasnya tidak disimpan di aplikasi. | "http/https" istilah teknis |
+| src/app/hrd/_ui/TinjauHasilTes.tsx:696 | Paket yang diterima kandidat ini — tidak ikut berubah walau paket lowongannya diubah. | Paket yang diterima kandidat ini. Tidak berubah walau paket lowongannya diubah. | |
+| src/app/hrd/_ui/TinjauHasilTes.tsx:845 | User melihat versi lain hasil ini, sesuai saat dikirim: a; b. | User melihat versi lain hasil ini, sesuai saat dikirim: a · b. | `join('; ')` → `join(' · ')` |
+| src/app/hrd/_ui/KirimHasilUser.tsx:239–240 · KirimHasilMassal.tsx:167 | ✓ nama — terkirim ke email · ✗ nama — GAGAL: alasan | ✓ nama: terkirim ke email · ✗ nama: gagal, alasan | |
+| src/app/hrd/template-pesan/PenyuntingTemplate.tsx:854 | Pertanyaan diambil dari prescreening yang dipasang di lowongan; SoW dari tautan di Rincian lowongan — keduanya data sungguhan. | Pertanyaan dan link SoW diambil dari lowongan ini, bukan contoh. | |
+| src/app/hrd/template-pesan/PenyuntingTemplate.tsx:856 | Jadwalnya contoh — saat dikirim, tanggal, jam, dan tempat dibaca dari jadwal kandidat. | Jadwalnya contoh. Saat dikirim, tanggal, jam, dan tempat diambil dari jadwal kandidat. | |
+| src/app/hrd/template-pesan/PenyuntingTemplate.tsx:860 | Tanpa {{rincian}}, surat ini tidak memuat jadwal — sisipkan penandanya di tempat rincian jadwal seharusnya muncul. | Tanpa {{rincian}}, surat ini tidak memuat jadwal. Sisipkan penandanya di tempat jadwal seharusnya muncul. | |
+| src/app/hrd/template-pesan/PenyuntingTemplate.tsx:863 | Tautan kandidat baru diterbitkan saat dikirim. | Link kandidat baru dibuat saat dikirim. | |
+| src/app/hrd/template-pesan/PenyuntingTemplate.tsx:890 | ${n} versi disalin dalam keadaan NONAKTIF — baca dulu, lalu centang "Aktif dalam rotasi". | ${n} versi disalin dalam keadaan nonaktif. Baca dulu, lalu centang "Aktif dalam rotasi". | |
+| src/app/hrd/template-pesan/page.tsx:329 | Hanya untuk tautan ujian ALUR LAMA (tab "Tes teknis (alur lama)"). Kandidat alur gabung menerima tes teknisnya lewat template undangan psikotes & tes teknis. | Hanya untuk link tes teknis alur lama (tab "Tes teknis (alur lama)"). Kandidat alur baru menerima tes teknis lewat template Undangan psikotes & tes teknis. | "alur gabung" istilah internal |
+| src/app/hrd/template-pesan/page.tsx:327 | Satu template untuk link psikotes dan tes teknis. {{isi_tes}} terisi menurut lowongan kandidat: psikotes saja, tes teknis saja, atau keduanya — jadi tidak perlu templat… | Satu template untuk link psikotes dan tes teknis. {{isi_tes}} terisi menurut paket lowongan kandidat. | kalimat 19 kata |
+| src/app/u/[token]/page.tsx:399 | Prescreening dikerjakan lewat WhatsApp; jawabannya tidak tersimpan di aplikasi. | Prescreening dikerjakan lewat WhatsApp. Jawabannya tidak tersimpan di aplikasi. | /u |
+| src/app/u/[token]/page.tsx:563 | Rahasia — mohon tidak diteruskan | Rahasia · mohon tidak diteruskan | /u, kop cetak |
+| src/app/hrd/results/[resultId]/KraepelinGridProfile.tsx:384 | …Nilainya tidak dikurangi — sisa waktu tidak bisa dipakai apa-apa. | …Nilainya tidak dikurangi karena sisa waktunya tidak bisa dipakai. | juga di /u |
+| src/app/hrd/results/[resultId]/KraepelinGridProfile.tsx:390 | Nilainya tidak dikurangi, tapi ketelitian di sini diukur dari jawaban sesedikit itu — jangan dibaca setara dengan kandidat yang mengerjakan penuh. | Nilainya tidak dikurangi. Ketelitiannya diukur dari jawaban sesedikit itu, jadi jangan disamakan dengan kandidat yang mengerjakan penuh. | juga di /u |
+| src/app/hrd/results/[resultId]/KraepelinGridProfile.tsx:476 | Seluruh soal habis sebelum waktunya, jadi pembandingnya ikut lama mengerjakan: ${detik} detik ÷ 15 detik, dibulatkan ke atas, lalu − 1 = ${n}. | Soal habis sebelum waktunya. Pembandingnya ikut lama mengerjakan: ${detik} detik ÷ 15, dibulatkan ke atas, − 1 = ${n}. | rumusnya wajib tetap tertulis (CLAUDE.md) |
+| src/app/t/[token]/page.tsx:29–30 | Link tidak ditemukan. Silakan hubungi tim rekrutmen Infarm. · Masa berlaku link ini sudah habis. Silakan hubungi tim rekrutmen Infarm. | Link tidak ditemukan. Hubungi tim rekrutmen Infarm. · Masa berlaku link ini sudah habis. Hubungi tim rekrutmen Infarm. | "silakan" |
+| src/lib/screening-link.ts:974, :976 | Tautan ini tidak ditemukan. Silakan hubungi tim rekrutmen Infarm. · Masa berlaku tautan ini sudah habis. Silakan hubungi tim rekrutmen Infarm kalau Anda masih berminat. | Link ini tidak ditemukan. Hubungi tim rekrutmen Infarm. · Masa berlaku link ini sudah habis. Hubungi tim rekrutmen Infarm kalau Anda masih berminat. | /s, disamakan dengan /t |
+| src/lib/riwayat-aturan.ts:98 | Perubahan dibatalkan: catatan riwayat tahap gagal disimpan. Tidak ada yang berubah — coba lagi; kalau berulang, laporkan ke admin. | Perubahan dibatalkan karena riwayat tahap gagal disimpan. Coba lagi, dan laporkan ke admin kalau berulang. | |
+| src/lib/riwayat-aturan.ts:101 | Terjadi gangguan saat menyimpan. Silakan coba lagi beberapa saat lagi. | Terjadi gangguan saat menyimpan. Coba lagi sebentar lagi. | layar kandidat |
+| src/lib/screening-link.ts:378 | Muat ulang halaman; kalau memang ingin mengirim ulang, tunggu sebentar. | Muat ulang halaman. Kalau ingin mengirim ulang, tunggu sebentar. | |
+| src/lib/hasil-link.ts:420 | Mengaktifkannya kembali tidak memulihkan tautan ini; hasil harus dikirim ulang. | Mengaktifkannya kembali tidak memulihkan link ini. Hasilnya harus dikirim ulang. | |
+| src/lib/hasil-link.ts:481–482, :489 | Izin ${x} untuk ${nama} dicabut; tautan hasilnya … · Mencentang kembali tidak mengembalikannya; hasil harus dikirim ulang. | Izin ${x} untuk ${nama} dicabut. Link hasilnya … · Mencentang kembali tidak mengembalikannya. Hasilnya harus dikirim ulang. | kalimat "ikut dicabut" dicari uji, potongannya dipertahankan |
+| src/lib/hasil-link.ts:591 | …sudah dinonaktifkan dan tautan hasilnya dicabut. Aktifkan lagi di Rincian lowongan, lalu kirim dari jendela Tinjau hasil — tautannya akan diterbitkan baru. | …sudah dinonaktifkan dan link hasilnya dicabut. Aktifkan lagi di Rincian lowongan, lalu kirim dari jendela Tinjau hasil. Linknya akan dibuat baru. | |
+| src/lib/hasil-link.ts:706, :719 | Tautan untuk user ini belum pernah diterbitkan. · Tautan Lembar Kandidat untuk ${nama} DICABUT. Penilaian yang sudah diisi tetap tersimpan; mengirim lagi menerbitkan tautan baru. | Link untuk user ini belum pernah dibuat. · Link Lembar Kandidat untuk ${nama} dicabut. Penilaian yang sudah diisi tetap tersimpan. Mengirim lagi membuat link baru. | |
+| src/lib/kiriman.ts:819 | Sudah dibuka ${nama} pada ${jam} — jangan dikirim dua kali. | Sudah dibuka ${nama} pukul ${jam}. Jangan dikirim dua kali. | |
+| src/lib/kiriman.ts:828 | Kandidat ini sekarang di tab X, bukan Y — pesan ini tidak dikirim. | Kandidat ini sekarang di tab X, bukan Y. Pesan ini tidak dikirim. | |
+| src/lib/kiriman.ts:861 | Link tesnya sudah diganti sesudah butir ini disiapkan — pakai butir link baru. | Link tesnya sudah diganti. Pakai butir link baru di antrean. | |
+| src/lib/tidak-lolos.ts:345 | Link kedaluwarsa sebelum psikotes & tes teknis selesai — Tidak lolos, Cadangkan, atau Perpanjang link. | Link kedaluwarsa sebelum psikotes & tes teknis selesai. Pilih Tidak lolos, Cadangkan, atau Perpanjang link. | |
+| src/lib/masuk-tahap.ts:179 | Tanggal masuk proses wajib diisi — kalau dikosongkan, aplikasi memakai hari ini dan lama prosesnya jadi salah. | Tanggal masuk proses wajib diisi. | buang "kenapa" |
+| src/lib/masuk-tahap.ts:166, :171 | Email wajib diisi — ke alamat itulah link tes dikirim. · Lowongan wajib dipilih untuk tahap Psikotes — paket tesnya dibaca dari sana. | Email wajib diisi. · Lowongan wajib dipilih untuk tahap Psikotes. | buang "kenapa" |
+| src/lib/lamaran-aksi.ts:562 | Kandidat ini belum sampai di tahap interview — lowongannya masih memakai prescreening, psikotes, atau tes teknis yang belum dilewati. … | Kandidat ini belum sampai di tahap interview. Prescreening, psikotes, atau tes teknisnya belum dilewati. … | |
+| src/lib/screening.ts:652 | Judul belum diisi. Judul inilah yang dibaca HRD saat memilih naskah di Rincian lowongan — tanpa itu, tiga naskah yang isinya mirip tidak bisa dibedakan. | Judul belum diisi. Judul dipakai untuk memilih naskah di Rincian lowongan. | |
+| src/lib/screening.ts:722–723 | Belum ada satu soal pun. Ujian tanpa soal tidak menanyakan apa pun — kalau lowongan ini memang tidak memakai ujian tulis, jangan pasangkan… · Belum ada satu pertanyaan pun. Form tanpa pertanyaan tidak menanyakan apa pun — … | Belum ada satu soal pun. · Belum ada satu pertanyaan pun. | buang "kenapa" |
+| src/lib/screening.ts:131–135 | keterangan bentuk jawaban (Judul bagian, Tautan hasil kerja, Bulan & tahun) | potong per kalimat. "Bukan unggah berkas — penyimpanan berkas belum ada di aplikasi ini." → "Bukan unggah berkas." | tampil di pemilih bentuk jawaban |
+| src/lib/sessions.ts:338, :679, :890 | …sudah selesai dikerjakan — tidak ada yang bisa dibatalkan. · …sudah selesai — link baru tidak bisa dipakai lagi. · Sedang mengerjakan psikotes — tunggu selesai. | titik di tempat tanda pisah | |
+| src/lib/simulasi.ts:206 | Simulasi ini dibuat orang lain — biarkan dia yang menghapusnya. | Simulasi ini dibuat HRD lain. Hanya pembuatnya yang bisa menghapus. | |
+| src/app/hrd/surat/SuratList.tsx:241, :248 | …akan gagal lagi — betulkan dulu lewat… · Sebagian di antaranya menerbitkan link tes baru, dan link lama ikut mati. | …akan gagal lagi. Betulkan dulu lewat… · Sebagian di antaranya membuat link tes baru, dan link lama ikut mati. | |
+| src/app/hrd/screening/NaskahManager.tsx:262 | Terbit sebagai versi N, tapi BELUM berlaku — kandidat masih menerima versi yang lama. Tekan "Berlakukan versi ini" kalau sudah waktunya. | Terbit sebagai versi N, tapi belum berlaku. Kandidat masih menerima versi lama. | |
+| src/app/hrd/screening/NaskahManager.tsx:316 · DaftarDokumen.tsx:723 | …jadi naskahnya / pertanyaannya TIDAK dihapus — jawaban mereka tetap bisa dibuka… | …jadi naskahnya / pertanyaannya tidak dihapus. Jawaban mereka tetap bisa dibuka… | |
+| src/app/hrd/screening/NaskahManager.tsx:628 | Belum bisa diterbitkan — N hal perlu dibereskan: | Belum bisa diterbitkan. N hal perlu dibereskan: | "terbit" untuk naskah tetap, istilah tombolnya |
+
+### 1b. Tanda pisah panjang → titik, koma, atau kurung (mekanis)
+
+Kalimat sudah sesuai aturan lain. Yang diganti hanya tanda pisah panjang, dengan huruf awal sesudahnya dibesarkan kalau jadi kalimat baru.
+
+| Berkas | Baris |
+|---|---|
+| src/app/api/hrd/kiriman/route.ts | :237, :400, :525, :531, :532, :534 |
+| src/app/api/hrd/lamaran/[id]/route.ts | :418, :517, :824 |
+| src/app/api/hrd/lamaran/[id]/interview/route.ts | :72 |
+| src/app/api/hrd/lamaran/manual/route.ts | :312, :344 |
+| src/app/api/hrd/lowongan/route.ts · lowongan/LowonganManager.tsx | :49, :58 · :295 ("…wajib diisi — keduanya menyusun nama lowongannya." → "…wajib diisi." buang kenapa) |
+| src/app/api/hrd/lowongan/[id]/route.ts | :458 |
+| src/app/api/hrd/psikotes/tes/route.ts | :43 |
+| src/app/api/hrd/screening/jawaban/[id]/route.ts | :60 |
+| src/app/api/hrd/sessions/[sessionId]/route.ts | :996, :1030, :1042 |
+| src/app/hrd/_ui/JendelaSesuaikanTes.tsx | :93 (judul, " · "), :131 |
+| src/app/hrd/_ui/JendelaKirim.tsx | :1246 |
+| src/app/hrd/_ui/TinjauHasilTes.tsx | :765, :783, :1091 |
+| src/app/hrd/lamaran/LamaranList.tsx | :347, :3113 (": "), :4494 (judul " · "), :5597 (judul " · "), :6532 (kurung) |
+| src/app/hrd/lamaran/TambahManual.tsx | :606, :931, :1131 |
+| src/app/hrd/lamaran/InputLamaran.tsx | :221, :227, :228 |
+| src/app/hrd/pengaturan-lowongan/[id]/RincianLowongan.tsx | :648, :649, :719, :851, :873, :898 (kurung) |
+| src/app/hrd/pengaturan-lowongan/dokumen/[akarId]/PenyuntingDokumen.tsx | :466, :545, :690, :739 (kurung), :969, :1322 (kurung) |
+| src/app/hrd/template-pesan/PenyuntingTemplate.tsx | :357, :587, :847, :848 (kurung), :862 |
+| src/app/hrd/template-pesan/page.tsx · SalinVersi.tsx | :231, :232 · :133 |
+| src/app/hrd/screening/NaskahManager.tsx | :213, :239, :594, :734, :765, :778 |
+| src/app/hrd/screening/DaftarDokumen.tsx | :578 (judul " · ") |
+| src/app/hrd/sessions/[sessionId]/DecisionPanel.tsx · SessionActions.tsx | :257 · :313, :314 (titik koma) |
+| src/app/hrd/simulasi/SimulasiPanel.tsx | :157, :160, :289 (titik koma) |
+| src/app/hrd/tes/IsiTes.tsx | :349 |
+| src/lib/antrean-interview.ts | :84 (juga dipendekkan: "Belum ada template WhatsApp undangan interview yang aktif. Buat di Template pesan → Undangan interview.") |
+| src/lib/hasil-user.ts | :644 |
+| src/lib/hitung-ulang.ts · interview-aksi.ts · jadwal-massal.ts | :132 · :64 · :65, :81 |
+| src/lib/kiriman.ts | :226, :229, :233, :256, :265, :299, :814, :845 |
+| src/lib/masuk-tahap.ts | :196, :274, :286 |
+| src/lib/pembatalan-interview.ts · pengiriman.ts | :143 · :242, :299, :368, :595, :604 |
+| src/lib/penilaian-interview.ts · perpanjang-tautan.ts | :106, :107 · :35, :98 |
+| src/lib/prescreening-wa.ts | :124, :147, :149, :322, :347 |
+| src/lib/riwayat-aturan.ts · sesi-buka.ts · sudah-diputuskan.ts | :148 · :186, :334 · :20 |
+| src/lib/screening.ts · screening-store.ts | :521, :660, :770, :882 · :584 |
+| src/lib/screening-link.ts · tautan-buka.ts | :331 · :67–68 |
+| src/lib/sessions.ts | :1351 |
+| src/lib/tahap.ts · tidak-lolos.ts | :346 · :120, :189, :192, :196, :282, :352 |
+| src/lib/lamaran-aksi.ts | :568, :696 |
+| src/lib/mailbox.ts | :94, :96, :105 (pesan "Tarik email" yang gagal) |
+
+### 1c. Catatan riwayat (review_logs) — prioritas rendah
+
+Kalimat yang ditulis server ke Riwayat sesi/lamaran, dibaca HRD di halaman sesi. Polanya sama: "X — sebab" jadi "X: sebab", dan "TIDAK" huruf besar jadi "tidak". Catatan lama di database tidak berubah.
+
+`api/hrd/lamaran/[id]/route.ts:471, :789` · `api/hrd/sessions/[sessionId]/route.ts:437, :534, :578, :718–719, :766, :915, :1105` · `api/hrd/screening/tautan/[id]/route.ts:181` · `lib/lamaran-aksi.ts:479, :482` · `lib/undangan-interview.ts:82, :92, :102, :120, :126, :400–411` · `lib/antrean-interview.ts:135` · `lib/kiriman.ts:1053` · `lib/screening-link.ts:596–597` · `lib/masuk-tahap.ts:234`.
+
+### 1d. Layar baru tanpa temuan
+
+Dropdown saringan Progress rekrutmen, `IsianTanggal` (dd/mm/yyyy), `NotifikasiKirim`, ringkasan B1 di `kiriman-berjalan.ts` (kecuali :219 di 1a), `PanelPenilaian`, `PenilaianInterview` (/u), dan `KotakJadwal` (/u) sudah sesuai aturan.
+
+## Poin 2 · Perbaikan audit yang tidak ikut masuk
+
+Dihitung ulang: setiap baris audit batch 1 dan 2 yang sudah diterapkan dicocokkan dengan kode sekarang. Hanya dua kelompok yang pasti:
+
+**2a. Teks lama masih ada di kode (4 baris, bukan baris terkunci):**
+
+| file:baris | sekarang | draf baru | catatan |
+|---|---|---|---|
+| src/app/t/[token]/test/[attemptId]/StartPanel.tsx:68 | Gagal memulai test. | Gagal memulai tes. Muat ulang halaman, lalu coba lagi. | draf batch 1 |
+| src/lib/whatsapp.ts:87 | Ini sepertinya bukan nomor ponsel. Nomor telepon rumah atau kantor tidak bisa dikirimi WhatsApp. | Ini bukan nomor ponsel. Nomor rumah atau kantor tidak bisa dikirimi WhatsApp. | draf batch 1. Pesan pemeriksa nomor, bukan naskah WA |
+| src/app/hrd/sessions/[sessionId]/SessionActions.tsx:77 | `json.message ?? 'Aksi gagal.'` | `json.message ?? PESAN_GAGAL_TINDAKAN` | penangan campuran (bukan cuma menyimpan) |
+| src/app/hrd/sessions/[sessionId]/TahapanPanel.tsx:153 | `json.message ?? 'Gagal menyimpan.'` | `json.message ?? PESAN_GAGAL_MENYIMPAN` | |
+
+**2b. Berkasnya dihapus `interview-ringkas` (28 baris):** `JadwalInterview.tsx` (16), `CatatKeputusanWa.tsx` (7), `PanelWaInterview.tsx` (4), `JadwalSesiPanel.tsx` (1). Isinya pindah ke `JendelaJadwal`, `JendelaJadwalUlang`, `JendelaKirimUlang`, dan menu Pindahkan/Tidak lolos, yang sudah diaudit di poin 1.
+
+**2c. Bagian yang tergeser tampilan baru** (disebut di laporan penggabungan): jendela Buka kembali kini Perpanjang link (poin 1, `JendelaPerpanjang`), keterangan tab Lolos CV & Interview (poin 1, `labels.ts`), pesan "paket tes belum bisa ditentukan" (`lamaran-aksi.ts:307`, `sessions.ts:1309`, sudah sesuai aturan), panel penilaian (poin 1d).
+
+Satu bagian perlu keputusan: **petunjuk halaman pembuka kandidat** `src/app/t/[token]/page.tsx:300–312` memakai "Silakan ikuti seluruh instruksi…" dan "waktu pengerjaan akan langsung berjalan secara otomatis". Kalimatnya terbaca seperti naskah HRD. Kalau itu naskah HRD, biarkan. Kalau bukan, draf: "Ikuti instruksi di setiap tes."
+
+## Poin 3 · Penyeragaman "link"
+
+Hitungan: baris teks layar yang memuat "tautan", di seluruh `src/` (bukan komentar, nama fungsi, atau berkas). **177 baris, 31 di antaranya pengecualian, jadi 146 baris di 45 berkas yang akan diubah.**
+
+| Berkas | Baris |
+|---|---|
+| app/hrd/lamaran/LamaranList.tsx | 15 |
+| lib/perpanjang-tautan.ts · lib/hasil-link.ts | 10 · 10 |
+| lib/screening-link.ts · lib/kiriman.ts · app/u/[token]/page.tsx · RincianLowongan.tsx · KirimHasilUser.tsx | 6 masing-masing |
+| lib/screening.ts · lib/prescreening-wa.ts · psikotes/VideoManager.tsx | 5 masing-masing |
+| template-pesan/PenyuntingTemplate.tsx | 4 |
+| lib/video-youtube.ts · lib/tautan-buka.ts · lib/pengiriman.ts · PenyuntingDokumen.tsx · TambahManual.tsx · JendelaJadwal.tsx · IsiJawabanScreening.tsx · api/hrd/screening/tautan/[id]/route.ts | 3 masing-masing |
+| lib/video-tautan.ts · lib/sow.ts · lib/labels.ts · lib/durasi-tahap.ts · s/[token]/FormScreeningKandidat.tsx · template-pesan/page.tsx · norma/TafsirPanel.tsx · psikotes/IsiVideo.tsx · JendelaPerpanjang.tsx · JendelaKirim.tsx · api/u/[token]/penilaian/route.ts · api/hrd/sessions/[sessionId]/salin-tautan/route.ts · api/hrd/lamaran/[id]/route.ts | 2 masing-masing |
+| 12 berkas lain | 1 masing-masing |
+
+**Pengecualian (tidak diubah, keputusan tertunda untuk HRD):**
+
+| Tempat | Kenapa |
+|---|---|
+| `lib/template-kiriman.ts` (19), naskah bawaan undangan psikotes, prescreening, penolakan, tes teknis | naskah yang ditetapkan HRD. "Tautan berlaku sampai 24 jam kedepan" dan "mohon tidak diteruskan" dikunci `cek:undangan` & `cek:whatsapp` |
+| `lib/whatsapp.ts` (6), `naskahTesWa()` & naskah prescreening WA | naskah WA HRD, dikunci `cek:whatsapp` |
+| `lib/mailer.ts` (3), `lib/surat-interview.ts` (1), `lib/surat-html.ts` (1), `lib/template-wa.ts` (1) | isi email (undangan, hasil ke user, perubahan jadwal) |
+| InfoPsikotes | tidak memuat "tautan", tidak ada yang perlu diubah |
+
+**Dicari skrip uji, ubah ujinya bersamaan:** "Tautan hasil kerja" (label bentuk jawaban, `uji/m1`), "Tautan sudah tidak berlaku", "Kirim tautan … lewat email".
+
+**Janggal kalau sekadar ganti kata (perlu ditulis ulang, sudah ada di poin 1a):**
+- "tautan … diterbitkan" jadi "link … dibuat", bukan "link diterbitkan".
+- "halaman tautan" jadi "halaman kandidat".
+- "tautannya" jadi "linknya" (bukan "link-nya").
+- "Tautan Lembar Kandidat" jadi "Link Lembar Kandidat".
+- `durasi-tahap.ts:187, :195`: label bagian waktu di halaman Kandidat, "Masuk tab → tautan terbit" dan "Tautan terbit → kandidat menjawab". Jadi "Masuk tab → link dibuat" dan "Link dibuat → kandidat menjawab".
+- `lib/video-youtube.ts`/`video-tautan.ts`: "tautan YouTube" jadi "link YouTube".
+
+## Poin 4 · Kotak antrean WhatsApp
+
+`src/app/hrd/_ui/JendelaKirim.tsx` (antrean): kotak tetap, isinya satu kalimat **"Beri jeda antarpesan** supaya nomor Anda tidak ditandai spam." Kalimat "Buka WhatsApp satu per satu dan tekan Kirim sendiri." dibuang, karena sudah jelas dari tombol "Buka WhatsApp" di tiap baris. Baris abu di bawahnya ("“Siapkan pesan” memeriksa ulang…") tetap.
+
+## Poin 5 · Sisa batch sebelumnya
+
+| file:baris | sekarang | draf baru | catatan |
+|---|---|---|---|
+| src/app/hrd/sessions/[sessionId]/TahapanPanel.tsx:485 | Catat penawaran dulu — tahap masuk kerja muncul setelah penawarannya diterima. | Catat penawaran dulu. Tahap masuk kerja muncul setelah penawarannya diterima. | sisa batch 2 |
+| src/app/hrd/psikotes/VideoManager.tsx:68 | ${n} tautan tersimpan — berlaku untuk kandidat berikutnya. | ${n} link tersimpan. Berlaku untuk kandidat berikutnya. | admin |
+| src/app/hrd/psikotes/VideoManager.tsx:133 | Berlaku seketika untuk kandidat berikutnya — tidak perlu deploy. Setiap perubahan dicatat beserta siapa dan kapan. | Berlaku seketika untuk kandidat berikutnya. Setiap perubahan dicatat beserta siapa dan kapan. | "deploy" istilah teknis |
+| src/app/hrd/psikotes/VideoManager.tsx:163 | Video CFIT direkam dari Simulasi mode rekam video — memakai soal contoh, bukan soal asli. | Video CFIT direkam dari Simulasi mode rekam video, dengan soal contoh. | |
+| src/app/hrd/psikotes/cfit/BankSoalCfit.tsx:190 | Gambar bank soal ini belum dipindah ke penyimpanan Supabase — di produksi gambarnya TIDAK tampil… | Gambar bank soal ini belum dipindah ke penyimpanan. Di aplikasi utama gambarnya tidak tampil… | "Supabase", "produksi" teknis |
+| src/app/hrd/psikotes/cfit/BankSoalCfit.tsx:242 | Semua soal bagian ini berkunci N huruf — kandidat wajib memilih N. | Semua soal bagian ini berkunci N huruf. Kandidat wajib memilih N huruf. | |
+| src/app/hrd/psikotes/cfit/BankSoalCfit.tsx:558 | Isi gambar pengganti adalah soal yang SAMA — soal N (nomor…) | Isi gambar pengganti adalah soal yang sama, yaitu soal N (nomor…) | |
+| src/app/hrd/psikotes/norma/[kode]/NormaPanel.tsx:390 · TafsirPanel.tsx:298 | Format berkas SAMA dengan berkas di repo: | Format berkasnya sama dengan berkas di repo: | "repo" dibiarkan, halaman admin |
+| src/app/hrd/psikotes/norma/[kode]/NormaPanel.tsx:396 · TafsirPanel.tsx:304 | — boleh salah satu saja; yang tidak diunggah disalin dari versi berlaku. | Boleh salah satu saja. Yang tidak diunggah disalin dari versi berlaku. | |
+| src/app/hrd/psikotes/norma/[kode]/NormaPanel.tsx:317, :428, :488 · JalanHitungUlang.tsx:29 | (tanda pisah) | titik | |
+| src/app/hrd/psikotes/norma/[kode]/PenerapanPanel.tsx:175, :292, :337, :338, :343, :431, :446, :456 | (tanda pisah & titik koma) | titik atau koma | |
+| src/app/hrd/psikotes/norma/[kode]/PenerapanPanel.tsx:372, :378 | …hasil berumus lain DILEWATI. · — halaman mereka IKUT berubah. | …hasil berumus lain dilewati. · Halaman mereka ikut berubah. | huruf besar |
+| src/app/hrd/psikotes/norma/[kode]/TafsirPanel.tsx:241, :390 · page.tsx:279, :322 | (tanda pisah & titik koma) | titik | |
+| src/app/hrd/results/[resultId]/ReviewActions.tsx:132 · page.tsx:201, :209, :297 | (tanda pisah & titik koma) | titik atau " · " | halaman hasil |
+| README.md:1 · docs/uji-manual.md:134 | Test Rekrutmen Infarm | Tes Rekrutmen Infarm | |
+| src/lib/validation.ts:157 | Nama minimal 3 karakter | Nama minimal 3 huruf. | |
+| src/app/hrd/lamaran/InputLamaran.tsx | `KELAS_PERINGATAN` diimpor tapi tak terpakai | dibuang | kode, bukan teks |
+
+**Route yang meneruskan `issues[0].message`: 10, bukan 4.** Pesan pertama dari zod diteruskan apa adanya. Kalau kolomnya tidak punya pesan sendiri di skema, yang tampil pesan bawaan zod berbahasa Inggris ("String must contain at least 1 character(s)"). Draf: semuanya memakai `pesanIsian(error, <pesan cadangan sekarang>, z.defaultErrorMap)`, yang meneruskan pesan Indonesia dari skema dan mengganti pesan bawaan zod.
+
+`api/candidate/[token]/attempt/[attemptId]/answer` · `api/candidate/[token]/profile` · `api/hrd/account/password` · `api/hrd/hasil-massal` · `api/hrd/lamaran/impor` · `api/hrd/lamaran/manual` · `api/hrd/sessions/[sessionId]/kirim-hasil` · `api/hrd/simulasi` · `api/hrd/users` · `api/hrd/users/[id]`.
+
+Pesan cadangan "Data tidak valid." ikut diganti `PESAN_GAGAL_MENYIMPAN` di route HRD, dan "Periksa lagi isian Anda." tetap di route kandidat.
+
+## Poin 6 · Kotak berwarna di layar baru
+
+| Jendela / layar | Kotak sekarang | Kategori | Draf |
+|---|---|---|---|
+| Atur jadwal (`JendelaJadwal`) | merah: galat memuat | URGEN | tetap kotak |
+| Atur jadwal | amber: "Dilewati N: …" | BERGUNA TAPI TIDAK URGEN | jadi teks amber satu baris (`text-meta text-amber-800`), bukan kotak. Bisa muncul bersama galat |
+| Atur jadwal | teks amber "Template email interview belum dibuat", teks amber nomor salah, teks merah "Tanpa alamat email" | URGEN, sudah berupa teks | tetap teks |
+| Jadwal ulang (`JendelaJadwalUlang`) | tidak ada | — | — |
+| Perpanjang link (`JendelaPerpanjang`) | amber: sebab sesi tidak bisa diperpanjang | URGEN | tetap kotak |
+| Perpanjang link | merah: galat sesudah menekan tombol | URGEN | jadi teks merah satu baris, supaya tidak dua kotak saat keduanya muncul |
+| Ganti link (`GantiLink`, di dalam jendela Salin link) | seluruh panel berlatar merah | BERGUNA (tindakan merusak) | tetap. Satu-satunya kotak di jendela itu |
+| Kirim ulang undangan (`JendelaKirimUlang`) | tidak ada | — | — |
+| Tab Penilaian di Tinjau hasil (`PanelPenilaian`) | merah: galat memuat | URGEN | tetap kotak |
+| Tab Penilaian | amber: "Penilaian berubah sejak terakhir dilihat" | URGEN (perlu ditandai dilihat) | tetap kotak |
+| Tab Penilaian | abu: sebab terkunci · putih: belum ada penilai | netral | tetap (bukan kotak berwarna) |
+| Penilaian di /u (`PenilaianInterview`) | merah: galat kirim | URGEN | tetap kotak |
+| Notifikasi pengiriman (`NotifikasiKirim`) | kartu putih, daftar gagal berteks merah | netral | tetap |
+| Antrean WhatsApp (`JendelaKirim`) | amber: jeda antarpesan | URGEN | tetap kotak, satu kalimat (poin 4) |
+
+**Belum diperiksa di batch ini:** fetch tanpa `.catch` dan fitur "Ulang tes" (pekerjaan kode yang ditunda), serta aturan gabung lowongan.
