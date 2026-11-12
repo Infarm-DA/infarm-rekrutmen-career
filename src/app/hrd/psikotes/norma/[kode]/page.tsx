@@ -276,7 +276,7 @@ export default async function NormaPage({
           <p className="max-w-baca text-meta text-tinta-redup">
             Kalimat dan aturan hanya dari dokumen HRD atau psikolog.{' '}
             {kode === 'PAPI' && 'Butir tafsir per rentang skor bagian dari norma (tab Norma), karena berversi bersama batasnya. '}
-            {kode === 'DISC' && 'Aturan penentuan No Profil ada di tab Aturan profil; jumlahnya tetap 40. '}
+            {kode === 'DISC' && 'Aturan penentuan No Profil ada di tab Aturan profil. Jumlahnya tetap 40. '}
           </p>
         </>
       )}
@@ -319,7 +319,7 @@ export default async function NormaPage({
                       </td>
                       <td className={KELAS_TABEL.sel}>
                         {isi?.terkirim ?? 0} hasil ·{' '}
-                        {isi?.perbaruiTerkirim ? <strong>ikut diperbarui</strong> : 'tidak diubah — user tetap melihat versi saat dikirim'}
+                        {isi?.perbaruiTerkirim ? <strong>ikut diperbarui</strong> : 'tidak diubah, user tetap melihat versi saat dikirim'}
                         {hasil && isi?.perbaruiTerkirim && (
                           <div className="text-meta text-tinta-redup">{hasil.salinanUserDiperbarui ?? 0} salinan user diperbarui</div>
                         )}

@@ -65,7 +65,7 @@ export default function VideoManager({ baris, bolehUbah }: { baris: BarisVideo[]
       }
       setKabar({
         nada: 'baik',
-        teks: `${data?.berubah?.length ?? 0} tautan tersimpan — berlaku untuk kandidat berikutnya.`,
+        teks: `${data?.berubah?.length ?? 0} link tersimpan. Berlaku untuk kandidat berikutnya.`,
       });
       router.refresh();
     } catch {
@@ -130,7 +130,7 @@ export default function VideoManager({ baris, bolehUbah }: { baris: BarisVideo[]
         <div className="flex flex-wrap items-center gap-2 bg-zinc-50 px-4 py-3">
           <span className="mr-auto text-meta text-tinta-redup">
             {bolehUbah
-              ? 'Berlaku seketika untuk kandidat berikutnya — tidak perlu deploy. Setiap perubahan dicatat beserta siapa dan kapan.'
+              ? 'Berlaku seketika untuk kandidat berikutnya. Setiap perubahan dicatat beserta siapa dan kapan.'
               : 'Hanya admin yang bisa mengubah tautan video.'}
           </span>
           {kabar && (
@@ -160,7 +160,7 @@ export default function VideoManager({ baris, bolehUbah }: { baris: BarisVideo[]
               Diunggah di <strong>channel khusus rekrutmen</strong> dengan status <strong>&quot;Tidak publik&quot;</strong>.
             </li>
             <li>
-              Video CFIT direkam dari <strong>Simulasi mode rekam video</strong> — memakai soal contoh, bukan soal asli.
+              Video CFIT direkam dari <strong>Simulasi mode rekam video</strong>, dengan soal contoh.
               Siapa pun yang memegang tautannya bisa menonton.
             </li>
             <li>Tautan Google Drive ditolak.</li>

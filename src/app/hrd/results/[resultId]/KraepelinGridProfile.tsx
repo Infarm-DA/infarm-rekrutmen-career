@@ -381,14 +381,14 @@ export function KraepelinGridProfile({
             <>
               Kandidat menyelesaikan <strong>seluruh {jumlahSoal} soal</strong> sebelum waktunya
               habis, sehingga penanda terjadi {jumlahPindah} kali dari {penandaSeharusnya}. Nilainya
-              tidak dikurangi — sisa waktu tidak bisa dipakai apa-apa.
+              tidak dikurangi karena sisa waktunya tidak bisa dipakai.
             </>
           ) : (
             <>
               Pengerjaan berhenti lebih awal: penanda terjadi {jumlahPindah} kali dari{' '}
               {penandaSeharusnya}, dan hanya <strong>{dikerjakan} soal</strong> yang dijawab.
-              Nilainya tidak dikurangi, tapi ketelitian di sini diukur dari jawaban sesedikit itu —
-              jangan dibaca setara dengan kandidat yang mengerjakan penuh.
+              Nilainya tidak dikurangi. Ketelitiannya diukur dari jawaban sesedikit itu, jadi
+              jangan disamakan dengan kandidat yang mengerjakan penuh.
             </>
           )}
         </p>
@@ -473,7 +473,7 @@ export function KraepelinGridProfile({
             }
           >
             {kehabisanSoal
-              ? `Seluruh soal habis sebelum waktunya, jadi pembandingnya ikut lama mengerjakan: ${waktuPengerjaanDetik} detik ÷ 15 detik, dibulatkan ke atas, lalu − 1 = ${penandaSeharusnya ?? '—'}.`
+              ? `Soal habis sebelum waktunya. Pembandingnya ikut lama mengerjakan: ${waktuPengerjaanDetik} detik ÷ 15 detik, dibulatkan ke atas, lalu − 1 = ${penandaSeharusnya ?? '—'}.`
               : 'Waktunya habis, jadi pembandingnya sama dengan tes penuh: 480 detik ÷ 15 detik − 1 = 31.'}
           </p>
         </div>

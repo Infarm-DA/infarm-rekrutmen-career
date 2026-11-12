@@ -99,7 +99,7 @@ export function SessionActions({
       await navigator.clipboard.writeText(newLink);
       setCopied(true);
     } catch {
-      setError('Browser menolak menyalin otomatis — blok teksnya lalu salin manual.');
+      setError('Browser menolak menyalin otomatis. Blok teksnya, lalu salin manual.');
     }
   }
 
@@ -234,7 +234,7 @@ export function SessionActions({
             // mati — dikatakan, tidak didiamkan (sama dengan Sesuaikan tes).
             setKirimUlang(null);
             setError(
-              `Link baru ${nama} BELUM dikirim, dan link lamanya sudah mati. Kirim dari tab Psikotes lewat “Kirim link baru”.`,
+              `Link baru ${nama} belum dikirim, dan link lamanya sudah mati. Kirim dari tab Psikotes lewat “Kirim link baru”.`,
             );
             router.refresh();
           }}
@@ -249,7 +249,7 @@ export function SessionActions({
             // yang sama juga terbaca di Progress rekrutmen kalau halaman ini
             // ditinggal sebelum WhatsApp dibuka.
             setKirimUlang(null);
-            setAntrean({ judul: 'Kirim link psikotes BARU', butir });
+            setAntrean({ judul: 'Kirim link psikotes baru', butir });
             router.refresh();
           }}
         />
@@ -310,8 +310,8 @@ export function SessionActions({
         >
           <p className="m-0">
             Link tes <strong>{nama}</strong> akan bisa dibuka lagi
-            {expired ? ' — tapi masa berlakunya sudah habis, jadi perpanjang juga sesudahnya' : ''}.
-            Tes yang belum selesai bisa dikerjakan lagi; jawaban yang sudah masuk tetap tersimpan.
+            {expired ? ', tapi masa berlakunya sudah habis. Perpanjang juga sesudahnya' : ''}.
+            Tes yang belum selesai bisa dikerjakan lagi. Jawaban yang sudah masuk tetap tersimpan.
           </p>
           <p className="m-0 text-meta text-tinta-redup">
             Kalau kandidat tidak sedang menunggu, sebaiknya kabari dulu sebelum mengaktifkan.

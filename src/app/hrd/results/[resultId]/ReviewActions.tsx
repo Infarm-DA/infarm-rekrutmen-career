@@ -129,7 +129,7 @@ export default function ReviewActions({
         <div className="w-full max-w-md rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-isi">
           {tanpaNorma ? (
             <p className="text-meta text-tinta">
-              Tes ini <strong>tidak punya tabel norma</strong> — dihitung tanpa norma, sama dengan perhitungan
+              Tes ini <strong>tidak punya tabel norma</strong>, jadi dihitung tanpa norma, sama dengan perhitungan
               pertamanya.
             </p>
           ) : (

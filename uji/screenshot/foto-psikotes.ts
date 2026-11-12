@@ -105,7 +105,7 @@ async function norma(p: Page) {
     }
     if (await tekan(p, /Bandingkan dulu/)) {
       await diam(p, 2000);
-      await foto(p, 'norma-bandingkan', { folder: F, jenis: 'popup', gulir: true, tampak: '"Lama vs baru — sebelum menyimpan" (baca saja)' });
+      await foto(p, 'norma-bandingkan', { folder: F, jenis: 'popup', gulir: true, tampak: '"Lama vs baru, sebelum menyimpan" (baca saja)' });
       await esc(p);
     }
   }

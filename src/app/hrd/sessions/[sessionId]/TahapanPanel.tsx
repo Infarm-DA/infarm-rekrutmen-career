@@ -482,7 +482,7 @@ export function TahapanPanel(p: TahapanProps) {
         <p className="mt-4 text-meta text-tinta-redup">
           {p.offerStatus
             ? 'Catatan masuk kerja hanya untuk penawaran yang sudah diterima kandidat.'
-            : 'Catat penawaran dulu — tahap masuk kerja muncul setelah penawarannya diterima.'}
+            : 'Catat penawaran dulu. Tahap masuk kerja muncul setelah penawarannya diterima.'}
         </p>
       )}
     </section>

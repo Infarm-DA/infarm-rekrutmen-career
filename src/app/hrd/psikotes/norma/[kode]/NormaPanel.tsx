@@ -314,7 +314,7 @@ export default function NormaPanel({
                 <p className="mt-3 text-meta text-tinta-redup">
                   {kode === 'KRAEPELIN' && 'Angka terakhir 999 berarti "ke atas". '}
                   {kode === 'CFIT' &&
-                    'Baris batas (di bawah / di atas) tidak menghasilkan angka IQ — yang tersimpan keterangannya. '}
+                    'Baris batas (di bawah / di atas) tidak menghasilkan angka IQ. Yang tersimpan keterangannya. '}
                   Menambah atau membuang baris rentang dilakukan lewat unggah berkas. Sel yang diubah ditandai kuning
                   beserta nilai semulanya.
                 </p>
@@ -387,13 +387,13 @@ export default function NormaPanel({
           ) : (
             <div className="space-y-3">
               <p className="text-isi text-tinta">
-                Format berkas SAMA dengan berkas di repo:{' '}
+                Format berkasnya sama dengan berkas di repo:{' '}
                 {spek.berkas.map((b) => (
                   <code key={b.id} className="mr-1">
                     {b.path}
                   </code>
                 ))}
-                {kode === 'DISC' && '— boleh salah satu saja; yang tidak diunggah disalin dari versi berlaku.'}
+                {kode === 'DISC' && 'Boleh salah satu saja. Yang tidak diunggah disalin dari versi berlaku.'}
               </p>
               {spek.berkas.map((b) => (
                 <label key={b.id} className="block">
@@ -425,7 +425,7 @@ export default function NormaPanel({
                   <p className={KELAS_LABEL}>Perbedaan dengan versi {aktif?.versi}</p>
                   {perubahanUnggah.length === 0 ? (
                     <p className="mt-1 text-isi text-tinta-redup">
-                      Isinya sama persis dengan versi yang berlaku — tidak ada yang perlu disimpan.
+                      Isinya sama persis dengan versi yang berlaku. Tidak ada yang perlu disimpan.
                     </p>
                   ) : (
                     <div className="mt-1 max-h-[420px] overflow-auto">
@@ -485,7 +485,7 @@ export default function NormaPanel({
                   ok:
                     kode === 'DISC'
                       ? 'Kunci urut satu-satu dan setiap kolom monoton.'
-                      : 'Setiap angka punya tepat satu baris — tidak berlubang, tidak bertumpang tindih.',
+                      : 'Setiap angka punya tepat satu baris. Tidak berlubang dan tidak bertumpang tindih.',
                   ringkas:
                     mode === 'SEL'
                       ? selBerubah === 0

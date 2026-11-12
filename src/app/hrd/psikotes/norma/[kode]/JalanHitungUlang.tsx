@@ -26,7 +26,7 @@ export default function JalanHitungUlang({
             ? `Menghitung ulang… ${h.kemajuan.diproses} hasil selesai.`
             : h.kemajuan.selesai
               ? `Hitung ulang selesai: ${h.kemajuan.diproses} hasil.`
-              : `Dihentikan setelah ${h.kemajuan.diproses} hasil — sisanya bisa dilanjutkan.`
+              : `Dihentikan setelah ${h.kemajuan.diproses} hasil. Sisanya bisa dilanjutkan.`
           : `Hitung ulang ke ${jalan.versi} oleh ${jalan.oleh} belum selesai. ` +
             `Masih ${jalan.sisa} hasil (${jalan.dari} s.d. ${jalan.sampai}) memakai versi lama. Yang sudah dikirim ke user ${jalan.perbaruiTerkirim ? 'ikut diperbarui' : 'tidak diubah'}.`}
         {h.galat && <span className="block text-rose-700">{h.galat}</span>}

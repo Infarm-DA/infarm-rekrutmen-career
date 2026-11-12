@@ -346,7 +346,7 @@ export default async function IsiTes({ bolehUbah }: { bolehUbah: boolean }) {
                         {butir.map((b, i) =>
                           b.benahi ? (
                             // Lencana yang bisa dibenahi menaut langsung ke tempatnya.
-                            <Link key={i} href={b.benahi} className="no-underline" title={`${b.teks} — klik untuk membenahi`}>
+                            <Link key={i} href={b.benahi} className="no-underline" title={`${b.teks}. Klik untuk membenahi.`}>
                               <Lencana nada={b.nada ?? 'amber'}>{b.ringkas} · Benahi →</Lencana>
                             </Link>
                           ) : (

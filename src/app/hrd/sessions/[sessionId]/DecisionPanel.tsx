@@ -254,7 +254,7 @@ export function DecisionPanel({
             value={alasan}
             onChange={(e) => setAlasan(e.target.value)}
             rows={3}
-            placeholder="Ringkas saja — cukup untuk menjawab kalau ditanya beberapa bulan lagi."
+            placeholder="Ringkas saja, cukup untuk menjawab kalau ditanya beberapa bulan lagi."
             className={`${KELAS_ISIAN} w-full`}
           />
 

@@ -172,7 +172,7 @@ export default function PenerapanPanel({
       }
       setKabar(
         `${jenis === 'NORMA' ? 'Norma' : 'Tafsir'} versi ${data.versi} tersimpan dan berlaku untuk perhitungan berikutnya. ` +
-          `Versi ${versiAktif ?? '—'} tetap tersimpan — hasil lama tetap menampilkan versinya sendiri.`,
+          `Versi ${versiAktif ?? '—'} tetap tersimpan. Hasil lama tetap menampilkan versinya sendiri.`,
       );
       setAlasan('');
       setDitinjau(false);
@@ -289,7 +289,7 @@ export default function PenerapanPanel({
               judul: 'Perbarui juga hasil yang sudah dihitung, dalam rentang waktu',
               ket:
                 'Hanya hasil yang selesai dikerjakan di rentang tanggal yang dipilih, bertahap dan bisa ' +
-                'dilanjutkan; angka sebelumnya tetap dicatat.' +
+                'dilanjutkan. Angka sebelumnya tetap dicatat.' +
                 (catatanHitungUlang ? ` ${catatanHitungUlang}` : ''),
             },
           ].map((o) => (
@@ -334,13 +334,13 @@ export default function PenerapanPanel({
             {[
               {
                 nilai: false,
-                judul: 'Tetap beku — jangan ubah yang sudah dikirim',
-                ket: 'Halaman user tetap menampilkan versi saat dikirim; HRD melihat keduanya berdampingan.',
+                judul: 'Tetap beku, jangan ubah yang sudah dikirim',
+                ket: 'Halaman user tetap menampilkan versi saat dikirim. HRD melihat keduanya berdampingan.',
               },
               {
                 nilai: true,
                 judul: 'Perbarui juga yang sudah dikirim ke user',
-                ket: 'Halaman user ikut menampilkan angka dan kalimat baru — tanpa surat pemberitahuan.',
+                ket: 'Halaman user ikut menampilkan angka dan kalimat baru, tanpa surat pemberitahuan.',
               },
             ].map((o) => (
               <label key={String(o.nilai)} className="flex cursor-pointer gap-2 text-isi">
@@ -369,13 +369,13 @@ export default function PenerapanPanel({
                       ` (norma asal: ${pratinjau.asal
                         .map((a) => `${a.versi === null ? 'tanpa norma' : `v${a.versi}`}: ${a.jumlah}`)
                         .join(', ')})`}
-                    .{pratinjau.rumusLain > 0 && ` ${pratinjau.rumusLain} hasil berumus lain DILEWATI.`}
+                    .{pratinjau.rumusLain > 0 && ` ${pratinjau.rumusLain} hasil berumus lain dilewati.`}
                   </p>
                   <p className="mt-1">
                     <strong className="tabular-nums">{pratinjau.terkirim}</strong> di antaranya sudah dikirim ke user
                     {pratinjau.user.length > 0 ? `: ${pratinjau.user.map((u) => `${u.nama} (${u.jumlah})`).join(', ')}` : ''}
                     {pratinjau.terkirim > 0 &&
-                      (perbaruiTerkirim ? ' — halaman mereka IKUT berubah.' : ' — halaman mereka tidak berubah.')}
+                      (perbaruiTerkirim ? '. Halaman mereka ikut berubah.' : '. Halaman mereka tidak berubah.')}
                   </p>
                 </>
               ) : (
@@ -428,7 +428,7 @@ export default function PenerapanPanel({
             ? `Menghitung ulang… ${hitung.kemajuan.diproses} hasil selesai.`
             : hitung.kemajuan.selesai
               ? `Hitung ulang selesai: ${hitung.kemajuan.diproses} hasil.`
-              : `Hitung ulang dihentikan setelah ${hitung.kemajuan.diproses} hasil — sisanya bisa dilanjutkan.`}
+              : `Hitung ulang dihentikan setelah ${hitung.kemajuan.diproses} hasil. Sisanya bisa dilanjutkan.`}
           {hitung.kemajuan.gagal.length > 0 && <p className="mt-1 text-rose-700">Gagal dihitung: {hitung.kemajuan.gagal.join(', ')}.</p>}
           {hitung.berjalan && (
             <Tombol className="mt-2" onClick={hitung.hentikan}>
@@ -443,7 +443,7 @@ export default function PenerapanPanel({
           tutup={() => setBukaBanding(false)}
           lebar
           tinggiTetap
-          judul="Lama vs baru — sebelum menyimpan"
+          judul="Lama vs baru, sebelum menyimpan"
           keterangan={
             hitungUlang && rentang.ok
               ? `Hasil yang selesai dikerjakan ${tglDari} s.d. ${tglSampai}`
@@ -453,7 +453,7 @@ export default function PenerapanPanel({
           <div className="space-y-4">
             <p className="text-isi text-tinta">
               Dari <strong className="tabular-nums">{banding.diRentang}</strong> hasil,{' '}
-              {banding.dihitung < banding.diRentang ? `${banding.dihitung} yang terbaru dihitung ulang di layar; ` : 'semuanya dihitung ulang di layar; '}
+              {banding.dihitung < banding.diRentang ? `${banding.dihitung} yang terbaru dihitung ulang di layar. ` : 'Semuanya dihitung ulang di layar. '}
               <strong className="tabular-nums">{banding.berubah}</strong> akan tampil berbeda kalau dihitung dengan versi baru
               {banding.berubahTerkirim > 0 && `, ${banding.berubahTerkirim} di antaranya sudah dikirim ke user`}.
               {banding.gagal > 0 && ` ${banding.gagal} gagal dihitung.`} Tidak ada yang disimpan.

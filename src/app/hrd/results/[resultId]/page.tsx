@@ -198,7 +198,7 @@ export default async function ResultDetailPage({
           rumus={result.formulaVersion || attempt.testDefinition.formulaVersion}
           pilihanNorma={semuaNorma.map((n) => ({
             id: n.id,
-            sebutan: `${n.name} v${n.version}${n.isActive ? ' — berlaku' : ''}${n.id === result.normTableId ? ' — dipakai hasil ini' : ''}`,
+            sebutan: `${n.name} v${n.version}${n.isActive ? ' · berlaku' : ''}${n.id === result.normTableId ? ' · dipakai hasil ini' : ''}`,
           }))}
         />
       </div>
@@ -206,7 +206,7 @@ export default async function ResultDetailPage({
       <p className="mt-3 text-meta text-tinta-redup">
         {sebutanVersi(result.normTable, sebutTafsir(result.tafsirVersiId))}
         {salinan.length > 0 &&
-          ` · dikirim ke ${salinan.length} user${salinanBeda.length > 0 ? ' — sebagian melihat versi lain (lihat di bawah)' : ', sama dengan yang dilihat user'}`}
+          ` · dikirim ke ${salinan.length} user${salinanBeda.length > 0 ? ', sebagian melihat versi lain (lihat di bawah)' : ', sama dengan yang dilihat user'}`}
       </p>
 
       {result.errorMessage && (
@@ -294,7 +294,7 @@ export default async function ResultDetailPage({
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="max-w-baca text-isi text-tinta">
                   Hasil ini dihitung dengan {normaBeda ? `norma versi ${result.normTable!.version}` : 'norma yang berlaku'}
-                  {tafsirBeda ? ` dan tafsir versi ${versiTafsir(result.tafsirVersiId) ?? '—'}` : ''}; yang berlaku sekarang{' '}
+                  {tafsirBeda ? ` dan tafsir versi ${versiTafsir(result.tafsirVersiId) ?? '—'}` : ''}. Yang berlaku sekarang{' '}
                   {normaBeda ? `norma versi ${normaBerlaku!.version}` : ''}
                   {normaBeda && tafsirBeda ? ' dan ' : ''}
                   {tafsirBeda ? `tafsir versi ${tafsirBerlaku!.versi}` : ''}. Yang tampil di atas tetap versi saat dihitung.

@@ -238,7 +238,7 @@ export default function TafsirPanel({
   const [urutanTeks, setUrutanTeks] = useState<Record<number, string>>({});
   const urutanSalah = Object.entries(urutanTeks)
     .filter(([, t]) => bacaUrutan(t) === null)
-    .map(([n]) => `Aturan ${n}: urutan tidak terbaca — tulis seperti "C≥D, I≥S".`);
+    .map(([n]) => `Aturan ${n}: urutan tidak terbaca. Tulis seperti "C≥D, I≥S".`);
   const masalah = [
     ...(mode === 'UNGGAH' ? (hasilUnggah?.masalah ?? []) : []),
     ...urutanSalah,
@@ -295,13 +295,13 @@ export default function TafsirPanel({
           {mode === 'UNGGAH' && bolehUbah ? (
             <div className="space-y-3">
               <p className="text-isi text-tinta">
-                Format berkas SAMA dengan berkas di repo:{' '}
+                Format berkasnya sama dengan berkas di repo:{' '}
                 {SPEK_TAFSIR[kode].berkas.map((b) => (
                   <code key={b.id} className="mr-1">
                     {b.path}
                   </code>
                 ))}
-                {kode === 'DISC' && '— boleh salah satu saja; yang tidak diunggah disalin dari versi berlaku.'}
+                {kode === 'DISC' && 'Boleh salah satu saja. Yang tidak diunggah disalin dari versi berlaku.'}
               </p>
               {SPEK_TAFSIR[kode].berkas.map((b) => (
                 <label key={b.id} className="block">
@@ -387,7 +387,7 @@ export default function TafsirPanel({
                   ok:
                     kode === 'DISC' && aturanCek
                       ? 'Tidak ada kombinasi yang kehilangan profil, dan tidak ada tumpang tindih baru.'
-                      : 'Tidak ada kalimat kosong untuk keadaan yang bisa terjadi; isi bisa ditulis kembali ke berkas repo.',
+                      : 'Tidak ada kalimat kosong untuk keadaan yang bisa terjadi. Isinya bisa ditulis kembali ke berkas repo.',
                   ringkas:
                     perubahan.length === 0
                       ? 'Belum ada yang diubah.'

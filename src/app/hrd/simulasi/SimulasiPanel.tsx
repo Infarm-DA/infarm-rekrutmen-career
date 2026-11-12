@@ -154,10 +154,10 @@ export default function SimulasiPanel({
 
   const keteranganSoal = (t: TestPilihan) => {
     if (t.jumlahSoal === 0) return 'bank soalnya masih kosong';
-    if (mode === 'SAMA_PERSIS') return `${t.jumlahSoal} soal — sama dengan kandidat`;
+    if (mode === 'SAMA_PERSIS') return `${t.jumlahSoal} soal, sama dengan kandidat`;
     if (t.contoh) return `${t.jumlahSoal} soal contoh — bukan soal aslinya`;
     if (t.soalDitampilkan < t.jumlahSoal) {
-      return `${t.soalDitampilkan} soal — di tes sungguhan ${t.jumlahSoal}`;
+      return `${t.soalDitampilkan} soal (di tes sungguhan ${t.jumlahSoal})`;
     }
     return `${t.jumlahSoal} soal`;
   };
@@ -286,7 +286,7 @@ export default function SimulasiPanel({
         <h2 className="m-0 text-dasar font-bold text-tinta">Simulasi Anda</h2>
         <p className="mt-1 text-meta text-tinta-redup">
           Tidak dihitung sebagai pelamar, dan tidak muncul di halaman Kandidat. Simulasi beserta
-          jawabannya terhapus otomatis 24 jam setelah terakhir dipakai; hapus lebih awal kalau
+          jawabannya terhapus otomatis 24 jam setelah terakhir dipakai. Hapus lebih awal kalau
           sudah tidak dipakai.
         </p>
 

@@ -187,7 +187,7 @@ export default function BankSoalCfit({
         </KotakPeringatan>
       ) : !tersimpan ? (
         <KotakPeringatan className="px-3.5 py-3 text-isi">
-          Gambar bank soal ini belum dipindah ke penyimpanan Supabase — di produksi gambarnya TIDAK tampil (berkas
+          Gambar bank soal ini belum dipindah ke penyimpanan. Di aplikasi utama gambarnya tidak tampil (berkas
           repo hanya dibaca di lingkungan uji). Jalankan <code>npm run cfit:pindah-gambar -- --tulis</code>.
         </KotakPeringatan>
       ) : !storageSiap ? (
@@ -239,7 +239,7 @@ export default function BankSoalCfit({
                 {bank === 'CONTOH'
                   ? `${isi.length} soal contoh · tidak dinilai, tanpa kunci`
                   : b.jumlahJawaban > 1
-                    ? `Semua soal bagian ini berkunci ${b.jumlahJawaban} huruf — kandidat wajib memilih ${b.jumlahJawaban}.`
+                    ? `Semua soal bagian ini berkunci ${b.jumlahJawaban} huruf. Kandidat wajib memilih ${b.jumlahJawaban} huruf.`
                     : 'Satu jawaban per soal.'}
               </span>
             </div>
@@ -555,7 +555,7 @@ function JendelaGanti({
         <label className="flex items-start gap-2 text-isi">
           <input type="checkbox" checked={sama} onChange={(e) => setSama(e.target.checked)} className="mt-1" />
           <span>
-            Isi gambar pengganti adalah soal yang <strong>SAMA</strong> — soal {s.itemNumber} (nomor{' '}
+            Isi gambar pengganti adalah soal yang <strong>sama</strong>, yaitu soal {s.itemNumber} (nomor{' '}
             {s.nomorDiBagian ?? '—'} di gambar), dengan pilihan dan jawaban yang sama, hanya lebih tajam.
           </span>
         </label>
