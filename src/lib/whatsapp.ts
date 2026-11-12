@@ -84,7 +84,7 @@ export function bacaNomor(mentah: string | null | undefined): NomorTerbaca {
     return {
       ok: false,
       alasan:
-        'Ini sepertinya bukan nomor ponsel. Nomor telepon rumah atau kantor tidak bisa dikirimi WhatsApp.',
+        'Ini sepertinya bukan nomor ponsel. Nomor rumah atau kantor tidak bisa dikirimi WhatsApp.',
     };
   }
 

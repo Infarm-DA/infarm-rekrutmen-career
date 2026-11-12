@@ -26,8 +26,8 @@ export const dynamic = 'force-dynamic';
 
 const messages: Record<SessionGuardError, string> = {
   INVALID_TOKEN: 'Link tidak bisa dibuka. Pastikan Anda membuka link lengkap dari undangan.',
-  NOT_FOUND: 'Link tidak ditemukan. Silakan hubungi tim rekrutmen Infarm.',
-  EXPIRED: 'Masa berlaku link ini sudah habis. Silakan hubungi tim rekrutmen Infarm.',
+  NOT_FOUND: 'Link tidak ditemukan. Hubungi tim rekrutmen Infarm.',
+  EXPIRED: 'Masa berlaku link ini sudah habis. Hubungi tim rekrutmen Infarm.',
   CANCELLED: 'Link tes ini dibatalkan. Hubungi tim rekrutmen Infarm.',
   ALREADY_COMPLETED: 'Tes Anda sudah selesai. Terima kasih.',
 };

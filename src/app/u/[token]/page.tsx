@@ -396,7 +396,7 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
                 </dl>
                 <p className="mt-4 text-meta leading-relaxed text-tinta-redup">
                   {prescreening.jenis === 'PRESCREENING_WA'
-                    ? 'Prescreening dikerjakan lewat WhatsApp; jawabannya tidak tersimpan di aplikasi.'
+                    ? 'Prescreening dikerjakan lewat WhatsApp. Jawabannya tidak tersimpan di aplikasi.'
                     : 'Yang ditampilkan di sini hanya keputusannya. Jawaban prescreening dibahas bersama tim rekrutmen.'}
                 </p>
               </div>
