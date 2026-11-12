@@ -800,13 +800,14 @@ export default function CfitRunner({
           HRD). Hanya pada bagian SATU jawaban. Pada bagian yang meminta dua
           huruf, kalimat "Pilih 2 huruf…" DIBUANG atas permintaan HRD; yang
           menyampaikannya sekarang naskah petunjuk tes dan video instruksi
-          bagiannya. */}
+          bagiannya. Kalimatnya diganti 12 November 2026 (persetujuan HRD):
+          "menghapusnya" keliru, huruf lain MENGGANTI jawaban (lihat `pilih()`). */}
       {perluHuruf > 1 ? (
         <div className="mt-4" />
       ) : (
         <p className="mt-4 mb-2 text-sm text-zinc-600">
-          Pilih satu jawaban sesuai huruf yang tergambar. Tekan pilihan yang sama untuk membatalkan
-          jawaban atau pilih jawaban lain untuk menghapusnya
+          Pilih satu jawaban sesuai huruf yang tergambar. Tekan pilihan yang sama untuk membatalkan,
+          atau pilih huruf lain untuk mengganti.
         </p>
       )}
 

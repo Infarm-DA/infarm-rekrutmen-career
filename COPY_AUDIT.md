@@ -2197,12 +2197,10 @@ Dikunci skrip pemeriksa (`cek:*`, `verify:*`, spec di `uji/`) atau ditetapkan HR
 
 | file:baris | teks | dikunci oleh |
 |---|---|---|
-| src/app/t/[token]/page.tsx:210–258 | "📢 Informasi Penting Pelaksanaan Psikotest" … "Semangat mengerjakan dan semoga lancar! ✨" (seluruh `InfoPsikotes`) | keputusan HRD — naskah HRD 15 September 2026, "dipasang APA ADANYA" (komentar kode di atas fungsinya); ada P4/P10 kecil ("telah ditentukan oleh sistem"), kalau mau diubah tanyakan HRD |
 | src/app/t/[token]/test/[attemptId]/StartPanel.tsx:120 | Mulai test sekarang | uji/audit/cfit-tutup.ts, jawaban-urutan.ts, kraepelin-urutan.ts (`/Mulai test sekarang/`); dikutip kata per kata di naskah InfoPsikotes |
 | src/lib/waktu-sinkron.ts:46 (`PESAN_KONEKSI`) | Koneksi ke server terganggu. Halaman ini terus mencoba tersambung lagi — waktu tes tetap berjalan, jadi jangan tutup halaman ini. | scripts/cek-sesi-buka.ts (tanpa angka) + uji/audit/waktu-500.ts (`/koneksi ke server terganggu/i`) + uji/screenshot/foto-kandidat.ts. Catatan: bagian SESUDAH awalan boleh dirapikan (P4) tanpa memecah uji |
 | src/app/_ui/BannerVersi.tsx:24 | Versi baru aplikasi sudah tersedia. Simpan pekerjaan Anda, lalu muat ulang halaman. | uji/psikotes/09-versi-baru.spec.ts; dikutip kata per kata di CLAUDE.md (Pemberitahuan "versi baru tersedia") |
 | src/lib/screening.ts:381 (`TANPA_NASKAH`) | Form screening / Kirim jawaban / Saya tidak bersedia melanjutkan | brief (TANPA_NASKAH); uji/e2e/alur-psikotes.ts (`/^Kirim jawaban$/`). Catatan: judul "Form screening" juga tampil di halaman tes teknis — layak ditanyakan ke HRD |
-| src/app/t/[token]/test/[attemptId]/CfitRunner.tsx:809 | Pilih satu jawaban sesuai huruf yang tergambar. Tekan pilihan yang sama untuk membatalkan jawaban atau pilih jawaban lain untuk menghapusnya | keputusan HRD (komentar kode: "14 September 2026, keputusan HRD — kalimatnya dari HRD"). Catatan: tanpa titik di akhir, dan "pilih jawaban lain untuk menghapusnya" janggal — layak ditanyakan |
 | src/lib/nama-tes.ts:48–63 | Tes A, Tes B, Tes C, Tes Kerja A, Tes Kerja B | keputusan HRD (CLAUDE.md: Nama test disamarkan di layar kandidat); scripts/cek-profil.ts |
 | src/lib/screening.ts:33–68 (`ISIAN_BAKU`, isian telepon) | Nama lengkap / Jenjang jabatan yang dilamar / Posisi yang dilamar / Alamat email / Nomor WhatsApp | scripts/cek-screening.ts |
 | src/lib/screening.ts:1408 | Pilih bulan dan tahunnya. | scripts/cek-screening.ts:1217 |
@@ -2213,21 +2211,21 @@ Dikunci skrip pemeriksa (`cek:*`, `verify:*`, spec di `uji/`) atau ditetapkan HR
 
 | file:baris | teks | dikunci oleh |
 |---|---|---|
-| src/lib/whatsapp.ts:202 | `naskahTesWa()` seluruhnya — "Selamat, lamaran Anda… lolos ke tahap tes psikotes.", "Silakan kerjakan lewat tautan berikut:", "*Tautan berlaku sampai 24 jam kedepan.*", "*Tautan ini hanya untuk Anda, mohon tidak diteruskan kepada orang lain.* Kerjakan di tempat yang tenang…" (juga naskah email undangan tes) | cek:whatsapp, cek:undangan, cek:surat; keputusan HRD (CLAUDE.md: "Email & WhatsApp satu bunyi", naskah diperbarui 7 September 2026) |
+| src/lib/whatsapp.ts:202 | `naskahTesWa()` seluruhnya — "Selamat, lamaran Anda… lolos ke tahap tes psikotes.", "Silakan kerjakan lewat link berikut:", "*Link berlaku sampai 24 jam ke depan.*", "*Link ini hanya untuk Anda, mohon tidak diteruskan kepada orang lain.* Kerjakan di tempat yang tenang…" (juga naskah email undangan tes) | cek:whatsapp, cek:undangan, cek:surat; keputusan HRD (CLAUDE.md: "Email & WhatsApp satu bunyi", naskah diperbarui 7 September 2026) |
 | src/lib/whatsapp.ts:152 | `naskahScreeningWa()` — "Terima kasih sudah mengirimkan lamaran…", "Mohon luangkan waktu untuk membaca ketentuan kerja (SoW)…" (juga isi awal WA tes teknis) | cek:whatsapp, cek:undangan |
 | src/lib/naskah-undangan.ts:36 | Undangan Mengerjakan Tes Rekrutmen — Infarm | cek:undangan |
-| src/lib/template-kiriman.ts:683 | `naskahScreeningEmail()` — "Terima kasih atas lamaran yang Bapak/Ibu kirimkan…", "Tautan ini khusus untuk Bapak/Ibu, mohon tidak dibagikan." dst. | cek:undangan (isi awal email tes teknis = naskah lama) |
+| src/lib/template-kiriman.ts:683 | `naskahScreeningEmail()` — "Terima kasih atas lamaran yang Bapak/Ibu kirimkan…", "Link ini khusus untuk Bapak/Ibu, mohon tidak dibagikan." dst. | cek:undangan (isi awal email tes teknis = naskah lama) |
 | src/lib/template-kiriman.ts:715 | `naskahPenolakan()` — "Setelah mempertimbangkan proses seleksi…", "Kami mengucapkan terima kasih dan selamat berkarya." | cek:undangan; keputusan HRD (CLAUDE.md: "Template penolakan satu bunyi") |
 | src/lib/template-kiriman.ts:611 | `NASKAH_UNDANGAN_INTERVIEW_EMAIL` — "Selamat, Bapak/Ibu kami undang untuk mengikuti tahap interview…" | naskah bawaan; cek:surat, uji/perbaikan/render-surat-interview.ts |
 | src/lib/template-kiriman.ts:659 | `CONTOH_PRESCREENING_WA` — "Halo {{nama}}, ini Tim Rekrutmen Infarm…" | cek:undangan (baris 412–413) |
-| src/lib/template-kiriman.ts:152 | `KALIMAT_DISARANKAN_PSIKOTES` — "Tautan berlaku sampai 24 jam kedepan", "mohon tidak diteruskan kepada orang lain" | cek:undangan, cek:whatsapp; keputusan HRD |
+| src/lib/template-kiriman.ts:152 | `KALIMAT_DISARANKAN_PSIKOTES` — "Link berlaku sampai 24 jam ke depan" (bunyi lama "Tautan … kedepan" tetap dikenali), "mohon tidak diteruskan kepada orang lain" | cek:undangan, cek:whatsapp; keputusan HRD |
 | src/lib/template-kiriman.ts:559, :571, :577, :587, :602 | Perihal bawaan: "Undangan Mengerjakan Tes Rekrutmen — Infarm", "SoW & Form Screening — Infarm", "Pemberitahuan Hasil Seleksi — Infarm", "Form Screening — Infarm", "Undangan Interview — Infarm" (juga mailer.ts:435, :484) | cek:undangan, cek:surat, uji/perbaikan/05-interview-email.spec.ts |
 | src/lib/surat-interview.ts:57 | `PENUTUP_INTERVIEW` — "Mohon balas email ini apabila waktu tersebut berhalangan…", "Hormat kami,", "Tim Rekrutmen Infarm" | cek:surat (baris 244) |
 | src/lib/surat-interview.ts:83 | \`Hari & waktu: … - Selesai\` | keputusan HRD (CLAUDE.md: "Kandidat menerima 08.00 - Selesai"); LABEL_RINCIAN_TETAP dicek cek:surat |
 | src/lib/surat-interview.ts:95 | Mohon diisi paling lambat {tanggal}. | cek:surat (baris 243) |
-| src/lib/surat-interview.ts:101 | Tautan tersebut hanya berlaku untuk Bapak/Ibu, mohon tidak diteruskan kepada orang lain. | frasa terkunci "mohon tidak diteruskan kepada orang lain" (brief) |
+| src/lib/surat-interview.ts:101 | Link tersebut hanya berlaku untuk Bapak/Ibu, mohon tidak diteruskan kepada orang lain. | frasa terkunci "mohon tidak diteruskan kepada orang lain" (brief) |
 | src/lib/surat-interview.ts:120 | Perubahan Jadwal — {perihal} | cek:surat (baris 249), uji/perbaikan/05-interview-email.spec.ts |
-| src/lib/surat-html.ts:118 | Tulisan tombol email: "Mulai tes", "Buka formulir", "Lihat hasil tes", "Buka tautan" | cek:surat (baris 64–76, 143, 242–245) |
+| src/lib/surat-html.ts:118 | Tulisan tombol email: "Mulai tes", "Buka formulir", "Lihat hasil tes", "Buka link" | cek:surat (baris 64–76, 143, 242–245) |
 | src/lib/hasil-user.ts:341 | `PERINGATAN_IPSATIF` — "Skor DISC, Belbin, dan PAPI Kostick bersifat ipsatif — …" (dipakai mailer.ts:934) | cek:hasil-user; brief |
 | src/lib/hasil-user.ts:51 | `LABEL_BAGIAN` — "Keputusan prescreening", "Hasil psikotes", "Jawaban ujian tulis" (judul tab /u & butir email) | cek:hasil-user (baris 255) + banyak uji/psikotes |
 | src/app/u/[token]/page.tsx:528, :557 | Rahasia — mohon tidak diteruskan | uji/akhir/akhir.spec.ts:68; frasa terkunci |
@@ -2674,7 +2672,18 @@ Keputusan yang tertunda dari audit copywriting, di satu tempat. Sampai dijawab, 
 
 | # | Pertanyaan | Tempat | Keadaan sekarang |
 |---|---|---|---|
-| 1 | Kata "tautan" di naskah WhatsApp dan email: ikut diganti "link"? | naskah bawaan di `lib/template-kiriman.ts`, `lib/whatsapp.ts`, `lib/mailer.ts`, `lib/surat-interview.ts`, `lib/surat-html.ts`, dan template yang disimpan HRD di Template pesan | masih "tautan". "Tautan berlaku sampai 24 jam kedepan" dan "mohon tidak diteruskan" dikunci `cek:undangan` & `cek:whatsapp` |
-| 2 | Bunyi naskah InfoPsikotes ("Informasi Penting Pelaksanaan Psikotes") boleh dirapikan? Misalnya "Silakan ikuti seluruh instruksi…" dan "waktu pengerjaan akan langsung berjalan secara otomatis" | `src/app/t/[token]/page.tsx`, `InfoPelaksanaan` | apa adanya |
-| 3 | Kalimat petunjuk CFIT "Tekan pilihan yang sama untuk membatalkan jawaban atau pilih jawaban lain untuk menghapusnya": "menghapusnya" keliru, pilihan lain menggantikan jawaban, bukan menghapus. Usul: "Tekan pilihan yang sama untuk membatalkan, atau pilih huruf lain untuk mengganti." | `src/app/t/[token]/test/[attemptId]/CfitRunner.tsx:808–809` | apa adanya, tanpa titik di akhir |
+| 1 | Kata "tautan" di naskah WhatsApp dan email: ikut diganti "link"? | naskah bawaan di `lib/template-kiriman.ts`, `lib/whatsapp.ts`, `lib/mailer.ts`, `lib/surat-interview.ts`, `lib/surat-html.ts`, dan template yang disimpan HRD di Template pesan | **Terjawab (12 November 2026): ya.** Naskah bawaan WhatsApp & email dan keterangan penanda di Template pesan memakai "link"; "kedepan" jadi "ke depan" (commit `970b7d3`). Tanda "kalimat disarankan" tetap mengenali bunyi lama (`KALIMAT_DISARANKAN_LAMA`). Template yang disimpan HRD tidak diubah: di staging 5 dari 9 template kiriman masih memuat "tautan" (3 undangan psikotes, 2 tes teknis), disunting HRD sendiri | |
+| 2 | Bunyi naskah InfoPsikotes ("Informasi Penting Pelaksanaan Psikotes") boleh dirapikan? Misalnya "Silakan ikuti seluruh instruksi…" dan "waktu pengerjaan akan langsung berjalan secara otomatis" | `src/app/t/[token]/page.tsx`, `InfoPelaksanaan` | **Terjawab (12 November 2026): ya.** Dirapikan tanpa mengubah isi, larangan, urutan, dan nama tombol (commit `e5d82d5`) | |
+| 3 | Kalimat petunjuk CFIT "Tekan pilihan yang sama untuk membatalkan jawaban atau pilih jawaban lain untuk menghapusnya": "menghapusnya" keliru, pilihan lain menggantikan jawaban, bukan menghapus. Usul: "Tekan pilihan yang sama untuk membatalkan, atau pilih huruf lain untuk mengganti." | `src/app/t/[token]/test/[attemptId]/CfitRunner.tsx:808–809` | **Terjawab (12 November 2026): ya.** Diganti "Pilih satu jawaban sesuai huruf yang tergambar. Tekan pilihan yang sama untuk membatalkan, atau pilih huruf lain untuk mengganti." Hanya tampil di bagian satu jawaban, jadi bagian dua huruf tidak perlu versi lain | |
 | 4 | Judul "Form screening" di halaman link kandidat | judul cadangan `TANPA_NASKAH.judul` (`lib/screening.ts`), tampil di `/s/` untuk link yang bukan tes teknis dan bukan formulir data diri | **Terjawab (12 November 2026).** Penyebabnya: di produksi tes teknis masih dibuka lewat link `/s/`, dan halaman itu selalu berjudul "Form screening". Di `interview-ringkas` tes teknis lewat link psikotes (`/t/…/tes-teknis`) dan berjudul "Tes teknis". Link tes teknis LAMA lewat `/s/` (jenis UJIAN) kini juga berjudul "Tes teknis" (`tesTeknisLama` di `s/[token]`). Link prescreening tetap "Form screening" (teks terkunci). Tangkapan layar prescreening: `uji/hasil/form-screening/` |
+
+
+## Pertanyaan HRD 1–3 diterapkan (12 November 2026, `interview-ringkas`, belum di-push)
+
+| Commit | Isi |
+|---|---|
+| `970b7d3` | "tautan" → "link" dan "kedepan" → "ke depan" di naskah pesan; `cek:undangan`, `cek:whatsapp`, `cek:surat`, `uji/rilis9i`, CLAUDE.md, keputusan-alur-ui ikut |
+| `e5d82d5` | naskah "Informasi Penting Pelaksanaan Psikotes" dirapikan |
+| (commit ini) | petunjuk CFIT, catatan di berkas ini |
+
+Di Lampiran, baris InfoPsikotes dan petunjuk CFIT dikeluarkan dari daftar teks terkunci. Baris naskah yang tetap dikunci `cek:*` disamakan bunyinya dengan yang sekarang.
