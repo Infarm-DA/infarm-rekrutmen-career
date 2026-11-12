@@ -35,10 +35,16 @@ import {
 } from '@/lib/alasan-tidak-lolos';
 import JendelaKirim, { AntreanWa, type Antrean, type ButirAntrean } from '../_ui/JendelaKirim';
 import { bacaCatatanKirim, hapusCatatanKirim, type CatatanKirim } from '../_ui/catatan-kirim';
-import { adaKirimanTersimpan, bacaKiriman } from '../_ui/kiriman-berjalan';
+import {
+  adaKirimanTersimpan,
+  akhiriLacak,
+  bacaKiriman,
+  harusBerhentiLacak,
+  majukanLacak,
+  mulaiLacak,
+} from '../_ui/kiriman-berjalan';
 import JendelaSesuaikanTes from '../_ui/JendelaSesuaikanTes';
 import JendelaTidakLolos, { JendelaCadangan, JendelaMundur } from '../_ui/JendelaKeluar';
-import { useTahanKeluar } from '../_ui/useTahanKeluar';
 import { bolehBatalMundur, type BolehKeputusan, type PilihanPindahPsikotes, type PilihanTidakLolos } from '@/lib/tidak-lolos';
 import type { ButirAntreanTersimpan } from '@/lib/kiriman';
 import { tabAntrean } from '@/lib/antrean-tab';
@@ -1038,16 +1044,9 @@ export default function LamaranList({
   const [pilih, setPilih] = useState<string[]>([]);
   const [massalBusy, setMassalBusy] = useState<{ selesai: number; total: number } | null>(null);
 
-  /**
-   * Menahan orang meninggalkan halaman selagi tindakan massal berjalan
-   * (22 September 2026, permintaan HRD). Aturannya di `useTahanKeluar()`, yang
-   * juga dipakai jendela kirim dan jendela Tidak lolos.
-   */
-  useTahanKeluar(
-    massalBusy !== null,
-    'Tindakan massal masih berjalan. Kalau halaman ini ditinggalkan sekarang, sisa kandidat ' +
-      'yang belum diproses tidak ikut dikerjakan. Tetap tinggalkan?',
-  );
+  // Sejak 12 November 2026 kemajuan tindakan massal ada di notifikasi
+  // (`mulaiLacak`), dan muat ulang ditanyakan di sana. Pindah halaman di dalam
+  // aplikasi tidak menghentikannya, jadi tidak ditahan lagi.
   /**
    * Menu tindakan yang sedang terbuka, beserta letak tombolnya di layar.
    *
@@ -2562,6 +2561,16 @@ export default function LamaranList({
     setDilewati(null);
     setNotice(null);
     setMassalBusy({ selesai: 0, total: ids.length });
+    const contoh = ids.length > 0 ? (typeof body === 'function' ? body(ids[0]) : body) : {};
+    const judul =
+      contoh.action === 'LOLOS_CV'
+        ? 'Memindahkan ke Lolos CV'
+        : contoh.action === 'CADANGAN' || contoh.decision === 'RESERVE'
+          ? 'Mencadangkan kandidat'
+          : contoh.action === 'PINDAH_OFFERING'
+            ? 'Memindahkan ke Offering'
+            : 'Memindahkan ke tahap berikutnya';
+    const kid = mulaiLacak(judul, ids.length);
 
     /**
      * TIGA sekaligus, bukan satu per satu (22 September 2026, permintaan HRD).
@@ -2584,6 +2593,8 @@ export default function LamaranList({
     let berikut = 0;
     const pekerja = async () => {
       while (berikut < ids.length) {
+        // Hentikan di notifikasi: kandidat berikutnya tidak diambil.
+        if (harusBerhentiLacak(kid)) return;
         const id = ids[berikut++];
         const res = await fetch(alamat(id), {
           method: 'POST',
@@ -2599,6 +2610,7 @@ export default function LamaranList({
         }
         selesai += 1;
         setMassalBusy({ selesai, total: ids.length });
+        majukanLacak(kid, selesai);
       }
     };
     await Promise.all(Array.from({ length: Math.min(3, ids.length) }, pekerja));
@@ -2618,6 +2630,14 @@ export default function LamaranList({
     }
     if (gagal.length > 0) setError(`${gagal.length} gagal: ${gagal.join(' · ')}`);
     if (berhasil > 0) setNotice(kabar(berhasil));
+    const belum = ids.length - selesai;
+    akhiriLacak(
+      kid,
+      (berhasil > 0 ? kabar(berhasil) : 'Tidak ada yang diproses.') +
+        (dilewati.length > 0 ? ` ${dilewati.length} dilewati.` : '') +
+        (belum > 0 ? ` Dihentikan. ${belum} kandidat belum diproses.` : ''),
+      [...gagal, ...dilewati],
+    );
   }
 
 

@@ -29,6 +29,19 @@ export function NotifikasiKirim() {
     void lanjutkanTersimpan();
   }, []);
 
+  // Tindakan massal Progress rekrutmen tidak tersimpan: muat ulang & tutup tab
+  // menghentikannya, jadi ditanyakan dulu selama masih berjalan.
+  const tahan = daftar.some((k) => k.tahanMuatUlang && !k.hasil);
+  useEffect(() => {
+    if (!tahan) return;
+    const f = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', f);
+    return () => window.removeEventListener('beforeunload', f);
+  }, [tahan]);
+
   // Kiriman yang DILANJUTKAN tidak punya jendela yang menyegarkan tabel saat
   // selesai, jadi disegarkan di sini.
   const selesaiLanjutan = daftar.filter((k) => k.dilanjutkan && k.hasil).length;
@@ -84,7 +97,11 @@ export function NotifikasiKirim() {
               </div>
               <div className="mt-2 flex items-center justify-between gap-2">
                 <p className="text-meta text-tinta-redup">
-                  {k.berhenti ? 'Berhenti setelah kandidat ini.' : 'Jendela boleh ditutup. Muat ulang tidak menghentikannya.'}
+                  {k.berhenti
+                    ? 'Berhenti setelah kandidat ini.'
+                    : k.tahanMuatUlang
+                      ? 'Boleh pindah halaman. Jangan muat ulang.'
+                      : 'Jendela boleh ditutup. Muat ulang tidak menghentikannya.'}
                 </p>
                 {!k.berhenti && (
                   <button type="button" onClick={() => hentikanKiriman(k.id)} className={kelasTombol('bahayaGaris', 'kecil')}>

@@ -74,6 +74,8 @@ export type KirimanBerjalan = {
   berhenti: boolean;
   /** Dilanjutkan setelah halaman dimuat ulang. */
   dilanjutkan: boolean;
+  /** Tidak tersimpan (tindakan massal Progress rekrutmen): muat ulang menghentikannya, jadi ditanyakan dulu. */
+  tahanMuatUlang?: boolean;
   hasil: { teks: string; gagal: string[] } | null;
 };
 
@@ -288,6 +290,37 @@ export function jalankanKiriman(
     { id, judul: o.judul, selesai: 0, total: o.butir.length, berhenti: false, dilanjutkan: false, hasil: null },
   ]);
   return laksanakan(s, padaButir);
+}
+
+/* ---------- pelacak tanpa simpanan (tindakan massal Progress rekrutmen) ---------- */
+
+/**
+ * Tindakan massal di Progress rekrutmen (Pindahkan ke Lolos CV, Cadangkan,
+ * pindah tahap) memakai notifikasi yang sama, tapi TIDAK disimpan untuk
+ * dilanjutkan setelah muat ulang: badannya beragam dan server tidak punya
+ * pertanyaan "sudah diproses" untuk semuanya. Muat ulang menghentikannya dan
+ * ditanyakan dulu (`tahanMuatUlang`). Pindah halaman di dalam aplikasi tidak.
+ */
+export function mulaiLacak(judul: string, total: number): string {
+  nomor += 1;
+  const id = `lacak-${Date.now().toString(36)}-${nomor}`;
+  umumkan([
+    ...daftar,
+    { id, judul, selesai: 0, total, berhenti: false, dilanjutkan: false, tahanMuatUlang: true, hasil: null },
+  ]);
+  return id;
+}
+
+export function majukanLacak(id: string, selesai: number): void {
+  ubah(id, { selesai });
+}
+
+export function harusBerhentiLacak(id: string): boolean {
+  return daftar.find((k) => k.id === id)?.berhenti ?? false;
+}
+
+export function akhiriLacak(id: string, teks: string, gagal: string[]): void {
+  ubah(id, { hasil: { teks, gagal } });
 }
 
 let sudahDicek = false;

@@ -7100,7 +7100,10 @@ berlaku, dan antrean dibaca ulang dari server tiap dibuka. Butir lama tanpa
 > sisanya setelah bertanya `STATUS_KIRIM` ke server (yang sempat sampai tidak
 > dikirim dua kali; server tidak menjawab = tidak dilanjutkan). Tutup peramban =
 > berhenti sampai halaman HRD dibuka lagi. Antrean di server tetap rencana
-> Tahap 5. Uraian di bawah adalah riwayat. `TanyaHentikan` dibuang.
+> Tahap 5. Tindakan massal Progress rekrutmen (`massal()`: Lolos CV, Cadangkan,
+> pindah tahap) ikut notifikasi lewat `mulaiLacak()`, TANPA simpanan: muat ulang
+> menghentikannya dan ditanyakan dulu. Uraian di bawah adalah riwayat.
+> `TanyaHentikan` dibuang.
 
 Selama perulangan pengiriman berjalan, `JendelaKirim` dan `JendelaKeluar`
 mengabaikan Esc dan klik di luar (`Modal.tahan`), dan Batal / ✕ **menanyakan
