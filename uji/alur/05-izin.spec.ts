@@ -164,6 +164,8 @@ test.describe('9b. Dua HRD memutuskan prescreening WhatsApp', () => {
 
     // Layar: hrd2 membuka jendela Tidak lolos dan melihat peringatannya.
     await hrd2.page.goto(`${BASE}/hrd/lamaran?tab=LOLOS_CV&posisi=${L.id}`);
+    // Di server dev, klik sebelum halaman selesai dimuat hilang begitu saja.
+    await hrd2.page.waitForLoadState('networkidle');
     await hrd2.page.getByRole('button', { name: `Tindakan lain untuk ${k.nama}` }).click();
     await hrd2.page.getByRole('menu').getByRole('button', { name: 'Tidak lolos' }).click();
     await expect(hrd2.page.getByText(/Sedang dibuka HRD lain/i)).toBeVisible();
