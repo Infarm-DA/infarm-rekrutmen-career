@@ -240,6 +240,10 @@ export default async function SessionLandingPage({ params }: { params: { token: 
  * sekarang" yang diseragamkan jadi "psikotes" / "Mulai tes sekarang" (31 Oktober 2026,
  * keputusan user; tombol StartPanel ikut diganti).
  *
+ * Kalimatnya DIRAPIKAN 12 November 2026 (persetujuan HRD, audit copywriting):
+ * kalimat pendek, kata sehari-hari. Isi, larangan, urutan butir, dan nama tombol
+ * tidak berubah.
+ *
  * Sebutan tombol "Mulai Sekarang" di naskah aslinya DIGANTI "Mulai tes sekarang /
  * Mulai bagian 1" (permintaan HRD, 15 September 2026; "test" jadi "tes" 11 November 2026, audit copywriting) — persis tulisan tombol yang
  * menjalankan waktu: `StartPanel` untuk tes biasa, layar instruksi bagian CFIT.
@@ -278,10 +282,10 @@ function InfoPelaksanaan({ info }: { info: InfoPelaksanaanTes }) {
       <p className="mt-3">Halo, Peserta! 👋</p>
       <p className="mt-2">
         {info.judul === JUDUL_NASKAH_PSIKOTES
-          ? 'Sebelum memulai psikotes, mohon diperhatikan beberapa hal berikut:'
+          ? 'Sebelum mulai psikotes, perhatikan beberapa hal berikut:'
           : info.naskahPsikotes
-            ? 'Sebelum memulai tes, mohon diperhatikan beberapa hal berikut:'
-            : 'Sebelum memulai tes teknis, mohon diperhatikan beberapa hal berikut:'}
+            ? 'Sebelum mulai tes, perhatikan beberapa hal berikut:'
+            : 'Sebelum mulai tes teknis, perhatikan beberapa hal berikut:'}
       </p>
 
       {info.naskahPsikotes && (
@@ -290,32 +294,31 @@ function InfoPelaksanaan({ info }: { info: InfoPelaksanaanTes }) {
               psikotes dan tes teknis terbaca menyaru jadi satu daftar. */}
           {info.tandaiUntukPsikotes && <JudulBagianInfo>Tes psikotes</JudulBagianInfo>}
           <ol className="mt-2 list-decimal space-y-1.5 pl-5">
-            <li>Setiap tes sudah memiliki batas waktu pengerjaan yang telah ditentukan oleh sistem{psi}.</li>
-            <li>Sisa waktu pengerjaan tidak akan ditampilkan selama proses tes berlangsung{psi}.</li>
+            <li>Setiap tes punya batas waktu pengerjaan yang sudah ditetapkan{psi}.</li>
+            <li>Sisa waktu tidak ditampilkan selama tes berlangsung{psi}.</li>
             <li>
-              Pastikan Anda sudah siap dan memiliki waktu yang cukup sebelum menekan tombol{' '}
+              Pastikan Anda sudah siap dan punya cukup waktu sebelum menekan tombol{' '}
               <strong>“Mulai tes sekarang” / “Mulai bagian 1”</strong>
               {psi}.
             </li>
             <li>
-              Setelah tombol “Mulai tes sekarang” / “Mulai bagian 1” ditekan{psi},{' '}
-              <strong>waktu pengerjaan akan langsung berjalan secara otomatis.</strong>
+              Begitu tombol “Mulai tes sekarang” / “Mulai bagian 1” ditekan{psi},{' '}
+              <strong>waktu pengerjaan langsung berjalan.</strong>
             </li>
             <li>
-              Tes yang sudah dimulai tidak dapat diulang kembali, sehingga mohon pastikan koneksi
-              internet dan kondisi Anda sudah siap sebelum memulai.
+              Tes yang sudah dimulai tidak bisa diulang. Pastikan koneksi internet dan kondisi
+              Anda sudah siap sebelum mulai.
             </li>
             <li>
-              Silakan ikuti seluruh instruksi pada masing-masing tes dan kerjakan sesuai dengan
-              ketentuan yang diberikan.
+              Ikuti petunjuk di setiap tes dan kerjakan sesuai ketentuannya.
             </li>
           </ol>
 
           <p className="mt-4 rounded-lg bg-brand-50 p-3 text-tinta">
             ⏱️ Pastikan Anda benar-benar siap sebelum menekan{' '}
             <strong>“Mulai tes sekarang” / “Mulai bagian 1”</strong>
-            {psi}, karena setelah tombol ditekan, proses pengerjaan langsung dimulai dan waktu tidak
-            dapat dihentikan.
+            {psi}. Begitu tombol ditekan, pengerjaan langsung dimulai dan waktunya tidak bisa
+            dihentikan.
           </p>
         </>
       )}
@@ -347,8 +350,8 @@ function InfoPelaksanaan({ info }: { info: InfoPelaksanaanTes }) {
             Kerjakan tes <strong>secara berurutan</strong>, dari nomor paling atas.
           </li>
           <li>
-            Selama pengerjaan, mohon <strong>tidak keluar-masuk ke aplikasi lain</strong> (misalnya
-            membalas pesan).
+            Selama mengerjakan, mohon <strong>jangan keluar-masuk ke aplikasi lain</strong>, misalnya
+            untuk membalas pesan.
           </li>
         </ul>
       )}
