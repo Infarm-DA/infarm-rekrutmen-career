@@ -7089,6 +7089,14 @@ berlaku, dan antrean dibaca ulang dari server tiap dibuka. Butir lama tanpa
 
 #### Jendela kirim tidak bisa ditutup di tengah pengiriman (S5)
 
+> **Diganti 12 November 2026 (permintaan HRD, model notifikasi):** jendela kirim
+> dan Tidak lolos BOLEH ditutup selama berjalan. Perulangannya jalan terus;
+> kemajuan dan tombol Hentikan pindah ke `NotifikasiKirim` (pojok kanan bawah,
+> dipasang di `hrd/layout.tsx`, penyimpannya `_ui/kiriman-berjalan.ts`). Pindah
+> halaman di dalam aplikasi tidak menghentikannya. Muat ulang & tutup tab
+> tetap menghentikannya dan ditanyakan dulu (`beforeunload`). Uraian di bawah
+> adalah riwayat. `TanyaHentikan` dibuang.
+
 Selama perulangan pengiriman berjalan, `JendelaKirim` dan `JendelaKeluar`
 mengabaikan Esc dan klik di luar (`Modal.tahan`), dan Batal / ✕ **menanyakan
 dulu** (`TanyaHentikan`). Kalau tetap ditutup, perulangannya **berhenti sebelum

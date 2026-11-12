@@ -10,6 +10,7 @@ import Nav, { type NavItem } from './Nav';
 import { JamSekarang } from './_ui/JamSekarang';
 import { MenuPengguna } from './_ui/MenuPengguna';
 import { KELAS_WADAH } from './_ui/Wadah';
+import { NotifikasiKirim } from './_ui/NotifikasiKirim';
 import PemberitahuanVersi from '@/app/_ui/PemberitahuanVersi';
 
 export default async function HrdLayout({ children }: { children: React.ReactNode }) {
@@ -199,6 +200,7 @@ export default async function HrdLayout({ children }: { children: React.ReactNod
         <PemberitahuanVersi className="mt-4" />
       </div>
       <main className={`${KELAS_WADAH} pb-10 pt-6`}>{children}</main>
+      <NotifikasiKirim />
     </div>
   );
 }

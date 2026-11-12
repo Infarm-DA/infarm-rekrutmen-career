@@ -15,7 +15,7 @@ import { IconGembok } from './Icons';
 import { PenyuntingPesan } from './PenyuntingPesan';
 import { TeksBerformat } from './TeksBerformat';
 import { uraiBaris } from '@/lib/format-pesan';
-import { useTahanKeluar } from './useTahanKeluar';
+import { akhiriKiriman, harusBerhenti, majukanKiriman, mulaiKiriman } from './kiriman-berjalan';
 import { hapusCatatanKirim, tandaiCatatanKirim, tulisCatatanKirim } from './catatan-kirim';
 import { tautanWa } from '@/lib/whatsapp';
 import type { TabLamaran } from '@/lib/tahap';
@@ -128,40 +128,6 @@ export type LowonganKirim = {
     sow: string | null;
   };
 };
-
-/**
- * Penegasan menutup jendela SELAMA pengiriman berurutan berjalan (H7b, S5).
- * Dipakai jendela kirim DAN jendela Tidak lolos — satu kalimat untuk satu
- * keadaan. "Hentikan" berlaku SEBELUM kandidat berikutnya; permintaan yang
- * sedang berjalan tidak diputus, karena yang diputus di tengah bisa sudah
- * menulis di server tanpa layar mengetahuinya.
- */
-export function TanyaHentikan({
-  maju,
-  lanjut,
-  hentikan,
-}: {
-  maju: { selesai: number; total: number } | null;
-  lanjut: () => void;
-  hentikan: () => void;
-}) {
-  return (
-    <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-900" role="alert">
-      <p>
-        <strong>Pengiriman sedang berjalan{maju ? ` (${maju.selesai}/${maju.total})` : ''}.</strong> Kalau
-        dihentikan, kandidat yang belum diproses tetap “belum dikirim”.
-      </p>
-      <div className="mt-2 flex gap-2">
-        <button type="button" onClick={lanjut} className={kelasTombol('sekunder', 'kecil')}>
-          Lanjutkan mengirim
-        </button>
-        <button type="button" onClick={hentikan} className={kelasTombol('bahaya', 'kecil')}>
-          Hentikan setelah yang ini
-        </button>
-      </div>
-    </div>
-  );
-}
 
 /**
  * Satu butir antrean WhatsApp.
@@ -283,13 +249,11 @@ export default function JendelaKirim({
   /** Kemajuan pengiriman berurutan — layar yang diam membuat orang menekan dua kali. */
   const [maju, setMaju] = useState<{ selesai: number; total: number } | null>(null);
   /**
-   * Menutup jendela SELAMA mengirim (H7b, temuan S5): Esc dan klik di luar
-   * diabaikan (`Modal.tahan`), Batal / ✕ menanyakan dulu, dan kalau tetap
-   * ditutup perulangannya BERHENTI sebelum kandidat berikutnya — bukan jalan
-   * terus tanpa layar. Yang belum diproses disebut namanya.
+   * Menutup jendela SELAMA mengirim (12 November 2026, model notifikasi):
+   * jendelanya boleh ditutup, perulangannya jalan terus, dan kemajuan serta
+   * tombol Hentikan pindah ke notifikasi di pojok (`NotifikasiKirim`).
+   * Menggantikan "tanya dulu, lalu berhenti" (H7b, S5).
    */
-  const [tanyaTutup, setTanyaTutup] = useState(false);
-  const berhentiRef = useRef(false);
   /**
    * Klik ganda (BUG-001, audit 28 Oktober 2026). `sibuk` baru mematikan tombol
    * di render BERIKUTNYA, jadi dua klik dalam satu frame sama-sama sempat
@@ -309,14 +273,8 @@ export default function JendelaKirim({
     };
   }
   function mintaTutup() {
-    if (sibuk !== null) setTanyaTutup(true);
-    else tutup();
+    tutup();
   }
-  useTahanKeluar(
-    maju !== null,
-    'Pengiriman masih berjalan. Kalau halaman ini ditinggalkan sekarang, sisa kandidat yang ' +
-      'belum diproses tidak ikut dikirimi. Tetap tinggalkan?',
-  );
 
   useEffect(() => {
     let batal = false;
@@ -511,7 +469,10 @@ export default function JendelaKirim({
     const gagal: string[] = [];
     const tidakDiproses: string[] = [];
     let n = 0;
-    berhentiRef.current = false;
+    const kid = mulaiKiriman(
+      `Mengirim ${jenis === 'PRESCREENING' ? 'prescreening' : 'link psikotes'} lewat email`,
+      siap.length,
+    );
     tulisCatatanKirim({
       jenis,
       sebutan: `${jenis === 'PRESCREENING' ? 'prescreening' : 'link psikotes'} lewat email`,
@@ -519,11 +480,12 @@ export default function JendelaKirim({
     });
     setMaju({ selesai: 0, total: siap.length });
     for (const [i, k] of siap.entries()) {
-      if (berhentiRef.current) {
+      if (harusBerhenti(kid)) {
         tidakDiproses.push(...siap.slice(i).map((x) => x.nama));
         break;
       }
       setMaju({ selesai: i, total: siap.length });
+      majukanKiriman(kid, i);
       const l = lowonganOf(k);
       if (!l) continue;
       const p = pesanUntuk(l);
@@ -546,15 +508,15 @@ export default function JendelaKirim({
     hapusCatatanKirim();
     setMaju(null);
     setSibuk(null);
-    selesai(
+    const ringkas =
       (n > 0
         ? `${n} ${jenis === 'PRESCREENING' ? 'prescreening' : 'link psikotes'} terkirim lewat email.`
         : 'Tidak ada yang terkirim.') +
-        (tidakDiproses.length > 0
-          ? ` Pengiriman dihentikan. Belum dikirimi (tetap “belum dikirim”): ${tidakDiproses.join(', ')}.`
-          : ''),
-      gagal,
-    );
+      (tidakDiproses.length > 0
+        ? ` Pengiriman dihentikan. Belum dikirimi (tetap “belum dikirim”): ${tidakDiproses.join(', ')}.`
+        : '');
+    akhiriKiriman(kid, ringkas, gagal);
+    selesai(ringkas, gagal);
   }
 
   async function siapkanAntrean() {
@@ -566,14 +528,14 @@ export default function JendelaKirim({
       return;
     }
     const butir: ButirAntrean[] = [];
-    berhentiRef.current = false;
+    const kid = mulaiKiriman('Menyiapkan antrean WhatsApp', siap.length);
     tulisCatatanKirim({
       jenis,
       sebutan: jenis === 'PRESCREENING_WA' ? 'prescreening lewat WhatsApp' : 'antrean WhatsApp',
       kandidat: siap.map((k) => ({ id: k.id, nama: k.nama })),
     });
     for (const [i, k] of siap.entries()) {
-      if (berhentiRef.current) {
+      if (harusBerhenti(kid)) {
         // Yang belum disiapkan disebut di antrean, bukan hilang diam-diam.
         for (const x of siap.slice(i)) {
           butir.push({
@@ -592,6 +554,7 @@ export default function JendelaKirim({
         break;
       }
       setMaju({ selesai: i, total: siap.length });
+      majukanKiriman(kid, i);
       tandaiCatatanKirim(k.id);
       if (!k.nomor) {
         butir.push({
@@ -654,6 +617,11 @@ export default function JendelaKirim({
     hapusCatatanKirim();
     setMaju(null);
     setSibuk(null);
+    akhiriKiriman(
+      kid,
+      `${butir.filter((b) => b.kirimanId).length} pesan siap di antrean WhatsApp. Buka lewat tombol “Antrean WhatsApp” di tabnya.`,
+      butir.filter((b) => b.alasan).map((b) => `${b.nama}: ${b.alasan}`),
+    );
     onAntrean(butir);
   }
 
@@ -665,7 +633,6 @@ export default function JendelaKirim({
   return (
     <Modal
       tutup={mintaTutup}
-      tahan={sibuk !== null}
       label={judul}
       tinggiTetap
       lebar
@@ -710,16 +677,6 @@ export default function JendelaKirim({
       }
     >
       <div className="space-y-5">
-        {tanyaTutup && sibuk !== null && (
-          <TanyaHentikan
-            maju={maju}
-            lanjut={() => setTanyaTutup(false)}
-            hentikan={() => {
-              berhentiRef.current = true;
-              setTanyaTutup(false);
-            }}
-          />
-        )}
         {error && (
           <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{error}</p>
         )}

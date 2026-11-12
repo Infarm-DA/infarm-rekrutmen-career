@@ -8,8 +8,8 @@ import { KotakPeringatan } from './KotakPeringatan';
 import { SaklarSegmen } from './SaklarSegmen';
 import { kelasTombol } from './Tombol';
 import { KELAS_ISIAN } from './Isian';
-import { PesanPerLowongan, TanyaHentikan, versiLowongan, type ButirAntrean, type LowonganKirim } from './JendelaKirim';
-import { useTahanKeluar } from './useTahanKeluar';
+import { PesanPerLowongan, versiLowongan, type ButirAntrean, type LowonganKirim } from './JendelaKirim';
+import { akhiriKiriman, harusBerhenti, majukanKiriman, mulaiKiriman } from './kiriman-berjalan';
 import { PilihAlasanTidakLolos } from './PilihAlasanTidakLolos';
 import {
   PilihPosisiKandidat,
@@ -123,11 +123,6 @@ export default function JendelaTidakLolos({
   const [pesan, setPesan] = useState<Record<string, { perihal: string; isi: string; disunting: boolean }>>({});
   const [simpanDefault, setSimpanDefault] = useState(false);
   const [maju, setMaju] = useState<{ selesai: number; total: number } | null>(null);
-  useTahanKeluar(
-    maju !== null,
-    'Penandaan tidak lolos masih berjalan. Kalau halaman ini ditinggalkan sekarang, sisa kandidat ' +
-      'yang belum diproses tidak ikut ditandai. Tetap tinggalkan?',
-  );
   const [sibuk, setSibuk] = useState(false);
   /**
    * Konfirmasi terakhir (keputusan HRD atas laporan uji Tahap 1, 30 Oktober
@@ -138,12 +133,9 @@ export default function JendelaTidakLolos({
   const [periksa, setPeriksa] = useState(false);
   const [sudahDiperiksa, setSudahDiperiksa] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  /** Menutup selama mengirim ditanyakan dulu, lalu berhenti sebelum kandidat berikutnya (H7b, S5). */
-  const [tanyaTutup, setTanyaTutup] = useState(false);
-  const berhentiRef = useRef(false);
+  /** Boleh ditutup selama berjalan: kemajuan & tombol Hentikan ada di notifikasi (12 November 2026). */
   function mintaTutup() {
-    if (sibuk) setTanyaTutup(true);
-    else tutup();
+    tutup();
   }
 
   const saluran = kabar === 'WHATSAPP' ? 'WHATSAPP' : 'EMAIL';
@@ -271,18 +263,19 @@ export default function JendelaTidakLolos({
     const antrean: ButirAntrean[] = [];
     const tidakDiproses: string[] = [];
     let n = 0;
-    berhentiRef.current = false;
+    const kid = mulaiKiriman('Menandai tidak lolos', kandidat.length);
     tulisCatatanKirim({
       jenis: 'PENOLAKAN',
       sebutan: 'penandaan tidak lolos',
       kandidat: kandidat.map((k) => ({ id: k.id, nama: k.nama })),
     });
     for (const [i, k] of kandidat.entries()) {
-      if (berhentiRef.current) {
+      if (harusBerhenti(kid)) {
         tidakDiproses.push(...kandidat.slice(i).map((x) => x.nama));
         break;
       }
       setMaju({ selesai: i, total: kandidat.length });
+      majukanKiriman(kid, i);
       tandaiCatatanKirim(k.id);
       const l = lowongan?.find((x) => kunci(x.positionId) === kunci(posisiPer[k.id] ?? null)) ?? null;
       // Nama posisi di pesan WhatsApp antrean: pilihan Inbox, kalau ada.
@@ -343,16 +336,13 @@ export default function JendelaTidakLolos({
     if (antrean.length > 0) {
       onAntrean(antrean);
     }
-    selesai(
+    const ringkas =
       `${n} kandidat ditandai tidak lolos (tercatat “gugur di ${tabLamaranLabel[tahap].text}”).` +
-        (dilewati.length > 0 ? ` ${n} berhasil, ${dilewati.length} dilewati.` : '') +
-        (kabar === 'TIDAK' ? ' Tidak ada kabar yang dikirim.' : '') +
-        (tidakDiproses.length > 0
-          ? ` Dihentikan. Belum ditandai (tetap di tabnya): ${tidakDiproses.join(', ')}.`
-          : ''),
-      gagal,
-      dilewati,
-    );
+      (dilewati.length > 0 ? ` ${n} berhasil, ${dilewati.length} dilewati.` : '') +
+      (kabar === 'TIDAK' ? ' Tidak ada kabar yang dikirim.' : '') +
+      (tidakDiproses.length > 0 ? ` Dihentikan. Belum ditandai (tetap di tabnya): ${tidakDiproses.join(', ')}.` : '');
+    akhiriKiriman(kid, ringkas, [...gagal, ...dilewati]);
+    selesai(ringkas, gagal, dilewati);
   }
 
   const lowonganDipakai = lowongan ?? [];
@@ -360,7 +350,6 @@ export default function JendelaTidakLolos({
   return (
     <Modal
       tutup={mintaTutup}
-      tahan={sibuk}
       label="Tidak lolos"
       tinggiTetap
       judul="Tidak lolos"
@@ -432,18 +421,6 @@ export default function JendelaTidakLolos({
           ubahDiperiksa={setSudahDiperiksa}
           sibuk={sibuk}
           error={error}
-          tanyaHentikan={
-            tanyaTutup && sibuk ? (
-              <TanyaHentikan
-                maju={maju}
-                lanjut={() => setTanyaTutup(false)}
-                hentikan={() => {
-                  berhentiRef.current = true;
-                  setTanyaTutup(false);
-                }}
-              />
-            ) : null
-          }
         />
       ) : (
       <div className="space-y-5">
@@ -453,16 +430,6 @@ export default function JendelaTidakLolos({
           jendela="TIDAK_LOLOS"
           namaKandidat={new Map(kandidat.map((k) => [k.id, k.nama]))}
         />
-        {tanyaTutup && sibuk && (
-          <TanyaHentikan
-            maju={maju}
-            lanjut={() => setTanyaTutup(false)}
-            hentikan={() => {
-              berhentiRef.current = true;
-              setTanyaTutup(false);
-            }}
-          />
-        )}
         {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{error}</p>}
         <ul className="flex flex-wrap gap-1.5">
           {kandidat.map((k) => (
