@@ -2545,7 +2545,7 @@ console.log('\nTombol yang dibuang dari tab Psikotes & Tes teknis (9h butir 2):'
   sesuai('ke Offering: belum dijadwalkan → dilewati', jawab(bolehPindahOffering(d({ interviewAt: null }), jam)), 'Belum ada jadwal interview.');
   // Keputusan pemilik 5 Nov (laporan Tahap 4, butir 1): aturan DIPERTAHANKAN; pesannya
   // menyarankan kedua jalan keluar.
-  sesuai('ke Offering: bertanda tidak hadir → dilewati, pesan menyarankan Jadwalkan ulang / Hapus tanda', jawab(bolehPindahOffering(d({ tidakHadir: true }), jam)), 'Bertanda tidak hadir — pilih “Jadwalkan ulang”, atau “Hapus tanda tidak hadir” kalau tandanya keliru.');
+  sesuai('ke Offering: bertanda tidak hadir → dilewati, pesan menyarankan Jadwalkan ulang / Hapus tanda', jawab(bolehPindahOffering(d({ tidakHadir: true }), jam)), 'Bertanda tidak hadir. Pilih “Jadwalkan ulang”, atau “Hapus tanda tidak hadir” kalau tandanya keliru.');
   sesuai('ke Offering: di luar tab Interview → dilewati', bolehPindahOffering(d({ tab: 'PSIKOTES' }), jam).boleh, false);
   // Layar & server memakai aturan yang SAMA (bukan salinan).
   const pl = readFileSync('src/lib/pipeline.ts', 'utf8');

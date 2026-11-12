@@ -140,7 +140,7 @@ export function catatanPembatalan(h: HasilPembatalan): string {
   if (h.dilewati) return '';
   if (h.jatahPukul) return ` ${pesanJatahHabis(`${h.gagal.length} penilai (pembatalan kalender)`, h.jatahPukul)} Tersimpan di Surat belum terkirim.`;
   if (h.gagal.length === 0) return ` Pembatalan kalender dikirim ke ${h.terkirim.length} penilai.`;
-  return ` Pembatalan kalender gagal ke ${h.gagal.join(', ')} — kirim ulang dari Surat belum terkirim.`;
+  return ` Pembatalan kalender gagal ke ${h.gagal.join(', ')}. Kirim ulang dari Surat belum terkirim.`;
 }
 
 function bahan(sesi: {

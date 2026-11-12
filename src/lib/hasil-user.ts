@@ -641,7 +641,7 @@ export function rencanaKirimMassal(
         nama: k.nama,
         alasan: adaYangDiterima
           ? 'Sudah pernah dikirim, dan tidak ada hasil baru sejak kiriman terakhir.'
-          : 'Hasil yang ada tidak diterima user mana pun yang dipilih — atur "Terima hasil" di Rincian lowongan.',
+          : 'Hasil yang ada tidak diterima user mana pun yang dipilih. Atur "Terima hasil" di Rincian lowongan.',
       });
       continue;
     }

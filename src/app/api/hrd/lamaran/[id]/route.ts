@@ -415,7 +415,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         email: null,
         wa: nomor.ok && naskah ? { kirimanId, e164: nomor.e164, tampil: nomor.tampil } : null,
         waAlasan: nomor.ok ? null : nomor.alasan,
-        catatan: 'Kabar lewat antrean WhatsApp — tanpa catatan terkirim.',
+        catatan: 'Kabar lewat antrean WhatsApp, tanpa catatan terkirim.',
       };
     }
 
@@ -468,7 +468,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       waAlasan: null,
       catatan: email.terkirim
         ? `Pemberitahuan dikirim ke ${ke}.`
-        : `Pemberitahuan TIDAK dikirim ke ${ke} — ${email.alasan}`,
+        : `Pemberitahuan tidak dikirim ke ${ke}: ${email.alasan}`,
     };
   }
 
@@ -514,7 +514,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         if (!pilihan.boleh) return NextResponse.json({ message: pilihan.sebab }, { status: 409 });
         if (body.massal && !bolehTidakLolosMassal(dasarTolak)) {
           return NextResponse.json(
-            { message: 'Tidak lolos massal tidak berlaku untuk kandidat ini — putuskan lewat Tinjau hasil.' },
+            { message: 'Tidak lolos massal tidak berlaku untuk kandidat ini. Putuskan lewat Tinjau hasil.' },
             { status: 409 },
           );
         }
@@ -786,7 +786,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
                 reviewedAt: null,
                 reviewedById: null,
                 catatanTinjauan:
-                  `[Cadangan dibatalkan ${tanggal} oleh ${user.name ?? user.email} — diputuskan ulang] ` +
+                  `[Cadangan dibatalkan ${tanggal} oleh ${user.name ?? user.email}, diputuskan ulang] ` +
                   (keputusan.catatanTinjauan ?? ''),
               },
             });
@@ -821,7 +821,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       case 'MUNDUR': {
         if (lamaran.status === ApplicationStatus.IGNORED || lamaran.status === ApplicationStatus.MENGUNDURKAN_DIRI) {
           return NextResponse.json(
-            { message: 'Lamaran ini sudah ditutup — tidak lolos atau sudah mengundurkan diri.' },
+            { message: 'Lamaran ini sudah ditutup karena tidak lolos atau mengundurkan diri.' },
             { status: 409 },
           );
         }

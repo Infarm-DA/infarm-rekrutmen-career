@@ -64,8 +64,8 @@ export function periksaBukaTautan(
     return {
       bisa: false,
       pesan:
-        `Jawabannya sudah masuk, jadi ${sebutan} ini tidak perlu dibuka lagi — kiriman kedua ` +
-        'memang ditolak. Kalau kandidat harus mengisi ulang, terbitkan tautan baru; jawaban ' +
+        `Jawabannya sudah masuk, jadi ${sebutan} ini tidak perlu dibuka lagi. Kiriman kedua ` +
+        'memang ditolak. Kalau kandidat harus mengisi ulang, buat link baru. Jawaban ' +
         'lamanya tetap tersimpan.',
     };
   }

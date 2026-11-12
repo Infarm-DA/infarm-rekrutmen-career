@@ -239,7 +239,7 @@ export async function kirimUlang(deliveryId: string, olehId: string | null = nul
   });
   if (!baris) throw new PengirimanError('Catatan pengiriman tidak ditemukan.');
   if (baris.status === StatusKirim.TERKIRIM) {
-    throw new PengirimanError('Surat ini sudah terkirim — tidak perlu diulang.');
+    throw new PengirimanError('Surat ini sudah terkirim. Tidak perlu diulang.');
   }
 
   const sesi = baris.testSession;
@@ -293,10 +293,10 @@ export async function kirimUlang(deliveryId: string, olehId: string | null = nul
         hasil,
         linkBaru: hasil.terkirim ? undefined : terbit.link,
         catatan: hasil.terkirim
-          ? `Link baru diterbitkan dan undangan dikirim ulang ke ${baris.tujuan}` +
+          ? `Link baru dibuat dan undangan dikirim ulang ke ${baris.tujuan}` +
             (berlaku ? `, berlaku sampai ${fmt(berlaku)}` : '') +
             '. Link lama tidak berlaku lagi.'
-          : `Link baru diterbitkan, tetapi undangan tetap gagal terkirim ke ${baris.tujuan} — ${hasil.alasan}`,
+          : `Link baru dibuat, tapi undangan tetap gagal terkirim ke ${baris.tujuan}: ${hasil.alasan}`,
       };
     }
 
@@ -365,7 +365,7 @@ export async function kirimUlang(deliveryId: string, olehId: string | null = nul
       if (tautan.ditolak) throw new PengirimanError(tautan.ditolak);
       if (tautan.bagian.length === 0) {
         throw new PengirimanError(
-          'Belum ada hasil yang bisa dikirim lewat tautan ini — psikotesnya belum dihitung dan ujiannya belum dijawab.',
+          'Belum ada hasil yang bisa dikirim lewat link ini. Psikotesnya belum dihitung dan ujiannya belum dijawab.',
         );
       }
 
@@ -592,7 +592,7 @@ export async function kirimUlang(deliveryId: string, olehId: string | null = nul
       if (!sesi) throw new PengirimanError('Sesi test-nya sudah tidak ada.');
       const { kirimUlangPembatalan } = await import('./pembatalan-interview');
       const hasil = await kirimUlangPembatalan(sesi.id, baris.tujuan);
-      if (!hasil) throw new PengirimanError('Jadwal interviewnya sudah tidak ada — tidak ada acara yang perlu dibatalkan.');
+      if (!hasil) throw new PengirimanError('Jadwal interviewnya sudah tidak ada. Tidak ada acara yang perlu dibatalkan.');
       return { hasil, catatan: pesanUmum(hasil, baris.tujuan) };
     }
   }
@@ -601,7 +601,7 @@ export async function kirimUlang(deliveryId: string, olehId: string | null = nul
 function pesanUmum(hasil: HasilKirim, tujuan: string): string {
   return hasil.terkirim
     ? `Surat dikirim ulang ke ${tujuan}.`
-    : `Pengiriman ulang ke ${tujuan} tetap gagal — ${hasil.alasan}`;
+    : `Pengiriman ulang ke ${tujuan} tetap gagal: ${hasil.alasan}`;
 }
 
 /** Server Vercel berjalan di UTC — zonanya wajib disebut. */

@@ -121,7 +121,7 @@ export async function halanganKirimWa(lamaranId: string): Promise<string | null>
   if (posisiTab.tab !== 'LOLOS_CV') return 'Kandidat ini sudah tidak di tab Lolos CV.';
   const pre = posisiTab.lamaran.prescreening;
   if (pre && !pre.lewatWa) {
-    return 'Kandidat ini sudah memegang tautan prescreening aplikasi — tinjau jawabannya lewat "Tinjau jawaban".';
+    return 'Kandidat ini sudah memegang link prescreening aplikasi. Tinjau jawabannya lewat "Tinjau jawaban".';
   }
   // Jejak menang atas mode lowongan (K3, 22 Oktober 2026): yang sudah dikirimi
   // lewat WhatsApp tetap boleh "Buka lagi" walau lowongannya kini mode aplikasi.
@@ -144,9 +144,9 @@ export async function halanganKirimAplikasi(lamaranId: string): Promise<string |
   // G3: TAB, bukan status — sama dengan `halanganKirimWa()`.
   if (posisiTab.tab !== 'LOLOS_CV') return 'Kandidat ini sudah tidak di tab Lolos CV.';
   if (posisiTab.lamaran.prescreening?.lewatWa) {
-    return 'Kandidat ini sudah dikirimi prescreening lewat WhatsApp — catat keputusannya lewat "Catat keputusan", bukan tautan aplikasi.';
+    return 'Kandidat ini sudah dikirimi prescreening lewat WhatsApp. Catat keputusannya lewat "Catat keputusan", bukan link aplikasi.';
   }
-  if (mode === 'WHATSAPP') return 'Lowongannya memakai prescreening lewat WhatsApp — kirim terpisah.';
+  if (mode === 'WHATSAPP') return 'Lowongannya memakai prescreening lewat WhatsApp. Kirim terpisah.';
   return null;
 }
 
@@ -319,7 +319,7 @@ export async function putuskanPrescreeningWa(
   const boleh = bolehPindahPsikotes(dasarTidakLolos(posisiTab.lamaran, posisiTab.tab, posisiTab.keadaan, false));
   if (!boleh.boleh) throw new PrescreeningWaError(boleh.sebab);
   if (boleh.jalur !== 'WA') {
-    throw new PrescreeningWaError('Kandidat ini memegang tautan prescreening aplikasi — putuskan lewat "Tinjau jawaban".');
+    throw new PrescreeningWaError('Kandidat ini memegang link prescreening aplikasi. Putuskan lewat "Tinjau jawaban".');
   }
   const l = await bacaLamaran(a.lamaranId);
   if (!l) throw new PrescreeningWaError('Lamaran tidak ditemukan.', 404);
@@ -344,7 +344,7 @@ export async function putuskanPrescreeningWa(
     });
     if (terbaru && terbaru.jenis !== JenisTautan.PRESCREENING_WA) {
       throw new PrescreeningWaError(
-        'Kandidat ini memegang tautan prescreening aplikasi — putuskan lewat "Tinjau jawaban".',
+        'Kandidat ini memegang link prescreening aplikasi. Putuskan lewat "Tinjau jawaban".',
       );
     }
     if (terbaru && terbaru.hasilTinjauan !== null) {

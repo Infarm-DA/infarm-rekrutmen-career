@@ -335,7 +335,7 @@ export async function cancelSession(sessionId: string, olehId: string | null = n
   }
   if (session.status === SessionStatus.COMPLETED) {
     throw new SessionActionError(
-      'Sesi ini sudah selesai dikerjakan — tidak ada yang bisa dibatalkan. ' +
+      'Sesi ini sudah selesai dikerjakan. Tidak ada yang bisa dibatalkan. ' +
         'Hasilnya tetap tersimpan.',
     );
   }
@@ -676,7 +676,7 @@ export async function reissueSessionLink(sessionId: string, olehId: string | nul
     );
   }
   if (session.status === SessionStatus.COMPLETED) {
-    throw new SessionActionError('Sesi ini sudah selesai — link baru tidak bisa dipakai lagi.');
+    throw new SessionActionError('Sesi ini sudah selesai. Link baru tidak bisa dipakai lagi.');
   }
 
   const lama = await prisma.testSession.findUniqueOrThrow({ where: { id: sessionId }, select: { tokenId: true } });
@@ -887,7 +887,7 @@ export async function setHiringDecision(
     const psikotesBeres = session.attempts.every((a) => isAttemptFinished(a.status));
     if (!psikotesBeres || (tt !== null && !tt.dijawab)) {
       throw new SessionActionError(
-        !psikotesBeres ? 'Sedang mengerjakan psikotes — tunggu selesai.' : PESAN_TES_TEKNIS_BELUM,
+        !psikotesBeres ? 'Sedang mengerjakan psikotes. Tunggu selesai.' : PESAN_TES_TEKNIS_BELUM,
       );
     }
   }
@@ -1348,7 +1348,7 @@ export async function sesuaikanTesDenganLowongan(
   if (rencana.tertahan.length > 0) {
     throw new SessionActionError(
       `Tidak bisa disesuaikan: ${rencana.tertahan.join(', ')} sudah dikerjakan kandidat, sementara paket lowongan yang baru tidak memuatnya. ` +
-        'Kalau memang harus diganti, buat sesi baru — hasil yang sudah ada tetap tersimpan.',
+        'Kalau memang harus diganti, buat sesi baru. Hasil yang sudah ada tetap tersimpan.',
     );
   }
   if (rencana.sudahCocok) {

@@ -117,7 +117,7 @@ export function pilihTidakLolos(d: DasarTidakLolos): PilihanTidakLolos {
     // tengah jalan — tunggu tesnya selesai, lalu putuskan lewat "Tinjau hasil".
     return {
       boleh: false,
-      sebab: 'Sedang mengerjakan psikotes — tunggu selesai, lalu putuskan lewat "Tinjau hasil".',
+      sebab: 'Sedang mengerjakan psikotes. Tunggu selesai, lalu putuskan lewat "Tinjau hasil".',
     };
   }
 
@@ -186,14 +186,14 @@ export type PilihanPindahPsikotes =
 export function bolehPindahPsikotes(d: DasarTidakLolos): PilihanPindahPsikotes {
   if (d.tab !== 'LOLOS_CV') return { boleh: false, sebab: 'Kandidat ini sudah tidak di tab Lolos CV.' };
   if (!d.dipetakan) {
-    return { boleh: false, sebab: 'Posisinya belum dipetakan — petakan dulu lewat Detail kandidat → Edit.' };
+    return { boleh: false, sebab: 'Posisinya belum dipetakan. Petakan dulu lewat Detail kandidat → Edit.' };
   }
   if (d.prescreeningAplikasi) {
-    if (!d.prescreeningDijawab) return { boleh: false, sebab: 'Belum menjawab prescreening — tunggu jawabannya masuk.' };
+    if (!d.prescreeningDijawab) return { boleh: false, sebab: 'Belum menjawab prescreening. Tunggu jawabannya masuk.' };
     return { boleh: true, jalur: 'APLIKASI' };
   }
   if (d.modeWa) return { boleh: true, jalur: 'WA' };
-  return { boleh: false, sebab: 'Prescreening lewat aplikasi belum dikirim — kirim dulu, lalu tunggu jawabannya.' };
+  return { boleh: false, sebab: 'Prescreening lewat aplikasi belum dikirim. Kirim dulu, lalu tunggu jawabannya.' };
 }
 
 /** Cara mengabari yang dipilih di jendela Tidak lolos. */
@@ -279,7 +279,7 @@ export type JalurLolosTes =
 
 export const PESAN_LOLOS_TES_TEKNIS =
   'Kandidat ini sudah lolos psikotes. Untuk meloloskan tes teknis, pakai “Lolos, lanjut interview” ' +
-  'di Tinjau hasil — keputusannya dicatat atas jawaban tes teknisnya.';
+  'di Tinjau hasil. Keputusannya dicatat atas jawaban tes teknisnya.';
 
 export function jalurLolosTes(d: { tab: TabLamaran; ujianDijawab: boolean }): JalurLolosTes {
   if (d.tab === 'PSIKOTES') return { boleh: true, jalur: 'KEPUTUSAN_SESI' };
@@ -342,14 +342,14 @@ export function keputusanHasilTes(d: DasarTidakLolos): { pindah: BolehKeputusan;
   }
   const pindahGabungKedaluwarsa =
     d.alurGabung && kedaluwarsa && !selesaiSemua
-      ? tolak('Link kedaluwarsa sebelum psikotes & tes teknis selesai — Tidak lolos, Cadangkan, atau Perpanjang link.')
+      ? tolak('Link kedaluwarsa sebelum psikotes & tes teknis selesai. Pilih Tidak lolos, Cadangkan, atau Perpanjang link.')
       : null;
   const sedangMengerjakan = !selesaiSemua && !kedaluwarsa && !d.bolehTolakSebelumTes;
   // Alur gabung kedaluwarsa sebelum selesai (9i butir 2 & 17): Cadangkan boleh
   // walau belum ada tes yang selesai; Pindahkan tidak.
   if (pindahGabungKedaluwarsa) return { pindah: pindahGabungKedaluwarsa, cadangkan: { boleh: true } };
   if (sedangMengerjakan) {
-    const s = tolak('Sedang mengerjakan psikotes — tunggu selesai.');
+    const s = tolak('Sedang mengerjakan psikotes. Tunggu selesai.');
     return { pindah: s, cadangkan: s };
   }
   // Lowongan tes teknis saja (sesi gabung tanpa psikotes): tes teknis yang

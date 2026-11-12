@@ -183,7 +183,7 @@ export function periksaAlasanBuka(alasan: string): string | null {
   const bersih = alasan.trim();
   if (bersih === '') return 'Alasan wajib diisi.';
   if (bersih.length < MIN_ALASAN_BUKA) {
-    return `Alasannya terlalu pendek. Tuliskan yang bisa dibaca orang lain beberapa bulan lagi — minimal ${MIN_ALASAN_BUKA} huruf.`;
+    return `Alasannya terlalu pendek. Tuliskan yang bisa dibaca orang lain beberapa bulan lagi, minimal ${MIN_ALASAN_BUKA} huruf.`;
   }
   return null;
 }
@@ -331,7 +331,7 @@ export function periksaSesuaikanTes(d: {
 }): string | null {
   if (!d.admin) return 'Sesuaikan tes hanya untuk admin.';
   if (d.attempts.some((a) => a.status !== AttemptStatus.NOT_STARTED)) {
-    return 'Kandidat sudah mulai mengerjakan — paket tesnya tidak bisa disesuaikan lagi.';
+    return 'Kandidat sudah mulai mengerjakan, jadi paket tesnya tidak bisa disesuaikan lagi.';
   }
   return periksaAlasanBuka(d.alasan ?? '');
 }

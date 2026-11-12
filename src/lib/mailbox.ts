@@ -91,9 +91,9 @@ function jelaskanGagalMasuk(error: unknown, cfg: MailEnv): string {
   if (e.authenticationFailed) {
     sebab = 'server email menolak username/password';
   } else if (e.code === 'ENOTFOUND' || e.code === 'EAI_AGAIN') {
-    sebab = `alamat server "${cfg.IMAP_HOST}" tidak ditemukan — periksa IMAP_HOST`;
+    sebab = `alamat server "${cfg.IMAP_HOST}" tidak ditemukan. Periksa IMAP_HOST`;
   } else if (e.code === 'ECONNREFUSED' || e.code === 'ETIMEDOUT' || e.code === 'NoConnection') {
-    sebab = `server ${cfg.IMAP_HOST}:${cfg.IMAP_PORT} tidak bisa dihubungi — periksa IMAP_HOST/IMAP_PORT, atau IP-nya sedang diblokir`;
+    sebab = `server ${cfg.IMAP_HOST}:${cfg.IMAP_PORT} tidak bisa dihubungi. Periksa IMAP_HOST/IMAP_PORT, atau IP-nya sedang diblokir`;
   } else {
     sebab = e.message || 'gagal menghubungi server email';
   }
@@ -102,7 +102,7 @@ function jelaskanGagalMasuk(error: unknown, cfg: MailEnv): string {
   }
 
   const userBerspasi = cfg.IMAP_USER !== cfg.IMAP_USER.trim() ? ' (mengandung spasi di awal/akhir)' : '';
-  const userTanpaDomain = !cfg.IMAP_USER.includes('@') ? ' (tanpa @domain — cPanel biasanya butuh alamat lengkap)' : '';
+  const userTanpaDomain = !cfg.IMAP_USER.includes('@') ? ' (tanpa @domain, padahal cPanel biasanya butuh alamat lengkap)' : '';
 
   return (
     `${sebab}. Yang dipakai deployment ini: user "${cfg.IMAP_USER.trim()}"${userBerspasi}${userTanpaDomain} ` +

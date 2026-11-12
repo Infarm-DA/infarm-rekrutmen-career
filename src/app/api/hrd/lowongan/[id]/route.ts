@@ -455,7 +455,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
                 message:
                   `Jenjang & posisi itu menghasilkan nama “${namaBaru}”, yang bentrok dengan ` +
                   `lowongan “${bentrok.name}”. Kalau keduanya memang lowongan yang sama, pakai ` +
-                  '"Gabungkan" — bukan mengubah rinciannya.',
+                  '"Gabungkan", bukan mengubah rinciannya.',
               },
               { status: 409 },
             );

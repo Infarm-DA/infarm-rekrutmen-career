@@ -128,11 +128,11 @@ export const KETERANGAN_BENTUK: Partial<Record<BentukJawaban, string>> = {
   TELEPON:
     'Diperiksa dengan aturan yang sama seperti tombol WhatsApp: hanya nomor ponsel Indonesia, satu nomor, tanpa huruf yang menempel.',
   JUDUL_BAGIAN:
-    'Bukan pertanyaan — hanya judul pemisah, mis. "A. Data Pribadi". Tidak menyimpan jawaban dan tidak ikut dinomori.',
+    'Bukan pertanyaan, hanya judul pemisah, mis. "A. Data Pribadi". Tidak menyimpan jawaban dan tidak ikut dinomori.',
   TAUTAN:
-    'Kandidat menempelkan satu alamat, mis. tautan Drive atau GitHub. Bukan unggah berkas — penyimpanan berkas belum ada di aplikasi ini.',
+    'Kandidat menempelkan satu alamat, mis. link Drive atau GitHub. Bukan unggah berkas.',
   BULAN_TAHUN:
-    'Dua kotak pilihan, bulan dan tahun, tanpa tanggal — untuk hal yang orangnya cuma ingat bulannya, mis. mulai dan selesai bekerja.',
+    'Dua kotak pilihan, bulan dan tahun, tanpa tanggal. Untuk hal yang cuma diingat bulannya, mis. mulai dan selesai bekerja.',
 };
 
 export const SEMUA_BENTUK = Object.keys(LABEL_BENTUK) as BentukJawaban[];
@@ -518,7 +518,7 @@ export function periksaNamaJenisForm(nama: string, sudahAda: string[]): Masalah[
   if (bersih.length > BATAS_NAMA_JENIS) {
     masalah.push({
       pertanyaan: null,
-      pesan: `Nama jenis terlalu panjang (${bersih.length}). Batasnya ${BATAS_NAMA_JENIS} huruf — ia cuma label pengelompokan, bukan keterangan.`,
+      pesan: `Nama jenis terlalu panjang (${bersih.length}). Batasnya ${BATAS_NAMA_JENIS} huruf.`,
     });
   }
 
@@ -649,7 +649,7 @@ export function periksaNaskahTerbit(naskahDraf: NaskahDraf): Masalah[] {
   if (judul === '') {
     masalah.push({
       pertanyaan: null,
-      pesan: 'Judul belum diisi. Judul inilah yang dibaca HRD saat memilih naskah di Rincian lowongan — tanpa itu, tiga naskah yang isinya mirip tidak bisa dibedakan.',
+      pesan: 'Judul belum diisi. Judul dipakai untuk memilih naskah di Rincian lowongan.',
     });
   }
 
@@ -657,7 +657,7 @@ export function periksaNaskahTerbit(naskahDraf: NaskahDraf): Masalah[] {
   if (naskah === '') {
     masalah.push({
       pertanyaan: null,
-      pesan: 'Naskah perjanjian masih kosong. Inilah yang disetujui kandidat — tanpa naskah, tombol "setuju" tidak menyetujui apa pun.',
+      pesan: 'Naskah perjanjian masih kosong. Isi naskah yang akan disetujui kandidat.',
     });
   } else if (naskah.length > BATAS_NASKAH) {
     masalah.push({
@@ -719,8 +719,8 @@ export function periksaFormTerbit(form: FormDraf): Masalah[] {
     masalah.push({
       pertanyaan: null,
       pesan: ujian
-        ? 'Belum ada satu soal pun. Ujian tanpa soal tidak menanyakan apa pun — kalau lowongan ini memang tidak memakai ujian tulis, jangan pasangkan ujian di pemetaan lowongan.'
-        : 'Belum ada satu pertanyaan pun. Form tanpa pertanyaan tidak menanyakan apa pun — kalau yang dibutuhkan cuma perjanjian, lowongan tidak perlu memakai form sama sekali.',
+        ? 'Belum ada satu soal pun.'
+        : 'Belum ada satu pertanyaan pun.',
     });
   }
 
@@ -767,7 +767,7 @@ export function periksaFormTerbit(form: FormDraf): Masalah[] {
       } else if (bahan.length > BATAS_TAUTAN || bacaTautan(bahan) === null) {
         masalah.push({
           pertanyaan: nomor,
-          pesan: 'Tautan bahan belum bisa dibuka. Tempelkan alamat lengkapnya, mis. https://docs.google.com/… — satu tautan saja.',
+          pesan: 'Link bahan belum bisa dibuka. Tempelkan alamat lengkapnya, mis. https://docs.google.com/… Satu link saja.',
         });
       }
     }
@@ -879,7 +879,7 @@ export function periksaFormTerbit(form: FormDraf): Masalah[] {
       } else if (!bisaBerkunci(p.bentuk)) {
         masalah.push({
           pertanyaan: nomor,
-          pesan: `“${LABEL_BENTUK[p.bentuk]}” tidak bisa diberi kunci — hanya pilihan satu, pilihan banyak, dan Ya/Tidak.`,
+          pesan: `“${LABEL_BENTUK[p.bentuk]}” tidak bisa diberi kunci. Kunci hanya untuk pilihan satu, pilihan banyak, dan Ya/Tidak.`,
         });
       } else {
         // Kunci yang tidak ada di daftar pilihannya membuat soal itu mustahil

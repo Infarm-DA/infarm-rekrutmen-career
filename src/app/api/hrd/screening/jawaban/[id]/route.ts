@@ -57,7 +57,7 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
   // hanya keputusan HRD, dibaca lewat "Catat keputusan".
   if (baris.jenis === 'PRESCREENING_WA') {
     return NextResponse.json(
-      { message: 'Prescreening ini lewat WhatsApp — jawabannya ada di WhatsApp, tidak tercatat di aplikasi.' },
+      { message: 'Prescreening ini lewat WhatsApp. Jawabannya ada di WhatsApp, tidak tercatat di aplikasi.' },
       { status: 404 },
     );
   }

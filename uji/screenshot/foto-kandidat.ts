@@ -335,7 +335,7 @@ async function halamanU(p: Page) {
     await buka(p, jalur(terkunci));
     await p.getByRole('tab', { name: /Penilaian interview/ }).click().catch(() => undefined);
     await tunggu(500);
-    await foto(p, 'u-penilaian-terkunci', { folder: F, tampak: 'Penilaian dikunci — HRD sudah menetapkan hasil akhir' });
+    await foto(p, 'u-penilaian-terkunci', { folder: F, tampak: 'Penilaian dikunci karena HRD sudah menetapkan hasil akhir' });
   } else tidakTersedia('u-penilaian-terkunci', 'kandidat contoh int-dinilai-terkunci belum ada', F);
   tidakTersedia('u-kosong', 'semua tautan /u contoh memuat minimal satu bagian; tautan tanpa bagian tidak dibuat', F);
 }

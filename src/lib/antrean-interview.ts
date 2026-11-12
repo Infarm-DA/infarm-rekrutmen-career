@@ -81,7 +81,7 @@ export async function pesanInterviewWa(sessionId: string, olehId: string): Promi
   );
   if (layak.length === 0) {
     throw new KirimanError(
-      'Belum ada template WhatsApp undangan interview yang aktif dan lolos pemeriksaan — susun dulu di Template pesan → Undangan interview.',
+      'Belum ada template WhatsApp undangan interview yang aktif. Buat di Template pesan → Undangan interview.',
     );
   }
   // Rotasi: hindari judul yang terakhir dibuka akun ini, kalau ada pilihan lain.
@@ -132,7 +132,7 @@ export async function catatInterviewDibuka(args: {
       testSessionId: args.sessionId,
       reviewerId: args.olehId,
       action: ReviewAction.COMMENT,
-      note: `WhatsApp undangan interview DIBUKA ke ${args.nomor} memakai template "${args.judul}" — apakah pesannya benar-benar dikirim tidak tercatat.`,
+      note: `WhatsApp undangan interview dibuka ke ${args.nomor} memakai template "${args.judul}". Terkirim atau tidaknya pesan tidak tercatat.`,
     },
   });
   const sesi = await prisma.testSession.findUnique({ where: { id: args.sessionId }, select: { undanganSaluran: true } });

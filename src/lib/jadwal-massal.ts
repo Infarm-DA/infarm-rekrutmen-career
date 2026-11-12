@@ -62,7 +62,7 @@ export function periksaTempat(
   if (jenis === 'ONLINE') {
     if (!t) return { ok: false, sebab: 'Link meeting wajib diisi untuk interview Online.' };
     const link = bacaTautan(t);
-    if (!link) return { ok: false, sebab: 'Link meeting tidak terbaca — tempel alamat lengkap, mis. https://meet.google.com/…' };
+    if (!link) return { ok: false, sebab: 'Link meeting tidak terbaca. Tempel alamat lengkap, mis. https://meet.google.com/…' };
     return { ok: true, lokasi: link };
   }
   if (!t) return { ok: false, sebab: 'Lokasi wajib diisi untuk interview Offline.' };
@@ -78,7 +78,7 @@ export function ringkasJatah(n: number, sisa: number): { boleh: boolean; teks: s
   if (n > sisa) {
     return {
       boleh: false,
-      teks: `${teks} Jatahnya tidak cukup — bagi pilihannya (kirim sebagian dulu), atau pakai WhatsApp / "Simpan jadwalnya saja".`,
+      teks: `${teks} Jatahnya tidak cukup. Bagi pilihannya (kirim sebagian dulu), atau pakai WhatsApp / "Simpan jadwalnya saja".`,
     };
   }
   return { boleh: true, teks };

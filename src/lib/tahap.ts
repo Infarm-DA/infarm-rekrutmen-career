@@ -343,7 +343,7 @@ export const TAB_BOLEH_PUTUSKAN: readonly TabLamaran[] = ['PSIKOTES', 'TES_TEKNI
 /** Satu kalimat penolakan untuk server DAN panel keputusan di halaman sesi. */
 export function pesanKeputusanTerkunci(namaTab: string): string {
   return (
-    `Keputusan atas hasil tes hanya bisa diubah selama kandidat di tahap Psikotes atau Tes teknis — ` +
+    `Keputusan atas hasil tes hanya bisa diubah selama kandidat di tahap Psikotes atau Tes teknis. ` +
     `kandidat ini sudah di tahap ${namaTab}. Kalau orangnya tidak dilanjutkan, pakai "Tidak lolos" di Progress rekrutmen.`
   );
 }

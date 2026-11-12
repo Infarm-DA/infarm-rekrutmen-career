@@ -95,10 +95,10 @@ export const TRANSAKSI_RIWAYAT_LOWONGAN = { maxWait: 10_000, timeout: 30_000 } a
  * waktu (syarat C).
  */
 export const PESAN_RIWAYAT_GAGAL =
-  'Perubahan dibatalkan: catatan riwayat tahap gagal disimpan. Tidak ada yang berubah — coba lagi; kalau berulang, laporkan ke admin.';
+  'Perubahan dibatalkan karena riwayat tahap gagal disimpan. Coba lagi, dan laporkan ke admin kalau berulang.';
 
 /** Pesan untuk KANDIDAT — tidak menyebut apa pun tentang riwayat atau tahap. */
-export const PESAN_GAGAL_KANDIDAT = 'Terjadi gangguan saat menyimpan. Silakan coba lagi beberapa saat lagi.';
+export const PESAN_GAGAL_KANDIDAT = 'Terjadi gangguan saat menyimpan. Tunggu sebentar, lalu coba lagi.';
 
 /**
  * Perpindahan tab yang terjadi KARENA WAKTU, tanpa aksi siapa pun — tidak
@@ -145,7 +145,7 @@ export function periksaJamMenjawab(jam: Date, waDibuka: Date | null, sekarang: D
     return 'Jam jawaban kandidat tidak boleh di masa depan.';
   }
   if (waDibuka && jam.getTime() < waDibuka.getTime() - KELONGGARAN_JAM_MENIT * 60_000) {
-    return 'Jam jawaban kandidat lebih awal dari saat WA prescreening dibuka — periksa lagi tanggal dan jamnya.';
+    return 'Jam jawaban kandidat lebih awal dari saat WA prescreening dibuka. Periksa lagi tanggal dan jamnya.';
   }
   return null;
 }

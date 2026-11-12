@@ -129,7 +129,7 @@ export async function hitungUlangSatuHasil(a: {
     // Tanpa norma hanya kalau tes ini memang TIDAK PUNYA norma — kalau punya,
     // versinya wajib dipilih, sama seperti sebelumnya.
     const ada = await prisma.normTable.count({ where: { testDefinitionId: hasil.testAttempt.testDefinitionId } });
-    if (ada > 0) throw new HitungUlangError('Pilih versi norma — tes ini punya tabel norma.', 400);
+    if (ada > 0) throw new HitungUlangError('Pilih versi norma, karena tes ini punya tabel norma.', 400);
   }
   const normaLama = hasil.normTableId
     ? await prisma.normTable.findUnique({ where: { id: hasil.normTableId }, select: { name: true, version: true } })

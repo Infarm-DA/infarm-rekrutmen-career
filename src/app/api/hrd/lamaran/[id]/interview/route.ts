@@ -69,7 +69,7 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
         lamaran.testSessionId !== null
           ? 'Lamaran ini sudah punya sesi (link tes atau jadwal). Atur jadwalnya dari tab tempat orangnya sekarang.'
           : lamaran.positionId === null
-            ? 'Lamaran ini belum dipetakan ke lowongan. Tetapkan lowongannya dulu lewat Detail kandidat → Edit — daftar user dibaca dari lowongan.'
+            ? 'Lamaran ini belum dipetakan ke lowongan. Tetapkan lowongannya dulu lewat Detail kandidat → Edit. Daftar user dibaca dari lowongan.'
             : null,
       smtpSiap: readSmtpEnv() !== null,
       templateEmailSiap: naskah.siap,

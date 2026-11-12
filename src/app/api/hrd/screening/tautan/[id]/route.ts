@@ -178,7 +178,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         reviewerId: user.id,
         action: ReviewAction.COMMENT,
         note:
-          `Membuka kembali ${sebutanTautan(tautan.jenis)} sampai ${kapan}, tanpa menerbitkan ` +
+          `Membuka kembali ${sebutanTautan(tautan.jenis)} sampai ${kapan}, tanpa membuat ` +
           `tautan baru.${body.catatan?.trim() ? ` Catatan: ${body.catatan.trim()}` : ''}`,
       },
     });

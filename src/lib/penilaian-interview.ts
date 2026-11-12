@@ -103,8 +103,8 @@ export function sebabPenilaianTerkunci(hasilHrd: string | null | undefined, tab?
     CADANGAN: 'kandidat sedang dicadangkan',
     MENGUNDURKAN_DIRI: 'kandidat mengundurkan diri',
   };
-  if (tab && KATA[tab]) return `Penilaian dikunci — ${KATA[tab]}.`;
-  return 'Penilaian dikunci — hasil akhir interview sudah dicatat.';
+  if (tab && KATA[tab]) return `Penilaian dikunci karena ${KATA[tab]}.`;
+  return 'Penilaian dikunci karena hasil akhir interview sudah dicatat.';
 }
 
 /** Jumlah penilai per rekomendasi, plus yang belum mengisi — kartu ringkasan Tinjau hasil (papan 4). */

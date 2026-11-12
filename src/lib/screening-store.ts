@@ -581,7 +581,7 @@ export async function hapusJenisForm(id: string) {
 
   if (baris._count.forms > 0) {
     throw new ScreeningError(
-      `"${baris.nama}" masih dipakai ${baris._count.forms} form. Pindahkan form itu ke jenis lain dulu — kalau jenisnya hilang, keterangan untuk apa form itu disusun ikut hilang.`,
+      `"${baris.nama}" masih dipakai ${baris._count.forms} form. Pindahkan form itu ke jenis lain dulu.`,
     );
   }
 

@@ -328,7 +328,7 @@ export async function terbitkanTautan(input: TerbitkanTautanInput) {
   // Alur gabung (9i Tahap 6): tes teknis ikut link psikotes, tanpa token sendiri.
   // Tautan tes teknis bertoken (`/s/`) tidak diterbitkan lagi.
   if (jenis === JenisTautan.UJIAN) {
-    throw new ScreeningError('Tes teknis sekarang ikut link psikotes kandidat — tidak dikirim terpisah lagi.');
+    throw new ScreeningError('Tes teknis sekarang ikut link psikotes kandidat, tidak dikirim terpisah lagi.');
   }
   const naskah = jenis === JenisTautan.PRESCREENING ? paket.naskah : null;
   const bagian = pisahPaket(paket.forms);
@@ -375,7 +375,7 @@ export async function terbitkanTautan(input: TerbitkanTautanInput) {
       if (baruSaja) {
         throw new ScreeningError(
           `Tautan ini baru saja dikirim ke kandidat yang sama (kurang dari ${JEDA_KIRIM_ULANG_DETIK} detik lalu). ` +
-            'Muat ulang halaman; kalau memang ingin mengirim ulang, tunggu sebentar.',
+            'Muat ulang halaman. Kalau ingin mengirim ulang, tunggu sebentar.',
         );
       }
     }
@@ -593,8 +593,8 @@ export async function tarikKeAlurGabung(
       reviewerId: d.olehId,
       action: 'COMMENT',
       note:
-        'Cadangan dibatalkan — dilanjutkan dengan alur gabung psikotes + tes teknis (9i). ' +
-        (sesi.hiringDecision ? `Keputusan lama "${sesi.hiringDecision}" dikosongkan; diputuskan bersama tes teknis. ` : '') +
+        'Cadangan dibatalkan, dilanjutkan dengan psikotes + tes teknis dalam satu link. ' +
+        (sesi.hiringDecision ? `Keputusan lama "${sesi.hiringDecision}" dikosongkan, diputuskan bersama tes teknis. ` : '') +
         (tesTeknis === null ? 'Lowongannya tanpa tes teknis.' : tesTeknis.dijawab ? 'Tes teknis lama yang sudah dijawab dikaitkan.' : 'Tes teknis ditambahkan ke link yang sama.'),
     },
   });
@@ -971,9 +971,9 @@ export function pesanTolak(alasan: AlasanTolakTautan): string {
     case 'TOKEN_TIDAK_SAH':
       return 'Link ini tidak bisa dibuka. Pastikan Anda membuka link lengkap dari pesan tim rekrutmen Infarm.';
     case 'TIDAK_DITEMUKAN':
-      return 'Tautan ini tidak ditemukan. Silakan hubungi tim rekrutmen Infarm.';
+      return 'Link ini tidak ditemukan. Hubungi tim rekrutmen Infarm.';
     case 'KEDALUWARSA':
-      return 'Masa berlaku tautan ini sudah habis. Silakan hubungi tim rekrutmen Infarm kalau Anda masih berminat.';
+      return 'Masa berlaku link ini sudah habis. Hubungi tim rekrutmen Infarm kalau Anda masih berminat.';
     case 'SUDAH_DIJAWAB':
       return 'Jawaban Anda sudah kami terima. Isian yang sudah dikirim tidak bisa diubah dari halaman ini.';
     case 'FORM_TIDAK_LENGKAP':

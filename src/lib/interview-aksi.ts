@@ -61,7 +61,7 @@ export function bolehPindahOffering(d: DasarAksiInterview, sekarang: Date): Bole
   if (d.tidakHadir) {
     return {
       boleh: false,
-      sebab: 'Bertanda tidak hadir — pilih “Jadwalkan ulang”, atau “Hapus tanda tidak hadir” kalau tandanya keliru.',
+      sebab: 'Bertanda tidak hadir. Pilih “Jadwalkan ulang”, atau “Hapus tanda tidak hadir” kalau tandanya keliru.',
     };
   }
   return { boleh: true };

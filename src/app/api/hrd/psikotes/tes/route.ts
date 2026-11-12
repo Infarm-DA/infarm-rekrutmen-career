@@ -40,7 +40,7 @@ export async function POST(req: Request) {
         {
           message:
             `Tes ini dipakai paket lowongan yang masih dibuka: ${dipakai.join(', ')}. ` +
-            'Mematikannya membuat link baru untuk kandidat lowongan itu ditolak — tegaskan dulu.',
+            'Mematikannya membuat link baru untuk kandidat lowongan itu ditolak. Tegaskan dulu.',
           lowongan: dipakai,
         },
         { status: 409 },

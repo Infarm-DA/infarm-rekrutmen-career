@@ -163,12 +163,12 @@ export function periksaMasukTahap(isi: IsianMasuk, sekarang: Date): HasilPeriksa
   const masalah: string[] = [];
 
   if (isi.email.trim() === '') {
-    masalah.push('Email wajib diisi — ke alamat itulah link tes dikirim.');
+    masalah.push('Email wajib diisi.');
   }
 
   if (perluLowongan(isi.tahap) && !isi.positionId) {
     masalah.push(
-      'Lowongan wajib dipilih untuk tahap Psikotes — paket tesnya dibaca dari sana.',
+      'Lowongan wajib dipilih untuk tahap Psikotes.',
     );
   }
 
@@ -176,7 +176,7 @@ export function periksaMasukTahap(isi: IsianMasuk, sekarang: Date): HasilPeriksa
   if (teksTanggal === '') {
     if (perluTanggal(isi.tahap)) {
       masalah.push(
-        'Tanggal masuk proses wajib diisi — kalau dikosongkan, aplikasi memakai hari ini dan lama prosesnya jadi salah.',
+        'Tanggal masuk proses wajib diisi.',
       );
     }
   } else {
@@ -193,7 +193,7 @@ export function periksaMasukTahap(isi: IsianMasuk, sekarang: Date): HasilPeriksa
 
   if (catatanMasuk(isi).length > BATAS_CATATAN) {
     masalah.push(
-      `Catatan terlalu panjang — sisakan tempat untuk keterangan tahap masuknya (batas ${BATAS_CATATAN} huruf).`,
+      `Catatan terlalu panjang. Sisakan tempat untuk keterangan tahap masuknya (batas ${BATAS_CATATAN} huruf).`,
     );
   }
 
@@ -231,7 +231,7 @@ export function catatanMasuk(isi: Pick<IsianMasuk, 'tahap' | 'tanggal' | 'catata
       }).format(tanggal)}`
     : '';
 
-  const penanda = `Dimasukkan langsung di tahap ${label} — tahap sebelumnya diproses di luar aplikasi${kapan}.`;
+  const penanda = `Dimasukkan langsung di tahap ${label}. Tahap sebelumnya diproses di luar aplikasi${kapan}.`;
   return catatan ? `${penanda}\n${catatan}` : penanda;
 }
 
@@ -271,7 +271,7 @@ export function halanganLolosCv(d: DasarLolosCv): string | null {
     return 'Kandidat ini tercatat mengundurkan diri. Pakai "Batalkan mengundurkan diri" dari menu ⋯ dulu.';
   }
   if (d.adaSesi) {
-    return 'Lamaran ini sudah punya sesi tes — tidak bisa ditandai lolos CV lagi.';
+    return 'Lamaran ini sudah punya sesi tes, jadi tidak bisa ditandai lolos CV lagi.';
   }
   if (d.tab === 'BELUM_SCREENING' || d.tab === 'LOLOS_CV' || d.tab === 'PSIKOTES') return null;
   // Cadangan di tahap CV (atau ON_HOLD lama) — sama dengan tombol "Lolos CV"
@@ -283,5 +283,5 @@ export function halanganLolosCv(d: DasarLolosCv): string | null {
   ) {
     return null;
   }
-  return 'Lamaran ini sudah melewati tahap Lolos CV — tidak bisa ditandai lolos CV lagi.';
+  return 'Lamaran ini sudah melewati tahap Lolos CV, jadi tidak bisa ditandai lolos CV lagi.';
 }

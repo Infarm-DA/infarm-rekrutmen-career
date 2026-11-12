@@ -46,7 +46,7 @@ export async function POST(req: Request) {
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json(
-      { message: 'Jenjang jabatan dan posisi wajib diisi — keduanya menyusun nama lowongannya.' },
+      { message: 'Jenjang jabatan dan posisi wajib diisi.' },
       { status: 400 },
     );
   }
@@ -55,7 +55,7 @@ export async function POST(req: Request) {
   const nama = namaLowongan(jabatan, parsed.data.posisi);
   if (!jabatan || !nama) {
     return NextResponse.json(
-      { message: 'Jenjang jabatan dan posisi wajib diisi — keduanya menyusun nama lowongannya.' },
+      { message: 'Jenjang jabatan dan posisi wajib diisi.' },
       { status: 400 },
     );
   }

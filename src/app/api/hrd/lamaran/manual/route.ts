@@ -309,7 +309,7 @@ export async function POST(req: Request) {
       ok: true,
       id: lamaranId,
       tahapTercapai: 'BELUM_SCREENING',
-      langkahGagal: `Lamaran sudah tercatat, tapi belum ditandai lolos CV — ${pesan}`,
+      langkahGagal: `Lamaran sudah tercatat, tapi belum ditandai lolos CV. ${pesan}`,
     });
   }
 
@@ -341,7 +341,7 @@ export async function POST(req: Request) {
       ok: true,
       id: lamaranId,
       tahapTercapai: 'LOLOS_CV',
-      langkahGagal: `Lamaran sudah tercatat dan ditandai lolos CV, tapi link tesnya belum terbit — ${pesan}`,
+      langkahGagal: `Lamaran sudah tercatat dan ditandai lolos CV, tapi link tesnya belum dibuat. ${pesan}`,
     });
   }
 }

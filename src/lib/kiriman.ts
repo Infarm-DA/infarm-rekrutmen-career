@@ -223,14 +223,14 @@ export async function simpanTemplate(t: {
 ): Promise<{ peringatan: string[]; id: string }> {
   const cakupan = cakupanTemplate(t.jenis);
   if (cakupan === 'UMUM' && t.positionId) {
-    throw new KirimanError('Template ini satu untuk semua lowongan — simpan sebagai template umum.');
+    throw new KirimanError('Template ini satu untuk semua lowongan. Simpan sebagai template umum.');
   }
   if (cakupan === 'LOWONGAN' && !t.positionId) {
-    throw new KirimanError('Template prescreening WhatsApp selalu milik satu lowongan — tidak ada template umum.');
+    throw new KirimanError('Template prescreening WhatsApp selalu milik satu lowongan. Tidak ada template umum.');
   }
   // Versi WhatsApp undangan interview tinggal di wa_templates (beberapa variasi).
   if (t.jenis === 'UNDANGAN_INTERVIEW' && t.saluran !== 'EMAIL') {
-    throw new KirimanError('Template undangan interview di sini hanya versi email — versi WhatsApp disusun di daftar variasinya.');
+    throw new KirimanError('Template undangan interview di sini hanya versi email. Versi WhatsApp disusun di daftar variasinya.');
   }
   const tautanSow =
     t.jenis === 'PRESCREENING_WA' && t.positionId
@@ -253,7 +253,7 @@ export async function simpanTemplate(t: {
   if (t.saluran === 'WHATSAPP' && t.templateId) {
     const lama = await db.templateKiriman.findUnique({ where: { id: t.templateId }, select: selectVersi });
     if (!lama || lama.jenis !== t.jenis || lama.saluran !== 'WHATSAPP' || lama.positionId !== t.positionId) {
-      throw new KirimanError('Versi template ini tidak ditemukan — muat ulang halaman.');
+      throw new KirimanError('Versi template ini tidak ditemukan. Muat ulang halaman.');
     }
     await db.templateKiriman.update({ where: { id: lama.id }, data });
     return { peringatan: hasil.peringatan, id: lama.id };
@@ -262,7 +262,7 @@ export async function simpanTemplate(t: {
   if (t.saluran === 'WHATSAPP' && t.baru) {
     const ada = (await semuaVersi({ jenis: t.jenis, positionId: t.positionId }, db)).map((v) => v.varian);
     if (ada.length >= BATAS_VERSI_WA) {
-      throw new KirimanError(`Paling banyak ${BATAS_VERSI_WA} versi — hapus atau sunting versi yang ada.`);
+      throw new KirimanError(`Paling banyak ${BATAS_VERSI_WA} versi. Hapus atau sunting versi yang ada.`);
     }
     // Nomor terkecil yang kosong, supaya hurufnya tetap A–E walau ada yang dihapus.
     const varian = Array.from({ length: BATAS_VERSI_WA }, (_, i) => i + 1).find((n) => !ada.includes(n))!;
@@ -296,7 +296,7 @@ async function semuaVersi(
 
 async function bacaVersi(id: string, db: Prisma.TransactionClient = prisma): Promise<BarisVersi> {
   const b = await db.templateKiriman.findUnique({ where: { id }, select: selectVersi });
-  if (!b || b.saluran !== 'WHATSAPP') throw new KirimanError('Versi template ini tidak ditemukan — muat ulang halaman.');
+  if (!b || b.saluran !== 'WHATSAPP') throw new KirimanError('Versi template ini tidak ditemukan. Muat ulang halaman.');
   return b;
 }
 
@@ -811,12 +811,12 @@ function nilaiButir(b: BarisAntrean, olehId: string, sekarang: Date, bahan: Baha
     return { ok: false, alasan: 'Butir ini disiapkan HRD lain. Hanya dia yang bisa mengirimnya.' };
   }
   if (b.pada.getTime() < sekarang.getTime() - UMUR_ANTREAN_HARI * 24 * 60 * 60 * 1000) {
-    return { ok: false, alasan: `Disiapkan lebih dari ${UMUR_ANTREAN_HARI} hari lalu — kirim ulang dari tabnya.` };
+    return { ok: false, alasan: `Disiapkan lebih dari ${UMUR_ANTREAN_HARI} hari lalu. Kirim ulang dari tabnya.` };
   }
 
   const dibuka = bahan.dibuka;
   if (dibuka) {
-    return { ok: false, alasan: `Sudah dibuka ${dibuka.nama ?? 'HRD lain'} pada ${fmtJam(dibuka.pada)} — jangan dikirim dua kali.` };
+    return { ok: false, alasan: `Sudah dibuka ${dibuka.nama ?? 'HRD lain'} pukul ${fmtJam(dibuka.pada)}. Jangan dikirim dua kali.` };
   }
 
   const posisiTab = bahan.posisi;
@@ -825,7 +825,7 @@ function nilaiButir(b: BarisAntrean, olehId: string, sekarang: Date, bahan: Baha
   if (posisiTab.tab !== harus) {
     return {
       ok: false,
-      alasan: `Kandidat ini sekarang di tab ${tabLamaranLabel[posisiTab.tab].text}, bukan ${tabLamaranLabel[harus].text} — pesan ini tidak dikirim.`,
+      alasan: `Kandidat ini sekarang di tab ${tabLamaranLabel[posisiTab.tab].text}, bukan ${tabLamaranLabel[harus].text}. Pesan ini tidak dikirim.`,
     };
   }
 
@@ -842,7 +842,7 @@ function nilaiButir(b: BarisAntrean, olehId: string, sekarang: Date, bahan: Baha
     const sesi = bahan.sesi;
     if (!sesi) return { ok: false, alasan: 'Sesi tesnya sudah tidak ada.' };
     if (sesi.expiresAt <= sekarang) {
-      return { ok: false, alasan: 'Link tesnya sudah kedaluwarsa — buka kembali sesinya dulu.' };
+      return { ok: false, alasan: 'Link tesnya sudah kedaluwarsa. Perpanjang linknya dulu.' };
     }
     /**
      * Link BARU sesudah paket tes disesuaikan (21 Oktober 2026): kandidatnya
@@ -858,7 +858,7 @@ function nilaiButir(b: BarisAntrean, olehId: string, sekarang: Date, bahan: Baha
       return { ok: false, alasan: 'Link tesnya sudah dibuka kandidat, selesai, atau dibatalkan.' };
     }
     if (b.sidikLink && b.sidikLink !== sidikLink(sesi.tokenHash)) {
-      return { ok: false, alasan: 'Link tesnya sudah diganti sesudah butir ini disiapkan — pakai butir link baru.' };
+      return { ok: false, alasan: 'Link tesnya sudah diganti. Pakai butir link baru di antrean.' };
     }
     return { ok: true, tokenId: sesi.tokenId, sesiId: b.testSessionId };
   }
@@ -1050,7 +1050,7 @@ export async function tautanAntrean(
         reviewerId: olehId,
         action: ReviewAction.COMMENT,
         note:
-          'Menampilkan link tes untuk antrean WhatsApp. Tidak ada link baru yang diterbitkan, dan ' +
+          'Menampilkan link tes untuk antrean WhatsApp. Tidak ada link baru yang dibuat, dan ' +
           'link yang berlaku tidak berubah.',
       },
     });

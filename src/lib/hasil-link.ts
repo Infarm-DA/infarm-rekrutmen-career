@@ -417,7 +417,7 @@ export async function nonaktifkanUserPeminta(userId: string, olehId: string): Pr
         action: ReviewAction.COMMENT,
         note:
           `Tautan hasil untuk ${user.nama} dicabut karena user itu dinonaktifkan dari lowongan. ` +
-          'Mengaktifkannya kembali tidak memulihkan tautan ini; hasil harus dikirim ulang.',
+          'Mengaktifkannya kembali tidak memulihkan link ini. Hasilnya harus dikirim ulang.',
       })),
     });
     return tautan.length;
@@ -478,15 +478,15 @@ export async function aturUserPeminta(
           reviewerId: olehId,
           action: ReviewAction.COMMENT,
           note: hasil.cabut
-            ? `Izin ${sebutan} untuk ${lama.nama} dicabut; tautan hasilnya tidak menyisakan bagian apa pun dan ikut dicabut.`
-            : `Izin ${sebutan} untuk ${lama.nama} dicabut; bagian itu dihapus dari tautan hasilnya ` +
+            ? `Izin ${sebutan} untuk ${lama.nama} dicabut. Link hasilnya tidak menyisakan bagian apa pun dan ikut dicabut.`
+            : `Izin ${sebutan} untuk ${lama.nama} dicabut. Bagian itu dihapus dari link hasilnya ` +
               `(tersisa: ${
                 hasil.bagian
                   .filter((b): b is BagianHasil => b in LABEL_BAGIAN_PENDEK)
                   .map((b) => LABEL_BAGIAN_PENDEK[b])
                   .join(', ') || 'tidak ada'
               }${punyaInterview(hasil.bagian) ? '; tetap penilai interview' : ''}). ` +
-              'Mencentang kembali tidak mengembalikannya; hasil harus dikirim ulang.',
+              'Mencentang kembali tidak mengembalikannya. Hasilnya harus dikirim ulang.',
         },
       });
     }
@@ -588,7 +588,7 @@ export async function tautanHasilUntukKirimUlang(resultLinkId: string) {
      */
     ditolak:
       !tautan.positionUser.isActive || tautan.revokedAt
-        ? `${tautan.nama} sudah dinonaktifkan dan tautan hasilnya dicabut. Aktifkan lagi di Rincian lowongan, lalu kirim dari jendela Tinjau hasil — tautannya akan diterbitkan baru.`
+        ? `${tautan.nama} sudah dinonaktifkan dan link hasilnya dicabut. Aktifkan lagi di Rincian lowongan, lalu kirim dari jendela Tinjau hasil. Linknya akan dibuat baru.`
         : null,
   };
 }
@@ -703,7 +703,7 @@ export async function cabutTautanHasil(args: { sessionId: string; positionUserId
     where: { testSessionId_positionUserId: { testSessionId: args.sessionId, positionUserId: args.positionUserId } },
     select: { id: true, nama: true, revokedAt: true },
   });
-  if (!tautan) throw new HasilLinkError('Tautan untuk user ini belum pernah diterbitkan.', 404);
+  if (!tautan) throw new HasilLinkError('Link untuk user ini belum pernah dibuat.', 404);
   if (tautan.revokedAt) throw new HasilLinkError(`Tautan ${tautan.nama} sudah dicabut.`, 409);
   await prisma.$transaction([
     prisma.resultLink.update({
@@ -716,7 +716,7 @@ export async function cabutTautanHasil(args: { sessionId: string; positionUserId
         testResultId: null,
         reviewerId: args.olehId,
         action: ReviewAction.COMMENT,
-        note: `Tautan Lembar Kandidat untuk ${tautan.nama} DICABUT. Penilaian yang sudah diisi tetap tersimpan; mengirim lagi menerbitkan tautan baru.`,
+        note: `Link Lembar Kandidat untuk ${tautan.nama} dicabut. Penilaian yang sudah diisi tetap tersimpan. Mengirim lagi membuat link baru.`,
       },
     }),
   ]);

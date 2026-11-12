@@ -220,7 +220,7 @@ export async function terbitkanLinkTes(args: {
 
   if (lamaran.testSessionId) {
     throw new AksiLamaranError(
-      'Lamaran ini sudah punya link tes. Muat ulang halaman, lalu pakai “Lihat link tes” di tab Psikotes.',
+      'Lamaran ini sudah punya link tes. Muat ulang halaman, lalu pakai Salin link di menu ⋯.',
       409,
     );
   }
@@ -476,10 +476,10 @@ export async function terbitkanLinkTes(args: {
           // tidak, jejaknya terbaca seolah undangannya sudah lewat jalur biasa —
           // padahal apakah pesannya sampai atau tidak, di jalur WhatsApp tidak
           // pernah ada yang tahu.
-          `Link test dibuat, undangan TIDAK dikirim aplikasi — akan dikirim HRD lewat WhatsApp.`
+          `Link tes dibuat. Undangan tidak dikirim aplikasi, akan dikirim HRD lewat WhatsApp.`
         : email.terkirim
           ? `Undangan test dikirim ke ${lamaran.applicantEmail}.`
-          : `Undangan test TIDAK terkirim ke ${lamaran.applicantEmail} — ${email.alasan}`,
+          : `Undangan tes tidak terkirim ke ${lamaran.applicantEmail}: ${email.alasan}`,
     },
   });
 
@@ -559,13 +559,13 @@ async function siapkanPindahInterview(lamaranId: string) {
   const posisiTab = await bacaTabSatuLamaran(lamaran.id);
   if (posisiTab?.tab !== 'INTERVIEW') {
     throw new AksiLamaranError(
-      'Kandidat ini belum sampai di tahap interview — lowongannya masih memakai prescreening, psikotes, atau tes teknis yang belum dilewati. Kirim dari tab tempat orangnya sekarang.',
+      'Kandidat ini belum sampai di tahap interview. Prescreening, psikotes, atau tes teknisnya belum dilewati. Kirim dari tab tempat orangnya sekarang.',
       409,
     );
   }
   if (!lamaran.positionId) {
     throw new AksiLamaranError(
-      'Lamaran ini belum dipetakan ke lowongan. Tetapkan lowongannya dulu — daftar user yang dikirimi undangan dibaca dari sana.',
+      'Lamaran ini belum dipetakan ke lowongan. Tetapkan lowongannya dulu. Daftar user yang dikirimi undangan dibaca dari sana.',
       400,
     );
   }
@@ -693,7 +693,7 @@ export async function jadwalkanInterviewLangsung(args: {
   // "Simpan jadwalnya saja" (keputusan HRD T8): sesi & jadwal terbentuk, tidak
   // ada yang dikirim — undangannya menyusul lewat "Ubah jadwal".
   const kirim = args.simpanSaja
-    ? { catatan: 'Undangan belum dikirim — jadwal baru disimpan.', terkirim: null, email: null, emailInternal: null }
+    ? { catatan: 'Undangan belum dikirim, jadwal baru disimpan.', terkirim: null, email: null, emailInternal: null }
     : await kirimUndanganInterview({
         sessionId: sesi.id,
         olehId: args.olehId,

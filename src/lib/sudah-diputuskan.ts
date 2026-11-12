@@ -17,7 +17,7 @@ const KATA: Partial<Record<TabLamaran, string>> = {
 
 export function kalimatSudahDiputuskan(k: { tujuan: TabLamaran; nama: string | null; pada: Date }): string {
   const kata = KATA[k.tujuan] ?? 'dipindahkan';
-  return `Kandidat ini sudah ${kata} oleh ${k.nama ?? 'HRD lain'} pukul ${pukulWib(k.pada)} — sekarang di tab ${tabLamaranLabel[k.tujuan].text}.`;
+  return `Kandidat ini sudah ${kata} oleh ${k.nama ?? 'HRD lain'} pukul ${pukulWib(k.pada)}, sekarang di tab ${tabLamaranLabel[k.tujuan].text}.`;
 }
 
 export const KALIMAT_SUDAH_BERPINDAH = 'Kandidat ini sudah tidak di tab Interview. Muat ulang halaman.';

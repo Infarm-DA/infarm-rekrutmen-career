@@ -79,7 +79,7 @@ export async function siapkanFormulir(
 ): Promise<{ link: string | null; sampai: Date | null; catatan: string }> {
   const lamaran = sesi.applications[0] ?? null;
   if (!lamaran) {
-    return { link: null, sampai: null, catatan: 'Form kandidat tidak diterbitkan: sesi ini tidak terhubung ke lamaran mana pun.' };
+    return { link: null, sampai: null, catatan: 'Formulir kandidat tidak dibuat: sesi ini tidak terhubung ke lamaran mana pun.' };
   }
   try {
     const lama = await prisma.screeningSubmission.findFirst({
@@ -89,7 +89,7 @@ export async function siapkanFormulir(
     });
     if (lama?.tokenId) {
       if (lama.status !== 'MENUNGGU') {
-        return { link: null, sampai: null, catatan: 'Form kandidat sudah diisi — tidak dikirim ulang.' };
+        return { link: null, sampai: null, catatan: 'Formulir kandidat sudah diisi, tidak dikirim ulang.' };
       }
       let sampai = lama.expiresAt;
       if (sampai.getTime() <= Date.now()) {
@@ -99,7 +99,7 @@ export async function siapkanFormulir(
       return {
         link: rebuildScreeningLink(lama.tokenId),
         sampai,
-        catatan: 'Form kandidat ikut — tautan yang sama dengan kiriman sebelumnya (belum diisi).',
+        catatan: 'Formulir kandidat ikut, link yang sama dengan kiriman sebelumnya (belum diisi).',
       };
     }
     const baru = await terbitkanTautan({
@@ -117,13 +117,13 @@ export async function siapkanFormulir(
     return {
       link: baru.link,
       sampai: baru.expiresAt,
-      catatan: `Form kandidat diterbitkan bersama undangannya, berlaku ${validForDays} hari.`,
+      catatan: `Formulir kandidat dibuat bersama undangannya, berlaku ${validForDays} hari.`,
     };
   } catch (e) {
     return {
       link: null,
       sampai: null,
-      catatan: `Form kandidat GAGAL diterbitkan: ${e instanceof Error ? e.message : 'sebabnya tidak terbaca'} Undangan interview tetap dikirim, tanpa form.`,
+      catatan: `Formulir kandidat gagal dibuat: ${e instanceof Error ? e.message : 'sebabnya tidak terbaca'} Undangan interview tetap dikirim, tanpa form.`,
     };
   }
 }
@@ -397,18 +397,18 @@ export async function kirimUndanganInterview(args: {
   catatan +=
     ' ' +
     (sebabTanpaEmail
-      ? `Undangan email ke kandidat TIDAK dikirim — ${sebabTanpaEmail}`
+      ? `Undangan email ke kandidat tidak dikirim: ${sebabTanpaEmail}`
       : !hasil.kandidat
-      ? 'Kandidat tidak dikirimi email — dikabari lewat WhatsApp.'
+      ? 'Kandidat tidak dikirimi email, dikabari lewat WhatsApp.'
       : hasil.kandidat.terkirim
         ? `Undangan dikirim ke ${ke}.`
-        : `Undangan TIDAK terkirim ke ${ke} — ${hasil.kandidat.alasan}`);
+        : `Undangan tidak terkirim ke ${ke}: ${hasil.kandidat.alasan}`);
   if (hasil.internal) {
     catatan +=
       ' ' +
       (hasil.internal.terkirim
         ? `Pemberitahuan internal dikirim ke ${tembusan.join(', ')}.`
-        : `Pemberitahuan internal TIDAK terkirim ke ${tembusan.join(', ')} — ${hasil.internal.alasan}`);
+        : `Pemberitahuan internal tidak terkirim ke ${tembusan.join(', ')}: ${hasil.internal.alasan}`);
   }
 
   return {

@@ -434,7 +434,7 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
     const salah = periksaSesuaikanTes({
       admin: user.role === 'ADMIN',
       attempts: sesiCek.attempts,
-      alasan: body.action === 'SESUAIKAN_TES' ? body.alasan : 'pratinjau — alasan diisi saat menyimpan',
+      alasan: body.action === 'SESUAIKAN_TES' ? body.alasan : 'pratinjau, alasan diisi saat menyimpan',
     });
     if (salah) return NextResponse.json({ message: salah }, { status: user.role === 'ADMIN' ? 409 : 403 });
   }
@@ -531,7 +531,7 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
       }
       case 'RELINK': {
         const out = await reissueSessionLink(params.sessionId, user.id);
-        note = 'Menerbitkan link baru. Link lama tidak berlaku lagi.';
+        note = 'Membuat link baru. Link lama tidak berlaku lagi.';
         // Sesi yang punya lamaran: link TIDAK dikembalikan — layar langsung
         // membuka jendela kirim (email / antrean WA), yang menyusunnya ulang
         // dari token yang berlaku (temuan audit 2). Link yang disalin lalu
@@ -715,8 +715,8 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
       case 'SESUAIKAN_TES': {
         const out = await sesuaikanTesDenganLowongan(params.sessionId, { sidik: body.sidik, olehId: user.id });
         note = out.sudahCocok
-          ? 'Memeriksa paket tes sesi ini — sudah sesuai dengan lowongannya.'
-          : 'Menyesuaikan tes dengan paket lowongan dan menerbitkan LINK BARU — link lama tidak berlaku lagi.' +
+          ? 'Memeriksa paket tes sesi ini. Sudah sesuai dengan lowongannya.'
+          : 'Menyesuaikan tes dengan paket lowongan dan membuat link baru. Link lama tidak berlaku lagi.' +
             (out.ditambah.length > 0 ? ` Ditambahkan: ${out.ditambah.join(', ')}.` : '') +
             (out.dibuang.length > 0 ? ` Dikeluarkan: ${out.dibuang.join(', ')}.` : '') +
             ` Alasan (admin): ${(body.alasan ?? '').trim()}`;
@@ -763,7 +763,7 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
               ? 'test dibuka kembali dan dihitung dari sekarang'
               : 'ditambahkan ke sisa waktu yang sedang berjalan';
         note =
-          `Menambah waktu ${body.minutes} menit untuk ${attempt.testDefinition.name} — ${how}.` +
+          `Menambah waktu ${body.minutes} menit untuk ${attempt.testDefinition.name}, ${how}.` +
           (body.alasan?.trim() ? ` Alasan: ${body.alasan.trim()}` : '');
         payload = { mode: out.mode, deadlineAt: out.attempt.deadlineAt };
         break;
@@ -912,7 +912,7 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
               ' ' +
               (email.terkirim
                 ? `Pemberitahuan dikirim ke ${ke}.`
-                : `Pemberitahuan TIDAK dikirim ke ${ke} — ${email.alasan}`);
+                : `Pemberitahuan tidak dikirim ke ${ke}: ${email.alasan}`);
           } else {
             note += ' Pemberitahuan tidak dikirim: kandidat tidak punya alamat email.';
           }
@@ -993,7 +993,7 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
         // siapa pun, tanpa formulir dan tanpa Lembar Kandidat. Begitu pula
         // panel lama (`kirim: false`) dan "Tidak dikabari" tanpa tamu.
         if (kabar === 'SIMPAN' || (kabar === 'TIDAK' && (body.kabar !== 'TIDAK' || body.tamu.length === 0))) {
-          note += ' Undangan belum dikirim — jadwal baru disimpan.';
+          note += ' Undangan belum dikirim, jadwal baru disimpan.';
           break;
         }
         if (kabar === 'LUAR') {
@@ -1027,7 +1027,7 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
         // Antrean WhatsApp interview DISIMPAN di server (keputusan 5 November
         // 2026) — "Undangan dibuka · WhatsApp" baru tercatat saat dibuka.
         const antrean = lewatWa ? await siapkanAntreanInterview(params.sessionId, user.id) : null;
-        if (antrean) note += ' Masuk antrean WhatsApp — belum ada pesan yang dibuka.';
+        if (antrean) note += ' Masuk antrean WhatsApp, belum ada pesan yang dibuka.';
         payload = { ...payload, email: kirimHasil.email, emailInternal: kirimHasil.emailInternal, antrean };
         break;
       }
@@ -1039,7 +1039,7 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
         }
         const antrean = await siapkanAntreanInterview(params.sessionId, user.id);
         if (!antrean) {
-          return NextResponse.json({ message: 'Sesi ini tidak punya lamaran — buka WhatsApp dari halaman sesi.' }, { status: 409 });
+          return NextResponse.json({ message: 'Sesi ini tidak punya lamaran. Buka WhatsApp dari halaman sesi.' }, { status: 409 });
         }
         note = 'Undangan interview disiapkan ulang di antrean WhatsApp.';
         payload = { antrean };

@@ -154,7 +154,7 @@ export const passwordSchema = z
   .refine((v) => !/^changeme/i.test(v), 'Password tidak boleh diawali changeme.');
 
 export const newHrdUserSchema = z.object({
-  name: z.string().min(3, 'Nama minimal 3 karakter').max(120, 'Nama terlalu panjang (maksimal 120 huruf).'),
+  name: z.string().min(3, 'Nama minimal 3 huruf.').max(120, 'Nama terlalu panjang (maksimal 120 huruf).'),
   email: z.string().max(254, 'Alamat email terlalu panjang.').email('Email tidak valid'),
   role: z.enum(['ADMIN', 'HRD']),
   password: passwordSchema,

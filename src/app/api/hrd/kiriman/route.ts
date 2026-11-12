@@ -234,7 +234,7 @@ export async function POST(req: Request) {
           where: { id: body.templateId },
           select: { positionId: true },
         });
-        if (!v) throw new KirimanError('Versi template ini tidak ditemukan — muat ulang halaman.');
+        if (!v) throw new KirimanError('Versi template ini tidak ditemukan. Muat ulang halaman.');
         const jalankan = (tx?: Prisma.TransactionClient) =>
           body.action === 'VERSI_AKTIF'
             ? aturAktifVersi(body.templateId, body.aktif, user.id, tx)
@@ -397,7 +397,7 @@ async function siapkan(
 
     let halangan: string | null = null;
     if (jenis === 'PRESCREENING') {
-      if (l.testSessionId) halangan = 'Sudah punya link psikotes — prescreening tidak dikirim lagi.';
+      if (l.testSessionId) halangan = 'Sudah punya link psikotes, jadi prescreening tidak dikirim lagi.';
       else halangan = await halanganKirimAplikasi(l.id);
     }
     if (jenis === 'PRESCREENING_WA') {
@@ -522,16 +522,16 @@ async function siapkan(
  * bermasalah. Aturannya sama dengan "Kirim ulang undangan".
  */
 async function halanganLinkBaru(sesiId: string | null): Promise<string | null> {
-  if (!sesiId) return 'Belum punya link psikotes — kirim lewat "Kirim link psikotes" biasa.';
+  if (!sesiId) return 'Belum punya link psikotes. Kirim lewat "Kirim link psikotes" biasa.';
   const s = await prisma.testSession.findUnique({
     where: { id: sesiId },
     select: { status: true, expiresAt: true },
   });
   if (!s) return 'Sesinya tidak ditemukan.';
-  if (s.status === 'CANCELLED') return 'Sesinya dibatalkan — aktifkan dulu.';
-  if (s.status === 'COMPLETED') return 'Seluruh tesnya sudah selesai — tidak ada yang perlu dikerjakan lagi.';
+  if (s.status === 'CANCELLED') return 'Sesinya dibatalkan. Aktifkan dulu.';
+  if (s.status === 'COMPLETED') return 'Seluruh tesnya sudah selesai. Tidak ada yang perlu dikerjakan lagi.';
   if (s.status === 'EXPIRED' || s.expiresAt.getTime() <= Date.now()) {
-    return 'Masa berlaku linknya sudah lewat — buka kembali sesinya dulu.';
+    return 'Masa berlaku linknya sudah lewat. Perpanjang linknya dulu.';
   }
   return null;
 }

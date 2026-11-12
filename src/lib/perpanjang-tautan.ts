@@ -32,7 +32,7 @@ export async function lihatTautan(args: { tautanId: string; olehId: string }) {
   });
   if (!tautan) throw new PerpanjangTautanError('Tautan tidak ditemukan.', 404);
   if (tautan.testSessionId) {
-    throw new PerpanjangTautanError('Tes teknis ini ikut link psikotes kandidat — salin link psikotesnya.', 409);
+    throw new PerpanjangTautanError('Tes teknis ini ikut link psikotes kandidat. Salin link psikotesnya.', 409);
   }
   if (tautan.jenis === JenisTautan.PRESCREENING_WA || !tautan.tokenId) {
     throw new PerpanjangTautanError('Prescreening lewat WhatsApp tidak punya link.', 409);
@@ -95,7 +95,7 @@ export async function perpanjangTautan(args: {
   if (!tautan) throw new PerpanjangTautanError('Tautan tidak ditemukan.', 404);
   // Tes teknis alur gabung (9i Tahap 6): satu masa berlaku dengan link psikotesnya.
   if (tautan.testSessionId) {
-    throw new PerpanjangTautanError('Tes teknis ini ikut link psikotes kandidat — perpanjang link psikotesnya.', 409);
+    throw new PerpanjangTautanError('Tes teknis ini ikut link psikotes kandidat. Perpanjang link psikotesnya.', 409);
   }
   if (tautan.jenis === JenisTautan.PRESCREENING_WA || !tautan.tokenId) {
     throw new PerpanjangTautanError('Prescreening lewat WhatsApp tidak punya link untuk diperpanjang.', 409);

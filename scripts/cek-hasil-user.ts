@@ -916,7 +916,7 @@ console.log('\nLembar Kandidat');
   benar('9j: tab Interview tanpa hasil = terbuka (kembali dari Cadangan)', !penilaianTerkunci(null, 'INTERVIEW'));
   benar('9j: hasil akhir tetap mengunci di tab Interview (data lama)', penilaianTerkunci('PASSED', 'INTERVIEW'));
   benar('9j: sesi tanpa lamaran (tab null) = hanya hasil', !penilaianTerkunci('NEXT_ROUND', null));
-  sama('9j: sebab kunci menyebut tabnya', sebabPenilaianTerkunci(null, 'CADANGAN'), 'Penilaian dikunci — kandidat sedang dicadangkan.');
+  sama('9j: sebab kunci menyebut tabnya', sebabPenilaianTerkunci(null, 'CADANGAN'), 'Penilaian dikunci karena kandidat sedang dicadangkan.');
   sama('9j: terbuka = tanpa sebab', sebabPenilaianTerkunci(null, 'INTERVIEW'), null);
   sama(
     '9j papan 4: ringkasan per rekomendasi + belum mengisi',

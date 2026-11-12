@@ -203,7 +203,7 @@ export async function hapusSimulasi(args: { sessionId: string; olehId: string })
     );
   }
   if (sesi.createdById !== args.olehId) {
-    throw new SimulasiError('Simulasi ini dibuat orang lain — biarkan dia yang menghapusnya.');
+    throw new SimulasiError('Simulasi ini dibuat HRD lain. Hanya pembuatnya yang bisa menghapus.');
   }
 
   await hapusSesiSimulasi(args.sessionId);
