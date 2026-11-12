@@ -1,5 +1,6 @@
 'use client';
 
+import { IsianTanggal } from '@/app/_ui/IsianTanggal';
 import { useEffect, useState } from 'react';
 import { PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
 import { useRouter } from 'next/navigation';
@@ -261,10 +262,9 @@ export default function PenerapanPanel({
               aria-label="Nama psikolog"
               className={KELAS_ISIAN}
             />
-            <input
-              type="date"
+            <IsianTanggal
               value={tglTinjau}
-              onChange={(e) => setTglTinjau(e.target.value)}
+              onChange={(v) => setTglTinjau(v)}
               aria-label="Tanggal tinjauan"
               className={KELAS_ISIAN}
             />
@@ -320,11 +320,11 @@ export default function PenerapanPanel({
           <div className="grid grid-cols-2 gap-2">
             <label className="block">
               <span className={KELAS_LABEL}>Selesai dikerjakan dari</span>
-              <input type="date" value={tglDari} onChange={(e) => setTglDari(e.target.value)} className={`${KELAS_ISIAN} mt-1 w-full`} />
+              <IsianTanggal value={tglDari} onChange={(v) => setTglDari(v)} className={`${KELAS_ISIAN} mt-1 w-full`} />
             </label>
             <label className="block">
               <span className={KELAS_LABEL}>sampai</span>
-              <input type="date" value={tglSampai} onChange={(e) => setTglSampai(e.target.value)} className={`${KELAS_ISIAN} mt-1 w-full`} />
+              <IsianTanggal value={tglSampai} onChange={(v) => setTglSampai(v)} className={`${KELAS_ISIAN} mt-1 w-full`} />
             </label>
           </div>
           {!rentang.ok && <p className="text-meta text-rose-700">{rentang.alasan}</p>}

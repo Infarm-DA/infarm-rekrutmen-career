@@ -1,5 +1,6 @@
 'use client';
 
+import { IsianTanggal } from '@/app/_ui/IsianTanggal';
 import { useRouter } from 'next/navigation';
 import { PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
 import { useEffect, useState } from 'react';
@@ -562,10 +563,9 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
               : 'kosongkan kalau tidak tahu (diisi hari ini)'
           }
         >
-          <input
-            type="date"
+          <IsianTanggal
             value={isi.receivedAt}
-            onChange={(e) => ubah('receivedAt', e.target.value)}
+            onChange={(v) => ubah('receivedAt', v)}
             className={`${KELAS_ISIAN} w-full`}
           />
         </Bidang>

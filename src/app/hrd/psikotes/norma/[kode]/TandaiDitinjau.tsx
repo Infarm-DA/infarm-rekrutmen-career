@@ -1,5 +1,6 @@
 'use client';
 
+import { IsianTanggal } from '@/app/_ui/IsianTanggal';
 import { useState } from 'react';
 import { PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
 import { useRouter } from 'next/navigation';
@@ -31,7 +32,7 @@ export default function TandaiDitinjau({ jenis, versiId }: { jenis: 'NORMA' | 'T
   return (
     <div className="mt-1 flex flex-wrap items-center gap-1.5">
       <input value={nama} onChange={(e) => setNama(e.target.value)} placeholder="Nama psikolog" aria-label="Nama psikolog" className={`${KELAS_ISIAN} w-36`} />
-      <input type="date" value={tgl} onChange={(e) => setTgl(e.target.value)} aria-label="Tanggal tinjauan" className={KELAS_ISIAN} />
+      <IsianTanggal value={tgl} onChange={(v) => setTgl(v)} aria-label="Tanggal tinjauan" className={KELAS_ISIAN} />
       <Tombol
         varian="utama"
         disabled={sedang || !t.ok || !nama.trim()}

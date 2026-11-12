@@ -1,5 +1,6 @@
 'use client';
 
+import { IsianTanggal } from '@/app/_ui/IsianTanggal';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import type {
@@ -394,11 +395,10 @@ export function TahapanPanel(p: TahapanProps) {
                     Rencana masuk{' '}
                     {masukStatus === 'SCHEDULED' && <span className="text-status-critical">*</span>}
                   </label>
-                  <input
+                  <IsianTanggal
                     id="rencana-masuk"
-                    type="date"
                     value={rencanaMasuk}
-                    onChange={(e) => setRencanaMasuk(e.target.value)}
+                    onChange={(v) => setRencanaMasuk(v)}
                     className={`${KELAS_ISIAN} w-full`}
                   />
                 </div>
@@ -407,11 +407,10 @@ export function TahapanPanel(p: TahapanProps) {
                     Tanggal masuk sebenarnya{' '}
                     {masukStatus === 'JOINED' && <span className="text-status-critical">*</span>}
                   </label>
-                  <input
+                  <IsianTanggal
                     id="tanggal-masuk"
-                    type="date"
                     value={tanggalMasuk}
-                    onChange={(e) => setTanggalMasuk(e.target.value)}
+                    onChange={(v) => setTanggalMasuk(v)}
                     className={`${KELAS_ISIAN} w-full`}
                   />
                   {/* Dua tanggal, bukan satu: selisihnya yang menunjukkan berapa

@@ -1,5 +1,6 @@
 'use client';
 
+import { IsianTanggal } from '@/app/_ui/IsianTanggal';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { bacaNomor } from '@/lib/whatsapp';
@@ -350,11 +351,10 @@ export default function JendelaJadwal({
               {jalan.length > 1 && (
                 <div className="mt-3.5 flex flex-wrap items-center gap-2.5 rounded-[10px] border border-brand-200 bg-brand-25 px-3 py-2.5 text-dasar">
                   <span>Isi otomatis: mulai</span>
-                  <input
-                    type="date"
+                  <IsianTanggal
                     aria-label="Tanggal mulai"
                     value={oto.tanggal}
-                    onChange={(e) => setOto({ ...oto, tanggal: e.target.value })}
+                    onChange={(v) => setOto({ ...oto, tanggal: v })}
                     className={`${ISIAN} w-[150px]`}
                   />
                   <span>pukul</span>
@@ -404,11 +404,10 @@ export default function JendelaJadwal({
                       <tr>
                         <td className="px-2.5 pb-1.5 pt-2.5 font-semibold text-tinta">{b.nama}</td>
                         <td className="px-2.5 pb-1.5 pt-2.5">
-                          <input
-                            type="date"
+                          <IsianTanggal
                             aria-label={`Tanggal interview ${b.nama}`}
                             value={r.tanggal}
-                            onChange={(e) => ubah({ tanggal: e.target.value })}
+                            onChange={(v) => ubah({ tanggal: v })}
                             className={`${ISIAN} w-full`}
                           />
                         </td>

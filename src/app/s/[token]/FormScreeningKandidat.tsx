@@ -1,5 +1,6 @@
 'use client';
 
+import { IsianTanggal } from '@/app/_ui/IsianTanggal';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { LogoKandidat } from '@/app/_ui/LogoKandidat';
 import {
@@ -1002,10 +1003,9 @@ function Isian({
       );
     case 'TANGGAL':
       return (
-        <input
-          type="date"
+        <IsianTanggal
           value={teks}
-          onChange={(e) => ubah(e.target.value)}
+          onChange={(v) => ubah(v)}
           className={kotak}
         />
       );

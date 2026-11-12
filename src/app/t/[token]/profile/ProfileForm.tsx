@@ -1,5 +1,6 @@
 'use client';
 
+import { IsianTanggal } from '@/app/_ui/IsianTanggal';
 import { useState } from 'react';
 import { PENDIDIKAN, perluKeteranganPendidikan, periksaPendidikan } from '@/lib/profil-kandidat';
 import { kelasTombol } from '@/app/hrd/_ui/Tombol';
@@ -171,7 +172,7 @@ export default function ProfileForm({
           <label className={label} htmlFor="birthDate">
             Tanggal lahir *
           </label>
-          <input id="birthDate" name="birthDate" type="date" required className={field} />
+          <IsianTanggal id="birthDate" name="birthDate" required className={field} />
         </div>
         <div>
           <label className={label} htmlFor="gender">

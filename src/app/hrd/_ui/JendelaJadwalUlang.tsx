@@ -1,5 +1,6 @@
 'use client';
 
+import { IsianTanggal } from '@/app/_ui/IsianTanggal';
 import { useEffect, useRef, useState } from 'react';
 import { PILIHAN_MENIT, periksaTempat, ringkasJatah, type JenisInterview, type SaluranUndangan } from '@/lib/jadwal-massal';
 import type { JadwalSesi } from './jadwal-sesi';
@@ -203,7 +204,7 @@ export default function JendelaJadwalUlang({
               <div className="mt-3.5 grid gap-3.5 sm:grid-cols-3">
                 <label className="block">
                   <span className={LABEL}>Tanggal</span>
-                  <input type="date" value={tanggal} onChange={(e) => setTanggal(e.target.value)} className={`${ISIAN} mt-2`} />
+                  <IsianTanggal value={tanggal} onChange={(v) => setTanggal(v)} className={`${ISIAN} mt-2`} />
                 </label>
                 <div>
                   <span className={LABEL}>Jam (WIB)</span>

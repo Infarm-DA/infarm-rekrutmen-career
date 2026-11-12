@@ -1,5 +1,6 @@
 'use client';
 
+import { IsianTanggal } from '@/app/_ui/IsianTanggal';
 import { useEffect, useState } from 'react';
 import { PESAN_KONEKSI_PUTUS } from '@/lib/galat-klien';
 import Modal from './Modal';
@@ -175,10 +176,9 @@ export default function JendelaPerpanjang({
             <div className="flex flex-wrap items-end gap-3">
               <label className="block">
                 <span className={KELAS_LABEL}>Tenggat baru</span>
-                <input
-                  type="date"
+                <IsianTanggal
                   value={tanggal}
-                  onChange={(e) => setTanggal(e.target.value)}
+                  onChange={(v) => setTanggal(v)}
                   className={`${KELAS_ISIAN} mt-1 block`}
                 />
               </label>

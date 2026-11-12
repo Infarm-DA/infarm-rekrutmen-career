@@ -1,5 +1,6 @@
 'use client';
 
+import { IsianTanggal } from '@/app/_ui/IsianTanggal';
 import { useState } from 'react';
 import { PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
 import { bacaNomor } from '@/lib/whatsapp';
@@ -181,10 +182,9 @@ export function SuntingLamaran({
         </Kotak>
 
         <Kotak label="Tanggal lamaran" wajib>
-          <input
-            type="date"
+          <IsianTanggal
             value={tanggal}
-            onChange={(e) => setTanggal(e.target.value)}
+            onChange={(v) => setTanggal(v)}
             className={KELAS_ISIAN}
           />
           {/* Jam yang sudah tersimpan tidak ikut berubah. Pada lamaran email jam

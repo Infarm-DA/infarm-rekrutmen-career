@@ -1,5 +1,6 @@
 'use client';
 
+import { IsianTanggal } from '@/app/_ui/IsianTanggal';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
@@ -36,7 +37,7 @@ export type LowonganRinci = {
   jabatan: string | null;
   posisi: string | null;
   departemenId: string | null;
-  /** `YYYY-MM-DD`, siap untuk `<input type="date">`. */
+  /** `YYYY-MM-DD`, siap untuk `<IsianTanggal>`. */
   openAt: string | null;
   closeAt: string | null;
   kuota: number | null;
@@ -546,11 +547,10 @@ export default function RincianLowongan({
                 <label className={labelIsian} htmlFor="r-buka">
                   Dibuka
                 </label>
-                <input
+                <IsianTanggal
                   id="r-buka"
-                  type="date"
                   value={draf.openAt}
-                  onChange={(e) => ubah({ openAt: e.target.value })}
+                  onChange={(v) => ubah({ openAt: v })}
                   className={`mt-1 ${kotakIsian}`}
                 />
               </div>
@@ -558,11 +558,10 @@ export default function RincianLowongan({
                 <label className={labelIsian} htmlFor="r-tutup">
                   Ditutup
                 </label>
-                <input
+                <IsianTanggal
                   id="r-tutup"
-                  type="date"
                   value={draf.closeAt}
-                  onChange={(e) => ubah({ closeAt: e.target.value })}
+                  onChange={(v) => ubah({ closeAt: v })}
                   className={`mt-1 ${kotakIsian}`}
                 />
               </div>
