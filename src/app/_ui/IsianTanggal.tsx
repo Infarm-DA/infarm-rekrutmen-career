@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 /**
- * Kotak tanggal berformat Indonesia, hh/bb/tttt (12 November 2026, permintaan
+ * Kotak tanggal berurutan tanggal-bulan-tahun, dd/mm/yyyy (12 November 2026, permintaan
  * HRD). `<input type="date">` bawaan menampilkan format menurut BAHASA
  * PERAMBAN, bukan halaman, jadi di peramban berbahasa Inggris muncul
  * "mm/dd/yyyy" dan 03/04 terbaca 3 April atau 4 Maret tergantung siapa yang
@@ -79,13 +79,13 @@ export function IsianTanggal({
         id={id}
         type="text"
         inputMode="numeric"
-        placeholder="hh/bb/tttt"
+        placeholder="dd/mm/yyyy"
         aria-label={ariaLabel}
         value={teks}
         onChange={(e) => ketik(e.target.value)}
         required={required}
         pattern="\d{2}/\d{2}/\d{4}"
-        title="Format tanggal: hh/bb/tttt"
+        title="Format tanggal: dd/mm/yyyy"
         disabled={disabled}
         className={`${className} pr-9 tabular-nums`}
       />
@@ -130,13 +130,13 @@ export function IsianTanggal({
   );
 }
 
-/** `YYYY-MM-DD` → `hh/bb/tttt`. Kosong atau rusak → kosong. */
+/** `YYYY-MM-DD` → `dd/mm/yyyy`. Kosong atau rusak → kosong. */
 function keTeks(iso: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
   return m ? `${m[3]}/${m[2]}/${m[1]}` : '';
 }
 
-/** `hh/bb/tttt` → `YYYY-MM-DD`, atau null kalau tanggalnya tidak ada di kalender. */
+/** `dd/mm/yyyy` → `YYYY-MM-DD`, atau null kalau tanggalnya tidak ada di kalender. */
 function dariTeks(teks: string): string | null {
   const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(teks);
   if (!m) return null;
