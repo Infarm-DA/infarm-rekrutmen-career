@@ -41,17 +41,27 @@ export type LencanaPsikotes =
 
 export type LencanaTautan = 'BELUM_DIKIRIM' | 'TERKIRIM' | 'DIJAWAB' | 'KEDALUWARSA' | 'SURAT_TERTAHAN';
 
+/**
+ * Kata lencana = APA YANG HARUS DIKERJAKAN HRD (13 November 2026, permintaan
+ * user) — dulu keadaan ("Terkirim", "Dibuka", "Selesai"). CARA kirimnya ("Form ·
+ * Email", "Form · WA", "Template WA") pindah ke kolom khusus sebelahnya. Paling
+ * panjang ±18 huruf supaya satu penanda (Diam, Cek nama) masih muat di
+ * sebelahnya. Chip penyaring tab Psikotes memakai kata yang SAMA.
+ *
+ * "Menunggu kandidat"/"Menunggu jawaban" tetap satu keadaan, tidak dipecah
+ * "belum dibuka"/"masih mengisi": akses halaman tidak dihitung (jawaban 9).
+ */
 export const LABEL_LENCANA: Record<LencanaPsikotes | LencanaTautan, string> = {
-  BELUM_DIKIRIM: 'Belum dikirim',
-  TERKIRIM: 'Terkirim',
-  DIBUKA: 'Dibuka',
-  MENGERJAKAN: 'Mengerjakan psikotes',
-  PSIKOTES_SELESAI: 'Psikotes selesai, tes teknis belum',
-  SELESAI: 'Selesai',
+  BELUM_DIKIRIM: 'Perlu dikirim',
+  TERKIRIM: 'Menunggu kandidat',
+  DIBUKA: 'Belum mulai tes',
+  MENGERJAKAN: 'Mengerjakan',
+  PSIKOTES_SELESAI: 'Tunggu tes teknis',
+  SELESAI: 'Perlu ditinjau',
   KEDALUWARSA: 'Kedaluwarsa',
-  LINK_BARU_BELUM_DIKIRIM: 'Link baru belum dikirim',
-  DIJAWAB: 'Dijawab',
-  SURAT_TERTAHAN: 'Surat tertahan · jatah habis',
+  LINK_BARU_BELUM_DIKIRIM: 'Kirim link baru',
+  DIJAWAB: 'Perlu ditinjau',
+  SURAT_TERTAHAN: 'Surat tertahan',
 };
 
 /** Psikotes: keadaan baris + data diri + ada tes yang sudah dimulai (+ alur gabung). */

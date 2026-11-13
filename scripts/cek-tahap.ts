@@ -14,6 +14,8 @@
  * tidak pernah terhitung bergabung.
  */
 
+import { kunciEmail, lainBerjalan, ringkasGanda } from '../src/lib/lamaran-ganda';
+import { LEBAR_STATUS, lebarDeret, lebarLencana, susunPenanda, type Penanda as PenandaStatus } from '../src/lib/penanda-status';
 import { kalimatSudahDiputuskan } from '../src/lib/sudah-diputuskan';
 import { keadaanBarisLabel } from '../src/lib/labels';
 import {
@@ -2316,9 +2318,9 @@ console.log('\nLencana keadaan (9h butir 6):');
   sesuai('tanpa catatan kiriman → kanal kosong (tidak ditebak)', kanalKirim({ email: false, whatsapp: false }), null);
   // Label 9i jawaban 7 (Tahap 7): urutan chip = urutan lencana.
   sesuai(
-    'label 9i: Belum dikirim · Terkirim · Dibuka · Mengerjakan psikotes · Psikotes selesai, tes teknis belum · Selesai · Kedaluwarsa',
+    'label tindakan (13 Nov 2026, menggantikan label 9i): Perlu dikirim · Menunggu kandidat · Belum mulai tes · Mengerjakan · Tunggu tes teknis · Perlu ditinjau · Kedaluwarsa',
     LENCANA_BERCHIP.filter((k) => k !== 'LINK_BARU_BELUM_DIKIRIM' && k !== 'SURAT_TERTAHAN').map((k) => LABEL_LENCANA[k]).join(' · '),
-    'Belum dikirim · Terkirim · Dibuka · Mengerjakan psikotes · Psikotes selesai, tes teknis belum · Selesai · Kedaluwarsa',
+    'Perlu dikirim · Menunggu kandidat · Belum mulai tes · Mengerjakan · Tunggu tes teknis · Perlu ditinjau · Kedaluwarsa',
   );
   // Akses halaman /s/ (firstAccessAt) tidak dipakai lencana (9h jawaban 9).
   const lencanaSumber = readFileSync('src/lib/lencana-tes.ts', 'utf8');
@@ -2595,8 +2597,13 @@ console.log('\nTombol yang dibuang dari tab Psikotes & Tes teknis (9h butir 2):'
   };
   sesuai('kolom khusus Inbox: sumber · tanggal email, subjek saat disorot', ks('BELUM_SCREENING'), 'Email | 5 Nov 2026 | Lamaran - Admin Gudang - Rina');
   sesuai('kolom khusus Lolos CV: belum dikirim', ks('LOLOS_CV'), 'Belum dikirim |  | ');
-  sesuai('kolom khusus Lolos CV: dikirim lewat WA', ks('LOLOS_CV', { prescreening: { kanal: 'WHATSAPP', pada: '2026-11-05T03:32:00.000Z' } }), 'Dikirim 5 Nov 2026 | 10.32 · lewat WhatsApp | Dikirim 5 Nov 2026, 10.32 lewat WhatsApp');
-  sesuai('kolom khusus Psikotes: progres + dikirim (titik di baris 2)', ks('PSIKOTES', { tes: { selesai: 3, total: 5, linkDikirimPada: '2026-11-04T03:00:00.000Z' } }), '3 dari 5 tes selesai | Dikirim 4 Nov 2026 | ');
+  sesuai('kolom khusus Lolos CV: template WA', ks('LOLOS_CV', { prescreening: { kanal: 'WHATSAPP', pada: '2026-11-05T03:32:00.000Z' } }), 'Template WA | 5 Nov 2026, 10.32 | Template WA · dikirim 5 Nov 2026, 10.32');
+  sesuai('kolom khusus Lolos CV: form lewat email', ks('LOLOS_CV', { prescreening: { kanal: 'APLIKASI', pada: '2026-11-05T03:32:00.000Z', saluran: { email: true, wa: false, antrean: false } } }).split(' | ')[0], 'Form · Email');
+  sesuai('kolom khusus Lolos CV: form lewat WA', ks('LOLOS_CV', { prescreening: { kanal: 'APLIKASI', pada: '2026-11-05T03:32:00.000Z', saluran: { email: false, wa: true, antrean: false } } }).split(' | ')[0], 'Form · WA');
+  sesuai('kolom khusus Lolos CV: form di antrean WA = belum dikirim', ks('LOLOS_CV', { prescreening: { kanal: 'APLIKASI', pada: '2026-11-05T03:32:00.000Z', saluran: { email: false, wa: false, antrean: true } } }).split(' | ').slice(0, 2).join(' | '), 'Form · WA | belum dikirim');
+  sesuai('kolom khusus Lolos CV: saluran tak tercatat → "Form" saja (tidak ditebak)', ks('LOLOS_CV', { prescreening: { kanal: 'APLIKASI', pada: '2026-11-05T03:32:00.000Z' } }).split(' | ')[0], 'Form');
+  sesuai('kolom khusus Psikotes: progres + dikirim (titik di baris 2)', ks('PSIKOTES', { tes: { selesai: 3, total: 5, linkDikirimPada: '2026-11-04T03:00:00.000Z' } }), '3 dari 5 tes selesai | Dikirim 4 Nov 2026 | Form · dikirim 4 Nov 2026');
+  sesuai('kolom khusus Psikotes: cara kirim di baris 2', ks('PSIKOTES', { tes: { selesai: 3, total: 5, linkDikirimPada: '2026-11-04T03:00:00.000Z', saluran: { email: true, wa: true, antrean: false } } }), '3 dari 5 tes selesai | Form · Email & WA | Form · Email & WA · dikirim 4 Nov 2026');
   sesuai('kolom khusus Interview: jenis tidak ditebak', ks('INTERVIEW', { jadwal: { pada: '2026-11-07T03:00:00.000Z', jenis: null, lokasi: 'R. Rapat 2' } }), '7 Nov 2026, 10.00 WIB | R. Rapat 2 | R. Rapat 2');
   sesuai('kolom khusus Offering: dikirim + tanggal', ks('OFFERING', { penawaran: { status: 'SENT', dikirimPada: '2026-11-05T03:00:00.000Z', dijawabPada: null } }), 'Dikirim | 5 Nov 2026 | ');
   sesuai('kolom khusus Bergabung: belum dicatat', ks('BERGABUNG'), 'Tanggal belum dicatat |  | ');
@@ -2627,5 +2634,53 @@ console.log('\nTombol yang dibuang dari tab Psikotes & Tes teknis (9h butir 2):'
   sesuai('Interview: Jadwalkan ulang & Kirim ulang undangan ke jendela baru', ll.includes('? setUlangFor(it)') && ll.includes('onClick={() => setKirimUlangFor(it)}'), true);
   sesuai('ikon catatan di baris nama, tidak menambah baris', baris.includes('<IconCatatan className="h-3.5 w-3.5" />') && !/adaPanel =[^;]*it.note/.test(ll), true);
 }
+// ============================================================
+// Lamaran ganda & kolom Status (13 November 2026) — keduanya murni, dan
+// keduanya menentukan apa yang terbaca di setiap baris Progress rekrutmen.
+// ============================================================
+console.log('\nLamaran lain dari email yang sama:');
+{
+  sesuai('email disamakan huruf kecil & spasi tepi', kunciEmail('  Ainur.R@Gmail.com '), 'ainur.r@gmail.com');
+  sesuai('hrd@infarm.co.id TIDAK dicocokkan (CV terusan HRD, banyak orang)', kunciEmail('HRD@infarm.co.id'), null);
+  sesuai('email kosong tidak dicocokkan', kunciEmail('  '), null);
+  sesuai('tanpa kembaran → tanpa keping', ringkasGanda([]), null);
+  const r = ringkasGanda([{ tab: 'PSIKOTES' }, { tab: 'TIDAK_LOLOS' }]);
+  sesuai('jumlah keping = semua lamaran termasuk yang ini', r?.jumlah, 3);
+  sesuai('yang masih berjalan dihitung (Psikotes)', r?.berjalan, 1);
+  sesuai('Cadangan dihitung berjalan', lainBerjalan('CADANGAN'), true);
+  for (const tab of ['TIDAK_LOLOS', 'MENGUNDURKAN_DIRI', 'BERGABUNG'] as const) {
+    sesuai(`${tab} = riwayat`, lainBerjalan(tab), false);
+  }
+}
+
+console.log('\nKolom Status: tidak ada penanda yang hilang diam-diam:');
+{
+  const p = (teks: string): PenandaStatus => ({ kunci: teks, teks, kelas: '' });
+  const kasus: [string, Parameters<typeof susunPenanda>[0]][] = [
+    ['Psikotes mengerjakan + diam + cek nama', { baris1: lebarDeret(['Mengerjakan psikotes']), baris2: 0, sub: false, penanda: [p('Diam 3 hari'), p('Cek nama')] }],
+    ['Lolos CV terkirim dua saluran + diam + cek nama', { baris1: lebarDeret(['Terkirim · Email & WhatsApp']), baris2: 0, sub: true, penanda: [p('Diam 8 hari'), p('Cek nama')] }],
+    ['Interview terjadwal + berubah + cek nama', { baris1: lebarDeret(['Terjadwal', 'Formulir belum diisi']), baris2: lebarDeret(['Undangan dibuka · WhatsApp']), sub: false, penanda: [p('Penilaian berubah'), p('Nama & email berbeda'), p('Cek nama')] }],
+  ];
+  for (const [judul, o] of kasus) {
+    const s = susunPenanda(o);
+    sesuai(`${judul}: seluruh penanda terbaca (baris 1 + baris 2 + "+N")`, s.baris1.length + s.baris2.length + s.lebih.length, o.penanda.length);
+  }
+  // Perkiraan lebar TIDAK boleh di bawah lebar sebenarnya (diukur Chromium,
+  // Geist 12px tebal, 13 November 2026) — kalau di bawah, penandanya terpotong lagi.
+  const ukur: [string, number][] = [
+    ['Menunggu balasan WA', 149.0], ['Terkirim · WhatsApp', 132.4], ['Terkirim · Email & WhatsApp', 177.7], ['Mengerjakan psikotes', 144.7],
+    ['Dijawab · SoW tidak disetujui', 183.8], ['Diam 8 hari', 82.6], ['Cek nama', 75.5], ['Nama & email berbeda', 146.5],
+    ['Penilai 1/2 · berubah', 133.5], ['Formulir belum diisi', 130.4], ['Undangan dibuka · WhatsApp', 185.7],
+    ['Menunggu jawaban kandidat', 183.0], ['Kedaluwarsa', 91.7], ['+1', 29.9],
+  ];
+  for (const [t, nyata] of ukur) sesuai(`perkiraan lebar "${t}" ≥ ${nyata}px`, lebarLencana(t) >= nyata - 1, true);
+  for (const t of ['Terkirim · WhatsApp', 'Mengerjakan psikotes', 'Link baru belum dikirim']) {
+    sesuai(`lencana utama muat satu baris: "${t}"`, lebarLencana(t) <= LEBAR_STATUS, true);
+  }
+  // Yang perkiraannya melewati batas tapi lebar SEBENARNYA muat (diukur): lencana
+  // utama boleh mengalah "…", jadi perkiraan yang kelebihan tidak memotong apa pun.
+  sesuai('lencana "Psikotes selesai, tes teknis belum" muat (212,3px nyata)', 212.3 <= LEBAR_STATUS, true);
+}
+
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
 if (gagal > 0) process.exitCode = 1;

@@ -20,7 +20,8 @@ export const JENDELA_DIBUKA = {
   KIRIM: 'jendela kirim',
   /** Pop-up "Catat keputusan" WA dibuang 30 Oktober 2026 (9g) — kuncinya tetap untuk catatan lama. */
   CATAT_KEPUTUSAN: 'Catat keputusan',
-  PINDAH: 'Pindahkan ke tahap berikutnya',
+  // Nama JENDELA, bukan tombol — tujuannya berbeda per kandidat (13 November 2026).
+  PINDAH: 'jendela Pindahkan',
   TINJAU_HASIL: 'Tinjau hasil',
   TINJAU_JAWABAN: 'Tinjau jawaban',
   TIDAK_LOLOS: 'Tidak lolos',

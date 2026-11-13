@@ -95,7 +95,7 @@ export default function TinjauJawaban({
   const adaUjian = b.berjawaban && b.pertanyaan.some((p) => p.ujian);
   const tulisanLanjut =
     labelLanjut ??
-    (b.jenis === 'PRESCREENING' ? 'Pindahkan ke Psikotes' : b.jenis === 'UJIAN' ? 'Lanjut ke interview' : 'Lanjutkan');
+    (b.jenis === 'PRESCREENING' ? 'Pindahkan ke Psikotes' : b.jenis === 'UJIAN' ? 'Pindahkan ke Interview' : 'Lanjutkan');
   const [catatan, setCatatan] = useState(b.tinjauan?.catatan ?? '');
   // Catatan WAJIB untuk Tidak lolos (keputusan HRD 20 Oktober 2026, bagian 4).
   // Dijaga di server juga.
@@ -140,7 +140,8 @@ export default function TinjauJawaban({
           // mengirim surat adalah tindakan yang tidak bisa ditarik, dan
           // menggabungkannya dengan keputusan meninjau berarti ada email yang
           // meninggalkan server sebelum HRD sempat memeriksa daftarnya.
-          'Dipindahkan ke tahap berikutnya. Belum ada yang dikirim.'
+          // Menyebut tujuannya — tulisan yang sama dengan tombol yang ditekan.
+          `${tulisanLanjut.startsWith('Pindahkan') ? tulisanLanjut.replace(/^Pindahkan/, 'Dipindahkan') : 'Diputuskan lanjut'}. Belum ada yang dikirim.`
         : 'Dicadangkan. Belum ada yang dikirim.',
     );
   }

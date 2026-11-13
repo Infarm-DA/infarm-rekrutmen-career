@@ -1,5 +1,7 @@
 import { ApplicationStatus, JenisSurat, JenisTautan, Prisma, SessionStatus } from '@prisma/client';
+import { redirect } from 'next/navigation';
 import { prisma } from '@/lib/prisma';
+import { bacaLamaranLain, bacaLetakLamaran } from '@/lib/lamaran-ganda-baca';
 import { LENCANA_BERCHIP, lencanaPsikotesLamaran, type LencanaPsikotes } from '@/lib/lencana-tes';
 import { namaTidakHadirSesi, ringkasPenilaianSesi } from '@/lib/lembar-kandidat';
 import { bolehPindahOffering, bolehTandaiTidakHadir } from '@/lib/interview-aksi';
@@ -354,6 +356,12 @@ export default async function LamaranPage({
     keadaan?: string;
     lencana?: string;
     alasan?: string;
+    /** Lompat ke lamaran ini (13 November 2026) — server mencari tab & halamannya lalu mengalihkan. */
+    ke?: string;
+    /** Baris yang disorot sesudah lompatan. */
+    sorot?: string;
+    /** Tab asal lompatan — untuk tautan "kembali". */
+    dari?: string;
   };
 }) {
   // Akunnya disimpan: "Baru saja Anda buka" dibaca per akun.
@@ -394,6 +402,31 @@ export default async function LamaranPage({
    */
   const halMentah = Math.floor(Number(searchParams?.hal));
   const halaman = Number.isFinite(halMentah) ? Math.min(100_000, Math.max(1, halMentah)) : 1;
+
+  /**
+   * LOMPAT KE SATU LAMARAN (13 November 2026) — keping "lamaran lain dari email
+   * yang sama" dan Detail kandidat menautkan `?ke=<id>&dari=<tab>`.
+   *
+   * Server yang mencari tab & halamannya (`bacaLetakLamaran()`, aturan tab yang
+   * sama dengan angka tab), lalu MENGALIHKAN ke alamat biasa beserta `sorot`.
+   * Saringan posisi, chip, alasan, dan urutan sengaja DILEPAS: yang tertinggal
+   * bisa menyembunyikan baris yang dicari. Pengalihan, bukan menggambar
+   * langsung, supaya alamat sesudahnya alamat biasa — muat ulang dan tombol
+   * "kembali" peramban bekerja seperti di tab lain.
+   */
+  const dariTab = bacaTabTersimpan(searchParams?.dari);
+  if (searchParams?.ke) {
+    const paketKe = new Map((await ringkasSemuaLowongan()).map((l) => [l.id, l.memakai]));
+    const letak = await bacaLetakLamaran(searchParams.ke, paketKe, new Date(), ukuranHalaman);
+    const q = new URLSearchParams();
+    const tabKe = letak?.tab ?? dariTab;
+    if (tabKe && tabKe !== 'BELUM_SCREENING') q.set('tab', tabKe);
+    if (letak && letak.hal > 1) q.set('hal', String(letak.hal));
+    if (ukuranHalaman !== HALAMAN_AWAL) q.set('ukuran', String(ukuranHalaman));
+    q.set('sorot', searchParams.ke);
+    if (dariTab) q.set('dari', dariTab);
+    redirect(`/hrd/lamaran?${q.toString()}`);
+  }
 
   /**
    * `baru` (bawaan) atau `lama`.
@@ -920,11 +953,14 @@ export default async function LamaranPage({
   // Lencana kanal (9h butir 6, 30 Oktober 2026): email yang TERKIRIM juga dibaca,
   // bukan hanya WhatsApp — dan tab Tes teknis ikut (tautan ujian).
   const emailTerkirim = new Set<string>();
+  // Pernah disiapkan di antrean WA (13 November 2026) — "Buka antrean WA" kalau
+  // belum dibuka dan tidak ada email; juga dasar "Form · WA" di kolom khusus.
+  const waDisiapkan = new Set<string>();
   if (applications.length > 0 && (tab === 'LOLOS_CV' || tab === 'PSIKOTES' || tab === 'TES_TEKNIS')) {
     const baris = await prisma.kirimanKandidat.findMany({
       where: {
         applicationId: { in: applications.map((a) => a.id) },
-        status: { in: ['DIBUKA_WA', 'TERKIRIM'] },
+        status: { in: ['DIBUKA_WA', 'TERKIRIM', 'DISIAPKAN_WA'] },
         jenis:
           tab === 'LOLOS_CV' ? { in: ['PRESCREENING', 'PRESCREENING_WA'] } : tab === 'PSIKOTES' ? 'PSIKOTES' : 'UJIAN',
       },
@@ -934,8 +970,15 @@ export default async function LamaranPage({
     for (const b of baris) {
       if (b.status === 'DIBUKA_WA' && !waDibuka.has(b.applicationId)) waDibuka.set(b.applicationId, b.pada);
       if (b.status === 'TERKIRIM' && b.saluran === 'EMAIL') emailTerkirim.add(b.applicationId);
+      if (b.status === 'DISIAPKAN_WA') waDisiapkan.add(b.applicationId);
     }
   }
+  // Saluran link form satu lamaran — "Form · Email / WA" di kolom khusus.
+  const saluranKirim = (id: string) => ({
+    email: emailTerkirim.has(id),
+    wa: waDibuka.has(id),
+    antrean: waDisiapkan.has(id),
+  });
   const lowonganPer = new Map(lowongan.map((l) => [l.id, l]));
 
   // Penanda "✓ dibuka" di kolom CV (15 September 2026): hanya untuk baris di
@@ -948,6 +991,10 @@ export default async function LamaranPage({
 
   // Lembar Kandidat: ringkasan penilaian penilai, hanya sesi di halaman ini.
   const ringkasPenilaian = await ringkasPenilaianSesi(idSesi);
+
+  // Lamaran lain dari email yang sama (13 November 2026) — hanya baris di
+  // halaman ini, tapi kembarannya dicari di SELURUH tabel dan tab mana pun.
+  const lamaranLain = await bacaLamaranLain(applications, paketPer, sekarang);
   // Tab Interview (9j): siapa yang menandai tidak hadir — hanya tab ini yang menampilkannya.
   const namaTidakHadir = tab === 'INTERVIEW' ? await namaTidakHadirSesi(idSesi) : new Map<string, string>();
 
@@ -1040,6 +1087,7 @@ export default async function LamaranPage({
     adaSow: Boolean(tautanPre?.agreementId),
     waDibukaPada: waDibuka.get(a.id)?.toISOString() ?? null,
     emailTerkirim: emailTerkirim.has(a.id),
+    waDisiapkan: waDisiapkan.has(a.id),
     // "Dibuka" psikotes = data diri sudah diisi (9h jawaban 4); "Mengerjakan" =
     // ada tes yang sudah dimulai.
     dataDiriDiisi: Boolean(a.testSession?.candidate),
@@ -1205,6 +1253,7 @@ export default async function LamaranPage({
         }
       : null,
     penilaian: (a.testSessionId && ringkasPenilaian.get(a.testSessionId)) || null,
+    lamaranLain: lamaranLain.get(a.id) ?? [],
     interview:
       tab === 'INTERVIEW' && a.testSession
         ? (() => {
@@ -1234,13 +1283,14 @@ export default async function LamaranPage({
         prescreening: barisPreWa
           ? { kanal: 'WHATSAPP', pada: (waDibuka.get(a.id) ?? barisPreWa.createdAt).toISOString() }
           : tautanPre
-            ? { kanal: 'APLIKASI', pada: tautanPre.createdAt.toISOString() }
+            ? { kanal: 'APLIKASI', pada: tautanPre.createdAt.toISOString(), saluran: saluranKirim(a.id) }
             : null,
         tes: a.testSession
           ? {
               selesai: a.testSession.attempts.filter((t) => t.status === 'SUBMITTED' || t.status === 'AUTO_SUBMITTED').length,
               total: a.testSession.attempts.length,
               linkDikirimPada: a.testSession.invitedAt?.toISOString() ?? null,
+              saluran: saluranKirim(a.id),
             }
           : null,
         jadwal: a.testSession
@@ -1461,6 +1511,8 @@ export default async function LamaranPage({
           lencanaDipilih={lencanaDipilih}
           perAlasan={perAlasan}
           alasanDipilih={alasanDipilih}
+          sorot={searchParams?.sorot ?? null}
+          dariTab={dariTab}
         />
       </div>
 

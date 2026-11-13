@@ -278,7 +278,7 @@ export type JalurLolosTes =
   | { boleh: false; sebab: string };
 
 export const PESAN_LOLOS_TES_TEKNIS =
-  'Kandidat ini sudah lolos psikotes. Untuk meloloskan tes teknis, pakai “Lolos, lanjut interview” ' +
+  'Kandidat ini sudah lolos psikotes. Untuk meloloskan tes teknis, pakai “Pindahkan ke Interview” ' +
   'di Tinjau hasil. Keputusannya dicatat atas jawaban tes teknisnya.';
 
 export function jalurLolosTes(d: { tab: TabLamaran; ujianDijawab: boolean }): JalurLolosTes {

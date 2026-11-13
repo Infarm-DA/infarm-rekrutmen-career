@@ -74,13 +74,37 @@ export const JUDUL_KHUSUS: Record<TabLamaran, string> = {
   TIDAK_LOLOS: 'Alasan',
 };
 
+/**
+ * Lewat mana link form dikirim, dari catatan kiriman (13 November 2026):
+ * `email` = email TERKIRIM, `wa` = WhatsApp DIBUKA HRD, `antrean` = disiapkan di
+ * antrean WA tapi belum dibuka.
+ */
+export type SaluranKirim = { email: boolean; wa: boolean; antrean: boolean };
+
+/**
+ * "Form · Email", "Form · WA", "Form · Email & WA", atau "Form" saja kalau
+ * salurannya tidak tercatat (tidak ditebak). Antrean yang belum dibuka dihitung
+ * WA — tujuannya memang WA; baris keduanya yang menyebut belum terkirim.
+ */
+export function sebutanForm(s: SaluranKirim | undefined): string {
+  const wa = Boolean(s && (s.wa || s.antrean));
+  if (s?.email && wa) return 'Form · Email & WA';
+  if (s?.email) return 'Form · Email';
+  if (wa) return 'Form · WA';
+  return 'Form';
+}
+
 /** Bahan kolom khusus satu baris — fakta mentah, tanggal sebagai ISO. */
 export type BahanKolomKhusus = {
   sumber: string;
   subjek: string | null;
   diterimaPada: string;
-  prescreening: { kanal: 'WHATSAPP' | 'APLIKASI'; pada: string | null } | null;
-  tes: { selesai: number; total: number; linkDikirimPada: string | null } | null;
+  /**
+   * `kanal` = BENTUK kirimannya: WHATSAPP = template WA (dijawab di WA),
+   * APLIKASI = link form `/s/`. `saluran` = lewat mana link form itu dikirim.
+   */
+  prescreening: { kanal: 'WHATSAPP' | 'APLIKASI'; pada: string | null; saluran?: SaluranKirim } | null;
+  tes: { selesai: number; total: number; linkDikirimPada: string | null; saluran?: SaluranKirim } | null;
   jadwal: { pada: string | null; jenis: string | null; lokasi: string | null } | null;
   penawaran: { status: string | null; dikirimPada: string | null; dijawabPada: string | null } | null;
   bergabung: { status: string | null; rencana: string | null; masuk: string | null } | null;
@@ -149,13 +173,15 @@ export function isiKolomKhusus(
     case 'BELUM_SCREENING':
       return isi(b.sumber, tanggal(b.diterimaPada), b.subjek);
     case 'LOLOS_CV': {
+      // Baris 1 = CARA kirim (13 November 2026): "Template WA" atau "Form ·
+      // Email / WA"; baris 2 = kapan. Status di kolom sebelah = tindakannya.
       const p = b.prescreening;
-      if (!p) return isi('Belum dikirim');
-      const lewat = p.kanal === 'WHATSAPP' ? 'lewat WhatsApp' : 'lewat aplikasi';
-      if (!p.pada) return isi('Belum dikirim');
-      // Jamnya di baris 2 — tanggal + jam tidak muat satu baris di kolom 186px.
-      const jam = new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }).format(new Date(p.pada));
-      return isi(`Dikirim ${tanggal(p.pada)}`, `${jam} · ${lewat}`, `Dikirim ${tanggalJam(p.pada)} ${lewat}`);
+      if (!p || !p.pada) return isi('Belum dikirim');
+      const cara = p.kanal === 'WHATSAPP' ? 'Template WA' : sebutanForm(p.saluran);
+      const s = p.saluran;
+      const belumSampai = p.kanal === 'APLIKASI' && s && s.antrean && !s.wa && !s.email;
+      const kapan = belumSampai ? 'belum dikirim' : tanggalJam(p.pada);
+      return isi(cara, kapan, `${cara} · ${belumSampai ? 'disiapkan di antrean WA, belum dikirim' : `dikirim ${tanggalJam(p.pada)}`}`);
     }
     case 'PSIKOTES':
     case 'TES_TEKNIS': {
@@ -163,10 +189,15 @@ export function isiKolomKhusus(
       if (!t || t.total === 0) return isi('Link belum dikirim');
       return {
         baris1: `${t.selesai} dari ${t.total} tes selesai`,
-        // Baris 2 = titik progres + "Dikirim …" (dipendekkan dari "Link dikirim"
-        // supaya muat bersama titiknya di kolom 186px).
-        baris2: t.linkDikirimPada ? `Dikirim ${tanggal(t.linkDikirimPada)}` : null,
-        sorot: null,
+        // Baris 2 = titik progres + CARA kirim ("Form · Email / WA", 13 November
+        // 2026); tanggal kirimnya pindah ke tooltip supaya muat di 186px. Tanpa
+        // catatan saluran (data lama) tetap "Dikirim <tanggal>".
+        baris2: t.saluran && (t.saluran.email || t.saluran.wa || t.saluran.antrean)
+          ? sebutanForm(t.saluran)
+          : t.linkDikirimPada
+            ? `Dikirim ${tanggal(t.linkDikirimPada)}`
+            : null,
+        sorot: t.linkDikirimPada ? `${sebutanForm(t.saluran)} · dikirim ${tanggal(t.linkDikirimPada)}` : null,
         titik: { selesai: t.selesai, total: t.total },
       };
     }
