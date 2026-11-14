@@ -216,6 +216,7 @@ export default async function TestPage({
          * cara mendapat waktu tambahan.
          */
         terpakaiDetik={Math.max(0, attempt.durationSeconds - time.remainingSeconds)}
+        batasLuarDetik={attempt.durationSeconds}
         /* Kotak yang disusun dari benih attempt ini — bukan dari bank soal
            bersama. Fungsinya sama persis dengan yang dipakai `run.ts` saat
            menilai; kalau di sini disusun sendiri, kandidat mengerjakan kotak

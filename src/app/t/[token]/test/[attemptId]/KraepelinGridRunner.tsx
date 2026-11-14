@@ -8,6 +8,20 @@ import { PesanKoneksi, useKoneksiWaktu } from './KoneksiWaktu';
 import { AMBANG_PESAN_KONEKSI, bacaStatusWaktu, jedaUlang } from '@/lib/waktu-sinkron';
 import { antreanUrut, type HasilKirim } from '@/lib/antrean-urut';
 import { buatMesinAba, type MesinAba } from './aba-aba-suara';
+import {
+  bacaTersimpan,
+  bersihkanKedaluwarsa,
+  hapusTersimpan,
+  kosongkanTersimpan,
+  tambahTersimpan,
+} from './antrean-tersimpan';
+
+/** Batas satu kiriman jawaban (K8a). Lewat dari ini diputus lalu diulang dengan jeda biasa. */
+const BATAS_KIRIM_MS = 10_000;
+/** "Kirim jawaban" sebelum waktu habis menunggu antrean paling lama segini. */
+const TUNGGU_ANTREAN_MANUAL_MS = 60_000;
+/** Kiriman otomatis saat waktu habis berhenti menunggu sekian detik sebelum batas luar server. */
+const SISA_BATAS_LUAR_DETIK = 30;
 
 /**
  * Layar pengerjaan Kraepelin bentuk KOTAK.
@@ -140,6 +154,7 @@ export default function KraepelinGridRunner({
   tempoDetik,
   durasiTesDetik,
   terpakaiDetik,
+  batasLuarDetik,
   tanpaWaktu,
 }: {
   token: string;
@@ -162,6 +177,12 @@ export default function KraepelinGridRunner({
    * browsernya mendapat waktu tambahan.
    */
   terpakaiDetik: number;
+  /**
+   * Batas LUAR server (`TestAttempt.durationSeconds`, 11 menit), detik — K8a.
+   * Jawaban masih diterima server sampai batas ini, jadi kiriman otomatis saat
+   * 8 menit habis menunggu antrean selama masih ada waktu di sini.
+   */
+  batasLuarDetik: number;
   /**
    * Sesi SIMULASI HRD (8 September 2026).
    *
@@ -203,6 +224,26 @@ export default function KraepelinGridRunner({
   const [sisa, setSisa] = useState(Math.max(0, durasiTesDetik - terpakaiDetik));
   const [pesan, setPesan] = useState<string | null>(null);
   const [menutup, setMenutup] = useState(false);
+  /** Jawaban yang masih di antrean saat menunggu kirim — ditampilkan di layar penutup (K8a). */
+  const [sisaKirim, setSisaKirim] = useState(0);
+  /**
+   * Antrean tersimpan sudah dibaca ulang setelah halaman dibuka (K8a). Sebelum
+   * itu kandidat belum boleh menjawab, dan kiriman otomatis menunggunya —
+   * kalau tidak, halaman yang dibuka setelah 8 menit langsung menutup tes
+   * sebelum antrean lamanya terkirim.
+   */
+  const siap = useRef(false);
+  /** Dibuat SEKALI — `useRef(new Promise(…))` membuat janji baru tiap render dan menimpa pemicunya. */
+  const janjiSiap = useRef<{ janji: Promise<void>; tanda: () => void } | null>(null);
+  if (janjiSiap.current === null) {
+    let tanda: () => void = () => {};
+    const janji = new Promise<void>((ok) => {
+      tanda = ok;
+    });
+    janjiSiap.current = { janji, tanda };
+  }
+  /** Batas luar server menurut jam perangkat (epoch ms) — untuk membersihkan simpanan. */
+  const batasLuarPada = useRef(0);
   /**
    * Jawaban yang tersimpan, per NOMOR SOAL.
    *
@@ -436,9 +477,11 @@ export default function KraepelinGridRunner({
     (sebab: 'submitted' | 'timeup') => {
       if (sudahTutup.current) return;
       sudahTutup.current = true;
+      // Attempt sudah ditutup: sisa simpanan pasti ditolak server (K8a).
+      kosongkanTersimpan(attemptId);
       router.replace(`/t/${token}/done?reason=${sebab}`);
     },
-    [router, token],
+    [attemptId, router, token],
   );
 
   /**
@@ -452,12 +495,29 @@ export default function KraepelinGridRunner({
     typeof antreanUrut<{ item: Soal; jawaban: { angka: number } | { pindah: true }; dipakaiMs: number }>
   > | null>(null);
   if (antrean.current === null) {
-    antrean.current = antreanUrut(
-      async ({ item, jawaban, dipakaiMs }): Promise<HasilKirim> => {
+    const kirimSatu = async ({
+      item,
+      jawaban,
+      dipakaiMs,
+    }: {
+      item: Soal;
+      jawaban: { angka: number } | { pindah: true };
+      dipakaiMs: number;
+    }): Promise<HasilKirim> => {
+      /**
+       * K8a: satu kiriman yang menggantung di jaringan seluler menahan seluruh
+       * antrean di belakangnya. Diputus setelah BATAS_KIRIM_MS lalu diulang
+       * dengan jeda biasa. Kalau server ternyata sudah menyimpannya, kiriman
+       * ulangnya dijawab "sama" (jawaban identik) — tidak ada jawaban ganda.
+       */
+      const putus = new AbortController();
+      const jam = setTimeout(() => putus.abort(), BATAS_KIRIM_MS);
+      try {
         const res = await fetch(`/api/candidate/${token}/attempt/${attemptId}/answer`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ testItemId: item.id, answer: jawaban, timeSpentMs: dipakaiMs }),
+          signal: putus.signal,
         });
         if (res.ok) return 'ok';
         if (res.status === 409) {
@@ -470,6 +530,17 @@ export default function KraepelinGridRunner({
         }
         // 5xx, 429, 408 = sementara; 4xx lain = keputusan server, tidak diulang.
         return res.status >= 500 || res.status === 429 || res.status === 408 ? 'ulang' : 'lewati';
+      } finally {
+        clearTimeout(jam);
+      }
+    };
+    antrean.current = antreanUrut(
+      async (nilai): Promise<HasilKirim> => {
+        const hasil = await kirimSatu(nilai);
+        // Yang sudah DIPUTUSKAN server keluar dari simpanan; yang diulang tetap.
+        if (hasil === 'berhenti') kosongkanTersimpan(attemptId);
+        else if (hasil !== 'ulang') hapusTersimpan(attemptId, nilai.item.itemNumber);
+        return hasil;
       },
       {
         tunggu: (ms) => new Promise((ok) => setTimeout(ok, ms)),
@@ -484,9 +555,15 @@ export default function KraepelinGridRunner({
     );
   }
 
-  const simpan = useCallback((item: Soal, jawaban: { angka: number } | { pindah: true }, dipakaiMs: number) => {
-    antrean.current?.tambah({ item, jawaban, dipakaiMs });
-  }, []);
+  const simpan = useCallback(
+    (item: Soal, jawaban: { angka: number } | { pindah: true }, dipakaiMs: number) => {
+      // Disalin ke perangkat SEBELUM masuk antrean (K8a): antrean di memori
+      // lenyap kalau halaman dimuat ulang atau ditutup sistem.
+      tambahTersimpan(attemptId, { n: item.itemNumber, jawaban, dipakaiMs }, batasLuarPada.current);
+      antrean.current?.tambah({ item, jawaban, dipakaiMs });
+    },
+    [attemptId],
+  );
 
   /**
    * BUG-032: kiriman otomatis saat waktu habis yang GAGAL diulang berjeda
@@ -500,31 +577,129 @@ export default function KraepelinGridRunner({
     kirimLagiPada.current = performance.now() + jedaUlang(gagalKirim.current);
   };
 
-  const kirim = useCallback(async () => {
-    if (sudahTutup.current) return;
-    setMenutup(true);
-    // Jawaban yang masih di antrean dikirim dulu — kalau tidak, kiriman ini
-    // menutup attempt dan jawaban terakhir ditolak sebagai CLOSED. Dibatasi
-    // 15 detik: koneksi yang tak kunjung pulih tidak boleh menahan kirim.
-    await Promise.race([antrean.current?.kosong(), new Promise((ok) => setTimeout(ok, 15_000))]);
-    try {
-      const res = await fetch(`/api/candidate/${token}/attempt/${attemptId}/submit`, {
-        method: 'POST',
-      });
-      if (!res.ok && res.status !== 409) {
+  /**
+   * `otomatis` = dipanggil metronom karena 8 menit habis; selain itu tombol
+   * "Kirim jawaban" / "Selesai latihan".
+   */
+  const kirim = useCallback(
+    async (otomatis = false) => {
+      if (sudahTutup.current) return;
+      setMenutup(true);
+      // Antrean tersimpan dari pembukaan sebelumnya harus sudah masuk antrean
+      // dulu — halaman yang dibuka setelah 8 menit memanggil ini seketika.
+      await janjiSiap.current?.janji;
+      /**
+       * Jawaban yang masih di antrean dikirim dulu — kalau tidak, kiriman ini
+       * menutup attempt dan sisa antrean ditolak sebagai CLOSED lalu hilang
+       * (K8a, jalur waktu habis). Server masih menerima jawaban sampai batas
+       * LUAR (11 menit), jadi kiriman otomatis menunggu sampai antrean kosong
+       * atau SISA_BATAS_LUAR_DETIK sebelum batas itu. Tombol kirim sebelum
+       * waktu habis menunggu paling lama TUNGGU_ANTREAN_MANUAL_MS.
+       */
+      const berjalanMs = acuan.current === null ? terpakaiDetik * 1000 : terpakaiDetik * 1000 + (performance.now() - acuan.current);
+      const tungguMs = otomatis
+        ? Math.max(0, (batasLuarDetik - SISA_BATAS_LUAR_DETIK) * 1000 - berjalanMs)
+        : TUNGGU_ANTREAN_MANUAL_MS;
+      setSisaKirim(antrean.current?.sisa() ?? 0);
+      const pantau = setInterval(() => setSisaKirim(antrean.current?.sisa() ?? 0), 500);
+      let jamTunggu: ReturnType<typeof setTimeout> | undefined;
+      await Promise.race([
+        antrean.current?.kosong(),
+        new Promise((ok) => {
+          jamTunggu = setTimeout(ok, tungguMs);
+        }),
+      ]);
+      clearInterval(pantau);
+      clearTimeout(jamTunggu);
+      setSisaKirim(0);
+      if (sudahTutup.current) return;
+      const gagal = otomatis
+        ? 'Jawaban belum terkirim. Halaman ini mencoba lagi otomatis, jangan ditutup.'
+        : null;
+      try {
+        const res = await fetch(`/api/candidate/${token}/attempt/${attemptId}/submit`, {
+          method: 'POST',
+        });
+        if (!res.ok && res.status !== 409) {
+          tundaKirimUlang();
+          setMenutup(false);
+          setPesan(gagal ?? 'Jawaban belum terkirim. Tunggu sebentar, lalu tekan Kirim jawaban lagi.');
+          return;
+        }
+      } catch {
         tundaKirimUlang();
         setMenutup(false);
-        setPesan('Gagal mengirim. Coba lagi.');
+        setPesan(gagal ?? 'Gagal mengirim. Periksa koneksi Anda lalu coba lagi.');
         return;
       }
-    } catch {
-      tundaKirimUlang();
-      setMenutup(false);
-      setPesan('Gagal mengirim. Periksa koneksi Anda lalu coba lagi.');
-      return;
+      tutup('submitted');
+    },
+    [attemptId, batasLuarDetik, terpakaiDetik, tutup, token],
+  );
+
+  /**
+   * K8a: antrean tersimpan dari pembukaan sebelumnya. Yang belum ada di server
+   * dimasukkan antrean lebih dulu, menurut urutan, lalu soal yang terbuka
+   * dimajukan melewatinya. Yang sudah ada di server dibuang dari simpanan.
+   * Yang tidak menyambung (ada nomor yang hilang di tengah) ikut dibuang —
+   * server hanya menerima soal berikutnya, jadi ia pasti ditolak.
+   */
+  useEffect(() => {
+    if (siap.current) return;
+    batasLuarPada.current = Date.now() + Math.max(0, batasLuarDetik - terpakaiDetik) * 1000;
+    bersihkanKedaluwarsa();
+    const diServer = new Set(sudahDijawab);
+    const tersimpan = bacaTersimpan(attemptId);
+    let i = mulaiDari;
+    let dipulihkan = 0;
+    for (const j of tersimpan) {
+      if (diServer.has(j.n)) {
+        hapusTersimpan(attemptId, j.n);
+        continue;
+      }
+      const s = soal[i];
+      if (!s || s.itemNumber !== j.n) {
+        hapusTersimpan(attemptId, j.n);
+        continue;
+      }
+      terpakai.current.add(s.itemNumber);
+      if ('pindah' in j.jawaban) penanda.current.add(s.itemNumber);
+      else {
+        const angka = j.jawaban.angka;
+        setJawabanPer((lama) => ({ ...lama, [s.itemNumber]: angka }));
+      }
+      antrean.current?.tambah({ item: s, jawaban: j.jawaban, dipakaiMs: j.dipakaiMs });
+      i++;
+      dipulihkan++;
     }
-    tutup('submitted');
-  }, [attemptId, tutup, token]);
+    if (dipulihkan > 0) {
+      idxRef.current = i;
+      setIdx(i);
+      masukSoalPada.current = performance.now();
+      setPesan(`${dipulihkan} jawaban sebelumnya sedang dikirim. Lanjutkan saja dari soal ini.`);
+      void antrean.current?.kosong().then(() =>
+        setPesan((p) => (p?.endsWith('Lanjutkan saja dari soal ini.') ? null : p)),
+      );
+    }
+    siap.current = true;
+    janjiSiap.current?.tanda();
+    // Sekali saja, saat halaman dibuka — `siap` menjaganya dari pemanggilan kedua.
+  }, [attemptId, batasLuarDetik, mulaiDari, soal, sudahDijawab, terpakaiDetik]);
+
+  /**
+   * K8a: peringatan bawaan peramban kalau halaman ditutup / dimuat ulang
+   * selagi antrean belum kosong. Banyak peramban ponsel (termasuk di dalam
+   * WhatsApp) tidak menampilkannya — pelindung utamanya tetap simpanan di atas.
+   */
+  useEffect(() => {
+    const tahan = (e: BeforeUnloadEvent) => {
+      if (sudahTutup.current || (antrean.current?.sisa() ?? 0) === 0) return;
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', tahan);
+    return () => window.removeEventListener('beforeunload', tahan);
+  }, []);
 
   /**
    * Metronom. Sejak perpindahan jadi manual (28 Agustus 2026) ia **tidak lagi
@@ -560,7 +735,7 @@ export default function KraepelinGridRunner({
       setSisa(Math.max(0, Math.ceil((durasiTesDetik * 1000 - berjalan) / 1000)));
 
       if (berjalan >= durasiTesDetik * 1000) {
-        if (performance.now() >= kirimLagiPada.current) void kirim();
+        if (performance.now() >= kirimLagiPada.current) void kirim(true);
         return;
       }
 
@@ -649,7 +824,7 @@ export default function KraepelinGridRunner({
   const jawab = useCallback(
     (nilai: number) => {
       const sekarang = performance.now();
-      if (!item || menutup || sekarang < jedaSampai.current) return;
+      if (!item || menutup || !siap.current || sekarang < jedaSampai.current) return;
 
       /**
        * Soal yang dipakai sebagai penanda PINDAH tidak bisa dijawab. Sejak tombol
@@ -691,7 +866,7 @@ export default function KraepelinGridRunner({
    */
   const pindah = useCallback(() => {
     const sekarang = performance.now();
-    if (!item || menutup || sekarang < jedaSampai.current) return;
+    if (!item || menutup || !siap.current || sekarang < jedaSampai.current) return;
     if (terpakai.current.has(item.itemNumber)) return;
 
     terpakai.current.add(item.itemNumber);
@@ -780,7 +955,10 @@ export default function KraepelinGridRunner({
         <div className="rounded-lg border border-zinc-200 bg-white p-6 text-center">
           {menutup ? (
             <p className="text-sm text-zinc-600">
-              {habis ? 'Semua soal sudah dikerjakan.' : 'Waktu selesai.'} Sedang mengirim…
+              {habis ? 'Semua soal sudah dikerjakan.' : 'Waktu selesai.'}{' '}
+              {sisaKirim > 0
+                ? `Mengirim ${sisaKirim} jawaban terakhir, jangan tutup halaman ini.`
+                : 'Sedang mengirim…'}
             </p>
           ) : (
             <>
