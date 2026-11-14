@@ -886,18 +886,24 @@ export default async function LamaranPage({
    * tes".
    */
   const idSesi = applications.map((a) => a.testSessionId).filter((id): id is string => Boolean(id));
-  const undanganTerkirim = new Map(
+  const suratUndangan =
     idSesi.length === 0
       ? []
-      : (
-          await prisma.mailDelivery.findMany({
-            where: { jenis: JenisSurat.UNDANGAN_TEST, testSessionId: { in: idSesi } },
-            // Yang dibutuhkan cuma ADA-TIDAKNYA barisnya; `tujuan` ikut dibaca
-            // supaya bisa disebut kalau suatu saat layar perlu menampilkannya.
-            select: { testSessionId: true, tujuan: true },
-          })
-        ).map((m) => [m.testSessionId ?? '', { tujuan: m.tujuan }]),
-  );
+      : await prisma.mailDelivery.findMany({
+          where: { jenis: JenisSurat.UNDANGAN_TEST, testSessionId: { in: idSesi } },
+          // `tujuan` ikut dibaca supaya bisa disebut kalau suatu saat layar
+          // perlu menampilkannya; `status` = saluran email di kolom Progres tes.
+          select: { testSessionId: true, tujuan: true, status: true },
+        });
+  const undanganTerkirim = new Map(suratUndangan.map((m) => [m.testSessionId ?? '', { tujuan: m.tujuan }]));
+  /**
+   * Sesi yang undangan tesnya pernah BENAR-BENAR terkirim lewat email, menurut
+   * catatan surat (13 November 2026). Sebagian jalur kirim (Input lamaran,
+   * Kirim ulang undangan) mencatat surat tanpa baris `kiriman_kandidat` — tanpa
+   * ini kolom Progres tes tidak bisa menyebut "Form · Email" untuk mereka.
+   */
+  const suratTerkirim = new Set(suratUndangan.filter((m) => m.status === 'TERKIRIM').map((m) => m.testSessionId ?? ''));
+  const suratGagal = new Set(suratUndangan.filter((m) => m.status === 'GAGAL').map((m) => m.testSessionId ?? ''));
 
   /**
    * Baris mana yang datang dari KOTAK MASUK — dipakai membetulkan angka tab.
@@ -956,11 +962,12 @@ export default async function LamaranPage({
   // Pernah disiapkan di antrean WA (13 November 2026) — "Buka antrean WA" kalau
   // belum dibuka dan tidak ada email; juga dasar "Form · WA" di kolom khusus.
   const waDisiapkan = new Set<string>();
+  const emailGagal = new Set<string>();
   if (applications.length > 0 && (tab === 'LOLOS_CV' || tab === 'PSIKOTES' || tab === 'TES_TEKNIS')) {
     const baris = await prisma.kirimanKandidat.findMany({
       where: {
         applicationId: { in: applications.map((a) => a.id) },
-        status: { in: ['DIBUKA_WA', 'TERKIRIM', 'DISIAPKAN_WA'] },
+        status: { in: ['DIBUKA_WA', 'TERKIRIM', 'DISIAPKAN_WA', 'GAGAL'] },
         jenis:
           tab === 'LOLOS_CV' ? { in: ['PRESCREENING', 'PRESCREENING_WA'] } : tab === 'PSIKOTES' ? 'PSIKOTES' : 'UJIAN',
       },
@@ -971,6 +978,16 @@ export default async function LamaranPage({
       if (b.status === 'DIBUKA_WA' && !waDibuka.has(b.applicationId)) waDibuka.set(b.applicationId, b.pada);
       if (b.status === 'TERKIRIM' && b.saluran === 'EMAIL') emailTerkirim.add(b.applicationId);
       if (b.status === 'DISIAPKAN_WA') waDisiapkan.add(b.applicationId);
+      if (b.status === 'GAGAL' && b.saluran === 'EMAIL') emailGagal.add(b.applicationId);
+    }
+  }
+  // Tab Psikotes: undangan tes yang tercatat TERKIRIM di catatan surat juga
+  // dihitung email — sebagian jalur kirim tidak menulis `kiriman_kandidat`.
+  if (tab === 'PSIKOTES') {
+    for (const a of applications) {
+      if (!a.testSessionId) continue;
+      if (suratTerkirim.has(a.testSessionId)) emailTerkirim.add(a.id);
+      if (suratGagal.has(a.testSessionId)) emailGagal.add(a.id);
     }
   }
   // Saluran link form satu lamaran — "Form · Email / WA" di kolom khusus.
@@ -978,6 +995,7 @@ export default async function LamaranPage({
     email: emailTerkirim.has(id),
     wa: waDibuka.has(id),
     antrean: waDisiapkan.has(id),
+    emailGagal: emailGagal.has(id) && !emailTerkirim.has(id),
   });
   const lowonganPer = new Map(lowongan.map((l) => [l.id, l]));
 

@@ -79,7 +79,13 @@ export const JUDUL_KHUSUS: Record<TabLamaran, string> = {
  * `email` = email TERKIRIM, `wa` = WhatsApp DIBUKA HRD, `antrean` = disiapkan di
  * antrean WA tapi belum dibuka.
  */
-export type SaluranKirim = { email: boolean; wa: boolean; antrean: boolean };
+export type SaluranKirim = {
+  email: boolean;
+  wa: boolean;
+  antrean: boolean;
+  /** Email pernah dicoba tapi GAGAL, dan tidak ada yang terkirim. */
+  emailGagal?: boolean;
+};
 
 /**
  * "Form · Email", "Form · WA", "Form · Email & WA", atau "Form" saja kalau
@@ -91,6 +97,7 @@ export function sebutanForm(s: SaluranKirim | undefined): string {
   if (s?.email && wa) return 'Form · Email & WA';
   if (s?.email) return 'Form · Email';
   if (wa) return 'Form · WA';
+  if (s?.emailGagal) return 'Form · Email gagal';
   return 'Form';
 }
 
@@ -188,15 +195,12 @@ export function isiKolomKhusus(
       const t = b.tes;
       if (!t || t.total === 0) return isi('Link belum dikirim');
       return {
-        baris1: `${t.selesai} dari ${t.total} tes selesai`,
+        // "1/1 tes selesai" (13 November 2026, permintaan user) — lebih ringkas.
+        baris1: `${t.selesai}/${t.total} tes selesai`,
         // Baris 2 = titik progres + CARA kirim ("Form · Email / WA", 13 November
-        // 2026); tanggal kirimnya pindah ke tooltip supaya muat di 186px. Tanpa
-        // catatan saluran (data lama) tetap "Dikirim <tanggal>".
-        baris2: t.saluran && (t.saluran.email || t.saluran.wa || t.saluran.antrean)
-          ? sebutanForm(t.saluran)
-          : t.linkDikirimPada
-            ? `Dikirim ${tanggal(t.linkDikirimPada)}`
-            : null,
+        // 2026) di SEMUA baris — tanpa catatan saluran tertulis "Form" saja (tidak
+        // ditebak), bukan berganti jadi tanggal. Tanggal kirim ada di tooltip.
+        baris2: sebutanForm(t.saluran),
         sorot: t.linkDikirimPada ? `${sebutanForm(t.saluran)} · dikirim ${tanggal(t.linkDikirimPada)}` : null,
         titik: { selesai: t.selesai, total: t.total },
       };
