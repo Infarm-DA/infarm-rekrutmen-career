@@ -1,12 +1,13 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { InstruksiTampil } from '@/app/_ui/InstruksiTampil';
 import { PemutarVideo } from '@/app/_ui/PemutarVideo';
 import type { SumberVideo } from '@/lib/video-youtube';
 import { kelasTombol } from '@/app/hrd/_ui/Tombol';
+import { bersihkanKedaluwarsa } from './antrean-tersimpan';
 
 /**
  * Tidak menyebut sisa waktu di layar pengerjaan — jam itu DIBUANG
@@ -50,6 +51,12 @@ export default function StartPanel({
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // K8a: simpanan antrean Kraepelin yang batas luarnya sudah lewat dibuang di
+  // sini juga — attempt yang ditutup server tidak membuka halaman tesnya lagi.
+  useEffect(() => {
+    bersihkanKedaluwarsa();
+  }, []);
 
   async function start() {
     setBusy(true);
