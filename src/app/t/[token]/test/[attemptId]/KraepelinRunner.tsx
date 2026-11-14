@@ -166,7 +166,7 @@ export default function KraepelinRunner({
       method: 'POST',
     });
     if (!res.ok && res.status !== 409) {
-      setCatatan('Belum terkirim. Muat ulang halaman ini.');
+      setCatatan('Jawaban belum terkirim. Biarkan halaman ini terbuka dan hubungi tim rekrutmen Infarm.');
       return;
     }
     tutup('submitted');
