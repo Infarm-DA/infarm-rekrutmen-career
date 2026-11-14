@@ -107,7 +107,7 @@ export function SessionActions({
     <div className="rounded-xl border border-zinc-100 bg-white p-5 shadow-kartu">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-label font-semibold uppercase tracking-label text-soil">
+          <h2 className="text-dasar font-bold text-tinta">
             Kelola sesi
           </h2>
           <p className="mt-1 text-isi text-tinta-redup">

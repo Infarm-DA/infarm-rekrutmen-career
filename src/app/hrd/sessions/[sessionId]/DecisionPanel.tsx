@@ -143,7 +143,7 @@ export function DecisionPanel({
 
   return (
     <section className="rounded-xl border border-zinc-100 bg-white shadow-kartu p-5">
-      <h2 className="m-0 text-label font-semibold uppercase tracking-label text-soil">Keputusan setelah tes</h2>
+      <h2 className="m-0 text-dasar font-bold text-tinta">Keputusan setelah tes</h2>
       <p className="mt-1 text-isi text-tinta-redup">
         Di sini Anda memutuskan kandidat lanjut atau tidak. Ini bukan “Konfirmasi hasil benar”
         di halaman hasil.

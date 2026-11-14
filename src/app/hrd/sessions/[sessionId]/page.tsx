@@ -204,7 +204,7 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
 
         <div className="min-w-0 space-y-5">
           <section className="rounded-xl border border-zinc-100 bg-white p-5 shadow-kartu">
-            <h2 className="mb-3 text-label font-semibold uppercase tracking-label text-soil">
+            <h2 className="mb-3 text-dasar font-bold text-tinta">
               Data diri
             </h2>
             <dl className="grid gap-x-6 gap-y-3 text-isi sm:grid-cols-2">
@@ -228,7 +228,7 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
 
           <section className="space-y-3">
             <div className="flex flex-wrap items-baseline justify-between gap-3">
-              <h2 className="text-label font-semibold uppercase tracking-label text-soil">
+              <h2 className="text-dasar font-bold text-tinta">
                 Tes dalam sesi ini
               </h2>
               {session.attempts.some((a) => a.result) && (
@@ -296,7 +296,7 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
 
           {session.reviewLogs.length > 0 && (
             <section className="rounded-xl border border-zinc-100 bg-white p-5 shadow-kartu">
-              <h2 className="mb-3 text-label font-semibold uppercase tracking-label text-soil">
+              <h2 className="mb-3 text-dasar font-bold text-tinta">
                 Riwayat tindakan pada sesi ini
               </h2>
               <ul className="space-y-2 text-isi">

@@ -143,7 +143,7 @@ export function TahapanPanel(p: TahapanProps) {
     <section className="rounded-xl border border-zinc-100 bg-white shadow-kartu p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="m-0 text-label font-semibold uppercase tracking-label text-soil">Tahap setelah interview</h2>
+          <h2 className="m-0 text-dasar font-bold text-tinta">Tahap setelah interview</h2>
           <p className="mt-1 text-isi text-tinta-redup">
             Hasil interview, penawaran kerja, dan masuk kerja.
           </p>
