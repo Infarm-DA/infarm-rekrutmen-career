@@ -22,9 +22,12 @@ import { bacaTabSatuLamaran } from '../../src/lib/hitung-tab';
 import { naskahBawaan } from '../../src/lib/template-kiriman';
 import { BASE, BERKAS_SURAT } from '../audit/_server';
 
-const KELUAR = 'uji/hasil/e2e-psikotes';
-const BERKAS_ID = 'uji/hasil/e2e-ids.json';
-const LOG_SERVER = 'uji/hasil/dev-staging-e2e.log';
+// Keluaran tiap lari di folder BERTANGGAL sendiri (16 November 2026) — dulu selalu
+// uji/hasil/e2e-psikotes, dan laporan lari sebelumnya tertimpa.
+const KELUAR =
+  process.env.E2E_KELUAR ?? `uji/hasil/e2e-psikotes-${new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 19).replace('T', '-').replace(/:/g, '')}`;
+const BERKAS_ID = process.env.UJI_BERKAS_ID ?? 'uji/hasil/e2e-ids.json';
+const LOG_SERVER = process.env.E2E_LOG_SERVER ?? 'uji/hasil/dev-staging-e2e.log';
 const AWALAN = 'UJI-AUDIT —';
 const STAMP = Date.now().toString(36);
 const surel = (l: string) => `uji-audit.e2e.${STAMP}.${l}@contoh.test`;

@@ -15,15 +15,15 @@
  *   4. K1: Lolos CV → prescreening email → kandidat menjawab /s/ → Lanjut →
  *      link psikotes email → kandidat (ponsel) mengerjakan SEMUA tes: PAPI,
  *      DISC, Belbin, CFIT lewat API kandidat; Kraepelin kotak lewat LAYAR
- *      dengan koneksi putus sesaat (BUG-023) → tes teknis (/s/) → hasil.
+ *      dengan koneksi putus sesaat (BUG-023) → hasil.
  *   5. Tambah waktu: PAPI boleh, CFIT & Kraepelin ditolak (BUG-010).
- *   6. Progress rekrutmen & Tinjau hasil di layar → keputusan → tes teknis →
+ *   6. Progress rekrutmen & Tinjau hasil di layar → tes teknis (link /t/ yang sama, alur gabung) → keputusan →
  *      interview (email) → hasil interview → penawaran → bergabung.
  *   7. K2: Tidak lolos dari Inbox, diklik dua kali → TEPAT satu surat.
  *   8. Setiap surat: dialihkan ke alamat uji, tujuan aslinya benar, tautannya
  *      terbuka; total < 30. Konsol peramban & log server tanpa galat.
- * Laporan: uji/hasil/e2e/laporan.json + tangkapan layar. Daftar surat untuk
- * dicocokkan di Gmail: uji/hasil/e2e/surat.md.
+ * Laporan: uji/hasil/e2e-<WIB>/laporan.json + tangkapan layar. Daftar surat untuk
+ * dicocokkan di Gmail: uji/hasil/e2e-<WIB>/surat.md.
  */
 import { pastikanStaging, ALAMAT_ALIHAN_UJI } from '../audit/_pengaman';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -34,19 +34,27 @@ import { bacaTabSatuLamaran } from '../../src/lib/hitung-tab';
 import { naskahBawaan } from '../../src/lib/template-kiriman';
 import { PESAN_LOGIN_DITAHAN } from '../../src/lib/batas-login';
 import { BASE, BERKAS_SURAT } from '../audit/_server';
+import { buatForm, simpanDrafForm, terbitkanForm } from '../../src/lib/screening-store';
+import type { PertanyaanDraf } from '../../src/lib/screening';
 
-const KELUAR = 'uji/hasil/e2e';
-const BERKAS_ID = process.env.UJI_BERKAS_ID ?? 'uji/hasil/e2e-ids.json';
-const LOG_SERVER = process.env.E2E_LOG_SERVER ?? 'uji/hasil/dev-staging-e2e.log';
 const AWALAN = 'UJI-AUDIT —';
 const STAMP = Date.now().toString(36);
+/**
+ * Keluaran tiap lari di folder BERTANGGAL sendiri (16 November 2026): dulu selalu
+ * uji/hasil/e2e, dan laporan.json / surat.md / tangkapan layar lari sebelumnya
+ * tertimpa. `E2E_KELUAR` untuk memilih folder lain.
+ */
+const KELUAR =
+  process.env.E2E_KELUAR ?? `uji/hasil/e2e-${new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 19).replace('T', '-').replace(/:/g, '')}`;
+const BERKAS_ID = process.env.UJI_BERKAS_ID ?? 'uji/hasil/e2e-ids.json';
+const LOG_SERVER = process.env.E2E_LOG_SERVER ?? 'uji/hasil/dev-staging-e2e.log';
 const surel = (label: string) => `uji-audit.e2e.${STAMP}.${label}@contoh.test`;
 const BATAS_SURAT = 30;
 
-type Id = { lamaran: string[]; sesi: string[]; kandidat: string[]; hrd: string[]; penilai: string[]; lowongan: string[] };
+type Id = { lamaran: string[]; sesi: string[]; kandidat: string[]; hrd: string[]; penilai: string[]; lowongan: string[]; form: string[] };
 const id: Id = existsSync(BERKAS_ID)
-  ? { kandidat: [], hrd: [], penilai: [], lowongan: [], ...JSON.parse(readFileSync(BERKAS_ID, 'utf8')) }
-  : { lamaran: [], sesi: [], kandidat: [], hrd: [], penilai: [], lowongan: [] };
+  ? { kandidat: [], hrd: [], penilai: [], lowongan: [], form: [], ...JSON.parse(readFileSync(BERKAS_ID, 'utf8')) }
+  : { lamaran: [], sesi: [], kandidat: [], hrd: [], penilai: [], lowongan: [], form: [] };
 const simpanId = () => {
   mkdirSync('uji/hasil', { recursive: true });
   writeFileSync(BERKAS_ID, JSON.stringify(id, null, 2));
@@ -178,18 +186,10 @@ async function jawabScreening(anon: APIRequestContext, lamaranId: string, link: 
     where: { id: lamaranId },
     select: { applicantName: true, applicantEmail: true, position: { select: { jabatan: true, posisi: true } } },
   });
-  const nilai = (b: string, pilihan: string[]) => {
-    if (pilihan.length) return b === 'PILIHAN_BANYAK' ? [pilihan[0]] : pilihan[0];
-    if (b === 'TANGGAL') return '2026-11-01';
-    if (b === 'ANGKA' || b === 'RUPIAH') return '5000000';
-    if (b === 'RENTANG_RUPIAH') return '5000000-7000000';
-    if (b === 'EMAIL') return pos.applicantEmail;
-    if (b === 'TELEPON') return '081234567890';
-    if (b === 'TAUTAN') return 'https://contoh.test/portofolio';
-    if (b === 'BULAN_TAHUN') return '2024-05';
-    return 'Jawaban contoh dari uji E2E.';
-  };
-  const jawaban = sub.forms.flatMap((f) => f.form.pertanyaan).filter((p) => p.bentuk !== 'JUDUL_BAGIAN').map((p) => ({ questionId: p.id, nilai: nilai(p.bentuk, p.pilihan) }));
+  const jawaban = sub.forms
+    .flatMap((f) => f.form.pertanyaan)
+    .filter((p) => p.bentuk !== 'JUDUL_BAGIAN')
+    .map((p) => ({ questionId: p.id, nilai: nilaiContoh(p.bentuk, p.pilihan, pos.applicantEmail) }));
   const token = link.split('/s/')[1].split(/[?#]/)[0];
   await kirim(anon, `/api/screening/${token}`, {
     aksi: 'SETUJU',
@@ -199,6 +199,43 @@ async function jawabScreening(anon: APIRequestContext, lamaranId: string, link: 
     posisi: pos.position?.posisi ?? '',
     jawaban,
   });
+  return sub.id;
+}
+
+/** Jawaban contoh per bentuk soal — satu pengisi untuk prescreening /s/ dan tes teknis /t/. */
+function nilaiContoh(b: string, pilihan: string[], email: string) {
+  // T118 (16 November 2026): soal Ya/Tidak dulu dijawab teks contoh → 409
+  // "Jawabannya harus Ya atau Tidak." (src/lib/screening.ts, periksaIsianKandidat).
+  if (b === 'YA_TIDAK') return 'YA';
+  if (pilihan.length) return b === 'PILIHAN_BANYAK' ? [pilihan[0]] : pilihan[0];
+  if (b === 'TANGGAL') return '2026-11-01';
+  if (b === 'ANGKA' || b === 'RUPIAH') return '5000000';
+  if (b === 'RENTANG_RUPIAH') return '5000000-7000000';
+  if (b === 'EMAIL') return email;
+  if (b === 'TELEPON') return '081234567890';
+  if (b === 'TAUTAN') return 'https://contoh.test/portofolio';
+  if (b === 'BULAN_TAHUN') return '2024-05';
+  return 'Jawaban contoh dari uji E2E.';
+}
+
+/**
+ * Tes teknis alur gabung (9i): dijawab lewat link psikotes YANG SAMA
+ * (`/api/candidate/<token>/tes-teknis`), terbuka sesudah semua psikotes selesai.
+ * Dulu skrip menerbitkan tautan UJIAN /s/ terpisah sesudah keputusan "lanjut
+ * interview" — keputusan itu ditolak sebelum tes teknis dijawab
+ * (src/lib/sessions.ts, PESAN_TES_TEKNIS_BELUM). Nama/email/posisi diisi server.
+ */
+async function jawabTesTeknis(anon: APIRequestContext, sesiId: string, linkTes: string, email: string) {
+  const sub = await prisma.screeningSubmission.findFirstOrThrow({
+    where: { testSessionId: sesiId, jenis: 'UJIAN' },
+    orderBy: { createdAt: 'desc' },
+    select: { id: true, forms: { select: { form: { select: { pertanyaan: { select: { id: true, bentuk: true, pilihan: true } } } } } } },
+  });
+  const jawaban = sub.forms
+    .flatMap((f) => f.form.pertanyaan)
+    .filter((p) => p.bentuk !== 'JUDUL_BAGIAN')
+    .map((p) => ({ questionId: p.id, nilai: nilaiContoh(p.bentuk, p.pilihan, email) }));
+  await kirim(anon, `/api/candidate/${tokenDari(linkTes)}/tes-teknis`, { aksi: 'SETUJU', nama: '', email: '', jabatan: '', posisi: '', jawaban });
   return sub.id;
 }
 
@@ -327,9 +364,27 @@ async function main() {
 
   // 2 ── Lowongan uji ───────────────────────────────────────────────────────
   langkah('2. Lowongan uji');
-  const form = (peran: 'UJIAN' | 'PRESCREENING') =>
-    prisma.screeningForm.findFirstOrThrow({ where: { peran, akarId: null, arsipPada: null, isActive: true }, select: { id: true, judul: true } });
-  const [fPre, fUjian] = await Promise.all([form('PRESCREENING'), form('UJIAN')]);
+  // Form prescreening & tes teknis DIBUAT SENDIRI (T118, 16 November 2026), lewat
+  // fungsi pustaka yang sama dengan layar — dulu diambil yang terbaru dari pustaka
+  // staging, jadi hasilnya bergantung pada form buatan uji lain hari itu.
+  // Prescreening memuat soal Ya/Tidak dengan sengaja (dulu tidak terjawab).
+  const buatFormUji = async (peran: 'UJIAN' | 'PRESCREENING', judul: string, pertanyaan: PertanyaanDraf[]) => {
+    const f = await buatForm(akun.id, { jenisId: null, judul, peran });
+    await simpanDrafForm(f.id, { judul, jenisId: null, pertanyaan });
+    await terbitkanForm(f.id, true);
+    return { id: f.id, judul };
+  };
+  const soal = (label: string, bentuk: PertanyaanDraf['bentuk'], pilihan: string[] = []): PertanyaanDraf => ({ label, bentuk, hint: null, pilihan, kunci: [], wajib: true });
+  const fPre = await buatFormUji('PRESCREENING', `${AWALAN} E2E ${STAMP} Prescreening`, [
+    soal('Bersedia bekerja di Bogor?', 'YA_TIDAK'),
+    soal('Pengalaman kerja di bidang ini', 'PILIHAN_SATU', ['Belum ada', '1–2 tahun', 'Lebih dari 2 tahun']),
+    soal('Ceritakan singkat pekerjaan terakhir Anda', 'TEKS_SINGKAT'),
+  ]);
+  const fUjian = await buatFormUji('UJIAN', `${AWALAN} E2E ${STAMP} Tes teknis`, [
+    soal('Jelaskan langkah Anda memeriksa data penjualan yang janggal.', 'TEKS_PANJANG'),
+  ]);
+  id.form.push(fPre.id, fUjian.id);
+  simpanId();
   const posisi = `${AWALAN} E2E ${STAMP}`;
   const L = (await kirim<{ posisi: { id: string; updatedAt: string } }>(hrd, '/api/hrd/lowongan', { jabatan: 'Staff', posisi })).posisi;
   id.lowongan.push(L.id);
@@ -444,7 +499,7 @@ async function main() {
   }
 
   // 7 ── Progress rekrutmen & keputusan ─────────────────────────────────────
-  langkah('7. Progress rekrutmen → Tinjau hasil → keputusan → tes teknis');
+  langkah('7. Progress rekrutmen → Tinjau hasil → tes teknis (link yang sama) → keputusan');
   {
     const ctx = await browser.newContext({ locale: 'id-ID', timezoneId: 'Asia/Jakarta', viewport: { width: 1440, height: 900 } });
     const page = await ctx.newPage();
@@ -470,12 +525,14 @@ async function main() {
     await page.screenshot({ path: `${KELUAR}/21-tinjau-hasil.png`, fullPage: true });
     await ctx.close();
   }
-  await kirim(hrd, `/api/hrd/sessions/${sesiId}`, { action: 'DECIDE', decision: 'INTERVIEW', note: 'E2E: lolos psikotes' });
-  await tungguTab(r1.id, 'TES_TEKNIS');
-  await kirim(hrd, '/api/hrd/screening/tautan', { applicationId: r1.id, kirimEmail: true, jenis: 'UJIAN', validForDays: 7 });
-  const tautanUjian = await catatSurat(K1.email, 'Tes teknis', '/s/');
-  const subUjian = await jawabScreening(anon, r1.id, tautanUjian!, 'UJIAN');
-  await kirim(hrd, `/api/hrd/screening/jawaban/${subUjian}`, { hasil: 'LANJUT', catatan: 'E2E: tes teknis baik' });
+  // Alur gabung (9i): keputusan "lanjut interview" DITOLAK sebelum tes teknis
+  // dijawab (src/lib/sessions.ts, PESAN_TES_TEKNIS_BELUM) — dikunci dulu, lalu
+  // kandidat menjawab tes teknis lewat link psikotes yang sama, baru diputuskan.
+  const dini = await status(hrd, `/api/hrd/sessions/${sesiId}`, { action: 'DECIDE', decision: 'INTERVIEW', note: 'E2E: terlalu dini' });
+  periksa('"lanjut interview" ditolak sebelum tes teknis dijawab', dini.status === 409, `${dini.status} ${dini.teks.slice(0, 80)}`);
+  await jawabTesTeknis(anon, sesiId, linkTes!, K1.email);
+  periksa('tes teknis dijawab lewat link psikotes yang sama (tanpa surat baru)', suratUntuk(K1.email).filter((s) => /tes teknis/i.test(s.perihal)).length === 0, '');
+  await kirim(hrd, `/api/hrd/sessions/${sesiId}`, { action: 'DECIDE', decision: 'INTERVIEW', note: 'E2E: lolos psikotes & tes teknis' });
   await tungguTab(r1.id, 'INTERVIEW');
 
   // 8 ── Interview → penawaran → bergabung ──────────────────────────────────
