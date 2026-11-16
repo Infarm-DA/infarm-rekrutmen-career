@@ -313,7 +313,7 @@ async function halamanU(p: Page) {
       const penilaian = p.getByRole('tab', { name: /Penilaian interview/ });
       if (await penilaian.count()) await penilaian.click();
       await tunggu(500);
-      const sudah = (await p.getByRole('button', { name: /Ubah penilaian/ }).count()) > 0;
+      const sudah = (await p.getByRole('button', { name: /^Ubah( penilaian)?$/ }).count()) > 0;
       if (sudah) {
         await foto(p, 'u-penilaian-terkirim', { folder: F, tampak: 'Penilaian sudah dikirim + penilai lain' });
       } else {

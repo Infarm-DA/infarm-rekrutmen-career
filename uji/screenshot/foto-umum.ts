@@ -128,7 +128,10 @@ async function surat() {
   await buka(p, '/hrd/surat');
   await foto(p, 'surat-daftar', { folder: F, tampak: 'Surat belum terkirim — daftar' });
   const satu = p.getByRole('button', { name: /^Kirim ulang$/ }).first();
-  if (await satu.count()) {
+  // SATU pemeriksaan untuk ketiga butir di bawah (T120, 16 November 2026): dulu
+  // "surat-kosong" selalu ditulis "staging punya surat gagal" tanpa memeriksa.
+  const adaGagal = (await satu.count()) > 0;
+  if (adaGagal) {
     await satu.click();
     await diam(p);
     await foto(p, 'surat-kirim-ulang-satu', { folder: F, jenis: 'tegas', tampak: '"Kirim ulang surat ini?" — Ya TIDAK ditekan' });
@@ -141,7 +144,8 @@ async function surat() {
     await foto(p, 'surat-kirim-ulang-semua', { folder: F, jenis: 'tegas', tampak: '"Kirim ulang semua surat?" — Ya TIDAK ditekan' });
     await esc(p);
   }
-  tidakTersedia('surat-kosong', 'staging punya surat gagal — keadaan kosong tidak tampil (menghapusnya berarti mengirim ulang)', F);
+  if (adaGagal) tidakTersedia('surat-kosong', 'staging punya surat gagal — keadaan kosong tidak tampil (menghapusnya berarti mengirim ulang)', F);
+  else await foto(p, 'surat-kosong', { folder: F, tampak: 'Surat belum terkirim — daftar kosong' });
   await p.close();
 }
 
