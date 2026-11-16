@@ -272,7 +272,10 @@ async function main() {
   const { page } = layar;
   await page.goto(`${BASE}/hrd/lamaran?tab=PSIKOTES&posisi=${L.id}`, { waitUntil: 'networkidle', timeout: 180_000 });
   const baris = page.getByRole('row', { name: new RegExp(K.nama) });
-  periksa('kandidat tampil di tab Psikotes', await baris.isVisible());
+  // Ditunggu, bukan dibaca seketika (16 November 2026 — pola yang sama gagal di alur-lengkap).
+  const tampak = (l: { waitFor: (o: { state: 'visible'; timeout: number }) => Promise<void> }) =>
+    l.waitFor({ state: 'visible', timeout: 30_000 }).then(() => true, () => false);
+  periksa('kandidat tampil di tab Psikotes', await tampak(baris));
   await page.screenshot({ path: `${KELUAR}/progress-psikotes.png`, fullPage: true });
   await baris.getByRole('button', { name: /Tinjau hasil/ }).click();
   const dialog = page.getByRole('dialog');
@@ -280,7 +283,7 @@ async function main() {
   // next dev di laptop lambat: tunggu sampai isinya termuat, bukan jeda tetap.
   await dialog.getByText(/Membaca hasil/).waitFor({ state: 'detached', timeout: 120_000 }).catch(() => undefined);
   for (const nama of ['PAPI', 'DISC', 'Belbin', 'Kraepelin', 'CFIT']) {
-    periksa(`Tinjau hasil memuat ${nama}`, await dialog.getByText(new RegExp(nama)).first().isVisible());
+    periksa(`Tinjau hasil memuat ${nama}`, await tampak(dialog.getByText(new RegExp(nama)).first()));
   }
   await page.screenshot({ path: `${KELUAR}/tinjau-hasil.png`, fullPage: true });
   await layar.ctx.close();
