@@ -265,7 +265,9 @@ test.describe('6. Perubahan di tengah jalan', () => {
 
   // Temuan audit 1 / N3 (22 Oktober 2026).
   test('Gabungkan lowongan — user peminta, tautan hasil, prescreening, & template ikut pindah', async ({ admin, anon }) => {
-    const asal = await buatLowonganUji(admin, { nama: 'Gabung Asal', tes: ['PAPI'], templateWa: true });
+    // Template contoh memakai {{pertanyaan}} → lowongannya wajib punya soal prescreening
+    // (halanganPrescreeningWa), sama dengan skenario 9b. Disesuaikan 16 November 2026.
+    const asal = await buatLowonganUji(admin, { nama: 'Gabung Asal', tes: ['PAPI'], prescreening: true, templateWa: true });
     const tujuan = await buatLowonganUji(admin, { nama: 'Gabung Tujuan', tes: ['PAPI'], templateWa: true });
     const kode = Date.now();
     const sama = `user.gabung.${kode}@contoh.test`;
