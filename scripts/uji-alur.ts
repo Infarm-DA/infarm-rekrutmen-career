@@ -4,6 +4,7 @@
  *   npm run uji:alur                       # pakai data staging yang ADA, nyalakan server lokal, uji, cek:konsistensi
  *   npm run uji:alur -- --isi-ulang        # KOSONGKAN staging & isi data contoh dulu (seed:staging --dari-nol)
  *   npm run uji:alur -- --base https://…   # uji Preview Vercel yang memakai database staging
+ *   npm run uji:alur -- --base http://127.0.0.1:3400   # server dev:staging --port 3400 yang sudah menyala (tanpa build)
  *   npm run uji:alur -- --grep "Izin"      # hanya skenario yang namanya cocok
  *   npm run uji:alur -- --dev              # next dev alih-alih build + start (lebih cepat dinyalakan, kurang stabil)
  *
@@ -28,7 +29,7 @@
  */
 import { ENV_STAGING } from './_staging-env';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { AKUN_UJI, LOWONGAN_UJI, arg } from './_staging';
 
@@ -37,7 +38,27 @@ const HASIL = join(AKAR, 'uji', 'hasil');
 const PORT = Number(arg('port') ?? 3100);
 const BASE = (arg('base') ?? `http://localhost:${PORT}`).replace(/\/$/, '');
 const LOKAL = !arg('base');
-const SURAT = resolve(HASIL, 'surat-tertahan.jsonl');
+const MULAI = new Date();
+/**
+ * Keluaran setiap lari di folder BERTANGGAL sendiri (T116, 16 November 2026):
+ * `uji/hasil/alur-<YYYY-MM-DD-HHmmss WIB>/` berisi hasil.json, laporan.md,
+ * laporan-html/, artefak/, dan (server lokal) surat-tertahan.jsonl. Dulu skrip
+ * MENGHAPUS uji/hasil/hasil.json & surat-tertahan.jsonl di awal, sebelum data
+ * diperiksa, dan Playwright mengosongkan uji/hasil/artefak & laporan-html.
+ * Sekarang tidak ada satu pun berkas di uji/hasil yang dihapus atau ditimpa.
+ */
+const STEMPEL = new Date(MULAI.getTime() + 7 * 3_600_000).toISOString().slice(0, 19).replace('T', '-').replace(/:/g, '');
+const KELUARAN = join(HASIL, `alur-${STEMPEL}`);
+/**
+ * Surat tertahan: server LOKAL (3100) menulis ke folder lari ini. Server LUAR
+ * (`--base`, mis. dev:staging 3400) menulis ke berkasnya sendiri — bawaan
+ * dev:staging `uji/hasil/surat-dev-staging.jsonl`, bisa diganti `--surat` — yang
+ * juga dipakai skenario untuk membaca tautan. Laporan hanya menghitung surat
+ * yang dicatat SESUDAH lari ini mulai.
+ */
+const SURAT = LOKAL
+  ? join(KELUARAN, 'surat-tertahan.jsonl')
+  : resolve(AKAR, arg('surat') ?? join('uji', 'hasil', 'surat-dev-staging.jsonl'));
 // Garis miring biasa: NODE_OPTIONS memakan garis miring terbalik jalur Windows.
 const PRISMA_ULANG = resolve(AKAR, 'scripts', '_prisma-ulang.cjs').split('\\').join('/');
 
@@ -51,6 +72,8 @@ const envUji: NodeJS.ProcessEnv = {
   MAIL_UJI_KIRIM_LANGSUNG: '',
   UJI_BASE_URL: BASE,
   SURAT_UJI_BERKAS: SURAT,
+  // Dibaca uji/playwright.config.ts: hasil.json, laporan-html, artefak.
+  UJI_ALUR_KELUARAN: KELUARAN,
   ...(LOKAL ? { APP_BASE_URL: BASE, NEXTAUTH_URL: BASE } : {}),
 };
 
@@ -90,7 +113,7 @@ type Uji = {
 };
 
 function laporan(kodeKonsistensi: number) {
-  const berkas = join(HASIL, 'hasil.json');
+  const berkas = join(KELUARAN, 'hasil.json');
   const baris: string[] = [];
   let gagal = 0;
   let lolos = 0;
@@ -136,7 +159,10 @@ function laporan(kodeKonsistensi: number) {
     gagal += 1;
   }
 
-  const surat = existsSync(SURAT) ? readFileSync(SURAT, 'utf8').split('\n').filter(Boolean) : [];
+  const surat = (existsSync(SURAT) ? readFileSync(SURAT, 'utf8').split('\n').filter(Boolean) : []).filter(
+    // Berkas server luar dipakai bersama lari lain — hanya yang dicatat sesudah lari ini mulai.
+    (b) => LOKAL || new Date((JSON.parse(b) as { waktu?: string }).waktu ?? 0).getTime() >= MULAI.getTime(),
+  );
   const keluar = surat
     .map((b) => JSON.parse(b) as { tujuanAsli: string[]; dikirimKe: string | null })
     .flatMap((s) => s.tujuanAsli)
@@ -145,6 +171,8 @@ function laporan(kodeKonsistensi: number) {
   const ringkas = [
     `Laporan uji alur — ${new Date().toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })} WIB`,
     `Sasaran: ${BASE} · database ${process.env.STAGING_PROJECT_REF}`,
+    `Keluaran: ${KELUARAN}`,
+    `Berkas surat: ${SURAT}${LOKAL ? '' : ' (hanya surat sesudah lari ini mulai)'}`,
     '',
     ...baris,
     '',
@@ -154,7 +182,7 @@ function laporan(kodeKonsistensi: number) {
   ];
   const teks = ringkas.join('\n');
   console.log(`\n${teks}\n`);
-  writeFileSync(join(HASIL, 'laporan.md'), `\`\`\`\n${teks}\n\`\`\`\n`, 'utf8');
+  writeFileSync(join(KELUARAN, 'laporan.md'), `\`\`\`\n${teks}\n\`\`\`\n`, 'utf8');
   return gagal === 0 && kodeKonsistensi === 0;
 }
 
@@ -205,9 +233,12 @@ async function periksaDataUji(): Promise<string[]> {
 }
 
 async function main() {
-  mkdirSync(HASIL, { recursive: true });
-  rmSync(SURAT, { force: true });
-  rmSync(join(HASIL, 'hasil.json'), { force: true });
+  if (existsSync(KELUARAN)) {
+    console.error(`✗ Folder keluaran ${KELUARAN} sudah ada — tidak ditimpa. Ulangi sesaat lagi.`);
+    process.exit(1);
+  }
+  mkdirSync(KELUARAN, { recursive: true });
+  console.log(`Keluaran lari ini: ${KELUARAN}`);
 
   if (process.argv.includes('--isi-ulang')) {
     langkah('Mengisi ulang data contoh staging (--isi-ulang: staging DIKOSONGKAN)');
