@@ -1,7 +1,8 @@
 /**
  * DATA CONTOH untuk database STAGING (keputusan HRD 21 Oktober 2026).
  *
- *   npm run seed:staging -- --dari-nol     # kosongkan lalu isi ulang
+ *   npm run seed:staging -- --dari-nol        # kosongkan lalu isi ulang
+ *   npm run seed:staging -- --tambah-contoh   # hanya MENAMBAH lowongan Contoh A–G yang belum ada
  *
  * `_staging-env` (impor pertama) menghentikan proses sebelum menyambung kalau
  * sasarannya bukan staging. Sesudah itu satu lapis lagi: database yang SUDAH
@@ -28,6 +29,7 @@ import { prisma } from '../src/lib/prisma';
 import { AKUN_UJI, LOWONGAN_UJI, adaPenanda, tulisPenanda } from './_staging';
 import { createHrdUser } from '../src/lib/users';
 import { buatDepartemen } from '../src/lib/departemen-store';
+import { slugDepartemen } from '../src/lib/departemen';
 import {
   buatForm,
   buatJenisForm,
@@ -44,9 +46,10 @@ import { simpanTemplate } from '../src/lib/kiriman';
 import { CONTOH_PRESCREENING_WA, naskahBawaan } from '../src/lib/template-kiriman';
 import { buatTemplateWa, jadikanBawaanTemplateWa } from '../src/lib/template-wa-store';
 import { createManualApplication } from '../src/lib/applications';
-import type { PertanyaanDraf } from '../src/lib/screening';
+import { slugJenisForm, type PertanyaanDraf } from '../src/lib/screening';
 
 const DARI_NOL = process.argv.includes('--dari-nol');
+const TAMBAH = process.argv.includes('--tambah-contoh');
 
 const SEMUA_TES = ['PAPI', 'DISC', 'BELBIN', 'KRAEPELIN_KOTAK', 'CFIT'];
 const SEBAGIAN = ['PAPI', 'DISC'];
@@ -145,12 +148,249 @@ const teks = (label: string, bentuk: PertanyaanDraf['bentuk'] = 'TEKS_SINGKAT'):
   wajib: true,
 });
 
+// ── Pustaka & lowongan contoh — dipakai seed penuh DAN `--tambah-contoh` ─────
+// Satu susunan untuk keduanya: dua salinan tabel lowongan A–G pasti menyimpang,
+// lalu `uji:alur` membaca susunan yang berbeda tergantung cara staging diisi.
+
+type Kunci = keyof typeof LOWONGAN_UJI;
+const SEMUA_KUNCI = Object.keys(LOWONGAN_UJI) as Kunci[];
+type Dept = { operasional: { id: string }; komersial: { id: string } };
+type Pustaka = { naskah: { id: string }; formDiri: { id: string }; prescreening: { id: string }; ujian: { id: string } };
+
+const JUDUL = {
+  naskah: 'Contoh SoW magang',
+  formDiri: 'Contoh form data diri',
+  prescreening: 'Contoh prescreening',
+  ujian: 'Contoh tes teknis',
+} as const;
+const JENIS_DIRI = 'Data diri (contoh)';
+
+async function buatNaskahContoh(adminId: string) {
+  const naskah = await buatNaskah(adminId, JUDUL.naskah);
+  await simpanDrafNaskah(naskah.id, {
+    judul: JUDUL.naskah,
+    naskah: 'Ini naskah CONTOH untuk lingkungan uji.\n\nKandidat menyetujui ketentuan contoh ini.',
+    labelSetuju: 'Saya setuju',
+    labelTolak: 'Saya tidak bersedia',
+  });
+  await terbitkanNaskah(naskah.id, true);
+  return naskah;
+}
+
+async function buatFormDiriContoh(adminId: string, jenisId?: string) {
+  const jenis = jenisId ? { id: jenisId } : await buatJenisForm(JENIS_DIRI);
+  const formDiri = await buatForm(adminId, { jenisId: jenis.id, judul: JUDUL.formDiri, peran: 'FORM' });
+  await simpanDrafForm(formDiri.id, {
+    judul: JUDUL.formDiri,
+    jenisId: jenis.id,
+    pertanyaan: [teks('Alamat domisili'), teks('Tanggal bisa mulai bekerja', 'TANGGAL')],
+  });
+  await terbitkanForm(formDiri.id, true);
+  return formDiri;
+}
+
+async function buatPrescreeningContoh(adminId: string) {
+  const prescreening = await buatForm(adminId, { jenisId: null, judul: JUDUL.prescreening, peran: 'PRESCREENING' });
+  await simpanDrafForm(prescreening.id, {
+    judul: JUDUL.prescreening,
+    jenisId: null,
+    pertanyaan: [
+      pilihan('Bersedia ditempatkan di luar kota?', ['Ya', 'Tidak'], ['Ya']),
+      pilihan('Pengalaman kerja di bidang ini', ['Belum ada', '1–2 tahun', 'Lebih dari 2 tahun'], ['1–2 tahun']),
+      teks('Ceritakan singkat pekerjaan terakhir Anda'),
+    ],
+  });
+  await terbitkanForm(prescreening.id, true);
+  return prescreening;
+}
+
+async function buatUjianContoh(adminId: string) {
+  const ujian = await buatForm(adminId, { jenisId: null, judul: JUDUL.ujian, peran: 'UJIAN' });
+  await simpanDrafForm(ujian.id, {
+    judul: JUDUL.ujian,
+    jenisId: null,
+    pertanyaan: [teks('Jelaskan langkah Anda memeriksa data penjualan yang janggal.', 'TEKS_PANJANG')],
+  });
+  await terbitkanForm(ujian.id, true);
+  return ujian;
+}
+
+/**
+ * Membuat lowongan contoh untuk `kunci` saja, beserta paket psikotes, paket
+ * screening, user peminta, dan template prescreening WA lowongan A. Hanya
+ * MEMBUAT baris baru yang menempel pada lowongan baru — tidak menyentuh baris lain.
+ */
+async function pasangLowonganContoh(adminId: string, dept: Dept, p: Pustaka, kunci: readonly Kunci[]) {
+  const SOW_DOCS = 'https://docs.google.com/document/d/contoh-sow-staging/edit';
+  const susunan: Record<
+    Kunci,
+    {
+      departemenId: string;
+      mode?: 'WHATSAPP' | 'APLIKASI';
+      sowUrl?: string;
+      aktif?: boolean;
+      tes?: string[];
+      screening?: { naskahAkarId: string | null; formAkarIds: string[]; ujianAkarIds: string[]; prescreeningAkarIds: string[] };
+      user?: [nama: string, email: string, interview: boolean, prescr: boolean][];
+    }
+  > = {
+    A: {
+      departemenId: dept.komersial.id,
+      sowUrl: SOW_DOCS,
+      tes: SEMUA_TES,
+      screening: { naskahAkarId: null, formAkarIds: [p.formDiri.id], ujianAkarIds: [p.ujian.id], prescreeningAkarIds: [p.prescreening.id] },
+      user: [
+        ['Contoh User Analitik', 'user.analitik@contoh.test', true, true],
+        ['Contoh Manajer Komersial', 'manajer.komersial@contoh.test', false, false],
+      ],
+    },
+    B: {
+      departemenId: dept.operasional.id,
+      mode: 'APLIKASI',
+      tes: SEBAGIAN,
+      screening: { naskahAkarId: p.naskah.id, formAkarIds: [], ujianAkarIds: [], prescreeningAkarIds: [p.prescreening.id] },
+    },
+    C: {
+      departemenId: dept.komersial.id,
+      tes: SEMUA_TES,
+      screening: { naskahAkarId: null, formAkarIds: [p.formDiri.id], ujianAkarIds: [p.ujian.id], prescreeningAkarIds: [] },
+      user: [['Contoh User Sales', 'user.sales@contoh.test', true, false]],
+    },
+    D: {
+      departemenId: dept.operasional.id,
+      screening: { naskahAkarId: null, formAkarIds: [], ujianAkarIds: [p.ujian.id], prescreeningAkarIds: [] },
+    },
+    E: { departemenId: dept.operasional.id, user: [['Contoh User Kurir', 'user.kurir@contoh.test', true, false]] },
+    // F: mode WhatsApp + form prescreening, SENGAJA tanpa template (temuan P7).
+    F: {
+      departemenId: dept.komersial.id,
+      tes: SEBAGIAN,
+      screening: { naskahAkarId: null, formAkarIds: [], ujianAkarIds: [], prescreeningAkarIds: [p.prescreening.id] },
+    },
+    G: { departemenId: dept.komersial.id, aktif: false, tes: SEMUA_TES },
+  };
+
+  const dibuat: Partial<Record<Kunci, { id: string; name: string }>> = {};
+  for (const k of kunci) {
+    const s = susunan[k];
+    const L = await buatLowongan({ jabatan: 'Staff', posisi: LOWONGAN_UJI[k], departemenId: s.departemenId, mode: s.mode, sowUrl: s.sowUrl, aktif: s.aktif });
+    dibuat[k] = L;
+    if (s.tes) await simpanPaketLowongan(L.id, s.tes);
+    if (s.screening) await simpanPaketScreening(L.id, s.screening);
+    for (const [nama, email, interview, prescr] of s.user ?? []) {
+      await prisma.positionUser.create({
+        data: { positionId: L.id, nama, email, ikutInterview: interview, terimaPrescreening: prescr, createdById: adminId },
+      });
+    }
+    if (k === 'A') {
+      await simpanTemplate({ jenis: 'PRESCREENING_WA', saluran: 'WHATSAPP', positionId: L.id, perihal: null, isi: CONTOH_PRESCREENING_WA, olehId: adminId });
+    }
+    console.log(`  • lowongan ${k} "${L.name}" → ${L.id}`);
+  }
+  return dibuat;
+}
+
+/**
+ * `--tambah-contoh` (16 November 2026, T116): mengisi lowongan Contoh A–G yang
+ * BELUM ADA tanpa mengosongkan staging. Tidak mengubah atau menghapus baris yang
+ * sudah ada: tidak menjalankan importer, tidak menulis template umum maupun
+ * template interview, tidak membuat lamaran Inbox, tidak menulis penanda.
+ * Pustaka & departemen "Contoh …" yang sudah ada dipakai ulang (dicari dari
+ * judul/slug), yang belum ada dibuat. Contoh A–G yang sudah ada = tidak ada apa
+ * pun yang dibuat ulang.
+ */
+async function tambahContoh(password: string) {
+  console.log(`\nSeed staging --tambah-contoh (${process.env.STAGING_PROJECT_REF}) — hanya MENAMBAH\n`);
+  if (!(await adaPenanda(prisma))) {
+    console.error('✗ Database ini tidak bertanda staging. --tambah-contoh hanya untuk staging yang sudah disiapkan.');
+    process.exit(2);
+  }
+  const admin = await prisma.hrdUser.findUnique({ where: { email: AKUN_UJI.admin.email }, select: { id: true } });
+  if (!admin) {
+    console.error(`✗ Akun ${AKUN_UJI.admin.email} tidak ada — --tambah-contoh tidak membuat admin (itu bagian seed penuh).`);
+    process.exit(2);
+  }
+  const catatan: string[] = [];
+
+  const kurang: Kunci[] = [];
+  for (const k of SEMUA_KUNCI) {
+    const ada = await prisma.position.findFirst({ where: { posisi: LOWONGAN_UJI[k] }, select: { id: true } });
+    if (ada) console.log(`  • lowongan ${k} "${LOWONGAN_UJI[k]}" sudah ada (${ada.id}) — dilewati`);
+    else kurang.push(k);
+  }
+
+  for (const a of [AKUN_UJI.hrd1, AKUN_UJI.hrd2]) {
+    if (await prisma.hrdUser.findUnique({ where: { email: a.email }, select: { id: true } })) continue;
+    const u = await createHrdUser({ ...a, role: UserRole.HRD, password });
+    catatan.push(`akun HRD ${a.email} → ${u.id}`);
+  }
+
+  if (kurang.length === 0) {
+    console.log('\n✓ Lowongan Contoh A–G sudah lengkap. Tidak ada yang dibuat.');
+    for (const c of catatan) console.log(`  DIBUAT: ${c}`);
+    return;
+  }
+
+  const dept = async (nama: string) => {
+    const ada = await prisma.departemen.findUnique({ where: { slug: slugDepartemen(nama) }, select: { id: true } });
+    if (ada) return ada;
+    const d = await buatDepartemen(nama);
+    catatan.push(`departemen "${nama}" → ${d.id}`);
+    return d;
+  };
+  const departemen = { operasional: await dept('Contoh Operasional'), komersial: await dept('Contoh Komersial') };
+
+  const akarForm = (judul: string, peran: 'FORM' | 'PRESCREENING' | 'UJIAN') =>
+    prisma.screeningForm.findFirst({
+      where: { judul, peran, akarId: null, arsipPada: null, publishedAt: { not: null } },
+      orderBy: { createdAt: 'asc' },
+      select: { id: true },
+    });
+  const pakaiAtauBuat = async (nama: string, cari: () => Promise<{ id: string } | null>, buat: () => Promise<{ id: string }>) => {
+    const ada = await cari();
+    if (ada) return ada;
+    const b = await buat();
+    catatan.push(`${nama} → ${b.id}`);
+    return b;
+  };
+  const pustaka = {
+    naskah: await pakaiAtauBuat(
+      `naskah SoW "${JUDUL.naskah}"`,
+      () => prisma.agreementDoc.findFirst({ where: { judul: JUDUL.naskah, akarId: null, arsipPada: null, publishedAt: { not: null } }, orderBy: { createdAt: 'asc' }, select: { id: true } }),
+      () => buatNaskahContoh(admin.id),
+    ),
+    formDiri: await pakaiAtauBuat(
+      `form data diri "${JUDUL.formDiri}"`,
+      () => akarForm(JUDUL.formDiri, 'FORM'),
+      async () => {
+        const jenis = await prisma.jenisFormScreening.findUnique({ where: { slug: slugJenisForm(JENIS_DIRI) }, select: { id: true } });
+        if (!jenis) catatan.push(`jenis form "${JENIS_DIRI}" (baru)`);
+        return buatFormDiriContoh(admin.id, jenis?.id);
+      },
+    ),
+    prescreening: await pakaiAtauBuat(`form prescreening "${JUDUL.prescreening}"`, () => akarForm(JUDUL.prescreening, 'PRESCREENING'), () => buatPrescreeningContoh(admin.id)),
+    ujian: await pakaiAtauBuat(`tes teknis "${JUDUL.ujian}"`, () => akarForm(JUDUL.ujian, 'UJIAN'), () => buatUjianContoh(admin.id)),
+  };
+
+  console.log(`\nLowongan yang dibuat: ${kurang.join(', ')}`);
+  const L = await pasangLowonganContoh(admin.id, departemen, pustaka, kurang);
+  for (const [k, l] of Object.entries(L)) catatan.push(`lowongan ${k} "${l!.name}" → ${l!.id} (+ paket, user peminta${k === 'A' ? ', template prescreening WA' : ''})`);
+  console.log('\nDIBUAT (catat di daftar data uji):');
+  for (const c of catatan) console.log(`  DIBUAT: ${c}`);
+}
+
 async function main() {
   const password = process.env.UJI_PASSWORD ?? '';
   if (password.length < 12 || /^changeme/i.test(password)) {
     console.error('✗ UJI_PASSWORD di .env.staging wajib minimal 12 huruf dan tidak berawalan "changeme".');
     process.exit(2);
   }
+
+  if (TAMBAH && DARI_NOL) {
+    console.error('✗ --tambah-contoh dan --dari-nol tidak boleh bersamaan.');
+    process.exit(2);
+  }
+  if (TAMBAH) return tambahContoh(password);
 
   console.log(`\nSeed staging (${process.env.STAGING_PROJECT_REF})\n`);
   if (DARI_NOL) await kosongkan();
@@ -189,112 +429,18 @@ async function main() {
   const admin = await prisma.hrdUser.findUniqueOrThrow({ where: { email: AKUN_UJI.admin.email } });
   await createHrdUser({ ...AKUN_UJI.hrd1, role: UserRole.HRD, password });
   await createHrdUser({ ...AKUN_UJI.hrd2, role: UserRole.HRD, password });
-  const operasional = await buatDepartemen('Contoh Operasional');
-  const komersial = await buatDepartemen('Contoh Komersial');
-
-  const naskah = await buatNaskah(admin.id, 'Contoh SoW magang');
-  await simpanDrafNaskah(naskah.id, {
-    judul: 'Contoh SoW magang',
-    naskah: 'Ini naskah CONTOH untuk lingkungan uji.\n\nKandidat menyetujui ketentuan contoh ini.',
-    labelSetuju: 'Saya setuju',
-    labelTolak: 'Saya tidak bersedia',
-  });
-  await terbitkanNaskah(naskah.id, true);
-
-  const jenis = await buatJenisForm('Data diri (contoh)');
-  const formDiri = await buatForm(admin.id, { jenisId: jenis.id, judul: 'Contoh form data diri', peran: 'FORM' });
-  await simpanDrafForm(formDiri.id, {
-    judul: 'Contoh form data diri',
-    jenisId: jenis.id,
-    pertanyaan: [teks('Alamat domisili'), teks('Tanggal bisa mulai bekerja', 'TANGGAL')],
-  });
-  await terbitkanForm(formDiri.id, true);
-
-  const prescreening = await buatForm(admin.id, { jenisId: null, judul: 'Contoh prescreening', peran: 'PRESCREENING' });
-  await simpanDrafForm(prescreening.id, {
-    judul: 'Contoh prescreening',
-    jenisId: null,
-    pertanyaan: [
-      pilihan('Bersedia ditempatkan di luar kota?', ['Ya', 'Tidak'], ['Ya']),
-      pilihan('Pengalaman kerja di bidang ini', ['Belum ada', '1–2 tahun', 'Lebih dari 2 tahun'], ['1–2 tahun']),
-      teks('Ceritakan singkat pekerjaan terakhir Anda'),
-    ],
-  });
-  await terbitkanForm(prescreening.id, true);
-
-  const ujian = await buatForm(admin.id, { jenisId: null, judul: 'Contoh tes teknis', peran: 'UJIAN' });
-  await simpanDrafForm(ujian.id, {
-    judul: 'Contoh tes teknis',
-    jenisId: null,
-    pertanyaan: [teks('Jelaskan langkah Anda memeriksa data penjualan yang janggal.', 'TEKS_PANJANG')],
-  });
-  await terbitkanForm(ujian.id, true);
-
-  console.log('\nLowongan (A–G)');
-  const SOW_DOCS = 'https://docs.google.com/document/d/contoh-sow-staging/edit';
-  const L = {
-    A: await buatLowongan({ jabatan: 'Staff', posisi: LOWONGAN_UJI.A, departemenId: komersial.id, sowUrl: SOW_DOCS }),
-    B: await buatLowongan({ jabatan: 'Staff', posisi: LOWONGAN_UJI.B, departemenId: operasional.id, mode: 'APLIKASI' }),
-    C: await buatLowongan({ jabatan: 'Staff', posisi: LOWONGAN_UJI.C, departemenId: komersial.id }),
-    D: await buatLowongan({ jabatan: 'Staff', posisi: LOWONGAN_UJI.D, departemenId: operasional.id }),
-    E: await buatLowongan({ jabatan: 'Staff', posisi: LOWONGAN_UJI.E, departemenId: operasional.id }),
-    F: await buatLowongan({ jabatan: 'Staff', posisi: LOWONGAN_UJI.F, departemenId: komersial.id }),
-    G: await buatLowongan({ jabatan: 'Staff', posisi: LOWONGAN_UJI.G, departemenId: komersial.id, aktif: false }),
+  const departemen = { operasional: await buatDepartemen('Contoh Operasional'), komersial: await buatDepartemen('Contoh Komersial') };
+  const pustaka = {
+    naskah: await buatNaskahContoh(admin.id),
+    formDiri: await buatFormDiriContoh(admin.id),
+    prescreening: await buatPrescreeningContoh(admin.id),
+    ujian: await buatUjianContoh(admin.id),
   };
 
-  // Paket psikotes.
-  await simpanPaketLowongan(L.A.id, SEMUA_TES);
-  await simpanPaketLowongan(L.B.id, SEBAGIAN);
-  await simpanPaketLowongan(L.C.id, SEMUA_TES);
-  await simpanPaketLowongan(L.F.id, SEBAGIAN);
-  await simpanPaketLowongan(L.G.id, SEMUA_TES);
-
-  // Prescreening, SoW pustaka, form data diri, tes teknis.
-  await simpanPaketScreening(L.A.id, {
-    naskahAkarId: null,
-    formAkarIds: [formDiri.id],
-    ujianAkarIds: [ujian.id],
-    prescreeningAkarIds: [prescreening.id],
-  });
-  await simpanPaketScreening(L.B.id, {
-    naskahAkarId: naskah.id,
-    formAkarIds: [],
-    ujianAkarIds: [],
-    prescreeningAkarIds: [prescreening.id],
-  });
-  await simpanPaketScreening(L.C.id, { naskahAkarId: null, formAkarIds: [formDiri.id], ujianAkarIds: [ujian.id], prescreeningAkarIds: [] });
-  await simpanPaketScreening(L.D.id, { naskahAkarId: null, formAkarIds: [], ujianAkarIds: [ujian.id], prescreeningAkarIds: [] });
-  // F: mode WhatsApp + form prescreening, SENGAJA tanpa template (temuan P7).
-  await simpanPaketScreening(L.F.id, { naskahAkarId: null, formAkarIds: [], ujianAkarIds: [], prescreeningAkarIds: [prescreening.id] });
-
-  // User peminta.
-  for (const [pos, nama, email, interview, prescr] of [
-    [L.A.id, 'Contoh User Analitik', 'user.analitik@contoh.test', true, true],
-    [L.A.id, 'Contoh Manajer Komersial', 'manajer.komersial@contoh.test', false, false],
-    [L.C.id, 'Contoh User Sales', 'user.sales@contoh.test', true, false],
-    [L.E.id, 'Contoh User Kurir', 'user.kurir@contoh.test', true, false],
-  ] as const) {
-    await prisma.positionUser.create({
-      data: {
-        positionId: pos,
-        nama,
-        email,
-        ikutInterview: interview,
-        terimaPrescreening: prescr,
-        createdById: admin.id,
-      },
-    });
-  }
+  console.log('\nLowongan (A–G)');
+  const L = await pasangLowonganContoh(admin.id, departemen, pustaka, SEMUA_KUNCI);
 
   console.log('\nTemplate pesan');
-  await simpanTemplate({
-    jenis: 'PRESCREENING_WA',
-    saluran: 'WHATSAPP',
-    positionId: L.A.id,
-    perihal: null,
-    isi: CONTOH_PRESCREENING_WA,
-    olehId: admin.id,
-  });
   for (const jenis of ['PSIKOTES', 'PENOLAKAN'] as const) {
     for (const saluran of ['EMAIL', 'WHATSAPP'] as const) {
       const n = naskahBawaan({ jenis, saluran });
@@ -313,12 +459,12 @@ async function main() {
 
   console.log('\nLamaran contoh di Inbox');
   const contoh = [
-    ['Contoh Ani Lestari', L.A.id],
-    ['Contoh Budi Santoso', L.B.id],
-    ['Contoh Citra Dewi', L.C.id],
-    ['Contoh Dodi Pratama', L.D.id],
-    ['Contoh Eka Putri', L.E.id],
-    ['Contoh Fajar Nugroho', L.F.id],
+    ['Contoh Ani Lestari', L.A!.id],
+    ['Contoh Budi Santoso', L.B!.id],
+    ['Contoh Citra Dewi', L.C!.id],
+    ['Contoh Dodi Pratama', L.D!.id],
+    ['Contoh Eka Putri', L.E!.id],
+    ['Contoh Fajar Nugroho', L.F!.id],
   ] as const;
   for (const [i, [nama, positionId]] of contoh.entries()) {
     await createManualApplication(
