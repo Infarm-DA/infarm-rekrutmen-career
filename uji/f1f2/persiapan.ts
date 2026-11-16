@@ -1,10 +1,11 @@
 import { request } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { prisma } from '../bantu/db';
 import { AKUN_UJI, pastikanPenanda } from '../../scripts/_staging';
 import { PRODUKSI_REF, refSupabase } from '../../src/lib/lingkungan';
 import { masuk } from '../bantu/uji';
-import { ambilSnapshot } from './snapshot';
+import { BERKAS_AWAL, ambilSnapshot } from './snapshot';
 
 /** Pengaman SEBELUM skenario apa pun. Salah satu gagal = seluruh uji berhenti. */
 export default async function persiapan() {
@@ -29,7 +30,8 @@ export default async function persiapan() {
   }
 
   const awal = { mulai: new Date().toISOString(), snapshot: await ambilSnapshot() };
-  mkdirSync('uji/hasil', { recursive: true });
-  writeFileSync('uji/hasil/f1f2-awal.json', JSON.stringify(awal, null, 2));
+  mkdirSync(dirname(BERKAS_AWAL), { recursive: true });
+  writeFileSync(BERKAS_AWAL, JSON.stringify(awal, null, 2));
+  console.log(`[pengaman] snapshot awal ditulis ke ${BERKAS_AWAL}`);
   console.log('[pengaman] snapshot awal:', JSON.stringify(awal.snapshot));
 }

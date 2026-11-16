@@ -1,10 +1,10 @@
 /** Pengaman SESUDAH: psikotes & data user tidak berubah; tidak ada surat ke luar @contoh.test / @example.invalid. */
 import { readFileSync, existsSync } from 'node:fs';
 import { test, expect, prisma } from '../bantu/uji';
-import { ambilSnapshot } from './snapshot';
+import { BERKAS_AWAL, ambilSnapshot } from './snapshot';
 
 test('zz. pengaman akhir — staging tidak berubah di luar data UJI-OTOMATIS, surat hanya ke alamat uji', async () => {
-  const awal = JSON.parse(readFileSync('uji/hasil/f1f2-awal.json', 'utf8')) as { mulai: string; snapshot: unknown };
+  const awal = JSON.parse(readFileSync(BERKAS_AWAL, 'utf8')) as { mulai: string; snapshot: unknown };
   const sekarang = await ambilSnapshot();
   expect(sekarang, 'snapshot psikotes & data user').toEqual(awal.snapshot);
 

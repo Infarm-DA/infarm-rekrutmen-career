@@ -17,7 +17,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { prisma } from '../bantu/db';
 import { pastikanPenanda } from '../../scripts/_staging';
-import { AWALAN, EMAIL_UJI, ambilSnapshot } from './snapshot';
+import { AWALAN, BERKAS_AWAL, EMAIL_UJI, ambilSnapshot } from './snapshot';
 
 const HAPUS = process.argv.includes('--hapus');
 const EMAIL = EMAIL_UJI;
@@ -100,7 +100,7 @@ async function main() {
 
   // Snapshot SEBELUM uji (persiapan) — pembanding yang benar setelah versi
   // tafsir & catatan uji ikut dibuang.
-  const berkasAwal = 'uji/hasil/f1f2-awal.json';
+  const berkasAwal = BERKAS_AWAL;
   const awalUji = existsSync(berkasAwal)
     ? (JSON.parse(readFileSync(berkasAwal, 'utf8')) as { mulai: string; snapshot: Awaited<ReturnType<typeof ambilSnapshot>> })
     : null;

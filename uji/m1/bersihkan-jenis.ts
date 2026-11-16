@@ -12,7 +12,7 @@
 import { readFileSync } from 'node:fs';
 import { prisma } from '../bantu/db';
 import { pastikanPenanda } from '../../scripts/_staging';
-import { ambilSnapshot } from '../f1f2/snapshot';
+import { BERKAS_AWAL, ambilSnapshot } from '../f1f2/snapshot';
 
 const AWALAN = process.env.UJI_AWALAN || 'UJI-M1 —';
 
@@ -29,7 +29,7 @@ async function utama() {
   const sisaJenis = await prisma.jenisFormScreening.count({ where: { nama: { startsWith: AWALAN } } });
   console.log(`sisa data UJI-M1: form ${sisaForm}, lowongan ${sisaLowongan}, jenis ${sisaJenis}`);
 
-  const awal = JSON.parse(readFileSync('uji/hasil/f1f2-awal.json', 'utf8')) as { snapshot: unknown };
+  const awal = JSON.parse(readFileSync(BERKAS_AWAL, 'utf8')) as { snapshot: unknown };
   const sekarang = await ambilSnapshot();
   const sama = JSON.stringify(sekarang) === JSON.stringify(awal.snapshot);
   console.log('snapshot awal   :', JSON.stringify(awal.snapshot));

@@ -8,10 +8,10 @@
 import { readFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import { prisma } from '../bantu/db';
-import { AWALAN, EMAIL_UJI, ambilSnapshot } from '../f1f2/snapshot';
+import { AWALAN, BERKAS_AWAL, EMAIL_UJI, ambilSnapshot } from '../f1f2/snapshot';
 
 async function main() {
-  const awal = JSON.parse(readFileSync(process.env.UJI_AWAL_BERKAS ?? 'uji/hasil/f1f2-awal.json', 'utf8')) as { mulai: string; snapshot: unknown };
+  const awal = JSON.parse(readFileSync(BERKAS_AWAL, 'utf8')) as { mulai: string; snapshot: unknown };
   const sekarang = await ambilSnapshot();
   const sama = isDeepStrictEqual(sekarang, awal.snapshot);
   console.log(`snapshot sebelum (${awal.mulai}) = sesudah: ${sama ? 'SAMA' : 'BERBEDA'}`);

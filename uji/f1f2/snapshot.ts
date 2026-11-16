@@ -5,6 +5,14 @@ import { prisma } from '../bantu/db';
 export const AWALAN = process.env.UJI_AWALAN || 'UJI-OTOMATIS —';
 /** Awalan alamat email data uji. */
 export const EMAIL_UJI = process.env.UJI_EMAIL || 'uji-otomatis.';
+
+/**
+ * Berkas snapshot SEBELUM uji — ditulis `persiapan.ts` (globalSetup), dibaca
+ * zz-akhir, bersihkan, m1/bersihkan-jenis, perbaikan/periksa-akhir. SATU sumber
+ * (T121, 16 November 2026): isi `UJI_AWAL_BERKAS` supaya putaran baru tidak
+ * menimpa snapshot putaran lain; tanpa itu tetap berkas lama.
+ */
+export const BERKAS_AWAL = process.env.UJI_AWAL_BERKAS || 'uji/hasil/f1f2-awal.json';
 const sidik = (x: unknown) => createHash('sha256').update(JSON.stringify(x)).digest('hex').slice(0, 16);
 
 /** Yang TIDAK boleh berubah oleh uji ini: psikotes + data milik user (bukan UJI-OTOMATIS). */

@@ -1,4 +1,11 @@
-/** F2 T2.8 (kotak "Yang terjadi setelah disimpan") & K2 (surat ke luar daftar izin ditahan). */
+/**
+ * F2 T2.8 (kotak "Yang terjadi setelah disimpan") & K2 (surat ke luar daftar izin ditahan).
+ *
+ * PERHATIAN (T121, 16 November 2026): tes 10 HANYA berjalan kalau server uji DAN
+ * proses uji dijalankan dengan `MAIL_UJI_KIRIM_LANGSUNG=true` (mode kirim
+ * langsung). Dalam mode tahan — bawaan semua uji (`.env.staging.audit`) — tes 10
+ * DILEWATI DENGAN SENGAJA; "skipped" di laporan bukan kegagalan.
+ */
 import { readFileSync, existsSync } from 'node:fs';
 import { test, expect, prisma, periksaTidakLolos } from '../bantu/uji';
 import { buatKandidat, buatLowongan, bukaLamaran, tindakanBaris } from './bantu';
@@ -44,7 +51,10 @@ test('9. T2.8 — kotak Pindahkan ke Lolos CV menyebut mode WhatsApp, template, 
 test('10. K2 — surat penolakan ke alamat di luar daftar izin DITAHAN dan tercatat', async ({ admin }) => {
   // Daftar izin tujuan hanya bekerja saat surat staging DIKIRIM LANGSUNG; server yang
   // menahan semua surat (.env.staging.audit, uji:alur) mencatatnya terkirim-ditahan.
-  test.skip(process.env.MAIL_UJI_KIRIM_LANGSUNG !== 'true', 'butuh MAIL_UJI_KIRIM_LANGSUNG=true di server uji');
+  test.skip(
+    process.env.MAIL_UJI_KIRIM_LANGSUNG !== 'true',
+    'DILEWATI DENGAN SENGAJA: butuh mode KIRIM LANGSUNG (MAIL_UJI_KIRIM_LANGSUNG=true di server & proses uji). Mode tahan tidak menguji daftar izin tujuan.',
+  );
   const J = await buatLowongan(admin, { nama: 'K2', tes: ['PAPI'] });
   const email = 'uji-otomatis.k2@example.invalid';
   const k = await buatKandidat(admin, J.id, 'K2', email);
