@@ -2,7 +2,7 @@ import { defineConfig } from '@playwright/test';
 
 /**
  * Uji penegasan sebelum keputusan (27 Oktober 2026, permintaan HRD) — ke server
- * dev:staging di :3200.
+ * dev:staging di :3400.
  *
  *   npx playwright test -c uji/peringatan/playwright.config.ts
  *   UJI_AWALAN="UJI-PR —" UJI_EMAIL="uji-pr." npx tsx uji/f1f2/bersihkan.ts --hapus
@@ -13,7 +13,7 @@ import { defineConfig } from '@playwright/test';
 process.env.UJI_AWALAN ??= 'UJI-PR —';
 process.env.UJI_EMAIL ??= 'uji-pr.';
 process.env.SURAT_UJI_BERKAS ??= 'uji/hasil/surat-dev-staging.jsonl';
-process.env.UJI_BASE_URL ??= 'http://localhost:3200';
+process.env.UJI_BASE_URL ??= 'http://127.0.0.1:3400';
 
 export default defineConfig({
   testDir: '.',
@@ -26,7 +26,7 @@ export default defineConfig({
   reporter: [['list']],
   globalSetup: '../f1f2/persiapan.ts',
   use: {
-    baseURL: process.env.UJI_BASE_URL || 'http://localhost:3200',
+    baseURL: process.env.UJI_BASE_URL || 'http://127.0.0.1:3400',
     headless: true,
     viewport: { width: 1440, height: 900 },
     trace: 'retain-on-failure',

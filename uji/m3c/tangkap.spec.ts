@@ -106,7 +106,7 @@ test('Tinjau hasil & /u — tangkapan layar M3c', async ({ admin, anon, browser 
   }
   for (const lebar of LEBAR) {
     const u = await browser.newPage({ viewport: { width: lebar, height: 1200 } });
-    await u.goto(`${process.env.UJI_BASE_URL ?? 'http://localhost:3200'}${new URL(rebuildResultLink(tl.tokenId)).pathname}`);
+    await u.goto(`${process.env.UJI_BASE_URL ?? 'http://127.0.0.1:3400'}${new URL(rebuildResultLink(tl.tokenId)).pathname}`);
     await u.waitForTimeout(2000);
     for (const [pola, n] of TAB) {
       const t = u.getByRole('tab', { name: pola }).first();

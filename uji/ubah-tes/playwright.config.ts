@@ -1,14 +1,14 @@
 import { defineConfig } from '@playwright/test';
 
 /**
- * Uji F1 + F2 SEMENTARA ke server dev:staging milik user di :3200 (22 Oktober 2026).
+ * Uji F1 + F2 SEMENTARA ke server dev:staging milik user di :3400 (22 Oktober 2026).
  * Tidak di-commit. Jalankan: npx playwright test -c uji/f1f2/playwright.config.ts
  * Pengamannya di persiapan.ts (staging, lencana, snapshot) dan zz-akhir.spec.ts.
  */
 // Surat tertahan dibaca dari berkas dev:staging — sama dengan kelompok psikotes/rilis9i.
 process.env.UJI_AWALAN ??= 'UJI-UT —';
 process.env.UJI_EMAIL ??= 'uji-ut.';
-process.env.UJI_BASE_URL ??= 'http://localhost:3200';
+process.env.UJI_BASE_URL ??= 'http://127.0.0.1:3400';
 process.env.SURAT_UJI_BERKAS ??= 'uji/hasil/surat-dev-staging.jsonl';
 
 export default defineConfig({
@@ -22,7 +22,7 @@ export default defineConfig({
   reporter: [['list'], ['json', { outputFile: '../hasil/ubah-tes-hasil.json' }]],
   globalSetup: '../f1f2/persiapan.ts',
   use: {
-    baseURL: process.env.UJI_BASE_URL || 'http://localhost:3200',
+    baseURL: process.env.UJI_BASE_URL || 'http://127.0.0.1:3400',
     headless: true,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',

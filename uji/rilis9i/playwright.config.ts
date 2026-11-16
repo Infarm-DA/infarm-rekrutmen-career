@@ -14,7 +14,7 @@ import { defineConfig } from '@playwright/test';
 process.env.UJI_AWALAN ??= 'UJI-RILIS9I —';
 process.env.UJI_EMAIL ??= 'uji-rilis9i.';
 process.env.SURAT_UJI_BERKAS ??= 'uji/hasil/surat-dev-staging.jsonl';
-process.env.UJI_BASE_URL ??= 'http://localhost:3200';
+process.env.UJI_BASE_URL ??= 'http://127.0.0.1:3400';
 
 export default defineConfig({
   testDir: '.',
@@ -27,7 +27,7 @@ export default defineConfig({
   reporter: [['list']],
   globalSetup: '../f1f2/persiapan.ts',
   use: {
-    baseURL: process.env.UJI_BASE_URL || 'http://localhost:3200',
+    baseURL: process.env.UJI_BASE_URL || 'http://127.0.0.1:3400',
     headless: true,
     locale: 'id-ID',
     timezoneId: 'Asia/Jakarta',

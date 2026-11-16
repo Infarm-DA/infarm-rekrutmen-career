@@ -63,7 +63,7 @@ test('Halaman hasil memakai tampilan Jawaban yang sama; /u tidak', async ({ admi
   const u = await browser.newPage({ viewport: { width: 1360, height: 1000 } });
   const diminta: string[] = [];
   u.on('request', (q) => diminta.push(q.url()));
-  await u.goto(`${process.env.UJI_BASE_URL ?? 'http://localhost:3200'}${new URL(rebuildResultLink(tl.tokenId)).pathname}`);
+  await u.goto(`${process.env.UJI_BASE_URL ?? 'http://127.0.0.1:3400'}${new URL(rebuildResultLink(tl.tokenId)).pathname}`);
   await u.waitForTimeout(2000);
   const tu = (await u.locator('body').textContent()) ?? '';
   expect(tu.length, '/u terbuka').toBeGreaterThan(200);

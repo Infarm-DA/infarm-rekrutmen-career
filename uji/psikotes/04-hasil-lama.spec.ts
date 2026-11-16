@@ -40,7 +40,7 @@ import type { IsiUntuk } from '../../src/lib/tafsir';
 import { AWALAN } from '../f1f2/snapshot';
 
 const LAMA = process.env.UJI_BASE_LAMA;
-const BARU = process.env.UJI_BASE_URL || 'http://localhost:3200';
+const BARU = process.env.UJI_BASE_URL || 'http://127.0.0.1:3400';
 const EMAIL = process.env.UJI_EMAIL ?? 'uji-psikotes.';
 
 async function serentak<T>(daftar: T[], f: (x: T) => Promise<unknown>, lebar = 6) {

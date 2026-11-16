@@ -38,7 +38,7 @@ import { interpretasiKraepelin } from '../../src/lib/kraepelin-interpretasi';
 import type { IsiTafsirCfit, IsiTafsirKraepelin } from '../../src/lib/tafsir';
 
 const LAMA = process.env.UJI_BASE_LAMA;
-const BARU = process.env.UJI_BASE_URL || 'http://localhost:3200';
+const BARU = process.env.UJI_BASE_URL || 'http://127.0.0.1:3400';
 const EMAIL = process.env.UJI_EMAIL ?? 'uji-psikotes.';
 
 type Bagian = { nama: string; kalimat: string[] };

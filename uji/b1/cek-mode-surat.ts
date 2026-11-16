@@ -1,5 +1,5 @@
 /**
- * Baca mode surat server :3200 dari lencana STAGING (baca saja).
+ * Baca mode surat server :3400 dari lencana STAGING (baca saja).
  *   STAGING_ENV_BERKAS=.env.staging.audit npx tsx uji/b1/cek-mode-surat.ts
  */
 import '../../scripts/_staging-env';
@@ -7,7 +7,7 @@ import { request } from '@playwright/test';
 import { AKUN_UJI } from '../../scripts/_staging';
 
 async function main() {
-  const base = process.env.UJI_BASE_URL || 'http://localhost:3200';
+  const base = process.env.UJI_BASE_URL || 'http://127.0.0.1:3400';
   const req = await request.newContext({ baseURL: base });
   const csrf = (await (await req.get('/api/auth/csrf')).json()) as { csrfToken: string };
   await req.post('/api/auth/callback/credentials', {

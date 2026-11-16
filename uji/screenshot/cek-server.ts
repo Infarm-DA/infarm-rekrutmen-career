@@ -1,5 +1,5 @@
 /**
- * Baca saja: pastikan server 127.0.0.1:3200 = staging dan surat DITAHAN,
+ * Baca saja: pastikan server 127.0.0.1:3400 = staging dan surat DITAHAN,
  * sebelum satu gambar pun diambil. Memakai pengaman bersama uji audit.
  *   STAGING_ENV_BERKAS=.env.staging.audit npx tsx uji/screenshot/cek-server.ts
  */

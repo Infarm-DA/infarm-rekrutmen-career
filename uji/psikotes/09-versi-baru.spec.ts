@@ -22,7 +22,7 @@ import { test, expect, prisma, buatLinkTes, isiProfil, kirim, sesiDari, tokenDar
 import { buatKandidat, buatLowongan, kode, lolosCv } from '../f1f2/bantu';
 
 const EMAIL = process.env.UJI_EMAIL ?? 'uji-versi.';
-const BASE = process.env.UJI_BASE_URL ?? 'http://localhost:3200';
+const BASE = process.env.UJI_BASE_URL ?? 'http://127.0.0.1:3400';
 const banner = (p: Page) => p.locator('[data-uji="banner-versi"]');
 /** Pemicu pemeriksaan: sama dengan kembali memfokuskan tab. */
 const fokus = (p: Page) => p.evaluate(() => window.dispatchEvent(new Event('focus')));

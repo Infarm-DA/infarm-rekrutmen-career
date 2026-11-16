@@ -3,13 +3,13 @@
  * login HRD uji, dan pembaca surat tertahan. STAGING SAJA.
  *
  * Server TIDAK dinyalakan dari sini (aturan pemilik, 29 Oktober 2026): satu-
- * satunya server uji yang boleh dipakai `npm run dev:staging` (127.0.0.1:3200).
+ * satunya server uji yang boleh dipakai `npm run dev:staging` (127.0.0.1:3400).
  * Skrip memanggil `pastikanStaging({ server: BASE })` dari `./_pengaman` lebih
  * dulu — di sana dipastikan server itu memang mendengarkan di 127.0.0.1.
  */
 import { existsSync, readFileSync } from 'node:fs';
 
-export const BASE = process.env.UJI_BASE ?? 'http://localhost:3200';
+export const BASE = process.env.UJI_BASE ?? 'http://127.0.0.1:3400';
 /** Ditulis dev:staging (`scripts/dev-staging.ts`) untuk setiap surat tertahan. */
 export const BERKAS_SURAT = 'uji/hasil/surat-dev-staging.jsonl';
 

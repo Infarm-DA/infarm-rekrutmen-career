@@ -104,7 +104,7 @@ test('Tangkapan layar M3 berdampingan dengan mockup', async ({ admin, browser })
   // ---- /u ----
   const tl = await prisma.resultLink.findFirstOrThrow({ where: { testSessionId: sesiId }, select: { tokenId: true } });
   const u = await browser.newPage({ viewport: { width: 1440, height: 1200 } });
-  await u.goto(new URL(rebuildResultLink(tl.tokenId)).pathname.replace(/^/, process.env.UJI_BASE_URL || 'http://localhost:3200'));
+  await u.goto(new URL(rebuildResultLink(tl.tokenId)).pathname.replace(/^/, process.env.UJI_BASE_URL || 'http://127.0.0.1:3400'));
   await u.waitForTimeout(1200);
   await berdampingan(browser, 'u-papi', await mockup(browser, 'Hasil-User.dc.html'), await u.screenshot({ fullPage: true }), '/u — tab PAPI (salinan beku)');
   await u.mouse.wheel(0, 1600);

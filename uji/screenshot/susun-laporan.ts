@@ -5,6 +5,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { BASE } from '../audit/_server';
 
 const AKAR = 'uji/hasil/screenshot';
 type Butir = { id: string; folder: string; jenis: string; url?: string; pemicu?: string; keadaan?: string; jangan?: string[]; efek?: string; catatan?: string };
@@ -171,7 +172,7 @@ writeFileSync(
   `# Katalog screenshot — laporan cakupan
 
 Disusun ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC dari \`manifest.json\` (${manifest.butir.length} butir) dan catatan pemotretan.
-Server: dev:staging 127.0.0.1:3200, database staging \`urckafwpgzgbvdyyjwjj\`, surat **ditahan**. Viewport 1440×900 (ponsel 390×844).
+Server: dev:staging ${new URL(BASE).host}, database staging \`urckafwpgzgbvdyyjwjj\`, surat **ditahan**. Viewport 1440×900 (ponsel 390×844).
 
 ## Ringkasan
 

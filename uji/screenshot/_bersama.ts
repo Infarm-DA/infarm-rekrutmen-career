@@ -3,7 +3,7 @@
  *
  * Diimpor PERTAMA oleh setiap skrip di folder ini: `_pengaman` memuat
  * `.env.staging.audit` lewat `scripts/_staging-env` (berhenti kalau ref-nya
- * produksi), lalu `mulai()` memeriksa ulang server 127.0.0.1:3200 dan lencana
+ * produksi), lalu `mulai()` memeriksa ulang server 127.0.0.1:3400 dan lencana
  * STAGING-nya sebelum peramban dibuka.
  *
  * Setiap gambar dicatat ke uji/hasil/screenshot/_catatan.jsonl (id → berkas,

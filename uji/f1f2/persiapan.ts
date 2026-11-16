@@ -17,7 +17,7 @@ export default async function persiapan() {
   await pastikanPenanda(prisma);
   console.log('[pengaman] penanda PENANDA_STAGING ada');
 
-  const base = process.env.UJI_BASE_URL || 'http://localhost:3200';
+  const base = process.env.UJI_BASE_URL || 'http://127.0.0.1:3400';
   const req = await request.newContext({ baseURL: base });
   try {
     await masuk(req, AKUN_UJI.admin.email);
