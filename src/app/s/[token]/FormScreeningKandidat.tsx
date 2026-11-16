@@ -3,6 +3,7 @@
 import { IsianTanggal } from '@/app/_ui/IsianTanggal';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { LogoKandidat } from '@/app/_ui/LogoKandidat';
+import { useSiap } from '@/app/_ui/useSiap';
 import {
   adalahJudul,
   bacaRupiah,
@@ -166,6 +167,7 @@ export default function FormScreeningKandidat({
   const [alasan, setAlasan] = useState('');
   const [sibuk, setSibuk] = useState(false);
   const [simpanKabar, setSimpanKabar] = useState<string | null>(null);
+  const siap = useSiap();
 
   /**
    * Seluruh pertanyaan dari semua form, dalam satu urutan.
@@ -458,6 +460,12 @@ export default function FormScreeningKandidat({
           )}
         </div>
 
+        {/* Seluruh isian & tombol mati sampai halaman siap (16 November 2026,
+            uji klik di HP lambat). Semua isian di sini terkendali state: yang
+            diketik sebelum siap terlihat di kotak tapi state-nya kosong, lalu
+            terkirim kosong. Fieldset membawa `space-y-5` sendiri karena isinya
+            bukan lagi anak langsung kartu. */}
+        <fieldset disabled={!siap} className="min-w-0 space-y-5">
         {/* Isian baku. Terisi dari lamaran, boleh dikoreksi. */}
         {tampilBaku && (
           <section className="space-y-4">
@@ -632,9 +640,10 @@ export default function FormScreeningKandidat({
               <button
                 type="button"
                 onClick={() => pindahLangkah(langkahKe + 1)}
+                aria-busy={!siap || undefined}
                 className={kelasTombol('utama', 'besar', 'w-full text-dasar sm:w-auto')}
               >
-                Lanjut
+                {siap ? 'Lanjut' : 'Memuat…'}
               </button>
             </div>
           ) : (
@@ -652,9 +661,10 @@ export default function FormScreeningKandidat({
               <button
                 onClick={kirim}
                 disabled={sibuk}
+                aria-busy={!siap || sibuk}
                 className={kelasTombol('utama', 'besar', 'w-full text-dasar')}
               >
-                {sibuk ? 'Mengirim…' : (naskah?.labelSetuju ?? TANPA_NASKAH.labelSetuju)}
+                {!siap ? 'Memuat…' : sibuk ? 'Mengirim…' : (naskah?.labelSetuju ?? TANPA_NASKAH.labelSetuju)}
               </button>
             </>
           )}
@@ -713,6 +723,7 @@ export default function FormScreeningKandidat({
             </div>
           ) : null}
         </section>
+        </fieldset>
       </div>
 
       {/* Formulir data diri dikirim lewat EMAIL bersama undangan interview,

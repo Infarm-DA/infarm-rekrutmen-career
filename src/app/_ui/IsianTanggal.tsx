@@ -57,6 +57,16 @@ export function IsianTanggal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
 
+  // Ketikan sebelum halaman siap (16 November 2026, uji klik di HP lambat): kotak
+  // sudah menampilkannya, tapi `onChange` belum terpasang, jadi `iso` tetap
+  // kosong dan yang terkirim tanggal kosong. Saat pertama hidup, isi kotak dibaca
+  // dan diproses seperti ketikan biasa — termasuk tanggal bawaan yang dihapus.
+  useEffect(() => {
+    const isiKotak = kotak.current?.value ?? '';
+    if (isiKotak !== teks) ketik(isiKotak);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   function pakai(baru: string) {
     setIso(baru);
     onChange?.(baru);

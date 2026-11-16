@@ -7,6 +7,7 @@ import { kelasTombol } from '@/app/hrd/_ui/Tombol';
 import { KELAS_ISIAN_KANDIDAT } from '@/app/hrd/_ui/Isian';
 import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 import { PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
+import { useSiap } from '@/app/_ui/useSiap';
 
 /**
  * Formulir data diri kandidat.
@@ -59,6 +60,7 @@ export default function ProfileForm({
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [pendidikan, setPendidikan] = useState('');
+  const siap = useSiap();
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -123,9 +125,17 @@ export default function ProfileForm({
 
   return (
     <form
+      method="post"
       onSubmit={onSubmit}
       className="mt-6 space-y-4 rounded-xl border border-zinc-100 bg-white p-6 shadow-kartu"
     >
+      {/* Seluruh isian mati sampai halaman siap (16 November 2026, uji klik di HP
+          lambat). Yang diketik sebelum siap terlihat di kotak tapi tidak masuk
+          state — tanggal lahir terkirim kosong, pilihan pendidikan terhapus saat
+          hidrasi. method="post": kalau sampai terkirim dengan cara bawaan
+          peramban, data diri tidak boleh masuk ke alamat. Fieldset membawa
+          `space-y-4` sendiri karena isian kini anaknya, bukan anak form. */}
+      <fieldset disabled={!siap} className="min-w-0 space-y-4">
       <div>
         <label className={label} htmlFor="fullName">
           Nama lengkap *
@@ -275,11 +285,13 @@ export default function ProfileForm({
 
       <button
         type="submit"
-        disabled={saving}
+        disabled={saving || !siap}
+        aria-busy={!siap || saving}
         className={kelasTombol('utama', 'besar', 'w-full text-dasar')}
       >
-        {saving ? 'Menyimpan…' : 'Simpan & lanjut'}
+        {!siap ? 'Memuat…' : saving ? 'Menyimpan…' : 'Simpan & lanjut'}
       </button>
+      </fieldset>
     </form>
   );
 }
