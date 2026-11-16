@@ -1,6 +1,7 @@
 import { JenisSurat } from '@prisma/client';
 import { requireHrd } from '@/lib/guards';
 import { daftarGagal } from '@/lib/pengiriman';
+import { tujuanKirimUlang } from '@/lib/profil-kandidat';
 import { statusPengiriman } from '@/lib/mailer';
 import { formatDateTime } from '@/lib/labels';
 import SuratList, { type BarisSurat } from './SuratList';
@@ -27,11 +28,18 @@ export default async function SuratPage() {
     Promise.resolve(statusPengiriman()),
   ]);
 
-  const baris: BarisSurat[] = gagal.map((d) => ({
+  const baris: BarisSurat[] = gagal.map((d) => {
+    // Alamat yang BENAR-BENAR akan dipakai "Kirim ulang" (hotfix T001) — fungsi
+    // yang sama dengan pengirimnya, jadi jendela penegasan tidak menyebut
+    // alamat lain dari tujuan suratnya.
+    const tujuan = tujuanKirimUlang(d);
+    const berubah = tujuan.trim().toLowerCase() !== d.tujuan.trim().toLowerCase();
+    return {
     id: d.id,
     jenis: d.jenis,
     judulJenis: judulJenis[d.jenis],
-    tujuan: d.tujuan,
+    tujuan,
+    tujuanLama: berubah ? d.tujuan : null,
     percobaan: d.percobaan,
     alasan: d.alasan,
     sebab: d.sebab,
@@ -51,7 +59,8 @@ export default async function SuratPage() {
      * Ditandai di sini supaya layar bisa memperingatkan sebelum ditekan.
      */
     terbitkanLinkBaru: d.jenis === JenisSurat.UNDANGAN_TEST,
-  }));
+    };
+  });
 
   return (
     <div>

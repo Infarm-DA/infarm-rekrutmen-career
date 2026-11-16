@@ -22,7 +22,10 @@ export type BarisSurat = {
   id: string;
   jenis: JenisSurat;
   judulJenis: string;
+  /** Alamat yang akan dipakai Kirim ulang — alamat terkini (hotfix T001). */
   tujuan: string;
+  /** Alamat yang dulu gagal, hanya kalau berbeda dari `tujuan`. */
+  tujuanLama: string | null;
   percobaan: number;
   alasan: string | null;
   sebab: string | null;
@@ -148,6 +151,11 @@ export default function SuratList({ baris }: { baris: BarisSurat[] }) {
                   <p className="mt-0.5 text-isi text-tinta-redup">
                     {b.judulJenis} → <span className="break-all">{b.tujuan}</span>
                   </p>
+                  {b.tujuanLama && (
+                    <p className="mt-0.5 text-meta text-tinta-redup">
+                      Sebelumnya gagal ke <span className="break-all">{b.tujuanLama}</span>.
+                    </p>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-2">

@@ -15,7 +15,7 @@ import {
 import { reissueSessionLink, tandaiLinkBaruSampai, tandaiUndanganTerkirim } from './sessions';
 import { tautanUntukKirimUlang } from './screening-link';
 import { jatahEmailHabis, teksEmailTerakhir } from './kiriman';
-import { emailKandidat } from './profil-kandidat';
+import { emailKandidat, tujuanKirimUlang } from './profil-kandidat';
 import { sebutanPosisi } from './lowongan';
 import { bekukanSesudahTerkirim, tautanHasilUntukKirimUlang } from './hasil-link';
 import { BAGIAN_INTERVIEW, LABEL_BAGIAN, PERINGATAN_IPSATIF } from './hasil-user';
@@ -190,7 +190,14 @@ export function daftarGagal() {
         },
       },
       application: {
-        select: { id: true, applicantName: true, applicantEmail: true, positionApplied: true },
+        select: {
+          id: true,
+          applicantName: true,
+          applicantEmail: true,
+          positionApplied: true,
+          // Untuk `tujuanKirimUlang()` — alamat yang benar-benar akan dipakai.
+          testSession: { select: { invitedEmail: true, candidate: { select: { email: true } } } },
+        },
       },
     },
   });
@@ -234,7 +241,9 @@ export async function kirimUlang(deliveryId: string, olehId: string | null = nul
           },
         },
       },
-      application: true,
+      application: {
+        include: { testSession: { select: { invitedEmail: true, candidate: { select: { email: true } } } } },
+      },
     },
   });
   if (!baris) throw new PengirimanError('Catatan pengiriman tidak ditemukan.');
@@ -244,6 +253,9 @@ export async function kirimUlang(deliveryId: string, olehId: string | null = nul
 
   const sesi = baris.testSession;
   const lamaran = baris.application;
+  // Alamat TERKINI, bukan alamat yang dulu gagal (hotfix T001). Halaman Surat
+  // belum terkirim menampilkan hasil fungsi yang sama.
+  const ke = tujuanKirimUlang(baris);
 
   // Jatah habis: tidak ada yang dicoba — termasuk menerbitkan link baru, yang
   // mematikan link lama. Barisnya tetap di daftar sampai berhasil.
@@ -264,7 +276,7 @@ export async function kirimUlang(deliveryId: string, olehId: string | null = nul
         ? await teksEmailTerakhir({ applicationId: lamaran.id, jenis: 'PSIKOTES', testSessionId: sesi.id })
         : null;
       const hasil = await kirimUndanganTest({
-        ke: baris.tujuan,
+        ke,
         nama: sesi.candidate?.fullName ?? null,
         link: terbit.link,
         posisi: sebutanPosisi(sesi.position, lamaran?.positionApplied).teks,
@@ -283,7 +295,7 @@ export async function kirimUlang(deliveryId: string, olehId: string | null = nul
       await catatKirim({
         jenis: baris.jenis,
         sasaranId: sesi.id,
-        tujuan: baris.tujuan,
+        tujuan: ke,
         hasil,
         testSessionId: sesi.id,
         applicationId: lamaran?.id ?? null,
@@ -293,10 +305,10 @@ export async function kirimUlang(deliveryId: string, olehId: string | null = nul
         hasil,
         linkBaru: hasil.terkirim ? undefined : terbit.link,
         catatan: hasil.terkirim
-          ? `Link baru dibuat dan undangan dikirim ulang ke ${baris.tujuan}` +
+          ? `Link baru dibuat dan undangan dikirim ulang ke ${ke}` +
             (berlaku ? `, berlaku sampai ${fmt(berlaku)}` : '') +
             '. Link lama tidak berlaku lagi.'
-          : `Link baru dibuat, tapi undangan tetap gagal terkirim ke ${baris.tujuan}: ${hasil.alasan}`,
+          : `Link baru dibuat, tapi undangan tetap gagal terkirim ke ${ke}: ${hasil.alasan}`,
       };
     }
 
@@ -326,7 +338,7 @@ export async function kirimUlang(deliveryId: string, olehId: string | null = nul
           (await teksEmailTerakhir({ applicationId: lamaran.id, jenis: 'UJIAN', screeningId: sasaranId })))
         : null;
       const hasil = await kirimTautanScreening({
-        ke: baris.tujuan,
+        ke,
         nama: tautan.nama,
         posisi: tautan.posisi,
         link: tautan.link,
@@ -338,11 +350,11 @@ export async function kirimUlang(deliveryId: string, olehId: string | null = nul
       await catatKirim({
         jenis: baris.jenis,
         sasaranId,
-        tujuan: baris.tujuan,
+        tujuan: ke,
         hasil,
         applicationId: lamaran?.id ?? null,
       });
-      return { hasil, catatan: pesanUmum(hasil, baris.tujuan) };
+      return { hasil, catatan: pesanUmum(hasil, ke) };
     }
 
     /**
@@ -402,34 +414,34 @@ export async function kirimUlang(deliveryId: string, olehId: string | null = nul
       if (!lamaran) throw new PengirimanError('Lamarannya sudah tidak ada.');
       const dulu = await teksEmailTerakhir({ applicationId: lamaran.id, jenis: 'PENOLAKAN' });
       const hasil = await kirimPenolakan({
-        ke: baris.tujuan,
+        ke,
         nama: lamaran.applicantName,
         naskah: dulu ? { perihal: dulu.perihal, teks: dulu.isi } : null,
       });
       await catatKirim({
         jenis: baris.jenis,
         sasaranId: lamaran.id,
-        tujuan: baris.tujuan,
+        tujuan: ke,
         hasil,
         applicationId: lamaran.id,
       });
-      return { hasil, catatan: pesanUmum(hasil, baris.tujuan) };
+      return { hasil, catatan: pesanUmum(hasil, ke) };
     }
 
     case JenisSurat.PENOLAKAN_TEST: {
       if (!sesi) throw new PengirimanError('Sesi test-nya sudah tidak ada.');
       const hasil = await kirimPenolakan({
-        ke: baris.tujuan,
+        ke,
         nama: sesi.candidate?.fullName ?? null,
       });
       await catatKirim({
         jenis: baris.jenis,
         sasaranId: sesi.id,
-        tujuan: baris.tujuan,
+        tujuan: ke,
         hasil,
         testSessionId: sesi.id,
       });
-      return { hasil, catatan: pesanUmum(hasil, baris.tujuan) };
+      return { hasil, catatan: pesanUmum(hasil, ke) };
     }
 
     case JenisSurat.JADWAL_INTERVIEW:
@@ -583,7 +595,7 @@ export async function kirimUlang(deliveryId: string, olehId: string | null = nul
 
       const hasil = internal ? hasilPenuh.internal : hasilPenuh.kandidat;
       if (!hasil) throw new PengirimanError('Tidak ada penerima untuk undangan ini.');
-      return { hasil, catatan: pesanUmum(hasil, baris.tujuan) };
+      return { hasil, catatan: pesanUmum(hasil, internal ? baris.tujuan : ke) };
     }
 
     // Pembatalan kalender ke penilai (9j butir 11, Tahap 8): ke alamat baris

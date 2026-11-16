@@ -136,6 +136,51 @@ export function emailKandidat(sesi: SesiUntukEmail): string | null {
 }
 
 /**
+ * Ke mana "Kirim ulang" di Surat belum terkirim berangkat (hotfix T001,
+ * 15 November 2026).
+ *
+ * Dulu selalu `baris.tujuan` — alamat yang DULU gagal. HRD yang membetulkan
+ * alamat lewat "Ubah data" lalu menekan Kirim ulang tetap mengirim ke alamat
+ * lama, gagal lagi, dan (untuk undangan tes) mematikan link setiap kali.
+ *
+ * Aturannya disamakan dengan PENGIRIMAN PERTAMA tiap jenis, supaya kirim
+ * ulang tidak punya aturan alamat sendiri. Jenis dibandingkan sebagai teks
+ * supaya berkas ini tetap tanpa impor dan bisa diuji `cek:profil`.
+ *
+ * Yang tidak berubah: surat ke user lowongan & surat internal interview — email
+ * user tidak bisa diubah, dan tamu interview dibaca ulang dari jadwalnya.
+ *
+ * Keterbatasan yang diterima: kalau kandidat sudah mengisi data diri,
+ * `Candidate.email` menang (aturan `emailKandidat()`), dan "Ubah data" tidak
+ * mengubah kolom itu. Daftar & jendela penegasan memakai fungsi INI juga, jadi
+ * alamat yang ditampilkan selalu alamat yang benar-benar dipakai.
+ */
+export function tujuanKirimUlang(baris: {
+  jenis: string;
+  tujuan: string;
+  testSession: SesiUntukEmail | null;
+  application: { applicantEmail: string; testSession: SesiUntukEmail | null } | null;
+}): string {
+  const lamaran = baris.application;
+  const dariSesi = (s: SesiUntukEmail | null | undefined) => (s ? emailKandidat(s) : null);
+  let ke: string | null = null;
+  switch (baris.jenis) {
+    case 'UNDANGAN_TEST':
+    case 'PENOLAKAN_TEST':
+    case 'JADWAL_INTERVIEW':
+      ke = dariSesi(baris.testSession) ?? lamaran?.applicantEmail?.trim() ?? null;
+      break;
+    case 'PENOLAKAN_SCREENING':
+      ke = dariSesi(lamaran?.testSession) ?? lamaran?.applicantEmail?.trim() ?? null;
+      break;
+    case 'TAUTAN_SCREENING':
+      ke = lamaran?.applicantEmail?.trim() ?? null;
+      break;
+  }
+  return ke || baris.tujuan;
+}
+
+/**
  * Nomor WhatsApp yang dipakai menghubungi orangnya.
  *
  * Urutannya sama: yang dibetulkan kandidat menang atas yang diketik HRD saat

@@ -28,6 +28,7 @@ import {
   PENDIDIKAN,
   periksaPendidikan,
   perluKeteranganPendidikan,
+  tujuanKirimUlang,
 } from '../src/lib/profil-kandidat';
 import { namaUntukKandidat, punyaNamaKandidat, sebutanTesHrd } from '../src/lib/nama-tes';
 import { infoPelaksanaan, kombinasiSesi, KUNCI_DATA_DIRI } from '../src/lib/info-tes-kandidat';
@@ -231,6 +232,65 @@ console.log('\n== Halaman daftar tes /t: menurut kombinasi sesi (9i butir 27) ==
   }
   sama('keterangan terkunci seragam', KUNCI_DATA_DIRI, 'Isi formulir data diri dulu.');
   sama('tes teknis terkunci data diri = keterangan yang sama', PESAN_TOLAK_TES_TEKNIS.BELUM_DATA_DIRI, KUNCI_DATA_DIRI);
+}
+
+console.log('\n== Kirim ulang di Surat belum terkirim: alamat terkini (hotfix T001) ==');
+{
+  const sesiLama = { invitedEmail: 'tolak.citra@contoh.test', candidate: null };
+  const sesiBaru = { invitedEmail: 'citra@contoh.test', candidate: null };
+  const sesiIsiDiri = { invitedEmail: 'citra@contoh.test', candidate: { email: 'citra.sendiri@contoh.test' } };
+  const lamaranBaru = { applicantEmail: 'citra@contoh.test', testSession: sesiBaru };
+
+  sama(
+    'undangan tes: alamat hasil Ubah data menang atas alamat yang gagal',
+    tujuanKirimUlang({ jenis: 'UNDANGAN_TEST', tujuan: 'tolak.citra@contoh.test', testSession: sesiBaru, application: lamaranBaru }),
+    'citra@contoh.test',
+  );
+  sama(
+    'undangan tes tanpa perubahan: tetap alamat yang sama',
+    tujuanKirimUlang({ jenis: 'UNDANGAN_TEST', tujuan: 'tolak.citra@contoh.test', testSession: sesiLama, application: null }),
+    'tolak.citra@contoh.test',
+  );
+  sama(
+    'penolakan tahap lamaran: dibaca lewat sesi milik lamaran',
+    tujuanKirimUlang({ jenis: 'PENOLAKAN_SCREENING', tujuan: 'tolak.citra@contoh.test', testSession: null, application: lamaranBaru }),
+    'citra@contoh.test',
+  );
+  sama(
+    'penolakan tanpa sesi: alamat lamaran',
+    tujuanKirimUlang({
+      jenis: 'PENOLAKAN_SCREENING',
+      tujuan: 'tolak.citra@contoh.test',
+      testSession: null,
+      application: { applicantEmail: 'citra@contoh.test', testSession: null },
+    }),
+    'citra@contoh.test',
+  );
+  sama(
+    'tautan prescreening: alamat lamaran',
+    tujuanKirimUlang({ jenis: 'TAUTAN_SCREENING', tujuan: 'tolak.citra@contoh.test', testSession: null, application: lamaranBaru }),
+    'citra@contoh.test',
+  );
+  sama(
+    'kandidat sudah isi data diri: alamatnya sendiri menang (keterbatasan yang diterima)',
+    tujuanKirimUlang({ jenis: 'PENOLAKAN_TEST', tujuan: 'tolak.citra@contoh.test', testSession: sesiIsiDiri, application: null }),
+    'citra.sendiri@contoh.test',
+  );
+  sama(
+    'hasil ke user: tetap alamat barisnya',
+    tujuanKirimUlang({ jenis: 'HASIL_KE_USER', tujuan: 'user@contoh.test', testSession: sesiBaru, application: lamaranBaru }),
+    'user@contoh.test',
+  );
+  sama(
+    'surat internal interview: tetap alamat barisnya',
+    tujuanKirimUlang({ jenis: 'JADWAL_INTERVIEW_INTERNAL', tujuan: 'tamu@contoh.test', testSession: sesiBaru, application: null }),
+    'tamu@contoh.test',
+  );
+  sama(
+    'data kosong: jatuh ke alamat barisnya',
+    tujuanKirimUlang({ jenis: 'UNDANGAN_TEST', tujuan: 'tolak.citra@contoh.test', testSession: null, application: null }),
+    'tolak.citra@contoh.test',
+  );
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
