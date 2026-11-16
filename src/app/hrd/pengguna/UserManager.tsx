@@ -307,8 +307,11 @@ function AddUserForm({
   const field = `${KELAS_ISIAN} w-full`;
   const label = `mb-1 block ${KELAS_LABEL}`;
 
+  // method="post": pengaman kedua (16 November 2026). Formulir ini baru tampil
+  // sesudah tombol diklik, jadi selalu sudah siap; tapi kalau sampai terkirim
+  // dengan cara bawaan peramban, password awal tidak boleh masuk ke alamat.
   return (
-    <form onSubmit={submit} className="rounded-xl border border-zinc-100 bg-white shadow-kartu p-5">
+    <form method="post" onSubmit={submit} className="rounded-xl border border-zinc-100 bg-white shadow-kartu p-5">
       <h2 className="mb-3 text-label font-semibold uppercase tracking-label text-soil">
         Tambah pengguna
       </h2>

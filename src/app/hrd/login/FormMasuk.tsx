@@ -6,6 +6,7 @@ import { kelasTombol } from '@/app/hrd/_ui/Tombol';
 import { KELAS_ISIAN } from '@/app/hrd/_ui/Isian';
 import { KartuAkses } from './KartuAkses';
 import { PESAN_LOGIN_DITAHAN } from '@/lib/batas-login';
+import { useSiap } from '@/app/_ui/useSiap';
 
 /**
  * Halaman masuk HRD.
@@ -21,6 +22,7 @@ export function FormMasuk() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [lihatSandi, setLihatSandi] = useState(false);
+  const siap = useSiap();
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -58,7 +60,12 @@ export function FormMasuk() {
 
   return (
     <KartuAkses>
-        <form onSubmit={onSubmit}>
+        {/* method="post" + tombol mati sampai siap (16 November 2026). Sebelum
+            JavaScript hidup, formulir tanpa method dikirim peramban sebagai GET
+            dan password masuk ke alamat halaman. Tombol kirim bawaan yang mati
+            juga menahan Enter (aturan HTML), jadi Enter tidak mengirim apa pun
+            sebelum siap; POST tetap dipasang sebagai pengaman kedua. */}
+        <form method="post" onSubmit={onSubmit}>
           <h1 className="text-center text-judul font-bold tracking-tight text-tinta">
             Infarm Rekrutmen
           </h1>
@@ -119,10 +126,11 @@ export function FormMasuk() {
 
           <button
             type="submit"
-            disabled={busy}
+            disabled={busy || !siap}
+            aria-busy={!siap || busy}
             className={kelasTombol('utama', 'besar', 'mt-7 w-full text-dasar')}
           >
-            {busy ? 'Memproses…' : 'Masuk'}
+            {!siap ? 'Memuat…' : busy ? 'Memproses…' : 'Masuk'}
           </button>
 
           <p className="mt-6 text-center text-meta text-tinta-redup">

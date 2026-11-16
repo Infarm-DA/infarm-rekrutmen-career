@@ -4,12 +4,16 @@ import { useState } from 'react';
 import { MIN_PASSWORD_LENGTH } from '@/lib/validation';
 import { kelasTombol } from '../_ui/Tombol';
 import { KELAS_ISIAN, KELAS_LABEL } from '../_ui/Isian';
+import { useSiap } from '@/app/_ui/useSiap';
 
 /** Ganti password sendiri. Password lama wajib diisi dan diperiksa di server. */
 export default function PasswordForm() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  // Sama dengan halaman masuk (16 November 2026): sebelum siap, kiriman bawaan
+  // peramban membawa password ke alamat halaman.
+  const siap = useSiap();
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -52,6 +56,7 @@ export default function PasswordForm() {
 
   return (
     <form
+      method="post"
       onSubmit={submit}
       className="max-w-md space-y-4 rounded-xl border border-zinc-100 bg-white shadow-kartu p-5"
     >
@@ -107,10 +112,11 @@ export default function PasswordForm() {
 
       <button
         type="submit"
-        disabled={busy}
+        disabled={busy || !siap}
+        aria-busy={!siap || busy}
         className={kelasTombol('utama', 'sedang')}
       >
-        {busy ? 'Menyimpan…' : 'Ganti password'}
+        {!siap ? 'Memuat…' : busy ? 'Menyimpan…' : 'Ganti password'}
       </button>
     </form>
   );
