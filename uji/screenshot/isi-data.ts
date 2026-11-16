@@ -36,9 +36,10 @@ import {
 } from '../bantu/uji';
 import { naskahBawaan } from '../../src/lib/template-kiriman';
 import { buatNaskah, simpanDrafNaskah, terbitkanNaskah } from '../../src/lib/screening-store';
+import { rebuildCandidateLink } from '../../src/lib/candidate-token';
 
 const BERKAS = 'uji/hasil/screenshot/_data.json';
-type Rekam = { label: string; lamaranId?: string; nama?: string; email?: string; sessionId?: string; link?: string; sLink?: string; uLink?: string; lowongan?: string; tab?: string; keadaan?: string; galat?: string };
+type Rekam = { label: string; selesai?: boolean; ttLink?: string; lamaranId?: string; nama?: string; email?: string; sessionId?: string; link?: string; sLink?: string; uLink?: string; lowongan?: string; tab?: string; keadaan?: string; galat?: string };
 const data: { lowongan: Record<string, { id: string; posisi: string }>; kandidat: Record<string, Rekam> } = existsSync(BERKAS)
   ? JSON.parse(readFileSync(BERKAS, 'utf8'))
   : { lowongan: {}, kandidat: {} };
@@ -58,15 +59,55 @@ async function lowongan(kunci: string, o: Parameters<typeof buatLowonganUji>[1])
   return l;
 }
 
-/** Satu kandidat: dibuat di Inbox lalu dijalankan `jalan` sampai keadaannya. */
-async function kandidat(label: string, low: { id: string; posisi: string }, jalan: (k: KandidatUji, r: Rekam) => Promise<void>) {
-  if (data.kandidat[label] && !data.kandidat[label].galat) return data.kandidat[label];
-  const k = await buatKandidat(admin, low.id, `SS ${label}`);
-  const r: Rekam = { label, lamaranId: k.id, nama: k.nama, email: k.email, lowongan: low.posisi };
+/**
+ * Label dianggap SELESAI hanya kalau langkahnya benar-benar tuntas (T119,
+ * 16 November 2026): `selesai: true`, atau — untuk catatan lama sebelum bidang
+ * itu ada — sudah punya tab dan tanpa galat. Dulu label dicatat SEBELUM
+ * langkahnya jalan, jadi lari yang terpotong meninggalkan label "selesai" palsu.
+ */
+const selesaiDicatat = (r: Rekam | undefined) => Boolean(r && (r.selesai ?? (Boolean(r.tab) && !r.galat)));
+
+/**
+ * Satu kandidat: dibuat di Inbox lalu dijalankan `jalan` sampai keadaannya.
+ *
+ * Label yang dulu BERHENTI DI TENGAH (galat / terpotong) TIDAK dibuatkan lamaran
+ * baru (T119): lamarannya dipakai ulang lewat `lanjut` — langkah yang meneruskan
+ * dari keadaan lamaran itu. Tanpa `lanjut`, label dilewati dan ditandai, bukan
+ * dibuat ganda seperti dulu (7 lamaran "Contoh SS tt-…" pada 14 November).
+ */
+async function kandidat(
+  label: string,
+  low: { id: string; posisi: string },
+  jalan: (k: KandidatUji, r: Rekam) => Promise<void>,
+  lanjut?: (k: KandidatUji, r: Rekam) => Promise<void>,
+) {
+  const lama = data.kandidat[label];
+  if (selesaiDicatat(lama)) return lama;
+  let k: KandidatUji;
+  let r: Rekam;
+  let langkah = jalan;
+  if (lama?.lamaranId) {
+    if (!lanjut) {
+      lama.galat = `${lama.galat ?? 'berhenti di tengah'} — TIDAK dibuat ulang (lamaran ${lama.lamaranId} dipakai ulang hanya lewat langkah lanjut)`;
+      simpan();
+      console.log(`  – ${label}: berhenti di tengah, tanpa langkah lanjut — dilewati`);
+      return lama;
+    }
+    k = { id: lama.lamaranId, nama: lama.nama ?? '', email: lama.email ?? '', positionId: low.id };
+    r = lama;
+    delete r.galat;
+    langkah = lanjut;
+    console.log(`  ↻ ${label}: memakai ulang lamaran ${k.id}`);
+  } else {
+    k = await buatKandidat(admin, low.id, `SS ${label}`);
+    r = { label, lamaranId: k.id, nama: k.nama, email: k.email, lowongan: low.posisi };
+  }
+  r.selesai = false;
   data.kandidat[label] = r;
   simpan();
   try {
-    await jalan(k, r);
+    await langkah(k, r);
+    r.selesai = true;
   } catch (e) {
     r.galat = String(e instanceof Error ? e.message : e).slice(0, 400);
     console.log(`  ✗ ${label}: ${r.galat}`);
@@ -281,22 +322,55 @@ async function main() {
     await kerjakanTes(anon, r.link, { nama: k.nama, email: k.email });
     r.sessionId = await sesiDari(k.id);
   };
+  // Alur gabung (9i): tes teknis ada di link /t/ YANG SAMA dan terbuka sesudah
+  // psikotes selesai; "lanjut interview" ditolak sebelum dijawab
+  // (src/lib/sessions.ts, PESAN_TES_TEKNIS_BELUM). Dulu skrip memutuskan dulu lalu
+  // menerbitkan tautan UJIAN /s/ terpisah — 409 sejak 9i (T119, 16 November 2026).
+  // Nama label tetap supaya manifest katalog tidak berubah; artinya kini:
+  //   tt-belum-dikirim  psikotes selesai, tes teknis belum dibuka kandidat
+  //   tt-dikirim        tes teknis sedang diisi (simpan sementara), belum dikirim
+  //   tt-dijawab        tes teknis dikirim → menunggu tinjauan HRD
+  const pastikanSesi = async (k: KandidatUji, r: Rekam) => {
+    r.sessionId ??= await sesiDari(k.id);
+    if (!r.link) {
+      const s = await prisma.testSession.findUniqueOrThrow({ where: { id: r.sessionId }, select: { tokenId: true } });
+      r.link = rebuildCandidateLink(s.tokenId);
+    }
+    r.ttLink = `${r.link.replace(/\/$/, '')}/tes-teknis`;
+    const belum = await prisma.testAttempt.count({ where: { testSessionId: r.sessionId, status: { in: ['NOT_STARTED', 'IN_PROGRESS'] } } });
+    if (belum > 0) throw new Error(`psikotes belum selesai (${belum} tes) — tidak dilanjutkan otomatis`);
+  };
+  const tesTeknis = async (k: KandidatUji, r: Rekam, aksi: 'SIMPAN_SEMENTARA' | 'SETUJU') => {
+    const sub = await prisma.screeningSubmission.findFirstOrThrow({
+      where: { testSessionId: r.sessionId, jenis: 'UJIAN' },
+      orderBy: { createdAt: 'desc' },
+      select: { status: true, forms: { orderBy: { sequence: 'asc' }, select: { form: { select: { pertanyaan: { orderBy: { sequence: 'asc' }, select: { id: true, bentuk: true, pilihan: true } } } } } } },
+    });
+    if (sub.status !== 'MENUNGGU') return; // sudah dikirim — tidak ada yang perlu dilakukan
+    const jawaban = sub.forms.flatMap((f) => f.form.pertanyaan).filter((q) => q.bentuk !== 'JUDUL_BAGIAN').map((q) => ({ questionId: q.id, nilai: jawabanUntuk(q) }));
+    const isian = { nama: k.nama, email: k.email, jabatan: 'Staff', posisi: LU.posisi, jawaban };
+    const token = r.link!.split('/t/')[1].split(/[/?#]/)[0];
+    await kirim(anon, `/api/candidate/${token}/tes-teknis`, aksi === 'SETUJU' ? { aksi, ...isian } : { aksi, langkah: 0, isian });
+  };
   await kandidat('tt-belum-dikirim', LU, async (k, r) => {
     await selesaiPapi(k, r);
-    await aksiSesi(admin.api, r.sessionId!, { action: 'DECIDE', decision: 'INTERVIEW', note: 'Contoh: lanjut ke tes teknis.' });
-  });
+    await pastikanSesi(k, r);
+  }, pastikanSesi);
   await kandidat('tt-dikirim', LU, async (k, r) => {
     await selesaiPapi(k, r);
-    await aksiSesi(admin.api, r.sessionId!, { action: 'DECIDE', decision: 'INTERVIEW' });
-    await kirim(admin.api, '/api/hrd/screening/tautan', { applicationId: k.id, jenis: 'UJIAN', kirimEmail: true, validForDays: 7 });
-    r.sLink = tautanTerakhir(k.email, '/s/');
+    await pastikanSesi(k, r);
+    await tesTeknis(k, r, 'SIMPAN_SEMENTARA');
+  }, async (k, r) => {
+    await pastikanSesi(k, r);
+    await tesTeknis(k, r, 'SIMPAN_SEMENTARA');
   });
   await kandidat('tt-dijawab', LU, async (k, r) => {
     await selesaiPapi(k, r);
-    await aksiSesi(admin.api, r.sessionId!, { action: 'DECIDE', decision: 'INTERVIEW' });
-    await kirim(admin.api, '/api/hrd/screening/tautan', { applicationId: k.id, jenis: 'UJIAN', kirimEmail: true, validForDays: 7 });
-    r.sLink = tautanTerakhir(k.email, '/s/');
-    await jawabTautan(r.sLink, k, LU);
+    await pastikanSesi(k, r);
+    await tesTeknis(k, r, 'SETUJU');
+  }, async (k, r) => {
+    await pastikanSesi(k, r);
+    await tesTeknis(k, r, 'SETUJU');
   });
 
   // ── Interview & sesudahnya ──────────────────────────────────────────────
@@ -370,6 +444,20 @@ async function main() {
     await aksiSesi(admin.api, r.sessionId!, { action: 'PINDAH_OFFERING' }); // 9j: menggantikan INTERVIEW_OUTCOME PASSED
     await aksiSesi(admin.api, r.sessionId!, { action: 'OFFER', status: 'ACCEPTED', posisi: 'Staff Gudang', gaji: 5_500_000 });
     await aksiSesi(admin.api, r.sessionId!, { action: 'ONBOARDING', status: 'JOINED', tanggalMasuk: new Date().toISOString().slice(0, 10) });
+  }, async (k, r) => {
+    // Lanjut dari lamaran yang terpotong di tengah PAPI (14 November): PAPI
+    // diselesaikan lewat link yang sama, baru jalan biasa. Keadaan lain → galat.
+    r.sessionId ??= await sesiDari(k.id);
+    const s = await prisma.testSession.findUniqueOrThrow({ where: { id: r.sessionId }, select: { tokenId: true, hiringDecision: true } });
+    if (s.hiringDecision) throw new Error(`sesi sudah berkeputusan ${s.hiringDecision} — tidak dilanjutkan otomatis`);
+    r.link ??= rebuildCandidateLink(s.tokenId);
+    await kerjakanTes(anon, r.link, { nama: k.nama, email: k.email, isiProfil: false });
+    await aksiSesi(admin.api, r.sessionId, { action: 'DECIDE', decision: 'INTERVIEW', note: 'Contoh: lanjut interview.' });
+    await jadwal(r, 2, 'SIMPAN');
+    await prisma.testSession.update({ where: { id: r.sessionId }, data: { interviewAt: kemarin(1) } });
+    await aksiSesi(admin.api, r.sessionId, { action: 'PINDAH_OFFERING' });
+    await aksiSesi(admin.api, r.sessionId, { action: 'OFFER', status: 'ACCEPTED', posisi: 'Staff Gudang', gaji: 5_500_000 });
+    await aksiSesi(admin.api, r.sessionId, { action: 'ONBOARDING', status: 'JOINED', tanggalMasuk: new Date().toISOString().slice(0, 10) });
   });
 
   // ── Cadangan, mundur, tidak lolos ───────────────────────────────────────

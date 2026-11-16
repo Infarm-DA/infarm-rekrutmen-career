@@ -220,7 +220,9 @@ async function sesi(p: Page) {
     await buka(p, `/hrd/sessions/${selesaiS}/hasil`);
     await foto(p, 'sesi-hasil-cetak', { folder: F, tampak: 'Hasil gabungan (cetak) — semua lipatan terbuka' });
   }
-  const kep = K('tt-belum-dikirim')?.sessionId;
+  // tt-belum-dikirim tidak berkeputusan lagi (alur gabung, T119) — Cabut keputusan
+  // dipotret pada sesi yang memang sudah diputuskan lanjut interview.
+  const kep = K('int-belum-dijadwalkan')?.sessionId;
   if (kep) {
     await buka(p, `/hrd/sessions/${kep}`);
     if (await tekan(p, /^Cabut$/)) await foto(p, 'sesi-cabut-keputusan', { folder: F, jenis: 'tegas', tampak: '"Cabut keputusan?" — TIDAK ditekan' });

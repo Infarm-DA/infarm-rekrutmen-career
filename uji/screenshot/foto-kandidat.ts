@@ -18,7 +18,7 @@ import { buildResultLink, issueResultToken, rebuildResultLink } from '../../src/
 
 const BAGIAN = (process.env.BAGIAN ?? 't,runner,s,u').split(',');
 const data = existsSync('uji/hasil/screenshot/_data.json') ? JSON.parse(readFileSync('uji/hasil/screenshot/_data.json', 'utf8')) : { kandidat: {} };
-type R = { link?: string; sLink?: string; uLink?: string; sessionId?: string; nama?: string; email?: string };
+type R = { link?: string; ttLink?: string; sLink?: string; uLink?: string; sessionId?: string; nama?: string; email?: string };
 const K = (l: string) => (data.kandidat?.[l] ?? {}) as R;
 const jalur = (u?: string) => (u ? new URL(u).pathname : '');
 const rusak = (u: string) => u.slice(0, -6) + 'AAAAAA';
@@ -262,7 +262,8 @@ async function halamanS(p: Page) {
     await tunggu(500);
     await foto(p, 's-tidak-bersedia', { folder: F, jenis: 'tegas', tampak: 'Penegasan "Yakin?" tidak bersedia — Ya TIDAK ditekan' });
   }
-  await tampil('s-ujian', jalur(K('tt-dikirim').sLink), 'Ujian tulis (tes teknis)');
+  // Alur gabung (9i): tes teknis di /t/<token>/tes-teknis, bukan tautan /s/ (T119).
+  await tampil('s-ujian', jalur(K('tt-dikirim').ttLink ?? K('tt-dikirim').sLink), 'Ujian tulis (tes teknis)');
   const dd = K('int-terjadwal').sLink;
   if (dd) {
     await buka(p, jalur(dd));
