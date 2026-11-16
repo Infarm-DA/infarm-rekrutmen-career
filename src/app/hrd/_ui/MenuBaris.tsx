@@ -1,6 +1,7 @@
 import { forwardRef } from 'react';
 import { IconTitikTiga } from './Icons';
 import { kelasTombol } from './Tombol';
+import { useSiap } from '@/app/_ui/useSiap';
 
 /**
  * Tampilan menu ⋯ di kolom Tindakan (mockup Oktober 2026).
@@ -11,20 +12,35 @@ import { kelasTombol } from './Tombol';
  * bergulir mendatar, dan aturan itu tidak boleh pindah ke sini diam-diam.
  */
 
-/** Tombol ikon ⋯. `label` wajib: tombol tanpa tulisan harus punya nama. */
+/**
+ * Tombol ikon ⋯. `label` wajib: tombol tanpa tulisan harus punya nama.
+ *
+ * Mati (redup, `aria-busy`, keterangan "Memuat…") sampai halaman siap
+ * (16 November 2026). Tombol `type="button"` tidak punya perilaku bawaan, jadi
+ * klik sebelum JavaScript hidup hilang tanpa tanda — di HP lambat Progress
+ * rekrutmen butuh ±4–5 detik. `aria-label` sengaja TIDAK ikut berubah: uji dan
+ * pembaca layar mencari tombol ini lewat namanya.
+ *
+ * Tanpa `'use client'` di berkas ini dengan sengaja: semua pemakainya komponen
+ * klien, dan direktif itu akan merusak diam-diam konstanta yang diekspor di
+ * bawah kalau suatu hari diimpor server component.
+ */
 export const TombolTitikTiga = forwardRef<
   HTMLButtonElement,
   React.ButtonHTMLAttributes<HTMLButtonElement> & { label: string }
->(function TombolTitikTiga({ label, className = '', ...sisa }, ref) {
+>(function TombolTitikTiga({ label, className = '', disabled, ...sisa }, ref) {
+  const siap = useSiap();
   return (
     <button
       ref={ref}
       type="button"
       aria-label={label}
-      title={label}
+      title={siap ? label : 'Memuat…'}
       // Mockup papan 1 (keputusan pemilik 5 November 2026): 36×38, sudut 8, garis 1px.
       className={kelasTombol('sekunder', 'ikon', `h-[38px] w-9 !p-0 ${className}`)}
       {...sisa}
+      disabled={!siap || disabled}
+      aria-busy={!siap || undefined}
     >
       <IconTitikTiga className="h-4 w-4" />
     </button>
