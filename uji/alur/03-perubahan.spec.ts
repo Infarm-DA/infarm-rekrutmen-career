@@ -190,14 +190,16 @@ test.describe('6. Perubahan di tengah jalan', () => {
   // tahap itu. Lolos CV tanpa sesi belum melewati apa pun → ikut Tes teknis;
   // yang sudah diputuskan lanjut interview saat lowongan tanpa tes teknis
   // tetap di Interview.
-  test('P10: tes teknis ditambah — Lolos CV tanpa sesi ikut ke Tes teknis', async ({ admin }) => {
+  // Alur gabung (9i): tujuannya tab Psikotes & Tes teknis (kunci PSIKOTES,
+  // src/lib/tahap.ts:724–728), bukan TES_TEKNIS — disesuaikan 16 November 2026.
+  test('P10: tes teknis ditambah — Lolos CV tanpa sesi ikut ke tab Psikotes & Tes teknis', async ({ admin }) => {
     const L = await buatLowonganUji(admin, { nama: 'P10 belum' });
     const k = await buatKandidat(admin, L.id, 'P10 belum');
     await lolosCv(admin, k);
     await harapTab(k.id, 'INTERVIEW');
     const p = await pustakaContoh();
     await aksiLowongan(admin.api, L.id, { action: 'SCREENING', naskahId: null, formIds: [], ujianIds: [p.ujian] });
-    await harapTab(k.id, 'TES_TEKNIS');
+    await harapTab(k.id, 'PSIKOTES');
   });
 
   test('P10: tes teknis ditambah sesudah "lanjut interview" — kandidat TETAP di Interview', async ({ admin, anon }) => {
@@ -214,7 +216,15 @@ test.describe('6. Perubahan di tengah jalan', () => {
     await harapTab(k.id, 'INTERVIEW');
     expect((await prisma.testSession.findUnique({ where: { id: sesiId }, select: { ujianSaatLolos: true } }))?.ujianSaatLolos).toBe(false);
     const p = await pustakaContoh();
-    await aksiLowongan(admin.api, L.id, { action: 'SCREENING', naskahId: null, formIds: [], ujianIds: [p.ujian] });
+    // Paket terkunci sesudah ada penerima link (9i C1) — diubah lewat jalan darurat
+    // admin (route lowongan `darurat`), disesuaikan 16 November 2026.
+    await aksiLowongan(admin.api, L.id, {
+      action: 'SCREENING',
+      naskahId: null,
+      formIds: [],
+      ujianIds: [p.ujian],
+      darurat: { alasan: 'uji P10: tes teknis ditambah sesudah lanjut interview' },
+    });
     await harapTab(k.id, 'INTERVIEW', 'tidak mundur ke Tes teknis');
   });
 
@@ -275,6 +285,11 @@ test.describe('6. Perubahan di tengah jalan', () => {
     // Kandidat lowongan asal, hasil psikotes dikirim ke user yang alamatnya ada di kedua lowongan.
     const k = await buatKandidat(admin, asal.id, 'Gabung');
     await lolosCv(admin, k);
+    // Lowongan bertemplate prescreening WA = memakai prescreening (tahap.ts
+    // memakaiPrescreening, H7b): link psikotes baru boleh sesudah "Lanjut" dicatat.
+    // Disesuaikan 16 November 2026 — dulu link diminta langsung dan ditolak 409.
+    await waDibuka(admin, k);
+    await aksiLamaran(admin.api, k.id, { action: 'PINDAH_PSIKOTES' });
     const { link } = await buatLinkTes(admin, k);
     await kerjakanTes(anon, link!, { nama: k.nama, email: k.email });
     const sesiId = await sesiDari(k.id);
@@ -327,7 +342,7 @@ test.describe('6. Perubahan di tengah jalan', () => {
   test('izin "Terima …" dicabut — tautan /u/ yang sudah terbit ikut menyempit, lalu dicabut', async ({ admin, anon }) => {
     const L = await buatLowonganUji(admin, { nama: 'Cabut Izin', tes: ['PAPI'] });
     const email = `user.izin.${Date.now()}@contoh.test`;
-    await aksiLowongan(admin.api, L.id, { action: 'USER_TAMBAH', nama: 'Contoh User Izin', email, terimaPsikotes: true, terimaUjian: true });
+    await aksiLowongan(admin.api, L.id, { action: 'USER_TAMBAH', nama: 'Contoh User Izin', email, terimaPrescreening: true, terimaPsikotes: true, terimaUjian: true });
     const user = await prisma.positionUser.findFirstOrThrow({ where: { positionId: L.id, email }, select: { id: true } });
     const k = await buatKandidat(admin, L.id, 'Cabut Izin');
     await lolosCv(admin, k);
@@ -336,23 +351,26 @@ test.describe('6. Perubahan di tengah jalan', () => {
     const sesiId = await sesiDari(k.id);
     await kirim(admin.api, `/api/hrd/sessions/${sesiId}/kirim-hasil`, { userIds: [user.id] });
     const tautanU = tautanTerakhir(email, '/u/');
-    // Bentuk tautan LAMA (sebelum Tahap H2): daftar kosong = psikotes + ujian.
-    await prisma.resultLink.updateMany({ where: { positionUserId: user.id }, data: { bagian: [] } });
+    // Sejak 9i centang "Terima hasil tes" SATU untuk psikotes + tes teknis
+    // (satukanTerima/terimaHasilTes, src/lib/hasil-user.ts:216–225): mencabut
+    // terimaPsikotes ikut mencabut UJIAN. Yang tersisa untuk diuji menyempit:
+    // prescreening. Disesuaikan 16 November 2026 — dulu sisa yang diharapkan UJIAN.
+    await prisma.resultLink.updateMany({ where: { positionUserId: user.id }, data: { bagian: ['PRESCREENING', 'PSIKOTES', 'UJIAN'] } });
 
     const r1 = await aksiLowongan(admin.api, L.id, { action: 'USER_ATUR', userId: user.id, terimaPsikotes: false });
     expect(r1).toMatchObject({ disempitkan: 1, dicabut: 0 });
     let t = await prisma.resultLink.findFirstOrThrow({ where: { positionUserId: user.id } });
-    expect(t.bagian, 'psikotes hilang, ujian tersisa').toEqual(['UJIAN']);
+    expect(t.bagian, 'psikotes & tes teknis hilang bersama, prescreening tersisa').toEqual(['PRESCREENING']);
     expect(t.revokedAt).toBeNull();
     expect((await anon.get(new URL(tautanU).pathname)).status()).toBe(200);
 
     // Mencentang kembali TIDAK melebarkan tautan lama.
     await aksiLowongan(admin.api, L.id, { action: 'USER_ATUR', userId: user.id, terimaPsikotes: true });
     t = await prisma.resultLink.findFirstOrThrow({ where: { positionUserId: user.id } });
-    expect(t.bagian).toEqual(['UJIAN']);
+    expect(t.bagian).toEqual(['PRESCREENING']);
 
     // Bagian terakhir dicabut → tautannya dicabut, bukan disimpan kosong.
-    const r2 = await aksiLowongan(admin.api, L.id, { action: 'USER_ATUR', userId: user.id, terimaUjian: false });
+    const r2 = await aksiLowongan(admin.api, L.id, { action: 'USER_ATUR', userId: user.id, terimaPrescreening: false });
     expect(r2).toMatchObject({ disempitkan: 0, dicabut: 1 });
     t = await prisma.resultLink.findFirstOrThrow({ where: { positionUserId: user.id } });
     expect(t.revokedAt).not.toBeNull();

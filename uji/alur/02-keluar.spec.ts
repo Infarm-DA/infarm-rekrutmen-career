@@ -95,7 +95,9 @@ test.describe('5. Tidak lolos di setiap tahap', () => {
     const D = await lowonganContoh('D');
     const kt = await buatKandidat(admin, D.id, 'Gugur Tes Teknis');
     await lolosCv(admin, kt);
-    await harapTab(kt.id, 'TES_TEKNIS');
+    // Alur gabung (9i): lowongan tes teknis saja berangkat dari tab Psikotes & Tes
+    // teknis (kunci PSIKOTES, src/lib/tahap.ts:724–728) — disesuaikan 16 November 2026.
+    await harapTab(kt.id, 'PSIKOTES');
     await ditolak(admin.api, `/api/hrd/lamaran/${kt.id}`, { action: 'ABAIKAN', note: 'Tes teknis kurang (uji)', kabar: 'TIDAK' }, [400]);
     await aksiLamaran(admin.api, kt.id, { action: 'ABAIKAN', note: 'Tes teknis kurang (uji)', kabar: 'TIDAK', ...ALASAN });
     await harapTab(kt.id, 'TIDAK_LOLOS');

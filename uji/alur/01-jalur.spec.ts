@@ -10,8 +10,10 @@ import {
   aksiSesi,
   buatKandidat,
   buatLinkTes,
+  ditolak,
   harapTab,
   hasilSesi,
+  jawabTesTeknis,
   kerjakanTes,
   kirim,
   kirimPsikotesEmail,
@@ -25,7 +27,7 @@ import {
 import { CONTOH_PRESCREENING_WA, naskahBawaan } from '../../src/lib/template-kiriman';
 
 test.describe('1. Jalur lengkap tanpa prescreening (lowongan C)', () => {
-  test('Inbox → Lolos CV melompat ke Psikotes → 5 tes → hasil → Tes teknis', async ({ admin, anon }) => {
+  test('Inbox → Lolos CV melompat ke Psikotes → 5 tes → hasil → tes teknis (link sama) → Interview', async ({ admin, anon }) => {
     const C = await lowonganContoh('C');
     const k = await buatKandidat(admin, C.id, 'Jalur Lengkap');
     await harapTab(k.id, 'BELUM_SCREENING');
@@ -54,8 +56,13 @@ test.describe('1. Jalur lengkap tanpa prescreening (lowongan C)', () => {
       await expect(admin.page.getByRole('dialog').getByText(new RegExp(nama)).first()).toBeVisible();
     }
 
-    await aksiSesi(admin.api, sesiId, { action: 'DECIDE', decision: 'INTERVIEW', note: 'Lolos psikotes (uji)' });
-    await harapTab(k.id, 'TES_TEKNIS', 'lowongan dengan tes teknis');
+    // Alur gabung (9i, disesuaikan 16 November 2026): tes teknis ikut di link yang
+    // SAMA. "Lanjut interview" ditolak sebelum tes teknisnya dijawab
+    // (src/lib/sessions.ts, PESAN_TES_TEKNIS_BELUM); sesudah dijawab baru boleh.
+    await ditolak(admin.api, `/api/hrd/sessions/${sesiId}`, { action: 'DECIDE', decision: 'INTERVIEW', note: 'Terlalu dini (uji)' }, [409]);
+    await jawabTesTeknis(anon, link, sesiId);
+    await aksiSesi(admin.api, sesiId, { action: 'DECIDE', decision: 'INTERVIEW', note: 'Lolos psikotes & tes teknis (uji)' });
+    await harapTab(k.id, 'INTERVIEW', 'psikotes & tes teknis selesai, lanjut interview');
   });
 });
 
@@ -159,18 +166,22 @@ test.describe('3. Prescreening lewat aplikasi + SoW (lowongan B)', () => {
     expect((await tabDari(k.id)).tab, 'SoW ditolak = keterangan, bukan gugur otomatis').toBe('LOLOS_CV');
 
     await aksiLamaran(admin.api, k.id, { action: 'TOLAK_PRESCREENING', note: '', kabar: 'TIDAK' }, 400);
-    await aksiLamaran(admin.api, k.id, { action: 'TOLAK_PRESCREENING', note: 'Tidak bersedia dengan SoW', kabar: 'EMAIL' });
+    // Alasan = kode dropdown, wajib sejak 26 Oktober 2026 (alasan-tidak-lolos.ts;
+    // route lamaran `kabarPenolakan.alasanKode`). Tanpa kode → 400.
+    await aksiLamaran(admin.api, k.id, { action: 'TOLAK_PRESCREENING', note: 'Tidak bersedia dengan SoW', kabar: 'EMAIL', alasanKode: 'TEKNIS_BELUM_SESUAI' });
     await harapTab(k.id, 'TIDAK_LOLOS');
     expect(suratUntuk(k.email).some((s) => /prescreening|Seleksi|lamaran/i.test(s.perihal))).toBe(true);
   });
 });
 
 test.describe('4. Lowongan tanpa psikotes', () => {
-  test('D: Lolos CV melompat ke Tes teknis', async ({ admin }) => {
+  // Alur gabung (9i butir 4 & 5): lowongan TES TEKNIS SAJA berangkat dari tab
+  // "Psikotes & Tes teknis" (kunci PSIKOTES) — src/lib/tahap.ts:724–728.
+  test('D: Lolos CV melompat ke tab Psikotes & Tes teknis (link gabung)', async ({ admin }) => {
     const D = await lowonganContoh('D');
     const k = await buatKandidat(admin, D.id, 'Tanpa Psikotes');
     await lolosCv(admin, k);
-    await harapTab(k.id, 'TES_TEKNIS');
+    await harapTab(k.id, 'PSIKOTES');
   });
 
   test('E: Lolos CV melompat ke Interview, dijadwalkan langsung', async ({ admin }) => {

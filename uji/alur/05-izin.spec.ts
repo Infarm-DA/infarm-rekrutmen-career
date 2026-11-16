@@ -165,8 +165,16 @@ test.describe('9b. Dua HRD memutuskan prescreening WhatsApp', () => {
     await hrd2.page.goto(`${BASE}/hrd/lamaran?tab=LOLOS_CV&posisi=${L.id}`);
     // Di server dev, klik sebelum halaman selesai dimuat hilang begitu saja.
     await hrd2.page.waitForLoadState('networkidle');
-    await hrd2.page.getByRole('button', { name: `Tindakan lain untuk ${k.nama}` }).click();
-    await hrd2.page.getByRole('menu').getByRole('button', { name: 'Tidak lolos' }).click();
+    // Klik yang jatuh sebelum hidrasi selesai hilang tanpa jejak (16 November 2026:
+    // menu tidak pernah terbuka, uji menunggu 20 menit) — buka sampai menunya tampak,
+    // dengan batas waktu, bukan klik sekali tanpa batas.
+    const tombolMenu = hrd2.page.getByRole('button', { name: `Tindakan lain untuk ${k.nama}` });
+    const butirTolak = hrd2.page.getByRole('menu').getByRole('button', { name: 'Tidak lolos' });
+    await expect(async () => {
+      if (!(await butirTolak.isVisible())) await tombolMenu.click();
+      await expect(butirTolak).toBeVisible({ timeout: 3_000 });
+    }).toPass({ timeout: 60_000 });
+    await butirTolak.click();
     await expect(hrd2.page.getByText(/Sedang dibuka HRD lain/i)).toBeVisible();
 
     await kirim(hrd1.api, '/api/hrd/jendela-dibuka', { aksi: 'TUTUP', lamaranIds: [k.id], jendela: 'TIDAK_LOLOS' });
@@ -175,6 +183,7 @@ test.describe('9b. Dua HRD memutuskan prescreening WhatsApp', () => {
 
 test.describe('10. Pengaman surat staging', () => {
   test('tidak ada surat yang berangkat; semua tujuan aslinya @contoh.test', async ({ admin }) => {
+    const mulaiSkenario = new Date().toISOString();
     // Picu satu surat sendiri — skenario ini tidak boleh bergantung pada urutan,
     // juga tidak pada lowongan contoh dari seed (12 November 2026): staging yang
     // isinya disalin dari produksi tidak punya lowongan "Contoh …".
@@ -184,8 +193,10 @@ test.describe('10. Pengaman surat staging', () => {
     const milikUji = suratUntuk(k.email);
     expect(milikUji.length, 'surat penolakan tercatat sebagai tertahan').toBe(1);
 
-    // Tidak satu pun surat di berkas ini yang benar-benar berangkat.
-    for (const s of suratTertahan()) {
+    // Tidak satu pun surat LARI INI yang benar-benar berangkat. Dibatasi waktu
+    // (16 November 2026): dengan server luar (`uji:alur --base`) berkas surat
+    // dipakai bersama lari lain, termasuk uji e2e yang memang diizinkan ALIHKAN.
+    for (const s of suratTertahan().filter((x) => x.waktu >= mulaiSkenario)) {
       expect(s.mode, `surat "${s.perihal}"`).toBe(process.env.MAIL_ALIHKAN_KE ? 'ALIHKAN' : 'TAHAN');
     }
     // Tujuan asli dicek pada surat milik skenario ini saja: berkas surat dev:staging

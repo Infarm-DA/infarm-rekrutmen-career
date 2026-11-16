@@ -452,6 +452,38 @@ export async function kerjakanTes(
   }
 }
 
+/**
+ * Tes teknis ALUR GABUNG (9i): dijawab lewat link psikotes yang SAMA
+ * (`/api/candidate/<token>/tes-teknis`), terbuka sesudah semua psikotes selesai.
+ * Nama/email/posisi diisi server dari data diri. Ditambahkan 16 November 2026 —
+ * skenario lama memakai keputusan "lanjut interview" lalu tautan UJIAN /s/, yang
+ * ditolak sejak alur gabung (src/lib/sessions.ts, PESAN_TES_TEKNIS_BELUM).
+ */
+export async function jawabTesTeknis(anon: APIRequestContext, link: string, sessionId: string) {
+  const sub = await prisma.screeningSubmission.findFirstOrThrow({
+    where: { testSessionId: sessionId, jenis: 'UJIAN' },
+    orderBy: { createdAt: 'desc' },
+    select: { forms: { select: { form: { select: { pertanyaan: { select: { id: true, bentuk: true, pilihan: true } } } } } } },
+  });
+  const jawaban = sub.forms
+    .flatMap((f) => f.form.pertanyaan)
+    .filter((q) => q.bentuk !== 'JUDUL_BAGIAN')
+    .map((q) => ({
+      questionId: q.id,
+      nilai:
+        q.bentuk === 'YA_TIDAK'
+          ? 'YA'
+          : q.bentuk === 'PILIHAN_BANYAK'
+            ? q.pilihan.slice(0, 1)
+            : q.pilihan.length
+              ? q.pilihan[0]
+              : q.bentuk === 'TAUTAN'
+                ? 'https://contoh.test/portofolio'
+                : 'Jawaban tes teknis dari uji alur.',
+    }));
+  await kirim(anon, `/api/candidate/${tokenDari(link)}/tes-teknis`, { aksi: 'SETUJU', nama: '', email: '', jabatan: '', posisi: '', jawaban });
+}
+
 /** Hasil tes sesi itu — menunggu penilaian otomatis (dua transaksi, best-effort) selesai. */
 export async function hasilSesi(sessionId: string) {
   await expect
