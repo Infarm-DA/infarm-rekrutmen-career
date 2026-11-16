@@ -1,4 +1,9 @@
 import { defineConfig } from '@playwright/test';
+import { join } from 'node:path';
+import { folderLari } from '../bantu/keluaran';
+
+/** Keluaran lari ini: uji/hasil/b1-<WIB>/ — tidak menimpa lari sebelumnya (16 November 2026). */
+const LARI = folderLari('b1');
 
 /**
  * Uji B1 (12 November 2026): kirim link psikotes massal lewat email, halaman
@@ -10,7 +15,7 @@ import { defineConfig } from '@playwright/test';
  *   UJI_AWALAN="UJI-B1 —" UJI_EMAIL="uji-b1." npx tsx uji/f1f2/bersihkan.ts --hapus  (hapus)
  *
  * Data: lowongan & pelamar berawalan "UJI-B1 —", alamat uji-b1.*@contoh.test.
- * Tangkapan layar: uji/hasil/b1/.
+ * Tangkapan layar: uji/hasil/b1-<WIB>/tangkap/.
  */
 process.env.UJI_AWALAN ??= 'UJI-B1 —';
 process.env.UJI_EMAIL ??= 'uji-b1.';
@@ -19,7 +24,7 @@ process.env.UJI_BASE_URL ??= 'http://127.0.0.1:3400';
 
 export default defineConfig({
   testDir: '.',
-  outputDir: '../hasil/b1-artefak',
+  outputDir: join(LARI, 'artefak'),
   workers: 1,
   fullyParallel: false,
   retries: 0,

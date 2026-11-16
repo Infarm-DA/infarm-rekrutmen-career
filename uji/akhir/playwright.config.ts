@@ -1,4 +1,9 @@
 import { defineConfig } from '@playwright/test';
+import { join } from 'node:path';
+import { folderLari } from '../bantu/keluaran';
+
+/** Keluaran lari ini: uji/hasil/akhir-<WIB>/ — tidak menimpa lari sebelumnya (16 November 2026). */
+const LARI = folderLari('akhir');
 
 /**
  * Uji sesi gabungan terakhir (24 Oktober 2026) — gerbang G1–G5/I14/P15, M1b,
@@ -18,7 +23,7 @@ process.env.UJI_BASE_URL ??= 'http://127.0.0.1:3400';
 
 export default defineConfig({
   testDir: '.',
-  outputDir: '../hasil/akhir-artefak',
+  outputDir: join(LARI, 'artefak'),
   workers: 1,
   fullyParallel: false,
   retries: 0,

@@ -24,8 +24,10 @@ import {
   tokenDari,
   type Hrd,
 } from '../bantu/uji';
+import { diLari } from '../bantu/keluaran';
 
-const KELUAR = 'uji/hasil/peringatan';
+// Folder lari ini (uji/bantu/keluaran.ts) — dulu selalu uji/hasil/peringatan, ditimpa tiap lari.
+const KELUAR = diLari('tangkap', 'uji/hasil/peringatan');
 mkdirSync(KELUAR, { recursive: true });
 const foto = (page: Page, nama: string) => page.screenshot({ path: `${KELUAR}/${nama}.png` });
 const dialog = (page: Page, judul: string | RegExp) =>

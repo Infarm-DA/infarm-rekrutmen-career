@@ -1,4 +1,9 @@
 import { defineConfig } from '@playwright/test';
+import { join } from 'node:path';
+import { folderLari } from '../bantu/keluaran';
+
+/** Keluaran lari ini: uji/hasil/f1f2-<WIB>/ — tidak menimpa lari sebelumnya (16 November 2026). */
+const LARI = folderLari('f1f2');
 
 /**
  * Uji F1 + F2 SEMENTARA ke server dev:staging milik user di :3400 (22 Oktober 2026).
@@ -10,13 +15,13 @@ process.env.SURAT_UJI_BERKAS ??= 'uji/hasil/surat-dev-staging.jsonl';
 
 export default defineConfig({
   testDir: '.',
-  outputDir: '../hasil/f1f2-artefak',
+  outputDir: join(LARI, 'artefak'),
   workers: 1,
   fullyParallel: false,
   retries: 0,
   timeout: 15 * 60_000,
   expect: { timeout: 20_000 },
-  reporter: [['list'], ['json', { outputFile: '../hasil/f1f2-hasil.json' }]],
+  reporter: [['list'], ['json', { outputFile: join(LARI, 'hasil.json') }]],
   globalSetup: './persiapan.ts',
   use: {
     baseURL: process.env.UJI_BASE_URL || 'http://127.0.0.1:3400',

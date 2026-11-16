@@ -1,4 +1,9 @@
 import { defineConfig } from '@playwright/test';
+import { join } from 'node:path';
+import { folderLari } from '../bantu/keluaran';
+
+/** Keluaran lari ini: uji/hasil/rilis9i-<WIB>/ — tidak menimpa lari sebelumnya (16 November 2026). */
+const LARI = folderLari('rilis9i');
 
 /**
  * Uji rilis 9i (alur gabung psikotes + tes teknis) ke server dev:staging — STAGING SAJA,
@@ -18,7 +23,7 @@ process.env.UJI_BASE_URL ??= 'http://127.0.0.1:3400';
 
 export default defineConfig({
   testDir: '.',
-  outputDir: '../hasil/rilis9i-artefak',
+  outputDir: join(LARI, 'artefak'),
   workers: 1,
   fullyParallel: false,
   retries: 0,

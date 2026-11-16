@@ -12,8 +12,10 @@ import { mkdirSync } from 'node:fs';
 import { test, expect, prisma, kirim, ditolak, aksiSesi, isiProfil, tautanTerakhir, tokenDari, type Hrd } from '../bantu/uji';
 import { buatLowongan, buatKandidat, lolosCv, bukaLamaran, tindakanBaris, kode } from '../f1f2/bantu';
 import { naskahBawaan } from '../../src/lib/template-kiriman';
+import { diLari } from '../bantu/keluaran';
 
-const DIR = 'uji/hasil/ubah-tes';
+// Folder lari ini (uji/bantu/keluaran.ts) — dulu selalu uji/hasil/ubah-tes, ditimpa tiap lari.
+const DIR = diLari('tangkap', 'uji/hasil/ubah-tes');
 const ALASAN = 'uji otomatis ubah tes per kandidat';
 const surel = () => `uji-ut.${kode()}@contoh.test`;
 

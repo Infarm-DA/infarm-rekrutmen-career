@@ -11,8 +11,10 @@ import { pathToFileURL } from 'node:url';
 import type { Page } from '@playwright/test';
 import { test, expect, prisma, kirim, aksiLowongan } from '../bantu/uji';
 import { AWALAN, buatKandidat, buatLowongan, kode } from '../f1f2/bantu';
+import { diLari } from '../bantu/keluaran';
 
-const KELUAR = 'uji/hasil/tangkap-m1';
+// Folder lari ini (uji/bantu/keluaran.ts) — dulu selalu uji/hasil/tangkap-m1, ditimpa tiap lari.
+const KELUAR = diLari('tangkap', 'uji/hasil/tangkap-m1');
 mkdirSync(KELUAR, { recursive: true });
 
 async function tangkap(page: Page, nama: string) {

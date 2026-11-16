@@ -1,4 +1,9 @@
 import { defineConfig } from '@playwright/test';
+import { join } from 'node:path';
+import { folderLari } from '../bantu/keluaran';
+
+/** Keluaran lari ini: uji/hasil/m3c-<WIB>/ — tidak menimpa lari sebelumnya (16 November 2026). */
+const LARI = folderLari('m3c');
 
 /**
  * Tangkapan layar jendela Tinjau hasil (M3c, 23 Oktober 2026) ke server dev:staging di :3400.
@@ -17,7 +22,7 @@ process.env.UJI_BASE_URL ??= 'http://127.0.0.1:3400';
 
 export default defineConfig({
   testDir: '.',
-  outputDir: '../hasil/m3c-artefak',
+  outputDir: join(LARI, 'artefak'),
   workers: 1,
   fullyParallel: false,
   retries: 0,

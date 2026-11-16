@@ -10,10 +10,12 @@
 import { mkdirSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { test, expect, prisma, kirim, aksiLowongan, suratUntuk, type Hrd } from '../bantu/uji';
+import { diLari } from '../bantu/keluaran';
 
 const AWALAN = process.env.UJI_AWALAN ?? 'UJI-B1 —';
 const EMAIL = process.env.UJI_EMAIL ?? 'uji-b1.';
-const KELUAR = 'uji/hasil/b1';
+// Folder lari ini (uji/bantu/keluaran.ts) — dulu selalu uji/hasil/b1, ditimpa tiap lari.
+const KELUAR = diLari('tangkap', 'uji/hasil/b1');
 mkdirSync(KELUAR, { recursive: true });
 const foto = (page: Page, nama: string) => page.screenshot({ path: `${KELUAR}/${nama}.png` });
 
