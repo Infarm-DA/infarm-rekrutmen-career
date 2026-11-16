@@ -69,37 +69,41 @@ test.describe('6. Perubahan di tengah jalan', () => {
     expect(kode.map((a) => a.testDefinition.code).sort()).toEqual(['DISC', 'PAPI']);
   });
 
-  test('Sesuaikan tes (admin, belum mulai) — link BARU, link lama mati; yang sudah mulai ditolak', async ({ admin, anon }) => {
-    const L = await buatLowonganUji(admin, { nama: 'Sesuaikan', tes: ['PAPI', 'DISC'] });
-    const k = await buatKandidat(admin, L.id, 'Sesuaikan');
+  // Sejak 12 November 2026 "Sesuaikan tes" = "Ubah tes" (keputusan HRD): LINK TETAP
+  // SAMA, penjaga dua admin lewat `versi`, dan yang ditolak hanya sesi yang sudah
+  // SELESAI (`periksaSesuaikanTes()` di src/lib/sesi-buka.ts). Disesuaikan
+  // 16 November 2026 (T116); aturan per tes lengkap ada di uji/ubah-tes.
+  test('Ubah tes (admin) — link TETAP sama, tes baru ikut dikerjakan; sesi selesai ditolak', async ({ admin, anon }) => {
+    const L = await buatLowonganUji(admin, { nama: 'Ubah Tes', tes: ['PAPI', 'DISC'] });
+    const k = await buatKandidat(admin, L.id, 'Ubah Tes');
     await lolosCv(admin, k);
-    const linkLama = await kirimPsikotesEmail(admin, k);
+    const link = await kirimPsikotesEmail(admin, k);
     const sesiId = await sesiDari(k.id);
+    const tokenSebelum = await prisma.testSession.findUniqueOrThrow({ where: { id: sesiId }, select: { tokenId: true, tokenHash: true } });
 
     // Paket lowongan terkunci (9i C1) — diubah lewat jalan darurat admin.
     await aksiLowongan(admin.api, L.id, { action: 'PAKET', testCodes: ['PAPI', 'DISC', 'BELBIN'], darurat: { alasan: 'uji: paket diubah sesudah link terbit' } });
     // Tanpa alasan → ditolak (9i C7).
     await ditolak(admin.api, `/api/hrd/sessions/${sesiId}`, { action: 'SESUAIKAN_TES' });
-    const pratinjau = await aksiSesi(admin.api, sesiId, { action: 'PRATINJAU_SESUAIKAN' });
-    const sidik = (pratinjau as { sidik?: string }).sidik;
-    const hasil = await aksiSesi(admin.api, sesiId, { action: 'SESUAIKAN_TES', alasan: 'uji: lowongan keliru dipetakan', ...(sidik ? { sidik } : {}) });
-    expect((hasil as { linkBaru?: boolean }).linkBaru).toBe(true);
+    const pratinjau = (await aksiSesi(admin.api, sesiId, { action: 'PRATINJAU_SESUAIKAN' })) as { versi?: string };
+    expect(pratinjau.versi, 'pratinjau memberi versi susunan tes').toBeTruthy();
+    const hasil = (await aksiSesi(admin.api, sesiId, { action: 'SESUAIKAN_TES', alasan: 'uji: lowongan keliru dipetakan', versi: pratinjau.versi })) as {
+      ditambah?: string[];
+    };
+    expect(hasil.ditambah ?? []).toHaveLength(1);
 
-    const lama = await anon.post(`/api/candidate/${tokenDari(linkLama)}/attempt/x/start`);
-    expect([401, 403, 404]).toContain(lama.status());
+    // Link tetap sama — tidak ada token baru, tidak ada lencana "link baru belum dikirim".
+    const tokenSesudah = await prisma.testSession.findUniqueOrThrow({ where: { id: sesiId }, select: { tokenId: true, tokenHash: true, linkBaruSejak: true } });
+    expect([tokenSesudah.tokenId, tokenSesudah.tokenHash], 'link tetap sama').toEqual([tokenSebelum.tokenId, tokenSebelum.tokenHash]);
+    expect(tokenSesudah.linkBaruSejak).toBeNull();
 
-    const linkBaru = await kirimPsikotesEmail(admin, k, { ulang: true });
-    expect(linkBaru).not.toBe(linkLama);
-    await kerjakanTes(anon, linkBaru, { nama: k.nama, email: k.email, isiProfil: false });
+    // Kandidat memakai link YANG SAMA dan mengerjakan ketiga tes.
+    await kerjakanTes(anon, link, { nama: k.nama, email: k.email });
     const kode = (await hasilSesi(sesiId)).map((h) => h.testAttempt.testDefinition.code).sort();
     expect(kode).toEqual(['BELBIN', 'DISC', 'PAPI']);
 
-    // Sudah mulai → Sesuaikan tes ditolak (9i C7).
-    const k2 = await buatKandidat(admin, L.id, 'Sesuaikan Mulai');
-    await lolosCv(admin, k2);
-    const link2 = await kirimPsikotesEmail(admin, k2);
-    await kerjakanTes(anon, link2, { nama: k2.nama, email: k2.email, berhentiSetelahMulai: true });
-    await ditolak(admin.api, `/api/hrd/sessions/${await sesiDari(k2.id)}`, { action: 'SESUAIKAN_TES', alasan: 'uji: lowongan keliru dipetakan' });
+    // Sesi SELESAI → Ubah tes ditolak (409).
+    await ditolak(admin.api, `/api/hrd/sessions/${sesiId}`, { action: 'SESUAIKAN_TES', kode: ['PAPI', 'DISC', 'BELBIN', 'CFIT'], alasan: 'uji: tambah tes sesudah selesai' }, [409]);
   });
 
   test('prescreening dilepas SESUDAH "Lanjut" — gerbang tetap terbuka', async ({ admin }) => {
