@@ -13,6 +13,8 @@ const data = JSON.parse(readFileSync('uji/hasil/screenshot/_data.json', 'utf8'))
 const K = (l: string) => data.kandidat[l] as { nama: string; sLink?: string; sessionId?: string; lamaranId?: string };
 const dialog = (p: Page) => p.locator('[role="dialog"][aria-modal="true"]');
 const atas = (p: Page) => dialog(p).last();
+/** Kotak tanggal IsianTanggal (src/app/_ui/IsianTanggal.tsx:82) — teks dd/mm/yyyy. */
+const TANGGAL = 'input[placeholder="dd/mm/yyyy"]';
 const esc = async (p: Page, n = 5) => {
   for (let i = 0; i < n && (await dialog(p).count()); i++) {
     await p.keyboard.press('Escape');
@@ -149,7 +151,8 @@ async function inputWa(p: Page) {
   await sel.selectOption({ label: (await sel.locator('option', { hasText: /Psikotes Lima Tes/ }).first().innerText()).trim() });
   await d.locator('input[placeholder="Budi Santoso"]').fill('Contoh SS Formulir WA');
   await d.locator('input[type="email"]').first().fill('ss.formulirwa@contoh.test');
-  await d.locator('input[type="date"]').first().fill(new Date().toISOString().slice(0, 10));
+  // Isian tanggal = IsianTanggal (teks dd/mm/yyyy; input[type=date] di sebelahnya tersembunyi) — T120.
+  await d.locator(TANGGAL).first().fill(new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10).split('-').reverse().join('/'));
   // "Kirim link lewat" = <select> EMAIL/WA (TambahManual.tsx:741).
   await d.locator('select').filter({ has: p.locator('option[value="WA"]') }).first().selectOption('WA');
   await d.locator('input[placeholder="0812…"]').fill('0812 (WA)');
@@ -198,8 +201,14 @@ async function rincianSusulan(p: Page) {
     await foto(p, 'rincian-galat-kuota-anggaran', { folder: F, jenis: 'galat', tampak: 'Kuota 0 & anggaran min > maks → pesan galat (lokal, tidak disimpan)' });
   } else tidakTersedia('rincian-galat-kuota-anggaran', 'isian "Jumlah yang dicari" tidak ditemukan', F);
   await buka(p, `/hrd/pengaturan-lowongan/${data.lowongan.psikotes.id}`);
-  const cfit = p.locator('label, button, div[role="checkbox"]').filter({ hasText: /Tes CFIT/ }).first();
-  if (await cfit.count()) {
+  // Kartu tes = <button aria-pressed> (KartuPilih, RincianLowongan.tsx), judulnya
+  // nama tes dari database + samaran — dicari /CFIT/, bukan "Tes CFIT" tetap (T120).
+  // Paket yang sudah punya penerima link TERKUNCI (9i C1): kartunya mati, dan
+  // keadaan itu dicatat dengan sebab yang benar, bukan "tidak ditemukan".
+  const cfit = p.locator('button[aria-pressed]').filter({ hasText: /CFIT/ }).first();
+  if ((await cfit.count()) && (await cfit.isDisabled())) {
+    tidakTersedia('rincian-simpan-paket-berubah', 'paket psikotes lowongan ini terkunci (sudah ada penerima link, 9i C1) — tidak dibuka lewat jalan darurat', F);
+  } else if (await cfit.count()) {
     await cfit.click();
     await tunggu(400);
     if (await tekan(p, /^Simpan perubahan$/)) {
@@ -229,16 +238,16 @@ async function lainnya(p: Page) {
     await diam(p);
     for (let langkah = 0; langkah < 6; langkah++) {
       const d = atas(p);
-      for (const el of await d.locator('input[type=text], input:not([type]), textarea').all()) if (!(await el.inputValue().catch(() => 'x'))) await el.fill('Contoh isian').catch(() => undefined);
+      for (const el of await d.locator(`input[type=text]:not(${TANGGAL}), input:not([type]), textarea`).all()) if (!(await el.inputValue().catch(() => 'x'))) await el.fill('Contoh isian').catch(() => undefined);
       for (const el of await d.locator('input[type=email]').all()) await el.fill('kandidat@contoh.test').catch(() => undefined);
       for (const el of await d.locator('input[type=tel]').all()) await el.fill('081234567890').catch(() => undefined);
-      for (const el of await d.locator('input[type=date]').all()) await el.fill('2026-11-16').catch(() => undefined);
+      for (const el of await d.locator(TANGGAL).all()) await el.fill('16/11/2026').catch(() => undefined);
       for (const el of await d.locator('input[type=url]').all()) await el.fill('https://contoh.test').catch(() => undefined);
       for (const el of await d.locator('select').all()) await el.selectOption({ index: 1 }).catch(() => undefined);
       for (const el of await d.locator('input[type=radio]').all()) await el.check().catch(() => undefined);
       for (const el of await d.locator('input[type=checkbox]').all()) await el.check().catch(() => undefined);
       for (const b of await d.getByRole('button', { name: /^Ya$/ }).all()) await b.click().catch(() => undefined);
-      for (const el of await d.locator('input[inputmode=numeric]').all()) await el.fill('5000000').catch(() => undefined);
+      for (const el of await d.locator(`input[inputmode=numeric]:not(${TANGGAL})`).all()) await el.fill('5000000').catch(() => undefined);
       if (await tekan(d, /^Kirim jawaban$/)) break;
       if (!(await tekan(d, /^Lanjut$/))) break;
     }
@@ -258,8 +267,8 @@ async function formulirTerkirim(t: Page) {
   await buka(t, new URL(s).pathname);
   for (let i = 0; i < 8; i++) {
     const m = t.locator('main');
-    for (const el of await m.locator('input[type=text], input:not([type]), textarea').all()) if (!(await el.inputValue().catch(() => 'x'))) await el.fill('Contoh isian').catch(() => undefined);
-    for (const el of await m.locator('input[type=date]').all()) await el.fill('1998-01-01').catch(() => undefined);
+    for (const el of await m.locator(`input[type=text]:not(${TANGGAL}), input:not([type]), textarea`).all()) if (!(await el.inputValue().catch(() => 'x'))) await el.fill('Contoh isian').catch(() => undefined);
+    for (const el of await m.locator(TANGGAL).all()) await el.fill('01/01/1998').catch(() => undefined);
     for (const el of await m.locator('input[type=tel]').all()) await el.fill('081234567890').catch(() => undefined);
     for (const el of await m.locator('select').all()) await el.selectOption({ index: 1 }).catch(() => undefined);
     for (const el of await m.locator('input[type=radio]').all()) await el.check().catch(() => undefined);
