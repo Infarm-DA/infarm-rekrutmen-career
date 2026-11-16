@@ -81,6 +81,9 @@ const galatKonsol: string[] = [];
 const DISENGAJA = /Failed to fetch|ERR_INTERNET_DISCONNECTED|net::ERR_|Load failed|NetworkError/i;
 function pantau(page: Page, label: string) {
   page.on('console', (m) => {
+    // Langkah 1 SENGAJA memasukkan password salah: 401 dari halaman login itu
+    // yang diuji (BUG-007), bukan galat (16 November 2026).
+    if (label === 'hrd-login' && /status of 401/.test(m.text())) return;
     if (m.type() === 'error' && !DISENGAJA.test(m.text())) galatKonsol.push(`[${label}] ${m.text().slice(0, 200)}`);
   });
   page.on('pageerror', (e) => {
@@ -517,7 +520,10 @@ async function main() {
     const dialog = page.getByRole('dialog');
     await dialog.waitFor({ timeout: 60_000 });
     for (const nama of ['PAPI', 'DISC', 'Belbin', 'Kraepelin', 'CFIT']) {
-      periksa(`Tinjau hasil memuat ${nama}`, await dialog.getByText(new RegExp(nama)).first().isVisible(), '');
+      // Isi jendela dimuat SESUDAH jendelanya terbuka — ditunggu, bukan dibaca
+      // seketika (16 November 2026: kelima tab ada di layar, isVisible() terlalu cepat).
+      const ada = await dialog.getByText(new RegExp(nama)).first().waitFor({ state: 'visible', timeout: 30_000 }).then(() => true, () => false);
+      periksa(`Tinjau hasil memuat ${nama}`, ada, '');
     }
     await dialog.getByRole('tab', { name: /Kraepelin/ }).first().click().catch(() => undefined);
     await page.waitForTimeout(1_500);
@@ -576,8 +582,13 @@ async function main() {
   const semua = suratPutaranIni();
   const salahAlamat = semua.filter((s) => s.mode !== 'ALIHKAN' || (s.dikirimKe ?? '').toLowerCase() !== ALAMAT_ALIHAN_UJI);
   periksa(`semua surat dialihkan ke ${ALAMAT_ALIHAN_UJI}`, salahAlamat.length === 0, `${salahAlamat.length} menyimpang`);
-  const bukanUji = semua.filter((s) => s.tujuanAsli.some((t) => !t.toLowerCase().startsWith('uji-audit.e2e.')));
-  periksa('tujuan asli hanya alamat uji E2E', bukanUji.length === 0, bukanUji.map((s) => s.tujuanAsli.join(',')).join(' | '));
+  // Surat jadwal interview INTERNAL selalu ikut ke alamat pengirim aplikasi
+  // (penerimaInternalInterview, src/lib/mailer.ts:518–538) — di staging itu kotak
+  // pengirim (SMTP_FROM_EMAIL). Rancangan aplikasi, bukan kebocoran; suratnya
+  // tetap dialihkan. Diizinkan 16 November 2026.
+  const pengirim = (process.env.SMTP_FROM_EMAIL ?? '').toLowerCase();
+  const bukanUji = semua.filter((s) => s.tujuanAsli.some((t) => !t.toLowerCase().startsWith('uji-audit.e2e.') && t.toLowerCase() !== pengirim));
+  periksa('tujuan asli hanya alamat uji E2E (+ pengirim aplikasi untuk surat internal)', bukanUji.length === 0, bukanUji.map((s) => s.tujuanAsli.join(',')).join(' | '));
   periksa(`total surat < ${BATAS_SURAT}`, semua.length < BATAS_SURAT, `${semua.length} surat`);
   periksa('konsol peramban tanpa galat', galatKonsol.length === 0, galatKonsol.slice(0, 5).join(' | '));
   const logBaru = existsSync(LOG_SERVER) ? readFileSync(LOG_SERVER).subarray(ukuranAwalLog).toString('utf8') : '';
