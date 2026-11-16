@@ -278,7 +278,7 @@ test.describe.serial('M1', () => {
     await page.goto('/hrd/template-pesan?tab=prescreening');
     await expect(page.getByRole('link', { name: new RegExp(ctx.buka!.nama) })).toBeVisible();
     await expect(page.getByRole('link', { name: new RegExp(ctx.tutup!.nama) })).toHaveCount(0);
-    await page.getByRole('link', { name: /lowongan ditutup tidak ditampilkan/ }).click();
+    await page.getByRole('link', { name: /lowongan ditutup( tanpa kandidat di Lolos CV)? tidak ditampilkan/ }).click();
     await expect(page.getByRole('link', { name: new RegExp(ctx.tutup!.nama) })).toBeVisible();
     await tangkap(page, 'template-pesan-ditutup');
   });
