@@ -19,7 +19,7 @@ import {
  *
  * Sejak B1 (hari yang sama) muat ulang tidak menghentikannya: komponen ini
  * melanjutkan kiriman tersimpan saat halaman HRD dibuka (`lanjutkanTersimpan`).
- * Karena itu tidak ada lagi pertanyaan sebelum muat ulang.
+ * Sejak T016 (17 November 2026) menutup tab/browser tetap ditanyakan dulu.
  */
 export function NotifikasiKirim() {
   const daftar = useSyncExternalStore(langganKiriman, bacaKiriman, bacaKirimanServer);
@@ -33,9 +33,15 @@ export function NotifikasiKirim() {
     return () => window.clearInterval(t);
   }, []);
 
+  // T016 (17 November 2026): SEMUA kiriman yang belum selesai ditanyakan dulu
+  // sebelum tab/browser ditutup. Antrean B1 tersimpan di browser ini saja —
+  // browser yang ditutup menghentikannya sampai halaman HRD dibuka lagi di
+  // browser yang SAMA (uji massal M10: 2 dari 4 tidak diproses, tanpa nama).
+  // Muat ulang tetap aman (dilanjutkan), tapi browser tidak bisa membedakan muat
+  // ulang dari menutup tab, jadi keduanya ditanyakan.
   // Tindakan massal Progress rekrutmen tidak tersimpan: muat ulang & tutup tab
   // menghentikannya, jadi ditanyakan dulu selama masih berjalan.
-  const tahan = daftar.some((k) => k.tahanMuatUlang && !k.hasil);
+  const tahan = daftar.some((k) => !k.hasil);
   useEffect(() => {
     if (!tahan) return;
     const f = (e: BeforeUnloadEvent) => {
@@ -101,11 +107,13 @@ export function NotifikasiKirim() {
               </div>
               <div className="mt-2 flex items-center justify-between gap-2">
                 <p className="text-meta text-tinta-redup">
-                  {k.berhenti
+                  {k.putus && !k.berhenti
+                    ? 'Koneksi terputus. Mencoba lagi otomatis.'
+                    : k.berhenti
                     ? 'Berhenti setelah kandidat ini.'
                     : k.tahanMuatUlang
                       ? 'Boleh pindah halaman. Jangan muat ulang.'
-                      : 'Jendela boleh ditutup. Muat ulang tidak menghentikannya.'}
+                      : 'Muat ulang aman. Jangan tutup browser sampai selesai.'}
                 </p>
                 {!k.berhenti && (
                   <button type="button" onClick={() => hentikanKiriman(k.id)} className={kelasTombol('bahayaGaris', 'kecil')}>

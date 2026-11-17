@@ -78,6 +78,8 @@ export type KirimanBerjalan = {
   dilanjutkan: boolean;
   /** Tidak tersimpan (tindakan massal Progress rekrutmen): muat ulang menghentikannya, jadi ditanyakan dulu. */
   tahanMuatUlang?: boolean;
+  /** T019: koneksi putus, sedang menunggu server menjawab lagi. */
+  putus?: boolean;
   hasil: { teks: string; gagal: string[] } | null;
 };
 
@@ -219,9 +221,30 @@ function catatJawaban(s: SpekKiriman, b: ButirKirim, r: JawabanButir) {
   else s.gagal.push(`${b.nama}: link sudah dibuat, tapi gagal masuk antrean. Salin linknya lewat menu ⋯ → Salin link, lalu kirim sendiri.`);
 }
 
-function susunRingkas(s: SpekKiriman, tidakDiproses: string[]): string {
+/**
+ * Tempat HRD mengulang kandidat yang belum diproses (T019, 17 November 2026).
+ * Yang belum diproses tetap di tabnya: prescreening di Lolos CV, link psikotes
+ * di Psikotes, Tidak lolos di tab asal kandidat.
+ */
+export function tempatUlang(jenis: JenisCatatanKirim): string {
+  if (jenis === 'PRESCREENING' || jenis === 'PRESCREENING_WA') return 'Kirim ulang dari tab Lolos CV di Progress rekrutmen.';
+  if (jenis === 'PSIKOTES') return 'Kirim ulang dari tab Psikotes di Progress rekrutmen.';
+  return 'Ulangi Tidak lolos dari tab asalnya di Progress rekrutmen.';
+}
+
+/** Kalimat "server tidak menjawab" beserta nama yang belum diproses dan tempat mengulangnya. */
+function kalimatServerDiam(jenis: JenisCatatanKirim, nama: string[]): string {
+  return `Server tidak menjawab. Belum diproses: ${nama.join(', ')}. ${tempatUlang(jenis)}`;
+}
+
+function susunRingkas(s: SpekKiriman, tidakDiproses: string[], sebab: 'HENTI' | 'PUTUS' = 'HENTI'): string {
   const dulu = s.sebelumMuatUlang > 0 ? ` ${s.sebelumMuatUlang} sudah diproses sebelum halaman dimuat ulang.` : '';
-  const henti = (sisa: string) => (tidakDiproses.length > 0 ? ` Dihentikan. ${sisa}: ${tidakDiproses.join(', ')}.` : '');
+  const henti = (sisa: string) =>
+    tidakDiproses.length === 0
+      ? ''
+      : sebab === 'PUTUS'
+        ? ` ${kalimatServerDiam(s.jenisCatatan, tidakDiproses)}`
+        : ` Dihentikan. ${sisa}: ${tidakDiproses.join(', ')}.`;
   if (s.jenisHasil === 'TIDAK_LOLOS') {
     return (
       `${s.n} kandidat ditandai tidak lolos (tercatat “gugur di ${s.tahapTeks ?? '-'}”).` +
@@ -241,32 +264,89 @@ function susunRingkas(s: SpekKiriman, tidakDiproses: string[]): string {
   return `${s.n} pesan siap di antrean WhatsApp. Buka lewat tombol “Antrean WhatsApp” di tabnya.` + dulu + henti('Belum disiapkan');
 }
 
+/** Jeda antar percobaan saat koneksi putus, lalu berhenti setelah batasnya. */
+const JEDA_PUTUS_MS = [2_000, 5_000, 10_000] as const;
+const BATAS_PUTUS_MS = 180_000;
+
+/**
+ * T019 (17 November 2026): menunggu server kembali menjawab untuk satu butir.
+ * Sebelum mengirim ulang, server ditanya dulu (`STATUS_KIRIM`) apakah butir
+ * ini ternyata sudah diproses — permintaan yang terputus bisa sampai ke server
+ * walau jawabannya tidak pernah kembali. Tanpa pertanyaan itu, kiriman ulang
+ * menerbitkan link kedua atau mengirim surat dua kali.
+ */
+async function tungguSambung(s: SpekKiriman, b: ButirKirim): Promise<JawabanButir | 'BERHENTI' | 'HABIS'> {
+  const mulai = Date.now();
+  ubah(s.id, { putus: true });
+  try {
+    for (let ke = 0; Date.now() - mulai < BATAS_PUTUS_MS; ke++) {
+      await new Promise((selesai) => window.setTimeout(selesai, JEDA_PUTUS_MS[Math.min(ke, JEDA_PUTUS_MS.length - 1)]));
+      if (daftar.find((k) => k.id === s.id)?.berhenti) return 'BERHENTI';
+      s.detak = Date.now();
+      simpanSpek(s);
+      const st = await minta('/api/hrd/kiriman', {
+        action: 'STATUS_KIRIM',
+        jenis: s.jenisCatatan,
+        lamaranIds: [b.lamaranId],
+        sejak: s.mulai,
+      });
+      if (!st.ok) continue;
+      if (((st.json.diproses as string[] | undefined) ?? []).includes(b.lamaranId)) {
+        return { ok: true, status: 200, json: { sudahDiproses: true } };
+      }
+      const r = await minta(b.url, b.body);
+      if (r.status !== null) return r;
+    }
+    return 'HABIS';
+  } finally {
+    ubah(s.id, { putus: false });
+  }
+}
+
 async function laksanakan(s: SpekKiriman, padaButir?: (b: ButirKirim, r: JawabanButir) => void): Promise<HasilKiriman> {
   const detak = window.setInterval(() => {
     s.detak = Date.now();
     simpanSpek(s);
   }, 10_000);
   const tidakDiproses: string[] = [];
+  const sisa = () => s.butir.filter((x) => !s.dicoba.includes(x.lamaranId)).map((x) => x.nama);
+  let sebab: 'HENTI' | 'PUTUS' = 'HENTI';
   try {
     for (const b of s.butir) {
       if (s.dicoba.includes(b.lamaranId)) continue;
       if (daftar.find((k) => k.id === s.id)?.berhenti) {
-        tidakDiproses.push(...s.butir.filter((x) => !s.dicoba.includes(x.lamaranId)).map((x) => x.nama));
+        tidakDiproses.push(...sisa());
         break;
       }
       ubah(s.id, { selesai: s.dicoba.length });
-      const r = await minta(b.url, b.body);
-      catatJawaban(s, b, r);
+      let r = await minta(b.url, b.body);
+      if (r.status === null) {
+        // T019: jaringan/server putus. Dulu butir ini langsung dicatat gagal dan
+        // sisa daftar ikut habis dalam hitungan detik. Sekarang ditunggu.
+        const t = await tungguSambung(s, b);
+        if (t === 'BERHENTI' || t === 'HABIS') {
+          sebab = t === 'HABIS' ? 'PUTUS' : 'HENTI';
+          tidakDiproses.push(...sisa());
+          break;
+        }
+        r = t;
+      }
+      if (r.json.sudahDiproses === true) {
+        // Permintaan yang terputus ternyata sudah sampai server: tidak dikirim lagi.
+        s.n += 1;
+      } else {
+        catatJawaban(s, b, r);
+        padaButir?.(b, r);
+      }
       s.dicoba.push(b.lamaranId);
       s.detak = Date.now();
       simpanSpek(s);
-      padaButir?.(b, r);
     }
   } finally {
     window.clearInterval(detak);
   }
   hapusSpek(s.id);
-  const ringkas = susunRingkas(s, tidakDiproses);
+  const ringkas = susunRingkas(s, tidakDiproses, sebab);
   ubah(s.id, { selesai: Math.min(s.dicoba.length, s.butir.length), hasil: { teks: ringkas, gagal: [...s.gagal, ...s.dilewati] } });
   return { n: s.n, gagal: s.gagal, dilewati: s.dilewati, tidakDiproses, ringkas };
 }
@@ -398,7 +478,10 @@ export async function lanjutkanTersimpan(): Promise<void> {
       hapusSpek(s.id);
       ubah(s.id, {
         hasil: {
-          teks: 'Pengiriman sebelum muat ulang tidak bisa dilanjutkan karena server tidak menjawab. Periksa tabnya, lalu kirim lagi yang belum.',
+          teks:
+            'Pengiriman sebelum muat ulang tidak bisa dilanjutkan karena server tidak menjawab.' +
+            ` Belum diproses: ${s.butir.filter((b) => !s.dicoba.includes(b.lamaranId)).map((b) => b.nama).join(', ')}.` +
+            ` ${tempatUlang(s.jenisCatatan)}`,
           gagal: [...s.gagal, ...s.dilewati],
         },
       });
