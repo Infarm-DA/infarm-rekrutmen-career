@@ -18,6 +18,7 @@ import {
 } from '@/lib/labels';
 import { Pil } from '../../_ui/Panel';
 import { kelasTombol } from '../../_ui/Tombol';
+import { useSiap } from '@/app/_ui/useSiap';
 import { KELAS_ISIAN, KELAS_LABEL } from '../../_ui/Isian';
 import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 import { PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
@@ -96,6 +97,7 @@ export function TahapanPanel(p: TahapanProps) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const siap = useSiap();
 
   // --- keadaan kotak isian ---
   const [ubahOffer, setUbahOffer] = useState(p.offerStatus === null);
@@ -159,6 +161,11 @@ export function TahapanPanel(p: TahapanProps) {
         <strong>Bagian ini tidak mengirim surat apa pun.</strong> Anda hanya mencatat kejadiannya.
       </p>
 
+      {/* Isian & tombol mati sampai halaman siap (17 November 2026, uji klik di HP
+          lambat). Isian penawaran & masuk kerja tampil saat halaman dibuka dan
+          semuanya terkendali state: ketikan sebelum siap tampak di kotak tapi
+          tidak masuk state, lalu Simpan menyimpan yang kosong. */}
+      <fieldset disabled={!siap} className="min-w-0">
       {error && <p className="mt-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{error}</p>}
 
       {/* ============ 1. HASIL WAWANCARA ============ */}
@@ -485,6 +492,7 @@ export function TahapanPanel(p: TahapanProps) {
             : 'Catat penawaran dulu. Tahap masuk kerja muncul setelah penawarannya diterima.'}
         </p>
       )}
+      </fieldset>
     </section>
   );
 }
@@ -576,14 +584,16 @@ function Tombol({
   busy: boolean;
   batal: (() => void) | null;
 }) {
+  const siap = useSiap();
   return (
     <div className="mt-3 flex flex-wrap gap-2">
       <button
         onClick={simpan}
-        disabled={matikan || busy}
+        disabled={matikan || busy || !siap}
+        aria-busy={!siap || busy}
         className={kelasTombol('utama', 'sedang')}
       >
-        {busy ? 'Menyimpan…' : 'Simpan'}
+        {!siap ? 'Memuat…' : busy ? 'Menyimpan…' : 'Simpan'}
       </button>
       {batal && (
         <button onClick={batal} className={kelasTombol('sekunder', 'sedang')}>
