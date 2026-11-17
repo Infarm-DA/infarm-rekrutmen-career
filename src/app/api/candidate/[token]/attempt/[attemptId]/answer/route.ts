@@ -3,7 +3,16 @@ import { pesanIsian } from '@/lib/galat-klien';
 import { NextResponse } from 'next/server';
 import { ScoringMethod, TestType } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
-import { assertAttemptOpen, resolveCandidateSession, timeState } from '@/lib/candidate-session';
+import { createHmac } from 'node:crypto';
+import { env } from '@/lib/env';
+import { buatTiket, LABEL_TIKET, periksaTiket } from '@/lib/tiket-jawaban';
+import {
+  assertAttemptOpen,
+  recalculateQuietly,
+  resolveCandidateSession,
+  resolveSesiTiket,
+  timeState,
+} from '@/lib/candidate-session';
 import { bacaBagianCfit, KELONGGARAN_BAGIAN_DETIK } from '@/lib/cfit';
 import {
   answerPayloadSchema,
@@ -23,11 +32,49 @@ import {
  */
 const GRACE_MS = 3_000;
 
+/** Tes yang jawabannya boleh bertiket (`tiket-jawaban.ts`). Kraepelin tidak: K8a. */
+const TIPE_BERTIKET = new Set<TestType>([TestType.PAPI_KOSTICK, TestType.DISC, TestType.BELBIN, TestType.CFIT]);
+
+/** Kunci tiket, diturunkan dari CANDIDATE_TOKEN_SECRET dengan label tetap (pola `screening-token.ts`). */
+let kunciTiketCache: Buffer | null = null;
+function kunciTiket(): Buffer {
+  kunciTiketCache ??= createHmac('sha256', env.CANDIDATE_TOKEN_SECRET).update(LABEL_TIKET).digest();
+  return kunciTiketCache;
+}
+
+/**
+ * Isi soal ini di server sudah SAMA dengan yang dikirim? Disertakan pada
+ * penolakan TIME_UP/CLOSED supaya peramban tidak menghitung jawaban yang
+ * ternyata sudah sampai (jawaban servernya saja yang hilang) sebagai "tidak
+ * terkirim". Gagal membaca = `false` (arah salahnya: terhitung tidak terkirim).
+ */
+async function sudahTersimpan(attemptId: string, testItemId: string, jawaban: unknown): Promise<boolean> {
+  try {
+    const ada = await prisma.rawResponse.findUnique({
+      where: { testAttemptId_testItemId: { testAttemptId: attemptId, testItemId } },
+      select: { answer: true },
+    });
+    return ada !== null && JSON.stringify(ada.answer) === JSON.stringify(jawaban);
+  } catch {
+    return false;
+  }
+}
+
 export async function POST(
   req: Request,
   { params }: { params: { token: string; attemptId: string } },
 ) {
-  const guard = await resolveCandidateSession(params.token);
+  // Jam TIBA permintaan ini — dasar `isLate`, `answeredAt`, dan tiket (17 November 2026).
+  const tibaMs = Date.now();
+
+  // Badan dibaca LEBIH DULU (17 November 2026): tiket di dalamnya menentukan
+  // apakah attempt yang sudah tertutup karena waktu masih boleh menerima jawaban ini.
+  const parsed = answerPayloadSchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) {
+    return NextResponse.json({ message: 'Payload tidak valid.' }, { status: 400 });
+  }
+
+  const guard = parsed.data.tiket ? await resolveSesiTiket(params.token) : await resolveCandidateSession(params.token);
   if (!guard.ok) {
     return NextResponse.json({ message: 'Sesi tidak valid.', code: guard.error }, { status: 403 });
   }
@@ -43,26 +90,51 @@ export async function POST(
     include: { testDefinition: { select: { type: true, scoringMethod: true, config: true } } },
   });
 
-  if (attempt.status !== 'IN_PROGRESS' || !attempt.deadlineAt) {
+  /**
+   * Tiket (K05, 17 November 2026): hanya PAPI, DISC, Belbin, CFIT — Kraepelin
+   * kotak sudah punya batas luar 11 menit (K8a). Sah = jawaban yang SAMA sudah
+   * pernah tiba di server sebelum batas + 3 detik, lalu gagal disimpan.
+   */
+  const bolehTiket = TIPE_BERTIKET.has(attempt.testDefinition.type);
+  const tiket =
+    parsed.data.tiket && bolehTiket && attempt.deadlineAt
+      ? periksaTiket(
+          kunciTiket(),
+          parsed.data.tiket,
+          { attemptId: attempt.id, testItemId: parsed.data.testItemId, jawaban: parsed.data.answer },
+          { sekarangMs: tibaMs, batasMs: attempt.deadlineAt.getTime(), kelonggaranTibaMs: GRACE_MS },
+        )
+      : null;
+  const tiketSah = tiket?.sah === true ? tiket : null;
+  /** Jam yang dicatat untuk jawaban ini: jam tiba PERTAMA kalau bertiket. */
+  const jamJawab = tiketSah ? tiketSah.tibaMs : tibaMs;
+  /** Attempt yang ditutup karena WAKTU (bukan oleh kandidat) masih menerima jawaban bertiket. */
+  const tertutupWaktu = attempt.status === 'AUTO_SUBMITTED' || attempt.status === 'EXPIRED';
+
+  if (!attempt.deadlineAt || (attempt.status !== 'IN_PROGRESS' && !(tiketSah && tertutupWaktu))) {
     return NextResponse.json(
-      { message: 'Test tidak sedang berjalan.', code: 'CLOSED' },
+      {
+        message: 'Test tidak sedang berjalan.',
+        code: 'CLOSED',
+        tersimpan: await sudahTersimpan(attempt.id, parsed.data.testItemId, parsed.data.answer),
+      },
       { status: 409 },
     );
   }
 
-  const overdueMs = Date.now() - attempt.deadlineAt.getTime();
-  if (overdueMs > GRACE_MS) {
+  const overdueMs = jamJawab - attempt.deadlineAt.getTime();
+  if (!tiketSah && tibaMs - attempt.deadlineAt.getTime() > GRACE_MS) {
     // Waktu habis menurut SERVER — tutup di sini, apa pun yang dikirim client.
     const closed = await assertAttemptOpen(params.attemptId);
     return NextResponse.json(
-      { message: 'Waktu sudah habis.', code: 'TIME_UP', time: timeState(closed.attempt) },
+      {
+        message: 'Waktu sudah habis.',
+        code: 'TIME_UP',
+        time: timeState(closed.attempt),
+        tersimpan: await sudahTersimpan(attempt.id, parsed.data.testItemId, parsed.data.answer),
+      },
       { status: 409 },
     );
-  }
-
-  const parsed = answerPayloadSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) {
-    return NextResponse.json({ message: 'Payload tidak valid.' }, { status: 400 });
   }
 
   const item = await prisma.testItem.findUnique({
@@ -202,7 +274,9 @@ export async function POST(
        * bawahnya tidak perlu: barisnya baru ada setelah bagiannya dimulai, jadi
        * "terlalu awal" tidak mungkin terjadi.
        */
-      const lewatDetik = (Date.now() - baris.deadlineAt.getTime()) / 1000;
+      // Dihitung dari jam TIBA (17 November 2026): jawaban bertiket dinilai pada
+      // saat ia pertama sampai — tiketnya hanya terbit kalau pemeriksaan ini lolos saat itu.
+      const lewatDetik = (jamJawab - baris.deadlineAt.getTime()) / 1000;
       /**
        * BUG-032: bagian yang DITUTUP kandidat sendiri (Lanjut / Kirim, batasnya
        * dimajukan ke jam tutup) tidak mendapat kelonggaran jaringan — dulu
@@ -365,10 +439,29 @@ export async function POST(
    * ulang di bawah kunci itu. `closeAttempt()` mengunci baris yang sama, jadi
    * keduanya bergiliran: yang satu selalu melihat hasil yang lain.
    */
-  const tertulis = await prisma.$transaction(async (tx) => {
+  /**
+   * Penyimpanan yang TAHAN (K05, 17 November 2026). Bawaan Prisma 5 untuk
+   * transaksi interaktif 5 detik; semua jawaban satu attempt mengantre di kunci
+   * yang sama, dan dari jaringan yang lambat transaksi di ujung antrean lewat
+   * 5 detik (P2028) lalu jadi 500 mentah. Sekarang 10 detik, dan galatnya
+   * dijawab 503 beserta TIKET (jaring terakhir, `tiket-jawaban.ts`).
+   */
+  let tertulis: 'TUTUP' | 'SAMA' | 'TERKUNCI' | 'URUTAN' | 'OK';
+  let ditulisKeTertutup = false;
+  try {
+  tertulis = await prisma.$transaction(async (tx) => {
     const [kini] = await tx.$queryRaw<{ status: string }[]>`
       SELECT status::text AS status FROM test_attempts WHERE id = ${attempt.id} FOR UPDATE`;
-    if (kini?.status !== 'IN_PROGRESS') return 'TUTUP' as const;
+    const tutupKarenaWaktu = kini?.status === 'AUTO_SUBMITTED' || kini?.status === 'EXPIRED';
+    if (kini?.status !== 'IN_PROGRESS' && !(tiketSah && tutupKarenaWaktu)) return 'TUTUP' as const;
+    if (kini?.status !== 'IN_PROGRESS') {
+      // Jawaban bertiket ke attempt yang sudah ditutup karena waktu: ia kini
+      // punya jawaban, jadi bukan lagi "habis tanpa jawaban".
+      ditulisKeTertutup = true;
+      if (kini?.status === 'EXPIRED') {
+        await tx.testAttempt.update({ where: { id: attempt.id }, data: { status: 'AUTO_SUBMITTED' } });
+      }
+    }
     const gridKotak = attempt.testDefinition.scoringMethod === ScoringMethod.KRAEPELIN_GRID_ACCURACY;
     /**
      * BUG-022: "jawaban Kraepelin kotak tidak bisa diubah" dibaca ulang DI
@@ -406,21 +499,53 @@ export async function POST(
         testItemId: item.id,
         itemNumber: item.itemNumber,
         answer: answer as object,
+        ...(tiketSah ? { answeredAt: new Date(jamJawab) } : {}),
         isLate: overdueMs > 0,
         timeSpentMs: parsed.data.timeSpentMs ?? null,
       },
       update: {
         answer: answer as object,
-        answeredAt: new Date(),
+        answeredAt: tiketSah ? new Date(jamJawab) : new Date(),
         isLate: overdueMs > 0,
         timeSpentMs: parsed.data.timeSpentMs ?? null,
       },
     });
     return 'OK' as const;
-  });
-  if (tertulis === 'TUTUP') {
-    return NextResponse.json({ message: 'Test tidak sedang berjalan.', code: 'CLOSED' }, { status: 409 });
+  }, { maxWait: 5_000, timeout: 10_000 });
+  } catch (galat) {
+    console.error(`[answer] penyimpanan gagal untuk attempt ${attempt.id}:`, galat);
+    return NextResponse.json(
+      {
+        message: 'Jawaban belum tersimpan. Dikirim ulang otomatis.',
+        code: 'SIMPAN_GAGAL',
+        // Tiket hanya untuk tes bertiket; jam tibanya jam tiba PERTAMA kalau
+        // ini sudah ulangan bertiket, supaya kelonggarannya tidak bergeser.
+        ...(bolehTiket
+          ? {
+              tiket: buatTiket(
+                kunciTiket(),
+                { attemptId: attempt.id, testItemId: parsed.data.testItemId, jawaban: parsed.data.answer },
+                jamJawab,
+              ),
+            }
+          : {}),
+      },
+      { status: 503 },
+    );
   }
+  if (tertulis === 'TUTUP') {
+    return NextResponse.json(
+      {
+        message: 'Test tidak sedang berjalan.',
+        code: 'CLOSED',
+        tersimpan: await sudahTersimpan(attempt.id, parsed.data.testItemId, parsed.data.answer),
+      },
+      { status: 409 },
+    );
+  }
+  // Attempt yang sudah dinilai: skornya dihitung ulang dengan jawaban yang
+  // baru masuk (jalur yang sama dengan penutupan biasa; tidak pernah melempar).
+  if (ditulisKeTertutup) await recalculateQuietly(attempt.id);
   if (tertulis === 'TERKUNCI') {
     return NextResponse.json(
       { message: 'Jawaban soal ini sudah tersimpan dan tidak dapat diubah.', code: 'JAWABAN_TERKUNCI' },

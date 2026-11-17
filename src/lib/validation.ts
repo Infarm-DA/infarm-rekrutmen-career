@@ -170,4 +170,6 @@ export const answerPayloadSchema = z.object({
   /** Bentuknya tergantung jenis test; divalidasi lagi per jenis di route. */
   answer: z.unknown(),
   timeSpentMs: z.number().int().nonnegative().max(3_600_000, PESAN_JAWABAN).optional(),
+  /** Tiket dari jawaban 503 sebelumnya (`tiket-jawaban.ts`) — hanya sah untuk isi yang sama. */
+  tiket: z.string().max(200).optional(),
 });

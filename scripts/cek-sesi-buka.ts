@@ -50,6 +50,7 @@ import {
   type PengerjaanUntukBuka,
 } from '../src/lib/sesi-buka';
 import { susunRiwayatSesi, teksPerpanjang } from '../src/lib/riwayat-sesi';
+import { buatTiket, KELONGGARAN_TIKET_MS, periksaTiket } from '../src/lib/tiket-jawaban';
 import { isAttemptFinished } from '../src/lib/attempt-status';
 import { gerbangTesTeknis, isianBakuDariDataDiri, keteranganTesTeknis, sesiSelesai } from '../src/lib/alur-gabung';
 import {
@@ -493,7 +494,8 @@ console.log('\nJawaban tidak tertulis sesudah attempt ditutup (BUG-009, 28 Oktob
 {
   const rute = readFileSync('src/app/api/candidate/[token]/attempt/[attemptId]/answer/route.ts', 'utf8');
   benar('route answer mengunci baris attempt sebelum menulis', rute.includes('FROM test_attempts WHERE id = ${attempt.id} FOR UPDATE'));
-  benar('...dan menolak (409 CLOSED) kalau di bawah kunci sudah tidak IN_PROGRESS', rute.includes("if (kini?.status !== 'IN_PROGRESS') return 'TUTUP' as const;"));
+  // K05 (17 November 2026): satu pengecualian yang disengaja — attempt yang ditutup karena WAKTU menerima jawaban BERTIKET.
+  benar('...dan menolak (409 CLOSED) kalau di bawah kunci sudah tidak IN_PROGRESS (kecuali bertiket & tertutup karena waktu)', rute.includes("if (kini?.status !== 'IN_PROGRESS' && !(tiketSah && tutupKarenaWaktu)) return 'TUTUP' as const;"));
   // BUG-023: urutan Kraepelin kotak, dibaca di bawah kunci yang sama, hanya attempt baru.
   const iKunci = rute.indexOf('FOR UPDATE');
   const iUrutan = rute.indexOf('if (item.itemNumber !== sudah + 1)');
@@ -982,6 +984,32 @@ console.log('\nTes disusun khusus per kandidat (keputusan HRD 12 November 2026)'
   benar('kandidat: tes yang sudah dikeluarkan kembali ke daftar tes, bukan 404', halTes.includes('if (!inSession) redirect(') && !halTes.includes('notFound('));
   const uk = readFileSync('src/app/hrd/_ui/UbahTesKirim.tsx', 'utf8');
   benar('jendela kirim: "Jadikan paket lowongan" lewat route PAKET yang sama, dengan darurat kalau terkunci', uk.includes("action: 'PAKET'") && uk.includes('darurat: { alasan'));
+}
+
+
+console.log('\n== K05: tiket jawaban (kelonggaran 60 dtk, hanya jawaban yang tiba sebelum batas) ==');
+{
+  const kunci = Buffer.from('kunci-uji-tiket-0123456789abcdef');
+  const d = { attemptId: 'att1', testItemId: 'soal1', jawaban: { choice: 'A' } };
+  const batasMs = 1_000_000;
+  const o = (sekarangMs: number) => ({ sekarangMs, batasMs, kelonggaranTibaMs: 3_000 });
+  const t = buatTiket(kunci, d, batasMs - 500);
+  sama('tiket sah: isi sama, 30 dtk sesudah batas', periksaTiket(kunci, t, d, o(batasMs + 30_000)), { sah: true, tibaMs: batasMs - 500 });
+  sama('isi jawaban diganti: ditolak', periksaTiket(kunci, t, { ...d, jawaban: { choice: 'B' } }, o(batasMs + 30_000)).sah, false);
+  sama('soal lain: ditolak', periksaTiket(kunci, t, { ...d, testItemId: 'soal2' }, o(batasMs + 30_000)).sah, false);
+  sama('attempt lain: ditolak', periksaTiket(kunci, t, { ...d, attemptId: 'att2' }, o(batasMs + 30_000)).sah, false);
+  sama('kunci lain (tiket palsu): ditolak', periksaTiket(Buffer.from('kunci-lain-0123456789abcdef-xyz'), t, d, o(batasMs + 30_000)).sah, false);
+  const jamDiubah = t.replace(/^\d+/, String(batasMs + 50_000));
+  sama('jam tiba diubah di tiket: tanda tangan tidak cocok', periksaTiket(kunci, jamDiubah, d, o(batasMs + 30_000)), { sah: false, alasan: 'TANDA_TANGAN' });
+  sama('lewat kelonggaran 60 dtk: ditolak', periksaTiket(kunci, t, d, o(batasMs + KELONGGARAN_TIKET_MS + 1)), { sah: false, alasan: 'KELONGGARAN_HABIS' });
+  sama('tiba > batas + 3 dtk: tidak pernah sah', periksaTiket(kunci, buatTiket(kunci, d, batasMs + 3_001), d, o(batasMs + 10_000)), { sah: false, alasan: 'TIBA_LEWAT' });
+  sama('bentuk rusak: ditolak', periksaTiket(kunci, 'abc', d, o(batasMs)), { sah: false, alasan: 'BENTUK' });
+  sama('kelonggaran tiket = 60 detik (keputusan pemilik)', KELONGGARAN_TIKET_MS, 60_000);
+  const rute = readFileSync('src/app/api/candidate/[token]/attempt/[attemptId]/answer/route.ts', 'utf8');
+  benar('route: Kraepelin tidak bertiket', !/TIPE_BERTIKET = new Set<TestType>\(\[[^\]]*KRAEPELIN/.test(rute));
+  benar('route: transaksi jawaban berbatas 10 dtk', rute.includes('{ maxWait: 5_000, timeout: 10_000 }'));
+  benar('route: galat penyimpanan = 503, bukan 500 mentah', rute.includes("code: 'SIMPAN_GAGAL'") && rute.includes('{ status: 503 }'));
+  benar('route: tanpa tiket tetap ditutup sesudah batas + 3 dtk', rute.includes('if (!tiketSah && tibaMs - attempt.deadlineAt.getTime() > GRACE_MS)'));
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);

@@ -100,6 +100,26 @@ export async function resolveCandidateSession(publicToken: string): Promise<Guar
 }
 
 /**
+ * Guard untuk jawaban yang membawa TIKET (`tiket-jawaban.ts`, 17 November
+ * 2026). Sama persis dengan `resolveCandidateSession()`, kecuali sesi yang
+ * sudah COMPLETED diterima: kalau tes bertiket itu tes terakhir di sesinya,
+ * penutupan karena waktu habis membuat sesinya selesai sebelum ulangan
+ * bertiketnya tiba. Tiketnya sendiri diperiksa route — tanpa tiket sah,
+ * jawaban tetap ditolak seperti biasa.
+ */
+export async function resolveSesiTiket(publicToken: string): Promise<GuardResult> {
+  const parsed = bacaTokenSah(publicToken);
+  if (!parsed) return { ok: false, error: 'INVALID_TOKEN' };
+
+  const session = await loadSession(parsed.tokenId);
+  const galat = await periksaSesi(parsed.signature, session);
+  if (galat === 'ALREADY_COMPLETED' && session) return { ok: true, session };
+  if (galat || !session) return { ok: false, error: galat ?? 'NOT_FOUND' };
+
+  return { ok: true, session };
+}
+
+/**
  * Guard untuk /time — dipanggil tiap 15 detik selama tes berjalan, jadi yang
  * dibaca hanya kolom sesi untuk pemeriksaan di atas plus SATU attempt yang
  * ditanyakan, dalam satu kueri. Pemeriksaannya `periksaSesi()` yang sama
