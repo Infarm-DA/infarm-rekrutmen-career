@@ -485,8 +485,10 @@ export default function RincianLowongan({
             )}
           </ul>
           <p className="mt-3 text-meta leading-relaxed text-tinta-redup">
-            Untuk paket baru, pakai <strong>Sesuaikan tes</strong> di tab Psikotes. Link lamanya
-            ikut mati.
+            {/* T107 (17 November 2026): "Sesuaikan tes" sudah jadi "Ubah tes" — khusus
+                admin, link tetap sama (LamaranList.tsx, 12 November 2026). */}
+            Untuk paket baru, admin memakai <strong>Ubah tes</strong> di menu ⋯ tab Psikotes. Linknya
+            tetap sama.
           </p>
           </>
           )}
