@@ -95,7 +95,8 @@ const bodySchema = z.discriminatedUnion('action', [
     jam: z.string().regex(POLA_JAM),
     alasan: z.string().max(2000).optional(),
   }),
-  z.object({ action: z.literal('RELINK') }),
+  // T010 (17 November 2026): RELINK sama dengan GANTI_LINK — khusus admin, alasan wajib.
+  z.object({ action: z.literal('RELINK'), alasan: z.string().max(2000).optional() }),
   /**
    * "Ganti link" dari Detail kandidat (9i butir 9) — RELINK dengan dua syarat
    * tambahan: KHUSUS ADMIN dan alasan wajib (masuk `review_logs`). Berbeda dari
@@ -426,7 +427,7 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
   // Sesuaikan tes KHUSUS ADMIN, hanya untuk yang belum mulai (9i C7, 31 Oktober
   // 2026). Peran dibaca dari guard (database), bukan dari layar.
   // Ganti link KHUSUS ADMIN, alasan wajib (9i butir 9) — sebelum apa pun ditulis.
-  if (body.action === 'GANTI_LINK') {
+  if (body.action === 'GANTI_LINK' || body.action === 'RELINK') {
     const salah = periksaGantiLink({ admin: user.role === 'ADMIN', alasan: body.alasan });
     if (salah) return NextResponse.json({ message: salah }, { status: user.role === 'ADMIN' ? 400 : 403 });
   }
@@ -546,7 +547,7 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
       }
       case 'RELINK': {
         const out = await reissueSessionLink(params.sessionId, user.id);
-        note = 'Membuat link baru. Link lama tidak berlaku lagi.';
+        note = `Membuat link baru. Link lama tidak berlaku lagi. Alasan: ${(body.alasan ?? '').trim()}`;
         // Sesi yang punya lamaran: link TIDAK dikembalikan — layar langsung
         // membuka jendela kirim (email / antrean WA), yang menyusunnya ulang
         // dari token yang berlaku (temuan audit 2). Link yang disalin lalu

@@ -29,7 +29,7 @@ import { Lencana } from '../../_ui/Lencana';
 export const dynamic = 'force-dynamic';
 
 export default async function SessionDetailPage({ params }: { params: { sessionId: string } }) {
-  await requireHrd();
+  const user = await requireHrd();
 
   const session = await prisma.testSession.findUnique({
     where: { id: params.sessionId },
@@ -126,6 +126,7 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
             kedaluwarsa={session.expiresAt.getTime() <= Date.now()}
             nama={namaTampil}
             tanpaBatal={posisiTab?.tab === 'INTERVIEW'}
+            admin={user.role === 'ADMIN'}
           />
 
           <div>

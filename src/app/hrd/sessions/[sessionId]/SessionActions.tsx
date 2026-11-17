@@ -8,7 +8,7 @@ import { KELAS_ISIAN, KELAS_LABEL } from '../../_ui/Isian';
 import JendelaKirim, { AntreanWa, type Antrean } from '../../_ui/JendelaKirim';
 import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 import Penegasan from '../../_ui/Penegasan';
-import { MIN_ALASAN_BUKA, periksaAlasanBuka } from '@/lib/sesi-buka';
+import { MIN_ALASAN_BUKA, periksaAlasanBuka, periksaGantiLink } from '@/lib/sesi-buka';
 import { PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
 
 /**
@@ -34,6 +34,7 @@ export function SessionActions({
   kedaluwarsa,
   nama,
   tanpaBatal = false,
+  admin = false,
 }: {
   /**
    * 9j Tahap 9: "Batalkan sesi" disembunyikan untuk kandidat di tab Interview —
@@ -41,6 +42,8 @@ export function SessionActions({
    * Progress rekrutmen (yang juga membatalkan kalender penilai).
    */
   tanpaBatal?: boolean;
+  /** T010 (17 November 2026): "Buat link baru" khusus admin, alasan wajib. Peran dari guard (database). */
+  admin?: boolean;
   sessionId: string;
   status: SessionStatus;
   /**
@@ -65,6 +68,8 @@ export function SessionActions({
   const [alasanPerpanjang, setAlasanPerpanjang] = useState('');
   /** Penegasan "Aktifkan kembali" (27 Oktober 2026) — link kandidat hidup lagi. */
   const [tanyaAktifkan, setTanyaAktifkan] = useState(false);
+  const [alasanRelink, setAlasanRelink] = useState('');
+  const salahRelink = periksaGantiLink({ admin: true, alasan: alasanRelink });
 
   const cancelled = status === 'CANCELLED';
   const completed = status === 'COMPLETED';
@@ -137,13 +142,15 @@ export function SessionActions({
                     30 Oktober 2026): satu-satunya cara memperpanjang adalah
                     "Perpanjang link" di tab Progress rekrutmen. Aksi EXTEND tetap
                     ada di server. */}
-                <button
-                  onClick={() => setPanel(panel === 'relink' ? null : 'relink')}
-                  disabled={busy}
-                  className={kelasTombol('sekunder', 'sedang')}
-                >
-                  Buat link baru
-                </button>
+                {admin && (
+                  <button
+                    onClick={() => setPanel(panel === 'relink' ? null : 'relink')}
+                    disabled={busy}
+                    className={kelasTombol('sekunder', 'sedang')}
+                  >
+                    Buat link baru
+                  </button>
+                )}
                 {!tanpaBatal && (
                   <button
                     onClick={() => setPanel(panel === 'cancel' ? null : 'cancel')}
@@ -165,10 +172,23 @@ export function SessionActions({
             Link yang sekarang <strong>langsung mati</strong>, jadi kandidat butuh link baru.
             Jawaban yang sudah masuk tidak hilang.
           </p>
+          {/* T010: alasan wajib, label & keterangan sama dengan GantiLink.tsx. */}
+          <label className={`mt-3 block ${KELAS_LABEL}`}>
+            Alasan mengganti link <span className="text-rose-600">*</span>
+            <textarea
+              value={alasanRelink}
+              onChange={(e) => setAlasanRelink(e.target.value)}
+              rows={2}
+              maxLength={2000}
+              className={`mt-1 w-full ${KELAS_ISIAN}`}
+            />
+          </label>
+          <p className="mt-1 text-meta text-tinta-redup">Minimal {MIN_ALASAN_BUKA} huruf. Tercatat beserta nama Anda.</p>
           <div className="mt-3 flex gap-2">
             <button
               onClick={async () => {
-                const out = await send({ action: 'RELINK' });
+                const out = await send({ action: 'RELINK', alasan: alasanRelink.trim() });
+                if (out) setAlasanRelink('');
                 setKabar(null);
                 if (out?.lamaranId) {
                   setKirimUlang(String(out.lamaranId));
@@ -177,7 +197,8 @@ export function SessionActions({
                   setCopied(false);
                 }
               }}
-              disabled={busy}
+              disabled={busy || salahRelink !== null}
+              title={salahRelink ?? undefined}
               className={kelasTombol('bahaya', 'sedang')}
             >
               {busy ? 'Membuat…' : 'Ya, buat link baru'}
