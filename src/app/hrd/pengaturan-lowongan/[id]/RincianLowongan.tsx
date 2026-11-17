@@ -23,6 +23,7 @@ import { KELAS_KARTU } from '../../_ui/Kartu';
 import { KELAS_ISIAN, KELAS_LABEL, KELAS_TAUTAN } from '../../_ui/Isian';
 import { SaklarSegmen } from '../../_ui/SaklarSegmen';
 import { useTahanKeluar } from '../../_ui/useTahanKeluar';
+import { useSiap } from '@/app/_ui/useSiap';
 import { PilihDepartemen } from '../../lowongan/PilihDepartemen';
 import { UserLowongan, type UserLowonganBaris } from '../../lowongan/UserLowongan';
 import type { PilihanDokumen, PilihanTest } from '../../screening/pustaka-dokumen';
@@ -192,6 +193,7 @@ export default function RincianLowongan({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [kabar, setKabar] = useState<string | null>(null);
+  const siap = useSiap();
   // Jalan darurat admin (9i C5): membuka kunci untuk SATU simpanan. Sesudah
   // tersimpan halaman disegarkan dan kuncinya dihitung ulang dari data.
   const [darurat, setDarurat] = useState(false);
@@ -423,10 +425,11 @@ export default function RincianLowongan({
         <button
           type="button"
           onClick={() => void simpan()}
-          disabled={busy || !berubah}
+          disabled={busy || !berubah || !siap}
+          aria-busy={!siap || busy}
           className={kelasTombol('utama', 'sedang')}
         >
-          {busy ? 'Menyimpan…' : 'Simpan perubahan'}
+          {!siap ? 'Memuat…' : busy ? 'Menyimpan…' : 'Simpan perubahan'}
         </button>
       </div>
 
@@ -501,6 +504,13 @@ export default function RincianLowongan({
         </p>
       )}
 
+      {/* Seluruh isian mati sampai halaman siap (17 November 2026, uji klik di HP
+          lambat) — sama dengan formulir kandidat /t dan /s. Yang diketik sebelum
+          siap terlihat di kotak tapi tidak masuk draf; tanggal yang dibaca
+          IsianTanggal saat hidup pun ditimpa `setDraf(awal)` di atas, yang
+          berjalan sesudahnya. Mengunci formulirnya menutup semua isian sekaligus,
+          bukan hanya tanggal. */}
+      <fieldset disabled={!siap} className="min-w-0">
       <div className="mt-4 grid grid-cols-1 items-start gap-[14px] lg:grid-cols-3">
         <div className="space-y-[14px] lg:col-span-2">
           {/* ===== Informasi lowongan ===== */}
@@ -932,6 +942,7 @@ export default function RincianLowongan({
           )}
         </aside>
       </div>
+      </fieldset>
 
       <datalist id="daftar-jenjang-rincian">
         {JENJANG_JABATAN.map((j) => (
