@@ -327,7 +327,8 @@ test.describe('6. Perubahan di tengah jalan', () => {
     const linkLama = await kirimPsikotesEmail(admin, k);
     const sesiId = await sesiDari(k.id);
 
-    const r = await aksiSesi(admin.api, sesiId, { action: 'RELINK' });
+    // T010 (17 November 2026): RELINK khusus admin, alasan wajib.
+    const r = await aksiSesi(admin.api, sesiId, { action: 'RELINK', alasan: 'Uji alur: link lama dianggap bocor.' });
     expect(r).toMatchObject({ lamaranId: k.id });
     expect((r as { link?: string }).link).toBeUndefined();
     expect((await tabDari(k.id)).keadaan).toBe('LINK_BARU_BELUM_DIKIRIM');

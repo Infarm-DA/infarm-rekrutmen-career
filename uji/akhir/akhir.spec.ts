@@ -169,7 +169,7 @@ test.describe.serial('Sesi akhir', () => {
 
     // Putaran 3: jalur RELINK. Tombol "Buat link baru…" DIBUANG dari tab Psikotes
     // (Tahap 4 rencana 9i, 9h butir 2) — kode servernya tetap, diuji lewat API.
-    await kirim(admin.api, `/api/hrd/sessions/${sessionId}`, { action: 'RELINK' });
+    await kirim(admin.api, `/api/hrd/sessions/${sessionId}`, { action: 'RELINK', alasan: 'Uji akhir: link lama dianggap bocor.' });
     await expect
       .poll(async () => (await prisma.testSession.findUniqueOrThrow({ where: { id: sessionId! } })).linkBaruSejak !== null)
       .toBe(true);

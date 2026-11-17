@@ -295,7 +295,7 @@ async function main() {
   await kandidat('psi-link-baru', LQ, async (k, r) => {
     await lolosCv(admin, k);
     r.link = await kirimPsikotesEmail(admin, k);
-    await aksiSesi(admin.api, await sesiDari(k.id), { action: 'RELINK' });
+    await aksiSesi(admin.api, await sesiDari(k.id), { action: 'RELINK', alasan: 'Isi data layar: link lama dianggap bocor.' });
   });
   await kandidat('psi-wa-link', LQ, async (k, r) => {
     await lolosCv(admin, k);
