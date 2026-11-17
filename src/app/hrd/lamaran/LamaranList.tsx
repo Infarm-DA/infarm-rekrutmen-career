@@ -91,6 +91,7 @@ import { KELAS_PANEL_MENU, PemisahMenu, TombolTitikTiga, kelasButirMenu } from '
 import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 import { pasangTautan } from '@/lib/naskah-undangan';
 import { isiTemplateKiriman, tulisGagalKirim } from '@/lib/template-kiriman';
+import { useSiap } from '@/app/_ui/useSiap';
 
 export type LamaranItem = {
   id: string;
@@ -1030,6 +1031,13 @@ export default function LamaranList({
   dariTab: TabLamaran | null;
 }) {
   const router = useRouter();
+  /**
+   * Tombol baris & kotak centang mati sampai halaman siap (17 November 2026, uji
+   * klik di HP lambat). Halaman ini paling lama hidupnya (±4–5 dtk di HP murah):
+   * klik tombol sebelum itu hilang tanpa tanda, dan centang tampak tercentang
+   * tanpa masuk `pilih`, jadi bilah tindakan massal tidak muncul.
+   */
+  const siap = useSiap();
   /**
    * "Sedang memuat" (tabel pakem 9j): pindah tab, halaman, atau saringan
    * memuat ulang halaman dari server. Selama itu tabel menampilkan BARIS
@@ -3622,11 +3630,13 @@ export default function LamaranList({
                 type="checkbox"
                 aria-label={`Pilih semua yang ditampilkan (${tampil.length})`}
                 title={
-                  MASSAL_TAB[tab].length > 0
-                    ? `Pilih semua yang ditampilkan (${tampil.length})`
-                    : 'Tab ini tidak punya tindakan massal'
+                  !siap
+                    ? 'Memuat…'
+                    : MASSAL_TAB[tab].length > 0
+                      ? `Pilih semua yang ditampilkan (${tampil.length})`
+                      : 'Tab ini tidak punya tindakan massal'
                 }
-                disabled={tampil.length === 0 || MASSAL_TAB[tab].length === 0 || memuat}
+                disabled={tampil.length === 0 || MASSAL_TAB[tab].length === 0 || memuat || !siap}
                 checked={terpilih.length === tampil.length && tampil.length > 0}
                 onChange={(e) => setPilih(e.target.checked ? tampil.map((i) => i.id) : [])}
                 className="h-4 w-4 accent-brand-600 disabled:opacity-40"
@@ -3774,8 +3784,14 @@ export default function LamaranList({
                 <input
                   type="checkbox"
                   aria-label={`Pilih ${it.applicantName ?? it.applicantEmail}`}
-                  disabled={MASSAL_TAB[it.tab].length === 0}
-                  title={MASSAL_TAB[it.tab].length === 0 ? "Tab ini tidak punya tindakan massal" : undefined}
+                  disabled={MASSAL_TAB[it.tab].length === 0 || !siap}
+                  title={
+                    MASSAL_TAB[it.tab].length === 0
+                      ? 'Tab ini tidak punya tindakan massal'
+                      : !siap
+                        ? 'Memuat…'
+                        : undefined
+                  }
                   checked={pilih.includes(it.id)}
                   onChange={(e) =>
                     setPilih((lama) =>
@@ -4038,8 +4054,17 @@ export default function LamaranList({
                  */}
                 {(() => {
                   const { utama, lain } = pisahTindakan(it);
+                  // Fieldset mati sampai siap mematikan SEMUA tombol baris sekaligus
+                  // (±30 tombol utama di tindakanBaris()); tautan <Link> tidak ikut —
+                  // tautan memang bekerja tanpa JavaScript. `contents`: tidak
+                  // mengubah susunan sel.
                   return (
-                    <span className="inline-flex items-center justify-end gap-1.5">
+                    <fieldset disabled={!siap} className="contents">
+                    <span
+                      className="inline-flex items-center justify-end gap-1.5"
+                      aria-busy={!siap || undefined}
+                      title={siap ? undefined : 'Memuat…'}
+                    >
                       {utama?.gambar(kelasTombol('utama', 'baris'))}
                       {lain.length > 0 && (
                 <TombolTitikTiga
@@ -4069,6 +4094,7 @@ export default function LamaranList({
                 />
                       )}
                     </span>
+                    </fieldset>
                   );
                 })()}
               </td>
