@@ -20,6 +20,7 @@ import {
   bacaSesuaikanTes,
   setJadwalInterview,
   tandaiLinkBaruSampai,
+  sidikLink,
 } from '@/lib/sessions';
 import { aturTidakHadir, pindahKeOffering, setHasilInterview, setOnboarding, setPenawaran } from '@/lib/pipeline';
 import { kirimPenolakan, kirimUndanganTest } from '@/lib/mailer';
@@ -28,7 +29,7 @@ import { catatKirim } from '@/lib/pengiriman';
 import { catatSaluranUndangan, kirimUndanganInterview } from '@/lib/undangan-interview';
 import { siapkanAntreanInterview } from '@/lib/antrean-interview';
 import { periksaTempat } from '@/lib/jadwal-massal';
-import { emailKandidat } from '@/lib/profil-kandidat';
+import { alamatLainTerkirim, emailKandidat } from '@/lib/profil-kandidat';
 import { denganRiwayat } from '@/lib/riwayat-tahap';
 import { aturJejakKeputusan } from '@/lib/jejak-keluar';
 import { pesanKeputusanTerkunci, TAB_BOLEH_PUTUSKAN } from '@/lib/tahap';
@@ -124,7 +125,7 @@ const bodySchema = z.discriminatedUnion('action', [
    * mengirimkannya tangan — dan yang dikirim tangan tidak tercatat sama sekali,
    * jadi kegagalan yang kedua pun tidak akan terlihat.
    */
-  z.object({ action: z.literal('KIRIM_ULANG_UNDANGAN') }),
+  z.object({ action: z.literal('KIRIM_ULANG_UNDANGAN'), tetapKirim: z.boolean().optional() }),
   /**
    * Menyesuaikan daftar tes sesi ini dengan paket lowongannya (7 September
    * 2026).
@@ -602,6 +603,7 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
           where: { id: params.sessionId },
           select: {
             tokenId: true,
+            tokenHash: true,
             expiresAt: true,
             status: true,
             invitedEmail: true,
@@ -650,6 +652,49 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
             { message: 'Sesi ini tidak punya alamat email tujuan. Betulkan lewat Detail kandidat → Edit.' },
             { status: 400 },
           );
+        }
+
+        /**
+         * T002 (17 November 2026): link yang SAMA pernah TERKIRIM ke alamat
+         * lain? Alamat itu bisa milik orang lain, dan link tes adalah kunci —
+         * ditolak sampai HRD menegaskan (`tetapKirim`) atau memakai Ganti link.
+         * Sumbernya `kiriman_kandidat` yang sidik linknya = link berlaku (baris
+         * lama tanpa sidik ikut dihitung, arah salahnya cuma satu penegasan),
+         * ditambah baris `mail_delivery` terakhir surat ini, yang ditulis tombol
+         * ini sendiri.
+         */
+        if (!body.tetapKirim) {
+          const sidikKini = sidikLink(sesi.tokenHash);
+          const [kiriman, surat] = await Promise.all([
+            prisma.kirimanKandidat.findMany({
+              where: {
+                testSessionId: params.sessionId,
+                jenis: 'PSIKOTES',
+                saluran: 'EMAIL',
+                status: 'TERKIRIM',
+                OR: [{ sidikLink: sidikKini }, { sidikLink: null }],
+              },
+              select: { tujuan: true },
+            }),
+            prisma.mailDelivery.findFirst({
+              where: { jenis: JenisSurat.UNDANGAN_TEST, testSessionId: params.sessionId, status: 'TERKIRIM' },
+              select: { tujuan: true },
+            }),
+          ]);
+          const lain = alamatLainTerkirim(
+            [...kiriman.map((k) => ({ tujuan: k.tujuan, terkirim: true })), ...(surat ? [{ tujuan: surat.tujuan, terkirim: true }] : [])],
+            tujuan,
+          );
+          if (lain.length > 0) {
+            return NextResponse.json(
+              {
+                message: 'Link ini pernah terkirim ke alamat lain. Tegaskan dulu di jendela kirim.',
+                code: 'LINK_PERNAH_KE_ALAMAT_LAIN',
+                alamat: lain,
+              },
+              { status: 409 },
+            );
+          }
         }
 
         const namaUlang = sesi.candidate?.fullName ?? sesi.applications[0]?.applicantName ?? null;

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { PESAN_GAGAL_TINDAKAN } from '@/lib/galat-klien';
+import { PESAN_GAGAL_TINDAKAN, PESAN_KONEKSI_PUTUS } from '@/lib/galat-klien';
 import { useRouter } from 'next/navigation';
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { Pil } from '../_ui/Panel';
@@ -2170,6 +2170,7 @@ export default function LamaranList({
   } | null>(null);
   /** Penegasan "Buat link baru…" di menu ⋯ tab Psikotes (putaran 3). */
   const [relinkFor, setRelinkFor] = useState<LamaranItem | null>(null);
+  const [alamatLainFor, setAlamatLainFor] = useState<{ it: LamaranItem; alamat: string[] } | null>(null);
   const [relinkSibuk, setRelinkSibuk] = useState(false);
   const [relinkGalat, setRelinkGalat] = useState<string | null>(null);
   /** Jendela "Ubah tes" (12 November 2026) — link tetap sama. */
@@ -2411,7 +2412,7 @@ export default function LamaranList({
    * tombol ini dipakai justru karena alamatnya pernah salah, jadi yang perlu
    * dibaca HRD bukan "berhasil" melainkan *ke mana* perginya.
    */
-  async function kirimUlangUndangan(it: LamaranItem) {
+  async function kirimUlangUndangan(it: LamaranItem, tetapKirim = false) {
     if (!it.testSessionId) return;
     setBusy(`ulang-${it.id}`);
     setError(null);
@@ -2420,12 +2421,18 @@ export default function LamaranList({
     const res = await fetch(`/api/hrd/sessions/${it.testSessionId}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'KIRIM_ULANG_UNDANGAN' }),
-    });
-    const json = await res.json().catch(() => ({}));
+      body: JSON.stringify({ action: 'KIRIM_ULANG_UNDANGAN', ...(tetapKirim ? { tetapKirim: true } : {}) }),
+    }).catch(() => null);
+    const json = res ? await res.json().catch(() => ({})) : { message: PESAN_KONEKSI_PUTUS };
     setBusy(null);
 
-    if (!res.ok) {
+    // T002: link yang sama pernah terkirim ke alamat lain → HRD menegaskan
+    // atau memakai Ganti link (admin). Server yang memutuskan, layar bertanya.
+    if (res?.status === 409 && json.code === 'LINK_PERNAH_KE_ALAMAT_LAIN' && Array.isArray(json.alamat)) {
+      setAlamatLainFor({ it, alamat: json.alamat as string[] });
+      return;
+    }
+    if (!res?.ok) {
       setError(json.message ?? 'Gagal mengirim ulang undangannya.');
       return;
     }
@@ -4506,6 +4513,7 @@ export default function LamaranList({
               lowongan={lowongan}
               teleponUsulan={teleponUsulan}
               namaUsulan={namaUsulan}
+              admin={adminSaya}
               batal={() => {
                 setSunting(false);
                 setTeleponUsulan(null);
@@ -5248,6 +5256,56 @@ export default function LamaranList({
             Sesudah ini, kirim link barunya lewat jendela kirim yang terbuka.
           </p>
           {relinkGalat && <p className="mt-2 text-meta text-rose-700">{relinkGalat}</p>}
+        </Modal>
+      )}
+
+      {/* T002 (17 November 2026): link yang sama pernah terkirim ke alamat lain. */}
+      {alamatLainFor && (
+        <Modal
+          tutup={() => setAlamatLainFor(null)}
+          judul="Kirim ulang undangan tes?"
+          keterangan={alamatLainFor.it.applicantName ?? alamatLainFor.it.applicantEmail}
+          kaki={
+            <>
+              <button type="button" onClick={() => setAlamatLainFor(null)} className={kelasTombol('sekunder')}>
+                Batal
+              </button>
+              {adminSaya && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const id = alamatLainFor.it.id;
+                    setAlamatLainFor(null);
+                    setRincianFor(id);
+                  }}
+                  className={kelasTombol('bahayaGaris')}
+                >
+                  Ganti link
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  const it = alamatLainFor.it;
+                  setAlamatLainFor(null);
+                  void kirimUlangUndangan(it, true);
+                }}
+                className={kelasTombol('utama')}
+              >
+                Tetap kirim link yang sama
+              </button>
+            </>
+          }
+        >
+          <div className="space-y-2 text-isi text-tinta">
+            {alamatLainFor.alamat.map((a) => (
+              <p key={a} className="m-0">
+                Link ini pernah terkirim ke <strong>{a}</strong>.
+              </p>
+            ))}
+            <p className="m-0">Kalau alamat itu bukan milik kandidat, ganti link dulu.</p>
+            {!adminSaya && <p className="m-0 text-meta text-tinta-redup">Ganti link khusus admin.</p>}
+          </div>
         </Modal>
       )}
 

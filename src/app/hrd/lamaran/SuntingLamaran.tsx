@@ -36,6 +36,7 @@ export function SuntingLamaran({
   selesai,
   teleponUsulan = null,
   namaUsulan = null,
+  admin = false,
 }: {
   lamaran: LamaranItem;
   lowongan: LowonganPilihan[];
@@ -46,6 +47,8 @@ export function SuntingLamaran({
   teleponUsulan?: string | null;
   /** Nama dari formulir data diri ("Pakai nama dari formulir", 26 Oktober 2026) — kotak Nama terisi, HRD yang menyimpan. */
   namaUsulan?: string | null;
+  /** Peran dari guard (database). "Ganti link khusus admin." hanya untuk HRD biasa (T002). */
+  admin?: boolean;
   batal: () => void;
   /** Pesan susulan yang perlu dibaca HRD, kalau ada. */
   selesai: (kabar?: string) => void;
@@ -274,10 +277,18 @@ export function SuntingLamaran({
        * alamatnya lalu mengira kandidat akan menerima ulang undangannya.
        */}
       {lamaran.testSessionId && email.trim().toLowerCase() !== lamaran.applicantEmail && (
-        <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-meta text-amber-900">
-          Undangan yang sudah terkirim ke alamat lama tidak bisa ditarik. Untuk mengirim ulang ke
-          alamat baru, pakai <strong>Kirim ulang undangan</strong> di tab Psikotes.
-        </p>
+        // T002 (17 November 2026): link tes adalah kunci. Alamat lama yang milik
+        // orang lain menuntut Ganti link, bukan link yang sama dikirim ulang.
+        <div className="space-y-1 rounded-lg border border-amber-200 bg-amber-50 p-3 text-meta text-amber-900">
+          <p className="m-0">Undangan ke alamat lama tidak bisa ditarik.</p>
+          <p className="m-0">
+            Kalau alamat lama milik orang lain, pakai <strong>Ganti link</strong>.
+          </p>
+          {!admin && <p className="m-0">Ganti link khusus admin.</p>}
+          <p className="m-0">
+            Kalau surat ke alamat lama gagal, pakai <strong>Kirim ulang undangan</strong>.
+          </p>
+        </div>
       )}
 
       {masalah.length > 0 && (

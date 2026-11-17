@@ -155,6 +155,27 @@ export function emailKandidat(sesi: SesiUntukEmail): string | null {
  * mengubah kolom itu. Daftar & jendela penegasan memakai fungsi INI juga, jadi
  * alamat yang ditampilkan selalu alamat yang benar-benar dipakai.
  */
+/**
+ * T002 (17 November 2026): alamat LAIN yang pernah menerima link tes yang
+ * SAMA. Link tes adalah kunci: kalau pernah TERKIRIM (diterima server email,
+ * bukan gagal) ke alamat lain, alamat itu bisa milik orang lain, dan mengirim
+ * link yang sama lagi tidak menariknya kembali. Yang gagal tidak dihitung —
+ * linknya tidak pernah keluar.
+ */
+export function alamatLainTerkirim(
+  kiriman: readonly { tujuan: string | null | undefined; terkirim: boolean }[],
+  tujuan: string,
+): string[] {
+  const kini = tujuan.trim().toLowerCase();
+  const hasil: string[] = [];
+  for (const k of kiriman) {
+    const a = k.tujuan?.trim().toLowerCase();
+    if (!k.terkirim || !a || a === kini || hasil.includes(a)) continue;
+    hasil.push(a);
+  }
+  return hasil;
+}
+
 export function tujuanKirimUlang(baris: {
   jenis: string;
   tujuan: string;

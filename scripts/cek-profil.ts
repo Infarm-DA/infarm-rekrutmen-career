@@ -29,6 +29,7 @@ import {
   periksaPendidikan,
   perluKeteranganPendidikan,
   tujuanKirimUlang,
+  alamatLainTerkirim,
 } from '../src/lib/profil-kandidat';
 import { namaUntukKandidat, punyaNamaKandidat, sebutanTesHrd } from '../src/lib/nama-tes';
 import { infoPelaksanaan, kombinasiSesi, KUNCI_DATA_DIRI } from '../src/lib/info-tes-kandidat';
@@ -290,6 +291,20 @@ console.log('\n== Kirim ulang di Surat belum terkirim: alamat terkini (hotfix T0
     'data kosong: jatuh ke alamat barisnya',
     tujuanKirimUlang({ jenis: 'UNDANGAN_TEST', tujuan: 'tolak.citra@contoh.test', testSession: null, application: null }),
     'tolak.citra@contoh.test',
+  );
+}
+
+
+console.log('\n== T002: link yang sama pernah terkirim ke alamat lain ==');
+{
+  const k = (tujuan: string | null, terkirim = true) => ({ tujuan, terkirim });
+  sama('tanpa riwayat: kosong', alamatLainTerkirim([], 'andi@contoh.test'), []);
+  sama('hanya alamat sekarang: kosong', alamatLainTerkirim([k('Andi@Contoh.test ')], 'andi@contoh.test'), []);
+  sama('yang gagal tidak dihitung', alamatLainTerkirim([k('salah@contoh.test', false)], 'andi@contoh.test'), []);
+  sama(
+    'terkirim ke alamat lain: disebut sekali, huruf kecil',
+    alamatLainTerkirim([k('Salah@contoh.test'), k('salah@contoh.test'), k(null)], 'andi@contoh.test'),
+    ['salah@contoh.test'],
   );
 }
 
