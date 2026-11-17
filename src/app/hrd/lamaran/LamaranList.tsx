@@ -3780,11 +3780,13 @@ export default function LamaranList({
               {/* Pilih + Pelamar menempel di kiri saat digulir menyamping;
                   latarnya `inherit` dari baris (putih / disentuh / terpilih). */}
               <td className={`${KELAS_TABEL.selPakem} sticky left-0 z-[1] bg-inherit pl-4`}>
-                {/* Selalu ada (tabel pakem); mati di tab tanpa aksi massal. */}
+                {/* Selalu ada (tabel pakem); mati di tab tanpa aksi massal. Fieldset
+                    mati sampai siap: centang sebelum itu tampak tanpa masuk `pilih`. */}
+                <fieldset disabled={!siap} className="contents">
                 <input
                   type="checkbox"
                   aria-label={`Pilih ${it.applicantName ?? it.applicantEmail}`}
-                  disabled={MASSAL_TAB[it.tab].length === 0 || !siap}
+                  disabled={MASSAL_TAB[it.tab].length === 0}
                   title={
                     MASSAL_TAB[it.tab].length === 0
                       ? 'Tab ini tidak punya tindakan massal'
@@ -3800,6 +3802,7 @@ export default function LamaranList({
                   }
                   className="mt-0.5 h-4 w-4 accent-brand-600 disabled:opacity-40"
                 />
+                </fieldset>
               </td>
 
               {/* PELAMAR — nama, alamat, nomor. Ketiganya satu kolom karena
