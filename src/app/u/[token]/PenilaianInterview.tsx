@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { IconGembok } from '@/app/hrd/_ui/Icons';
+import { useSiap } from '@/app/_ui/useSiap';
 import { KELAS_LENCANA } from '@/lib/lencana';
 import {
   LABEL_REKOMENDASI,
@@ -71,6 +72,11 @@ export default function PenilaianInterview({
   const [catatan, setCatatan] = useState(milik?.catatan ?? '');
   const [sibuk, setSibuk] = useState(false);
   const [galat, setGalat] = useState<string | null>(null);
+  // Isian mati sampai halaman siap (17 November 2026, uji klik di HP lambat):
+  // penilai yang belum mengirim langsung melihat isiannya, dan radio yang ditekan
+  // sebelum siap tampak terpilih tanpa masuk state — tombol kirim lalu mati tanpa
+  // sebab yang terlihat. Catatan yang diketik juga hilang dari state.
+  const siap = useSiap();
 
   const masalah = periksaPenilaian({ rekomendasi, catatan });
 
@@ -96,6 +102,8 @@ export default function PenilaianInterview({
 
   return (
     <section className="flex flex-col gap-3 rounded-2xl border border-zinc-200 bg-white px-[18px] py-5 sm:p-6">
+      {/* Fieldset membawa susunan section (flex + gap-3) sendiri — isinya kini anaknya. */}
+      <fieldset disabled={!siap} className="flex min-w-0 flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2.5">
         {/* Geist, bukan Montserrat aturan dasar h2 — mockup papan 5 & 6. */}
         <h2 className="font-sans text-[17px] font-semibold text-tinta">Penilaian interview Anda</h2>
@@ -187,11 +195,12 @@ export default function PenilaianInterview({
             <button
               type="button"
               onClick={() => void kirim()}
-              disabled={sibuk || masalah.length > 0}
-              title={masalah.join(' ')}
+              disabled={sibuk || masalah.length > 0 || !siap}
+              aria-busy={!siap || sibuk}
+              title={siap ? masalah.join(' ') : 'Memuat…'}
               className="w-full rounded-[10px] bg-brand-600 px-4 py-[13px] text-[15px] font-semibold text-white hover:bg-brand-700 disabled:opacity-45 sm:w-auto sm:py-2"
             >
-              {sibuk ? 'Mengirim…' : milik ? 'Simpan perubahan' : 'Kirim penilaian'}
+              {!siap ? 'Memuat…' : sibuk ? 'Mengirim…' : milik ? 'Simpan perubahan' : 'Kirim penilaian'}
             </button>
           </div>
         </div>
@@ -237,6 +246,7 @@ export default function PenilaianInterview({
           </ul>
         </div>
       )}
+      </fieldset>
     </section>
   );
 }
