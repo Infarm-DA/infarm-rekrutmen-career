@@ -20,7 +20,7 @@
 
 import { LOGO_PRODUKSI, logoBawaan, suratHtml } from '../src/lib/surat-html';
 import { PENUTUP_INTERVIEW, rapikanTemplateInterviewLama, suratUndanganInterview } from '../src/lib/surat-interview';
-import { formatKeHtml, susunFormat, uraiFormat } from '../src/lib/format-pesan';
+import { formatKeHtml, susunFormat, tanpaFormat, uraiFormat } from '../src/lib/format-pesan';
 import { TINTA } from '../src/lib/warna';
 import { BATAS_SMTP, bolehUlangSmtp } from '../src/lib/smtp-ulang';
 
@@ -282,6 +282,15 @@ console.log('\nSurat undangan interview (26 Oktober 2026)\n');
   benar('perapian tidak menyentuh template yang sudah ber-{{rincian}}', rapikanTemplateInterviewLama(berpenanda.isi) === berpenanda.isi);
   const hanya = suratUndanganInterview({ pembuka, mulai, lokasi: 'X', catatan: null, tautanForm: null, formSampai: null, perubahan: false, hanyaYangDitulis: true });
   benar('pratinjau tanpa {{rincian}} = hanya yang ditulis', hanya.teks === pembuka.isi);
+}
+
+console.log('\n== T030: teks polos surat tanpa penanda gaya WhatsApp ==');
+{
+  const polos = tanpaFormat('Undangan untuk posisi *Staff Gudang*.\n*Link berlaku 24 jam.*\nhttps://contoh.test/t/ab_cd_ef');
+  benar('bintang di sekitar posisi dibuang', polos.includes('posisi Staff Gudang.'));
+  benar('tidak ada bintang tersisa', !polos.includes('*'));
+  benar('garis bawah di dalam tautan utuh', polos.includes('https://contoh.test/t/ab_cd_ef'));
+  benar('baris tetap terpisah', polos.split('\n').length === 3);
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);

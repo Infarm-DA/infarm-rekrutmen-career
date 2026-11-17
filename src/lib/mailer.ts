@@ -6,6 +6,7 @@ import MailComposer from 'nodemailer/lib/mail-composer';
 import SMTPConnection from 'nodemailer/lib/smtp-connection';
 import { BATAS_SMTP, bolehUlangSmtp, type FaseSmtp } from './smtp-ulang';
 import { naskahUndanganTesEmail, pasangTautan, PERIHAL_UNDANGAN_TES } from './naskah-undangan';
+import { tanpaFormat } from './format-pesan';
 import { isiTemplateKiriman, type PenandaTes } from './template-kiriman';
 import { penolakanAktif, readSmtpEnv, suratDitahan } from './env';
 import { alihkanSurat, pesertaKalender, type SuratUji } from './surat-uji';
@@ -286,8 +287,13 @@ async function kirim(args: {
        * HTML-nya DITURUNKAN dari teksnya, tidak diketik terpisah — dua naskah
        * untuk satu surat pasti menyimpang, dan yang menyimpang tidak
        * memunculkan error, cuma dua penerima yang membaca kalimat berbeda.
+       *
+       * T030 (17 November 2026): bagian TEKS POLOS ikut tanpa penanda gaya
+       * WhatsApp (`*tebal*`, `_miring_`) — HTML sudah menebalkannya, tapi
+       * aplikasi email yang menampilkan teks polos memperlihatkan bintangnya
+       * mentah. `tanpaFormat()` pengurai yang sama; tautan dilewati utuh.
        */
-      text: args.teks,
+      text: tanpaFormat(args.teks),
       html: suratHtml(args.teks),
       /**
        * Undangan kalender dikirim DUA KALI dalam satu surat, dan itu memang
