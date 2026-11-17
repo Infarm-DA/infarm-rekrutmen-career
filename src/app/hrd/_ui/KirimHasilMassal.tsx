@@ -15,7 +15,8 @@ import {
 } from '@/lib/hasil-user';
 import { kelasTombol } from './Tombol';
 import { KELAS_ISIAN } from './Isian';
-import { PESAN_GAGAL_MEMUAT } from '@/lib/galat-klien';
+import { PESAN_GAGAL_MEMUAT, PESAN_KONEKSI_PUTUS } from '@/lib/galat-klien';
+import { useTahanKeluar } from './useTahanKeluar';
 
 /**
  * Mengirim hasil tes untuk BEBERAPA KANDIDAT sekaligus (16 September 2026).
@@ -81,6 +82,14 @@ export default function KirimHasilMassal({
   const [hari, setHari] = useState(30);
   const [tanya, setTanya] = useState(false);
   const [maju, setMaju] = useState<{ selesai: number; total: number } | null>(null);
+  // T017 (17 November 2026): perulangan kirim hidup di halaman ini. Menutup tab
+  // atau pindah halaman dulu menghentikannya diam-diam — sekarang ditanyakan,
+  // dan jendelanya tidak bisa ditutup selama mengirim (pola JendelaJadwal).
+  const PESAN_TAHAN = 'Jangan tutup jendela ini sampai selesai.';
+  useTahanKeluar(maju !== null, PESAN_TAHAN);
+  const tutupAman = () => {
+    if (maju === null) tutup();
+  };
   const [kabar, setKabar] = useState<string[] | null>(null);
 
   useEffect(() => {
@@ -156,14 +165,16 @@ export default function KirimHasilMassal({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ userIds: k.userIds, hari, bagian: k.bagian }),
-      });
-      const json = (await res.json().catch(() => ({}))) as {
+      }).catch(() => null);
+      // T017: koneksi putus untuk satu kandidat dicatat lalu lanjut, bukan
+      // melempar keluar dari perulangan tanpa ringkasan.
+      const json = (res ? await res.json().catch(() => ({})) : { message: PESAN_KONEKSI_PUTUS }) as {
         message?: string;
         hasil?: HasilSatu[];
         gagal?: string[];
       };
 
-      if (!res.ok) {
+      if (!res?.ok) {
         baris.push(`✗ ${k.nama}: ${json.message ?? 'pengiriman gagal'}`);
       } else {
         for (const h of json.hasil ?? []) {
@@ -191,11 +202,11 @@ export default function KirimHasilMassal({
 
   return (
     <>
-      <Modal tutup={tutup} label="Kirim hasil ke user" tinggiTetap>
+      <Modal tutup={tutupAman} label="Kirim hasil ke user" tinggiTetap tahan={maju !== null}>
         <div className="flex h-full flex-col">
           <KepalaModal
             judul="Kirim hasil ke user"
-            tutup={tutup}
+            tutup={tutupAman}
             keterangan={
               ringkasan?.lowongan ? (
                 <>
@@ -350,12 +361,13 @@ export default function KirimHasilMassal({
 
           <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-zinc-100 bg-zinc-50 px-6 py-4">
             <span className="text-meta text-tinta-redup">
-              {maju ? `Mengirim ${maju.selesai}/${maju.total}…` : ''}
+              {maju ? `Mengirim ${maju.selesai}/${maju.total}… ${PESAN_TAHAN}` : ''}
             </span>
             <span className="flex gap-2">
               <button
                 type="button"
-                onClick={tutup}
+                onClick={tutupAman}
+                disabled={maju !== null}
                 className={kelasTombol('sekunder', 'sedang')}
               >
                 {kabar ? 'Tutup' : 'Batal'}
