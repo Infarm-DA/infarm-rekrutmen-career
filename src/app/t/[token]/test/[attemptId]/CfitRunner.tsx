@@ -19,6 +19,7 @@ import {
   PESAN_SIMPAN_ULANG,
   type HasilSimpan,
 } from '@/lib/simpan-berurut';
+import { kirimJawaban, KotakMasihDikirim, salinanTersisa, useSelesaiAman } from './kirim-jawaban';
 import { kelasTombol } from '@/app/hrd/_ui/Tombol';
 import { PemutarVideo } from '@/app/_ui/PemutarVideo';
 import type { SumberVideo } from '@/lib/video-youtube';
@@ -139,7 +140,12 @@ export default function CfitRunner({
   const [perbesar, setPerbesar] = useState(false);
   const closedRef = useRef(false);
   /** Antrean simpan jawaban, dibaca pengiriman otomatis (didefinisikan di bawah). */
-  const simpanBerurutRef = useRef<{ selesai: (batasMs: number) => Promise<boolean> } | null>(null);
+  const simpanBerurutRef = useRef<{ sisa: () => number; selesai: (batasMs: number) => Promise<boolean> } | null>(null);
+  /** Sisa waktu bagian berjalan (detik) — pesan koneksi sejak gagal pertama kalau < 10 (K05). */
+  const sisaWaktuRef = useRef(Number.POSITIVE_INFINITY);
+  // K05 (17 November 2026): pindah ke halaman selesai SESUDAH antrean jawaban
+  // kosong (paling lama 60 dtk), dan yang tetap tidak terkirim disebut.
+  const { selesai, sisaKirim } = useSelesaiAman({ token, attemptId, antrean: simpanBerurutRef, closedRef });
   const masukSoalPada = useRef(Date.now());
 
   /**
@@ -172,24 +178,24 @@ export default function CfitRunner({
 
   const finish = useCallback(
     (reason: 'submitted' | 'timeup') => {
+      // "Kirim lebih awal" memasang closedRef lebih dulu: jalannya sendiri yang memindahkan.
       if (closedRef.current) return;
-      closedRef.current = true;
-      router.replace(`/t/${token}/done?reason=${reason}`);
+      void selesai(reason);
     },
-    [router, token],
+    [selesai],
   );
 
   const kirimOtomatis = useCallback(async () => {
     if (closedRef.current) return;
-    closedRef.current = true;
-    // Jawaban yang masih diulang (BUG-035) diberi kesempatan sampai dulu —
-    // server masih menerimanya selama kelonggaran 10 detik bagian terakhir.
-    await simpanBerurutRef.current?.selesai(10_000);
-    await fetch(`/api/candidate/${token}/attempt/${attemptId}/submit`, { method: 'POST' }).catch(
-      () => undefined,
-    );
-    router.replace(`/t/${token}/done?reason=timeup`);
-  }, [attemptId, router, token]);
+    // Jawaban yang masih diulang (BUG-035) diberi kesempatan sampai dulu. Sejak
+    // K05 (17 November 2026) menunggunya sampai 60 dtk — jawaban bertiket masih
+    // diterima server selama itu — lalu yang tersisa disebut tidak terkirim.
+    await selesai('timeup', async () => {
+      await fetch(`/api/candidate/${token}/attempt/${attemptId}/submit`, { method: 'POST' }).catch(
+        () => undefined,
+      );
+    });
+  }, [attemptId, selesai, token]);
 
   const koneksi = useKoneksiWaktu();
 
@@ -470,21 +476,22 @@ export default function CfitRunner({
 
   const simpan = useCallback(
     async (soalIni: Soal, pilihan: string[]): Promise<HasilSimpan> => {
-      // Jaringan putus = fetch MELEMPAR; antreannya yang mengulang (BUG-035).
-      const res = await fetch(`/api/candidate/${token}/attempt/${attemptId}/answer`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          testItemId: soalIni.id,
-          answer: { pilihan },
-          timeSpentMs: Date.now() - masukSoalPada.current,
-        }),
+      // Jaringan putus = MELEMPAR; antreannya yang mengulang (BUG-035).
+      // `kirimJawaban` menyalin ke perangkat & membawa tiket (K05).
+      const res = await kirimJawaban({
+        token,
+        attemptId,
+        testItemId: soalIni.id,
+        jawaban: { pilihan },
+        timeSpentMs: Date.now() - masukSoalPada.current,
       });
       if (res.status === 409) {
         const body = (await res.json().catch(() => ({}))) as { code?: string };
         if (body.code === 'TIME_UP' || body.code === 'CLOSED') {
-          finish('timeup');
-          return 'berhenti';
+          // K05: 'lewati', bukan 'berhenti' — jawaban LAIN yang bertiket tetap
+          // dikirim selama halaman menunggu sebelum pindah.
+          void kirimOtomatis();
+          return 'lewati';
         }
         if (body.code === 'BAGIAN_LEWAT' || body.code === 'BAGIAN_BELUM_MULAI') {
           /**
@@ -500,7 +507,7 @@ export default function CfitRunner({
       }
       return bacaStatusSimpan(res.status);
     },
-    [attemptId, finish, syncTime, token],
+    [attemptId, kirimOtomatis, syncTime, token],
   );
 
   // BUG-008/035: satu soal satu permintaan pada satu waktu, yang gagal diulang.
@@ -514,12 +521,33 @@ export default function CfitRunner({
       tunggu: (ms) => new Promise((ok) => setTimeout(ok, ms)),
       jeda: jedaUlang,
       padaGagal: (n) => {
-        if (n >= AMBANG_PESAN_KONEKSI) setNotice(PESAN_SIMPAN_ULANG);
+        // K05: sejak gagal PERTAMA kalau sisa waktu bagian < 10 dtk.
+        if (n >= AMBANG_PESAN_KONEKSI || sisaWaktuRef.current < 10) setNotice(PESAN_SIMPAN_ULANG);
       },
       padaPulih: () => setNotice(null),
     }),
   );
   simpanBerurutRef.current = simpanBerurut;
+  sisaWaktuRef.current = bacaan.berjalan?.sisaDetik ?? Number.POSITIVE_INFINITY;
+
+  // K05: jawaban yang belum dipastikan server sebelum halaman dimuat ulang
+  // dikirim lebih dulu, dan pilihannya tampil lagi di layar.
+  useEffect(() => {
+    const sisa = salinanTersisa(attemptId);
+    const ids = Object.keys(sisa).filter((id) => soal.some((s) => s.id === id));
+    if (ids.length === 0) return;
+    const huruf = (id: string): string[] => {
+      const p = (sisa[id] as { pilihan?: string | string[] | null } | null)?.pilihan;
+      return p == null ? [] : Array.isArray(p) ? p : [p];
+    };
+    setAnswers((prev) => ({ ...prev, ...Object.fromEntries(ids.map((id) => [id, huruf(id)])) }));
+    for (const id of ids) {
+      const s = soal.find((x) => x.id === id);
+      if (s) void simpanBerurut(id, { soal: s, pilihan: huruf(id) });
+    }
+    // Sekali saat halaman dibuka.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   /**
    * Menekan satu huruf.
@@ -584,6 +612,7 @@ export default function CfitRunner({
     return (
       <>
         <PesanKoneksi tampil={koneksi.putus} />
+        <KotakMasihDikirim sisa={sisaKirim} />
         <LayarInstruksi
           testName={testName}
           // Petunjuk TERTULIS tidak tampil di layar bagian (keputusan akhir HRD,
@@ -731,12 +760,14 @@ export default function CfitRunner({
       setNotice('Jawaban gagal dikirim. Periksa koneksi Anda, lalu coba lagi.');
       return;
     }
-    router.replace(`/t/${token}/done?reason=submitted`);
+    // K05/T037: halaman selesai membaca status attempt dari server (`a`).
+    void selesai('submitted');
   }
 
   return (
     <main className="mx-auto max-w-3xl p-4 sm:p-6">
       <PesanKoneksi tampil={koneksi.putus} />
+      <KotakMasihDikirim sisa={sisaKirim} />
       <header className="sticky top-0 z-10 -mx-4 mb-4 border-b border-zinc-200 bg-brand-50/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
         <div className="flex items-center justify-between gap-3">
           <div>

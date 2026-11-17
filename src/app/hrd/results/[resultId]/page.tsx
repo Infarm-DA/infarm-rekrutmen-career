@@ -80,6 +80,19 @@ export default async function ResultDetailPage({
   const candidate = attempt.testSession.candidate;
   const steps = (result.calculationSteps as CalculationStep[] | null) ?? [];
   const warnings = (result.warnings as string[] | null) ?? [];
+  // K05 (17 November 2026): laporan peramban kandidat — jawaban yang tidak sampai
+  // ke server. Keterangan untuk HRD; skornya tidak berubah. Tidak pernah ke /u.
+  const tidakTerkirim = Math.max(
+    0,
+    ...(
+      await prisma.catatanPengaturan
+        .findMany({
+          where: { jenis: 'JAWABAN_TIDAK_TERKIRIM', sasaran: `attempt:${result.testAttemptId}` },
+          select: { sesudah: true },
+        })
+        .catch(() => [])
+    ).map((c) => Number((c.sesudah as { jumlah?: unknown } | null)?.jumlah) || 0),
+  );
   // Peringatan engine soal PINDAH Kraepelin sudah tampil di "Perlu
   // diperhatikan" di atas — kotak amber yang mengulangnya di kartu tidak
   // digambar lagi (M3c 6b).
@@ -212,6 +225,12 @@ export default async function ResultDetailPage({
       {result.errorMessage && (
         <p className="mt-4 rounded-lg border border-rose-200 bg-rose-50 p-4 text-isi text-rose-800">
           Perhitungan gagal: {result.errorMessage}
+        </p>
+      )}
+
+      {tidakTerkirim > 0 && (
+        <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-isi text-amber-900">
+          {tidakTerkirim} jawaban tidak terkirim karena koneksi.
         </p>
       )}
 

@@ -12,10 +12,8 @@ export default async function DonePage({
   searchParams,
 }: {
   params: { token: string };
-  searchParams: { reason?: string };
+  searchParams: { reason?: string; a?: string; tt?: string };
 }) {
-  const timeUp = searchParams.reason === 'timeup';
-
   // Halaman ini tetap harus bisa dibuka walau sesi sudah COMPLETED, jadi
   // tidak memakai resolveCandidateSession (yang menolak sesi selesai).
   const parsed = parsePublicToken(params.token);
@@ -26,6 +24,23 @@ export default async function DonePage({
           include: { attempts: { orderBy: { sequence: 'asc' }, include: { testDefinition: true } } },
         })
       : null;
+
+  /**
+   * T037 (17 November 2026): "Waktu habis" atau "Jawaban terkirim" dibaca dari
+   * STATUS attempt di server (`a`), bukan dari `?reason` peramban. Dulu setiap
+   * runner menulis `reason=timeup` begitu server menyebut attempt tertutup — juga
+   * kalau tesnya sudah dikirim normal (atau dari perangkat lain). Tanpa `a`, atau
+   * attempt yang masih berjalan: `?reason` seperti dulu.
+   */
+  const attemptIni = searchParams.a ? session?.attempts.find((x) => x.id === searchParams.a) : undefined;
+  const timeUp =
+    attemptIni?.status === 'SUBMITTED'
+      ? false
+      : attemptIni?.status === 'AUTO_SUBMITTED' || attemptIni?.status === 'EXPIRED'
+        ? true
+        : searchParams.reason === 'timeup';
+  /** K05: jumlah jawaban yang tidak sampai ke server, dari peramban yang sama (keterangan saja). */
+  const tidakTerkirim = Math.max(0, Math.min(500, Number.parseInt(searchParams.tt ?? '0', 10) || 0));
 
   const pending = session?.attempts.filter(
     (a) => a.status === 'NOT_STARTED' || a.status === 'IN_PROGRESS',
@@ -57,6 +72,13 @@ export default async function DonePage({
             ? 'Waktu tes sudah habis. Jawaban Anda tersimpan otomatis.'
             : 'Terima kasih, jawaban Anda sudah tersimpan.'}
         </p>
+        {tidakTerkirim > 0 && (
+          // K05 (17 November 2026): jawaban yang hilang tidak boleh hilang tanpa tanda.
+          <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
+            <p className="m-0">{tidakTerkirim} jawaban tidak terkirim karena koneksi terputus.</p>
+            <p className="m-0 mt-1">Kalau ada pertanyaan, hubungi tim rekrutmen Infarm.</p>
+          </div>
+        )}
 
         {tesTeknisMenunggu ? (
           <>

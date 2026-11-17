@@ -120,9 +120,10 @@ export default function KraepelinRunner({
     (sebab: 'submitted' | 'timeup') => {
       if (selesaiRef.current) return;
       selesaiRef.current = true;
-      router.replace(`/t/${token}/done?reason=${sebab}`);
+      // T037: halaman selesai membaca status attempt dari server (`a`).
+      router.replace(`/t/${token}/done?reason=${sebab}&a=${attemptId}`);
     },
-    [router, token],
+    [attemptId, router, token],
   );
 
   // --- Menyimpan satu kolom ---

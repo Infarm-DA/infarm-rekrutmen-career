@@ -14,6 +14,7 @@ import {
   PESAN_SIMPAN_ULANG,
   type HasilSimpan,
 } from '@/lib/simpan-berurut';
+import { kirimJawaban, KotakMasihDikirim, salinanTersisa, useSelesaiAman } from './kirim-jawaban';
 
 type Item = {
   id: string;
@@ -61,14 +62,17 @@ export default function DiscRunner({
   const closedRef = useRef(false);
   const itemEnteredAt = useRef(Date.now());
 
+  // K05 (17 November 2026): pindah ke halaman selesai SESUDAH antrean jawaban
+  // kosong (paling lama 60 dtk), dan yang tetap tidak terkirim disebut.
+  const antreanRef = useRef<{ sisa: () => number; selesai: (ms: number) => Promise<boolean> } | null>(null);
+  const { selesai, sisaKirim } = useSelesaiAman({ token, attemptId, antrean: antreanRef, closedRef });
   const finish = useCallback(
     (reason: 'submitted' | 'timeup') => {
-      if (closedRef.current) return;
-      closedRef.current = true;
-      router.replace(`/t/${token}/done?reason=${reason}`);
+      void selesai(reason);
     },
-    [router, token],
+    [selesai],
   );
+  const sisaWaktuRef = useRef(initialRemainingSeconds);
 
   const koneksi = useKoneksiWaktu();
 
@@ -126,21 +130,22 @@ export default function DiscRunner({
 
   const saveAnswer = useCallback(
     async (item: Item, answer: Answer): Promise<HasilSimpan> => {
-      // Jaringan putus = fetch MELEMPAR; antreannya yang mengulang (BUG-035).
-      const res = await fetch(`/api/candidate/${token}/attempt/${attemptId}/answer`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          testItemId: item.id,
-          answer,
-          timeSpentMs: Date.now() - itemEnteredAt.current,
-        }),
+      // Jaringan putus = MELEMPAR; antreannya yang mengulang (BUG-035).
+      // `kirimJawaban` menyalin ke perangkat & membawa tiket (K05).
+      const res = await kirimJawaban({
+        token,
+        attemptId,
+        testItemId: item.id,
+        jawaban: answer,
+        timeSpentMs: Date.now() - itemEnteredAt.current,
       });
       if (res.status === 409) {
         const body = await res.json().catch(() => ({}));
         if (body.code === 'TIME_UP' || body.code === 'CLOSED') {
+          // K05: 'lewati', bukan 'berhenti' — antrean jawaban LAIN (yang bertiket)
+          // tetap berjalan selama halaman menunggu sebelum pindah.
           finish('timeup');
-          return 'berhenti';
+          return 'lewati';
         }
         return 'lewati';
       }
@@ -157,11 +162,33 @@ export default function DiscRunner({
       tunggu: (ms) => new Promise((ok) => setTimeout(ok, ms)),
       jeda: jedaUlang,
       padaGagal: (n) => {
-        if (n >= AMBANG_PESAN_KONEKSI) setNotice(PESAN_SIMPAN_ULANG);
+        // K05: sejak gagal PERTAMA kalau sisa waktu < 10 dtk.
+        if (n >= AMBANG_PESAN_KONEKSI || sisaWaktuRef.current < 10) setNotice(PESAN_SIMPAN_ULANG);
       },
       padaPulih: () => setNotice(null),
     }),
   );
+  antreanRef.current = simpanBerurut;
+  sisaWaktuRef.current = remaining;
+
+  // K05: jawaban yang belum dipastikan server sebelum halaman dimuat ulang
+  // dikirim lebih dulu, dan pilihannya tampil lagi di layar.
+  useEffect(() => {
+    const sisa = salinanTersisa(attemptId);
+    const ids = Object.keys(sisa).filter((id) => items.some((it) => it.id === id));
+    if (ids.length === 0) return;
+    const jawab = (id: string): Answer => {
+      const j = sisa[id] as Partial<Answer> | null;
+      return { most: j?.most ?? null, least: j?.least ?? null };
+    };
+    setAnswers((prev) => ({ ...prev, ...Object.fromEntries(ids.map((id) => [id, jawab(id)])) }));
+    for (const id of ids) {
+      const it = items.find((x) => x.id === id);
+      if (it) void simpanBerurut(id, { item: it, answer: jawab(id) });
+    }
+    // Sekali saat halaman dibuka.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function select(item: Item, kind: 'most' | 'least', optionKey: string) {
     const current = answers[item.id] ?? { most: null, least: null };
@@ -212,6 +239,7 @@ export default function DiscRunner({
   return (
     <main className="mx-auto max-w-3xl p-4 sm:p-6">
       <PesanKoneksi tampil={koneksi.putus} />
+      <KotakMasihDikirim sisa={sisaKirim} />
       <header className="sticky top-0 z-10 -mx-4 mb-4 flex items-center justify-between border-b border-zinc-200 bg-brand-50/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
         <div>
           <p className="text-sm font-medium">{testName}</p>

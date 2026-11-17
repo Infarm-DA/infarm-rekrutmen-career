@@ -51,7 +51,15 @@ export type JenisCatatan =
    * sudah mengirim link (9i C5) — sasaran `lowongan:<id>`; berlaku untuk simpanan
    * itu saja. Juga dipakai dokumen tes teknis yang terkunci (sasaran `dokumen:<akar>`).
    */
-  | 'BUKA_KUNCI_PAKET';
+  | 'BUKA_KUNCI_PAKET'
+  /**
+   * Laporan PERAMBAN kandidat (K05, 17 November 2026): jumlah jawaban yang tidak
+   * sampai ke server walau sudah diulang (koneksi terputus). Sasaran
+   * `attempt:<id>`, `sesudah: { jumlah }`, `olehId` kosong. KETERANGAN saja —
+   * tidak mengubah skor, tidak memakai tiket. Ditampilkan ke HRD (hasil tes),
+   * tidak pernah ke /u.
+   */
+  | 'JAWABAN_TIDAK_TERKIRIM';
 
 export async function catatPengaturan(
   tx: Prisma.TransactionClient,

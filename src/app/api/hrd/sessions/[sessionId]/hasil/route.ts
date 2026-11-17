@@ -174,6 +174,21 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
     const t = isiTafsir.get(kunciTafsir({ tafsirVersiId: a.result?.tafsirVersiId ?? null, testDefinitionId: a.testDefinitionId }));
     return t?.kode === 'CFIT' ? t : undefined;
   };
+  // K05 (17 November 2026): laporan peramban kandidat, jawaban yang tidak sampai
+  // ke server. KETERANGAN untuk HRD — skornya tidak berubah. Tidak pernah ke /u.
+  const laporanTidakTerkirim = await prisma.catatanPengaturan
+    .findMany({
+      where: { jenis: 'JAWABAN_TIDAK_TERKIRIM', sasaran: { in: sesi.attempts.map((a) => `attempt:${a.id}`) } },
+      select: { sasaran: true, sesudah: true },
+    })
+    .catch(() => []);
+  const tidakTerkirimOf = (attemptId: string) =>
+    Math.max(
+      0,
+      ...laporanTidakTerkirim
+        .filter((c) => c.sasaran === `attempt:${attemptId}`)
+        .map((c) => Number((c.sesudah as { jumlah?: unknown } | null)?.jumlah) || 0),
+    );
   const tes = sesi.attempts.map((a) => {
     const hasilSiap =
       a.result !== null &&
@@ -192,6 +207,8 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
       // berbahaya daripada tidak ada, karena ia tetap tergambar.
       summary: hasilSiap ? a.result?.summary : null,
       statusPengerjaan: a.status as string,
+      /** K05: jawaban yang dilaporkan peramban tidak terkirim (0 = tidak ada laporan). */
+      tidakTerkirim: tidakTerkirimOf(a.id),
       dikirimPada: a.submittedAt?.toISOString() ?? null,
       resultId: a.result?.id ?? null,
       /** Kenapa angkanya belum ada — dibedakan dari "sudah ada tapi kosong". */

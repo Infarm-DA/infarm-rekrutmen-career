@@ -1012,6 +1012,24 @@ console.log('\n== K05: tiket jawaban (kelonggaran 60 dtk, hanya jawaban yang tib
   benar('route: tanpa tiket tetap ditutup sesudah batas + 3 dtk', rute.includes('if (!tiketSah && tibaMs - attempt.deadlineAt.getTime() > GRACE_MS)'));
 }
 
+
+console.log('\n== K05: antrean jawaban di perangkat & laporan tidak terkirim ==');
+{
+  const D = 'src/app/t/[token]/test/[attemptId]';
+  const kj = readFileSync(`${D}/kirim-jawaban.tsx`, 'utf8');
+  benar('klien menunggu antrean sama dengan kelonggaran tiket (60 dtk)', kj.includes('TUNGGU_ANTREAN_MS = 60_000') && KELONGGARAN_TIKET_MS === 60_000);
+  benar('klien tidak mengimpor tiket-jawaban (node:crypto tidak boleh ke bundel peramban)', !/from ['"][^'"]*tiket-jawaban/.test(kj));
+  for (const r of ['PapiRunner', 'DiscRunner', 'BelbinRunner', 'CfitRunner']) {
+    const isi = readFileSync(`${D}/${r}.tsx`, 'utf8');
+    benar(`${r}: jawaban lewat kirimJawaban, bukan fetch langsung ke /answer`, isi.includes('kirimJawaban({') && !isi.includes('/answer`'));
+    benar(`${r}: TIME_UP/CLOSED tidak menghentikan antrean (jawaban bertiket tetap dikirim)`, !/code === 'CLOSED'\) \{[\s\S]{0,200}return 'berhenti'/.test(isi));
+  }
+  const u = ['src/app/u/[token]/page.tsx'].map((p) => readFileSync(p, 'utf8')).join('\n');
+  benar('/u tidak membaca laporan jawaban tidak terkirim', !u.includes('JAWABAN_TIDAK_TERKIRIM'));
+  const lap = readFileSync('src/app/api/candidate/[token]/attempt/[attemptId]/tidak-terkirim/route.ts', 'utf8');
+  benar('laporan tidak terkirim tidak menulis jawaban maupun skor', !lap.includes('prisma.rawResponse') && !lap.includes('prisma.testResult') && !/from ['"][^'"]*tiket-jawaban/.test(lap));
+}
+
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
   if (gagal > 0) process.exitCode = 1;
 });

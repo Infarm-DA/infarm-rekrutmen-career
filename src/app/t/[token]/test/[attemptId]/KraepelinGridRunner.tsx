@@ -479,7 +479,8 @@ export default function KraepelinGridRunner({
       sudahTutup.current = true;
       // Attempt sudah ditutup: sisa simpanan pasti ditolak server (K8a).
       kosongkanTersimpan(attemptId);
-      router.replace(`/t/${token}/done?reason=${sebab}`);
+      // T037: halaman selesai membaca status attempt dari server (`a`).
+      router.replace(`/t/${token}/done?reason=${sebab}&a=${attemptId}`);
     },
     [attemptId, router, token],
   );
