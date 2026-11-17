@@ -136,8 +136,11 @@ test('S2 (tiket, API): 503 sungguhan membawa tiket; hanya isi yang sama diterima
   const kunci = await kunciAttempt(k.attemptId, 25_000);
   const t0 = Date.now();
   const r = await anon.post(`${api}/answer`, { data: { testItemId: s0.id, answer: jawab } });
-  console.log('[S2] lama permintaan (ms):', Date.now() - t0);
+  const lama = Date.now() - t0;
+  console.log('[S2] lama permintaan (ms):', lama);
   await kunci.lepas();
+  // lock_timeout 8 dtk di route: 503 tiba sebelum kunci uji (25 dtk) lepas.
+  expect(lama, 'batas tunggu kunci 8 dtk berlaku').toBeLessThan(12_000);
   const j = (await r.json()) as { code?: string; tiket?: string };
   console.log('[S2] jawaban saat terkunci:', r.status(), j.code, j.tiket ? '(ada tiket)' : '(tanpa tiket)');
   expect(r.status()).toBe(503);

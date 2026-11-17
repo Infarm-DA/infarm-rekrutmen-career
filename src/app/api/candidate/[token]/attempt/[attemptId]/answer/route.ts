@@ -450,6 +450,15 @@ export async function POST(
   let ditulisKeTertutup = false;
   try {
   tertulis = await prisma.$transaction(async (tx) => {
+    /**
+     * Batas tunggu KUNCI 8 dtk (17 November 2026). `timeout` transaksi Prisma
+     * tidak menghentikan kueri yang sedang menunggu `FOR UPDATE` — uji K05 S2:
+     * kunci 25 dtk, 503 baru tiba sesudah ±24,5 dtk. Dengan ini Postgres
+     * sendiri menghentikannya (55P03 → `catch` di bawah → 503 + tiket). 8, bukan
+     * 10: sisa kueri sesudah kunci + commit butuh ruang, dan galatnya tetap
+     * terbaca sebagai galat kunci, bukan P2028. `SET LOCAL` = transaksi ini saja.
+     */
+    await tx.$executeRaw`SET LOCAL lock_timeout = '8s'`;
     const [kini] = await tx.$queryRaw<{ status: string }[]>`
       SELECT status::text AS status FROM test_attempts WHERE id = ${attempt.id} FOR UPDATE`;
     const tutupKarenaWaktu = kini?.status === 'AUTO_SUBMITTED' || kini?.status === 'EXPIRED';
