@@ -28,7 +28,7 @@ import { cocokkanPosisi, paketLowongan, tesBisaDikirim } from '@/lib/posisi';
 import { periksaTesKhusus, samaIsiTes, urutkanTesKhusus } from '@/lib/sesi-buka';
 import { sebutanPosisi, tolakTesMati } from '@/lib/lowongan';
 import { paketTahapLowongan } from '@/lib/screening-paket';
-import { bolehKirimPsikotes } from '@/lib/tahap';
+import { bolehKirimPsikotes, type TabLamaran } from '@/lib/tahap';
 import { bacaTabSatuLamaran } from '@/lib/hitung-tab';
 import { halanganLolosCv } from '@/lib/masuk-tahap';
 import { denganRiwayat } from '@/lib/riwayat-tahap';
@@ -37,6 +37,9 @@ import { penandaTes, type PenandaTes } from '@/lib/template-kiriman';
 import { jatahEmailHabis } from '@/lib/kiriman';
 import { buatTesTeknisSesi } from '@/lib/screening-link';
 import { naskahEmailInterview, PESAN_TEMPLATE_EMAIL_BELUM } from '@/lib/naskah-interview';
+
+/** Tab tempat link psikotes boleh terbit (T009). Sama dengan tombol di layar. */
+const TAB_KIRIM_LINK_TES: readonly TabLamaran[] = ['PSIKOTES', 'TES_TEKNIS'];
 
 /** Bentuk hasil pengiriman dari `src/lib/mailer.ts`. */
 type HasilKirim =
@@ -231,6 +234,23 @@ export async function terbitkanLinkTes(args: {
       'Lamaran ini sudah punya link tes. Muat ulang halaman, lalu pakai Salin link di menu ⋯.',
       409,
     );
+  }
+
+  /**
+   * T009 (17 November 2026): link psikotes hanya terbit untuk kandidat yang
+   * TABNYA memang tempat tombol kirimnya — Psikotes, atau Tes teknis untuk alur
+   * gabung (`TINDAKAN_TAB`/`MASSAL_TAB` di `LamaranList.tsx`). Dulu yang menjaga
+   * cuma tombol di layar: panggilan langsung ke API menerbitkan link untuk
+   * kandidat Tidak lolos dan memindahkannya lagi ke Psikotes. Tab dibaca dengan
+   * aturan yang SAMA dengan layar (`bacaTabSatuLamaran()`), bukan aturan kedua.
+   * Input lamaran (`lewatiGerbang`) memang memasukkan kandidat langsung di tahap
+   * ini, jadi dilewati.
+   */
+  if (!args.lewatiGerbang) {
+    const posisiTab = await bacaTabSatuLamaran(lamaran.id);
+    if (!posisiTab || !TAB_KIRIM_LINK_TES.includes(posisiTab.tab)) {
+      throw new AksiLamaranError('Kandidat ini tidak di tab Psikotes. Muat ulang halaman.', 409);
+    }
   }
 
   /**
