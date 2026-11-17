@@ -15,7 +15,7 @@ import { diLari } from '../bantu/keluaran';
 import { PrismaClient } from '@prisma/client';
 
 /** Klien POLOS untuk mengunci baris (tanpa pembungkus pengulang uji) — kunci harus di satu transaksi. */
-const polos = new PrismaClient();
+const polos = new PrismaClient({ datasources: { db: { url: process.env.DATABASE_URL } } });
 
 const AWALAN = process.env.UJI_AWALAN ?? 'UJI-KA —';
 const EMAIL = process.env.UJI_EMAIL ?? 'uji-ka.';
@@ -57,21 +57,28 @@ async function kandidatPapi(admin: Hrd, anon: APIRequestContext, label: string) 
 const majukanBatas = (attemptId: string, detikDariSekarang: number) =>
   prisma.testAttempt.update({ where: { id: attemptId }, data: { deadlineAt: new Date(Date.now() + detikDariSekarang * 1000) } });
 
-/** Kunci baris attempt selama `ms` dari proses uji. Resolve setelah kunci terpasang. */
+/** Kunci baris attempt selama `ms` dari proses uji. Resolve setelah kunci TERBUKTI terpasang. */
 async function kunciAttempt(attemptId: string, ms: number): Promise<Promise<void>> {
-  let terpasang!: () => void;
-  const siap = new Promise<void>((ok) => (terpasang = ok));
+  let terpasang!: (n: number) => void;
+  const siap = new Promise<number>((ok) => (terpasang = ok));
   const selesai = polos
     .$transaction(
       async (tx) => {
-        await tx.$queryRaw`SELECT id FROM test_attempts WHERE id = ${attemptId} FOR UPDATE`;
-        terpasang();
+        const r = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM test_attempts WHERE id = ${attemptId} FOR UPDATE`;
+        terpasang(r.length);
         await new Promise((ok) => setTimeout(ok, ms));
       },
       { maxWait: 10_000, timeout: ms + 15_000 },
     )
     .then(() => undefined);
-  await siap;
+  const baris = await siap;
+  if (baris !== 1) throw new Error(`kunci uji tidak menemukan attempt ${attemptId} (${baris} baris)`);
+  // Bukti dari klien LAIN: NOWAIT harus ditolak 55P03.
+  const bukti = await prisma
+    .$transaction(async (tx) => tx.$queryRaw`SELECT id FROM test_attempts WHERE id = ${attemptId} FOR UPDATE NOWAIT`)
+    .then(() => 'TIDAK terkunci', (e: unknown) => (String((e as Error).message).includes('55P03') ? 'terkunci' : String(e)));
+  console.log(`[kunci] ${attemptId}: ${bukti}`);
+  if (bukti !== 'terkunci') throw new Error(`kunci uji tidak terpasang: ${bukti}`);
   return selesai;
 }
 
@@ -107,14 +114,6 @@ test('S2 (tiket, API): 503 sungguhan membawa tiket; hanya isi yang sama diterima
   // Batas 20 dtk lagi; kunci baris 13 dtk → transaksi jawaban (10 dtk) habis → 503.
   await majukanBatas(k.attemptId, 20);
   const lepas = await kunciAttempt(k.attemptId, 13_000);
-  // DIAGNOSA (17 Nov): kunci dari proses uji ternyata TIDAK terpasang — NOWAIT berhasil.
-  const diag = await prisma
-    .$transaction(async (tx) => tx.$queryRaw`SELECT id FROM test_attempts WHERE id = ${k.attemptId} FOR UPDATE NOWAIT`)
-    .then(
-      () => 'TIDAK terkunci (NOWAIT berhasil)',
-      (e: unknown) => `terkunci: ${String((e as Error).message).slice(0, 120)}`,
-    );
-  console.log('[S2] diagnosa kunci:', diag);
   const t0 = Date.now();
   const r = await anon.post(`${api}/answer`, { data: { testItemId: s0.id, answer: jawab } });
   console.log('[S2] lama permintaan (ms):', Date.now() - t0);
