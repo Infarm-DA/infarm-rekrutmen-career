@@ -147,8 +147,12 @@ test('S2 (tiket, API): 503 sungguhan membawa tiket; hanya isi yang sama diterima
   expect(j.code).toBe('SIMPAN_GAGAL');
   expect(j.tiket).toBeTruthy();
 
-  // Waktu habis (+ ditutup server lewat /time).
-  await majukanBatas(k.attemptId, -15);
+  // Waktu habis (+ ditutup server lewat /time). Batas = jam tiba + 1 dtk, bukan
+  // "sekarang − 15": dengan lock_timeout 8 dtk permintaan kembali ±9 dtk, jadi
+  // "sekarang − 15" jatuh SEBELUM jam tiba dan tiketnya (benar) ditolak.
+  const tibaMs = Number(j.tiket!.split('.')[0]);
+  await prisma.testAttempt.update({ where: { id: k.attemptId }, data: { deadlineAt: new Date(tibaMs + 1_000) } });
+  expect(Date.now() - (tibaMs + 1_000), 'batas sudah lewat > kelonggaran 3 dtk').toBeGreaterThan(3_000);
   await anon.get(`${api}/time`);
   // Belum ada jawaban tersimpan (503 tadi tidak menulis) → ditutup EXPIRED (candidate-session.ts, hasAnswers).
   expect((await prisma.testAttempt.findUniqueOrThrow({ where: { id: k.attemptId } })).status).toBe('EXPIRED');
