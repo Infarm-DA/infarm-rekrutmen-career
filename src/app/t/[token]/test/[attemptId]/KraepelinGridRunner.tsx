@@ -1126,12 +1126,14 @@ export default function KraepelinGridRunner({
               sendiri saat waktunya habis.
             </p>
           </div>
-        ) : (
+        ) : !habis ? (
+          // T038 (17 November 2026): sesudah soal habis tombol "Kirim jawaban" di
+          // atas yang berlaku — kalimat "tidak ada tombol kirim" membantahnya.
           <p className="text-center text-xs text-zinc-500">
             Tidak ada tombol kirim. Kerjakan terus sampai waktunya habis. Jawaban Anda tersimpan
             satu per satu dan terkirim sendiri saat waktu selesai.
           </p>
-        )}
+        ) : null}
       </footer>
     </main>
   );
