@@ -113,7 +113,8 @@ export default async function SessionLandingPage({ params }: { params: { token: 
       <h1 className="text-judul font-bold text-tinta">Tes Rekrutmen Infarm</h1>
       <p className="mt-1 text-zinc-600">
         {session.candidate ? `Halo, ${session.candidate.fullName}.` : 'Selamat datang.'} Ikuti
-        tahapan di bawah secara berurutan.
+        {/* T049: "secara berurutan" sudah ada di petunjuk psikotes di bawah — tidak diulang. */}
+        {info.naskahPsikotes ? ' tahapan di bawah.' : ' tahapan di bawah secara berurutan.'}
       </p>
 
       <ol className="mt-6 space-y-3">
