@@ -29,8 +29,8 @@
 export type HasilSimpan = 'ok' | 'ulang' | 'lewati' | 'berhenti';
 
 /** Bunyi yang sama dengan Kraepelin kotak — kandidat tidak perlu memilih ulang. */
-export const PESAN_SIMPAN_ULANG =
-  'Koneksi terputus. Lanjutkan saja, jawaban Anda dikirim ulang otomatis begitu tersambung.';
+// T054 (18 November 2026): satu bunyi untuk semua runner, dan menyebut waktu tes tetap berjalan.
+export const PESAN_SIMPAN_ULANG = 'Koneksi terputus. Waktu tes tetap berjalan. Jawaban Anda dikirim ulang otomatis.';
 
 /** Tombol kirim ditahan kalau masih ada jawaban yang belum sampai ke server. */
 export const PESAN_BELUM_TERSIMPAN =

@@ -7,6 +7,7 @@ import { PenandaLatihan } from './PenandaLatihan';
 import { PesanKoneksi, useKoneksiWaktu } from './KoneksiWaktu';
 import { AMBANG_PESAN_KONEKSI, bacaStatusWaktu, jedaUlang } from '@/lib/waktu-sinkron';
 import { layakDicatat } from '@/lib/koneksi-terputus';
+import { PESAN_SIMPAN_ULANG } from '@/lib/simpan-berurut';
 import { antreanUrut, type HasilKirim } from '@/lib/antrean-urut';
 import { buatMesinAba, type MesinAba } from './aba-aba-suara';
 import {
@@ -557,7 +558,7 @@ export default function KraepelinGridRunner({
         padaGagal: (n) => {
           if (mulaiPutus.current === null) mulaiPutus.current = Date.now();
           if (n >= AMBANG_PESAN_KONEKSI) {
-            setPesan('Koneksi terputus. Lanjutkan saja, jawaban Anda dikirim ulang otomatis begitu tersambung.');
+            setPesan(PESAN_SIMPAN_ULANG);
           }
         },
         padaPulih: () => {
