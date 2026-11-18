@@ -241,6 +241,9 @@ export function PanelKirimUser({ sessionId }: { sessionId: string }) {
       ),
       ...(json.gagal ?? []).map((g) => `✗ ${g}`),
     ]);
+    // T096 (18 November 2026): status tiap user dibaca ulang sesudah kirim —
+    // tanpa itu baris yang barusan dikirim tetap "Belum dikirim" dan tercentang.
+    setMuatKe((n) => n + 1);
   }
 
   const adaHasil = (isi?.labelBagian.length ?? 0) > 0;
