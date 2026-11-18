@@ -261,7 +261,10 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
                         <span
                           className={`rounded-full px-2 py-0.5 text-label font-semibold ${resultStatusLabel[a.result.status].cls}`}
                         >
-                          {resultStatusLabel[a.result.status].text}
+                          {/* T085: sesudah keputusan HRD, "menunggu review" tidak benar lagi. */}
+                          {a.result.status === 'CALCULATED' && session.hiringDecision
+                            ? 'Sudah dihitung'
+                            : resultStatusLabel[a.result.status].text}
                         </span>
                         {a.result.calculatedAt && ` · ${formatDateTime(a.result.calculatedAt)}`}
                       </>

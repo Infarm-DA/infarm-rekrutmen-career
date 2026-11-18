@@ -80,9 +80,23 @@ export default function Nav({ items }: { items: NavItem[] }) {
 
   // Menu yang paling spesifik menang, supaya "/hrd" tidak ikut menyala saat
   // yang dibuka sebenarnya "/hrd/lamaran".
-  const aktifHref = items
+  const aktifMenurutAlamat = items
     .filter((item) => item.match.some((m) => pathname === m || pathname.startsWith(`${m}/`)))
     .sort((a, b) => b.href.length - a.href.length)[0]?.href;
+
+  /**
+   * T085 (18 November 2026): halaman sesi yang dibuka dari Progress rekrutmen
+   * membawa `?dari=lamaran`, dan di sana menu Progress rekrutmen yang menyala,
+   * bukan Kandidat. Dibaca di peramban sesudah terpasang (bukan
+   * useSearchParams), supaya layout tidak menuntut batas Suspense saat build.
+   */
+  const [dariLamaran, setDariLamaran] = useState(false);
+  useEffect(() => {
+    setDariLamaran(new URLSearchParams(window.location.search).get('dari') === 'lamaran');
+  }, [pathname]);
+  const hrefLamaran = items.find((i) => i.key === 'lamaran')?.href;
+  const aktifHref =
+    dariLamaran && hrefLamaran && (pathname.startsWith('/hrd/sessions/') || pathname.startsWith('/hrd/results/')) ? hrefLamaran : aktifMenurutAlamat;
 
   const ukurSisa = useCallback(() => {
     const el = navRef.current;

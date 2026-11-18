@@ -1652,7 +1652,7 @@ export default function LamaranList({
         'BUKA_SESI',
         !(it.tab === 'MENGUNDURKAN_DIRI' || it.tab === 'PSIKOTES'),
         (kelas) => (
-          <Link href={`/hrd/sessions/${it.testSessionId}`} className={kelas}>
+          <Link href={`/hrd/sessions/${it.testSessionId}?dari=lamaran`} className={kelas}>
             {it.tab === 'OFFERING' && !it.sesudahTes?.offerStatus
                 ? 'Siapkan penawaran'
                 : it.tab === 'OFFERING'
@@ -4647,7 +4647,7 @@ export default function LamaranList({
                   tes per tahap) tetap bisa dibuka dari sini di tahap mana pun. */}
               {rincianLamaran.testSessionId && (
                 <Baris label="Halaman sesi">
-                  <Link href={`/hrd/sessions/${rincianLamaran.testSessionId}`} className="font-medium text-brand-700 hover:text-brand-750">
+                  <Link href={`/hrd/sessions/${rincianLamaran.testSessionId}?dari=lamaran`} className="font-medium text-brand-700 hover:text-brand-750">
                     Buka halaman sesi
                   </Link>
                 </Baris>
