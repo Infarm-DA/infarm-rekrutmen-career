@@ -131,6 +131,8 @@ const kotak =
 // T043: nama dibedakan dari formulir pertama di /t ("singkat").
 const JUDUL_DATA_DIRI = JUDUL_FORMULIR_LENGKAP;
 const KAKI_DATA_DIRI = 'Ada pertanyaan? Balas pesan undangan interview dari tim rekrutmen.';
+// Tes teknis alur gabung dibuka dari link psikotes (/t), jadi pesannya undangan psikotes.
+const KAKI_TES_TEKNIS = 'Ada pertanyaan? Balas pesan undangan psikotes dari tim rekrutmen.';
 
 export default function FormScreeningKandidat({
   token,
@@ -737,11 +739,11 @@ export default function FormScreeningKandidat({
         </fieldset>
       </div>
 
-      {/* Formulir data diri dikirim lewat EMAIL bersama undangan interview,
+      {/* Formulir data diri dikirim bersama undangan interview, tes teknis alur gabung lewat link psikotes,
           jadi ajakan membalas WhatsApp di sana menunjuk pesan yang tidak ada.
           Prescreening memang datang lewat WhatsApp — kalimatnya tetap. */}
       <p className="mx-auto mt-4 max-w-2xl text-center text-meta text-tinta-redup">
-        {dataDiri || tesTeknis ? KAKI_DATA_DIRI : 'Ada yang tidak jelas? Balas pesan tim rekrutmen yang berisi link ini.'}
+        {tesTeknis ? KAKI_TES_TEKNIS : dataDiri ? KAKI_DATA_DIRI : 'Ada yang tidak jelas? Balas pesan tim rekrutmen yang berisi link ini.'}
       </p>
     </main>
   );
