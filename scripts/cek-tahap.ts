@@ -2497,8 +2497,11 @@ console.log('\nTombol yang dibuang dari tab Psikotes & Tes teknis (9h butir 2):'
   sesuai('Tinjau hasil: tes teknis belum dijawab ditulis terang, bukan kosong', th.includes("tab === TAB_UJIAN && hasil.tesTeknisGabung === 'BELUM'"), true);
   sesuai('Tinjau hasil: label versi paket tetap di kepala', th.includes('hasil.labelPaket &&'), true);
   // 9i butir 22: kalimat Pindahkan sesi gabung.
-  sesuai('jendela Pindahkan sesi gabung: lolos psikotes dan tes teknis, tanpa tautan tes teknis', th.includes("'psikotes dan tes teknis'") && th.includes('Jadwal interview diatur dan dikirim dari tab Interview.'), true);
-  sesuai('jendela Pindahkan sesi lama: kalimat lama tetap', th.includes('Langkah berikutnya (link tes teknis atau jadwal'), true);
+  // T086 (18 November 2026): Pindahkan ke Interview/Tes teknis tanpa penegasan kedua —
+  // kabar sesudahnya yang menyebut tujuan dan bahwa belum ada yang dikirim.
+  sesuai('T086: Pindahkan dari Tinjau hasil tanpa jendela penegasan', !th.includes('judul={`Pindahkan ke ${tujuanTampil}?`}') && th.includes("onClick={() => void putuskan('INTERVIEW')}"), true);
+  sesuai('T086: kabar sesudahnya menyebut tujuan & belum ada yang dikirim', th.includes('pindah ke tab “${tujuanTampil}”. Belum ada yang dikirim.'), true);
+  sesuai('T086: Pindahkan ke Offering tetap ditegaskan', th.includes('judul="Pindahkan ke Offering?"'), true);
   sesuai('massal Pindahkan sesi gabung: kalimat gabung', readFileSync('src/app/hrd/lamaran/LamaranList.tsx', 'utf8').includes('Kandidat lolos psikotes dan tes teknis, lalu pindah ke tab Interview'), true);
   sesuai('Cabut keputusan sesi gabung ikut mengosongkan lolos tes teknis (kalimat "masih bisa dicabut" tetap benar)', shd.includes("where: { testSessionId: sessionId, jenis: JenisTautan.UJIAN, hasilTinjauan: 'LANJUT' },"), true);
   // Aksi massal tab gabungan: aturan yang sama per baris (keputusanTes dari server) + dilewati beserta sebab.
