@@ -6,6 +6,7 @@ import { riwayatDiterima } from './riwayat-tahap';
 import { tanggalWibJamSimpan } from './kalender';
 import { cocokkanPosisi } from './posisi';
 import { alamatEmailAman } from './alamat-email';
+import { bacaNomor } from './whatsapp';
 
 /**
  * Memasukkan lamaran dari sumber yang TIDAK bisa ditarik otomatis.
@@ -355,6 +356,28 @@ export async function createManualApplication(
     });
     if (serupa.length > 0) {
       throw new DuplikatError(`${email} sudah tercatat ${serupa.length}× sebelumnya.`, serupa);
+    }
+    // T061 (18 November 2026): email berbeda tapi nomor WhatsApp sama juga
+    // ditanyakan. Nomor dibandingkan dalam bentuk e164 (bacaNomor()), jadi
+    // "0812-…" dan "+62 812 …" terbaca sama. Kandidat awal disaring dengan
+    // EMPAT angka terakhir (nomor tersimpan bisa bertanda hubung/spasi di
+    // tengah), lalu dipastikan per baris.
+    const nomor = bacaNomor(data.phone ?? null);
+    if (nomor.ok) {
+      const ekor = nomor.e164.slice(-4);
+      const calon = await prisma.application.findMany({
+        where: { phone: { contains: ekor }, status: { not: ApplicationStatus.IGNORED } },
+        select: { id: true, phone: true, positionApplied: true, receivedAt: true, status: true, position: { select: { name: true } } },
+        orderBy: { receivedAt: 'desc' },
+        take: 200,
+      });
+      const samaNomor = calon.filter((c) => {
+        const n = bacaNomor(c.phone);
+        return n.ok && n.e164 === nomor.e164;
+      });
+      if (samaNomor.length > 0) {
+        throw new DuplikatError(`Nomor WhatsApp yang sama sudah tercatat ${samaNomor.length} kali.`, samaNomor.slice(0, 5));
+      }
     }
   }
 
