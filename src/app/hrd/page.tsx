@@ -256,6 +256,24 @@ export default async function HrdDashboardPage({
                     </ul>
                   </>
                 )}
+                {/* E1 (audit 18 November 2026): menolak tawaran dipisah dari
+                    mengundurkan diri, masing-masing per alasannya. */}
+                {k.rincianMundur.map((r) => (
+                  <div key={r.judul}>
+                    <p className="mt-3 flex justify-between gap-2 text-label font-semibold uppercase tracking-label text-soil">
+                      <span>{r.judul === 'MENOLAK_TAWARAN' ? 'Menolak tawaran' : 'Mengundurkan diri'}</span>
+                      <span className="tabular-nums">{r.jumlah}</span>
+                    </p>
+                    <ul className="mt-1 space-y-0.5">
+                      {r.perAlasan.map((x) => (
+                        <li key={x.label ?? 'kosong'} className="flex justify-between gap-2 text-meta">
+                          <span className={x.label ? 'text-tinta' : 'text-tinta-redup'}>{x.label ?? 'alasan tidak tercatat'}</span>
+                          <span className="tabular-nums">{x.jumlah}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
               </div>
             );
           })}

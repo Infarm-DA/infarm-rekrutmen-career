@@ -26,6 +26,8 @@ import { bacaCorongRingkas, KOTAK_MASUK, ringkasTabCorong } from './hitung-tab';
 import { ringkasSemuaLowongan } from './screening-paket';
 import { TAB_PERJALANAN, type KeadaanBaris, type TabLamaran } from './tahap';
 import { dataUji, emailTerusanHrd } from './data-uji';
+import { alasanMundur } from './alasan-mundur';
+import { offerDeclineReasonLabel } from './labels';
 import { BATAS_DIAM, hariKerjaSejak, tahunTanpaLibur } from './kalender-kerja';
 import { ringkasWaktu, selangLamaran, sesiTesTeknisSaja, statistik, type BarisRiwayat, type RingkasTahap, type Statistik } from './durasi-tahap';
 
@@ -62,6 +64,12 @@ export type RingkasanKandidat = {
      * Kosong untuk kelompok lain.
      */
     perAlasan: { alasan: SaringAlasan; jumlah: number }[];
+    /**
+     * E1 (audit 18 November 2026) — hanya kelompok MENGUNDURKAN_DIRI: "Menolak
+     * tawaran" (penawaran DECLINED, T065) dipisah dari yang mengundurkan diri,
+     * masing-masing per alasannya. Kosong untuk kelompok lain.
+     */
+    rincianMundur: { judul: 'MENOLAK_TAWARAN' | 'MUNDUR'; jumlah: number; perAlasan: { label: string | null; jumlah: number }[] }[];
   }[];
   waktu: RingkasTahap[];
   /** Lamaran masuk → bergabung (jam kalender). */
@@ -167,7 +175,8 @@ export async function bacaRingkasanKandidat(s: SaringKandidat, sekarang: Date = 
       tahapKeluar: true,
       tahapCadangan: true,
       alasanTidakLolos: true,
-      testSession: { select: { status: true } },
+      alasanMundur: true,
+      testSession: { select: { status: true, progress: { select: { offerStatus: true, offerDeclineReason: true } } } },
       applicantName: true,
       applicantEmail: true,
       position: { select: { name: true } },
@@ -179,6 +188,7 @@ export async function bacaRingkasanKandidat(s: SaringKandidat, sekarang: Date = 
   let dataUjiDisaring = 0;
   const keluarHitung = new Map<string, Map<string | null, number>>();
   const alasanHitung = new Map<SaringAlasan, number>();
+  const mundurHitung = { MENOLAK_TAWARAN: new Map<string | null, number>(), MUNDUR: new Map<string | null, number>() };
   for (const r of keluarRows) {
     if (dataUji({ nama: r.applicantName, email: r.applicantEmail, lowongan: r.position?.name ?? null })) {
       dataUjiDisaring++;
@@ -194,6 +204,17 @@ export async function bacaRingkasanKandidat(s: SaringKandidat, sekarang: Date = 
       const g = golonganAlasan(r.alasanTidakLolos, r.testSession?.status);
       alasanHitung.set(g, (alasanHitung.get(g) ?? 0) + 1);
     }
+    if (k === 'MENGUNDURKAN_DIRI') {
+      const p = r.testSession?.progress;
+      const tolak = p?.offerStatus === 'DECLINED';
+      const label = tolak
+        ? p?.offerDeclineReason
+          ? offerDeclineReasonLabel[p.offerDeclineReason]
+          : null
+        : (alasanMundur(r.alasanMundur)?.label ?? null);
+      const m = mundurHitung[tolak ? 'MENOLAK_TAWARAN' : 'MUNDUR'];
+      m.set(label, (m.get(label) ?? 0) + 1);
+    }
   }
   const keluar = (['TIDAK_LOLOS', 'MENGUNDURKAN_DIRI', 'CADANGAN'] as const).map((kelompok) => {
     const m = keluarHitung.get(kelompok) ?? new Map();
@@ -205,7 +226,18 @@ export async function bacaRingkasanKandidat(s: SaringKandidat, sekarang: Date = 
         ? SARING_ALASAN.map((alasan) => ({ alasan, jumlah: alasanHitung.get(alasan) ?? 0 }))
             .filter((x) => x.jumlah > 0)
         : [];
-    return { kelompok, total: perTahap.reduce((a, x) => a + x.jumlah, 0), perTahap, perAlasan };
+    const rincianMundur =
+      kelompok === 'MENGUNDURKAN_DIRI'
+        ? (['MENOLAK_TAWARAN', 'MUNDUR'] as const)
+            .map((judul) => {
+              const perAlasan = [...mundurHitung[judul].entries()]
+                .map(([label, jumlah]) => ({ label, jumlah }))
+                .sort((a, b) => b.jumlah - a.jumlah);
+              return { judul, jumlah: perAlasan.reduce((a, x) => a + x.jumlah, 0), perAlasan };
+            })
+            .filter((x) => x.jumlah > 0)
+        : [];
+    return { kelompok, total: perTahap.reduce((a, x) => a + x.jumlah, 0), perTahap, perAlasan, rincianMundur };
   });
 
   // ---------- Waktu per tahap ----------
