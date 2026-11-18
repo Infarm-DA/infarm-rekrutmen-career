@@ -50,7 +50,7 @@ import {
   type Tahap,
 } from '../src/lib/tahap';
 import { tabLamaranLabel } from '../src/lib/labels';
-import { bolehHapusTidakHadir, bolehHasilInterview, bolehPindahOffering, bolehTandaiTidakHadir, type DasarAksiInterview } from '../src/lib/interview-aksi';
+import { bolehHapusTidakHadir, bolehHasilInterview, bolehPindahOffering, bolehTandaiTidakHadir, bolehTolakTawaran, mundurLewatTolakTawaran, type DasarAksiInterview } from '../src/lib/interview-aksi';
 import { isiKolomKhusus, JUDUL_KHUSUS, KOLOM_PAKEM, LEBAR_DASAR, TINGGI_BARIS, TINGGI_BILAH, type BahanKolomKhusus } from '../src/lib/kerangka-tabel';
 import { dasarTidakLolos } from '../src/lib/hitung-tab';
 import { readFileSync } from 'node:fs';
@@ -2558,6 +2558,16 @@ console.log('\nTombol yang dibuang dari tab Psikotes & Tes teknis (9h butir 2):'
   // Layar & server memakai aturan yang SAMA (bukan salinan).
   const pl = readFileSync('src/lib/pipeline.ts', 'utf8');
   sesuai('T087 server: setHasilInterview memakai bolehHasilInterview()', pl.includes('bolehHasilInterview(hasil, sesi.interviewAt, new Date())'), true);
+  // T065: Offering satu jalan — penawaran terkirim → Kandidat menolak tawaran; belum → Mengundurkan diri.
+  sesuai('T065 menolak dari SENT → boleh', bolehTolakTawaran('DECLINED', 'SENT'), true);
+  sesuai('T065 menolak dari PREPARED → ditolak', bolehTolakTawaran('DECLINED', 'PREPARED'), false);
+  sesuai('T065 menolak tanpa penawaran → ditolak', bolehTolakTawaran('DECLINED', null), false);
+  sesuai('T065 status lain tidak dijaga', bolehTolakTawaran('ACCEPTED', 'SENT') && bolehTolakTawaran('SENT', 'PREPARED'), true);
+  sesuai('T065 menu: Offering + SENT → Kandidat menolak tawaran', mundurLewatTolakTawaran('OFFERING', 'SENT'), true);
+  sesuai('T065 menu: Offering + PREPARED → Mengundurkan diri', mundurLewatTolakTawaran('OFFERING', 'PREPARED'), false);
+  sesuai('T065 menu: tab lain → Mengundurkan diri', mundurLewatTolakTawaran('INTERVIEW', 'SENT'), false);
+  sesuai('T065 server: setPenawaran memakai bolehTolakTawaran()', pl.includes('bolehTolakTawaran(status, p?.offerStatus ?? null)'), true);
+  sesuai('T065 server: MUNDUR menolak Offering terkirim', readFileSync('src/app/api/hrd/lamaran/[id]/route.ts', 'utf8').includes('mundurLewatTolakTawaran(tahapKeluar'), true);
   sesuai('server: tanda tidak hadir memakai interview-aksi', pl.includes('bolehTandaiTidakHadir(dasar, sekarang)') && pl.includes('bolehHapusTidakHadir(dasar)'), true);
   sesuai('server: ke Offering memakai interview-aksi lalu setHasilInterview PASSED', pl.includes('bolehPindahOffering(') && pl.includes('hasil: InterviewOutcome.PASSED'), true);
   sesuai('server: tanda/hapus tercatat di riwayat beserta siapa', pl.includes("keadaan: tandai ? 'tidak_hadir' : 'tidak_hadir_dihapus',") && pl.includes('olehId,'), true);

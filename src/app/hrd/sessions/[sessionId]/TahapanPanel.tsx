@@ -22,6 +22,7 @@ import { useSiap } from '@/app/_ui/useSiap';
 import { KELAS_ISIAN, KELAS_LABEL } from '../../_ui/Isian';
 import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 import { PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
+import { bolehTolakTawaran } from '@/lib/interview-aksi';
 
 /**
  * Tiga tahap setelah wawancara: hasil interview, penawaran kerja, masuk kerja.
@@ -49,7 +50,7 @@ const STATUS_PENAWARAN: { key: OfferStatus; label: string }[] = [
   { key: 'PREPARED', label: 'Sedang disiapkan' },
   { key: 'SENT', label: 'Sudah dikirim' },
   { key: 'ACCEPTED', label: 'Diterima kandidat' },
-  { key: 'DECLINED', label: 'Ditolak kandidat' },
+  { key: 'DECLINED', label: 'Kandidat menolak tawaran' },
   { key: 'WITHDRAWN', label: 'Ditarik perusahaan' },
 ];
 
@@ -243,7 +244,8 @@ export function TahapanPanel(p: TahapanProps) {
                 className={`${KELAS_ISIAN} w-full sm:max-w-xs`}
               >
                 <option value="">— pilih —</option>
-                {STATUS_PENAWARAN.map((s) => (
+                {/* T065: menolak hanya untuk penawaran yang sudah dikirim (server juga menjaga). */}
+                {STATUS_PENAWARAN.filter((s) => bolehTolakTawaran(s.key, p.offerStatus)).map((s) => (
                   <option key={s.key} value={s.key}>
                     {s.label}
                   </option>

@@ -46,7 +46,8 @@ import {
   mulaiLacak,
 } from '../_ui/kiriman-berjalan';
 import JendelaSesuaikanTes from '../_ui/JendelaSesuaikanTes';
-import JendelaTidakLolos, { JendelaCadangan, JendelaMundur } from '../_ui/JendelaKeluar';
+import JendelaTidakLolos, { JendelaCadangan, JendelaMundur, JendelaTolakTawaran } from '../_ui/JendelaKeluar';
+import { mundurLewatTolakTawaran } from '@/lib/interview-aksi';
 import { bolehBatalMundur, type BolehKeputusan, type PilihanPindahPsikotes, type PilihanTidakLolos } from '@/lib/tidak-lolos';
 import type { ButirAntreanTersimpan } from '@/lib/kiriman';
 import { tabAntrean } from '@/lib/antrean-tab';
@@ -2016,6 +2017,23 @@ export default function LamaranList({
         'biasa',
         'keputusan',
       );
+    } else if (
+      it.testSessionId &&
+      it.status !== 'MENGUNDURKAN_DIRI' &&
+      mundurLewatTolakTawaran(it.tab, it.sesudahTes?.offerStatus ?? null)
+    ) {
+      // T065: penawaran yang sudah dikirim → satu jalan, "Kandidat menolak tawaran".
+      tambah(
+        'MUNDUR',
+        false,
+        (kelas) => (
+          <button onClick={() => setTolakTawaranFor(it)} disabled={sedang} className={kelas}>
+            Kandidat menolak tawaran…
+          </button>
+        ),
+        'biasa',
+        'keputusan',
+      );
     } else if (it.status !== 'MENGUNDURKAN_DIRI' && it.status !== 'IGNORED' && it.tab !== 'TIDAK_LOLOS') {
       tambah(
         'MUNDUR',
@@ -2204,6 +2222,7 @@ export default function LamaranList({
   } | null>(null);
   /** Jendela Mengundurkan diri. */
   const [mundurFor, setMundurFor] = useState<LamaranItem | null>(null);
+  const [tolakTawaranFor, setTolakTawaranFor] = useState<LamaranItem | null>(null);
   /** Jendela Cadangan — di tahap mana pun (21 Oktober 2026). */
   const [cadanganFor, setCadanganFor] = useState<LamaranItem | null>(null);
   /**
@@ -5647,6 +5666,22 @@ export default function LamaranList({
           tutup={() => setMundurFor(null)}
           selesai={(kabar) => {
             setMundurFor(null);
+            setNotice(kabar);
+            router.refresh();
+          }}
+        />
+      )}
+
+      {/* ------------------- Kandidat menolak tawaran (T065) */}
+      {tolakTawaranFor?.testSessionId && (
+        <JendelaTolakTawaran
+          kandidat={{
+            sessionId: tolakTawaranFor.testSessionId,
+            nama: tolakTawaranFor.applicantName ?? tolakTawaranFor.applicantEmail,
+          }}
+          tutup={() => setTolakTawaranFor(null)}
+          selesai={(kabar) => {
+            setTolakTawaranFor(null);
             setNotice(kabar);
             router.refresh();
           }}

@@ -16,7 +16,14 @@ import type { KeadaanRiwayat } from './riwayat-aturan';
 import type { TabLamaran } from './tahap';
 import { teksAlasanTidakLolos } from './alasan-tidak-lolos';
 import { SELECT_TIDAK_HADIR, tidakHadirSesi } from './hitung-tab';
-import { bolehHapusTidakHadir, bolehHasilInterview, bolehPindahOffering, bolehTandaiTidakHadir } from './interview-aksi';
+import {
+  PESAN_TAWARAN_BELUM_DIKIRIM,
+  bolehHapusTidakHadir,
+  bolehHasilInterview,
+  bolehPindahOffering,
+  bolehTandaiTidakHadir,
+  bolehTolakTawaran,
+} from './interview-aksi';
 
 /**
  * Penulisan `hiring_progress` + riwayat tahap lamaran yang memegang sesinya
@@ -248,6 +255,13 @@ export async function setPenawaran(args: {
     );
   }
 
+  // T065 (keputusan pemilik 16 November 2026): "Kandidat menolak tawaran" HANYA
+  // untuk penawaran yang sudah dikirim. Yang belum dikirim lalu mundur dicatat
+  // lewat "Mengundurkan diri" — satu jalan untuk satu keadaan.
+  if (!bolehTolakTawaran(status, p?.offerStatus ?? null)) {
+    throw new SessionActionError(PESAN_TAWARAN_BELUM_DIKIRIM);
+  }
+
   if (gaji !== undefined && gaji !== null && (!Number.isInteger(gaji) || gaji < 0)) {
     throw new SessionActionError('Gaji harus berupa angka bulat rupiah per bulan.');
   }
@@ -296,6 +310,31 @@ export async function setPenawaran(args: {
     },
     (db) => db.hiringProgress.update({ where: { testSessionId: sessionId }, data: isi }),
   );
+}
+
+/**
+ * "Kandidat menolak tawaran" dari tab Offering (T065). Memakai `setPenawaran()`
+ * yang sama dengan halaman sesi; posisi, gaji, dan catatan lama DIPERTAHANKAN —
+ * jendela ini hanya menanyakan alasannya, dan menimpanya dengan kosong akan
+ * menghapus angka penawaran yang justru dibaca saat menakar alasan "gaji".
+ */
+export async function tolakTawaran(args: {
+  sessionId: string;
+  alasanTolak: OfferDeclineReason;
+  catatan?: string;
+  olehId: string;
+}) {
+  const sesi = await muatProgress(args.sessionId);
+  const p = sesi.progress;
+  return setPenawaran({
+    sessionId: args.sessionId,
+    status: OfferStatus.DECLINED,
+    posisi: p?.offerPosition ?? null,
+    gaji: p?.offerSalary ?? null,
+    alasanTolak: args.alasanTolak,
+    catatan: args.catatan?.trim() || p?.offerNote || undefined,
+    olehId: args.olehId,
+  });
 }
 
 /**

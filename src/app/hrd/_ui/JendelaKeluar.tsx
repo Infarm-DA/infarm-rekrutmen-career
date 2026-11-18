@@ -20,7 +20,8 @@ import {
 } from './PemilihLowonganKandidat';
 import { KODE_ALASAN_TIDAK_LOLOS, LABEL_ALASAN_TIDAK_LOLOS, type KodeAlasanTidakLolos } from '@/lib/alasan-tidak-lolos';
 import { alasanMundur, DAFTAR_ALASAN_MUNDUR, periksaAlasanMundur } from '@/lib/alasan-mundur';
-import { tabLamaranLabel } from '@/lib/labels';
+import { offerDeclineReasonLabel, tabLamaranLabel } from '@/lib/labels';
+import type { OfferDeclineReason } from '@prisma/client';
 import { bagiVersi, BATAS_EMAIL_SEKALI, pesanBatasEmail, periksaTemplateKiriman } from '@/lib/template-kiriman';
 import type { TabLamaran } from '@/lib/tahap';
 import { kabarTidakLolosUntuk, peringatanTidakLolos, type JalurTidakLolos, type KabarTidakLolos } from '@/lib/tidak-lolos';
@@ -927,6 +928,101 @@ export function JendelaMundur({
     </Modal>
   );
 }
+
+/**
+ * "Kandidat menolak tawaran" — tab Offering, penawaran SUDAH DIKIRIM (T065,
+ * keputusan pemilik 16 November 2026). Menggantikan "Mengundurkan diri" di
+ * keadaan itu, supaya alasan penolakan penawaran tercatat di satu tempat.
+ * Server: aksi `TOLAK_TAWARAN` di route sesi — posisi & gaji dipertahankan.
+ */
+export function JendelaTolakTawaran({
+  kandidat,
+  tutup,
+  selesai,
+}: {
+  kandidat: { sessionId: string; nama: string };
+  tutup: () => void;
+  selesai: (kabar: string) => void;
+}) {
+  const [alasanTolak, setAlasanTolak] = useState<OfferDeclineReason | ''>('');
+  const [catatan, setCatatan] = useState('');
+  const [sibuk, setSibuk] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function jalankan() {
+    setSibuk(true);
+    setError(null);
+    const res = await fetch(`/api/hrd/sessions/${kandidat.sessionId}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'TOLAK_TAWARAN', alasanTolak, catatan: catatan.trim() || undefined }),
+    }).catch(() => null);
+    const json = res ? await res.json().catch(() => ({})) : {};
+    setSibuk(false);
+    if (!res || !res.ok) {
+      setError(json.message ?? PESAN_GAGAL_MENYIMPAN);
+      return;
+    }
+    selesai(`${kandidat.nama} tercatat menolak tawaran.`);
+  }
+
+  return (
+    <Modal
+      tutup={tutup}
+      label="Kandidat menolak tawaran"
+      judul="Kandidat menolak tawaran"
+      keterangan={`${kandidat.nama} · tahap Offering`}
+      keteranganKaki="Tidak ada kabar yang dikirim dari sini."
+      kaki={
+        <>
+          <button onClick={tutup} className={kelasTombol('sekunder', 'sedang')}>
+            Batal
+          </button>
+          <button
+            onClick={() => void jalankan()}
+            disabled={sibuk || alasanTolak === ''}
+            className={kelasTombol('utama', 'sedang')}
+          >
+            {sibuk ? 'Mencatat…' : 'Catat penolakan'}
+          </button>
+        </>
+      }
+    >
+      <div className="space-y-3">
+        {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{error}</p>}
+        <label className="block">
+          <span className={labelBagian}>
+            Alasan kandidat menolak <span className="text-rose-600">*</span>
+          </span>
+          <select
+            value={alasanTolak}
+            onChange={(e) => setAlasanTolak(e.target.value as OfferDeclineReason | '')}
+            className={`${KELAS_ISIAN} mt-1.5 w-full ${alasanTolak ? '' : 'border-amber-400'}`}
+          >
+            <option value="">— Pilih alasan —</option>
+            {ALASAN_TOLAK_TAWARAN.map((a) => (
+              <option key={a} value={a}>
+                {offerDeclineReasonLabel[a]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block">
+          <span className={labelBagian}>Catatan</span> <span className="text-meta text-tinta-redup">(opsional)</span>
+          <textarea
+            value={catatan}
+            onChange={(e) => setCatatan(e.target.value)}
+            rows={2}
+            maxLength={2000}
+            className={`${KELAS_ISIAN} mt-1.5 w-full`}
+          />
+        </label>
+      </div>
+    </Modal>
+  );
+}
+
+const ALASAN_TOLAK_TAWARAN: OfferDeclineReason[] = ['SALARY', 'LOCATION', 'OTHER_OFFER', 'FAMILY', 'ROLE_MISMATCH', 'OTHER'];
 
 /**
  * Cadangan — di tahap mana pun (21 Oktober 2026, keputusan HRD). Pola yang

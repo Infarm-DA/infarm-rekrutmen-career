@@ -85,3 +85,27 @@ export function bolehHasilInterview(
   if (!interviewSudahMulai(interviewAt, sekarang)) return { boleh: false, sebab: 'Interviewnya belum dimulai.' };
   return { boleh: true };
 }
+
+// ============================================================
+// Offering: satu jalan untuk kandidat yang menolak (T065, keputusan pemilik
+// 16 November 2026). Penawaran SUDAH DIKIRIM → "Kandidat menolak tawaran"
+// (alasan penolakan penawaran). Belum dikirim → "Mengundurkan diri" seperti
+// tahap lain. Dulu keduanya tersedia di Offering dengan daftar alasan berbeda,
+// jadi alasan "gaji" bisa tercatat di dua tempat yang tidak dijumlahkan.
+// ============================================================
+
+type StatusTawaran = 'PREPARED' | 'SENT' | 'ACCEPTED' | 'DECLINED' | 'WITHDRAWN' | null;
+
+export const PESAN_TAWARAN_BELUM_DIKIRIM = 'Penawaran belum dikirim. Catat lewat Mengundurkan diri.';
+export const PESAN_MUNDUR_DI_OFFERING = 'Kandidat di Offering dicatat lewat "Kandidat menolak tawaran".';
+
+/** Status penawaran boleh dijadikan DECLINED? Hanya dari SENT (atau menyunting yang sudah DECLINED). */
+export function bolehTolakTawaran(statusBaru: StatusTawaran, statusLama: StatusTawaran): boolean {
+  if (statusBaru !== 'DECLINED') return true;
+  return statusLama === 'SENT' || statusLama === 'DECLINED';
+}
+
+/** Di tab ini, menolak dicatat lewat "Kandidat menolak tawaran", bukan "Mengundurkan diri"? */
+export function mundurLewatTolakTawaran(tab: string, statusTawaran: StatusTawaran): boolean {
+  return tab === 'OFFERING' && statusTawaran === 'SENT';
+}

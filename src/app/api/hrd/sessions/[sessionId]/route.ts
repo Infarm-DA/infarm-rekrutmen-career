@@ -22,7 +22,7 @@ import {
   tandaiLinkBaruSampai,
   sidikLink,
 } from '@/lib/sessions';
-import { aturTidakHadir, pindahKeOffering, setHasilInterview, setOnboarding, setPenawaran } from '@/lib/pipeline';
+import { aturTidakHadir, pindahKeOffering, setHasilInterview, setOnboarding, setPenawaran, tolakTawaran } from '@/lib/pipeline';
 import { kirimPenolakan, kirimUndanganTest } from '@/lib/mailer';
 import { bacaWaktuWib } from '@/lib/kalender';
 import { catatKirim } from '@/lib/pengiriman';
@@ -299,6 +299,12 @@ const bodySchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('CATAT_LUAR'), keteranganLuar: z.string().trim().min(3).max(200) }),
   // "Kirim ulang undangan" lewat WhatsApp (9j): butir antrean baru, tidak ada yang terkirim.
   z.object({ action: z.literal('SIAPKAN_WA_INTERVIEW') }),
+  /** T065: tab Offering, penawaran yang sudah dikirim — posisi & gaji dipertahankan. */
+  z.object({
+    action: z.literal('TOLAK_TAWARAN'),
+    alasanTolak: z.enum(['SALARY', 'LOCATION', 'OTHER_OFFER', 'FAMILY', 'ROLE_MISMATCH', 'OTHER']),
+    catatan: z.string().max(4000).optional(),
+  }),
   z.object({
     action: z.literal('OFFER'),
     status: z.enum(['PREPARED', 'SENT', 'ACCEPTED', 'DECLINED', 'WITHDRAWN']).nullable(),
@@ -1208,6 +1214,20 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
             (body.alasanTolak ? ` Alasan menolak: ${alasanTolakLabel[body.alasanTolak]}.` : '')
           : 'Menghapus catatan penawaran kerja.';
         payload = { offerStatus: body.status };
+        break;
+      }
+
+      case 'TOLAK_TAWARAN': {
+        await tolakTawaran({
+          sessionId: params.sessionId,
+          alasanTolak: body.alasanTolak,
+          catatan: body.catatan,
+          olehId: user.id,
+        });
+        note =
+          `Penawaran kerja: ${penawaranLabel.DECLINED}. Alasan menolak: ${alasanTolakLabel[body.alasanTolak]}.` +
+          (body.catatan?.trim() ? ` Catatan: ${body.catatan.trim()}` : '');
+        payload = { offerStatus: 'DECLINED' };
         break;
       }
 

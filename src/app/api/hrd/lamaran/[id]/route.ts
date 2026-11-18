@@ -46,6 +46,7 @@ import { emailKandidat } from '@/lib/profil-kandidat';
 import { denganRiwayat, pesanSudahDiputuskan, RiwayatGagalError, type Tx } from '@/lib/riwayat-tahap';
 import { bersihkanCadanganSesi } from '@/lib/jejak-keluar';
 import { tarikKeAlurGabung } from '@/lib/screening-link';
+import { PESAN_MUNDUR_DI_OFFERING, mundurLewatTolakTawaran } from '@/lib/interview-aksi';
 
 export const dynamic = 'force-dynamic';
 // Pengiriman surat: satu surat paling lama 45 dtk (BATAS_SMTP, smtp-ulang.ts) — 60 dtk sah di Vercel Hobby.
@@ -832,6 +833,17 @@ export async function POST(req: Request, { params }: { params: { id: string } })
             { message: 'Kandidat ini sudah tidak sedang diproses.' },
             { status: 409 },
           );
+        }
+        // T065: penawaran yang sudah dikirim ditolak lewat "Kandidat menolak
+        // tawaran" (route sesi), bukan Mengundurkan diri — aturan yang sama dengan menu.
+        if (tahapKeluar === 'OFFERING' && lamaran.testSessionId) {
+          const tawaran = await prisma.hiringProgress.findUnique({
+            where: { testSessionId: lamaran.testSessionId },
+            select: { offerStatus: true },
+          });
+          if (mundurLewatTolakTawaran(tahapKeluar, tawaran?.offerStatus ?? null)) {
+            return NextResponse.json({ message: PESAN_MUNDUR_DI_OFFERING }, { status: 409 });
+          }
         }
         // Alasan dropdown wajib (9h) — aturan yang sama dengan layar.
         const salahAlasan = periksaAlasanMundur(body.alasanKode, body.alasan);
