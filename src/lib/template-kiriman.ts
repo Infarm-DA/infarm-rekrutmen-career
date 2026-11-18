@@ -740,7 +740,8 @@ export function naskahBawaan(t: {
         };
       }
       return {
-        perihal: adaSow ? 'SoW & Form Screening — Infarm' : 'Form Screening — Infarm',
+        // T036: istilah yang sama dengan layar HRD ("Prescreening").
+        perihal: adaSow ? 'SoW dan formulir prescreening Infarm' : 'Formulir prescreening Infarm',
         isi: naskahScreeningEmail({ ...penanda, berlakuSampai: '{{tenggat}}', adaNaskah: adaSow }),
       };
     }

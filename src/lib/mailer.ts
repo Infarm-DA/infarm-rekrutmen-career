@@ -448,7 +448,8 @@ export async function kirimTautanScreening(args: {
   // template umum jendela kirim tanpa disalin.
   return kirim({
     ke: args.ke,
-    perihal: args.adaNaskah === false ? 'Form Screening — Infarm' : 'SoW & Form Screening — Infarm',
+    // T036: istilah yang sama dengan layar HRD ("Prescreening").
+    perihal: args.adaNaskah === false ? 'Formulir prescreening Infarm' : 'SoW dan formulir prescreening Infarm',
     teks: naskahScreeningEmail({
       nama: args.nama,
       posisi: args.posisi,

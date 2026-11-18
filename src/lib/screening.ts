@@ -379,7 +379,8 @@ export function teksPertanyaanWa(
  * persetujuan yang tidak pernah terjadi.
  */
 export const TANPA_NASKAH = {
-  judul: 'Form screening',
+  // T036: istilah yang sama dengan email & layar HRD.
+  judul: 'Formulir prescreening',
   labelSetuju: 'Kirim jawaban',
   labelTolak: 'Saya tidak bersedia melanjutkan',
 } as const;
