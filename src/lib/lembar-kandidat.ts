@@ -300,8 +300,8 @@ export async function tandaiPenilaianDilihat(sessionId: string, olehId: string):
  */
 export async function ringkasPenilaianSesi(
   sessionIds: readonly string[],
-): Promise<Map<string, { isi: number; total: number; berubah: number }>> {
-  const peta = new Map<string, { isi: number; total: number; berubah: number }>();
+): Promise<Map<string, { isi: number; total: number; berubah: number; olehBerubah: string[] }>> {
+  const peta = new Map<string, { isi: number; total: number; berubah: number; olehBerubah: string[] }>();
   if (sessionIds.length === 0) return peta;
   try {
     const baris = await prisma.resultLink.findMany({
@@ -311,15 +311,18 @@ export async function ringkasPenilaianSesi(
       select: {
         testSessionId: true,
         revokedAt: true,
+        nama: true,
         penilaian: { select: { riwayat: { where: { dilihatPada: null }, select: { id: true } } } },
       },
     });
     for (const b of baris) {
       if (b.revokedAt && !b.penilaian) continue;
-      const r = peta.get(b.testSessionId) ?? { isi: 0, total: 0, berubah: 0 };
+      const r = peta.get(b.testSessionId) ?? { isi: 0, total: 0, berubah: 0, olehBerubah: [] };
       r.total += 1;
       if (b.penilaian) r.isi += 1;
       r.berubah += b.penilaian?.riwayat.length ?? 0;
+      // T101: SIAPA yang mengubah, untuk keterangan yang terbaca di baris.
+      if ((b.penilaian?.riwayat.length ?? 0) > 0) r.olehBerubah.push(b.nama);
       peta.set(b.testSessionId, r);
     }
   } catch (e) {

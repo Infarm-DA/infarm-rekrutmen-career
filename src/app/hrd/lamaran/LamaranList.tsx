@@ -265,7 +265,7 @@ export type LamaranItem = {
    * berapa penilai, berapa yang mengisi, berapa perubahan yang belum ditandai
    * dilihat HRD. null = belum ada penilai.
    */
-  penilaian: { isi: number; total: number; berubah: number } | null;
+  penilaian: { isi: number; total: number; berubah: number; olehBerubah: string[] } | null;
   /**
    * Lamaran lain dari EMAIL YANG SAMA (13 November 2026), terbaru dulu — dasar
    * keping "⧉ N" di baris nama dan daftar di Detail kandidat. Kosong = tidak
@@ -6697,6 +6697,10 @@ function susunStatus(it: LamaranItem, beda: string[], kini: number, baruTerkirim
         kelas: nadaKelas('amber'),
         judul: `${p.berubah} penilaian berubah — tandai sudah dilihat di Tinjau hasil`,
       });
+    }
+    // T101 (18 November 2026): siapa yang mengubah ditulis di baris, bukan cuma tooltip.
+    if (p && p.berubah > 0 && !sub && p.olehBerubah.length > 0) {
+      sub = { teks: `${p.olehBerubah.join(', ')} mengubah penilaian.` };
     }
   } else if (it.tab === 'LOLOS_CV' || it.tab === 'PSIKOTES' || it.tab === 'TES_TEKNIS') {
     // Keadaan tautannya, dengan kata — bukan warna saja. Titik progres tes ada
