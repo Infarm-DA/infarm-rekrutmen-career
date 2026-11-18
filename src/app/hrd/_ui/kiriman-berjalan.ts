@@ -267,8 +267,12 @@ function susunRingkas(s: SpekKiriman, tidakDiproses: string[], sebab: 'HENTI' | 
   }
   if (s.jenisHasil === 'EMAIL') {
     return (
-      (s.n > 0 ? `${s.n} ${s.sebutan} terkirim lewat email.` : 'Tidak ada yang terkirim.') +
-      dulu +
+      // T023: yang sudah terkirim sebelum muat ulang BUKAN "tidak ada yang terkirim".
+      (s.n > 0
+        ? `${s.n} ${s.sebutan} terkirim lewat email.` + dulu
+        : s.sebelumMuatUlang > 0
+          ? `${s.sebelumMuatUlang} sudah terkirim sebelum halaman dimuat ulang.`
+          : 'Tidak ada yang terkirim.') +
       henti('Belum dikirimi (tetap “belum dikirim”)')
     );
   }
