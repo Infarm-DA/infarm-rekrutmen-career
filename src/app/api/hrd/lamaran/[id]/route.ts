@@ -176,6 +176,8 @@ const bodySchema = z.discriminatedUnion('action', [
     sourceUrl: z.string().max(2000),
     receivedAt: z.string().max(20),
     note: z.string().max(2000),
+    /** F2: ikut menulis `Candidate.email` (alamat surat). Tidak disebut = tidak. */
+    pakaiUntukSurat: z.boolean().optional(),
   }),
   /**
    * Ditahan dulu: CV sudah dibaca, keputusannya belum diambil.
@@ -1067,10 +1069,33 @@ export async function POST(req: Request, { params }: { params: { id: string } })
           lamaran.applicantEmail.trim().toLowerCase() !== body.applicantEmail.trim().toLowerCase();
         const posisiBerubah = (lamaran.positionId ?? null) !== body.positionId;
 
+        /**
+         * F1/F2 (audit 18 November 2026). Surat ke kandidat yang sudah mengisi
+         * formulir data diri berangkat ke `Candidate.email` (`emailKandidat()`),
+         * bukan ke alamat lamaran. Dulu "Ubah data" tidak menyentuh kolom itu,
+         * sementara riwayatnya menulis "alamat tujuan surat ikut dibetulkan".
+         * Sekarang HRD memilih: "Pakai alamat ini juga untuk surat" ikut menulis
+         * `Candidate.email` (tercatat lama → baru); tanpa itu layar dan riwayat
+         * mengatakan ke mana surat tetap berangkat.
+         */
+        const emailBaru = body.applicantEmail.trim().toLowerCase();
+        const sesiFormulir = lamaran.testSessionId
+          ? await prisma.testSession.findUnique({
+              where: { id: lamaran.testSessionId },
+              select: { candidateId: true, candidate: { select: { email: true } } },
+            })
+          : null;
+        const emailFormulir = sesiFormulir?.candidate?.email?.trim() || null;
+        const formulirBeda = Boolean(emailFormulir && emailFormulir.toLowerCase() !== emailBaru);
+        const gantiSurat = Boolean(body.pakaiUntukSurat && formulirBeda && sesiFormulir?.candidateId);
+
         // Riwayat tahap (M2a): lowongan yang dibetulkan bisa memindahkan
         // kandidat tanpa jejak ke tab lain (paket lowongan baru). Dicatat hanya
         // kalau tab atau keadaan barisnya memang berubah.
         await denganRiwayat({ lamaranId: lamaran.id }, async (tx, riwayat) => {
+          if (gantiSurat) {
+            await tx.candidate.update({ where: { id: sesiFormulir!.candidateId! }, data: { email: emailBaru } });
+          }
           await tx.application.update({
             where: { id: lamaran.id },
             data: {
@@ -1159,9 +1184,13 @@ export async function POST(req: Request, { params }: { params: { id: string } })
             action: ReviewAction.COMMENT,
             note:
               catatanSunting(perubahan) +
-              (emailBerubah && lamaran.testSessionId
-                ? ' Alamat tujuan surat berikutnya ikut dibetulkan pada sesi tesnya.'
-                : ''),
+              (gantiSurat
+                ? ` Alamat surat diganti dari ${emailFormulir} ke ${emailBaru}.`
+                : formulirBeda && emailBerubah
+                  ? ` Alamat lamaran diubah ke ${emailBaru}. Surat tetap ke alamat dari formulir kandidat: ${emailFormulir}.`
+                  : emailBerubah && lamaran.testSessionId
+                    ? ' Alamat tujuan surat berikutnya ikut dibetulkan pada sesi tesnya.'
+                    : ''),
           },
         });
 
@@ -1175,6 +1204,10 @@ export async function POST(req: Request, { params }: { params: { id: string } })
           ok: true,
           perubahan,
           tesPerluDisesuaikan: posisiBerubah && Boolean(lamaran.testSessionId),
+          // F1: surat tetap ke alamat formulir — layar menyebutnya.
+          kabarSurat:
+            formulirBeda && !gantiSurat ? `Surat tetap dikirim ke alamat dari formulir kandidat: ${emailFormulir}.` : null,
+          alamatSuratDiganti: gantiSurat,
         });
       }
 

@@ -2,7 +2,8 @@
 
 import { IsianTanggal } from '@/app/_ui/IsianTanggal';
 import { useState } from 'react';
-import { PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
+import { PESAN_GAGAL_MENYIMPAN, PESAN_KONEKSI_SIMPAN } from '@/lib/galat-klien';
+import { fetchAman } from '@/lib/fetch-aman';
 import { bacaNomor } from '@/lib/whatsapp';
 import { sebutanLowongan } from '@/lib/lowongan';
 import { opsiLowongan, tandaPilihanDitutup } from '@/lib/lowongan-pilihan';
@@ -81,6 +82,15 @@ export function SuntingLamaran({
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /**
+   * F2 (audit 18 November 2026): kandidat yang sudah mengisi formulir data diri
+   * menerima surat di alamat FORMULIR (`emailKandidat()`), bukan alamat lamaran.
+   * Pilihan ini hanya muncul kalau keduanya berbeda; tercentang, server ikut
+   * menulis `Candidate.email` dan mencatat alamat lama → baru.
+   */
+  const emailFormulir = lamaran.kandidat?.email?.trim() || null;
+  const formulirBeda = Boolean(emailFormulir && emailFormulir.toLowerCase() !== email.trim().toLowerCase());
+  const [pakaiUntukSurat, setPakaiUntukSurat] = useState(false);
 
   // Lowongan ditutup tidak ditawarkan (M1) — kecuali yang sedang terpasang,
   // supaya menyimpan perubahan lain tidak mengosongkan posisinya diam-diam.
@@ -122,16 +132,30 @@ export function SuntingLamaran({
     setBusy(true);
     setError(null);
 
-    const res = await fetch(`/api/hrd/lamaran/${lamaran.id}`, {
+    const res = await fetchAman(`/api/hrd/lamaran/${lamaran.id}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'SUNTING', ...isian }),
+      body: JSON.stringify({ action: 'SUNTING', ...isian, pakaiUntukSurat: formulirBeda && pakaiUntukSurat }),
     });
+    if (!res) {
+      setBusy(false);
+      setError(PESAN_KONEKSI_SIMPAN);
+      return;
+    }
     const json = await res.json().catch(() => ({}));
     setBusy(false);
 
     if (!res.ok) {
       setError(json.message ?? PESAN_GAGAL_MENYIMPAN);
+      return;
+    }
+    // F1: surat tetap ke alamat formulir — dikatakan, bukan didiamkan.
+    if (json.kabarSurat) {
+      selesai(
+        json.tesPerluDisesuaikan
+          ? `${json.kabarSurat} Lowongannya juga berubah, tapi paket tesnya masih yang lama. Tekan “Sesuaikan tes” di baris orangnya di tab Psikotes.`
+          : json.kabarSurat,
+      );
       return;
     }
     /**
@@ -165,6 +189,20 @@ export function SuntingLamaran({
             onChange={(e) => setEmail(e.target.value)}
             className={KELAS_ISIAN}
           />
+          {formulirBeda && (
+            <label className="mt-1.5 flex items-start gap-2 text-meta text-tinta">
+              <input
+                type="checkbox"
+                checked={pakaiUntukSurat}
+                onChange={(e) => setPakaiUntukSurat(e.target.checked)}
+                className="mt-0.5"
+              />
+              <span>
+                Pakai alamat ini juga untuk surat
+                <span className="block text-tinta-redup">Alamat formulir kandidat: {emailFormulir}</span>
+              </span>
+            </label>
+          )}
         </Kotak>
 
         <Kotak label="No. HP / WhatsApp">
