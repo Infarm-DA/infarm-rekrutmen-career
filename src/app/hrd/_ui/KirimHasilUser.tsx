@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { kelasTombol } from './Tombol';
 import { KELAS_ISIAN } from './Isian';
 import Penegasan from './Penegasan';
-import { kelompokBagian, sebutanIzin, type BagianHasil } from '@/lib/hasil-user';
+import { LABEL_BAGIAN, kelompokBagian, sebutanIzin, type BagianHasil } from '@/lib/hasil-user';
 import { PESAN_GAGAL_MEMUAT } from '@/lib/galat-klien';
 
 /**
@@ -247,6 +247,14 @@ export function PanelKirimUser({ sessionId }: { sessionId: string }) {
   }
 
   const adaHasil = (isi?.labelBagian.length ?? 0) > 0;
+  /**
+   * T103 (18 November 2026): yang disebut "bisa dibaca" = bagian yang tersedia
+   * DAN diizinkan untuk user yang dicentang. Tanpa itu panel menyebut
+   * "Keputusan prescreening" walau izin prescreening tidak dicentang siapa pun.
+   */
+  const bagianTerbaca = (isi?.bagian ?? []).filter(
+    (b) => pilih.length === 0 || pilih.some((id) => (bagianUser[id] ?? []).includes(b)),
+  );
   // User tercentang tanpa satu bagian pun akan ditolak server — tombolnya
   // ditahan lebih dulu, beserta namanya.
   const tanpaBagian = (isi?.users ?? []).filter(
@@ -284,7 +292,11 @@ export function PanelKirimUser({ sessionId }: { sessionId: string }) {
           Yang bisa dibaca lewat linknya
         </p>
         {adaHasil ? (
-          <p className="mt-0.5 text-meta text-zinc-700">{isi.labelBagian.join(' · ')}</p>
+          bagianTerbaca.length > 0 ? (
+            <p className="mt-0.5 text-meta text-zinc-700">{bagianTerbaca.map((b) => LABEL_BAGIAN[b]).join(' · ')}</p>
+          ) : (
+            <p className="mt-0.5 text-meta text-tinta-redup">Belum ada bagian yang dicentang untuk user terpilih.</p>
+          )
         ) : (
           <p className="mt-0.5 text-meta text-amber-800">
             Belum ada hasil yang bisa dikirim.
