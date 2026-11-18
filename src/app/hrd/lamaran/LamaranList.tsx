@@ -4710,7 +4710,8 @@ export default function LamaranList({
 
               {/* Tiga keadaan yang berbeda artinya, jadi tidak boleh
                   diseragamkan jadi satu tanda hubung. */}
-              <Baris label="Ditarik oleh">
+              {/* T068: lamaran ketikan tidak "ditarik" dari email — dicatat HRD. */}
+              <Baris label={rincianLamaran.source === 'EMAIL' ? 'Ditarik oleh' : 'Dicatat oleh'}>
                 {rincianLamaran.importedBy ? (
                   rincianLamaran.importedBy
                 ) : rincianLamaran.importedAt ? (
@@ -4916,7 +4917,11 @@ export default function LamaranList({
               // Dikatakan, bukan dihilangkan: baris yang hilang tidak bisa
               // membedakan "suratnya memang tanpa isi" dari "isinya belum
               // termuat".
-              <p className="text-meta text-tinta-redup">Surat ini tidak punya isi yang tersimpan.</p>
+              <p className="text-meta text-tinta-redup">
+                {rincianLamaran.source === 'EMAIL'
+                  ? 'Surat ini tidak punya isi yang tersimpan.'
+                  : 'Lamaran ini diketik HRD, tanpa email asli.'}
+              </p>
             )}
           </div>
           )}
