@@ -1,6 +1,6 @@
 import { prisma } from './prisma';
 import { bacaTabSatuLamaran } from './hitung-tab';
-import { masihBerjalan } from './tahap';
+import { masihBerjalan, type TabLamaran } from './tahap';
 import { BAGIAN_INTERVIEW, tautanIkutProsesHidup, tautanMasihHidup } from './hasil-user';
 import {
   penilaianBerubah,
@@ -88,7 +88,7 @@ export async function tautanLembarHidup(
 export async function kunciPenilaianSesi(
   sessionId: string,
   sekarang = new Date(),
-): Promise<{ terkunci: boolean; sebab: string | null; hasilHrd: string | null }> {
+): Promise<{ terkunci: boolean; sebab: string | null; hasilHrd: string | null; tab: TabLamaran | null }> {
   const [hasilHrd, lamaran] = await Promise.all([
     hasilHrdSesi(sessionId),
     prisma.application.findFirst({ where: { testSessionId: sessionId }, select: { id: true } }),
@@ -98,6 +98,7 @@ export async function kunciPenilaianSesi(
     terkunci: penilaianTerkunci(hasilHrd, tab),
     sebab: sebabPenilaianTerkunci(hasilHrd, tab),
     hasilHrd,
+    tab,
   };
 }
 

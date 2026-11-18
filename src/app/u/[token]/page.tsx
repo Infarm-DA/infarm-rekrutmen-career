@@ -486,8 +486,19 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
    * menerima satu baris pun milik orang lain ke peramban.
    */
   const penilai = punyaInterview(tautan.bagian) && sesi.interviewAt;
+  /**
+   * T102 (18 November 2026): kandidat keluar dari Interview (Cadangan, Tidak
+   * lolos, Mengundurkan diri) SEBELUM jadwalnya tiba = interview dibatalkan
+   * (pembatalan kalender dikirim, `pembatalan-interview.ts`). Kotak "Jadwal
+   * interview Anda" tidak ditampilkan lagi.
+   */
+  let jadwalBatal = false;
   if (penilai) {
     const [semua, kunci] = await Promise.all([penilaiSesi(sesi.id), kunciPenilaianSesi(sesi.id)]);
+    jadwalBatal =
+      (kunci.tab === 'CADANGAN' || kunci.tab === 'TIDAK_LOLOS' || kunci.tab === 'MENGUNDURKAN_DIRI') &&
+      sesi.interviewAt !== null &&
+      sesi.interviewAt > new Date();
     const milik = semua.find((p) => p.tautanId === tautan.id)?.penilaian ?? null;
     const lain = milik
       ? semua
@@ -559,7 +570,7 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
                   {posisi ?? 'Posisi belum dicatat'}
                   {sesi.completedAt && ` · tes selesai ${tglPanjang(sesi.completedAt)}`}
                 </p>
-                {penilai && sesi.interviewAt && (
+                {penilai && sesi.interviewAt && !jadwalBatal && (
                   <KotakJadwal
                     mulai={sesi.interviewAt}
                     menit={sesi.interviewMinutes}
