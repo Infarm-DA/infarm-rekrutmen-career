@@ -16,7 +16,7 @@ import {
   type SaluranKiriman,
 } from '@/lib/template-kiriman';
 import { ringkasSemuaLowongan } from '@/lib/screening-paket';
-import { hitungLolosCvPerLowongan } from '@/lib/hitung-tab';
+import { hitungLolosCvPerLowongan, hitungTesTeknisLama } from '@/lib/hitung-tab';
 import { PageHeader } from '../_ui/StatTile';
 import { Kartu } from '../_ui/Kartu';
 import { Lencana } from '../_ui/Lencana';
@@ -104,6 +104,12 @@ export default async function TemplatePesanPage({
 }) {
   await requireHrd();
   const tab: Tab = JENIS_PESAN.some((j) => j.kunci === searchParams.tab) ? (searchParams.tab as Tab) : 'prescreening';
+  // T033: template "Tes teknis (alur lama)" hanya tampil di daftar selama masih
+  // ada kandidat di tab itu. Alamat ?tab=tes-teknis tetap bisa dibuka.
+  const adaAlurLama =
+    tab === 'tes-teknis' ||
+    (await hitungTesTeknisLama(new Map((await ringkasSemuaLowongan()).map((l) => [l.id, l.memakai]))).catch(() => 1)) > 0;
+  const jenisTampil = JENIS_PESAN.filter((j) => j.kunci !== 'tes-teknis' || adaAlurLama);
 
   return (
     <div>
@@ -115,7 +121,7 @@ export default async function TemplatePesanPage({
       <div className="mt-5 grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
         <nav aria-label="Jenis pesan" className="flex flex-col gap-1">
           <span className="px-3 pb-1 text-label font-semibold uppercase tracking-label text-soil">Jenis pesan</span>
-          {JENIS_PESAN.map((j) => (
+          {jenisTampil.map((j) => (
             <Link
               key={j.kunci}
               href={`/hrd/template-pesan?tab=${j.kunci}`}

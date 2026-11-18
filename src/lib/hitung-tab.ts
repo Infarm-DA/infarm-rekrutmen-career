@@ -378,6 +378,19 @@ export async function hitungLolosCvPerLowongan(
   return hasil;
 }
 
+/**
+ * T033 (18 November 2026): berapa lamaran yang sekarang di tab "Tes teknis
+ * (alur lama)". Template pesan alur lama hanya ditampilkan selama masih ada —
+ * aturan tab yang sama dengan Progress rekrutmen (`tahapLamaran()`).
+ */
+export async function hitungTesTeknisLama(paketPer: ReadonlyMap<string, PaketTahap>, sekarang = new Date()): Promise<number> {
+  let n = 0;
+  for (const a of await bacaCorongRingkas()) {
+    if (tahapLamaran(untukTab(a, paketPer), sekarang) === 'TES_TEKNIS') n += 1;
+  }
+  return n;
+}
+
 /** Angka per tab, seluruh tab ada — tab yang kosong berisi 0, bukan hilang. */
 export type HitunganTab = Record<TabLamaran, number>;
 
