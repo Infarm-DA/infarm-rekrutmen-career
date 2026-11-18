@@ -163,3 +163,45 @@ test('D4: prescreening WA tanpa tautan SoW — baris {{sow}} tidak ikut', async 
   expect(r.wa.teksLokal).not.toContain('SoW');
   expect(r.wa.teksLokal).toBe(`Halo ${k.nama}.\n\nTerima kasih.`);
 });
+
+test('J1: penyimpanan perangkat ditolak → catatan untuk HRD', async ({ admin, anon, browser }) => {
+  const l = await buatLowonganUji(admin, { nama: `AU J1 ${kode}`, tes: ['PAPI'] });
+  const k = await buatKandidat(admin, l.id, `AU J1 ${kode}`);
+  await lolosCv(admin, k);
+  const { link } = await buatLinkTes(admin, k);
+  await isiProfil(anon, link!, k.nama, k.email);
+  const sesi = await sesiDari(k.id);
+  const a = await prisma.testAttempt.findFirstOrThrow({ where: { testSessionId: sesi }, select: { id: true } });
+  const token = link!.split('/t/')[1].split(/[?#]/)[0];
+  await kirim(anon, `/api/candidate/${token}/attempt/${a.id}/start`, {});
+
+  // Kandidat dengan localStorage yang menolak menulis (mis. mode penyamaran).
+  const ctx = await browser.newContext({ baseURL: process.env.UJI_BASE_URL || 'http://127.0.0.1:3400' });
+  await ctx.addInitScript(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException('Diblokir uji', 'SecurityError');
+    };
+  });
+  const p = await ctx.newPage();
+  await p.goto(`/t/${token}/test/${a.id}`);
+  const sasaran = `attempt:${a.id}`;
+  await expect
+    .poll(() => prisma.catatanPengaturan.count({ where: { jenis: 'CADANGAN_PERANGKAT_DITOLAK', sasaran } }), { timeout: 60_000 })
+    .toBe(1);
+  // Dimuat ulang tidak menggandakan catatan.
+  await p.reload();
+  await p.waitForTimeout(3_000);
+  expect(await prisma.catatanPengaturan.count({ where: { jenis: 'CADANGAN_PERANGKAT_DITOLAK', sasaran } })).toBe(1);
+  await ctx.close();
+
+  // Tes diselesaikan, lalu HRD membuka Tinjau hasil.
+  await kerjakanTes(anon, link!, { nama: k.nama, email: k.email, isiProfil: false });
+  const page = admin.page;
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/hrd/lamaran?tab=PSIKOTES&posisi=${l.id}&ukuran=100`);
+  await page.getByRole('row').filter({ hasText: k.nama }).getByRole('button', { name: 'Tinjau hasil' }).click();
+  const dlg = page.getByRole('dialog');
+  await expect(dlg).toContainText('Perangkat kandidat tidak bisa menyimpan cadangan jawaban.', { timeout: 60_000 });
+  await foto(page, 'audit-j1-tanpa-cadangan');
+  console.log('[J1] catatan tampil di Tinjau hasil');
+});
