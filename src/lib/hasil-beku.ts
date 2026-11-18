@@ -161,6 +161,7 @@ export async function salinanUntukHasil(testResultId: string) {
         sumber: true,
         dibekukanPada: true,
         diperbaruiPada: true,
+        diperbaruiOlehId: true,
         normTable: { select: { name: true, version: true, effectiveFrom: true, createdAt: true } },
         tafsirVersi: { select: { versi: true } },
         resultLink: { select: { nama: true, email: true, lastSentAt: true } },

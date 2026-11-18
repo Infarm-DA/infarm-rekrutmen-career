@@ -313,3 +313,13 @@ export const keadaanBarisLabel: Record<KeadaanBaris, { text: string; cls: string
   SURAT_TERTAHAN: { text: 'Surat tertahan · jatah habis', cls: 'bg-amber-100 text-amber-800' },
   TERTUTUP: null,
 };
+
+/** Tanggal WIB berbentuk dd/mm/yyyy (aturan teks layar, November 2026). */
+export function formatTanggalAngka(d: Date | string): string {
+  return new Intl.DateTimeFormat('id-ID', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    timeZone: 'Asia/Jakarta',
+  }).format(new Date(d));
+}

@@ -1,3 +1,4 @@
+import { formatTanggalAngka } from '@/lib/labels';
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import {
@@ -145,6 +146,9 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
           // Versi tafsir saat dibekukan — kalimat Kraepelin & CFIT ikut versi itu.
           tafsirVersiId: true,
           tafsirVersi: { select: { versi: true } },
+          // A1: salinan yang diganti hitung ulang norma ("perbarui juga yang terkirim").
+          sumber: true,
+          diperbaruiPada: true,
         },
       },
       testSession: {
@@ -656,6 +660,17 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
                   Dikirim HRD infarm.id Career untuk {tautan.nama}
                   {tautan.lastSentAt && ` · ${tglPanjang(tautan.lastSentAt)}`}
                 </p>
+                {/* A1 (audit 18 November 2026): angka yang sudah dibaca user bisa
+                    diganti hitung ulang norma — yang membukanya lagi perlu tahu. */}
+                {(() => {
+                  const terakhir = tautan.dibekukanPada
+                    ? tautan.hasilTerkirim
+                        .filter((h) => h.sumber === 'HITUNG_ULANG' && h.diperbaruiPada)
+                        .map((h) => h.diperbaruiPada!)
+                        .sort((a, b) => b.getTime() - a.getTime())[0]
+                    : undefined;
+                  return terakhir ? <p className="w-full">Diperbarui tim rekrutmen pada {formatTanggalAngka(terakhir)}.</p> : null;
+                })()}
               </footer>
             </div>
           </div>

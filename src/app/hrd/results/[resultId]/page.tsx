@@ -9,6 +9,7 @@ import {
   formatDateTime,
   resultStatusLabel,
   signedNumber,
+  formatTanggalAngka,
 } from '@/lib/labels';
 import type { CalculationStep } from '@/lib/scoring/types';
 import { TestType, UserRole } from '@prisma/client';
@@ -184,6 +185,18 @@ export default async function ResultDetailPage({
   ];
   const fmtTgl = (d: Date | null) =>
     d ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeZone: 'Asia/Jakarta' }).format(d) : '—';
+  /**
+   * A1 (audit 18 November 2026): salinan user yang diganti hitung ulang norma
+   * ("perbarui juga yang terkirim") — sesudahnya angkanya sama dengan hasil
+   * terkini, jadi tanpa baris ini tidak ada jejak bahwa yang dibaca user pernah
+   * berubah. Yang terakhir saja yang disebut.
+   */
+  const diperbarui = salinan
+    .filter((s) => s.sumber === 'HITUNG_ULANG' && s.diperbaruiPada)
+    .sort((a, b) => b.diperbaruiPada!.getTime() - a.diperbaruiPada!.getTime())[0];
+  const pembaruSalinan = diperbarui?.diperbaruiOlehId
+    ? await prisma.hrdUser.findUnique({ where: { id: diperbarui.diperbaruiOlehId }, select: { name: true } })
+    : null;
 
   return (
     <div>
@@ -230,6 +243,11 @@ export default async function ResultDetailPage({
         {salinan.length > 0 &&
           ` · dikirim ke ${salinan.length} user${salinanBeda.length > 0 ? ', sebagian melihat versi lain (lihat di bawah)' : ', sama dengan yang dilihat user'}`}
       </p>
+      {diperbarui && (
+        <p className="mt-1 text-meta text-amber-800">
+          Salinan untuk user diperbarui {formatTanggalAngka(diperbarui.diperbaruiPada!)} oleh {pembaruSalinan?.name ?? 'HRD'}.
+        </p>
+      )}
 
       {result.errorMessage && (
         <p className="mt-4 rounded-lg border border-rose-200 bg-rose-50 p-4 text-isi text-rose-800">
