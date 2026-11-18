@@ -548,7 +548,7 @@ ${isi}`);
         );
       } else if (!konteks.tautanSow && pakaiSow) {
         peringatan.push(
-          '{{sow}} dipakai, tapi lowongan ini belum punya link SoW — bagian itu akan kosong. Isi linknya di Rincian lowongan.',
+          '{{sow}} dipakai, tapi lowongan ini belum punya link SoW. Baris itu tidak ikut terkirim. Isi linknya di Rincian lowongan.',
         );
       } else if (pakaiSow) {
         terpenuhi.push('{{sow}} ada — lowongan ini punya link SoW.');
@@ -655,14 +655,27 @@ export type DataKiriman = Partial<Record<KunciPenandaKiriman, string | null>>;
  * sendiri di satu baris — dibuang beserta satu baris kosong yang tertinggal,
  * supaya pesannya tidak berlubang dua baris.
  */
-const BOLEH_KOSONG = new Set<string>(['aturan_waktu']);
+const BOLEH_KOSONG = new Set<string>(['aturan_waktu', 'sow']);
+/**
+ * D4 (audit 18 November 2026, keputusan pemilik): `{{sow}}` pada lowongan tanpa
+ * tautan SoW — SELURUH baris yang memuatnya dibuang, bukan hanya penandanya
+ * ("Baca SoW di sini: " tanpa tautan lebih membingungkan daripada tanpa baris).
+ * Pratinjau jendela kirim memakai fungsi yang sama, jadi HRD melihat hasilnya.
+ */
+const BARIS_IKUT_DIBUANG = new Set<string>(['sow']);
 function buangBarisKosongDisengaja(isi: string, data: DataKiriman): string {
   const dibuang = [...BOLEH_KOSONG].filter((k) => {
     const v = data[k as KunciPenandaKiriman];
     return v !== undefined && (v === null || v.trim() === '');
   });
   if (dibuang.length === 0) return isi;
-  const pola = new RegExp(`^[ \\t]*\\{\\{\\s*(?:${dibuang.join('|')})\\s*\\}\\}[ \\t]*$`);
+  const sendiri = dibuang.filter((k) => !BARIS_IKUT_DIBUANG.has(k));
+  const dimuat = dibuang.filter((k) => BARIS_IKUT_DIBUANG.has(k));
+  const polaSendiri = sendiri.length
+    ? new RegExp(`^[ \\t]*\\{\\{\\s*(?:${sendiri.join('|')})\\s*\\}\\}[ \\t]*$`)
+    : null;
+  const polaDimuat = dimuat.length ? new RegExp(`\\{\\{\\s*(?:${dimuat.join('|')})\\s*\\}\\}`) : null;
+  const pola = { test: (b: string) => Boolean(polaSendiri?.test(b) || polaDimuat?.test(b)) };
   const baris = isi.split(/\r?\n/);
   const hasil: string[] = [];
   let buangKosongBerikut = false;

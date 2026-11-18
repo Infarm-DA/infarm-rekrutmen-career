@@ -536,9 +536,10 @@ console.log('\n== Template kiriman ==');
     isiTemplateKiriman(psikotes.isi, { nama: 'Kandidat Contoh', posisi: 'X' }).teks,
   );
   sama(
-    'pratinjau prescreening: SoW kosong dilaporkan',
-    pratinjauTemplate({ perihal: null, isi: 'SoW: {{sow}}' }, { sow: null }).kosong,
-    ['sow'],
+    // D4 (keputusan pemilik 18 November 2026): baris {{sow}} dibuang, bukan dilaporkan kosong.
+    'pratinjau prescreening: tanpa SoW, baris {{sow}} tidak ikut',
+    pratinjauTemplate({ perihal: null, isi: 'Halo.\nSoW: {{sow}}\nTerima kasih.' }, { sow: null }),
+    { teks: 'Halo.\nTerima kasih.', perihal: null, kosong: [] },
   );
 }
 

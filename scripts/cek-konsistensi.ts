@@ -452,7 +452,8 @@ async function main() {
       }
     }
     lapor('salah', 'template tersimpan yang DITOLAK pemeriksa sekarang (nama asli tes, {{link}} hilang, dst.)', ditolak);
-    lapor('salah', 'template prescreening WA memakai {{sow}} tapi lowongannya tanpa tautan SoW', sowTanpaTautan);
+    // D4 (keputusan pemilik 18 November 2026): sah — baris {{sow}} dibuang saat pesan disusun.
+    lapor('info', 'template prescreening WA memakai {{sow}} tapi lowongannya tanpa tautan SoW (baris {{sow}} tidak ikut terkirim)', sowTanpaTautan);
 
     // Pemeriksa interview sengaja TIDAK menolak nama tes (CLAUDE.md, Tahap H3) —
     // dilaporkan sebagai informasi saja.

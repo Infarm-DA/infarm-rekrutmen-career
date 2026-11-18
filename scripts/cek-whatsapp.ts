@@ -453,9 +453,12 @@ for (const jenis of ['PRESCREENING', 'PSIKOTES', 'PENOLAKAN'] as const) {
 }
 sama('memakaiSow mengenali penandanya', [memakaiSow(waSow), memakaiSow('Halo {{nama}}')], [true, false]);
 sama('{{sow}} diisi tautan lowongan', isiTemplateKiriman('SoW: {{sow}}', { sow: DOC }).teks, `SoW: ${DOC}`);
-const tanpaSow = isiTemplateKiriman('SoW:\n{{sow}}\nTerima kasih.', { sow: null });
-sama('lowongan tanpa SoW: {{sow}} jadi KOSONG, tidak dikarang', tanpaSow.teks, 'SoW:\n\nTerima kasih.');
-sama('lowongan tanpa SoW dilaporkan kosong', tanpaSow.kosong, ['sow']);
+// D4 (keputusan pemilik 18 November 2026): lowongan tanpa SoW → SELURUH baris
+// yang memuat {{sow}} dibuang (beserta satu baris kosong berlebih), tidak dikarang.
+const tanpaSow = isiTemplateKiriman('Halo.\n\nBaca SoW di sini: {{sow}}\n\nTerima kasih.', { sow: null });
+sama('lowongan tanpa SoW: baris {{sow}} dibuang, tidak dikarang', tanpaSow.teks, 'Halo.\n\nTerima kasih.');
+sama('lowongan tanpa SoW: tidak dilaporkan kosong (barisnya sudah tidak ada)', tanpaSow.kosong, []);
+sama('lowongan ber-SoW: baris tetap utuh', isiTemplateKiriman('Baca SoW di sini: {{sow}}', { sow: DOC }).teks, `Baca SoW di sini: ${DOC}`);
 sama(
   'contoh awal memakai {{sow}}, bukan tempat menempel tautan',
   [memakaiSow(CONTOH_PRESCREENING_WA), CONTOH_PRESCREENING_WA.includes('tempel tautan')],

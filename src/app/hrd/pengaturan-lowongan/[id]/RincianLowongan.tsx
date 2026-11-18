@@ -702,7 +702,7 @@ export default function RincianLowongan({
                   {adaTemplate && memakaiSow(template ?? '') && !(sow.ok && sow.nilai) && (
                     <p className={barisAmber}>
                       Template memakai <code>{'{{sow}}'}</code>, tapi link SoW di langkah 2 kosong,
-                      jadi bagian itu kosong di pesan.
+                      jadi baris itu tidak ikut terkirim.
                     </p>
                   )}
                 </div>
