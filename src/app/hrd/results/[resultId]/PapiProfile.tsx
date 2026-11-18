@@ -231,7 +231,7 @@ export function PapiProfile({
           ringkas={
             <>
               <Panah grup="group-open:rotate-90" tetap={semuaTerbuka} />
-              {semuaTerbuka ? 'Radar' : 'Tampilkan radar'}
+              {semuaTerbuka ? 'Grafik profil' : 'Tampilkan radar'}
             </>
           }
         >
