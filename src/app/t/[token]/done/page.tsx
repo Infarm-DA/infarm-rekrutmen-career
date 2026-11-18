@@ -4,6 +4,7 @@ import { LogoKandidat } from '@/app/_ui/LogoKandidat';
 import PemberitahuanVersi from '@/app/_ui/PemberitahuanVersi';
 import { kelasTombol } from '@/app/hrd/_ui/Tombol';
 import { alurGabung, keteranganTesTeknis } from '@/lib/alur-gabung';
+import { LaporTidakTerkirim } from './LaporTidakTerkirim';
 
 export const dynamic = 'force-dynamic';
 
@@ -77,6 +78,7 @@ export default async function DonePage({
           <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
             <p className="m-0">{tidakTerkirim} jawaban tidak terkirim karena koneksi terputus.</p>
             <p className="m-0 mt-1">Kalau ada pertanyaan, hubungi tim rekrutmen Infarm.</p>
+            {attemptIni && <LaporTidakTerkirim token={params.token} attemptId={attemptIni.id} jumlah={tidakTerkirim} />}
           </div>
         )}
 
