@@ -162,7 +162,9 @@ export default function JendelaPerpanjang({
             <p className="m-0 text-isi text-tinta">
               Tenggat sekarang:{' '}
               <strong>{tenggatSekarang ? waktuWib(tenggatSekarang) : sasaran.jenis === 'SESI' ? 'membaca…' : '—'}</strong>
-              {sasaran.jenis === 'SESI' && sesi?.kedaluwarsa ? ' (sudah kedaluwarsa)' : ''}.
+              {sasaran.jenis === 'SESI' && sesi?.kedaluwarsa ? ' (sudah kedaluwarsa)' : ''}
+              {/* T072: tanpa titik sesudah "membaca…" (titik ganda). */}
+              {tenggatSekarang || sasaran.jenis !== 'SESI' ? '.' : ''}
             </p>
             {ditolakSesi && (
               <p className="m-0 rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">{ditolakSesi}</p>
