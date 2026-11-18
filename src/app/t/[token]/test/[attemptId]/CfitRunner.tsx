@@ -295,13 +295,16 @@ export default function CfitRunner({
 
   /** Gambar tetangga dimuat lebih dulu — waktu memuat gambar adalah waktu berpikir. */
   useEffect(() => {
+    // T053: sesudah kiriman berangkat, attempt tertutup dan route gambar menolak
+    // (403 di konsol). Tidak ada gambar yang perlu dimuat lagi.
+    if (mengirim || closedRef.current) return;
     for (const i of [index + 1, index - 1]) {
       const s = soalBagian[i];
       if (!s) continue;
       const img = new Image();
       img.src = gambarUrl(s.itemNumber);
     }
-  }, [gambarUrl, index, soalBagian]);
+  }, [gambarUrl, index, soalBagian, mengirim]);
 
   /**
    * Bidang gambar tidak pernah mengempis (27 Oktober 2026, permintaan HRD).
