@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { MIN_ALASAN_BUKA, samaIsiTes, type RencanaSesuaikan } from '@/lib/sesi-buka';
 import { KELAS_ISIAN } from './Isian';
+import { IsianTanggal } from '@/app/_ui/IsianTanggal';
 import Modal from './Modal';
 import { kelasTombol } from './Tombol';
 import { Lencana } from './Lencana';
@@ -39,6 +40,10 @@ type Pratinjau = {
   bisaDikirim: { kode: string; nama: string }[];
   samaDenganPaket: boolean;
   khusus: boolean;
+  /** T012: semua tes sudah selesai — jendela "Tambah tes". */
+  selesai: boolean;
+  /** Masa berlaku link sudah lewat — untuk sesi selesai, tanggal baru wajib. */
+  kedaluwarsa: boolean;
 };
 
 async function minta(sesiId: string, body: unknown) {
@@ -70,6 +75,7 @@ export default function JendelaSesuaikanTes({
   const [rencana, setRencana] = useState<RencanaSesuaikan | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [alasan, setAlasan] = useState('');
+  const [berlakuSampai, setBerlakuSampai] = useState('');
   const [sibuk, setSibuk] = useState(false);
 
   // Bahan awal: susunan yang berlaku sekarang.
@@ -124,13 +130,15 @@ export default function JendelaSesuaikanTes({
   const kodePaket = data?.paket.map((t) => t.kode) ?? [];
   const samaPaket = pilih ? samaIsiTes(pilih, kodePaket) : false;
   // Berubah = isinya berbeda dari yang berlaku, atau penanda "khusus"-nya ikut berganti.
+  const perluTanggal = Boolean(data?.selesai && data.kedaluwarsa);
   const berubah = Boolean(data && pilih && (!samaIsiTes(pilih, data.kini) || data.khusus === samaPaket));
   const bisa =
     berubah &&
     (pilih?.length ?? 0) > 0 &&
     rencana !== null &&
     rencana.tertahan.length === 0 &&
-    alasan.trim().length >= MIN_ALASAN_BUKA;
+    alasan.trim().length >= MIN_ALASAN_BUKA &&
+    !(perluTanggal && berlakuSampai === '');
 
   function centang(kode: string, nyala: boolean) {
     setPilih((p) => (p ? (nyala ? [...p, kode] : p.filter((k) => k !== kode)) : p));
@@ -147,6 +155,7 @@ export default function JendelaSesuaikanTes({
       // melepas penanda "khusus".
       kode: samaPaket ? null : pilih,
       alasan: alasan.trim(),
+      berlakuSampai: perluTanggal ? berlakuSampai : null,
     });
     setSibuk(false);
     if (!ok) {
@@ -165,7 +174,7 @@ export default function JendelaSesuaikanTes({
   return (
     <Modal
       tutup={tutup}
-      judul={`Ubah tes · ${nama}`}
+      judul={`${data?.selesai ? 'Tambah tes' : 'Ubah tes'} · ${nama}`}
       keterangan={
         data ? `Paket lowongan ${data.lowongan}: ${data.paket.map((t) => t.nama).join(', ') || '—'}` : 'Memuat…'
       }
@@ -250,6 +259,19 @@ export default function JendelaSesuaikanTes({
             <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">
               {rencana.tertahan.join(', ')} sudah dikerjakan, jadi tidak bisa dikeluarkan.
             </p>
+          )}
+
+          {data.selesai && <p className="text-isi text-tinta">Tes yang sudah dikerjakan tidak dibuka lagi.</p>}
+          {perluTanggal && (
+            <label className="block text-isi text-tinta">
+              <span className="font-semibold">Link berlaku sampai (wajib)</span>
+              <IsianTanggal
+                value={berlakuSampai}
+                onChange={(v) => setBerlakuSampai(v)}
+                className={`${KELAS_ISIAN} mt-1 block`}
+              />
+              <span className="mt-1 block text-meta text-tinta-redup">Link kandidat sudah lewat masa berlaku.</span>
+            </label>
           )}
 
           <label className="block text-isi text-tinta">

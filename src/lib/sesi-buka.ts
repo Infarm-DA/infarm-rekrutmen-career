@@ -330,21 +330,45 @@ export function periksaGantiLink(d: { admin: boolean; alasan: string | null | un
 /**
  * Boleh membuka "Ubah tes"? `null` = boleh. Aturan PER TES (12 November 2026):
  * kandidat yang sudah mengerjakan sebagian tetap boleh diubah — yang terkunci
- * hanya tes yang sudah dimulai (dijaga `rencanaSesuaikanTes()`). Yang ditolak
- * di sini cuma sesi yang SELESAI: semua tesnya sudah dikerjakan, dan membukanya
- * lagi memberi satu orang tes tambahan sesudah hasilnya ditinjau (9h, jawaban
- * HRD 3). Link yang lewat masa berlaku ditolak pelaksananya.
+ * hanya tes yang sudah dimulai (dijaga `rencanaSesuaikanTes()`).
+ *
+ * **Sesi SELESAI boleh ditambah tesnya** sejak T012 (keputusan pemilik
+ * 16 November 2026), membatalkan penolakan 9h. Syaratnya: admin, alasan wajib,
+ * link tetap sama, tes yang sudah dikerjakan tidak dibuka lagi (semuanya
+ * terkunci), dan HANYA selama kandidat belum diputuskan (masih di tab
+ * Psikotes) — sesudah keputusan, hasilnya sudah dipakai menilai orang itu.
+ * `statusSesi` tetap diterima untuk pemanggil lama; tidak lagi menolak apa pun.
  */
 export function periksaSesuaikanTes(d: {
   admin: boolean;
   statusSesi: SessionStatus;
   alasan: string | null | undefined;
+  /** Ada keputusan sesudah tes, atau lamarannya sudah tidak di tab Psikotes. */
+  sudahDiputuskan?: boolean;
 }): string | null {
   if (!d.admin) return 'Ubah tes hanya untuk admin.';
-  if (d.statusSesi === SessionStatus.COMPLETED) {
-    return 'Kandidat sudah menyelesaikan semua tesnya, jadi tesnya tidak bisa diubah lagi.';
-  }
+  if (d.sudahDiputuskan) return PESAN_SUDAH_DIPUTUSKAN;
   return periksaAlasanBuka(d.alasan ?? '');
+}
+
+export const PESAN_SUDAH_DIPUTUSKAN = 'Kandidat ini sudah diputuskan, jadi tesnya tidak bisa diubah lagi.';
+
+/**
+ * Tambah tes ke sesi SELESAI yang linknya sudah lewat masa berlaku (T012):
+ * tanggal berlaku baru WAJIB, supaya kandidat bisa membuka link yang sama untuk
+ * tes tambahannya. Tanggal mutlak, akhir hari WIB (`periksaTanggalBuka()`).
+ * `berlakuSampai: null` = masa berlaku tidak diubah.
+ */
+export function berlakuTambahTes(d: {
+  selesai: boolean;
+  expiresAt: Date;
+  berlakuSampai: string | null | undefined;
+  sekarang: Date;
+}): { ok: true; berlakuSampai: Date | null } | { ok: false; pesan: string } {
+  if (!d.selesai || d.expiresAt.getTime() > d.sekarang.getTime()) return { ok: true, berlakuSampai: null };
+  if (!d.berlakuSampai) return { ok: false, pesan: 'Link sudah lewat masa berlaku. Isi tanggal berlaku baru.' };
+  const t = periksaTanggalBuka(d.berlakuSampai, d.sekarang);
+  return t.ok ? { ok: true, berlakuSampai: t.berlakuSampai } : { ok: false, pesan: t.pesan };
 }
 
 /**

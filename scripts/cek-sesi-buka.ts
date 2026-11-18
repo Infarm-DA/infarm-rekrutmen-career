@@ -39,6 +39,8 @@ import {
   periksaTanggalBuka,
   periksaTenggatBaru,
   periksaSesuaikanTes,
+  berlakuTambahTes,
+  PESAN_SUDAH_DIPUTUSKAN,
   periksaGantiLink,
   periksaTesKhusus,
   rencanaSesuaikanTes,
@@ -606,14 +608,27 @@ console.log('\nPerpanjang link (9h):');
   const ALASAN = 'lowongan keliru dipetakan';
   sama('ubah tes: admin, belum mulai, beralasan → boleh', periksaSesuaikanTes({ admin: true, statusSesi: SessionStatus.PROFILE_COMPLETED, alasan: ALASAN }), null);
   sama('ubah tes: admin, SEBAGIAN tes sudah dikerjakan → tetap boleh (aturan per tes)', periksaSesuaikanTes({ admin: true, statusSesi: SessionStatus.IN_PROGRESS, alasan: ALASAN }), null);
-  benar('ubah tes: sesi SELESAI → ditolak', periksaSesuaikanTes({ admin: true, statusSesi: SessionStatus.COMPLETED, alasan: ALASAN }) !== null);
+  // T012 (16 November 2026): sesi SELESAI boleh ditambah tes selama belum diputuskan.
+  sama('ubah tes: sesi SELESAI, belum diputuskan → boleh (T012)', periksaSesuaikanTes({ admin: true, statusSesi: SessionStatus.COMPLETED, alasan: ALASAN }), null);
+  sama('ubah tes: sudah diputuskan → ditolak (T012)', periksaSesuaikanTes({ admin: true, statusSesi: SessionStatus.COMPLETED, alasan: ALASAN, sudahDiputuskan: true }), PESAN_SUDAH_DIPUTUSKAN);
+  {
+    const kini = new Date('2026-11-18T03:00:00.000Z');
+    const lewat = new Date('2026-11-10T16:59:59.999Z');
+    const hidup = new Date('2026-11-25T16:59:59.999Z');
+    sama('T012 sesi selesai, link masih hidup → tanggal tidak diubah', berlakuTambahTes({ selesai: true, expiresAt: hidup, berlakuSampai: null, sekarang: kini }), { ok: true, berlakuSampai: null });
+    benar('T012 sesi selesai, link lewat, tanpa tanggal → ditolak', !berlakuTambahTes({ selesai: true, expiresAt: lewat, berlakuSampai: null, sekarang: kini }).ok);
+    const t = berlakuTambahTes({ selesai: true, expiresAt: lewat, berlakuSampai: '2026-11-25', sekarang: kini });
+    sama('T012 sesi selesai, link lewat, tanggal baru → akhir hari WIB', t.ok ? t.berlakuSampai?.toISOString() : null, '2026-11-25T16:59:59.999Z');
+    benar('T012 tanggal yang sudah lewat → ditolak', !berlakuTambahTes({ selesai: true, expiresAt: lewat, berlakuSampai: '2026-11-17', sekarang: kini }).ok);
+    sama('T012 sesi belum selesai → aturan lama (tidak diminta tanggal)', berlakuTambahTes({ selesai: false, expiresAt: lewat, berlakuSampai: null, sekarang: kini }), { ok: true, berlakuSampai: null });
+  }
   benar('ubah tes: HRD biasa → ditolak', periksaSesuaikanTes({ admin: false, statusSesi: SessionStatus.PENDING, alasan: ALASAN }) !== null);
   benar('ubah tes: alasan kosong → ditolak', periksaSesuaikanTes({ admin: true, statusSesi: SessionStatus.PENDING, alasan: '' }) !== null);
   benar('ubah tes: alasan terlalu pendek → ditolak', periksaSesuaikanTes({ admin: true, statusSesi: SessionStatus.PENDING, alasan: 'salah' }) !== null);
   const rS = readFileSync('src/app/api/hrd/sessions/[sessionId]/route.ts', 'utf8');
   benar('route: Sesuaikan tes memakai periksaSesuaikanTes() dengan peran dari guard', rS.includes("admin: user.role === 'ADMIN'") && rS.includes('periksaSesuaikanTes({'));
   const ll = readFileSync('src/app/hrd/lamaran/LamaranList.tsx', 'utf8');
-  benar('layar: tombol Ubah tes untuk admin selama masih ada tes yang belum selesai', /adminSaya &&\s*it\.tesSelesai < it\.tesTotal &&\s*it\.keadaan !== 'KEDALUWARSA' &&\s*bolehDiTab\('SESUAIKAN_TES'\)/.test(ll));
+  benar('layar: tombol Ubah tes untuk admin; sesi selesai jadi "Tambah tes" (T012)', /adminSaya &&\s*\(semuaSelesai \|\| it\.keadaan !== 'KEDALUWARSA'\) &&\s*bolehDiTab\('SESUAIKAN_TES'\)/.test(ll) && ll.includes("semuaSelesai ? 'Tambah tes'"));
   // Ganti link di Detail kandidat (9i butir 9): khusus admin, alasan wajib.
   sama('ganti link: admin beralasan → boleh', periksaGantiLink({ admin: true, alasan: 'link bocor ke grup WA' }), null);
   benar('ganti link: HRD biasa → ditolak', periksaGantiLink({ admin: false, alasan: 'link bocor ke grup WA' }) !== null);

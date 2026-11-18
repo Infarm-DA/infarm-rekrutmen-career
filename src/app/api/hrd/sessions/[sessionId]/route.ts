@@ -150,6 +150,8 @@ const bodySchema = z.discriminatedUnion('action', [
     kode: z.array(z.string().min(1).max(40)).max(10).nullish(),
     /** Wajib (9i C7) — diperiksa `periksaSesuaikanTes()`. */
     alasan: z.string().max(2000).optional(),
+    /** T012: tanggal berlaku baru, wajib kalau sesi selesai & linknya sudah lewat (`berlakuTambahTes()`). */
+    berlakuSampai: z.string().regex(POLA_TANGGAL).nullish(),
   }),
   /** Pratinjau jendela "Ubah tes" — BACA saja, tidak tercatat. */
   z.object({ action: z.literal('PRATINJAU_SESUAIKAN'), kode: z.array(z.string().min(1).max(40)).max(10).nullish() }),
@@ -440,11 +442,15 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
   if (body.action === 'PRATINJAU_SESUAIKAN' || body.action === 'SESUAIKAN_TES') {
     const sesiCek = await prisma.testSession.findUniqueOrThrow({
       where: { id: params.sessionId },
-      select: { status: true },
+      select: { status: true, hiringDecision: true, applications: { select: { id: true }, take: 1 } },
     });
+    // T012: hanya selama kandidat belum diputuskan (masih di tab Psikotes).
+    const lamaranCek = sesiCek.applications[0];
+    const tabCek = lamaranCek ? ((await bacaTabSatuLamaran(lamaranCek.id))?.tab ?? null) : null;
     const salah = periksaSesuaikanTes({
       admin: user.role === 'ADMIN',
       statusSesi: sesiCek.status,
+      sudahDiputuskan: Boolean(sesiCek.hiringDecision) || (lamaranCek !== undefined && tabCek !== 'PSIKOTES'),
       alasan: body.action === 'SESUAIKAN_TES' ? body.alasan : 'pratinjau, alasan diisi saat menyimpan',
     });
     if (salah) return NextResponse.json({ message: salah }, { status: user.role === 'ADMIN' ? 409 : 403 });
@@ -468,6 +474,9 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
         bisaDikirim,
         samaDenganPaket,
         khusus: session.tesKhususPada !== null,
+        /** T012: semua tes selesai → jendela "Tambah tes"; linknya lewat → tanggal baru wajib. */
+        selesai: session.status === 'COMPLETED',
+        kedaluwarsa: session.expiresAt.getTime() <= Date.now(),
       });
     } catch (error) {
       if (error instanceof SessionActionError) {
@@ -783,6 +792,7 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
           kode: body.kode && body.kode.length > 0 ? body.kode : null,
           versi: body.versi,
           olehId: user.id,
+          berlakuSampai: body.berlakuSampai ?? null,
         });
         note =
           (out.sudahCocok
@@ -793,7 +803,8 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
               ' Link tetap sama.' +
               (out.ditambah.length > 0 ? ` Ditambahkan: ${out.ditambah.join(', ')}.` : '') +
               (out.dibuang.length > 0 ? ` Dikeluarkan: ${out.dibuang.join(', ')}.` : '') +
-              (out.selesai ? ' Semua tes yang tersisa sudah dikerjakan, jadi sesinya selesai.' : '')) +
+              (out.selesai ? ' Semua tes yang tersisa sudah dikerjakan, jadi sesinya selesai.' : '') +
+              (out.berlakuSampai ? ` Link berlaku sampai ${fmt(out.berlakuSampai)}.` : '')) +
           ` Alasan (admin): ${(body.alasan ?? '').trim()}`;
         payload = {
           ditambah: out.ditambah,

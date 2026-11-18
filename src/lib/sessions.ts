@@ -18,6 +18,8 @@ import {
   statusSesudahUbahTes,
   urutkanTesKhusus,
   versiTesSesi,
+  berlakuTambahTes,
+  PESAN_SUDAH_DIPUTUSKAN,
 } from './sesi-buka';
 import { paketLowongan, tesBisaDikirim } from './posisi';
 import { paketTahapLowongan } from './screening-paket';
@@ -1296,6 +1298,7 @@ export async function bacaSesuaikanTes(sessionId: string, kodeTarget: string[] |
       tokenHash: true,
       positionId: true,
       tesKhususPada: true,
+      hiringDecision: true,
       position: { select: { name: true } },
       attempts: {
         orderBy: { sequence: 'asc' },
@@ -1361,16 +1364,20 @@ export async function bacaSesuaikanTes(sessionId: string, kodeTarget: string[] |
   };
 }
 
-/** Sesi dibatalkan, lewat masa berlaku, atau selesai — tidak bisa diubah tesnya. */
-function periksaSesiBisaDiubah(s: { status: SessionStatus; expiresAt: Date }) {
+/**
+ * Sesi dibatalkan, sudah diputuskan, atau lewat masa berlaku — tidak bisa
+ * diubah tesnya. Sejak T012 sesi SELESAI boleh (tambah tes); kalau linknya
+ * sudah lewat masa berlaku, tanggal berlaku baru wajib (`berlakuTambahTes()`),
+ * bukan "Perpanjang link" — Perpanjang menolak sesi yang selesai.
+ */
+function periksaSesiBisaDiubah(s: { status: SessionStatus; expiresAt: Date; hiringDecision: unknown }) {
   if (s.status === SessionStatus.CANCELLED) {
     throw new SessionActionError('Sesi ini dibatalkan. Aktifkan kembali dulu sebelum mengubah tesnya.');
   }
+  if (s.hiringDecision) throw new SessionActionError(PESAN_SUDAH_DIPUTUSKAN);
+  if (s.status === SessionStatus.COMPLETED) return;
   if (s.status === SessionStatus.EXPIRED || s.expiresAt.getTime() <= Date.now()) {
     throw new SessionActionError('Masa berlaku link ini sudah lewat. Perpanjang link dulu, baru ubah tesnya.');
-  }
-  if (s.status === SessionStatus.COMPLETED) {
-    throw new SessionActionError('Kandidat sudah menyelesaikan semua tesnya, jadi tesnya tidak bisa diubah lagi.');
   }
 }
 
@@ -1391,7 +1398,13 @@ function periksaSesiBisaDiubah(s: { status: SessionStatus; expiresAt: Date }) {
  */
 export async function sesuaikanTesDenganLowongan(
   sessionId: string,
-  opsi: { kode?: string[] | null; versi?: string; olehId?: string | null } = {},
+  opsi: {
+    kode?: string[] | null;
+    versi?: string;
+    olehId?: string | null;
+    /** T012: tanggal berlaku baru (YYYY-MM-DD) — wajib kalau sesi selesai & linknya sudah lewat. */
+    berlakuSampai?: string | null;
+  } = {},
 ) {
   const { target, samaDenganPaket } = await bacaSesuaikanTes(sessionId, opsi.kode ?? null);
   const kodeTarget = target.map((t) => t.kode);
@@ -1411,6 +1424,7 @@ export async function sesuaikanTesDenganLowongan(
           expiresAt: true,
           candidateId: true,
           tesKhususPada: true,
+          hiringDecision: true,
           alur: true,
           tesTeknis: { where: { jenis: JenisTautan.UJIAN }, orderBy: { createdAt: 'desc' }, take: 1, select: { status: true } },
           attempts: {
@@ -1442,8 +1456,25 @@ export async function sesuaikanTesDenganLowongan(
             data: { tesKhususPada: tandaBaru, tesKhususOlehId: tandaBaru ? (opsi.olehId ?? null) : null },
           });
         }
-        return { ditambah: [] as string[], dibuang: [] as string[], sudahCocok: true, khusus: tandaBaru !== null, selesai: false };
+        return {
+          ditambah: [] as string[],
+          dibuang: [] as string[],
+          sudahCocok: true,
+          khusus: tandaBaru !== null,
+          selesai: false,
+          berlakuSampai: null as Date | null,
+        };
       }
+
+      // T012: tambah tes ke sesi selesai yang linknya sudah lewat → tanggal baru wajib.
+      const berlaku = berlakuTambahTes({
+        selesai: s.status === SessionStatus.COMPLETED,
+        expiresAt: s.expiresAt,
+        berlakuSampai: opsi.berlakuSampai,
+        sekarang: new Date(),
+      });
+      if (!berlaku.ok) throw new SessionActionError(berlaku.pesan);
+
 
       const defs = await tx.testDefinition.findMany({
         where: { code: { in: rencana.ditambah.map((t) => t.kode) }, isActive: true },
@@ -1508,6 +1539,7 @@ export async function sesuaikanTesDenganLowongan(
           completedAt: status === SessionStatus.COMPLETED ? new Date() : null,
           tesKhususPada: tandaBaru,
           tesKhususOlehId: tandaBaru ? (opsi.olehId ?? null) : null,
+          ...(berlaku.berlakuSampai ? { expiresAt: berlaku.berlakuSampai } : {}),
         },
       });
 
@@ -1517,6 +1549,7 @@ export async function sesuaikanTesDenganLowongan(
         sudahCocok: false,
         khusus: tandaBaru !== null,
         selesai: status === SessionStatus.COMPLETED,
+        berlakuSampai: berlaku.berlakuSampai,
       };
     },
   );

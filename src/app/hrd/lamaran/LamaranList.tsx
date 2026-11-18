@@ -1743,16 +1743,18 @@ export default function LamaranList({
     // selesai; tes yang sudah dimulai terkunci di jendelanya. Muncul untuk setiap sesi
     // yang masih bisa diubah, bukan hanya yang "tidak cocok" — tesnya sekarang
     // boleh disusun khusus. Server menolak selainnya.
+    // T012 (keputusan pemilik 16 November 2026): sesi yang SEMUA tesnya selesai
+    // boleh ditambah tes selama kandidat masih di tab Psikotes (belum diputuskan).
+    const semuaSelesai = it.tesTotal > 0 && it.tesSelesai >= it.tesTotal;
     if (
       it.testSessionId &&
       adminSaya &&
-      it.tesSelesai < it.tesTotal &&
-      it.keadaan !== 'KEDALUWARSA' &&
+      (semuaSelesai || it.keadaan !== 'KEDALUWARSA') &&
       bolehDiTab('SESUAIKAN_TES')
     ) {
       tambah('SESUAIKAN_TES', false, (kelas) => (
         <button onClick={() => sesuaikanTes(it)} className={kelas}>
-          {it.tesTidakCocok ? 'Ubah tes (beda dari paket lowongan)' : 'Ubah tes'}
+          {semuaSelesai ? 'Tambah tes' : it.tesTidakCocok ? 'Ubah tes (beda dari paket lowongan)' : 'Ubah tes'}
         </button>
       ));
     }
