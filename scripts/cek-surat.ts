@@ -21,6 +21,7 @@
 import { LOGO_PRODUKSI, logoBawaan, suratHtml } from '../src/lib/surat-html';
 import { PENUTUP_INTERVIEW, rapikanTemplateInterviewLama, suratUndanganInterview } from '../src/lib/surat-interview';
 import { formatKeHtml, susunFormat, tanpaFormat, uraiFormat } from '../src/lib/format-pesan';
+import { SEBAB_SURAT, sebabSuratGagal } from '../src/lib/sebab-surat';
 import { TINTA } from '../src/lib/warna';
 import { BATAS_SMTP, bolehUlangSmtp } from '../src/lib/smtp-ulang';
 
@@ -291,6 +292,19 @@ console.log('\n== T030: teks polos surat tanpa penanda gaya WhatsApp ==');
   benar('tidak ada bintang tersisa', !polos.includes('*'));
   benar('garis bawah di dalam tautan utuh', polos.includes('https://contoh.test/t/ab_cd_ef'));
   benar('baris tetap terpisah', polos.split('\n').length === 3);
+}
+
+{
+  // T004: sebab surat gagal dalam kalimat Indonesia; galat asli tetap tersimpan.
+  console.log('\nT004 — sebab surat gagal');
+  const r = (s: string) => sebabSuratGagal(s, 'GAGAL').ringkas;
+  benar('550 5.1.1 → alamat tidak ditemukan', r('Can\'t send mail - all recipients were rejected: 550 5.1.1 <x@contoh.test>: User unknown') === SEBAB_SURAT.TIDAK_ADA);
+  benar('552 → kotak masuk penuh', r('552 5.2.2 Mailbox full') === SEBAB_SURAT.PENUH);
+  benar('ECONNREFUSED → server tidak bisa dihubungi', r('connect ECONNREFUSED 127.0.0.1:2525') === SEBAB_SURAT.TAK_TERHUBUNG);
+  benar('421 → server sibuk', r('421 4.7.0 Try again later') === SEBAB_SURAT.SIBUK);
+  benar('lainnya → server menolak', r('Message rejected') === SEBAB_SURAT.DITOLAK);
+  benar('galat asli tetap tersedia sebagai rincian teknis', sebabSuratGagal('550 5.1.1 User unknown', 'GAGAL').teknis === '550 5.1.1 User unknown');
+  benar('alasan aplikasi (bukan GAGAL) diteruskan apa adanya', sebabSuratGagal('Pengaturan pengiriman email (SMTP_*) belum diisi.', 'BELUM_DIATUR').ringkas === 'Pengaturan pengiriman email (SMTP_*) belum diisi.');
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);

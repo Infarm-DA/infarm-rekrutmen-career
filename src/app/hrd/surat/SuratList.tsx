@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import type { JenisSurat } from '@prisma/client';
 import KonfirmasiKirim from '../_ui/KonfirmasiKirim';
+import { sebabSuratGagal } from '@/lib/sebab-surat';
 import { kelasTombol } from '../_ui/Tombol';
 
 /**
@@ -181,11 +182,24 @@ export default function SuratList({ baris }: { baris: BarisSurat[] }) {
                 Percobaan ke-{b.percobaan} · terakhir {b.terakhirDicoba}
               </p>
 
-              <p className="mt-2 rounded-lg border border-zinc-200 bg-zinc-50 p-2.5 text-meta text-zinc-600">
-                {b.sebab === 'BELUM_DIATUR'
-                  ? 'Pengaturan pengiriman email belum diisi.'
-                  : (b.alasan ?? 'Penyebabnya tidak tercatat.')}
-              </p>
+              <div className="mt-2 rounded-lg border border-zinc-200 bg-zinc-50 p-2.5 text-meta text-zinc-600">
+                {b.sebab === 'BELUM_DIATUR' ? (
+                  'Pengaturan pengiriman email belum diisi.'
+                ) : b.alasan ? (
+                  // T004: kalimat Indonesia; galat SMTP aslinya tetap bisa dibaca.
+                  <>
+                    <p>{sebabSuratGagal(b.alasan, b.sebab).ringkas}</p>
+                    {sebabSuratGagal(b.alasan, b.sebab).teknis && (
+                      <details className="mt-1">
+                        <summary className="cursor-pointer text-tinta-redup">Rincian teknis</summary>
+                        <p className="mt-1 break-all font-mono text-label">{sebabSuratGagal(b.alasan, b.sebab).teknis}</p>
+                      </details>
+                    )}
+                  </>
+                ) : (
+                  'Penyebabnya tidak tercatat.'
+                )}
+              </div>
 
               {/* Peringatan ini muncul SEBELUM ditekan, bukan sesudah — sekali
                   link baru terbit, yang lama mati dan tidak bisa dikembalikan. */}

@@ -40,6 +40,7 @@
 import { KALIMAT_ATURAN_WAKTU, naskahScreeningWa, naskahTesWa } from './whatsapp';
 import { PENANDA_LINK } from './naskah-undangan';
 import { namaTesDisebut } from './nama-tes';
+import { sebabSuratGagal } from './sebab-surat';
 
 /**
  * `PRESCREENING` = prescreening lewat APLIKASI (tautan `/s/`).
@@ -258,7 +259,13 @@ export function pukulWib(d: Date): string {
  */
 export function tulisGagalKirim(nama: string, awalan: string, email: { alasan?: string; sebab?: string } | null | undefined): string {
   if (email?.sebab === SEBAB_JATAH && email.alasan) return `${email.alasan} Tersimpan di Surat belum terkirim.`;
-  return `${nama}: ${awalan} — ${email?.alasan ?? 'sebab tidak diketahui'}`;
+  // T004: sebab dalam kalimat Indonesia; galat SMTP mentah tetap di Surat belum terkirim.
+  const alasan = email?.alasan
+    ? email.sebab === 'GAGAL'
+      ? sebabSuratGagal(email.alasan, email.sebab).ringkas
+      : email.alasan
+    : 'sebab tidak diketahui';
+  return `${nama}: ${awalan} — ${alasan}`;
 }
 
 export function pesanBatasEmail(jumlah: number): string {

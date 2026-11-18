@@ -1,4 +1,5 @@
 import { JenisSurat, StatusKirim } from '@prisma/client';
+import { sebabSuratGagal } from './sebab-surat';
 import { prisma } from './prisma';
 import { isiTesSesi } from './isi-tes-db';
 import { env, readSmtpEnv } from './env';
@@ -613,7 +614,7 @@ export async function kirimUlang(deliveryId: string, olehId: string | null = nul
 function pesanUmum(hasil: HasilKirim, tujuan: string): string {
   return hasil.terkirim
     ? `Surat dikirim ulang ke ${tujuan}.`
-    : `Pengiriman ulang ke ${tujuan} tetap gagal: ${hasil.alasan}`;
+    : `Pengiriman ulang ke ${tujuan} tetap gagal: ${sebabSuratGagal(hasil.alasan, hasil.sebab).ringkas}`;
 }
 
 /** Server Vercel berjalan di UTC — zonanya wajib disebut. */
