@@ -152,7 +152,17 @@ function tautanDi(email: string, jalur: '/t/' | '/s/' | '/u/'): string {
 const daftarSurat: { untuk: string; harap: string; perihal: string; waktu: string; tautan: string; tautanOk: boolean | null }[] = [];
 async function catatSurat(untuk: string, harap: string, jalur: '/t/' | '/s/' | '/u/' | null) {
   const s = suratUntuk(untuk).at(-1);
-  if (!periksa(`surat "${harap}" untuk ${untuk.split('@')[0]}`, Boolean(s), s ? s.perihal : 'tidak ada')) return null;
+  if (!periksa(`surat "${harap}" untuk ${untuk.split('@')[0]}`, Boolean(s), s ? s.perihal : 'tidak ada')) {
+    // Uji ulang 18/11: langkah berikutnya butuh tautan dari surat ini. Tanpa surat
+    // (mis. ditolak SMTP), berhenti rapi dengan sebabnya — bukan jatuh di page.goto(null).
+    if (jalur) {
+      throw new Error(
+        `BERHENTI RAPI: surat "${harap}" untuk ${untuk} tidak ada di ${BERKAS_SURAT}, ` +
+          `jadi tautan ${jalur} untuk langkah berikutnya tidak ada. Periksa log server & mail_delivery (GAGAL?).`,
+      );
+    }
+    return null;
+  }
   let tautan = '';
   let tautanOk: boolean | null = null;
   if (jalur) {
