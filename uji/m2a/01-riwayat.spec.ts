@@ -146,7 +146,8 @@ test('E. Paket lowongan berubah: kandidat tanpa jejak pindah (pemetaan_berubah),
   const sid = await sesiDari(berjejak.id);
   await aksiSesi(admin.api, sid, { action: 'SESUAIKAN_TES', alasan: 'uji: lowongan keliru dipetakan' });
   const r = await riwayat(berjejak.id);
-  expect(ringkas(r).at(-1)).toBe('link_diganti:PSIKOTES>PSIKOTES');
+  // Ubah tes (dulu Sesuaikan tes) TIDAK mengganti link sejak 16/11, jadi tidak ada baris link_diganti.
+  expect(ringkas(r).at(-1)).toBe('link_terbit:PSIKOTES>PSIKOTES');
 });
 
 test('F. Prescreening lewat aplikasi sampai selesai: link_terbit → menjawab (kandidat) → diputuskan', async ({ admin, anon }) => {

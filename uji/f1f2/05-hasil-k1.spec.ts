@@ -7,7 +7,7 @@ async function cabut(page: Page, namaUser: string, centang: 'Prescreening' | 'Ha
   const baris = page.getByRole('row', { name: new RegExp(namaUser) });
   const r = page.waitForResponse((x) => x.url().includes('/api/hrd/lowongan/') && x.request().method() === 'POST');
   await baris.getByLabel(centang, { exact: true }).click();
-  const kotak = page.getByText(/tautan hasil milik/);
+  const kotak = page.getByText(/link hasil milik/);
   await expect(kotak, 'penegasan muncul sebelum disimpan').toBeVisible();
   const teks = ((await kotak.textContent()) ?? '').replace(/\s+/g, ' ');
   await page.getByRole('button', { name: 'Ya, cabut izinnya' }).click();

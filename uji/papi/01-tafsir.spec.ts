@@ -58,7 +58,7 @@ test('PAPI: 20 faktor bertafsir di Tinjau hasil dan /u, I 8–9 empat butir, X 6
   await tindakanBaris(admin.page, k.nama, 'Tinjau hasil');
   const dlg = admin.page.getByRole('dialog', { name: 'Hasil psikotes' });
   await dlg.getByRole('tab', { name: /PAPI/ }).first().click();
-  for (const f of harap) for (const b of f.butir) await expect(dlg.getByText(b, { exact: true }).first(), `Tinjau hasil ${f.dimension}: ${b}`).toBeVisible();
+  for (const f of harap) for (const b of f.butir) await expect(dlg.getByText(b, { exact: true }).first(), `Tinjau hasil ${f.dimension}: ${b}`).toBeAttached(); // di lipatan HRD (M3), tetap di DOM
   await expect(dlg.getByText(/tidak punya rentang/)).toHaveCount(0);
   await admin.page.screenshot({ path: 'uji/hasil/papi-tinjau-hasil.png', fullPage: true });
 
