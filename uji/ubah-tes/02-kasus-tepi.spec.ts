@@ -141,9 +141,12 @@ test('2a. Semua tes sisa dibuang → sesi SELESAI (bukan macet berjalan)', async
   // Riwayat tahap mencatat sesinya selesai (pindah tab), seperti closeAttempt.
   const riwayat = await prisma.riwayatTahap.findFirst({ where: { applicationId: k.id, keadaan: 'selesai' }, select: { id: true } });
   expect(riwayat, 'riwayat "selesai" tercatat').not.toBeNull();
-  // Sesudah selesai, tidak bisa diubah lagi.
+  // T012 (keputusan pemilik 16/11): sesi selesai TANPA keputusan boleh ditambah
+  // tes oleh admin; tes yang sudah dikerjakan tetap SUBMITTED. (Dulu 409.)
   const lagi = await ubah(admin, sesiId, { kode: ['DISC', 'PAPI'] });
-  expect(lagi.status()).toBe(409);
+  expect(lagi.status(), await lagi.text()).toBe(200);
+  const s2 = await keadaan(sesiId);
+  expect(s2.tes.sort()).toEqual(['DISC:SUBMITTED', 'PAPI:NOT_STARTED']);
   // Halaman kandidat tidak menawarkan tes apa pun lagi.
   const done = await anon.get(`/t/${tokenDari(link)}`, { maxRedirects: 0 });
   expect([200, 307, 308]).toContain(done.status());
