@@ -33,7 +33,7 @@ import { alihkanSurat, pesertaKalender, tujuanAsli } from '../src/lib/surat-uji'
 import { alamatEmailAman } from '../src/lib/alamat-email';
 import { readFileSync } from 'node:fs';
 import { cocokBearer } from '../src/lib/rahasia-cron';
-import { galatKlien, PESAN_GALAT_SERVER } from '../src/lib/galat-klien';
+import { galatKlien, PESAN_GALAT_SERVER, PESAN_SERVER_SIBUK } from '../src/lib/galat-klien';
 import { Prisma } from '@prisma/client';
 
 let lolos = 0;
@@ -315,6 +315,11 @@ console.log('\nBUG-015 — galat infrastruktur tidak diteruskan ke browser');
   const diam = () => undefined;
   const prismaGalat = new Prisma.PrismaClientKnownRequestError('Invalid `prisma.application.update()` invocation in /var/task/x.js', { code: 'P2025', clientVersion: '5.22.0' });
   sama('galat Prisma → 500 + kalimat umum', galatKlien(prismaGalat, 'x', diam), { pesan: PESAN_GALAT_SERVER, internal: true });
+  // B1 (audit 18 November 2026): transaksi kehabisan waktu / pool penuh → "Server sedang sibuk".
+  for (const code of ['P2028', 'P2024']) {
+    const sibuk = new Prisma.PrismaClientKnownRequestError('Transaction already closed', { code, clientVersion: '5.22.0' });
+    sama(`${code} → "Server sedang sibuk. Coba lagi."`, galatKlien(sibuk, 'x', diam), { pesan: PESAN_SERVER_SIBUK, internal: true });
+  }
   const smtp = Object.assign(new Error('Connection timeout to mail.infarm.co.id:465'), { code: 'ETIMEDOUT' });
   sama('galat jaringan/SMTP berkode E… → 500', galatKlien(smtp, 'x', diam).internal, true);
   sama('pesan domain (Error biasa) tetap diteruskan', galatKlien(new Error('Lamaran tidak ditemukan.'), 'x', diam), { pesan: 'Lamaran tidak ditemukan.', internal: false });

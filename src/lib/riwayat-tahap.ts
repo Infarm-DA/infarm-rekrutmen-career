@@ -17,6 +17,7 @@
  * sampai transaksinya habis waktu, lalu aksinya gagal.
  */
 import { KALIMAT_SUDAH_BERPINDAH, kalimatSudahDiputuskan } from './sudah-diputuskan';
+import { galatSibuk, PESAN_SERVER_SIBUK } from './galat-klien';
 import { Prisma } from '@prisma/client';
 import { prisma } from './prisma';
 import { bacaCorongRingkas, bacaTabSatuLamaran, untukTab } from './hitung-tab';
@@ -34,7 +35,9 @@ export type Tx = Prisma.TransactionClient;
 /** Riwayat gagal ditulis — aksinya ikut dibatalkan. Pesannya aman dibaca HRD. */
 export class RiwayatGagalError extends Error {
   constructor(public readonly sebab: unknown) {
-    super(PESAN_RIWAYAT_GAGAL);
+    // B1 (audit 18 November 2026): transaksi yang kehabisan waktu bukan riwayat
+    // yang gagal — HRD cukup mencoba lagi.
+    super(galatSibuk(sebab) ? PESAN_SERVER_SIBUK : PESAN_RIWAYAT_GAGAL);
     this.name = 'RiwayatGagalError';
     // Sebab aslinya dicatat di log server di satu tempat. Route cukup
     // meneruskan `message` — kalimat yang aman dibaca HRD — tanpa nama tabel.

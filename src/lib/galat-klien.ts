@@ -71,11 +71,30 @@ export function galatInfrastruktur(error: unknown): boolean {
   return typeof kode === 'string' && /^E[A-Z_]{2,}$/.test(kode);
 }
 
+/** B1 (audit 18 November 2026): transaksi kehabisan waktu (P2028) atau pool sambungan penuh (P2024). */
+export const PESAN_SERVER_SIBUK = 'Server sedang sibuk. Coba lagi.';
+
+/**
+ * Galat Prisma karena server/pooler SIBUK, bukan karena datanya: P2028 (transaksi
+ * melewati batas waktu / sudah ditutup) dan P2024 (menunggu sambungan dari pool).
+ * Dibaca dari bentuknya, tanpa mengimpor @prisma/client.
+ */
+export function galatSibuk(error: unknown): boolean {
+  if (!(error instanceof Error) || !error.name.startsWith('PrismaClient')) return false;
+  const kode = (error as { code?: unknown }).code;
+  return kode === 'P2028' || kode === 'P2024';
+}
+
 export function galatKlien(
   error: unknown,
   cadangan: string,
   log: (pesan: string) => void = (p) => console.error(p),
 ): { pesan: string; internal: boolean } {
+  if (galatSibuk(error)) {
+    const e = error as Error;
+    log(`[galat-server] sibuk ${e.name}: ${e.message}`);
+    return { pesan: PESAN_SERVER_SIBUK, internal: true };
+  }
   if (galatInfrastruktur(error)) {
     const e = error as Error;
     log(`[galat-server] ${e.name}: ${e.message}`);
