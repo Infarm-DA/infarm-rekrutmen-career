@@ -7,6 +7,7 @@ import { bacaBagianCfit } from '@/lib/cfit';
 import { namaUntukKandidat } from '@/lib/nama-tes';
 import { terapkanSoalAcak } from '@/lib/kraepelin-soal';
 import { batasiSoalSimulasi, simulasiRekamVideo } from '@/lib/simulasi-soal';
+import { catatBukaUlangKraepelin } from '@/lib/koneksi-terputus-simpan';
 import { alamatVideo, kunciVideoBagianCfit, kunciVideoPembuka } from '@/lib/video-instruksi';
 import { videoTersedia } from '@/lib/video-storage';
 import { bacaTautanVideo } from '@/lib/video-tautan';
@@ -201,6 +202,10 @@ export default async function TestPage({
     const tempoDetik = typeof config.tempoDetik === 'number' ? config.tempoDetik : 15;
     const durasiTesDetik =
       typeof config.durasiTesDetik === 'number' ? config.durasiTesDetik : 8 * 60;
+    // T048: dibuka ulang di tengah tes → selang sejak jawaban terakhir dicatat untuk HRD.
+    if (attempt.status === AttemptStatus.IN_PROGRESS && !guard.session.simulasi) {
+      await catatBukaUlangKraepelin(attempt.id);
+    }
 
     return (
       <KraepelinGridRunner

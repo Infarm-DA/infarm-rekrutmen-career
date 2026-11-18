@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { PenandaLatihan } from './PenandaLatihan';
 import { PesanKoneksi, useKoneksiWaktu } from './KoneksiWaktu';
 import { AMBANG_PESAN_KONEKSI, bacaStatusWaktu, jedaUlang } from '@/lib/waktu-sinkron';
+import { layakDicatat } from '@/lib/koneksi-terputus';
 import { antreanUrut, type HasilKirim } from '@/lib/antrean-urut';
 import { buatMesinAba, type MesinAba } from './aba-aba-suara';
 import {
@@ -492,6 +493,8 @@ export default function KraepelinGridRunner({
    * seluruh jawaban sesudahnya ditolak. Layar tetap maju seketika; yang
    * menunggu cuma pengirimannya.
    */
+  /** T048: jam kegagalan simpan PERTAMA sejak terakhir pulih — null = tersambung. */
+  const mulaiPutus = useRef<number | null>(null);
   const antrean = useRef<ReturnType<
     typeof antreanUrut<{ item: Soal; jawaban: { angka: number } | { pindah: true }; dipakaiMs: number }>
   > | null>(null);
@@ -547,11 +550,25 @@ export default function KraepelinGridRunner({
         tunggu: (ms) => new Promise((ok) => setTimeout(ok, ms)),
         jeda: jedaUlang,
         padaGagal: (n) => {
+          if (mulaiPutus.current === null) mulaiPutus.current = Date.now();
           if (n >= AMBANG_PESAN_KONEKSI) {
             setPesan('Koneksi terputus. Lanjutkan saja, jawaban Anda dikirim ulang otomatis begitu tersambung.');
           }
         },
-        padaPulih: () => setPesan(null),
+        padaPulih: () => {
+          setPesan(null);
+          // T048: lama terputus dilaporkan untuk HRD (≥15 dtk); gagal lapor tidak diulang.
+          const mulai = mulaiPutus.current;
+          mulaiPutus.current = null;
+          const detik = mulai === null ? 0 : Math.round((Date.now() - mulai) / 1000);
+          if (!tanpaWaktu && layakDicatat(detik)) {
+            void fetch(`/api/candidate/${token}/attempt/${attemptId}/terputus`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ detik: Math.min(detik, 3600) }),
+            }).catch(() => null);
+          }
+        },
       },
     );
   }

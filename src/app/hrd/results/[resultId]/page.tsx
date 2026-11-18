@@ -1,4 +1,5 @@
 import { Fragment } from 'react';
+import { detikDariCatatan, kalimatTerputus, ringkasTerputus } from '@/lib/koneksi-terputus';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { prisma } from '@/lib/prisma';
@@ -92,6 +93,14 @@ export default async function ResultDetailPage({
         })
         .catch(() => [])
     ).map((c) => Number((c.sesudah as { jumlah?: unknown } | null)?.jumlah) || 0),
+  );
+  // T048: koneksi terputus ≥15 dtk (Kraepelin kotak). Keterangan HRD, skor tetap.
+  const terputus = ringkasTerputus(
+    (
+      await prisma.catatanPengaturan
+        .findMany({ where: { jenis: 'KONEKSI_TERPUTUS', sasaran: `attempt:${result.testAttemptId}` }, select: { sesudah: true } })
+        .catch(() => [])
+    ).map((c) => detikDariCatatan(c.sesudah)),
   );
   // Peringatan engine soal PINDAH Kraepelin sudah tampil di "Perlu
   // diperhatikan" di atas — kotak amber yang mengulangnya di kartu tidak
@@ -226,6 +235,10 @@ export default async function ResultDetailPage({
         <p className="mt-4 rounded-lg border border-rose-200 bg-rose-50 p-4 text-isi text-rose-800">
           Perhitungan gagal: {result.errorMessage}
         </p>
+      )}
+
+      {terputus && (
+        <p className="mt-4 rounded-lg border border-zinc-200 bg-zinc-50 p-4 text-isi text-zinc-700">{kalimatTerputus(terputus)}</p>
       )}
 
       {tidakTerkirim > 0 && (

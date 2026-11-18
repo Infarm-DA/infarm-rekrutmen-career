@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { detikDariCatatan, kalimatTerputus, ringkasTerputus } from '@/lib/koneksi-terputus';
 import { labelVersiPaket } from '@/lib/kunci-paket';
 import { sebutanVersi, sebutanVersiNorma } from '@/lib/norma';
 import { kunciTafsir, tafsirUntukHasil } from '@/lib/tafsir-simpan';
@@ -189,6 +190,19 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
         .filter((c) => c.sasaran === `attempt:${attemptId}`)
         .map((c) => Number((c.sesudah as { jumlah?: unknown } | null)?.jumlah) || 0),
     );
+  // T048 (18 November 2026): Kraepelin kotak — koneksi terputus ≥15 dtk. HRD saja.
+  const laporanTerputus = await prisma.catatanPengaturan
+    .findMany({
+      where: { jenis: 'KONEKSI_TERPUTUS', sasaran: { in: sesi.attempts.map((a) => `attempt:${a.id}`) } },
+      select: { sasaran: true, sesudah: true },
+    })
+    .catch(() => []);
+  const terputusOf = (attemptId: string) => {
+    const r = ringkasTerputus(
+      laporanTerputus.filter((c) => c.sasaran === `attempt:${attemptId}`).map((c) => detikDariCatatan(c.sesudah)),
+    );
+    return r ? kalimatTerputus(r) : null;
+  };
   const tes = sesi.attempts.map((a) => {
     const hasilSiap =
       a.result !== null &&
@@ -209,6 +223,7 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
       statusPengerjaan: a.status as string,
       /** K05: jawaban yang dilaporkan peramban tidak terkirim (0 = tidak ada laporan). */
       tidakTerkirim: tidakTerkirimOf(a.id),
+      terputus: terputusOf(a.id),
       dikirimPada: a.submittedAt?.toISOString() ?? null,
       resultId: a.result?.id ?? null,
       /** Kenapa angkanya belum ada — dibedakan dari "sudah ada tapi kosong". */

@@ -65,6 +65,8 @@ export type TesRingkas = {
   peringatan: string[];
   /** K05: jawaban yang dilaporkan peramban kandidat tidak terkirim karena koneksi (0 = tidak ada). */
   tidakTerkirim?: number;
+  /** T048: kalimat "Koneksi kandidat terputus …" (Kraepelin kotak), null = tidak ada. */
+  terputus?: string | null;
   bolehDibandingkan: boolean;
   /** "Dihitung dengan norma … versi … (tanggal)" — null kalau hasilnya belum siap. */
   versiNorma?: string | null;
@@ -831,6 +833,10 @@ export default function TinjauHasilTes({
         ) : tesAktif ? (
           <div className="space-y-3">
             {/* K05 (17 November 2026): laporan peramban kandidat — HRD saja, tidak ke /u. */}
+            {/* T048: catatan koneksi terputus — skor tidak diubah, HRD saja. */}
+            {tesAktif.terputus && (
+              <p className="m-0 rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-meta text-zinc-700">{tesAktif.terputus}</p>
+            )}
             {(tesAktif.tidakTerkirim ?? 0) > 0 && (
               <p className="m-0 rounded-xl border border-amber-200 bg-amber-50 p-3 text-meta text-amber-900">
                 {tesAktif.tidakTerkirim} jawaban tidak terkirim karena koneksi.

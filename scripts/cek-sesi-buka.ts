@@ -18,6 +18,7 @@
 
 import { existsSync, readFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
+import { kalimatTerputus, layakDicatat, ringkasTerputus } from '../src/lib/koneksi-terputus';
 import { AttemptStatus, ScoringMethod, SessionStatus, TestType } from '@prisma/client';
 import { bolehKirimAttempt, jawabanLengkap } from '../src/lib/attempt-kirim';
 import { AMBANG_PESAN_KONEKSI, PESAN_KONEKSI, bacaStatusWaktu, jedaUlang } from '../src/lib/waktu-sinkron';
@@ -1043,6 +1044,22 @@ console.log('\n== K05: antrean jawaban di perangkat & laporan tidak terkirim =='
   benar('/u tidak membaca laporan jawaban tidak terkirim', !u.includes('JAWABAN_TIDAK_TERKIRIM'));
   const lap = readFileSync('src/app/api/candidate/[token]/attempt/[attemptId]/tidak-terkirim/route.ts', 'utf8');
   benar('laporan tidak terkirim tidak menulis jawaban maupun skor', !lap.includes('prisma.rawResponse') && !lap.includes('prisma.testResult') && !/from ['"][^'"]*tiket-jawaban/.test(lap));
+}
+
+{
+  // T048 (18 November 2026): catatan koneksi terputus Kraepelin — HRD saja, skor tetap.
+  console.log('\nT048 — koneksi terputus Kraepelin');
+  sama('di bawah 15 detik tidak dicatat', layakDicatat(14), false);
+  sama('15 detik dicatat', layakDicatat(15), true);
+  sama('ringkasan: jumlah kejadian & total detik (yang < 15 dibuang)', ringkasTerputus([20, 25, 5]), { kali: 2, detik: 45 });
+  sama('tanpa catatan → null', ringkasTerputus([]), null);
+  sama('kalimat', kalimatTerputus({ kali: 2, detik: 45 }), 'Koneksi kandidat terputus 2 kali, total 45 detik. Skor tidak diubah.');
+  const rt = readFileSync('src/app/api/candidate/[token]/attempt/[attemptId]/terputus/route.ts', 'utf8');
+  benar('route terputus tidak menyentuh jawaban maupun skor', !rt.includes('rawResponse') && !rt.includes('testResult'));
+  const up = readFileSync('src/app/u/[token]/page.tsx', 'utf8');
+  benar('tidak pernah ke /u', !up.includes('KONEKSI_TERPUTUS') && !up.includes('koneksi-terputus'));
+  const rn = readFileSync('src/app/t/[token]/test/[attemptId]/KraepelinGridRunner.tsx', 'utf8');
+  benar('runner melapor saat pulih, bukan di tiap kegagalan', rn.includes('padaPulih: () => {') && rn.includes('/terputus`'));
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);

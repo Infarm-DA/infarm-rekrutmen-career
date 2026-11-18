@@ -59,7 +59,13 @@ export type JenisCatatan =
    * tidak mengubah skor, tidak memakai tiket. Ditampilkan ke HRD (hasil tes),
    * tidak pernah ke /u.
    */
-  | 'JAWABAN_TIDAK_TERKIRIM';
+  | 'JAWABAN_TIDAK_TERKIRIM'
+  /**
+   * Kraepelin kotak: koneksi terputus ≥15 detik (T048, 18 November 2026). Sasaran
+   * `attempt:<id>`, `sesudah: { detik, sumber: 'SIMPAN' | 'BUKA_ULANG' }`.
+   * KETERANGAN untuk HRD saja — skor tidak berubah, tidak pernah ke /u.
+   */
+  | 'KONEKSI_TERPUTUS';
 
 export async function catatPengaturan(
   tx: Prisma.TransactionClient,
