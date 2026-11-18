@@ -153,7 +153,7 @@ export function SuntingLamaran({
     if (json.kabarSurat) {
       selesai(
         json.tesPerluDisesuaikan
-          ? `${json.kabarSurat} Lowongannya juga berubah, tapi paket tesnya masih yang lama. Tekan “Sesuaikan tes” di baris orangnya di tab Psikotes.`
+          ? `${json.kabarSurat} Lowongannya juga berubah, tapi paket tesnya masih yang lama. Admin bisa memakai Ubah tes di menu ⋯ tab Psikotes.`
           : json.kabarSurat,
       );
       return;

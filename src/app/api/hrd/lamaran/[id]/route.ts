@@ -654,7 +654,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
                 `Tidak lolos di tahap ${tabLamaranLabel[tahapKeluar].text}` +
                 (body.action === 'TOLAK_SEBELUM_TES' || linkDimatikan ? '; link tes dibatalkan' : '') +
                 '.' +
-                (alasan ? ` Alasan: ${alasan}` : '') +
+                (alasan ? ` Alasan: ${alasan.replace(/[.!?]+$/, '')}.` : '') +
                 ` ${hasil.catatan}` +
                 (batal ? catatanPembatalan(batal) : ''),
             },
@@ -747,7 +747,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
               action: ReviewAction.COMMENT,
               note:
                 `Dicadangkan di tahap ${tabLamaranLabel[tahapCadangan].text}.` +
-                (alasan ? ` Alasan: ${alasan}` : '') +
+                (alasan ? ` Alasan: ${alasan.replace(/[.!?]+$/, '')}.` : '') +
                 (batal ? catatanPembatalan(batal) : ''),
             },
           });

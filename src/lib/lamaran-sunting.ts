@@ -166,6 +166,7 @@ export function catatanSunting(perubahan: Perubahan[]): string {
   if (perubahan.length === 0) return 'Menyimpan data lamaran tanpa ada yang berubah.';
   return (
     'Menyunting data lamaran. ' +
-    perubahan.map((p) => `${p.label}: ${p.dari} → ${p.ke}`).join('; ')
+    perubahan.map((p) => `${p.label}: ${p.dari} → ${p.ke}`).join('; ') +
+    '.'
   );
 }
