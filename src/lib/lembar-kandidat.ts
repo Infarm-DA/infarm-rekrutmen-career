@@ -5,6 +5,8 @@ import { BAGIAN_INTERVIEW, tautanIkutProsesHidup, tautanMasihHidup } from './has
 import {
   penilaianBerubah,
   penilaianTerkunci,
+  penilaianDibuka,
+  PESAN_PENILAIAN_BELUM_DIBUKA,
   sebabPenilaianTerkunci,
   sejakRekomendasi,
   tandaTidakHadir,
@@ -206,6 +208,11 @@ export async function simpanPenilaian(args: {
     const tab = lamaran ? ((await bacaTabSatuLamaran(lamaran.id))?.tab ?? null) : null;
     if (penilaianTerkunci(hasil?.interviewOutcome, tab)) {
       throw new PenilaianError('Penilaian sudah ditutup karena tim rekrutmen sudah memutuskan kelanjutan kandidat ini.');
+    }
+    // T013: baru terbuka setelah jam mulai interview (jadwal terkini, di dalam transaksi).
+    const jadwal = await tx.testSession.findUnique({ where: { id: args.sessionId }, select: { interviewAt: true } });
+    if (!penilaianDibuka(jadwal?.interviewAt ?? null, new Date())) {
+      throw new PenilaianError(PESAN_PENILAIAN_BELUM_DIBUKA);
     }
     const lama = await tx.penilaianInterview.findUnique({
       where: { resultLinkId: args.resultLinkId },

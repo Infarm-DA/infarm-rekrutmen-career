@@ -57,6 +57,7 @@ import {
   bolehLihatPenilaiLain,
   penilaianBerubah,
   penilaianTerkunci,
+  penilaianDibuka,
   ringkasRekomendasi,
   sebabPenilaianTerkunci,
   periksaPenilaian,
@@ -908,6 +909,20 @@ console.log('\nLembar Kandidat');
   benar('dikunci oleh Kandidat tidak hadir', penilaianTerkunci('NO_SHOW'));
   benar('T4: "Perlu interview lanjutan" dari HRD TIDAK mengunci', !penilaianTerkunci('NEXT_ROUND'));
   benar('belum ada hasil = terbuka', !penilaianTerkunci(null));
+  // T013: formulir penilaian baru terbuka setelah jam MULAI interview.
+  {
+    const kini = new Date('2026-11-18T03:00:00.000Z');
+    benar('T013: sebelum jam mulai → belum terbuka', !penilaianDibuka(new Date('2026-11-18T04:00:00.000Z'), kini));
+    benar('T013: tepat jam mulai → terbuka', penilaianDibuka(kini, kini));
+    benar('T013: sesudah jam mulai → terbuka', penilaianDibuka(new Date('2026-11-18T02:00:00.000Z'), kini));
+    benar('T013: tanpa jadwal → belum terbuka', !penilaianDibuka(null, kini));
+    const lk = readFileSync('src/lib/lembar-kandidat.ts', 'utf8');
+    benar('T013: penyimpan memeriksa jam di dalam transaksi', lk.includes('penilaianDibuka(jadwal?.interviewAt ?? null, new Date())'));
+    const pi = readFileSync('src/app/u/[token]/PenilaianInterview.tsx', 'utf8');
+    benar('T013: peringatan "jangan teruskan" di tab penilaian', pi.includes('Link ini khusus untuk Anda. Jangan teruskan ke orang lain.'));
+    const up = readFileSync('src/app/u/[token]/page.tsx', 'utf8');
+    benar('T013: pil kepala /u tinggal "Rahasia" (tidak dobel)', !up.includes('Rahasia — mohon tidak diteruskan'));
+  }
   // 9j jawaban benturan 6: terkunci saat Offering / Tidak lolos / Cadangan /
   // Mengundurkan diri; terbuka lagi saat kembali ke Interview.
   for (const tab of ['OFFERING', 'BERGABUNG', 'TIDAK_LOLOS', 'CADANGAN', 'MENGUNDURKAN_DIRI']) {

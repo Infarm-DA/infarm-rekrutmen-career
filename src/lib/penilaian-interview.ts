@@ -20,6 +20,19 @@
  * "Ragu-ragu" disetujui pemilik (jawaban benturan 8).
  */
 
+import { interviewSudahMulai } from './interview-aksi';
+
+/**
+ * T013 (keputusan pemilik 16 November 2026): formulir penilaian baru TERBUKA
+ * setelah jam MULAI interview — di halaman /u dan di penyimpannya. Sebelumnya
+ * link yang diteruskan bisa dipakai menilai sebelum interview terjadi. Jadwal
+ * yang dipindah ikut terbaca, karena keduanya membaca `interviewAt` terkini.
+ */
+export function penilaianDibuka(interviewAt: Date | null, sekarang: Date): boolean {
+  return interviewSudahMulai(interviewAt, sekarang);
+}
+export const PESAN_PENILAIAN_BELUM_DIBUKA = 'Penilaian baru bisa diisi setelah jam interview.';
+
 export const REKOMENDASI_INTERVIEW = ['PASSED', 'NEXT_ROUND', 'FAILED', 'NO_SHOW'] as const;
 export type RekomendasiInterview = (typeof REKOMENDASI_INTERVIEW)[number];
 

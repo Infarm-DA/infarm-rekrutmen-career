@@ -17,6 +17,7 @@ import { PENGANTAR_DESKRIPSI_DISC_USER, ProfilHasil, bacaDeskripsiKepribadian } 
 import { bacaNilaiJawaban } from '@/lib/screening-tampil';
 import { PanelTab, type ButirHasil } from './PanelTab';
 import PemberitahuanVersi from '@/app/_ui/PemberitahuanVersi';
+import { penilaianDibuka } from '@/lib/penilaian-interview';
 
 export const dynamic = 'force-dynamic';
 
@@ -496,7 +497,15 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
     butir.push({
       kunci: 'penilaian-interview',
       teks: 'Penilaian interview',
-      isi: <PenilaianInterview token={params.token} milik={milik} lain={lain} terkunci={kunci.terkunci} />,
+      isi: (
+        <PenilaianInterview
+          token={params.token}
+          milik={milik}
+          lain={lain}
+          terkunci={kunci.terkunci}
+          bukaMulai={penilaianDibuka(sesi.interviewAt, new Date()) ? null : (sesi.interviewAt?.toISOString() ?? null)}
+        />
+      ),
     });
   }
 
@@ -528,7 +537,7 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
             <div className="print:table-cell print:pb-3">
               <div className="flex items-center justify-between border-b border-zinc-300 pb-2 text-meta text-zinc-700">
                 <span className="font-semibold">{namaKandidat}</span>
-                <span>Rahasia — mohon tidak diteruskan</span>
+                <span>Rahasia</span>
               </div>
             </div>
           </div>
@@ -560,7 +569,7 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
                   </span>
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-1 text-meta font-medium text-amber-900">
                     <IconGembok className="h-[13px] w-[13px]" />
-                    Rahasia — mohon tidak diteruskan
+                    Rahasia
                   </span>
                   {tautan.berlakuIkutProses ? (
                     <span className="rounded-full bg-zinc-100 px-2.5 py-1 text-meta font-medium text-zinc-700">

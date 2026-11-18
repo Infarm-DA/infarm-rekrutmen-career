@@ -46,6 +46,14 @@ const jam = (iso: string) =>
     new Date(iso),
   );
 
+/** "20/11/2026 pukul 10.00" — WIB, dd/mm/yyyy (T013). */
+function tanggalJamWib(iso: string): string {
+  const d = new Date(iso);
+  const tgl = new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Asia/Jakarta' }).format(d);
+  const j = new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Jakarta' }).format(d);
+  return `${tgl} pukul ${j.replace(':', '.')}`;
+}
+
 /** Pil 12px/600, padding 4/10px (mockup papan 6). */
 const PIL = 'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-meta font-semibold';
 const LABEL = 'text-label font-semibold uppercase tracking-label text-soil';
@@ -59,12 +67,15 @@ export default function PenilaianInterview({
   milik,
   lain,
   terkunci,
+  bukaMulai,
 }: {
   token: string;
   milik: Milik;
   /** Kosong selama penilai ini belum mengirim — disaring server. */
   lain: Lain[];
   terkunci: boolean;
+  /** T013: jam mulai interview (ISO) kalau formulirnya BELUM terbuka; null = sudah terbuka. */
+  bukaMulai: string | null;
 }) {
   const router = useRouter();
   const [ubah, setUbah] = useState(milik === null);
@@ -98,7 +109,7 @@ export default function PenilaianInterview({
     router.refresh();
   }
 
-  const mengisi = ubah && !terkunci;
+  const mengisi = ubah && !terkunci && !bukaMulai;
 
   return (
     <section className="flex flex-col gap-3 rounded-2xl border border-zinc-200 bg-white px-[18px] py-5 sm:p-6">
@@ -112,7 +123,7 @@ export default function PenilaianInterview({
             <IconGembok className="h-3 w-3" /> dikunci
           </span>
         )}
-        {milik && !ubah && !terkunci && (
+        {milik && !ubah && !terkunci && !bukaMulai && (
           <button
             type="button"
             onClick={() => setUbah(true)}
@@ -123,7 +134,16 @@ export default function PenilaianInterview({
         )}
       </div>
 
-      {milik && !terkunci && !mengisi && (
+      {/* T013: peringatan di atas isian — link ini tercatat atas nama penilainya. */}
+      <p className="text-isi text-tinta">Link ini khusus untuk Anda. Jangan teruskan ke orang lain.</p>
+
+      {bukaMulai && !terkunci && (
+        <p className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-isi text-zinc-700">
+          Formulir penilaian terbuka mulai {tanggalJamWib(bukaMulai)} WIB.
+        </p>
+      )}
+
+      {milik && !terkunci && !mengisi && !bukaMulai && (
         <span className={`${PIL} self-start ${KELAS_LENCANA.hijau}`}>terkirim {jam(milik.diubahPada)}</span>
       )}
 
