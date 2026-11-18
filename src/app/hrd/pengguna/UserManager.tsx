@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { PESAN_GAGAL_TINDAKAN } from '@/lib/galat-klien';
 import { useState } from 'react';
+import { useSiap } from '@/app/_ui/useSiap';
 import type { HrdUserRow } from '@/lib/users';
 import { MIN_PASSWORD_LENGTH } from '@/lib/validation';
 import { roleLabel } from '@/lib/labels';
@@ -278,6 +279,9 @@ function AddUserForm({
   onError: (m: string) => void;
 }) {
   const [busy, setBusy] = useState(false);
+  // C4 (audit 18 November 2026): sebelum halaman siap, kiriman bawaan peramban
+  // memuat ulang halaman tanpa membuat akun dan tanpa pesan — pola PasswordForm.
+  const siap = useSiap();
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -350,10 +354,11 @@ function AddUserForm({
       </div>
       <button
         type="submit"
-        disabled={busy}
+        disabled={busy || !siap}
+        aria-busy={!siap || busy}
         className={kelasTombol('utama', 'sedang', 'mt-4')}
       >
-        {busy ? 'Menyimpan…' : 'Buat akun'}
+        {!siap ? 'Memuat…' : busy ? 'Menyimpan…' : 'Buat akun'}
       </button>
     </form>
   );
