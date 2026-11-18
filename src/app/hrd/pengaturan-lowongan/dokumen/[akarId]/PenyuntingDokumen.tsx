@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
+import { PESAN_GAGAL_MENYIMPAN, PESAN_KONEKSI_SIMPAN } from '@/lib/galat-klien';
+import { fetchAman } from '@/lib/fetch-aman';
 import { useRouter } from 'next/navigation';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import {
@@ -340,7 +341,7 @@ export default function PenyuntingDokumen({
     setError(null);
     setKabar(null);
     const kirim = polos(isi);
-    const res = await fetch(`/api/hrd/screening/dokumen/${keluarga.akarId}`, {
+    const res = await fetchAman(`/api/hrd/screening/dokumen/${keluarga.akarId}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -354,6 +355,11 @@ export default function PenyuntingDokumen({
         ...(terbitkan && darurat && terkunciDi.length > 0 ? { darurat: { alasan: alasanDarurat.trim() } } : {}),
       }),
     });
+    if (!res) {
+      setBusy(null);
+      setError({ pesan: PESAN_KONEKSI_SIMPAN, konflik: false });
+      return;
+    }
     const out = await res.json().catch(() => ({}));
     setBusy(null);
     if (!res.ok) {

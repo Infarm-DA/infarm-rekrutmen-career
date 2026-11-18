@@ -2,7 +2,8 @@
 
 import { IsianTanggal } from '@/app/_ui/IsianTanggal';
 import { useRouter } from 'next/navigation';
-import { PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
+import { PESAN_GAGAL_MENYIMPAN, PESAN_KONEKSI_SIMPAN } from '@/lib/galat-klien';
+import { fetchAman } from '@/lib/fetch-aman';
 import { useEffect, useState } from 'react';
 import { bacaNomor, naskahTesWa, tautanWa } from '@/lib/whatsapp';
 import KonfirmasiKirim from '../_ui/KonfirmasiKirim';
@@ -362,7 +363,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
     setBusy(true);
     setError(null);
 
-    const res = await fetch('/api/hrd/lamaran/manual', {
+    const res = await fetchAman('/api/hrd/lamaran/manual', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -382,6 +383,12 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
         ...opsi,
       }),
     });
+    if (!res) {
+      // Lamaran, sesi, dan link bisa sudah terbentuk sebelum jawabannya hilang.
+      setBusy(false);
+      setError(PESAN_KONEKSI_SIMPAN);
+      return;
+    }
     const json = await res.json().catch(() => ({}));
     setBusy(false);
 

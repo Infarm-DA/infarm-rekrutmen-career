@@ -27,6 +27,8 @@ export const PESAN_GALAT_SERVER = 'Terjadi kesalahan di server. Coba lagi; kalau
 export const PESAN_SESI_HABIS = 'Sesi login Anda sudah berakhir atau akun Anda nonaktif. Masuk lagi, lalu ulangi.';
 /** `fetch` gagal sebelum ada jawaban dari server. */
 export const PESAN_KONEKSI_PUTUS = 'Koneksi terputus. Periksa internet Anda, lalu coba lagi.';
+/** `fetch` gagal saat MENYIMPAN — permintaannya mungkin sudah sampai ke server (C1/C2, 18 November 2026). */
+export const PESAN_KONEKSI_SIMPAN = 'Koneksi terputus. Muat ulang untuk melihat apakah sudah tersimpan.';
 /** Data untuk jendela atau panel tidak bisa dibaca. */
 export const PESAN_GAGAL_MEMUAT = 'Data gagal dimuat. Muat ulang halaman, lalu coba lagi.';
 /** Simpan atau kirim ditolak tanpa pesan yang lebih jelas dari server. */

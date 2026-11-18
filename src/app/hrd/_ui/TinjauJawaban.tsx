@@ -15,7 +15,8 @@ import IsiJawabanScreening, {
   saringBagian,
 } from './IsiJawabanScreening';
 import { type BarisJawaban } from '@/lib/screening-tampil';
-import { PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
+import { PESAN_GAGAL_MENYIMPAN, PESAN_KONEKSI_SIMPAN } from '@/lib/galat-klien';
+import { fetchAman } from '@/lib/fetch-aman';
 import { kelasTombol } from './Tombol';
 import { KELAS_ISIAN } from './Isian';
 
@@ -112,7 +113,7 @@ export default function TinjauJawaban({
     // Tautan form/ujian lama tetap lewat route jawaban.
     const lewatLamaran = b.jenis === 'PRESCREENING' && lamaranId;
     const res = lewatLamaran
-      ? await fetch(`/api/hrd/lamaran/${lamaranId}`, {
+      ? await fetchAman(`/api/hrd/lamaran/${lamaranId}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(
@@ -121,12 +122,16 @@ export default function TinjauJawaban({
               : { action: 'CADANGAN', alasan: catatan.trim() || undefined },
           ),
         })
-      : await fetch(`/api/hrd/screening/jawaban/${b.id}`, {
+      : await fetchAman(`/api/hrd/screening/jawaban/${b.id}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ hasil, catatan: catatan.trim() || null }),
         });
     setSibuk(false);
+    if (!res) {
+      setError(PESAN_KONEKSI_SIMPAN);
+      return;
+    }
 
     if (!res.ok) {
       const json = await res.json().catch(() => ({}));

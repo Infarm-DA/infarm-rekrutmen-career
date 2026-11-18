@@ -3,6 +3,8 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Fragment, useMemo, useState } from 'react';
+import { PESAN_KONEKSI_SIMPAN } from '@/lib/galat-klien';
+import { fetchAman } from '@/lib/fetch-aman';
 import { pisahLowongan } from '@/lib/lowongan-pilihan';
 import { JENJANG_JABATAN, LABEL_STATUS_LOWONGAN, POSISI_BELUM_DIPETAKAN, namaLowongan, type StatusLowongan } from '@/lib/lowongan';
 import type { DepartemenPilihan } from '@/lib/departemen';
@@ -295,11 +297,15 @@ function BukaLowonganBaru({
     if (!nama) return setError('Jenjang jabatan dan posisi wajib diisi.');
     setBusy(true);
     setError(null);
-    const res = await fetch('/api/hrd/lowongan', {
+    const res = await fetchAman('/api/hrd/lowongan', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ jabatan: jabatan.trim(), posisi: posisi.trim() }),
     });
+    if (!res) {
+      setBusy(false);
+      return setError(PESAN_KONEKSI_SIMPAN);
+    }
     const json = await res.json().catch(() => ({}));
     const dibuat = (json as { posisi?: { id?: string; updatedAt?: string } }).posisi;
     if (!res.ok || !dibuat?.id) {

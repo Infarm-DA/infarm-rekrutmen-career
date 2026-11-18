@@ -24,7 +24,8 @@ import { namaUntukKandidat, punyaNamaKandidat } from '@/lib/nama-tes';
 import { SaklarSegmen } from './SaklarSegmen';
 import { BarisHitungUlang, useStatusHitungUlang } from './jawaban/bersama';
 import { TampilanJawaban, type SaringAwal } from './jawaban/TampilanJawaban';
-import { PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
+import { PESAN_GAGAL_MENYIMPAN, PESAN_KONEKSI_SIMPAN } from '@/lib/galat-klien';
+import { fetchAman } from '@/lib/fetch-aman';
 
 /**
  * Hasil seluruh psikotes satu kandidat beserta tombol keputusannya.
@@ -523,12 +524,12 @@ export default function TinjauHasilTes({
     setSibuk(true);
     setError(null);
     const res = lewatUjian
-      ? await fetch(`/api/hrd/screening/jawaban/${hasil.ujianId}`, {
+      ? await fetchAman(`/api/hrd/screening/jawaban/${hasil.ujianId}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ hasil: 'LANJUT', catatan: catatan.trim() || null }),
         })
-      : await fetch(`/api/hrd/sessions/${hasil.sesiId}`, {
+      : await fetchAman(`/api/hrd/sessions/${hasil.sesiId}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -539,6 +540,10 @@ export default function TinjauHasilTes({
           }),
         });
     setSibuk(false);
+    if (!res) {
+      setError(PESAN_KONEKSI_SIMPAN);
+      return false;
+    }
 
     if (!res.ok) {
       const json = await res.json().catch(() => ({}));

@@ -11,6 +11,7 @@ import { kelasTombol } from './Tombol';
 import { Lencana } from './Lencana';
 import { SaklarSegmen } from './SaklarSegmen';
 import { Kaki, Kepala } from './JendelaJadwal';
+import { PESAN_KONEKSI_SIMPAN } from '@/lib/galat-klien';
 
 /**
  * JADWALKAN ULANG interview (9j butir 5, Tahap 6; mockup papan 3, 760px).
@@ -149,7 +150,8 @@ export default function JendelaJadwalUlang({
     const json = res ? await res.json().catch(() => ({})) : {};
     jalanRef.current = false;
     setSibuk(false);
-    if (!res?.ok) return setGalat(json.message ?? 'Gagal menyimpan jadwal baru.');
+    if (!res) return setGalat(PESAN_KONEKSI_SIMPAN);
+    if (!res.ok) return setGalat(json.message ?? 'Gagal menyimpan jadwal baru.');
     const teks = `Jadwal baru tersimpan. Jadwal lama masuk Riwayat${tidakHadirOleh ? ' dan tanda tidak hadir dihapus' : ''}.`;
     if (saluran === 'WHATSAPP' || saluran === 'LUAR') {
       // Antrean WhatsApp interview disimpan di server (keputusan 5 November 2026).
