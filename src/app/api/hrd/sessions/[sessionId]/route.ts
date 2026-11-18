@@ -1111,7 +1111,7 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
         // Saluran LUAR dicatat SESUDAH pengiriman: formulir yang ikut lewat email
         // tidak boleh menimpanya jadi "terkirim · Email" (B4).
         if (kabar === 'LUAR') await catatSaluranUndangan(params.sessionId, 'LUAR');
-        if (body.alasanUlang) note += ` Alasan jadwal ulang: ${body.alasanUlang}.`;
+        if (body.alasanUlang) note += ` Alasan jadwal ulang: ${body.alasanUlang.replace(/[.!?]+$/, '')}.`; // T094: tanpa titik ganda
         note += ' ' + kirimHasil.catatan;
         // Antrean WhatsApp interview DISIMPAN di server (keputusan 5 November
         // 2026) — "Undangan dibuka · WhatsApp" baru tercatat saat dibuka.
