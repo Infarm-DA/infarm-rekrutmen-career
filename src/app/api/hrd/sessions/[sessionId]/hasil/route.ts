@@ -183,6 +183,17 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
       select: { sasaran: true, sesudah: true },
     })
     .catch(() => []);
+  // J1 (audit 18 November 2026): perangkat kandidat menolak salinan jawaban.
+  const tanpaCadangan = new Set(
+    (
+      await prisma.catatanPengaturan
+        .findMany({
+          where: { jenis: 'CADANGAN_PERANGKAT_DITOLAK', sasaran: { in: sesi.attempts.map((a) => `attempt:${a.id}`) } },
+          select: { sasaran: true },
+        })
+        .catch(() => [])
+    ).map((c) => c.sasaran),
+  );
   const tidakTerkirimOf = (attemptId: string) =>
     Math.max(
       0,
@@ -223,6 +234,7 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
       statusPengerjaan: a.status as string,
       /** K05: jawaban yang dilaporkan peramban tidak terkirim (0 = tidak ada laporan). */
       tidakTerkirim: tidakTerkirimOf(a.id),
+      tanpaCadangan: tanpaCadangan.has(`attempt:${a.id}`),
       terputus: terputusOf(a.id),
       dikirimPada: a.submittedAt?.toISOString() ?? null,
       resultId: a.result?.id ?? null,

@@ -15,11 +15,16 @@ import { catatPengaturan } from '@/lib/catatan-pengaturan';
  * pembaca tabel itu menyaring menurut jenis, jadi baris ini tidak muncul di
  * daftar lain.
  *
- * Kalau laporan ini sendiri gagal terkirim (koneksi masih putus), tidak ada yang
- * mengulangnya — keterbatasan yang diterima. Guard-nya `resolveSesiTiket()`:
+ * Sejak J2 (18 November 2026) halaman selesai MENGULANG laporannya sampai
+ * diterima (`lapor-ulang.ts`); laporan ganda aman — HRD membaca jumlah terbesar.
+ * J1: `{ tanpaCadangan: true }` = penyimpanan perangkat ditolak saat tes dimulai
+ * (`CADANGAN_PERANGKAT_DITOLAK`, sekali per attempt). Guard-nya `resolveSesiTiket()`:
  * tes terakhir yang ditutup karena waktu membuat sesinya COMPLETED lebih dulu.
  */
-const badan = z.object({ jumlah: z.number().int().min(1).max(500) });
+const badan = z.union([
+  z.object({ jumlah: z.number().int().min(1).max(500) }),
+  z.object({ tanpaCadangan: z.literal(true) }),
+]);
 
 /** Paling banyak sekian laporan per attempt — peramban yang macet tidak memenuhi tabel. */
 const BATAS_LAPORAN = 5;
@@ -40,9 +45,16 @@ export async function POST(req: Request, { params }: { params: { token: string; 
   if (!attempt || attempt.status === 'NOT_STARTED') {
     return NextResponse.json({ message: 'Test belum dimulai.' }, { status: 409 });
   }
+  const sasaran = `attempt:${params.attemptId}`;
+  if ('tanpaCadangan' in parsed.data) {
+    const ada = await prisma.catatanPengaturan.count({ where: { jenis: 'CADANGAN_PERANGKAT_DITOLAK', sasaran } });
+    if (ada === 0) {
+      await catatPengaturan(prisma, { jenis: 'CADANGAN_PERANGKAT_DITOLAK', sasaran, sebelum: null, sesudah: {}, olehId: null });
+    }
+    return NextResponse.json({ ok: true });
+  }
   const jumlah = Math.min(parsed.data.jumlah, attempt.testDefinition._count.items);
 
-  const sasaran = `attempt:${params.attemptId}`;
   const sudah = await prisma.catatanPengaturan.count({ where: { jenis: 'JAWABAN_TIDAK_TERKIRIM', sasaran } });
   if (sudah >= BATAS_LAPORAN) return NextResponse.json({ ok: true });
 

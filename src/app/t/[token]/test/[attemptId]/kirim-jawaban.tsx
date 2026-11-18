@@ -18,15 +18,18 @@
  *    (paling lama `TUNGGU_ANTREAN_MS`) sambil menyebut berapa yang masih
  *    dikirim. Yang tetap tersisa = TIDAK TERKIRIM: jumlahnya ditulis di halaman
  *    selesai dan dilaporkan ke server sebagai keterangan untuk HRD (tidak
- *    mengubah skor). Laporan yang gagal tidak diulang — keterbatasan yang
- *    diterima.
+ *    mengubah skor). Sejak J2 (18 November 2026) laporannya dikirim halaman
+ *    selesai dan diulang sampai diterima (`lapor-ulang.ts`).
  *
  * Setiap akses `localStorage` dibungkus try/catch: kalau ditolak (mode
- * penyamaran, kuota penuh), semuanya diam dan perilakunya kembali seperti
- * sebelum perbaikan ini.
+ * penyamaran, kuota penuh), antrean berjalan di memori seperti sebelum K05.
+ * Sejak J1 (18 November 2026) keadaan itu tidak lagi diam: HRD mendapat catatan
+ * "Perangkat kandidat tidak bisa menyimpan cadangan jawaban.", dan menutup
+ * halaman selagi antrean berisi ditanyakan dulu.
  */
-import { useCallback, useRef, useState, type MutableRefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { useRouter } from 'next/navigation';
+import { laporSampaiDiterima } from '../../lapor-ulang';
 
 /**
  * Lama menunggu antrean saat waktu habis. SAMA dengan `KELONGGARAN_TIKET_MS`
@@ -140,14 +143,19 @@ export async function kirimJawaban(o: {
   return res;
 }
 
-/** Laporan jumlah yang tidak terkirim — keterangan untuk HRD. Gagal = diam. */
-function laporkan(token: string, attemptId: string, jumlah: number) {
-  void fetch(`/api/candidate/${token}/attempt/${attemptId}/tidak-terkirim`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ jumlah }),
-    keepalive: true,
-  }).catch(() => undefined);
+/**
+ * Apakah perangkat menerima salinan jawaban (J1b). Ditolak di mode penyamaran
+ * sebagian peramban, kuota penuh, atau penyimpanan situs diblokir.
+ */
+export function penyimpananBisa(): boolean {
+  try {
+    const k = `${AWALAN}uji`;
+    window.localStorage.setItem(k, '1');
+    window.localStorage.removeItem(k);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 type Antrean = { sisa: () => number; selesai: (batasMs: number) => Promise<boolean> };
@@ -169,6 +177,29 @@ export function useSelesaiAman(o: {
   const jalan = useRef(false);
   const { token, attemptId, antrean, closedRef } = o;
 
+  // J1a (audit 18 November 2026): selama antrean jawaban belum kosong, menutup
+  // atau memuat ulang halaman ditanyakan dulu — tanpa salinan di perangkat
+  // (J1b), jawaban yang belum sampai hilang bersama halamannya.
+  useEffect(() => {
+    const tahan = (e: BeforeUnloadEvent) => {
+      if ((antrean.current?.sisa() ?? 0) > 0) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    };
+    window.addEventListener('beforeunload', tahan);
+    return () => window.removeEventListener('beforeunload', tahan);
+  }, [antrean]);
+
+  // J1b: penyimpanan perangkat ditolak saat tes dimulai → catatan untuk HRD
+  // ("Perangkat kandidat tidak bisa menyimpan cadangan jawaban."). Keterangan
+  // saja: skor tidak disentuh, tidak pernah ke /u. Server mencatatnya sekali.
+  useEffect(() => {
+    if (penyimpananBisa()) return;
+    const l = laporSampaiDiterima(`/api/candidate/${token}/attempt/${attemptId}/tidak-terkirim`, { tanpaCadangan: true });
+    return l.berhenti;
+  }, [attemptId, token]);
+
   const selesai = useCallback(
     async (alasan: 'submitted' | 'timeup', sebelumPindah?: () => Promise<void>) => {
       if (jalan.current) return;
@@ -184,7 +215,8 @@ export function useSelesaiAman(o: {
       }
       await sebelumPindah?.();
       const n = jumlahTersisa(attemptId);
-      if (n > 0) laporkan(token, attemptId, n);
+      // J2: laporan "tidak terkirim" dikirim halaman SELESAI (`tt`), diulang di
+      // sana sampai diterima server — bukan sekali dari sini lalu hilang.
       kosongkanSalinan(attemptId);
       router.replace(`/t/${token}/done?reason=${alasan}&a=${attemptId}${n > 0 ? `&tt=${n}` : ''}`);
     },

@@ -65,7 +65,14 @@ export type JenisCatatan =
    * `attempt:<id>`, `sesudah: { detik, sumber: 'SIMPAN' | 'BUKA_ULANG' }`.
    * KETERANGAN untuk HRD saja — skor tidak berubah, tidak pernah ke /u.
    */
-  | 'KONEKSI_TERPUTUS';
+  | 'KONEKSI_TERPUTUS'
+  /**
+   * J1 (audit 18 November 2026): penyimpanan perangkat kandidat ditolak saat tes
+   * dimulai, jadi jawaban yang belum sampai TIDAK punya cadangan. Sasaran
+   * `attempt:<id>`, sekali per attempt. KETERANGAN untuk HRD saja — skor tidak
+   * berubah, tidak pernah ke /u.
+   */
+  | 'CADANGAN_PERANGKAT_DITOLAK';
 
 export async function catatPengaturan(
   tx: Prisma.TransactionClient,

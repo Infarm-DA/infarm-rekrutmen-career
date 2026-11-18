@@ -66,6 +66,8 @@ export type TesRingkas = {
   peringatan: string[];
   /** K05: jawaban yang dilaporkan peramban kandidat tidak terkirim karena koneksi (0 = tidak ada). */
   tidakTerkirim?: number;
+  /** J1: penyimpanan perangkat kandidat ditolak — jawaban tanpa cadangan. HRD saja. */
+  tanpaCadangan?: boolean;
   /** T048: kalimat "Koneksi kandidat terputus …" (Kraepelin kotak), null = tidak ada. */
   terputus?: string | null;
   bolehDibandingkan: boolean;
@@ -842,6 +844,11 @@ export default function TinjauHasilTes({
             {(tesAktif.tidakTerkirim ?? 0) > 0 && (
               <p className="m-0 rounded-xl border border-amber-200 bg-amber-50 p-3 text-meta text-amber-900">
                 {tesAktif.tidakTerkirim} jawaban tidak terkirim karena koneksi.
+              </p>
+            )}
+            {tesAktif.tanpaCadangan && (
+              <p className="m-0 rounded-xl border border-amber-200 bg-amber-50 p-3 text-meta text-amber-900">
+                Perangkat kandidat tidak bisa menyimpan cadangan jawaban.
               </p>
             )}
             {tesAktif.peringatan.length > 0 && (

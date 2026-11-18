@@ -95,6 +95,11 @@ export default async function ResultDetailPage({
         .catch(() => [])
     ).map((c) => Number((c.sesudah as { jumlah?: unknown } | null)?.jumlah) || 0),
   );
+  // J1 (audit 18 November 2026): perangkat kandidat menolak salinan jawaban.
+  const tanpaCadangan =
+    (await prisma.catatanPengaturan
+      .count({ where: { jenis: 'CADANGAN_PERANGKAT_DITOLAK', sasaran: `attempt:${result.testAttemptId}` } })
+      .catch(() => 0)) > 0;
   // T048: koneksi terputus ≥15 dtk (Kraepelin kotak). Keterangan HRD, skor tetap.
   const terputus = ringkasTerputus(
     (
@@ -262,6 +267,11 @@ export default async function ResultDetailPage({
       {tidakTerkirim > 0 && (
         <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-isi text-amber-900">
           {tidakTerkirim} jawaban tidak terkirim karena koneksi.
+        </p>
+      )}
+      {tanpaCadangan && (
+        <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-isi text-amber-900">
+          Perangkat kandidat tidak bisa menyimpan cadangan jawaban.
         </p>
       )}
 
