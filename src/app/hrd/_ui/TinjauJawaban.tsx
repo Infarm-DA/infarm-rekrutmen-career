@@ -150,7 +150,8 @@ export default function TinjauJawaban({
   const posisiBaris =
     [b.diisi.jabatan ?? b.lowonganTerbaca?.jabatan, b.diisi.posisi ?? b.lowonganTerbaca?.posisi]
       .filter(Boolean)
-      .join(' · ') || (b.lowonganTerbaca?.nama ?? b.posisiDiketik ?? '—');
+      // T079: "Staff Gudang", bukan "Staff · Gudang" — sama dengan nama lowongan.
+      .join(' ') || (b.lowonganTerbaca?.nama ?? b.posisiDiketik ?? '—');
 
   return (
     <>
