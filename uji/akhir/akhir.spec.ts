@@ -50,14 +50,15 @@ test.describe.serial('Sesi akhir', () => {
     expect([a.status, a.tahapCadangan], 'RESERVE: status tetap LINKED, tahap cadangan tercatat').toEqual(['LINKED', 'PSIKOTES']);
     await harapTab(c.id, 'CADANGAN');
 
-    await aksiSesi(admin.api, sessionId!, { action: 'DECIDE', decision: 'INTERVIEW', note: '' });
-    a = await prisma.application.findUniqueOrThrow({ where: { id: c.id } });
-    expect(a.tahapCadangan, 'INTERVIEW membersihkan cadangan').toBeNull();
-    await harapTab(c.id, 'INTERVIEW');
+    // BUG-006 (29 Okt 2026): keputusan atas hasil tes hanya di tab Psikotes/Tes teknis —
+    // dari Cadangan ditolak 409 (uji ulang 18/11: harapan lama "INTERVIEW lolos" usang).
+    await aksiSesi(admin.api, sessionId!, { action: 'DECIDE', decision: 'INTERVIEW', note: '' }, 409);
+    await harapTab(c.id, 'CADANGAN');
 
-    await aksiSesi(admin.api, sessionId!, { action: 'DECIDE', decision: 'REJECTED', note: 'uji tolak sesudah interview diputuskan' });
+    // Tidak lolos dari Cadangan: tahap keluar = tab SEBELUM aksi, bukan selalu PSIKOTES.
+    await aksiLamaran(admin.api, c.id, { action: 'ABAIKAN', kabar: 'TIDAK', alasanKode: 'TEKNIS_BELUM_SESUAI' });
     a = await prisma.application.findUniqueOrThrow({ where: { id: c.id } });
-    expect(a.tahapKeluar, 'REJECTED memakai tab sebenarnya, bukan selalu PSIKOTES').toBe('INTERVIEW');
+    expect(a.tahapKeluar, 'Tidak lolos memakai tab sebenarnya, bukan selalu PSIKOTES').toBe('CADANGAN');
     const r = await prisma.riwayatTahap.findMany({ where: { applicationId: c.id, sumber: 'aksi' }, select: { keadaan: true } });
     expect(r.map((x) => x.keadaan)).toEqual(expect.arrayContaining(['sesi_dibatalkan', 'dibuka_lagi', 'cadangan', 'tidak_lolos']));
   });
@@ -127,7 +128,8 @@ test.describe.serial('Sesi akhir', () => {
     await harapTab(c.id, 'PSIKOTES', 'G4: tidak dipindah ke Tes teknis');
 
     const t = await buatKandidat(admin, low.id, 'G5 Tidak lolos', surel('g5'));
-    await aksiLamaran(admin.api, t.id, { action: 'ABAIKAN', kabar: 'TIDAK' });
+    // Tidak lolos dari Inbox: alasan (kode)     await aksiLamaran(admin.api, t.id, { action: 'ABAIKAN', kabar: 'TIDAK' }); posisi wajib sejak 26 Okt 2026.
+    await aksiLamaran(admin.api, t.id, { action: 'ABAIKAN', kabar: 'TIDAK', alasanKode: 'TEKNIS_BELUM_SESUAI', positionId: low.id });
     const r = await ditolak(
       admin.api,
       '/api/hrd/lamaran/manual',
@@ -262,7 +264,9 @@ test.describe.serial('Sesi akhir', () => {
     await expect(page.getByText('lowongan ini masih berjalan', { exact: false })).toBeVisible();
     await page.getByRole('button', { name: 'Tutup lowongan', exact: true }).last().click();
     await expect.poll(async () => (await prisma.position.findUniqueOrThrow({ where: { id: ctx.lowKL } })).isActive).toBe(false);
-    await page.getByRole('button', { name: 'Buka lagi' }).click();
+    // Membuka lagi juga ditegaskan (kotak "Buka lagi lowongan").
+    await page.getByRole('button', { name: 'Buka lagi' }).first().click();
+    await page.getByRole('button', { name: 'Buka lagi' }).last().click();
     await expect.poll(async () => (await prisma.position.findUniqueOrThrow({ where: { id: ctx.lowKL } })).isActive).toBe(true);
 
     await page.goto('/hrd/pengaturan-lowongan?tab=lowongan');
