@@ -5530,7 +5530,16 @@ export default function LamaranList({
         const keMana = gabungTujuan(jalan.map(tujuan), 'Interview');
         return (
           <Penegasan
-            judul={pindah ? `Pindahkan ${jalan.length} kandidat ke ${keMana}?` : `Cadangkan ${jalan.length} kandidat?`}
+            judul={
+              // T027: tanpa kandidat yang memenuhi, judulnya tidak bertanya "… 0 kandidat?".
+              jalan.length === 0
+                ? pindah
+                  ? 'Tidak ada kandidat yang bisa dipindahkan.'
+                  : 'Tidak ada kandidat yang bisa dicadangkan.'
+                : pindah
+                  ? `Pindahkan ${jalan.length} kandidat ke ${keMana}?`
+                  : `Cadangkan ${jalan.length} kandidat?`
+            }
             labelLanjut={pindah ? `Ya, pindahkan ${jalan.length}` : `Ya, cadangkan ${jalan.length}`}
             varian={pindah ? 'utama' : 'cadangan'}
             lanjutMati={jalan.length === 0}

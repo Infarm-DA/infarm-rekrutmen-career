@@ -24,6 +24,7 @@ export function DaftarNamaMassal({ baris }: { baris: BarisNamaMassal[] }) {
         {baris.map((b) => (
           <li key={b.id} className="py-0.5">
             <span className={b.sebab ? 'text-tinta-redup line-through' : 'font-semibold'}>{b.nama}</span>
+            {/* T027: spasi sungguhan, bukan jarak visual saja (teks tersalin & pembaca layar). */}{' '}
             {b.sebab ? (
               <span className="ml-1.5 text-meta text-amber-800">dilewati — {b.sebab}</span>
             ) : (
@@ -34,7 +35,9 @@ export function DaftarNamaMassal({ baris }: { baris: BarisNamaMassal[] }) {
       </ul>
       {dilewati.length > 0 && (
         <p className="m-0 text-meta font-semibold text-amber-800">
-          {dilewati.length} dari {baris.length} kandidat akan dilewati; sisanya tetap diproses.
+          {dilewati.length === baris.length
+            ? 'Semua kandidat akan dilewati.'
+            : `${dilewati.length} dari ${baris.length} kandidat akan dilewati. Sisanya tetap diproses.`}
         </p>
       )}
     </div>
