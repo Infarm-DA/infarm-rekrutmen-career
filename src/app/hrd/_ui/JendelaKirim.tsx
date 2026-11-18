@@ -234,7 +234,8 @@ export default function JendelaKirim({
   lamaranIds: string[];
   tutup: () => void;
   /** Dipanggil sesudah pengiriman email; pemanggil menyegarkan halaman. */
-  selesai: (kabar: string, gagal: string[]) => void;
+  /** `diproses` (T024): lamaran yang permintaannya diterima server — barisnya ditandai sampai tabel segar. */
+  selesai: (kabar: string, gagal: string[], diproses?: string[]) => void;
   /**
    * Butir antrean WhatsApp yang barusan disiapkan. Pemanggilnya MEMUAT ULANG
    * antrean dari server dan menggabungkannya (H7b) — bukan memasang daftar
@@ -511,6 +512,7 @@ export default function JendelaKirim({
       });
     }
     let i = 0;
+    const diproses: string[] = [];
     setMaju({ selesai: 0, total: butirKirim.length });
     const hasil = await jalankanKiriman(
       {
@@ -520,11 +522,14 @@ export default function JendelaKirim({
         sebutan,
         butir: butirKirim,
       },
-      () => setMaju({ selesai: ++i, total: butirKirim.length }),
+      (b, r) => {
+        if (r.ok) diproses.push(b.lamaranId);
+        setMaju({ selesai: ++i, total: butirKirim.length });
+      },
     );
     setMaju(null);
     setSibuk(null);
-    selesai(hasil.ringkas, hasil.gagal);
+    selesai(hasil.ringkas, hasil.gagal, diproses);
   }
 
   async function siapkanAntrean() {

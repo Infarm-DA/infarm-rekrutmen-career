@@ -1870,6 +1870,7 @@ export default function LamaranList({
       bolehDiTab('KIRIM_PRESCREENING') &&
       lewatWa &&
       !it.testSessionId &&
+      !baruTerkirim.has(it.id) &&
       (it.keadaan === 'BELUM_DIKIRIM' || it.keadaan === 'MENUNGGU_WA')
     ) {
       tambah('KIRIM_PRESCREENING', it.keadaan === 'BELUM_DIKIRIM', (kelas) => (
@@ -1950,7 +1951,7 @@ export default function LamaranList({
     // tombol utama berdampingan membuat orang menekan yang mana saja.
     /* "Kirim link psikotes" — di tab PSIKOTES sejak 20 Oktober 2026 (tombol
        kirim di tab tujuan). Tindakan utama untuk yang belum dikirimi link. */
-    if (bolehDiTab('KIRIM_TES') && !it.testSessionId && it.status !== 'LINKED') {
+    if (bolehDiTab('KIRIM_TES') && !it.testSessionId && it.status !== 'LINKED' && !baruTerkirim.has(it.id)) {
       tambah('KIRIM_TES', true, (kelas) => (
         <button
           onClick={() => setKirimFor({ jenis: 'PSIKOTES', ids: [it.id] })}
@@ -2235,6 +2236,15 @@ export default function LamaranList({
   /** Jendela Mengundurkan diri. */
   const [mundurFor, setMundurFor] = useState<LamaranItem | null>(null);
   const [tolakTawaranFor, setTolakTawaranFor] = useState<LamaranItem | null>(null);
+  /**
+   * T024: lamaran yang baru dikirimi lewat jendela kirim. Selama tabel belum
+   * segar (router.refresh ±beberapa detik), barisnya berbunyi "Terkirim" dan
+   * tombol kirimnya tidak ditawarkan lagi. Dikosongkan begitu data baru tiba.
+   */
+  const [baruTerkirim, setBaruTerkirim] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    setBaruTerkirim((s) => (s.size === 0 ? s : new Set()));
+  }, [items]);
   /** Jendela Cadangan — di tahap mana pun (21 Oktober 2026). */
   const [cadanganFor, setCadanganFor] = useState<LamaranItem | null>(null);
   /**
@@ -3927,7 +3937,7 @@ export default function LamaranList({
                   diam-diam (dulu "Diam N hari", "Cek nama", dan "Penilaian
                   berubah" hilang tanpa tanda). */}
               <td className={`${KELAS_TABEL.selPakem} overflow-hidden`}>
-                <SelStatus s={susunStatus(it, beda, sekarangMs)} />
+                <SelStatus s={susunStatus(it, beda, sekarangMs, baruTerkirim.has(it.id))} />
               </td>
               {/* KOLOM KHUSUS TAB (tabel pakem 9j) — slot dan lebar yang sama di
                   semua tab; isinya dihitung server (`isiKolomKhusus()`): Sumber ·
@@ -5432,9 +5442,10 @@ export default function LamaranList({
             }
             setKirimFor(null);
           }}
-          selesai={(kabar, gagal) => {
+          selesai={(kabar, gagal, diproses) => {
             setKirimFor(null);
             setPilih([]);
+            if (diproses?.length) setBaruTerkirim(new Set(diproses));
             setNotice(kabar);
             setError(gagal.length > 0 ? `${gagal.length} gagal: ${gagal.join(' · ')}` : null);
             router.refresh();
@@ -6603,7 +6614,7 @@ const nadaKelas = (n: NadaLencana) => KELAS_LENCANA[n];
  * kecil URUT PRIORITAS — Diam (yang perlu ditagih) → Penilaian berubah → data
  * berbeda → Cek nama — dibagi `susunPenanda()`.
  */
-function susunStatus(it: LamaranItem, beda: string[], kini: number): SusunanSel {
+function susunStatus(it: LamaranItem, beda: string[], kini: number, baruTerkirim = false): SusunanSel {
   const tetap1: LencanaSel[] = [];
   const tetap2: LencanaSel[] = [];
   let sub: SusunanSel['sub'] = null;
@@ -6655,7 +6666,11 @@ function susunStatus(it: LamaranItem, beda: string[], kini: number): SusunanSel 
   } else if (it.tab === 'LOLOS_CV' || it.tab === 'PSIKOTES' || it.tab === 'TES_TEKNIS') {
     // Keadaan tautannya, dengan kata — bukan warna saja. Titik progres tes ada
     // di kolom khusus "Progres tes" (tabel pakem 9j).
-    const k = lencanaKeadaan(it);
+    // T024: baru dikirimi, data tabel belum segar.
+    const k =
+      baruTerkirim && it.keadaan === 'BELUM_DIKIRIM'
+        ? { teks: 'Terkirim', nada: 'netral' as const, sub: null, judul: undefined, penanda: undefined }
+        : lencanaKeadaan(it);
     tetap1.push({
       kunci: 'utama',
       teks: besar(k.teks),
