@@ -13,6 +13,7 @@ import {
   JenisTautan,
   ReviewAction,
   StatusKiriman,
+  SessionStatus,
 } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
@@ -566,6 +567,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
 
         // Riwayat tahap (M2a): keputusan, tahap keluar, dan baris `tidak_lolos`
         // SATU transaksi (dulu 2–5 tulisan terpisah). Kabar menyusul sesudahnya.
+        let linkDimatikan = false;
         await denganRiwayat({ lamaranId: lamaran.id }, async (tx, riwayat) => {
           await jagaDariTab(tx, riwayat.sebelum);
           // BUG-005 (audit 28 Oktober 2026): tab di atas dibaca DI LUAR kunci
@@ -588,6 +590,22 @@ export async function POST(req: Request, { params }: { params: { id: string } })
                   handledAt: new Date(),
                 },
               });
+              // D1 (audit 18 November 2026): link tes yang MASIH HIDUP ikut
+              // dimatikan — mis. Tidak lolos dari Cadangan yang dicadangkan di
+              // tengah psikotes. Tanpa ini kandidat yang sudah menerima surat
+              // penolakan masih bisa mengerjakan tes, dan hasilnya masuk diam-diam
+              // ke lamaran yang tertutup. Keputusan sesi tidak diisi; tes yang
+              // sudah selesai tetap utuh.
+              if (lamaran.testSessionId) {
+                const mati = await tx.testSession.updateMany({
+                  where: {
+                    id: lamaran.testSessionId,
+                    status: { in: [SessionStatus.PENDING, SessionStatus.PROFILE_COMPLETED, SessionStatus.IN_PROGRESS] },
+                  },
+                  data: { status: SessionStatus.CANCELLED },
+                });
+                linkDimatikan = mati.count > 0;
+              }
               break;
             case 'TOLAK_SEBELUM_TES':
               await tolakSebelumTes({ sessionId: lamaran.testSessionId!, note: alasan, olehId: user.id }, tx);
@@ -632,7 +650,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
               action: ReviewAction.COMMENT,
               note:
                 `Tidak lolos di tahap ${tabLamaranLabel[tahapKeluar].text}` +
-                (body.action === 'TOLAK_SEBELUM_TES' ? '; link tes dibatalkan' : '') +
+                (body.action === 'TOLAK_SEBELUM_TES' || linkDimatikan ? '; link tes dibatalkan' : '') +
                 '.' +
                 (alasan ? ` Alasan: ${alasan}` : '') +
                 ` ${hasil.catatan}` +
