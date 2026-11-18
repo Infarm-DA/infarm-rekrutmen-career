@@ -208,8 +208,12 @@ export type BarisGagal = Awaited<ReturnType<typeof daftarGagal>>[number];
 
 export type HasilUlang = {
   hasil: HasilKirim;
-  /** Terisi kalau pengiriman ulang menerbitkan link baru — lihat kirimUlang(). */
-  linkBaru?: string;
+  /**
+   * T006: link baru sudah terbit tapi suratnya gagal. Linknya TIDAK dikirim ke
+   * layar — link tes adalah kunci; HRD mengirimnya dari tab Psikotes ("Kirim link
+   * baru" / Salin link yang tercatat).
+   */
+  linkBaruGagal?: boolean;
   catatan: string;
 };
 
@@ -304,12 +308,12 @@ export async function kirimUlang(deliveryId: string, olehId: string | null = nul
 
       return {
         hasil,
-        linkBaru: hasil.terkirim ? undefined : terbit.link,
+        linkBaruGagal: hasil.terkirim ? undefined : true,
         catatan: hasil.terkirim
           ? `Link baru dibuat dan undangan dikirim ulang ke ${ke}` +
             (berlaku ? `, berlaku sampai ${fmt(berlaku)}` : '') +
             '. Link lama tidak berlaku lagi.'
-          : `Link baru dibuat, tapi undangan tetap gagal terkirim ke ${ke}: ${hasil.alasan}`,
+          : `Link baru dibuat, tapi undangan tetap gagal terkirim ke ${ke}: ${sebabSuratGagal(hasil.alasan, hasil.sebab).ringkas}`,
       };
     }
 

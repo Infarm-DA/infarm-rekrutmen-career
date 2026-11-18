@@ -49,7 +49,7 @@ export async function POST(_req: Request, { params }: { params: { id: string } }
       catatan: out.catatan,
       // Muncul hanya kalau link baru sudah terbit tapi suratnya tetap gagal —
       // satu-satunya kesempatan HRD menyalinnya sebelum hilang selamanya.
-      linkBaru: out.linkBaru,
+      linkBaruGagal: out.linkBaruGagal,
     });
   } catch (error) {
     if (error instanceof PengirimanError || error instanceof SessionActionError) {

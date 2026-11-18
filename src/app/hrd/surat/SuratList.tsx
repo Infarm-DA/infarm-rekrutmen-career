@@ -37,7 +37,7 @@ export type BarisSurat = {
   terbitkanLinkBaru: boolean;
 };
 
-type Hasil = { terkirim: boolean; catatan: string; linkBaru?: string };
+type Hasil = { terkirim: boolean; catatan: string; linkBaruGagal?: boolean };
 
 export default function SuratList({ baris }: { baris: BarisSurat[] }) {
   const router = useRouter();
@@ -68,7 +68,7 @@ export default function SuratList({ baris }: { baris: BarisSurat[] }) {
 
     setHasil((h) => ({
       ...h,
-      [id]: { terkirim: json.terkirim, catatan: json.catatan, linkBaru: json.linkBaru },
+      [id]: { terkirim: json.terkirim, catatan: json.catatan, linkBaruGagal: json.linkBaruGagal },
     }));
     return Boolean(json.terkirim);
   }
@@ -219,15 +219,12 @@ export default function SuratList({ baris }: { baris: BarisSurat[] }) {
                   }`}
                 >
                   <p>{h.catatan}</p>
-                  {h.linkBaru && (
-                    <>
-                      <p className="mt-2 font-semibold">
-                        Link baru sudah dibuat, tapi suratnya tetap gagal. Salin dan kirim sendiri:
-                      </p>
-                      <code className="mt-1 block break-all rounded-lg border border-amber-200 bg-white p-2 text-meta text-tinta">
-                        {h.linkBaru}
-                      </code>
-                    </>
+                  {/* T006: link tes adalah kunci — tidak ditampilkan di sini. Di tab
+                      Psikotes barisnya "Kirim link baru", dan Salin link tercatat. */}
+                  {h.linkBaruGagal && (
+                    <p className="mt-2 font-semibold">
+                      Link baru sudah dibuat, tapi emailnya gagal. Kirim lewat WhatsApp dari tab Psikotes.
+                    </p>
                   )}
                 </div>
               )}
