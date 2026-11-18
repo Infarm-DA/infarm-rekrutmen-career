@@ -144,7 +144,7 @@ export default function Nav({ items }: { items: NavItem[] }) {
             key={item.href}
             href={item.href}
             aria-current={aktif ? 'page' : undefined}
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-isi transition ${
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1.5 min-[1500px]:px-2.5 text-isi transition ${
               aktif
                 ? 'bg-white font-semibold text-brand-800 hover:text-brand-800'
                 : 'text-white/90 hover:bg-brand-700 hover:text-white'
