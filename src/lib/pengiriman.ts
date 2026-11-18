@@ -393,6 +393,7 @@ export async function kirimUlang(deliveryId: string, olehId: string | null = nul
         posisi: tautan.posisi,
         link: tautan.link,
         berlakuSampai: tautan.berlakuSampai,
+        ikutProses: tautan.ikutProses,
         bagian: tautan.bagian.map((b) => LABEL_BAGIAN[b]),
         /**
          * Kosong dengan sengaja: ini kiriman ULANG dari surat yang gagal, jadi

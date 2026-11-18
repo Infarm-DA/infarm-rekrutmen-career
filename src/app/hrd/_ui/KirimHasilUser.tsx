@@ -489,8 +489,13 @@ export function PanelKirimUser({ sessionId }: { sessionId: string }) {
               ))}
           </ul>
           <p className="m-0 rounded-[10px] border border-amber-200 bg-amber-50 px-3 py-2.5 text-amber-900">
-            Siapa pun yang memegang link bisa membukanya tanpa login selama {hari} hari. Suratnya tidak bisa
-            ditarik, tapi link bisa dicabut.
+            {/* T097: link penilai interview tidak memakai angka hari. */}
+            {isi.users.some((u) => pilih.includes(u.id) && !u.ikutProses)
+              ? `Siapa pun yang memegang link bisa membukanya tanpa login selama ${hari} hari.`
+              : 'Siapa pun yang memegang link bisa membukanya tanpa login.'}{' '}
+            {isi.users.some((u) => pilih.includes(u.id) && u.ikutProses) &&
+              'Link penilai interview berlaku selama proses kandidat berjalan. '}
+            Suratnya tidak bisa ditarik, tapi link bisa dicabut.
           </p>
         </Penegasan>
       )}

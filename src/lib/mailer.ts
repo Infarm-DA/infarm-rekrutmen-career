@@ -978,6 +978,12 @@ export async function kirimHasilKeUser(args: {
   posisi: string | null;
   link: string;
   berlakuSampai: Date;
+  /**
+   * T097 (18 November 2026): tautan penilai interview (`berlakuIkutProses`)
+   * hidup selama proses kandidat berjalan — tanggal `berlakuSampai` di sana
+   * cuma batas luar pengaman, jadi tidak disebut.
+   */
+  ikutProses?: boolean;
   /** Bagian yang sudah bisa dibaca sekarang, mis. ["Hasil psikotes"]. */
   bagian: string[];
   /** Bagian yang BARU sejak kiriman terakhir. Kosong = kiriman pertama. */
@@ -1015,7 +1021,9 @@ export async function kirimHasilKeUser(args: {
       '',
       'Link ini bisa dibuka langsung tanpa login.',
       '',
-      `Berlaku sampai ${batas} WIB. Kalau ada hasil tahap berikutnya, kami kirimkan lagi lewat link yang sama.`,
+      args.ikutProses
+        ? 'Link ini berlaku selama proses kandidat berjalan. Kalau ada hasil tahap berikutnya, kami kirimkan lagi lewat link yang sama.'
+        : `Berlaku sampai ${batas} WIB. Kalau ada hasil tahap berikutnya, kami kirimkan lagi lewat link yang sama.`,
       '',
       'Cara membaca angkanya (penting):',
       '',

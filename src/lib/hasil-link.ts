@@ -340,6 +340,7 @@ export async function kirimHasilKeSatuUser(args: {
     posisi: sesi.position ? sebutanLowongan(sesi.position) : null,
     link,
     berlakuSampai,
+    ikutProses,
     bagian: bagian.map((b) => LABEL_BAGIAN[b]),
     bagianBaru: baru.map((b) => LABEL_BAGIAN[b]),
     peringatan: PERINGATAN_IPSATIF,
@@ -541,6 +542,7 @@ export async function tautanHasilUntukKirimUlang(resultLinkId: string) {
       email: true,
       expiresAt: true,
       revokedAt: true,
+      berlakuIkutProses: true,
       lastSentAt: true,
       bagian: true,
       positionUser: { select: { isActive: true } },
@@ -578,6 +580,7 @@ export async function tautanHasilUntukKirimUlang(resultLinkId: string) {
     posisi: tautan.testSession.position ? sebutanLowongan(tautan.testSession.position) : null,
     link: rebuildResultLink(tautan.tokenId),
     berlakuSampai: tautan.expiresAt,
+    ikutProses: tautan.berlakuIkutProses && !tautan.revokedAt,
     bagian,
     testSessionId: tautan.testSession.id,
     /**
