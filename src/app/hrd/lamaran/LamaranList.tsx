@@ -4635,7 +4635,8 @@ export default function LamaranList({
               )}
 
               {rincianLamaran.screening && (
-                <Baris label="Screening WA">
+                // T059: baris ini membaca tautan FORM (formulir data diri), bukan screening WA.
+                <Baris label="Formulir data diri">
                   <Pil
                     {...keadaanLabel[
                       keadaanScreening(
