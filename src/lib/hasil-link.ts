@@ -461,20 +461,22 @@ export async function aturUserPeminta(
       select: { id: true, testSessionId: true, bagian: true },
     });
     let disempitkan = 0;
-    let dicabut = 0;
     const sebutan = dicabutBagian.map((b) => LABEL_BAGIAN_PENDEK[b]).join(', ');
+    // B2 (audit 18 November 2026): dulu 2 kueri per tautan. Pencabutan sekarang
+    // satu updateMany, catatan riwayat satu createMany; hanya yang disempitkan
+    // tetap per tautan (sisa bagiannya berbeda-beda).
+    const idCabut: string[] = [];
+    const log: Prisma.ReviewLogCreateManyInput[] = [];
     for (const t of tautan) {
       const hasil = sempitkanIzin(t.bagian, dicabutBagian);
       if (!hasil.berubah) continue;
       if (hasil.cabut) {
-        dicabut += 1;
-        await tx.resultLink.update({ where: { id: t.id }, data: { revokedAt: sekarang }, select: { id: true } });
+        idCabut.push(t.id);
       } else {
         disempitkan += 1;
         await tx.resultLink.update({ where: { id: t.id }, data: { bagian: hasil.bagian }, select: { id: true } });
       }
-      await tx.reviewLog.create({
-        data: {
+      log.push({
           testSessionId: t.testSessionId,
           reviewerId: olehId,
           action: ReviewAction.COMMENT,
@@ -488,11 +490,14 @@ export async function aturUserPeminta(
                   .join(', ') || 'tidak ada'
               }${punyaInterview(hasil.bagian) ? '; tetap penilai interview' : ''}). ` +
               'Mencentang kembali tidak mengembalikannya. Hasilnya harus dikirim ulang.',
-        },
       });
     }
-    return { disempitkan, dicabut };
-  });
+    if (idCabut.length > 0) {
+      await tx.resultLink.updateMany({ where: { id: { in: idCabut } }, data: { revokedAt: sekarang } });
+    }
+    if (log.length > 0) await tx.reviewLog.createMany({ data: log });
+    return { disempitkan, dicabut: idCabut.length };
+  }, { maxWait: 10_000, timeout: 30_000 });
 }
 
 /**
