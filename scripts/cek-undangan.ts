@@ -496,7 +496,9 @@ console.log('\n== Template kiriman ==');
       tulisGagalKirim('Budi', 'tautan terbit', { sebab: 'JATAH', alasan: kalimat }),
       `${kalimat} Tersimpan di Surat belum terkirim.`,
     );
-    sama('kabar massal: gagal lain tetap berawalan nama', tulisGagalKirim('Budi', 'gagal', { sebab: 'GAGAL', alasan: 'x' }), 'Budi: gagal — x');
+    // T004: galat SMTP (sebab GAGAL) dibaca dalam kalimat Indonesia; awalan nama tetap.
+    sama('kabar massal: gagal lain tetap berawalan nama', tulisGagalKirim('Budi', 'gagal', { sebab: 'GAGAL', alasan: 'x' }), 'Budi: gagal — Server email menolak surat ini.');
+    sama('kabar massal: alasan aplikasi (bukan GAGAL) apa adanya', tulisGagalKirim('Budi', 'gagal', { sebab: 'BELUM_DIATUR', alasan: 'x' }), 'Budi: gagal — x');
     const km = readFileSync('src/lib/kiriman.ts', 'utf8');
     benar('jatah dihitung dari mail_delivery saja (semua jenis surat)', km.includes('prisma.mailDelivery.findMany') && km.includes("OR: [{ sebab: null }, { sebab: 'GAGAL' }]"));
     benar('jatah: surat yang tertahan tidak ikut terhitung', !km.slice(km.indexOf('async function waktuEmailSejamIni'), km.indexOf('export async function emailTerpakaiSejamIni')).includes('kirimanKandidat'));
