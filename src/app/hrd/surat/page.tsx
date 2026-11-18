@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic';
 
 const judulJenis: Record<JenisSurat, string> = {
   UNDANGAN_TEST: 'Undangan tes',
-  PENOLAKAN_SCREENING: 'Pemberitahuan tidak lolos berkas',
+  PENOLAKAN_SCREENING: 'Pemberitahuan tidak lolos', // T005: dipakai di semua tahap sejak 21/10/2026 (satu bunyi)
   PENOLAKAN_TEST: 'Pemberitahuan tidak lolos tes',
   JADWAL_INTERVIEW: 'Undangan interview',
   JADWAL_INTERVIEW_INTERNAL: 'Jadwal interview untuk pewawancara',
