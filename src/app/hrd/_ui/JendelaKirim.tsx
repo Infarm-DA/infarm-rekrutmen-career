@@ -688,7 +688,8 @@ export default function JendelaKirim({
               disabled={!data || siap.length === 0 || masalahPesan.length > 0 || lewatBatasEmail || sibuk !== null}
               className={kelasTombol('utama', 'sedang')}
             >
-              {sibuk === 'kirim' ? `Mengirim${teksMaju}` : `Kirim ${siap.length} email`}
+              {/* T026: selama data dimuat tombolnya tidak berbunyi "Kirim 0 email". */}
+              {sibuk === 'kirim' ? `Mengirim${teksMaju}` : !data ? 'Memuat…' : `Kirim ${siap.length} email`}
             </button>
           ) : (
             <button
