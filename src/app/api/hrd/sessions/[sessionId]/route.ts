@@ -1258,9 +1258,10 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
         });
         note = body.status
           ? `Masuk kerja: ${onboardingLabel[body.status]}.` +
-            (body.tanggalMasuk ? ` Tanggal masuk ${body.tanggalMasuk}.` : '') +
+            // T084: riwayat menulis dd/mm/yyyy.
+            (body.tanggalMasuk ? ` Tanggal masuk ${body.tanggalMasuk.split('-').reverse().join('/')}.` : '') +
             (body.rencanaMasuk && !body.tanggalMasuk
-              ? ` Rencana masuk ${body.rencanaMasuk}.`
+              ? ` Rencana masuk ${body.rencanaMasuk.split('-').reverse().join('/')}.`
               : '')
           : 'Menghapus catatan masuk kerja.';
         payload = { onboardingStatus: body.status };

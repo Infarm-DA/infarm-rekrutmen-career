@@ -63,6 +63,12 @@ const ALASAN_TOLAK: OfferDeclineReason[] = [
   'OTHER',
 ];
 
+/** T084: "2026-12-01" → "01/12/2026". */
+function tanggalLayar(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : iso;
+}
+
 const STATUS_ONBOARDING: { key: OnboardingStatus; label: string }[] = [
   { key: 'SCHEDULED', label: 'Tanggal masuk disepakati' },
   { key: 'JOINED', label: 'Sudah bergabung' },
@@ -368,8 +374,9 @@ export function TahapanPanel(p: TahapanProps) {
             <Ringkasan
               baris={[
                 ['Status', onboardingStatusLabel[p.onboardingStatus].text],
-                ['Rencana masuk', p.onboardingPlannedOn || null],
-                ['Tanggal masuk', p.onboardingJoinedOn || null],
+                // T084: dd/mm/yyyy, bukan YYYY-MM-DD mentah.
+                ['Rencana masuk', p.onboardingPlannedOn ? tanggalLayar(p.onboardingPlannedOn) : null],
+                ['Tanggal masuk', p.onboardingJoinedOn ? tanggalLayar(p.onboardingJoinedOn) : null],
                 ['Catatan', p.onboardingNote],
               ]}
               onUbah={() => setUbahMasuk(true)}
