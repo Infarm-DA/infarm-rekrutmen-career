@@ -4,6 +4,9 @@ import { createContext, useContext, useEffect, useId, useRef } from 'react';
 import { IconTutup } from './Icons';
 import { kelasTombol } from './Tombol';
 
+/** T014: latar yang ditekan sesingkat ini sesudah jendela muncul adalah sisa klik ganda. */
+const JEDA_KLIK_GANDA_MS = 400;
+
 /** Jumlah jendela yang sedang terbuka — gulir halaman dikunci selama > 0. */
 let jendelaTerbuka = 0;
 function kunciGulir(langkah: 1 | -1) {
@@ -145,6 +148,16 @@ export default function Modal({
    * tertutup dan isiannya hilang. Ditutup hanya kalau tekan DAN lepasnya di latar.
    */
   const tekanDiLatar = useRef(false);
+  /**
+   * T014 (18 November 2026): klik GANDA pada tombol yang membuka jendela ini —
+   * klik kedua jatuh di latar jendela yang baru muncul dan menutupnya, beserta
+   * isian di belakangnya. Penekanan latar dalam ±400 ms sesudah jendela muncul
+   * diabaikan; sesudah itu latar menutup seperti biasa.
+   */
+  const dipasangPada = useRef(0);
+  useEffect(() => {
+    dipasangPada.current = Date.now();
+  }, []);
   const kartuRef = useRef<HTMLDivElement>(null);
   const idJudul = useId();
 
@@ -227,7 +240,7 @@ export default function Modal({
       // Tanpa nama teks, dialog dinamai judul `KepalaModal`-nya (BUG-013).
       aria-labelledby={label ?? (typeof judul === 'string' ? judul : undefined) ? undefined : idJudul}
       onMouseDown={(e) => {
-        tekanDiLatar.current = e.target === e.currentTarget;
+        tekanDiLatar.current = e.target === e.currentTarget && Date.now() - dipasangPada.current > JEDA_KLIK_GANDA_MS;
       }}
       onClick={(e) => {
         const dariLatar = tekanDiLatar.current && e.target === e.currentTarget;
