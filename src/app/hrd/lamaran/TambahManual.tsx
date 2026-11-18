@@ -80,6 +80,9 @@ type Isian = {
 type Duplikat = {
   id: string;
   positionApplied: string | null;
+  /** T060: nama lowongan (atau ketikan pelamar) dan tab sekarang, dalam kata. */
+  lowongan?: string | null;
+  tab?: string | null;
   receivedAt: string;
   status: string;
 };
@@ -903,13 +906,13 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
             {duplikat.daftar.map((d) => (
               <li key={d.id} className="flex flex-wrap items-center gap-2">
                 <span>
-                  {d.positionApplied ?? 'posisi tidak dicatat'} ·{' '}
+                  {d.lowongan ?? d.positionApplied ?? 'tanpa lowongan'} ·{' '}
                   {new Date(d.receivedAt).toLocaleDateString('id-ID', {
                     dateStyle: 'medium',
                     timeZone: 'Asia/Jakarta',
                   })}{' '}
                   ·{' '}
-                  {d.status}
+                  {d.tab ?? '—'}
                 </span>
                 {/* Tidak muncul pada tahap paling awal: di sana meneruskan
                     lamaran lama tidak mengerjakan apa pun, dan tombol yang

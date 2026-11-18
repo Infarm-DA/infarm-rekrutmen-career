@@ -252,7 +252,13 @@ export async function importApplications(args: {
 export class DuplikatError extends Error {
   constructor(
     message: string,
-    readonly serupa: { id: string; positionApplied: string | null; receivedAt: Date; status: ApplicationStatus }[],
+    readonly serupa: {
+      id: string;
+      positionApplied: string | null;
+      receivedAt: Date;
+      status: ApplicationStatus;
+      position?: { name: string } | null;
+    }[],
   ) {
     super(message);
   }
@@ -342,7 +348,8 @@ export async function createManualApplication(
   if (!opsi.paksa) {
     const serupa = await prisma.application.findMany({
       where: { applicantEmail: email, status: { not: ApplicationStatus.IGNORED } },
-      select: { id: true, positionApplied: true, receivedAt: true, status: true },
+      // T060: nama lowongan ikut, supaya peringatannya terbaca.
+      select: { id: true, positionApplied: true, receivedAt: true, status: true, position: { select: { name: true } } },
       orderBy: { receivedAt: 'desc' },
       take: 5,
     });

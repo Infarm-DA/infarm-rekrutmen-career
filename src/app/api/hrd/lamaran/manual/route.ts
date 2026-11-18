@@ -14,6 +14,7 @@ import { namaTesDb } from '@/lib/kiriman';
 import { periksaSumber } from '@/lib/sumber-lamaran';
 import { paketLowongan } from '@/lib/posisi';
 import { tolakTesMati } from '@/lib/lowongan';
+import { tabLamaranLabel } from '@/lib/labels';
 
 export const dynamic = 'force-dynamic';
 // Pengiriman surat: satu surat paling lama 45 dtk (BATAS_SMTP, smtp-ulang.ts) — 60 dtk sah di Vercel Hobby.
@@ -269,12 +270,20 @@ export async function POST(req: Request) {
         return NextResponse.json(
           {
             message: error.message,
-            duplikat: error.serupa.map((s) => ({
-              id: s.id,
-              positionApplied: s.positionApplied,
-              receivedAt: s.receivedAt.toISOString(),
-              status: s.status,
-            })),
+            // T060: lowongan & tab dalam kata, bukan "posisi tidak dicatat · LINKED".
+            duplikat: await Promise.all(
+              error.serupa.map(async (s) => {
+                const t = await bacaTabSatuLamaran(s.id).catch(() => null);
+                return {
+                  id: s.id,
+                  positionApplied: s.positionApplied,
+                  lowongan: s.position?.name ?? s.positionApplied ?? null,
+                  tab: t ? tabLamaranLabel[t.tab].text : null,
+                  receivedAt: s.receivedAt.toISOString(),
+                  status: s.status,
+                };
+              }),
+            ),
           },
           { status: 409 },
         );
