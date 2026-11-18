@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { PESAN_GAGAL_TINDAKAN, PESAN_KONEKSI_PUTUS } from '@/lib/galat-klien';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { Pil } from '../_ui/Panel';
 import { KELAS_LENCANA, type NadaLencana } from '@/lib/lencana';
@@ -2265,6 +2265,12 @@ export default function LamaranList({
   const diTabIni = (b: ButirAntrean) => (b.tab ?? tab) === tab;
   const butirTab = antrean?.butir.filter(diTabIni) ?? [];
   const antreanTab: Antrean | null = antrean && butirTab.length > 0 ? { ...antrean, butir: butirTab } : null;
+  // T018: butir yang belum dibuka di tab LAIN, per tab.
+  const antreanTabLain = Object.entries(
+    (antrean?.butir ?? [])
+      .filter((b) => !diTabIni(b) && b.kirimanId && !b.dibukaPada && !b.alasan && b.tab)
+      .reduce<Record<string, number>>((n, b) => ({ ...n, [b.tab as string]: (n[b.tab as string] ?? 0) + 1 }), {}),
+  ) as [TabLamaran, number][];
   const [antreanMemuat, setAntreanMemuat] = useState(false);
   const muatAntrean = useCallback(async (tambahan: ButirAntrean[] = []) => {
     setAntreanMemuat(true);
@@ -2275,7 +2281,7 @@ export default function LamaranList({
     }
   }, []);
   const muatAntreanIsi = async (tambahan: ButirAntrean[] = []) => {
-    const baru = tambahan.map((b) => ({ ...b, tab: b.tab ?? tabRef.current }));
+    const baru = tambahan.map((b) => ({ ...b, tab: b.tab ?? tabRef.current, baru: true }));
     const lama = [...(antreanRef.current?.butir ?? []), ...baru];
     const kenal = lama.map((b) => b.kirimanId).filter((id): id is string => Boolean(id));
     const json = (await fetch('/api/hrd/kiriman', {
@@ -2333,6 +2339,15 @@ export default function LamaranList({
   useEffect(() => {
     void muatAntrean();
   }, [muatAntrean]);
+  /**
+   * T018: `?antrean=1` (dari notifikasi kirim atau tautan antrean tab lain)
+   * langsung membuka jendela antrean tab ini. Dibaca dari alamat, bukan saat
+   * dipasang: berpindah tab tidak memasang ulang komponen ini.
+   */
+  const mintaAntrean = useSearchParams().get('antrean') === '1';
+  useEffect(() => {
+    if (mintaAntrean) void muatAntrean().then(() => setAntreanTerbuka(true));
+  }, [mintaAntrean, tab, muatAntrean]);
 
   /**
    * Pengiriman berurutan yang TERPUTUS di tengah — tab ditutup, peramban mati,
@@ -3508,6 +3523,12 @@ export default function LamaranList({
               }}
             />
           )}
+          {/* T018: antrean di tab lain tidak hilang dari pandangan — tautan ke tabnya. */}
+          {antreanTabLain.map(([t, n]) => (
+            <Link key={t} href={`/hrd/lamaran?tab=${t}&antrean=1`} className={kelasTombol('sekunder', 'kecil')}>
+              Buka antrean WhatsApp · {tabLamaranLabel[t]?.text ?? t} ({n})
+            </Link>
+          ))}
           {antreanTab && !antreanTerbuka && (
             <button
               onClick={() => {

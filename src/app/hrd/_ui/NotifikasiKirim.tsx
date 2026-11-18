@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { kelasTombol } from './Tombol';
 import {
   bacaKiriman,
@@ -80,6 +81,12 @@ export function NotifikasiKirim() {
                 </button>
               </div>
               <p className="mt-1 text-meta text-tinta-redup">{k.hasil.teks}</p>
+              {/* T018: antrean WhatsApp bisa dibuka langsung dari sini. */}
+              {k.antreanDi && (
+                <Link href={k.antreanDi} className={`${kelasTombol('sekunder', 'kecil')} mt-2 inline-flex`}>
+                  Buka antrean WhatsApp
+                </Link>
+              )}
               {k.hasil.gagal.length > 0 && (
                 <ul className="mt-1 max-h-28 list-disc overflow-y-auto pl-4 text-meta text-rose-700">
                   {k.hasil.gagal.map((g) => (

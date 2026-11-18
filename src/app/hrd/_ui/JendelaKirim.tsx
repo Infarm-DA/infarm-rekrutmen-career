@@ -165,6 +165,8 @@ export type ButirAntrean = {
    * yang baru disiapkan. Kosong = tampil di tab mana pun.
    */
   tab?: TabLamaran | null;
+  /** T018: disiapkan di halaman ini (bukan dibaca dari antrean sebelumnya). */
+  baru?: boolean;
   /** Dilewati / tidak bisa lewat WA, beserta alasannya. */
   alasan: string | null;
   /**
@@ -1431,6 +1433,8 @@ export function AntreanWa({
   const [sibuk, setSibuk] = useState<Record<string, 'siapkan' | 'catat'>>({});
   const kunciButir = (b: ButirAntrean) => b.kirimanId ?? `${b.jenis}|${b.lamaranId}`;
   const dibuka = antrean.butir.filter((b) => b.dibukaPada).length;
+  /** T018: ada butir dari halaman ini DAN dari antrean sebelumnya. */
+  const campur = antrean.butir.some((b) => b.baru) && antrean.butir.some((b) => !b.baru);
   const bisaWa = antrean.butir.filter((b) => b.kirimanId && !b.alasan);
   const berikut = bisaWa.find((b) => !b.dibukaPada);
   const berikutKunci = berikut ? kunciButir(berikut) : null;
@@ -1566,6 +1570,8 @@ export function AntreanWa({
                     {/* Psikotes & undangan interview bisa bercampur di satu antrean (9j). */}
                     {b.jenis === 'UNDANGAN_INTERVIEW' && ' · undangan interview'}
                   </span>
+                  {/* T018: butir lama dibedakan kalau antreannya bercampur. */}
+                  {campur && !b.baru && <span className="block text-meta text-tinta-redup">Dari pengiriman sebelumnya</span>}
                 </span>
                 <span className="text-meta text-tinta">{b.tampil ?? '—'}</span>
                 {b.alasan ? (

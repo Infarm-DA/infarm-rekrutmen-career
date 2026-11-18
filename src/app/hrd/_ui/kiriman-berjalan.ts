@@ -81,6 +81,8 @@ export type KirimanBerjalan = {
   /** T019: koneksi putus, sedang menunggu server menjawab lagi. */
   putus?: boolean;
   hasil: { teks: string; gagal: string[] } | null;
+  /** T018: antrean WhatsApp yang dihasilkan kiriman ini — alamat tab tempat membukanya. */
+  antreanDi?: string;
 };
 
 /* ---------- notifikasi (memori) ---------- */
@@ -226,6 +228,15 @@ function catatJawaban(s: SpekKiriman, b: ButirKirim, r: JawabanButir) {
  * Yang belum diproses tetap di tabnya: prescreening di Lolos CV, link psikotes
  * di Psikotes, Tidak lolos di tab asal kandidat.
  */
+/**
+ * T018: tab Progress rekrutmen tempat antrean WhatsApp sebuah kiriman tampil,
+ * beserta `antrean=1` supaya jendelanya langsung terbuka.
+ */
+export function alamatAntrean(jenis: JenisCatatanKirim): string {
+  const tab = jenis === 'PRESCREENING' || jenis === 'PRESCREENING_WA' ? 'LOLOS_CV' : 'PSIKOTES';
+  return `/hrd/lamaran?tab=${tab}&antrean=1`;
+}
+
 export function tempatUlang(jenis: JenisCatatanKirim): string {
   if (jenis === 'PRESCREENING' || jenis === 'PRESCREENING_WA') return 'Kirim ulang dari tab Lolos CV di Progress rekrutmen.';
   if (jenis === 'PSIKOTES') return 'Kirim ulang dari tab Psikotes di Progress rekrutmen.';
@@ -347,7 +358,11 @@ async function laksanakan(s: SpekKiriman, padaButir?: (b: ButirKirim, r: Jawaban
   }
   hapusSpek(s.id);
   const ringkas = susunRingkas(s, tidakDiproses, sebab);
-  ubah(s.id, { selesai: Math.min(s.dicoba.length, s.butir.length), hasil: { teks: ringkas, gagal: [...s.gagal, ...s.dilewati] } });
+  ubah(s.id, {
+    selesai: Math.min(s.dicoba.length, s.butir.length),
+    hasil: { teks: ringkas, gagal: [...s.gagal, ...s.dilewati] },
+    antreanDi: s.jenisHasil === 'ANTREAN_WA' && s.n > 0 ? alamatAntrean(s.jenisCatatan) : undefined,
+  });
   return { n: s.n, gagal: s.gagal, dilewati: s.dilewati, tidakDiproses, ringkas };
 }
 
