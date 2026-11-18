@@ -10,7 +10,7 @@ import { catatanMasuk, halanganLolosCv, periksaMasukTahap, type TahapMasuk } fro
 import { bacaTabSatuLamaran } from '@/lib/hitung-tab';
 import { periksaPerihalUndangan } from '@/lib/naskah-undangan';
 import { periksaNaskahPsikotes } from '@/lib/template-kiriman';
-import { namaTesDb } from '@/lib/kiriman';
+import { catatKiriman, namaTesDb, statusDariHasil } from '@/lib/kiriman';
 import { periksaSumber } from '@/lib/sumber-lamaran';
 import { paketLowongan } from '@/lib/posisi';
 import { tolakTesMati } from '@/lib/lowongan';
@@ -372,6 +372,23 @@ export async function POST(req: Request) {
       pesan,
       perihal,
     });
+    // D3 (audit 18 November 2026): teks yang ditinjau HRD dan benar-benar dikirim
+    // ikut dicatat (`{{link}}` belum diganti), supaya "Kirim ulang" membaca bunyi
+    // yang sama. Tanpa naskah (pemanggil API lama) tidak ada teks untuk dicatat.
+    if (kirimEmail && pesan && hasil.email) {
+      const l = await prisma.application.findUnique({ where: { id: lamaranId }, select: { applicantEmail: true } });
+      await catatKiriman({
+        applicationId: lamaranId,
+        jenis: 'PSIKOTES',
+        saluran: 'EMAIL',
+        tujuan: l?.applicantEmail ?? null,
+        perihal: perihal ?? 'Undangan Mengerjakan Tes Rekrutmen — Infarm',
+        isi: pesan,
+        status: statusDariHasil(hasil.email),
+        olehId: user.id,
+        testSessionId: hasil.sessionId,
+      });
+    }
     return NextResponse.json({ ok: true, id: lamaranId, tahapTercapai: 'PSIKOTES', ...hasil });
   } catch (error) {
     // BUG-015: AksiLamaranError & pesan domain diteruskan; galat infrastruktur tidak.

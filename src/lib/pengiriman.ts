@@ -15,7 +15,9 @@ import {
 } from './mailer';
 import { reissueSessionLink, tandaiLinkBaruSampai, tandaiUndanganTerkirim } from './sessions';
 import { tautanUntukKirimUlang } from './screening-link';
-import { jatahEmailHabis, teksEmailTerakhir } from './kiriman';
+import { catatKiriman, jatahEmailHabis, statusDariHasil, teksEmailTerakhir } from './kiriman';
+import { naskahUndanganTesEmail, PENANDA_LINK, PERIHAL_UNDANGAN_TES } from './naskah-undangan';
+import { naskahPenolakan } from './template-kiriman';
 import { emailKandidat, tujuanKirimUlang } from './profil-kandidat';
 import { sebutanPosisi } from './lowongan';
 import { bekukanSesudahTerkirim, tautanHasilUntukKirimUlang } from './hasil-link';
@@ -305,6 +307,29 @@ export async function kirimUlang(deliveryId: string, olehId: string | null = nul
         testSessionId: sesi.id,
         applicationId: lamaran?.id ?? null,
       });
+      // D3 (audit 18 November 2026): surat pertama yang tidak meninggalkan teks
+      // (jalur lama) — naskah bawaan yang barusan berangkat dicatat, supaya kirim
+      // ulang berikutnya dan riwayat kiriman membaca bunyi yang sama.
+      if (lamaran && !dulu) {
+        const tes = await isiTesSesi(sesi.id);
+        await catatKiriman({
+          applicationId: lamaran.id,
+          jenis: 'PSIKOTES',
+          saluran: 'EMAIL',
+          tujuan: ke,
+          perihal: PERIHAL_UNDANGAN_TES,
+          isi: naskahUndanganTesEmail({
+            nama: sesi.candidate?.fullName ?? null,
+            posisi: sebutanPosisi(sesi.position, lamaran.positionApplied).teks,
+            tautan: PENANDA_LINK,
+            isiTes: tes.isi_tes,
+            aturanWaktu: tes.aturan_waktu,
+          }),
+          status: statusDariHasil(hasil),
+          olehId,
+          testSessionId: sesi.id,
+        });
+      }
 
       return {
         hasil,
@@ -431,6 +456,8 @@ export async function kirimUlang(deliveryId: string, olehId: string | null = nul
         hasil,
         applicationId: lamaran.id,
       });
+      // D3: naskah bawaan yang berangkat dicatat kalau belum ada teks lama.
+      if (!dulu) await catatPenolakanBawaan(lamaran.id, ke, lamaran.applicantName, hasil, olehId, null);
       return { hasil, catatan: pesanUmum(hasil, ke) };
     }
 
@@ -447,6 +474,7 @@ export async function kirimUlang(deliveryId: string, olehId: string | null = nul
         hasil,
         testSessionId: sesi.id,
       });
+      if (lamaran) await catatPenolakanBawaan(lamaran.id, ke, sesi.candidate?.fullName ?? null, hasil, olehId, sesi.id);
       return { hasil, catatan: pesanUmum(hasil, ke) };
     }
 
@@ -629,4 +657,30 @@ function fmt(d: Date) {
     timeStyle: 'short',
     timeZone: 'Asia/Jakarta',
   }).format(d);
+}
+
+/**
+ * D3 (audit 18 November 2026): surat penolakan yang dikirim ulang dengan naskah
+ * BAWAAN (tidak ada teks lama tercatat) ikut dicatat di `kiriman_kandidat`.
+ * Tidak pernah melempar — `catatKiriman()` sendiri menelan galatnya.
+ */
+async function catatPenolakanBawaan(
+  applicationId: string,
+  ke: string,
+  nama: string | null,
+  hasil: { terkirim: boolean; sebab?: string },
+  olehId: string | null,
+  testSessionId: string | null,
+) {
+  await catatKiriman({
+    applicationId,
+    jenis: 'PENOLAKAN',
+    saluran: 'EMAIL',
+    tujuan: ke,
+    perihal: 'Pemberitahuan Hasil Seleksi — Infarm',
+    isi: naskahPenolakan({ nama }),
+    status: statusDariHasil(hasil),
+    olehId,
+    testSessionId,
+  });
 }

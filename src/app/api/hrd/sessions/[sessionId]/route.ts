@@ -39,9 +39,9 @@ import { keputusanHasilTes, PESAN_LOLOS_TES_TEKNIS, pilihTidakLolos } from '@/li
 import { bacaTabSatuLamaran, dasarTidakLolos } from '@/lib/hitung-tab';
 import { rebuildCandidateLink } from '@/lib/candidate-token';
 import { sebutanPosisi } from '@/lib/lowongan';
-import { jatahEmailHabis, teksEmailTerakhir, templateUntuk } from '@/lib/kiriman';
+import { catatKiriman, jatahEmailHabis, statusDariHasil, teksEmailTerakhir, templateUntuk } from '@/lib/kiriman';
 import { penolakanAktif } from '@/lib/env';
-import { isiTemplateKiriman } from '@/lib/template-kiriman';
+import { isiTemplateKiriman, naskahPenolakan } from '@/lib/template-kiriman';
 import { naskahEmailInterview, PESAN_TEMPLATE_EMAIL_BELUM } from '@/lib/naskah-interview';
 import { POLA_JAM, POLA_TANGGAL, periksaGantiLink, periksaSesuaikanTes, periksaAlasanBuka } from '@/lib/sesi-buka';
 import { isAttemptFinished } from '@/lib/attempt-status';
@@ -989,6 +989,26 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
                 hasil: email,
                 testSessionId: params.sessionId,
               });
+              // D3 (audit 18 November 2026): teks yang benar-benar berangkat ikut
+              // dicatat, supaya "Kirim ulang" dan riwayat kiriman membaca bunyi
+              // yang sama. Sesi tanpa lamaran tidak punya tempat mencatatnya.
+              const lamaranSesi = await prisma.application.findFirst({
+                where: { testSessionId: params.sessionId },
+                select: { id: true },
+              });
+              if (lamaranSesi) {
+                await catatKiriman({
+                  applicationId: lamaranSesi.id,
+                  jenis: 'PENOLAKAN',
+                  saluran: 'EMAIL',
+                  tujuan: ke,
+                  perihal: 'Pemberitahuan Hasil Seleksi — Infarm',
+                  isi: naskahPenolakan({ nama: tujuan?.candidate?.fullName ?? null }),
+                  status: statusDariHasil(email),
+                  olehId: user.id,
+                  testSessionId: params.sessionId,
+                });
+              }
             }
 
             payload = { ...payload, email };
