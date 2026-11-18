@@ -2,7 +2,7 @@
 
 import { IsianTanggal } from '@/app/_ui/IsianTanggal';
 import { useState } from 'react';
-import { PENDIDIKAN, perluKeteranganPendidikan, periksaPendidikan } from '@/lib/profil-kandidat';
+import { ISIAN_PROFIL, PENDIDIKAN, perluKeteranganPendidikan, periksaPendidikan } from '@/lib/profil-kandidat';
 import { kelasTombol } from '@/app/hrd/_ui/Tombol';
 import { KELAS_ISIAN_KANDIDAT } from '@/app/hrd/_ui/Isian';
 import { Pilihan } from '@/app/hrd/_ui/Pilihan';
@@ -39,12 +39,15 @@ const label = 'mb-1 block text-dasar font-medium text-tinta';
 
 export default function ProfileForm({
   token,
+  defaultName,
   defaultEmail,
   defaultPhone,
   posisiTerpetakan,
   posisiKetikan,
 }: {
   token: string;
+  /** Nama dari lamaran (T042) — kosong kalau tidak ada. */
+  defaultName: string;
   /** Alamat yang dipakai HRD mengundang — dari lamaran yang ditarik. */
   defaultEmail: string;
   /** Nomor yang diketik HRD saat menandai lolos CV. Kosong kalau belum ada. */
@@ -138,15 +141,16 @@ export default function ProfileForm({
       <fieldset disabled={!siap} className="min-w-0 space-y-4">
       <div>
         <label className={label} htmlFor="fullName">
-          Nama lengkap *
+          {ISIAN_PROFIL.fullName} *
         </label>
-        <input id="fullName" name="fullName" required className={field} />
+        {/* T042: terisi dari lamaran, boleh dikoreksi. */}
+        <input id="fullName" name="fullName" required defaultValue={defaultName} className={field} />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label className={label} htmlFor="email">
-            Email *
+            {ISIAN_PROFIL.email} *
           </label>
           <input
             id="email"
@@ -159,7 +163,7 @@ export default function ProfileForm({
         </div>
         <div>
           <label className={label} htmlFor="phone">
-            No. HP / WhatsApp *
+            {ISIAN_PROFIL.phone} *
           </label>
           <input id="phone" name="phone" required defaultValue={defaultPhone} className={field} />
         </div>
@@ -180,13 +184,13 @@ export default function ProfileForm({
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label className={label} htmlFor="birthDate">
-            Tanggal lahir *
+            {ISIAN_PROFIL.birthDate} *
           </label>
           <IsianTanggal id="birthDate" name="birthDate" required className={field} />
         </div>
         <div>
           <label className={label} htmlFor="gender">
-            Jenis kelamin *
+            {ISIAN_PROFIL.gender} *
           </label>
           <Pilihan id="gender" name="gender" required defaultValue="" className={field}>
             <option value="" disabled>
@@ -201,7 +205,7 @@ export default function ProfileForm({
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label className={label} htmlFor="lastEducation">
-            Pendidikan terakhir
+            {ISIAN_PROFIL.lastEducation}
           </label>
           <Pilihan
             id="lastEducation"
@@ -232,7 +236,7 @@ export default function ProfileForm({
         </div>
         <div>
           <label className={label} htmlFor="major">
-            Jurusan
+            {ISIAN_PROFIL.major}
           </label>
           <input id="major" name="major" className={field} />
         </div>
@@ -240,7 +244,7 @@ export default function ProfileForm({
 
       <div>
         <label className={label} htmlFor="positionApplied">
-          Posisi yang dilamar
+          {ISIAN_PROFIL.positionApplied}
         </label>
         {posisiTerpetakan ? (
           <>
@@ -276,7 +280,7 @@ export default function ProfileForm({
 
       <div>
         <label className={label} htmlFor="address">
-          Alamat domisili
+          {ISIAN_PROFIL.address}
         </label>
         <textarea id="address" name="address" rows={3} className={field} />
       </div>

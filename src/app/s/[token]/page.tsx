@@ -4,6 +4,7 @@ import { isianBakuUntuk } from '@/lib/screening';
 import { bacaSementara } from '@/lib/isian-sementara';
 import FormScreeningKandidat from './FormScreeningKandidat';
 import PemberitahuanVersi from '@/app/_ui/PemberitahuanVersi';
+import { prisma } from '@/lib/prisma';
 import { KontakHrd } from '@/app/_ui/KontakHrd';
 
 export const dynamic = 'force-dynamic';
@@ -84,6 +85,26 @@ export default async function HalamanScreening({ params }: { params: { token: st
     telepon: tautan.teleponDiisi ?? tautan.teleponTujuan ?? '',
   };
   const dataDiri = tautanFormulirDataDiri(tautan);
+
+  /**
+   * T043 (keputusan pemilik 16 November 2026): kandidat yang sudah mengisi
+   * formulir data diri singkat di /t tidak ditanya ulang nama, email, dan nomor
+   * WhatsApp-nya. Nilainya diambil dari isian itu dan tetap terkirim bersama
+   * jawaban (server memeriksanya seperti biasa).
+   */
+  const pertama = dataDiri
+    ? (
+        await prisma.screeningSubmission.findUnique({
+          where: { id: tautan.id },
+          select: { application: { select: { testSession: { select: { candidate: { select: { fullName: true, email: true, phone: true } } } } } } },
+        })
+      )?.application?.testSession?.candidate ?? null
+    : null;
+  if (pertama) {
+    awal.nama = pertama.fullName;
+    awal.email = pertama.email;
+    if (pertama.phone) awal.telepon = pertama.phone;
+  }
   const sementara = dataDiri ? bacaSementara(tautan.isianSementara, tautan.langkahTerakhir) : null;
 
   return (
@@ -134,6 +155,7 @@ export default async function HalamanScreening({ params }: { params: { token: st
         awal={awal}
         berlakuSampai={tanggalPanjang(tautan.expiresAt)}
         dataDiri={dataDiri}
+        sudahDiisiPertama={pertama !== null}
         tesTeknisLama={tautan.jenis === JenisTautan.UJIAN}
         sementara={sementara}
       />

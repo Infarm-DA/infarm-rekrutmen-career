@@ -30,7 +30,12 @@ import {
   perluKeteranganPendidikan,
   tujuanKirimUlang,
   alamatLainTerkirim,
+  ISIAN_PROFIL,
+  JUDUL_FORMULIR_LENGKAP,
+  JUDUL_FORMULIR_SINGKAT,
+  kalimatIsianFormulirPertama,
 } from '../src/lib/profil-kandidat';
+import { readFileSync } from 'node:fs';
 import { namaUntukKandidat, punyaNamaKandidat, sebutanTesHrd } from '../src/lib/nama-tes';
 import { infoPelaksanaan, kombinasiSesi, KUNCI_DATA_DIRI } from '../src/lib/info-tes-kandidat';
 import { PESAN_TOLAK_TES_TEKNIS } from '../src/lib/alur-gabung';
@@ -306,6 +311,21 @@ console.log('\n== T002: link yang sama pernah terkirim ke alamat lain ==');
     alamatLainTerkirim([k('Salah@contoh.test'), k('salah@contoh.test'), k(null)], 'andi@contoh.test'),
     ['salah@contoh.test'],
   );
+}
+
+// T043 + T042 (keputusan pemilik 16 November 2026): dua formulir data diri.
+console.log('\nDua formulir data diri (T043, T042)');
+benar('judul kedua formulir berbeda', (JUDUL_FORMULIR_SINGKAT as string) !== (JUDUL_FORMULIR_LENGKAP as string));
+sama('kalimat isian formulir pertama dibaca dari label ISIAN_PROFIL', kalimatIsianFormulirPertama(),
+  `Formulir pertama sudah menanyakan ${[ISIAN_PROFIL.birthDate, ISIAN_PROFIL.gender, ISIAN_PROFIL.lastEducation, ISIAN_PROFIL.major].map((x) => x.toLowerCase()).join(', ')}, dan ${ISIAN_PROFIL.address.toLowerCase()}.`);
+{
+  const pf = readFileSync('src/app/t/[token]/profile/ProfileForm.tsx', 'utf8');
+  benar('ProfileForm menggambar label dari ISIAN_PROFIL', Object.keys(ISIAN_PROFIL).every((k) => pf.includes(`{ISIAN_PROFIL.${k}}`)));
+  benar('T042: nama lengkap terisi dari lamaran', pf.includes('defaultValue={defaultName}'));
+  const sp = readFileSync('src/app/s/[token]/page.tsx', 'utf8');
+  benar('/s: kandidat yang sudah mengisi /t tidak ditanya ulang', sp.includes('sudahDiisiPertama={pertama !== null}'));
+  const fk = readFileSync('src/app/s/[token]/FormScreeningKandidat.tsx', 'utf8');
+  benar('/s: judul formulir kedua = "lengkap"', fk.includes('const JUDUL_DATA_DIRI = JUDUL_FORMULIR_LENGKAP;'));
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);

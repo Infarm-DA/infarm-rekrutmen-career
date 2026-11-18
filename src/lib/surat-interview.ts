@@ -86,7 +86,7 @@ export function suratUndanganInterview(a: {
   ];
   const form = a.tautanForm
     ? [
-        'Sebelum hari interview, mohon Bapak/Ibu melengkapi formulir data kandidat di link berikut:',
+        'Sebelum hari interview, mohon Bapak/Ibu melengkapi formulir data diri lengkap di link berikut:',
         '',
         a.tautanForm,
         '',

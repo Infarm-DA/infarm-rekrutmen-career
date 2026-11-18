@@ -34,6 +34,45 @@
  * tidak ada error yang muncul saat itu terjadi — yang muncul cuma daftar
  * kandidat yang tidak bisa disaring menurut pendidikannya.
  */
+// ============================================================
+// DUA FORMULIR DATA DIRI (T043, keputusan pemilik 16 November 2026)
+//
+// Formulir pertama = /t sebelum psikotes (ProfileForm), formulir kedua = /s
+// bersama undangan interview. Namanya dibedakan, dan label isian formulir
+// pertama ditulis SATU KALI di sini: ProfileForm menggambarnya dari sini, dan
+// penyunting formulir kedua membacanya untuk menyebut isian yang sudah
+// ditanyakan — bukan daftar kedua yang diketik tetap.
+// ============================================================
+
+export const JUDUL_FORMULIR_SINGKAT = 'Formulir data diri singkat';
+export const JUDUL_FORMULIR_LENGKAP = 'Formulir data diri lengkap';
+
+export const ISIAN_PROFIL = {
+  fullName: 'Nama lengkap',
+  email: 'Email',
+  phone: 'No. HP / WhatsApp',
+  birthDate: 'Tanggal lahir',
+  gender: 'Jenis kelamin',
+  lastEducation: 'Pendidikan terakhir',
+  major: 'Jurusan',
+  positionApplied: 'Posisi yang dilamar',
+  address: 'Alamat domisili',
+} as const;
+
+/**
+ * Isian formulir pertama yang TIDAK tampil lagi di formulir kedua sebagai isian
+ * baku — jadi perlu disebut ke HRD supaya tidak ditulis ulang sebagai
+ * pertanyaan. Nama, email, nomor, dan posisi sudah ditangani isian baku /s.
+ */
+export function kalimatIsianFormulirPertama(): string {
+  const baku = new Set(['fullName', 'email', 'phone', 'positionApplied']);
+  const label = Object.entries(ISIAN_PROFIL)
+    .filter(([k]) => !baku.has(k))
+    .map(([, v]) => v.toLowerCase());
+  const daftar = label.length > 1 ? `${label.slice(0, -1).join(', ')}, dan ${label[label.length - 1]}` : label.join('');
+  return `Formulir pertama sudah menanyakan ${daftar}.`;
+}
+
 export const PENDIDIKAN = [
   { kunci: 'SD', label: 'SD' },
   { kunci: 'SMP', label: 'SMP' },

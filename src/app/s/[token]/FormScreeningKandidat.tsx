@@ -25,6 +25,7 @@ import {
   TANPA_NASKAH,
 } from '@/lib/screening';
 import { PESAN_KONEKSI_PUTUS } from '@/lib/galat-klien';
+import { JUDUL_FORMULIR_LENGKAP } from '@/lib/profil-kandidat';
 import { NaskahTampil } from '@/app/_ui/NaskahTampil';
 import { kelasTombol } from '@/app/hrd/_ui/Tombol';
 import { KELAS_ISIAN_KANDIDAT } from '@/app/hrd/_ui/Isian';
@@ -103,6 +104,8 @@ type Props = {
   berlakuSampai: string;
   /** Formulir data diri (M1b): berlangkah, ber-WhatsApp, disimpan sementara. */
   dataDiri?: boolean;
+  /** T043: kandidat sudah mengisi formulir singkat di /t — nama, email, WA tidak ditanya ulang. */
+  sudahDiisiPertama?: boolean;
   /** Isian sementara milik tautan ini — melanjutkan dari langkah terakhir (K-I). */
   sementara?: { isian: IsianKandidat; langkah: number } | null;
   /**
@@ -125,7 +128,8 @@ const kotak =
   `${KELAS_ISIAN_KANDIDAT} mt-1 w-full`;
 
 /** Kalimat formulir data diri — ditulis pemilik 30 Oktober 2026; HRD boleh menggantinya. */
-const JUDUL_DATA_DIRI = 'Formulir Data Diri';
+// T043: nama dibedakan dari formulir pertama di /t ("singkat").
+const JUDUL_DATA_DIRI = JUDUL_FORMULIR_LENGKAP;
 const KAKI_DATA_DIRI = 'Ada pertanyaan? Balas pesan undangan interview dari tim rekrutmen.';
 
 export default function FormScreeningKandidat({
@@ -137,6 +141,7 @@ export default function FormScreeningKandidat({
   awal,
   berlakuSampai,
   dataDiri = false,
+  sudahDiisiPertama = false,
   sementara = null,
   tesTeknis = null,
   tesTeknisLama = false,
@@ -473,6 +478,10 @@ export default function FormScreeningKandidat({
               {dataDiri ? 'Identitas' : 'Data Anda'}
             </h2>
 
+            {dataDiri && sudahDiisiPertama ? (
+              <p className="text-dasar text-zinc-700">Nama, email, dan nomor WhatsApp sudah Anda isi sebelumnya.</p>
+            ) : (
+            <>
             <Baris label={labelBaku('nama', 'Nama lengkap')} wajib salah={pesanUntuk('nama', null)}>
               <input
                 value={nama}
@@ -516,6 +525,8 @@ export default function FormScreeningKandidat({
                   placeholder="08…"
                 />
               </Baris>
+            )}
+            </>
             )}
 
             {pilihan.jabatan.length === 0 && pilihan.posisi.length === 0 ? (

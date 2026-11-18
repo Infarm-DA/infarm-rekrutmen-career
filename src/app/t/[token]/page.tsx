@@ -14,6 +14,7 @@ import { cariTesTeknisSesi } from '@/lib/screening-link';
 import { LogoKandidat } from '@/app/_ui/LogoKandidat';
 import PemberitahuanVersi from '@/app/_ui/PemberitahuanVersi';
 import { KontakHrd } from '@/app/_ui/KontakHrd';
+import { JUDUL_FORMULIR_SINGKAT } from '@/lib/profil-kandidat';
 import { kelasTombol } from '@/app/hrd/_ui/Tombol';
 import {
   infoPelaksanaan,
@@ -119,7 +120,7 @@ export default async function SessionLandingPage({ params }: { params: { token: 
         <li className="rounded-xl border border-zinc-100 bg-white p-4 shadow-kartu">
           <div className="flex items-center justify-between">
             <div>
-              <p className="font-medium">1. Formulir data diri</p>
+              <p className="font-medium">1. {JUDUL_FORMULIR_SINGKAT}</p>
               <p className="text-dasar text-tinta-redup">
                 {profileDone ? 'Sudah dilengkapi' : 'Belum diisi'}
               </p>

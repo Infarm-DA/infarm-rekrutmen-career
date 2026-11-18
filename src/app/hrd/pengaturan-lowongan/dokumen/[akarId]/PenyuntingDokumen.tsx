@@ -40,6 +40,7 @@ import type { KeluargaForm, VersiForm } from '../../../screening/pustaka-dokumen
 import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 import { pesanKunciDokumen } from '@/lib/kunci-paket';
 import { MIN_ALASAN_BUKA, periksaAlasanBuka } from '@/lib/sesi-buka';
+import { kalimatIsianFormulirPertama } from '@/lib/profil-kandidat';
 
 /**
  * Penyunting satu dokumen — halaman penuh, tiga kolom (M1, 23 Oktober 2026).
@@ -770,6 +771,9 @@ export default function PenyuntingDokumen({
               <p className="mt-1 text-meta text-tinta-redup">
                 Isian ini selalu ikut dan tidak bisa dihapus.
               </p>
+              {/* T043: daftar dibaca dari label formulir /t (ISIAN_PROFIL), bukan diketik tetap. */}
+              <p className="mt-2 text-meta text-tinta-redup">{kalimatIsianFormulirPertama()}</p>
+              <p className="text-meta text-tinta-redup">Pertanyaan yang sama tidak perlu ditulis lagi di sini.</p>
             </div>
           )}
 
