@@ -134,10 +134,12 @@ async function main() {
    * layarnya tidak memunculkan error, cuma kandidat yang menghitung mundur ke
    * nomor yang tidak pernah datang.
    */
+  // T050 (18 November 2026): ejaan "Anda" & "di mana". Baru sampai ke database
+  // setelah `npm run db:seed` dijalankan (hari rilis) — upsert memperbarui petunjuk.
   const petunjukPapi =
-    'Pada tes ini, anda akan dihadapkan dengan 90 soal, dimana tiap soalnya terdiri ' +
-    'dari 2 pernyataan. Tugas anda adalah untuk **memilih 1 pernyataan yang paling ' +
-    'mencerminkan diri anda**.\n\n' +
+    'Pada tes ini, Anda akan dihadapkan dengan 90 soal, di mana tiap soalnya terdiri ' +
+    'dari 2 pernyataan. Tugas Anda adalah untuk **memilih 1 pernyataan yang paling ' +
+    'mencerminkan diri Anda**.\n\n' +
     'Tidak ada jawaban benar dan salah pada tes ini. Jawaban harus terisi lengkap ' +
     'mulai dari nomor 1 sampai 90.';
 
