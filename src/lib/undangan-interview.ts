@@ -438,3 +438,29 @@ export async function catatSaluranUndangan(sessionId: string, saluran: 'WHATSAPP
     data: { undanganSaluran: saluran, undanganPada: new Date() },
   });
 }
+
+/**
+ * Apakah jadwal yang SEKARANG tersimpan pernah dikabarkan ke siapa pun — dasar
+ * "perubahan jadwal" saat HRD menjadwalkan ulang (temuan 5.1, 18 November 2026).
+ * `interviewSentAt` saja tidak cukup: ia hanya terisi kalau EMAIL kandidat
+ * terkirim, jadi jadwal yang dikabarkan lewat WhatsApp atau di luar aplikasi —
+ * dengan surat kalender ke penilai yang sudah berangkat — terbaca seperti
+ * undangan baru, tanpa "Jadwal sebelumnya". Yang dihitung dikabarkan: email
+ * kandidat terkirim, saluran undangan tercatat (WA dibuka / di luar aplikasi),
+ * undangan WA kandidat sudah disiapkan di antrean, atau surat kalender penilai
+ * pernah terkirim. "Simpan jadwalnya saja" tidak meninggalkan satu pun.
+ */
+export async function jadwalPernahDikabarkan(
+  sessionId: string,
+  sesi: { interviewAt: Date | null; interviewSentAt: Date | null; undanganSaluran: string | null } | null,
+): Promise<boolean> {
+  if (!sesi?.interviewAt) return false;
+  if (sesi.interviewSentAt !== null || sesi.undanganSaluran !== null) return true;
+  const [wa, internal] = await Promise.all([
+    prisma.kirimanKandidat.count({ where: { testSessionId: sessionId, jenis: 'UNDANGAN_INTERVIEW', saluran: 'WHATSAPP' } }),
+    prisma.mailDelivery.count({
+      where: { testSessionId: sessionId, jenis: JenisSurat.JADWAL_INTERVIEW_INTERNAL, terkirimPada: { not: null } },
+    }),
+  ]);
+  return wa > 0 || internal > 0;
+}

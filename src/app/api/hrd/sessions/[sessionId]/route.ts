@@ -26,7 +26,7 @@ import { aturTidakHadir, pindahKeOffering, setHasilInterview, setOnboarding, set
 import { kirimPenolakan, kirimUndanganTest } from '@/lib/mailer';
 import { bacaWaktuWib } from '@/lib/kalender';
 import { catatKirim } from '@/lib/pengiriman';
-import { catatSaluranUndangan, kirimUndanganInterview } from '@/lib/undangan-interview';
+import { catatSaluranUndangan, jadwalPernahDikabarkan, kirimUndanganInterview } from '@/lib/undangan-interview';
 import { siapkanAntreanInterview } from '@/lib/antrean-interview';
 import { periksaTempat } from '@/lib/jadwal-massal';
 import { alamatLainTerkirim, emailKandidat } from '@/lib/profil-kandidat';
@@ -1014,11 +1014,14 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
           select: {
             interviewSentAt: true,
             interviewAt: true,
+            undanganSaluran: true,
             candidate: { select: { phone: true } },
             applications: { select: { id: true }, take: 1 },
           },
         });
-        const perubahan = sebelum?.interviewSentAt !== null;
+        // Temuan 5.1: bukan cuma email kandidat — kabar WhatsApp / di luar aplikasi
+        // dan surat kalender penilai juga membuat jadwal lama "sudah diketahui".
+        const perubahan = await jadwalPernahDikabarkan(params.sessionId, sebelum);
         // T034: surat perubahan menyebut jadwal lama — dibaca SEBELUM disimpan.
         const jadwalLama = perubahan ? (sebelum?.interviewAt ?? null) : null;
 

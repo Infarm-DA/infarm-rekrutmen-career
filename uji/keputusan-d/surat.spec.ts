@@ -67,10 +67,16 @@ test('tahan: T034 + T094 + T097 — perubahan jadwal menyebut jadwal lama, surat
   // kandidat memakai penyusun yang sama, tapi kandidat dikabari lewat WhatsApp di sini.)
   const kePenilai = suratUntuk(penilai).filter((s) => !s.perihal.startsWith('Hasil')).at(-1)!;
   const barisLama = (t: string) => t.split('\n').find((b) => b.includes('Jadwal sebelumnya:')) ?? '';
-  // Temuan baru (18 Nov): kabar WhatsApp tidak mengisi interviewSentAt, jadi jadwal
-  // ulang tidak dianggap "perubahan" (route.ts:1021) — surat penilai berbunyi seperti
-  // undangan baru tanpa jadwal lama. Dicatat, tidak diperbaiki di sini.
+  // Temuan 5.1 (diperbaiki 18 Nov): kabar WhatsApp tidak mengisi interviewSentAt, tapi
+  // jadwal ulang tetap "perubahan" (jadwalPernahDikabarkan) — penilai membaca jadwal lama.
   console.log('[T034] penilai (jalur WA):', kePenilai.perihal, '| jadwal lama disebut:', barisLama(kePenilai.teks) !== '');
+  expect(barisLama(kePenilai.teks), 'surat penilai menyebut jadwal sebelumnya').not.toBe('');
+  const ubah = await prisma.reviewLog.findFirstOrThrow({
+    where: { testSessionId: sesi, note: { contains: 'jadwal interview:' } },
+    orderBy: { createdAt: 'desc' },
+    select: { note: true },
+  });
+  expect(ubah.note).toMatch(/^Mengubah jadwal interview/);
 
   // T094: riwayat tanpa titik ganda.
   const log = await prisma.reviewLog.findFirstOrThrow({
