@@ -375,6 +375,11 @@ export async function setOnboarding(args: {
   if (status === OnboardingStatus.JOINED && !masuk) {
     throw new SessionActionError('Isi tanggal masuk yang sebenarnya.');
   }
+  // T082: "Sudah bergabung" dengan tanggal yang belum tiba (WIB) bukan kejadian —
+  // itu rencana, dan tab Bergabung menulisnya "Sudah masuk" sebelum terjadi.
+  if (status === OnboardingStatus.JOINED && tanggalMasuk && (awalHariWib(tanggalMasuk)?.getTime() ?? 0) > Date.now()) {
+    throw new SessionActionError('Tanggal masuk belum tiba. Pilih "Tanggal masuk disepakati" dulu.');
+  }
 
   // Tanggal masuk hanya TANGGAL (diketik HRD); `jadwal_pada` = awal hari itu
   // menurut WIB, bukan tengah malam UTC.
