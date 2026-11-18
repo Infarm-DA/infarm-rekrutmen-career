@@ -519,7 +519,7 @@ export async function terbitkanLinkTes(args: {
           // pernah ada yang tahu.
           `Link tes dibuat. Undangan tidak dikirim aplikasi, akan dikirim HRD lewat WhatsApp.`
         : email.terkirim
-          ? `Undangan test dikirim ke ${lamaran.applicantEmail}.`
+          ? `Undangan tes dikirim ke ${lamaran.applicantEmail}.`
           : `Undangan tes tidak terkirim ke ${lamaran.applicantEmail}: ${email.alasan}`,
     },
   });
