@@ -73,7 +73,7 @@ test.describe('6. Perubahan di tengah jalan', () => {
   // SAMA, penjaga dua admin lewat `versi`, dan yang ditolak hanya sesi yang sudah
   // SELESAI (`periksaSesuaikanTes()` di src/lib/sesi-buka.ts). Disesuaikan
   // 16 November 2026 (T116); aturan per tes lengkap ada di uji/ubah-tes.
-  test('Ubah tes (admin) — link TETAP sama, tes baru ikut dikerjakan; sesi selesai ditolak', async ({ admin, anon }) => {
+  test('Ubah tes (admin) — link TETAP sama, tes baru ikut dikerjakan; sesudah keputusan ditolak', async ({ admin, anon }) => {
     const L = await buatLowonganUji(admin, { nama: 'Ubah Tes', tes: ['PAPI', 'DISC'] });
     const k = await buatKandidat(admin, L.id, 'Ubah Tes');
     await lolosCv(admin, k);
@@ -102,8 +102,11 @@ test.describe('6. Perubahan di tengah jalan', () => {
     const kode = (await hasilSesi(sesiId)).map((h) => h.testAttempt.testDefinition.code).sort();
     expect(kode).toEqual(['BELBIN', 'DISC', 'PAPI']);
 
-    // Sesi SELESAI → Ubah tes ditolak (409).
-    await ditolak(admin.api, `/api/hrd/sessions/${sesiId}`, { action: 'SESUAIKAN_TES', kode: ['PAPI', 'DISC', 'BELBIN', 'CFIT'], alasan: 'uji: tambah tes sesudah selesai' }, [409]);
+    // T012 (keputusan pemilik 16 November 2026): sesi SELESAI masih boleh ditambah
+    // tes selama kandidat di tab Psikotes (diuji di uji/keputusan-d). Yang ditolak
+    // adalah SESUDAH keputusan diambil.
+    await aksiSesi(admin.api, sesiId, { action: 'DECIDE', decision: 'INTERVIEW' });
+    await ditolak(admin.api, `/api/hrd/sessions/${sesiId}`, { action: 'SESUAIKAN_TES', kode: ['PAPI', 'DISC', 'BELBIN', 'CFIT'], alasan: 'uji: tambah tes sesudah keputusan' }, [400, 403, 409]);
   });
 
   test('prescreening dilepas SESUDAH "Lanjut" — gerbang tetap terbuka', async ({ admin }) => {
