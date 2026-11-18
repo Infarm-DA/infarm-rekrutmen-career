@@ -9,6 +9,7 @@ import {
   bagianIzin,
   bagianSudahSampai,
   bagianTersedia,
+  bedakanNamaKembar,
   satuLowonganSaja,
   type BagianHasil,
   type KandidatMassal,
@@ -90,7 +91,8 @@ export async function POST(req: Request) {
     return NextResponse.json({ message: 'Sesi tes tidak ditemukan.' }, { status: 404 });
   }
 
-  const kandidat: KandidatMassal[] = sesi.map((s) => {
+  const emailSesi = new Map(sesi.map((s) => [s.id, s.invitedEmail]));
+  const kandidatMentah: KandidatMassal[] = sesi.map((s) => {
     // Aturan & waktu yang SAMA dengan jalur per kandidat (`hasil-link.ts`).
     const bagian: BagianHasil[] = bagianTersedia(bahanHasilDari(s));
     const waktu = waktuBagianDari(s);
@@ -113,6 +115,9 @@ export async function POST(req: Request) {
       sudahDikirim,
     };
   });
+
+  // T022: nama kembar diberi email di dalam kurung supaya bisa dibedakan.
+  const kandidat = bedakanNamaKembar(kandidatMentah, (k) => emailSesi.get(k.sessionId) ?? null);
 
   /**
    * Dijaga di sini juga, bukan cuma di layar: panggilan langsung ke API tidak

@@ -29,6 +29,7 @@ import {
   PERINGATAN_IPSATIF,
   bagianBaru,
   bagianTersedia,
+  bedakanNamaKembar,
   bolehKirimHasil,
   HARI_BAWAAN,
   keadaanTautan,
@@ -999,6 +1000,19 @@ console.log('\n== Izin gabungan "Hasil tes" & tes teknis dibekukan (9i butir 8, 
     }),
     [],
   );
+}
+
+// T022: nama kembar di jendela massal diberi pembeda.
+{
+  const d = bedakanNamaKembar(
+    [
+      { id: 'a', nama: 'Budi', email: 'b1@contoh.test' },
+      { id: 'b', nama: 'budi ', email: 'b2@contoh.test' },
+      { id: 'c', nama: 'Sari', email: 's@contoh.test' },
+    ],
+    (x) => x.email,
+  ).map((x) => x.nama);
+  benar('T022: nama kembar diberi email, yang tunggal tidak diubah', d[0] === 'Budi (b1@contoh.test)' && d[1] === 'budi  (b2@contoh.test)' && d[2] === 'Sari');
 }
 
 // T100 (keputusan pemilik 16 November 2026): hasil di /u tanpa buka-tutup.

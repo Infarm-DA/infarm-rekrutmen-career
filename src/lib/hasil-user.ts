@@ -657,3 +657,17 @@ export function rencanaKirimMassal(
     jumlahSurat: kirim.reduce((n, b) => n + b.userIds.length, 0),
   };
 }
+
+/**
+ * T022 (18 November 2026): dua kandidat bernama sama di jendela massal tidak
+ * bisa dibedakan. Nama yang kembar diberi pembeda (biasanya email) di dalam
+ * kurung; nama yang tidak kembar tidak diubah.
+ */
+export function bedakanNamaKembar<T extends { nama: string }>(daftar: T[], pembeda: (t: T) => string | null): T[] {
+  const hitung = new Map<string, number>();
+  for (const t of daftar) hitung.set(t.nama.trim().toLowerCase(), (hitung.get(t.nama.trim().toLowerCase()) ?? 0) + 1);
+  return daftar.map((t) => {
+    const b = (hitung.get(t.nama.trim().toLowerCase()) ?? 0) > 1 ? pembeda(t) : null;
+    return b ? { ...t, nama: `${t.nama} (${b})` } : t;
+  });
+}

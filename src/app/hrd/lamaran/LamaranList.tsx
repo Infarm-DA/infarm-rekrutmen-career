@@ -51,7 +51,7 @@ import { mundurLewatTolakTawaran } from '@/lib/interview-aksi';
 import { bolehBatalMundur, type BolehKeputusan, type PilihanPindahPsikotes, type PilihanTidakLolos } from '@/lib/tidak-lolos';
 import type { ButirAntreanTersimpan } from '@/lib/kiriman';
 import { tabAntrean } from '@/lib/antrean-tab';
-import { satuLowonganSaja } from '@/lib/hasil-user';
+import { bedakanNamaKembar, satuLowonganSaja } from '@/lib/hasil-user';
 import type { BarisJawaban } from '@/lib/screening-tampil';
 import { keadaanScreening, type KeadaanScreening } from '@/lib/screening';
 import {
@@ -2706,6 +2706,16 @@ export default function LamaranList({
     setDilewati(null);
     setNotice(null);
     setMassalBusy({ selesai: 0, total: ids.length });
+    // T022: nama kembar di ringkasan diberi email supaya bisa dibedakan.
+    const namaMassal = new Map(
+      bedakanNamaKembar(
+        ids.map((id) => {
+          const it = items.find((x) => x.id === id);
+          return { id, nama: it?.applicantName ?? it?.applicantEmail ?? id, email: it?.applicantEmail ?? null };
+        }),
+        (x) => x.email,
+      ).map((x) => [x.id, x.nama]),
+    );
     const contoh = ids.length > 0 ? (typeof body === 'function' ? body(ids[0]) : body) : {};
     const judul =
       contoh.action === 'LOLOS_CV'
@@ -2748,9 +2758,8 @@ export default function LamaranList({
         }).catch(() => null);
         if (!res || !res.ok) {
           const json = res ? await res.json().catch(() => ({})) : {};
-          const nama = items.find((it) => it.id === id);
           (res?.status === 409 ? dilewati : gagal).push(
-            `${nama?.applicantName ?? nama?.applicantEmail ?? id}: ${json.message ?? (res ? 'gagal' : 'jaringan terputus')}`,
+            `${namaMassal.get(id) ?? id}: ${json.message ?? (res ? 'gagal' : 'jaringan terputus')}`,
           );
         }
         selesai += 1;
