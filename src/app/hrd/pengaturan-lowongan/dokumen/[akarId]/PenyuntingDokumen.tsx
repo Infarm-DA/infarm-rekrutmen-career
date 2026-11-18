@@ -851,7 +851,7 @@ export default function PenyuntingDokumen({
                   .filter((b) => !adalahJudul(b))
                   .map((b) => (
                     <option key={b} value={b}>
-                      {sebutanBentuk(peran, b)}
+                      {sebutanBentuk(peran, b, true)}
                     </option>
                   ))}
               </Pilihan>
@@ -1144,7 +1144,7 @@ function KartuPertanyaan({
           {nomor}
         </span>
         <span className="min-w-0 flex-1 truncate text-isi text-tinta">{p.label || '(pertanyaan belum ditulis)'}</span>
-        <Lencana>{sebutanBentuk(peran, p.bentuk)}</Lencana>
+        <Lencana>{sebutanBentuk(peran, p.bentuk, true)}</Lencana>
       </button>
     );
   }

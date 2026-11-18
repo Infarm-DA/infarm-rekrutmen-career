@@ -1282,6 +1282,10 @@ console.log('\nM1 — bulan & tahun, tautan bahan, petunjuk:');
     true,
   );
   sama('sebutan "Tautan hasil kerja" di tes teknis', sebutanBentuk('UJIAN', 'TAUTAN'), 'Link hasil kerja');
+  // T109: dua bentuk pilihan dibedakan di tempat keduanya berdampingan.
+  sama('T109: pilihan satu (rinci)', sebutanBentuk('PRESCREENING', 'PILIHAN_SATU', true), 'Pilihan ganda (satu jawaban)');
+  sama('T109: pilihan banyak (rinci)', sebutanBentuk('UJIAN', 'PILIHAN_BANYAK', true), 'Pilihan ganda (beberapa jawaban)');
+  sama('T109: tanpa rinci tetap "Pilihan ganda"', sebutanBentuk('UJIAN', 'PILIHAN_BANYAK'), 'Pilihan ganda');
 
   // Kunci yang sudah ada TIDAK hilang saat versi baru disimpan lewat penyunting.
   const pre: FormDraf = {

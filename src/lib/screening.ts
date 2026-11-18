@@ -213,7 +213,16 @@ export const BENTUK_UTAMA: Record<PeranForm, BentukJawaban[]> = {
  * `LABEL_BENTUK` tetap dipakai di tempat lain (layar tinjauan, pesan
  * pemeriksa); yang berbeda cuma kata yang dibaca HRD di pemilih jenis.
  */
-export function sebutanBentuk(peran: PeranForm, bentuk: BentukJawaban): string {
+export function sebutanBentuk(peran: PeranForm, bentuk: BentukJawaban, rinci = false): string {
+  /**
+   * T109 (18 November 2026): `rinci` membedakan pilihan satu & banyak — dipakai
+   * di tempat kedua bentuk tampil berdampingan (pemilih "Tempel banyak", lencana
+   * pertanyaan). Pemilih utama tidak memakainya: di sana "banyak" adalah centang.
+   */
+  if (rinci && (bentuk === 'PILIHAN_SATU' || bentuk === 'PILIHAN_BANYAK')) {
+    const dasar = peran === 'FORM' ? 'Pilihan' : 'Pilihan ganda';
+    return `${dasar} (${bentuk === 'PILIHAN_SATU' ? 'satu jawaban' : 'beberapa jawaban'})`;
+  }
   if (peran === 'FORM') {
     if (bentuk === 'PILIHAN_SATU' || bentuk === 'PILIHAN_BANYAK') return 'Pilihan';
     return LABEL_BENTUK[bentuk];
