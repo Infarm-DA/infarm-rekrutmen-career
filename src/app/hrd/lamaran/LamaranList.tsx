@@ -1631,7 +1631,10 @@ export default function LamaranList({
       }
     }
     if (it.tab !== 'INTERVIEW' && it.testSessionId && (!it.tanpaTes || adaPenilai) && bolehDiTab('TINJAU_HASIL')) {
-      tambah('TINJAU_HASIL', it.tab === 'PSIKOTES' && it.keadaan !== 'LINK_BARU_BELUM_DIKIRIM', (kelas) => (
+      // T063: link kedaluwarsa tanpa satu tes pun selesai — tidak ada hasil untuk
+      // ditinjau; tombol utamanya "Perpanjang link".
+      const kedaluwarsaKosong = it.keadaan === 'KEDALUWARSA' && it.tesSelesai === 0;
+      tambah('TINJAU_HASIL', it.tab === 'PSIKOTES' && it.keadaan !== 'LINK_BARU_BELUM_DIKIRIM' && !kedaluwarsaKosong, (kelas) => (
         <button onClick={() => bukaHasil(it.testSessionId!, it.tab, false)} className={kelas}>
           {it.tab === 'PSIKOTES' ? 'Tinjau hasil' : 'Tinjau hasil sebelumnya'}
         </button>
