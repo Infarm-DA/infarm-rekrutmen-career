@@ -15,7 +15,9 @@
  *  4. tanpa spasi (satu kata);
  *  5. ada huruf, dan semuanya huruf kecil;
  *  6. sama dengan bagian depan alamat email (besar-kecil huruf, spasi, titik,
- *     garis bawah, dan tanda hubung diabaikan).
+ *     garis bawah, dan tanda hubung diabaikan) — KECUALI nama itu sudah
+ *     berbentuk nama orang: dua kata atau lebih dan tidak huruf kecil semua
+ *     (T058, 18 November 2026: "Budi Santoso" dari budi.santoso@ bukan nama akun).
  *
  * Tanda HILANG begitu HRD menyimpan "Ubah data" (`applications.nama_dicek_pada`
  * terisi) — termasuk kalau namanya memang satu kata ("Budi"): HRD sudah
@@ -35,7 +37,8 @@ export function alasanCekNama(nama: string | null | undefined, email: string | n
   if (!/\s/.test(n)) alasan.push('satu kata');
   if (/\p{L}/u.test(n) && n === n.toLowerCase()) alasan.push('huruf kecil semua');
   const lokal = (email ?? '').split('@')[0] ?? '';
-  if (lokal && ratakan(n) === ratakan(lokal)) alasan.push('sama dengan alamat email');
+  const bentukNamaOrang = /\s/.test(n) && n !== n.toLowerCase();
+  if (lokal && !bentukNamaOrang && ratakan(n) === ratakan(lokal)) alasan.push('sama dengan alamat email');
   return alasan;
 }
 

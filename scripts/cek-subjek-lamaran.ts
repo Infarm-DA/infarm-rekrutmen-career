@@ -146,7 +146,11 @@ const KASUS_NAMA: { nama: string; email: string | null; tanda: boolean }[] = [
   { nama: 'dani pranayudha', email: null, tanda: true },
   { nama: 'Dani_Pranayudha', email: null, tanda: true },
   { nama: 'Dani', email: null, tanda: true },
-  { nama: 'Dani Pranayudha', email: 'danipranayudha@gmail.com', tanda: true },
+  // T058 (18 November 2026): nama berbentuk nama orang (dua kata, tidak huruf
+  // kecil semua) tidak ditandai walau sama dengan bagian depan email.
+  { nama: 'Dani Pranayudha', email: 'danipranayudha@gmail.com', tanda: false },
+  { nama: 'Budi Santoso', email: 'budi.santoso@contoh.test', tanda: false },
+  { nama: 'danipranayudha', email: 'danipranayudha@gmail.com', tanda: true },
   { nama: 'Dani Pranayudha', email: 'dani.p@gmail.com', tanda: false },
   { nama: "Siti Nur'aini", email: null, tanda: false },
   { nama: '   ', email: null, tanda: true },
