@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { IconGembok } from '@/app/hrd/_ui/Icons';
 import { useSiap } from '@/app/_ui/useSiap';
@@ -82,6 +82,21 @@ export default function PenilaianInterview({
   const [rekomendasi, setRekomendasi] = useState<RekomendasiInterview | ''>(milik?.rekomendasi ?? '');
   const [catatan, setCatatan] = useState(milik?.catatan ?? '');
   const [sibuk, setSibuk] = useState(false);
+  /**
+   * T098 + T104 (18 November 2026): sesudah server menerima penilaian, mode ubah
+   * baru ditutup SETELAH data baru tiba (router.refresh selesai). Sebelumnya
+   * kartu sempat menampilkan isi lama, atau kosong beberapa detik tanpa tanda.
+   * Selama menunggu, tombolnya bertuliskan "Menyimpan…".
+   */
+  const [memuatUlang, mulaiMuatUlang] = useTransition();
+  const [menunggu, setMenunggu] = useState(false);
+  useEffect(() => {
+    if (menunggu && !memuatUlang) {
+      setUbah(false);
+      setSibuk(false);
+      setMenunggu(false);
+    }
+  }, [menunggu, memuatUlang]);
   const [galat, setGalat] = useState<string | null>(null);
   // Isian mati sampai halaman siap (17 November 2026, uji klik di HP lambat):
   // penilai yang belum mengirim langsung melihat isiannya, dan radio yang ditekan
@@ -100,13 +115,13 @@ export default function PenilaianInterview({
       body: JSON.stringify({ rekomendasi, catatan }),
     }).catch(() => null);
     const json = (await res?.json().catch(() => ({}))) as { message?: string } | undefined;
-    setSibuk(false);
     if (!res?.ok) {
+      setSibuk(false);
       setGalat(json?.message ?? 'Penilaian belum terkirim. Periksa internet Anda, lalu kirim lagi.');
       return;
     }
-    setUbah(false);
-    router.refresh();
+    setMenunggu(true);
+    mulaiMuatUlang(() => router.refresh());
   }
 
   const mengisi = ubah && !terkunci && !bukaMulai;
@@ -220,7 +235,7 @@ export default function PenilaianInterview({
               title={siap ? masalah.join(' ') : 'Memuat…'}
               className="w-full rounded-[10px] bg-brand-600 px-4 py-[13px] text-[15px] font-semibold text-white hover:bg-brand-700 disabled:opacity-45 sm:w-auto sm:py-2"
             >
-              {!siap ? 'Memuat…' : sibuk ? 'Mengirim…' : milik ? 'Simpan perubahan' : 'Kirim penilaian'}
+              {!siap ? 'Memuat…' : sibuk ? 'Menyimpan…' : milik ? 'Simpan perubahan' : 'Kirim penilaian'}
             </button>
           </div>
         </div>
