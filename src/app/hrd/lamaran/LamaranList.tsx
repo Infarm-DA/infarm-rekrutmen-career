@@ -1201,15 +1201,26 @@ export default function LamaranList({
     const esc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setMenuFor(null);
     };
+    /**
+     * T057: klik ⋯ bisa ikut menggulir tabel (peramban membawa tombol yang
+     * ditekan ke dalam pandangan). Gulir dalam 300 ms pertama sesudah menu
+     * terbuka adalah akibat klik itu sendiri, bukan HRD yang menggulir — tidak
+     * menutup menu.
+     */
+    const dibukaPada = Date.now();
+    const gulir = (e: Event) => {
+      if (Date.now() - dibukaPada < 300) return;
+      tutup(e);
+    };
 
     window.addEventListener('mousedown', tutup, true);
     window.addEventListener('keydown', esc);
-    window.addEventListener('scroll', tutup, true);
+    window.addEventListener('scroll', gulir, true);
     window.addEventListener('resize', tutup);
     return () => {
       window.removeEventListener('mousedown', tutup, true);
       window.removeEventListener('keydown', esc);
-      window.removeEventListener('scroll', tutup, true);
+      window.removeEventListener('scroll', gulir, true);
       window.removeEventListener('resize', tutup);
     };
   }, [menuFor]);
