@@ -757,7 +757,7 @@ export function naskahBawaan(t: {
       return t.saluran === 'WHATSAPP'
         ? { perihal: null, isi: naskahScreeningWa({ ...penanda, berlakuSampai: '{{tenggat}}', adaNaskah: false }) }
         : {
-            perihal: 'Form Screening — Infarm',
+            perihal: 'Formulir prescreening Infarm', // T036 + temuan 5.2: pasangan isinya (prescreening tanpa SoW)
             isi: naskahScreeningEmail({ ...penanda, berlakuSampai: '{{tenggat}}', adaNaskah: false }),
           };
     case 'PRESCREENING_WA':

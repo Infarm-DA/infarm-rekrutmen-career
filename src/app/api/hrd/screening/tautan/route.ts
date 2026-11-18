@@ -143,7 +143,7 @@ export async function POST(req: Request) {
                 }).format(hasil.expiresAt),
               };
               return {
-                perihal: isiTemplateKiriman(t.perihal ?? 'Form Screening — Infarm', data).teks,
+                perihal: isiTemplateKiriman(t.perihal ?? 'Formulir prescreening Infarm', data).teks,
                 teks: isiTemplateKiriman(t.isi, data).teks,
               };
             })
