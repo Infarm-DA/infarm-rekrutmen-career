@@ -51,7 +51,15 @@ const galatKonsol: string[] = [];
 const DISENGAJA = /Failed to fetch|ERR_INTERNET_DISCONNECTED|net::ERR_|NetworkError/i;
 function pantau(page: Page, label: string) {
   page.on('console', (m) => {
-    if (m.type() === 'error' && !DISENGAJA.test(m.text())) galatKonsol.push(`[${label}] ${m.text().slice(0, 200)}`);
+    if (m.type() !== 'error' || DISENGAJA.test(m.text())) return;
+    // Keputusan pemilik 18/11: HANYA "Permissions policy violation" dari iframe
+    // pemutar YouTube (bukan dari aplikasi) yang diabaikan; dicatat di log.
+    const asal = m.location().url ?? '';
+    if (/^Permissions policy violation/.test(m.text()) && /^https:\/\/(www\.)?youtube(-nocookie)?\.com\//.test(asal)) {
+      console.log(`  (diabaikan, iframe YouTube) ${m.text().slice(0, 120)} @ ${asal.slice(0, 80)}`);
+      return;
+    }
+    galatKonsol.push(`[${label}] ${m.text().slice(0, 200)}${asal ? ` @ ${asal.slice(0, 80)}` : ''}`);
   });
   page.on('pageerror', (e) => {
     if (!DISENGAJA.test(e.message)) galatKonsol.push(`[${label}] pageerror ${e.message.slice(0, 200)}`);
