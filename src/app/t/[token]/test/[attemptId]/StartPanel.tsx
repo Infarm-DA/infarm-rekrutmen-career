@@ -7,6 +7,7 @@ import { InstruksiTampil } from '@/app/_ui/InstruksiTampil';
 import { PemutarVideo } from '@/app/_ui/PemutarVideo';
 import type { SumberVideo } from '@/lib/video-youtube';
 import { kelasTombol } from '@/app/hrd/_ui/Tombol';
+import { useSiap } from '@/app/_ui/useSiap';
 import { bersihkanKedaluwarsa } from './antrean-tersimpan';
 
 /**
@@ -50,6 +51,7 @@ export default function StartPanel({
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
+  const siap = useSiap();
   const [error, setError] = useState<string | null>(null);
 
   // K8a: simpanan antrean Kraepelin yang batas luarnya sudah lewat dibuang di
@@ -119,12 +121,14 @@ export default function StartPanel({
 
         {error && <p className="mt-4 rounded-lg bg-rose-50 p-3 text-dasar text-rose-700">{error}</p>}
 
+        {/* T052: klik sebelum halaman siap tidak diam — tombolnya mati bertulisan "Memuat…". */}
         <button
           onClick={start}
-          disabled={busy}
+          disabled={busy || !siap}
+          aria-busy={busy || !siap}
           className={kelasTombol('utama', 'besar', 'mt-6 w-full text-dasar')}
         >
-          {busy ? 'Memulai…' : 'Mulai tes sekarang'}
+          {!siap ? 'Memuat…' : busy ? 'Memulai…' : 'Mulai tes sekarang'}
         </button>
       </div>
     </main>
