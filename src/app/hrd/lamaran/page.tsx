@@ -893,8 +893,12 @@ export default async function LamaranPage({
           where: { jenis: JenisSurat.UNDANGAN_TEST, testSessionId: { in: idSesi } },
           // `tujuan` ikut dibaca supaya bisa disebut kalau suatu saat layar
           // perlu menampilkannya; `status` = saluran email di kolom Progres tes.
-          select: { testSessionId: true, tujuan: true, status: true },
+          select: { testSessionId: true, tujuan: true, status: true, percobaan: true, terkirimPada: true },
         });
+  // T007: berapa kali undangan tes sudah dikirim & kapan terakhir sampai ke server email.
+  const riwayatUndangan = new Map(
+    suratUndangan.map((m) => [m.testSessionId ?? '', { kali: m.percobaan, terakhir: m.terkirimPada?.toISOString() ?? null }]),
+  );
   const undanganTerkirim = new Map(suratUndangan.map((m) => [m.testSessionId ?? '', { tujuan: m.tujuan }]));
   /**
    * Sesi yang undangan tesnya pernah BENAR-BENAR terkirim lewat email, menurut
@@ -1207,6 +1211,7 @@ export default async function LamaranPage({
      * kata yang tepat — yang berguna di sana "Lihat link tes".
      */
     undanganPernahDikirim: Boolean(a.testSessionId && undanganTerkirim.has(a.testSessionId)),
+    riwayatUndangan: (a.testSessionId && riwayatUndangan.get(a.testSessionId)) || null,
 
     // Sesi TANPA TES — langsung dari Lolos CV ke interview (22 September
     // 2026). Tidak ada hasil tes yang bisa ditinjau, jadi tombolnya disembunyikan.

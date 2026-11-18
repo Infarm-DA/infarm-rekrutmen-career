@@ -216,6 +216,8 @@ export type LamaranItem = {
   tesKhusus: boolean;
   /** Undangan tesnya pernah dikirim aplikasi (bukan lewat WhatsApp). */
   undanganPernahDikirim: boolean;
+  /** T007: undangan tes dikirim N kali (percobaan), terakhir sampai ke server email pada. */
+  riwayatUndangan: { kali: number; terakhir: string | null } | null;
   /** Sesi tanpa tes: langsung dari Lolos CV ke interview (22 September 2026). */
   tanpaTes: boolean;
   /** Boleh "Tidak lolos" di tab Psikotes: formulir belum diisi, tes belum dimulai. */
@@ -1787,6 +1789,12 @@ export default function LamaranList({
                 <>
                   <strong>Linknya tetap yang lama</strong>, tidak ada link baru. Surat dikirim ke
                   alamat yang tercatat sekarang, termasuk yang baru dibetulkan lewat “Detail kandidat → Edit”.
+                  {it.riwayatUndangan && (
+                    <span className="mt-1 block">
+                      Undangan sudah dikirim {it.riwayatUndangan.kali} kali.
+                      {it.riwayatUndangan.terakhir && ` Terakhir ${tanggalJamWib(it.riwayatUndangan.terakhir)} WIB.`}
+                    </span>
+                  )}
                 </>
               ),
               jalankan: () => void kirimUlangUndangan(it),
@@ -7230,4 +7238,12 @@ function waktuTampil(iso: string): string {
     timeStyle: 'short',
     timeZone: 'Asia/Jakarta',
   }).format(new Date(iso));
+}
+
+/** "12/11/2026 pukul 10.05" — WIB, dd/mm/yyyy (T007). */
+function tanggalJamWib(iso: string): string {
+  const d = new Date(iso);
+  const tgl = new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Asia/Jakarta' }).format(d);
+  const jam = new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Jakarta' }).format(d);
+  return `${tgl} pukul ${jam.replace(':', '.')}`;
 }
