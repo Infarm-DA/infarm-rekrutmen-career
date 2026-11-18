@@ -23,7 +23,7 @@ import { AttemptStatus, ScoringMethod, SessionStatus, TestType } from '@prisma/c
 import { bolehKirimAttempt, jawabanLengkap } from '../src/lib/attempt-kirim';
 import { AMBANG_PESAN_KONEKSI, PESAN_KONEKSI, bacaStatusWaktu, jedaUlang } from '../src/lib/waktu-sinkron';
 import { TAB_BOLEH_PUTUSKAN } from '../src/lib/tahap';
-import { antreanSimpan, bacaStatusSimpan } from '../src/lib/simpan-berurut';
+import { antreanSimpan, bacaStatusSimpan, kirimSesudahAntrean, pesanMasihDikirim } from '../src/lib/simpan-berurut';
 import { antreanUrut, type HasilKirim } from '../src/lib/antrean-urut';
 import { tambahWaktuDitolak } from '../src/lib/attempt-status';
 import {
@@ -786,7 +786,12 @@ async function ujiAntreanSimpan() {
   for (const f of ['DiscRunner', 'PapiRunner', 'BelbinRunner', 'CfitRunner']) {
     const s = readFileSync(`src/app/t/[token]/test/[attemptId]/${f}.tsx`, 'utf8');
     benar(`${f}: antrean memakai jeda ulang`, /antreanSimpan<[^]*?jeda: jedaUlang/.test(s));
-    benar(`${f}: kirim menunggu jawaban yang belum tersimpan`, s.includes('.selesai(10_000)'));
+    // T041: DISC/PAPI/Belbin menunggu sampai antrean KOSONG lewat kirimSesudahAntrean();
+    // CFIT tetap menunggu 10 dtk (bagian waktunya sendiri).
+    benar(
+      `${f}: kirim menunggu jawaban yang belum tersimpan`,
+      f === 'CfitRunner' ? s.includes('.selesai(10_000)') : s.includes('kirimSesudahAntrean({') && s.includes('antrean: simpanBerurut,'),
+    );
     benar(`${f}: tidak lagi menelan galat jaringan sendiri`, !s.includes("'Jawaban terakhir gagal tersimpan. Periksa koneksi Anda.'"));
   }
 }
@@ -851,7 +856,56 @@ async function ujiAntreanUrut() {
   benar('kirim menunggu antrean habis sebelum submit', runner.includes('antrean.current?.kosong()'));
 }
 
-void ujiAntreanSimpan().then(ujiAntreanUrut).then(() => {
+/** T041: tombol kirim DISC/PAPI/Belbin — tunggu antrean kosong, ulangi galat sementara. */
+async function ujiKirimSesudahAntrean() {
+  console.log('\nT041 — kirim sesudah antrean kosong');
+  const tanpaTunggu = async () => {};
+  // Antrean yang baru kosong pada pengecekan ketiga.
+  let cek = 0;
+  const antrean = { selesai: async () => ++cek >= 3, sisa: () => 2 };
+  const kabar: (string | null)[] = [];
+  const r1 = await kirimSesudahAntrean({
+    antrean,
+    kirim: async () => new Response(null, { status: 200 }),
+    kabar: (p) => kabar.push(p),
+    tunggu: tanpaTunggu,
+    jeda: () => 0,
+  });
+  sama('antrean belum kosong → ditunggu, lalu terkirim', r1, 'ok');
+  benar('jumlah yang masih dikirim disebut selama menunggu', kabar.includes(pesanMasihDikirim(2)));
+  // Server 503 dua kali lalu berhasil.
+  let n = 0;
+  const r2 = await kirimSesudahAntrean({
+    antrean: { selesai: async () => true, sisa: () => 0 },
+    kirim: async () => new Response(null, { status: ++n < 3 ? 503 : 200 }),
+    kabar: () => {},
+    tunggu: tanpaTunggu,
+    jeda: () => 0,
+  });
+  sama('503 diulang sampai berhasil', [r2, n], ['ok', 3]);
+  const r3 = await kirimSesudahAntrean({
+    antrean: { selesai: async () => true, sisa: () => 0 },
+    kirim: async () => new Response(null, { status: 409 }),
+    kabar: () => {},
+    tunggu: tanpaTunggu,
+    jeda: () => 0,
+  });
+  sama('409 (sudah tertutup) = selesai', r3, 'ok');
+  let m = 0;
+  const r4 = await kirimSesudahAntrean({
+    antrean: { selesai: async () => true, sisa: () => 0 },
+    kirim: async () => {
+      m++;
+      return new Response(null, { status: 403 });
+    },
+    kabar: () => {},
+    tunggu: tanpaTunggu,
+    jeda: () => 0,
+  });
+  sama('403 (keputusan server) tidak diulang', [r4, m], ['gagal', 1]);
+}
+
+void ujiAntreanSimpan().then(ujiAntreanUrut).then(ujiKirimSesudahAntrean).then(() => {
   // --- Alur gabung psikotes + tes teknis (9i Tahap 6) ---
 {
   console.log('\nAlur gabung: gerbang tes teknis');

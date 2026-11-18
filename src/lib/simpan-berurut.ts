@@ -121,3 +121,46 @@ export function antreanSimpan<T>(
     },
   });
 }
+
+/**
+ * T041 (18 November 2026): "N jawaban masih dikirim. Tes dikirim otomatis
+ * begitu semuanya tersimpan." — pengganti PESAN_BELUM_TERSIMPAN di tombol kirim
+ * DISC/PAPI/Belbin. Kalimat lama menyalahkan koneksi padahal sebabnya sering
+ * server yang lambat, dan kandidat harus menekan kirim lagi sendiri.
+ */
+export function pesanMasihDikirim(n: number): string {
+  return `${n} jawaban masih dikirim. Tes dikirim otomatis begitu semuanya tersimpan.`;
+}
+
+/**
+ * Tombol "Selesai & kirim" DISC/PAPI/Belbin (T041). Menunggu antrean jawaban
+ * sampai KOSONG sambil menyebut jumlahnya — tanpa batas tunggu: batasnya waktu
+ * tes itu sendiri (server menutup attempt, runner pindah ke halaman selesai).
+ * Lalu mengirim; galat sementara (jaringan, 5xx, 429, 408) diulang berjeda,
+ * paling banyak 3 kali. 409 = sudah tertutup = selesai.
+ */
+export async function kirimSesudahAntrean(o: {
+  antrean: { selesai(batasMs: number): Promise<boolean>; sisa(): number };
+  kirim: () => Promise<Response>;
+  kabar: (pesan: string | null) => void;
+  tunggu: (ms: number) => Promise<void>;
+  jeda: (gagalBerturut: number) => number;
+}): Promise<'ok' | 'gagal'> {
+  while (!(await o.antrean.selesai(5_000))) o.kabar(pesanMasihDikirim(Math.max(1, o.antrean.sisa())));
+  o.kabar(null);
+  for (let n = 1; ; n++) {
+    let res: Response | null = null;
+    try {
+      res = await o.kirim();
+    } catch {
+      res = null;
+    }
+    if (res && (res.ok || res.status === 409)) return 'ok';
+    const sementara = !res || res.status >= 500 || res.status === 429 || res.status === 408;
+    if (!sementara || n >= 3) {
+      o.kabar(res ? 'Jawaban belum terkirim. Tekan Selesai & kirim lagi.' : 'Gagal mengirim. Periksa koneksi Anda lalu coba lagi.');
+      return 'gagal';
+    }
+    await o.tunggu(o.jeda(n));
+  }
+}

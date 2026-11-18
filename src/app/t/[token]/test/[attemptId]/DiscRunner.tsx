@@ -10,7 +10,7 @@ import { AMBANG_PESAN_KONEKSI, bacaStatusWaktu, jedaUlang } from '@/lib/waktu-si
 import {
   antreanSimpan,
   bacaStatusSimpan,
-  PESAN_BELUM_TERSIMPAN,
+  kirimSesudahAntrean,
   PESAN_SIMPAN_ULANG,
   type HasilSimpan,
 } from '@/lib/simpan-berurut';
@@ -203,23 +203,17 @@ export default function DiscRunner({
 
   async function submit() {
     setClosing(true);
-    if (!(await simpanBerurut.selesai(10_000))) {
+    // T041: menunggu antrean jawaban kosong (jumlahnya disebut), lalu mengirim
+    // dengan pengulangan untuk galat sementara. BUG-024 tetap: gagal = pesan.
+    const hasil = await kirimSesudahAntrean({
+      antrean: simpanBerurut,
+      kirim: () => fetch(`/api/candidate/${token}/attempt/${attemptId}/submit`, { method: 'POST' }),
+      kabar: setNotice,
+      tunggu: (ms) => new Promise((ok) => setTimeout(ok, ms)),
+      jeda: jedaUlang,
+    });
+    if (hasil === 'gagal') {
       setClosing(false);
-      setNotice(PESAN_BELUM_TERSIMPAN);
-      return;
-    }
-    let res: Response;
-    try {
-      res = await fetch(`/api/candidate/${token}/attempt/${attemptId}/submit`, { method: 'POST' });
-    } catch {
-      // BUG-024: tanpa ini tombolnya macet "menutup" tanpa pesan saat offline.
-      setClosing(false);
-      setNotice('Gagal mengirim. Periksa koneksi Anda lalu coba lagi.');
-      return;
-    }
-    if (!res.ok && res.status !== 409) {
-      setClosing(false);
-      setNotice('Jawaban belum terkirim. Tekan Selesai & kirim lagi.');
       return;
     }
     finish('submitted');
