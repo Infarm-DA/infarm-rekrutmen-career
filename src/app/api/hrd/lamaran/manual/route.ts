@@ -203,6 +203,31 @@ export async function POST(req: Request) {
     );
   }
 
+  /**
+   * T062 (18 November 2026): "Buat lamaran baru terpisah" (paksa) di tahap
+   * Psikotes untuk email yang sudah memegang link tes AKTIF ditolak — satu orang
+   * dengan dua link tes hidup bisa mengerjakan tes yang sama dua kali. Yang
+   * benar memakai lamaran yang sudah ada.
+   */
+  if (tahap === 'PSIKOTES' && paksa && !pakaiLamaranId) {
+    const aktif = await prisma.application.findFirst({
+      where: {
+        applicantEmail: (isi.applicantEmail ?? '').toLowerCase().trim(),
+        testSession: {
+          status: { in: ['PENDING', 'PROFILE_COMPLETED', 'IN_PROGRESS'] },
+          expiresAt: { gt: new Date() },
+        },
+      },
+      select: { id: true },
+    });
+    if (aktif) {
+      return NextResponse.json(
+        { message: 'Kandidat ini sudah punya link tes aktif. Pakai lamaran yang sudah ada.' },
+        { status: 409 },
+      );
+    }
+  }
+
   const catatan = catatanMasuk({ tahap, tanggal: isi.receivedAt ?? '', catatan: isi.note ?? '' });
 
   // ── Langkah 1: lamarannya ──────────────────────────────────────────────────
