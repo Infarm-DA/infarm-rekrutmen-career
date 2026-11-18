@@ -25,7 +25,7 @@ export const JENDELA_DIBUKA = {
   TINJAU_HASIL: 'Tinjau hasil',
   TINJAU_JAWABAN: 'Tinjau jawaban',
   TIDAK_LOLOS: 'Tidak lolos',
-  SESUAIKAN_TES: 'Sesuaikan tes',
+  SESUAIKAN_TES: 'Ubah tes',
 } as const;
 
 export type JendelaDibuka = keyof typeof JENDELA_DIBUKA;

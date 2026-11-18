@@ -77,10 +77,13 @@ export default function JendelaSesuaikanTes({
   const [alasan, setAlasan] = useState('');
   const [berlakuSampai, setBerlakuSampai] = useState('');
   const [sibuk, setSibuk] = useState(false);
+  /** T111: dinaikkan sesudah simpan DITOLAK — susunan yang berlaku dibaca ulang. */
+  const [muatKe, setMuatKe] = useState(0);
 
   // Bahan awal: susunan yang berlaku sekarang.
   useEffect(() => {
     let batal = false;
+    void muatKe;
     void minta(sesiId, { action: 'PRATINJAU_SESUAIKAN' }).then(({ ok, json }) => {
       if (batal) return;
       if (!ok) {
@@ -94,7 +97,7 @@ export default function JendelaSesuaikanTes({
     return () => {
       batal = true;
     };
-  }, [sesiId]);
+  }, [sesiId, muatKe]);
 
   // Perubahannya dibaca ULANG dari server tiap kali centangnya berubah — aturan
   // yang sama dengan pelaksananya, bukan hitungan kedua di layar.
@@ -160,6 +163,9 @@ export default function JendelaSesuaikanTes({
     setSibuk(false);
     if (!ok) {
       setError(json.message ?? 'Tes gagal diubah. Coba lagi.');
+      // T111 (18 November 2026): admin lain mungkin sudah mengubahnya — jendela
+      // ini menampilkan susunan terbaru, bukan yang dibaca saat dibuka.
+      setMuatKe((n) => n + 1);
       return;
     }
     berhasil({
