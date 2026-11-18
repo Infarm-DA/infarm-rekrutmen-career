@@ -1064,9 +1064,15 @@ function PilihUrut({
   ubah: (ids: string[]) => void;
   geser: <T>(daftar: T[], dari: number, ke: number) => T[];
 }) {
+  // T108 (18 November 2026): kartu yang dipilih tampil MENURUT NOMOR URUTNYA,
+  // lalu yang belum dipilih dalam urutan asal — nomor kerja dan letak kartu sepakat.
+  const tampil = [
+    ...terpilih.map((k) => pilihan.find((p) => p.kunci === k)).filter((p): p is (typeof pilihan)[number] => Boolean(p)),
+    ...pilihan.filter((p) => !terpilih.includes(p.kunci)),
+  ];
   return (
     <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
-      {pilihan.map((p) => {
+      {tampil.map((p) => {
         const urutan = terpilih.indexOf(p.kunci);
         const dicentang = urutan >= 0;
         return (
