@@ -151,6 +151,7 @@ async function main() {
   const { namaTesDisebut } = await import('../src/lib/nama-tes');
   const { statusLowongan } = await import('../src/lib/lowongan');
   const { alasanMundur } = await import('../src/lib/alasan-mundur');
+  const { PENANDA_DITERUSKAN_AWAL } = await import('../src/lib/masuk-tahap');
 
   const sekarang = new Date();
 
@@ -332,7 +333,7 @@ async function main() {
     // jalan yang SAH melewati gerbang.
     const LEWAT_GERBANG = 'tahap sebelumnya diproses di luar aplikasi';
     const temuan = baris.filter((a) => {
-      if (a.note?.includes(LEWAT_GERBANG)) return false;
+      if (a.note?.includes(LEWAT_GERBANG) || a.note?.includes(PENANDA_DITERUSKAN_AWAL)) return false;
       const l = untukTab(a, paketPer);
       return !bolehKirimPsikotes({ paket: l.paket, prescreening: l.prescreening, formKandidat: l.formKandidat });
     });

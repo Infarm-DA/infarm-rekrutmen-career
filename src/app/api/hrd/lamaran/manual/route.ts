@@ -228,7 +228,12 @@ export async function POST(req: Request) {
     }
   }
 
-  const catatan = catatanMasuk({ tahap, tanggal: isi.receivedAt ?? '', catatan: isi.note ?? '' });
+  const catatan = catatanMasuk({
+    tahap,
+    tanggal: isi.receivedAt ?? '',
+    catatan: isi.note ?? '',
+    diteruskan: Boolean(pakaiLamaranId),
+  });
 
   // ── Langkah 1: lamarannya ──────────────────────────────────────────────────
   let lamaranId: string;

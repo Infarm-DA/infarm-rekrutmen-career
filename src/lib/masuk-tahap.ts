@@ -218,11 +218,23 @@ export function periksaMasukTahap(isi: IsianMasuk, sekarang: Date): HasilPeriksa
  * dipotong. Yang dipotong berhenti bisa dibaca justru pada bagian yang
  * menerangkan asal-usul orangnya.
  */
-export function catatanMasuk(isi: Pick<IsianMasuk, 'tahap' | 'tanggal' | 'catatan'>): string {
+export function catatanMasuk(
+  isi: Pick<IsianMasuk, 'tahap' | 'tanggal' | 'catatan'> & {
+    /**
+     * T110 (18 November 2026): lamaran yang SUDAH ADA di aplikasi diteruskan
+     * lewat "Pakai lamaran ini" — tahap sebelumnya tidak diproses di luar.
+     */
+    diteruskan?: boolean;
+  },
+): string {
   const catatan = isi.catatan.trim();
   if (isi.tahap === 'BELUM_SCREENING') return catatan;
 
   const label = TAHAP_MASUK.find((t) => t.kunci === isi.tahap)?.label ?? isi.tahap;
+  if (isi.diteruskan) {
+    const penanda = `${PENANDA_DITERUSKAN_AWAL} ${label} dari Input lamaran.`;
+    return catatan ? `${penanda}\n${catatan}` : penanda;
+  }
   const tanggal = tanggalNyata(isi.tanggal.trim());
   const kapan = tanggal
     ? ` sejak ${new Intl.DateTimeFormat('id-ID', {
@@ -234,6 +246,9 @@ export function catatanMasuk(isi: Pick<IsianMasuk, 'tahap' | 'tanggal' | 'catata
   const penanda = `Dimasukkan langsung di tahap ${label}. Tahap sebelumnya diproses di luar aplikasi${kapan}.`;
   return catatan ? `${penanda}\n${catatan}` : penanda;
 }
+
+/** Awal penanda T110 — dikenali `cek:konsistensi` sebagai jalan sah melewati gerbang. */
+export const PENANDA_DITERUSKAN_AWAL = 'Dipindahkan langsung ke tahap';
 
 // ============================================================
 // G5 (24 Oktober 2026): siapa yang BOLEH ditandai lolos CV

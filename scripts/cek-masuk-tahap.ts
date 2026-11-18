@@ -273,6 +273,14 @@ benar(
 );
 
 benar(
+  'T110: lamaran yang diteruskan dari aplikasi tidak disebut "diproses di luar aplikasi"',
+  (() => {
+    const t = catatanMasuk({ tahap: 'PSIKOTES', tanggal: '2026-08-20', catatan: '', diteruskan: true });
+    return t === 'Dipindahkan langsung ke tahap Psikotes dari Input lamaran.' && !t.includes('di luar aplikasi');
+  })(),
+);
+
+benar(
   'tanpa catatan HRD, penandanya tetap sendirian tanpa baris kosong',
   !catatanMasuk({ tahap: 'PSIKOTES', tanggal: '2026-08-20', catatan: '' }).includes('\n'),
 );
