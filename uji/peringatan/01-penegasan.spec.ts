@@ -124,7 +124,7 @@ test('halaman sesi: Tambah waktu, Perpanjang, Cabut, Aktifkan kembali', async ({
   // kandidat di tab Psikotes/Tes teknis; "lanjut interview" memindahkannya ke Interview,
   // jadi Cabut sengaja tidak ada lagi di sini (dikunci uji/audit/keputusan-tahap.ts).
   await expect(page.getByRole('button', { name: 'Cabut', exact: true })).toHaveCount(0);
-  await expect(page.getByText(/kandidat ini sudah di tahap Interview/)).toBeVisible();
+  await expect(page.getByText(/Kandidat ini sudah di tahap Interview/)).toBeVisible();
   await foto(page, '06-cabut-tidak-ada');
 
   // Halaman hasil: Tandai untuk review SPV HRD — jendela, bukan window.prompt.
