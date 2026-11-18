@@ -16,7 +16,7 @@ import type { KeadaanRiwayat } from './riwayat-aturan';
 import type { TabLamaran } from './tahap';
 import { teksAlasanTidakLolos } from './alasan-tidak-lolos';
 import { SELECT_TIDAK_HADIR, tidakHadirSesi } from './hitung-tab';
-import { bolehHapusTidakHadir, bolehPindahOffering, bolehTandaiTidakHadir } from './interview-aksi';
+import { bolehHapusTidakHadir, bolehHasilInterview, bolehPindahOffering, bolehTandaiTidakHadir } from './interview-aksi';
 
 /**
  * Penulisan `hiring_progress` + riwayat tahap lamaran yang memegang sesinya
@@ -101,7 +101,7 @@ export function tulisTanggal(d: Date | null | undefined): string {
 async function muatProgress(sessionId: string) {
   const sesi = await prisma.testSession.findUnique({
     where: { id: sessionId },
-    select: { id: true, hiringDecision: true, progress: true },
+    select: { id: true, hiringDecision: true, interviewAt: true, progress: true },
   });
   if (!sesi) throw new SessionActionError('Sesi tidak ditemukan.');
   return sesi;
@@ -110,10 +110,11 @@ async function muatProgress(sessionId: string) {
 /**
  * Mencatat hasil wawancara.
  *
- * Tidak mensyaratkan jadwal interview sudah diatur di aplikasi. Wawancara nyata
- * kerap terjadi lewat telepon atau diatur di luar sistem, dan menolak
- * pencatatannya hanya karena jadwalnya tidak ada di sini akan membuat HRD
- * berhenti memakai fitur ini sama sekali.
+ * Sejak T087 (keputusan pemilik 16 November 2026) Lolos, Lanjut putaran, dan
+ * Tidak hadir butuh jadwal yang jam mulainya sudah lewat — aturan yang sama
+ * dengan tombol "Pindahkan ke Offering" (`bolehHasilInterview()`). Jadwal
+ * interview di luar aplikasi dicatat dulu lewat "Sudah dikabari di luar
+ * aplikasi". "Tidak lolos" tidak dijaga jamnya.
  *
  * Alasan wajib untuk hasil "tidak lolos" — prinsip yang sama dengan keputusan
  * setelah test: tanpa itu, pertanyaan "kenapa saya tidak lanjut" beberapa bulan
@@ -150,6 +151,10 @@ export async function setHasilInterview(args: {
         'mencabut hasil wawancara.',
     );
   }
+
+  // T087: hasil yang menyatakan interview sudah terjadi hanya sesudah jam mulai.
+  const jam = bolehHasilInterview(hasil, sesi.interviewAt, new Date());
+  if (!jam.boleh) throw new SessionActionError(jam.sebab);
 
   const alasan = (catatan ?? '').trim();
   const kode = hasil === InterviewOutcome.FAILED ? (args.alasanKode ?? null) : null;

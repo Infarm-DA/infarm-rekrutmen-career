@@ -50,7 +50,7 @@ import {
   type Tahap,
 } from '../src/lib/tahap';
 import { tabLamaranLabel } from '../src/lib/labels';
-import { bolehHapusTidakHadir, bolehPindahOffering, bolehTandaiTidakHadir, type DasarAksiInterview } from '../src/lib/interview-aksi';
+import { bolehHapusTidakHadir, bolehHasilInterview, bolehPindahOffering, bolehTandaiTidakHadir, type DasarAksiInterview } from '../src/lib/interview-aksi';
 import { isiKolomKhusus, JUDUL_KHUSUS, KOLOM_PAKEM, LEBAR_DASAR, TINGGI_BARIS, TINGGI_BILAH, type BahanKolomKhusus } from '../src/lib/kerangka-tabel';
 import { dasarTidakLolos } from '../src/lib/hitung-tab';
 import { readFileSync } from 'node:fs';
@@ -2549,8 +2549,15 @@ console.log('\nTombol yang dibuang dari tab Psikotes & Tes teknis (9h butir 2):'
   // menyarankan kedua jalan keluar.
   sesuai('ke Offering: bertanda tidak hadir → dilewati, pesan menyarankan Jadwalkan ulang / Hapus tanda', jawab(bolehPindahOffering(d({ tidakHadir: true }), jam)), 'Bertanda tidak hadir. Pilih “Jadwalkan ulang”, atau “Hapus tanda tidak hadir” kalau tandanya keliru.');
   sesuai('ke Offering: di luar tab Interview → dilewati', bolehPindahOffering(d({ tab: 'PSIKOTES' }), jam).boleh, false);
+  // T087: hasil interview lewat INTERVIEW_OUTCOME ikut dijaga jam mulai (server).
+  sesuai('T087 hasil Lolos sebelum jam mulai → ditolak', jawab(bolehHasilInterview('PASSED', nanti, jam)), 'Interviewnya belum dimulai.');
+  sesuai('T087 hasil Tidak hadir sebelum jam mulai → ditolak', bolehHasilInterview('NO_SHOW', nanti, jam).boleh, false);
+  sesuai('T087 hasil Lanjut putaran tanpa jadwal → ditolak', jawab(bolehHasilInterview('NEXT_ROUND', null, jam)), 'Belum ada jadwal interview.');
+  sesuai('T087 hasil Lolos sesudah jam mulai → boleh', bolehHasilInterview('PASSED', d().interviewAt, jam).boleh, true);
+  sesuai('T087 Tidak lolos & mencabut tidak dijaga jam', bolehHasilInterview('FAILED', nanti, jam).boleh && bolehHasilInterview(null, null, jam).boleh, true);
   // Layar & server memakai aturan yang SAMA (bukan salinan).
   const pl = readFileSync('src/lib/pipeline.ts', 'utf8');
+  sesuai('T087 server: setHasilInterview memakai bolehHasilInterview()', pl.includes('bolehHasilInterview(hasil, sesi.interviewAt, new Date())'), true);
   sesuai('server: tanda tidak hadir memakai interview-aksi', pl.includes('bolehTandaiTidakHadir(dasar, sekarang)') && pl.includes('bolehHapusTidakHadir(dasar)'), true);
   sesuai('server: ke Offering memakai interview-aksi lalu setHasilInterview PASSED', pl.includes('bolehPindahOffering(') && pl.includes('hasil: InterviewOutcome.PASSED'), true);
   sesuai('server: tanda/hapus tercatat di riwayat beserta siapa', pl.includes("keadaan: tandai ? 'tidak_hadir' : 'tidak_hadir_dihapus',") && pl.includes('olehId,'), true);

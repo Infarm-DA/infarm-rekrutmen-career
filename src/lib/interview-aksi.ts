@@ -66,3 +66,22 @@ export function bolehPindahOffering(d: DasarAksiInterview, sekarang: Date): Bole
   }
   return { boleh: true };
 }
+
+/**
+ * Hasil interview yang menyatakan interview SUDAH TERJADI — Lolos (= ke
+ * Offering), Lanjut putaran berikutnya, Tidak hadir — hanya sesudah jam mulai
+ * (T087, keputusan pemilik 16 November 2026). Dulu yang dijaga hanya tombol
+ * "Pindahkan ke Offering"; `INTERVIEW_OUTCOME` di route sesi tidak memeriksa jam
+ * sama sekali, jadi panggilan langsung bisa melewatinya. "Tidak lolos" tidak
+ * dijaga: keputusan menolak boleh diambil sebelum interview.
+ */
+export function bolehHasilInterview(
+  hasil: 'PASSED' | 'NEXT_ROUND' | 'NO_SHOW' | 'FAILED' | null,
+  interviewAt: Date | null,
+  sekarang: Date,
+): BolehAksi {
+  if (hasil !== 'PASSED' && hasil !== 'NEXT_ROUND' && hasil !== 'NO_SHOW') return { boleh: true };
+  if (!interviewAt) return { boleh: false, sebab: 'Belum ada jadwal interview.' };
+  if (!interviewSudahMulai(interviewAt, sekarang)) return { boleh: false, sebab: 'Interviewnya belum dimulai.' };
+  return { boleh: true };
+}
