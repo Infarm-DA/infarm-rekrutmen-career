@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { Lipat } from './Lipat';
 import { pilihKombinasiKraepelin } from '@/lib/kraepelin-interpretasi-baca';
 import { polaKraepelin } from '@/lib/kraepelin-pola';
 import type { IsiTafsirKraepelin } from '@/lib/tafsir';
@@ -322,10 +323,12 @@ export function KraepelinGridProfile({
       {/* Kolom-kolom antara pada lembar kerja HRD. Ditampilkan supaya hasil di
           layar bisa disandingkan baris demi baris dengan berkas Excel mereka —
           tapi ketiganya TIDAK ikut menentukan nilai di aplikasi. */}
-      <details className="mt-3">
-        <summary className="cursor-pointer text-meta text-tinta-redup">
-          Angka pembanding lembar kerja (tidak menentukan nilai)
-        </summary>
+      <Lipat
+        tetap={untukUser}
+        className="mt-3"
+        kelasRingkas="cursor-pointer text-meta text-tinta-redup"
+        ringkas="Angka pembanding lembar kerja (tidak menentukan nilai)"
+      >
         <div className="mt-2 overflow-x-auto">
           <table className="w-full text-meta">
             <tbody className="tabular-nums">
@@ -368,7 +371,7 @@ export function KraepelinGridProfile({
             hitungan Excel HRD.
           </p>
         )}
-      </details>
+      </Lipat>
 
       {/* Hanya v1 (perpindahan OTOMATIS). Di sana selisih pindah memang tidak
           menyentuh nilai, jadi kalimat "nilainya tidak dikurangi" benar. Pada

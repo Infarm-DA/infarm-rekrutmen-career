@@ -1,4 +1,5 @@
 import { PUTIH, ZINC } from '@/lib/warna';
+import { Lipat } from './Lipat';
 import { IconSaring } from '../../_ui/Icons';
 /**
  * Hasil PAPI Kostick (mockup `Hasil-PAPI`, 23 Oktober 2026 — M3).
@@ -112,7 +113,9 @@ function Kode({ children }: { children: React.ReactNode }) {
 }
 
 /** Panah lipatan — satu bentuk untuk semua `<details>` di kartu ini. */
-function Panah({ grup }: { grup: 'group-open:rotate-90' | 'group-open/f:rotate-90' | 'group-open/m:rotate-90' }) {
+function Panah({ grup, tetap = false }: { grup: 'group-open:rotate-90' | 'group-open/f:rotate-90' | 'group-open/m:rotate-90'; tetap?: boolean }) {
+  // /u (T100): tanpa buka-tutup, jadi tanpa panah.
+  if (tetap) return null;
   return (
     <span aria-hidden className={`text-meta text-zinc-400 transition ${grup}`}>
       ▶
@@ -221,50 +224,65 @@ export function PapiProfile({
           ))}
         </div>
 
-        <details className="group mt-2" open={semuaTerbuka || undefined}>
-          <summary className="flex cursor-pointer list-none items-center gap-2 text-isi font-medium text-zinc-600 hover:text-tinta">
-            <Panah grup="group-open:rotate-90" />
-            Tampilkan radar
-          </summary>
+        <Lipat
+          tetap={semuaTerbuka}
+          className="group mt-2"
+          kelasRingkas="flex cursor-pointer list-none items-center gap-2 text-isi font-medium text-zinc-600 hover:text-tinta"
+          ringkas={
+            <>
+              <Panah grup="group-open:rotate-90" tetap={semuaTerbuka} />
+              {semuaTerbuka ? 'Radar' : 'Tampilkan radar'}
+            </>
+          }
+        >
           <div className="mt-2 flex justify-center">
             <RadarChart factors={factors} maksimal={maksimal} />
           </div>
-        </details>
+        </Lipat>
       </section>
 
       {area.map((a, i) => (
-        <details
+        <Lipat
           key={a.name}
+          tetap={semuaTerbuka}
+          terbuka={i === 0}
           className="group rounded-xl border border-zinc-100 bg-white shadow-kartu"
-          open={semuaTerbuka || i === 0 || undefined}
+          kelasRingkas="flex cursor-pointer list-none items-center gap-2 px-5 py-3.5"
+          ringkas={
+            <>
+              <Panah grup="group-open:rotate-90" tetap={semuaTerbuka} />
+              <span className={`flex-auto ${KELAS_LABEL}`}>{a.name}</span>
+              <span className="text-meta text-tinta-redup">{a.members.map((f) => f.dimension).join(' · ')}</span>
+            </>
+          }
         >
-          <summary className="flex cursor-pointer list-none items-center gap-2 px-5 py-3.5">
-            <Panah grup="group-open:rotate-90" />
-            <span className={`flex-auto ${KELAS_LABEL}`}>{a.name}</span>
-            <span className="text-meta text-tinta-redup">{a.members.map((f) => f.dimension).join(' · ')}</span>
-          </summary>
           <div className="space-y-2 border-t border-zinc-100 px-5 pb-4 pt-3">
             {a.description && (
               <p className="max-w-[110ch] text-isi leading-relaxed text-zinc-700">{a.description}</p>
             )}
             <div>
               {a.members.map((f, j) => (
-                <FactorCard key={f.dimension} factor={f} terbuka={semuaTerbuka || j === 0} />
+                <FactorCard key={f.dimension} factor={f} terbuka={j === 0} tetap={semuaTerbuka} />
               ))}
             </div>
           </div>
-        </details>
+        </Lipat>
       ))}
     </div>
   );
 }
 
-function FactorCard({ factor: f, terbuka }: { factor: PapiFactor; terbuka: boolean }) {
+function FactorCard({ factor: f, terbuka, tetap }: { factor: PapiFactor; terbuka: boolean; tetap: boolean }) {
   return (
-    <details className="group/f border-t border-zinc-100 first:border-0" open={terbuka || undefined}>
-      <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-x-3 gap-y-1 py-3">
+    <Lipat
+      tetap={tetap}
+      terbuka={terbuka}
+      className="group/f border-t border-zinc-100 first:border-0"
+      kelasRingkas="flex cursor-pointer list-none flex-wrap items-center justify-between gap-x-3 gap-y-1 py-3"
+      ringkas={
+        <>
         <span className="flex items-center gap-2">
-          <Panah grup="group-open/f:rotate-90" />
+          <Panah grup="group-open/f:rotate-90" tetap={tetap} />
           <span className="text-[15px] font-semibold text-tinta">{f.name}</span>
           <Kode>{f.dimension}</Kode>
         </span>
@@ -276,8 +294,9 @@ function FactorCard({ factor: f, terbuka }: { factor: PapiFactor; terbuka: boole
             </span>
           )}
         </span>
-      </summary>
-
+        </>
+      }
+    >
       <div className="space-y-3 pb-4">
         <Bilah f={f} />
 
@@ -309,21 +328,27 @@ function FactorCard({ factor: f, terbuka }: { factor: PapiFactor; terbuka: boole
          * tidak ada yang ditandai "berlaku". Isinya tidak berubah, hanya dilipat.
          */}
         <div className="space-y-2">
-          <Meaning title="Kalau skornya rendah" items={f.artiSkorRendah} />
-          <Meaning title="Kalau skornya tinggi" items={f.artiSkorTinggi} />
+          <Meaning title="Kalau skornya rendah" items={f.artiSkorRendah} tetap={tetap} />
+          <Meaning title="Kalau skornya tinggi" items={f.artiSkorTinggi} tetap={tetap} />
         </div>
       </div>
-    </details>
+    </Lipat>
   );
 }
 
-function Meaning({ title, items }: { title: string; items: string[] }) {
+function Meaning({ title, items, tetap }: { title: string; items: string[]; tetap: boolean }) {
   return (
-    <details className="group/m rounded-lg border border-zinc-200 bg-zinc-50">
-      <summary className="flex cursor-pointer list-none items-center gap-2 px-3.5 py-2.5">
-        <Panah grup="group-open/m:rotate-90" />
-        <span className={KELAS_LABEL}>{title}</span>
-      </summary>
+    <Lipat
+      tetap={tetap}
+      className="group/m rounded-lg border border-zinc-200 bg-zinc-50"
+      kelasRingkas="flex cursor-pointer list-none items-center gap-2 px-3.5 py-2.5"
+      ringkas={
+        <>
+          <Panah grup="group-open/m:rotate-90" tetap={tetap} />
+          <span className={KELAS_LABEL}>{title}</span>
+        </>
+      }
+    >
       <div className="px-3.5 pb-3">
         {items.length === 0 ? (
           <p className="text-meta text-tinta-redup">Belum diisi.</p>
@@ -338,7 +363,7 @@ function Meaning({ title, items }: { title: string; items: string[] }) {
           </ul>
         )}
       </div>
-    </details>
+    </Lipat>
   );
 }
 

@@ -214,7 +214,7 @@ export function ProfilHasil({
     return selves.length > 0 ? (
       <div className="space-y-2">
         {catatanIpsatif && <p className="text-meta text-tinta-redup">{catatanIpsatif}</p>}
-        <DiscProfileCards profiles={selves} tanpaProfil={untukUser ? DISC_TANPA_PROFIL_USER : undefined} />
+        <DiscProfileCards profiles={selves} tanpaProfil={untukUser ? DISC_TANPA_PROFIL_USER : undefined} tetap={untukUser} />
       </div>
     ) : null;
   }

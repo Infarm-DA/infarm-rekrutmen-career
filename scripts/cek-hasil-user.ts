@@ -1001,5 +1001,19 @@ console.log('\n== Izin gabungan "Hasil tes" & tes teknis dibekukan (9i butir 8, 
   );
 }
 
+// T100 (keputusan pemilik 16 November 2026): hasil di /u tanpa buka-tutup.
+{
+  console.log('\nT100 — /u tanpa lipatan');
+  const D = 'src/app/hrd/results/[resultId]';
+  const tanpaKomentar = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+  const papi = tanpaKomentar(readFileSync(`${D}/PapiProfile.tsx`, 'utf8'));
+  const disc = tanpaKomentar(readFileSync(`${D}/DiscProfile.tsx`, 'utf8'));
+  const kr = tanpaKomentar(readFileSync(`${D}/KraepelinGridProfile.tsx`, 'utf8'));
+  benar('T100: kartu PAPI & DISC tidak menulis <details> sendiri (lewat Lipat)', !papi.includes('<details') && !disc.includes('<details'));
+  benar('T100: <details> Kraepelin yang tersisa hanya bagian HRD (!untukUser)', (kr.match(/<details/g) ?? []).length === 1 && /!untukUser &&[^\n]*\n\s*<details/.test(kr));
+  const ph = readFileSync('src/app/hrd/_ui/ProfilHasil.tsx', 'utf8');
+  benar('T100: /u meneruskan "tetap" ke PAPI dan DISC', ph.includes('semuaTerbuka={untukUser}') && ph.includes('tetap={untukUser}'));
+}
+
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
 if (gagal > 0) process.exitCode = 1;

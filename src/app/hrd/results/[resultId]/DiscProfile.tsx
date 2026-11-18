@@ -1,4 +1,5 @@
 import { BRAND, PUTIH, TINTA, ZINC } from '@/lib/warna';
+import { Lipat } from './Lipat';
 /**
  * Hasil DISC: tiga grafik profil bersebelahan, mengikuti bentuk lembar kerja HRD
  * (GRAPH 1 MOST / GRAPH 2 LEAST / GRAPH 3 CHANGE) beserta rujukan kepribadiannya.
@@ -75,7 +76,16 @@ const tickLabel = (v: number) => v.toLocaleString('id-ID').replace('-', '−');
  * 2026): di sana peringatan engine sengaja disembunyikan, jadi "—" saja tidak
  * menerangkan apa pun. Layar HRD tetap "—" + peringatan "perlu penilaian psikolog".
  */
-export function DiscProfileCards({ profiles, tanpaProfil }: { profiles: LineProfile[]; tanpaProfil?: string }) {
+export function DiscProfileCards({
+  profiles,
+  tanpaProfil,
+  tetap = false,
+}: {
+  profiles: LineProfile[];
+  tanpaProfil?: string;
+  /** /u (T100): "Profesi yang sesuai" langsung terbuka, tanpa buka-tutup. */
+  tetap?: boolean;
+}) {
   return (
     <div className="grid gap-4 lg:grid-cols-3">
       {profiles.map((p) => {
@@ -121,15 +131,23 @@ export function DiscProfileCards({ profiles, tanpaProfil }: { profiles: LineProf
               )}
 
               {p.professions && (
-                <details className="group mt-3">
-                  <summary className="flex cursor-pointer list-none items-center gap-2 text-meta font-medium text-zinc-600 hover:text-tinta">
-                    <span aria-hidden className="text-zinc-400 transition group-open:rotate-90">
-                      ▶
-                    </span>
-                    Profesi yang sesuai
-                  </summary>
+                <Lipat
+                  tetap={tetap}
+                  className="group mt-3"
+                  kelasRingkas="flex cursor-pointer list-none items-center gap-2 text-meta font-medium text-zinc-600 hover:text-tinta"
+                  ringkas={
+                    <>
+                      {!tetap && (
+                        <span aria-hidden className="text-zinc-400 transition group-open:rotate-90">
+                          ▶
+                        </span>
+                      )}
+                      Profesi yang sesuai
+                    </>
+                  }
+                >
                   <p className="mt-1 text-meta leading-relaxed text-zinc-600">{p.professions}</p>
-                </details>
+                </Lipat>
               )}
             </article>
           </div>
