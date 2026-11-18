@@ -331,7 +331,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         perihal: b.perihal ?? 'Pemberitahuan Hasil Seleksi — Infarm',
         isi: b.isi,
       },
-      { namaTesTambahan: await namaTesDb() },
+      { namaTesTambahan: await namaTesDb(), untukKirim: true },
     );
     if (tolak.length > 0) throw new AksiLamaranError(tolak.join(' '), 400);
     const pidPesan = posisiId ?? lamaran!.positionId;

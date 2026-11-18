@@ -320,7 +320,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
           // Pemeriksa yang SAMA dengan jendela kirim (Tahap H3). Peringatannya
           // (mis. "mohon tidak diteruskan" dibuang) tampil di bawah naskah,
           // tidak menahan Simpan.
-          periksaNaskahPsikotes(pesan).tolak.join(' ') || null,
+          periksaNaskahPsikotes(pesan, undefined, true).tolak.join(' ') || null,
           lewat === 'EMAIL' ? periksaPerihalUndangan(perihal) : null,
           lewat === 'WA' && !nomorWa.ok
             ? `Nomor ini belum bisa membuka WhatsApp. ${nomorWa.alasan} Betulkan dulu, atau kirim lewat email.`

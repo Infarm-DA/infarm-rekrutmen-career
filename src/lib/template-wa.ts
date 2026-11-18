@@ -83,7 +83,8 @@ export function penandaDipakai(isi: string): string[] {
  */
 export function periksaTemplate(
   t: { jenis: string; judul: string; isi: string },
-  konteks: { namaTesTambahan?: readonly string[] } = {},
+  /** `untukKirim` (T031): "[isi …]" ditolak saat mengirim, bukan saat menyimpan. */
+  konteks: { namaTesTambahan?: readonly string[]; untukKirim?: boolean } = {},
 ): string[] {
   const masalah: string[] = [];
   if (!(JENIS_TEMPLATE_WA as readonly string[]).includes(t.jenis)) {
@@ -104,7 +105,7 @@ export function periksaTemplate(
   masalah.push(
     ...periksaTemplateKiriman(
       { jenis: 'UNDANGAN_INTERVIEW', saluran: 'WHATSAPP', perihal: null, isi },
-      { namaTesTambahan: konteks.namaTesTambahan },
+      { namaTesTambahan: konteks.namaTesTambahan, untukKirim: konteks.untukKirim },
     ).tolak,
   );
   return masalah;

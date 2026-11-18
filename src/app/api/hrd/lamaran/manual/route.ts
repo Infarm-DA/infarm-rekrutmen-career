@@ -176,7 +176,7 @@ export async function POST(req: Request) {
    */
   const masalahNaskah =
     tahap === 'PSIKOTES' && kirimEmail && pesan !== undefined
-      ? (periksaNaskahPsikotes(pesan, await namaTesDb()).tolak.join(' ') || null) ??
+      ? (periksaNaskahPsikotes(pesan, await namaTesDb(), true).tolak.join(' ') || null) ??
         (perihal !== undefined ? periksaPerihalUndangan(perihal) : null)
       : null;
 

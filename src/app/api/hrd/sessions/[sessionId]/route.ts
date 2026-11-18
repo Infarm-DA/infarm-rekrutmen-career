@@ -1030,8 +1030,9 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
         // Email kandidat tanpa template email tersimpan DITOLAK sebelum jadwal
         // disimpan (26 Oktober 2026) — tidak ada lagi bunyi cadangan.
         const lewatEmail = body.kabar === 'EMAIL' || (body.kabar === 'LUAR' && body.formLewat === 'EMAIL');
-        if (lewatEmail && !(await naskahEmailInterview()).siap) {
-          return NextResponse.json({ message: PESAN_TEMPLATE_EMAIL_BELUM }, { status: 409 });
+        const naskahIv = lewatEmail ? await naskahEmailInterview() : null;
+        if (naskahIv && !naskahIv.siap) {
+          return NextResponse.json({ message: naskahIv.alasan ?? PESAN_TEMPLATE_EMAIL_BELUM }, { status: 409 });
         }
 
         let lokasiJadwal = body.lokasi?.trim() || null;

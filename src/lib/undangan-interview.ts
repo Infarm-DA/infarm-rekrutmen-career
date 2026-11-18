@@ -296,7 +296,7 @@ export async function kirimUndanganInterview(args: {
   // dulu; ini untuk "Kirim undangan" yang membaca sesi lama.
   const pembuka = keKandidat && ke ? await naskahEmailInterview() : null;
   if (pembuka && !pembuka.siap) {
-    sebabTanpaEmail = PESAN_TEMPLATE_EMAIL_BELUM;
+    sebabTanpaEmail = pembuka.alasan ?? PESAN_TEMPLATE_EMAIL_BELUM;
   } else if (pembuka && !jatah) {
     naskahKandidat = isiNaskahInterview(pembuka, {
       nama,

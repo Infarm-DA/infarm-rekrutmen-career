@@ -659,8 +659,9 @@ export async function jadwalkanInterviewLangsung(args: {
   // Email kandidat tanpa template email tersimpan DITOLAK sebelum apa pun
   // ditulis (26 Oktober 2026): sesi yang sudah terbentuk memindahkan orangnya,
   // lalu email yang tidak bisa dikirim meninggalkan kandidat tanpa kabar.
-  if (args.kirimEmailKandidat && !(await naskahEmailInterview()).siap) {
-    throw new AksiLamaranError(PESAN_TEMPLATE_EMAIL_BELUM, 409);
+  if (args.kirimEmailKandidat) {
+    const n = await naskahEmailInterview();
+    if (!n.siap) throw new AksiLamaranError(n.alasan ?? PESAN_TEMPLATE_EMAIL_BELUM, 409);
   }
 
   if (args.menit < 15 || args.menit > 480) {

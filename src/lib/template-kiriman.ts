@@ -396,7 +396,18 @@ export type HasilPeriksaTemplate = { tolak: string[]; peringatan: string[]; terp
 export type KonteksPeriksaTemplate = {
   tautanSow?: string | null;
   namaTesTambahan?: readonly string[];
+  /**
+   * T031: diperiksa SAAT MENGIRIM (bukan menyunting/menyimpan). Isian pengganti
+   * "[isi …]" yang tertinggal di naskah DITOLAK di sini supaya tidak sampai ke
+   * kandidat; saat menyunting ia cuma peringatan.
+   */
+  untukKirim?: boolean;
 };
+
+/** Isian pengganti "[isi …]" yang belum diganti di naskah (T031). */
+export function isianBelumDiganti(teks: string): string[] {
+  return [...new Set(teks.match(/\[\s*isi\b[^\]]*\]/gi) ?? [])];
+}
 
 /**
  * Pemeriksa template — SATU, dipakai layar, saat simpan, DAN saat kirim
@@ -457,6 +468,17 @@ export function periksaTemplateKiriman(
   const sisa = isi.replace(POLA_PENANDA, '');
   if (sisa.includes('{{') || sisa.includes('}}')) {
     tolak.push('Ada tanda {{ atau }} yang tidak berpasangan.');
+  }
+
+  // T031: "[isi manual]" dan sejenisnya — peringatan saat menyunting, DITOLAK saat mengirim.
+  const belum = isianBelumDiganti(`${perihal}
+${isi}`);
+  if (belum.length > 0) {
+    if (konteks.untukKirim) {
+      tolak.push(`Naskah masih berisi isian yang belum diganti: ${belum.join(', ')}. Ganti dulu sebelum dikirim.`);
+    } else {
+      peringatan.push(`Masih ada isian yang belum diganti: ${belum.join(', ')}.`);
+    }
   }
 
   // Nama asli tes — di SEMUA jenis kiriman (sebelum H3 hanya psikotes). Yang
@@ -609,8 +631,12 @@ export function periksaTemplateKiriman(
  * fungsi ini cuma menyebut jenisnya, supaya naskah yang lolos di sana lolos
  * juga di jendela kirim dan sebaliknya.
  */
-export function periksaNaskahPsikotes(isi: string, namaTesTambahan?: readonly string[]): HasilPeriksaTemplate {
-  return periksaTemplateKiriman({ jenis: 'PSIKOTES', saluran: 'WHATSAPP', perihal: null, isi }, { namaTesTambahan });
+export function periksaNaskahPsikotes(
+  isi: string,
+  namaTesTambahan?: readonly string[],
+  untukKirim = false,
+): HasilPeriksaTemplate {
+  return periksaTemplateKiriman({ jenis: 'PSIKOTES', saluran: 'WHATSAPP', perihal: null, isi }, { namaTesTambahan, untukKirim });
 }
 
 export type DataKiriman = Partial<Record<KunciPenandaKiriman, string | null>>;

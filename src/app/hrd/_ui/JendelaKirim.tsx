@@ -398,6 +398,7 @@ export default function JendelaKirim({
       { jenis, saluran, perihal: saluran === 'EMAIL' ? p.perihal : null, isi: p.isi },
       {
         namaTesTambahan: data?.namaTes,
+        untukKirim: true,
         // Hanya prescreening WhatsApp yang membawa tautan SoW lowongan.
         ...(lewatWa ? { tautanSow: l.prescreeningWa?.sow ?? null } : {}),
       },

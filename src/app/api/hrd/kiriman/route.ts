@@ -593,7 +593,7 @@ async function kirimSatu(
   // Hanya yang DITOLAK yang menahan; peringatan sudah dibaca HRD di jendelanya.
   const { tolak } = periksaTemplateKiriman(
     { jenis: b.jenis, saluran: b.saluran, perihal: b.perihal ?? null, isi: b.isi },
-    { namaTesTambahan: await namaTesDb() },
+    { namaTesTambahan: await namaTesDb(), untukKirim: true },
   );
   if (tolak.length > 0) throw new KirimanError(tolak.join(' '));
 

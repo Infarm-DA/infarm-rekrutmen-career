@@ -77,7 +77,9 @@ export async function pesanInterviewWa(sessionId: string, olehId: string): Promi
     select: { id: true, judul: true, isi: true },
   });
   const layak = semua.filter(
-    (t) => periksaTemplate({ jenis: 'UNDANGAN_INTERVIEW', judul: t.judul, isi: t.isi }, { namaTesTambahan: namaTes }).length === 0,
+    (t) =>
+      periksaTemplate({ jenis: 'UNDANGAN_INTERVIEW', judul: t.judul, isi: t.isi }, { namaTesTambahan: namaTes, untukKirim: true })
+        .length === 0,
   );
   if (layak.length === 0) {
     throw new KirimanError(

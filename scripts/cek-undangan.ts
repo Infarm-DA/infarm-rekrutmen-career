@@ -39,6 +39,7 @@ import {
   naskahScreeningEmail,
   pesanBatasEmail,
   periksaTemplateKiriman,
+  isianBelumDiganti,
   periksaNaskahPsikotes,
   pratinjauTemplate,
   TAUTAN_CONTOH_PRATINJAU,
@@ -768,6 +769,22 @@ console.log('\nVersi pesan WhatsApp + rotasi (27 Oktober 2026)');
   sama('satu versi = semua kandidat versi itu', [...bagiVersi(ids, ['A'], dari(0.9)).values()].every((x) => x === 'A'), true);
   sama('tanpa versi = kosong', bagiVersi(ids, [], dari(0.5)).size, 0);
   sama('acak = 1 tidak melewati batas', bagiVersi(['k'], v, dari(1)).get('k'), 'A');
+}
+
+// T031: isian pengganti "[isi …]" — peringatan saat menyunting, DITOLAK saat mengirim.
+{
+  console.log('\nT031 — isian "[isi …]" yang belum diganti');
+  sama('isianBelumDiganti menemukan [isi manual] & [Isi tanggal]', isianBelumDiganti('Link: [isi manual]\nJam: [Isi tanggal]'), ['[isi manual]', '[Isi tanggal]']);
+  sama('teks biasa dalam kurung siku tidak dianggap isian', isianBelumDiganti('Catatan [penting] dan [isian]'), []);
+  const t = { jenis: 'PENOLAKAN' as const, saluran: 'WHATSAPP' as const, perihal: null, isi: 'Halo {{nama}}, link: [isi manual]' };
+  const sunting = periksaTemplateKiriman(t);
+  benar('menyunting: peringatan, bukan tolak', sunting.tolak.length === 0 && sunting.peringatan.some((m) => m.includes('[isi manual]')));
+  const kirim = periksaTemplateKiriman(t, { untukKirim: true });
+  benar('mengirim: DITOLAK dengan menyebut isiannya', kirim.tolak.some((m) => m.includes('[isi manual]') && m.includes('Ganti dulu sebelum dikirim')));
+  const src = (p: string) => readFileSync(p, 'utf8');
+  benar('server kirim & penolakan memeriksa sebagai kiriman', src('src/app/api/hrd/kiriman/route.ts').includes('untukKirim: true') && src('src/app/api/hrd/lamaran/[id]/route.ts').includes('untukKirim: true'));
+  benar('email undangan interview tidak siap kalau masih berisi isian', src('src/lib/naskah-interview.ts').includes('isianBelumDiganti('));
+  benar('WA undangan interview: template berisi isian tidak dipilih untuk dikirim', src('src/lib/antrean-interview.ts').includes('untukKirim: true'));
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);

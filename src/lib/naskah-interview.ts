@@ -1,5 +1,5 @@
 import { templateUntuk } from './kiriman';
-import { isiTemplateKiriman } from './template-kiriman';
+import { isianBelumDiganti, isiTemplateKiriman } from './template-kiriman';
 import { dataUndanganInterview } from './template-wa';
 import { rapikanTemplateInterviewLama } from './surat-interview';
 
@@ -20,17 +20,31 @@ export async function naskahEmailInterview(): Promise<{
   perihal: string;
   isi: string;
   siap: boolean;
+  /** Kenapa belum siap — template belum ada, atau (T031) masih berisi "[isi …]". */
+  alasan: string | null;
 }> {
   const t = await templateUntuk({ jenis: 'UNDANGAN_INTERVIEW', saluran: 'EMAIL', tahap: null, positionId: null });
   // Template lama tanpa {{rincian}} dirapikan di sini (27 Oktober 2026) — SATU
   // pembaca untuk pengirim dan halaman Template pesan, jadi yang tampil di
   // kotak tulis persis yang terkirim.
-  return { perihal: t.perihal ?? PERIHAL_INTERVIEW, isi: rapikanTemplateInterviewLama(t.isi), siap: t.sumber !== 'BAWAAN' };
+  const perihal = t.perihal ?? PERIHAL_INTERVIEW;
+  const isi = rapikanTemplateInterviewLama(t.isi);
+  // T031: isian pengganti yang tertinggal tidak boleh sampai ke kandidat.
+  const belum = isianBelumDiganti(`${perihal}
+${isi}`);
+  const alasan =
+    t.sumber === 'BAWAAN'
+      ? PESAN_TEMPLATE_EMAIL_BELUM
+      : belum.length > 0
+        ? `Naskah email undangan interview masih berisi isian yang belum diganti: ${belum.join(', ')}. Ganti dulu di Template pesan.`
+        : null;
+  return { perihal, isi, siap: alasan === null, alasan };
 }
 
 const PERIHAL_INTERVIEW = 'Undangan Interview — Infarm';
 
 export { PESAN_TEMPLATE_EMAIL_BELUM } from './surat-interview';
+import { PESAN_TEMPLATE_EMAIL_BELUM } from './surat-interview';
 
 /**
  * Mengisi penanda pembuka. Baris "Label:" yang isinya kosong dibuang, bukan

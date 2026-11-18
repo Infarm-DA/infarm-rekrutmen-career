@@ -218,7 +218,7 @@ export default function JendelaTidakLolos({
             const p = pesanUntuk(contohLowongan, vid);
             const h = periksaTemplateKiriman(
               { jenis: 'PENOLAKAN', saluran, perihal: saluran === 'EMAIL' ? p.perihal : null, isi: p.isi },
-              { namaTesTambahan: namaTes },
+              { namaTesTambahan: namaTes, untukKirim: true },
             );
             const awalan = saluran === 'WHATSAPP' && daftarVersi.length > 1 ? `${versiDari(vid).sebutan}: ` : '';
             acc.tolak.push(...h.tolak.map((m) => awalan + m));
