@@ -24,7 +24,7 @@ test('13. Undangan interview: saklar di kartu penyunting, Email = umum, WhatsApp
 
   await page.goto('/hrd/template-pesan?tab=interview');
   const nav = page.getByRole('navigation', { name: 'Jenis pesan' });
-  await expect(nav.getByText('Email · WhatsApp beberapa variasi, dirotasi')).toBeVisible();
+  await expect(nav.getByText('Email · WhatsApp beberapa versi, dirotasi', { exact: true })).toBeVisible();
 
   // Email (bawaan): kartu "Umum", perihal, pratinjau surat utuh.
   const judulEmail = page.getByRole('heading', { name: /Undangan interview — Umum/ });

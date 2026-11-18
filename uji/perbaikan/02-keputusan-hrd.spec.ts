@@ -102,9 +102,10 @@ test.describe.serial('Keputusan HRD — interview & sesi dibatalkan', () => {
       .testSessionId!;
     await aksiSesi(admin.api, sesi, { action: 'CANCEL', note: 'Kandidat minta dibatalkan.' });
     await page.goto(`/hrd/lamaran?tab=TIDAK_LOLOS&posisi=${ctx.tes!.id}`);
-    await expect(page.getByRole('button', { name: 'Sesi dibatalkan 1' })).toBeVisible();
-    await expect(page.getByRole('button', { name: /Alasan tidak tercatat/ })).toHaveCount(0);
-    await page.getByRole('button', { name: 'Sesi dibatalkan 1' }).click();
+    // Saringan alasan kini dropdown (option), bukan chip-tombol.
+    await expect(page.getByRole('option', { name: 'Sesi dibatalkan 1' })).toBeAttached();
+    await expect(page.getByRole('option', { name: /Alasan tidak tercatat/ })).toHaveCount(0);
+    await page.locator('select', { has: page.getByRole('option', { name: 'Sesi dibatalkan 1' }) }).selectOption({ label: 'Sesi dibatalkan 1' });
     await page.waitForURL(/alasan=SESI_DIBATALKAN/);
     await expect(page.getByLabel(`Pilih ${ctx.batal!.nama}`).or(page.getByText(ctx.batal!.nama).first()).first()).toBeVisible();
     await tangkap(page, 'tidak-lolos-chip-sesi-dibatalkan');

@@ -69,8 +69,8 @@ test.describe.serial('Cek nama', () => {
   test('2. kolom Pelamar: "cek nama" pada nama berbentuk akun, tidak pada nama rapi', async ({ admin }) => {
     const { page } = admin;
     await bukaLamaran(page, 'PSIKOTES', ctx.low!.id);
-    await expect(page.getByRole('row').filter({ hasText: NAMA_AKUN }).getByText('cek nama', { exact: true })).toBeVisible();
-    await expect(page.getByRole('row').filter({ hasText: NAMA_RAPI }).getByText('cek nama', { exact: true })).toHaveCount(0);
+    await expect(page.getByRole('row').filter({ hasText: NAMA_AKUN }).getByText('Cek nama', { exact: true })).toBeVisible();
+    await expect(page.getByRole('row').filter({ hasText: NAMA_RAPI }).getByText('Cek nama', { exact: true })).toHaveCount(0);
     await tangkap(page, 'cek-nama-pelamar');
   });
 
@@ -99,7 +99,7 @@ test.describe.serial('Cek nama', () => {
     expect(a.applicantName).toBe(`${AWALAN} Dani Prakoso`);
     expect(a.namaDicekPada, 'nama_dicek_pada terisi').not.toBeNull();
     await bukaLamaran(page, 'PSIKOTES', ctx.low!.id);
-    await expect(page.getByRole('row').filter({ hasText: `${AWALAN} Dani Prakoso` }).getByText('cek nama', { exact: true })).toHaveCount(0);
+    await expect(page.getByRole('row').filter({ hasText: `${AWALAN} Dani Prakoso` }).getByText('Cek nama', { exact: true })).toHaveCount(0);
   });
 
   test('4. formulir data diri beda nama → "Pakai nama dari formulir" mengisi Ubah data, tidak otomatis', async ({ admin, anon }) => {

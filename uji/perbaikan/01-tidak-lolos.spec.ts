@@ -153,10 +153,11 @@ test.describe.serial('Tidak lolos — posisi & alasan', () => {
   test('6. tab Tidak lolos: chip alasan & Rincian', async ({ admin }) => {
     const { page } = admin;
     await page.goto(`/hrd/lamaran?tab=TIDAK_LOLOS&posisi=${ctx.a!.id}`);
-    await expect(page.getByRole('button', { name: 'Berkas tidak lengkap 2' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Teknis/pengalaman 1' })).toBeVisible();
+    // Saringan alasan kini dropdown (option), bukan chip-tombol.
+    await expect(page.getByRole('option', { name: 'Berkas tidak lengkap 2' })).toBeAttached();
+    await expect(page.getByRole('option', { name: 'Teknis/pengalaman 1' })).toBeAttached();
     await tangkap(page, 'tidak-lolos-tab-chip');
-    await page.getByRole('button', { name: 'Berkas tidak lengkap 2' }).click();
+    await page.locator('select', { has: page.getByRole('option', { name: 'Berkas tidak lengkap 2' }) }).selectOption({ label: 'Berkas tidak lengkap 2' });
     await page.waitForURL(/alasan=BERKAS_TIDAK_LENGKAP/);
     await expect(page.getByLabel(`Pilih ${ctx.lolos!.nama}`)).toHaveCount(0);
     await expect(page.getByText(ctx.inbox[0].nama).first()).toBeVisible();
@@ -165,7 +166,7 @@ test.describe.serial('Tidak lolos — posisi & alasan', () => {
     await page.getByRole('button', { name: `Tindakan lain untuk ${ctx.inbox[0].nama}` }).click();
     await page.getByRole('menu').getByRole('button', { name: 'Detail kandidat' }).click();
     const rinci = page.getByRole('dialog');
-    await expect(rinci.getByText('Berkas tidak lengkap')).toBeVisible();
+    await expect(rinci.getByText('Berkas tidak lengkap').first()).toBeVisible(); // juga di baris Catatan
     await expect(rinci.getByText('gugur di Inbox')).toBeVisible();
     await tangkap(page, 'tidak-lolos-rincian');
   });
