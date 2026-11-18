@@ -413,6 +413,9 @@ function keadaanSesudahTes(it: LamaranItem): { text: string; cls: string } | nul
   if (it.tab === 'OFFERING') {
     // Tabel pakem (9j): status = apa yang ditunggu; tanggal & keadaan penawaran
     // ada di kolom khusus "Penawaran".
+    // T083: tanggal masuk sudah disepakati — kandidat tetap di Offering sampai
+    // "Sudah bergabung", tapi tidak ada yang perlu dikerjakan sampai harinya.
+    if (s.onboardingStatus === 'SCHEDULED') return { text: 'Menunggu hari masuk', cls: 'bg-zinc-100 text-zinc-600' };
     return s.offerStatus === 'SENT'
       ? { text: 'Menunggu jawaban kandidat', cls: 'bg-zinc-100 text-zinc-600' }
       : { text: 'Perlu ditindaklanjuti', cls: 'bg-amber-100 text-amber-800' };
