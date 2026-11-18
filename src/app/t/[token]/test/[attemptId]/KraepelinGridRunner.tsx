@@ -530,6 +530,11 @@ export default function KraepelinGridRunner({
             tutup('timeup');
             return 'berhenti';
           }
+          // T039: jawaban soal ini sudah tersimpan dengan isi lain — biasanya tes
+          // yang sama dibuka di perangkat kedua. Dikatakan, bukan didiamkan.
+          if (body.code === 'JAWABAN_TERKUNCI') {
+            setPesan('Jawaban soal ini sudah tersimpan dari perangkat lain. Kerjakan tes di satu perangkat saja.');
+          }
           return 'lewati';
         }
         // 5xx, 429, 408 = sementara; 4xx lain = keputusan server, tidak diulang.
