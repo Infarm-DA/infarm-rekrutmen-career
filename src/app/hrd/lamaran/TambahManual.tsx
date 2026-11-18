@@ -1157,8 +1157,8 @@ function SetelahSimpan({ hasil, tutup }: { hasil: Hasil; tutup: () => void }) {
           </p>
           {sampai && (
             <p className="mt-1 text-meta text-tinta-redup">
-              Berlaku sampai {sampaiTeks}. Kalau kedaluwarsa, sesinya bisa dibuka kembali dari tab
-              Psikotes tanpa membuat link baru, jadi kandidat tidak perlu menerima link lagi.
+              {/* T073: istilah sekarang "Perpanjang link". */}
+              Berlaku sampai {sampaiTeks}. Kalau kedaluwarsa, link bisa diperpanjang dari tab Psikotes.
             </p>
           )}
 
