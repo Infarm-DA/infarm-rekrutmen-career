@@ -4078,7 +4078,8 @@ export default function LamaranList({
                     return (
                       <>
                         <span className="block text-meta text-tinta-redup">
-                          {it.source === 'EMAIL' ? 'tidak ada lampiran' : 'buka di sumbernya'}
+                          {/* T067: "buka di sumbernya" hanya kalau memang ada link CV. */}
+                          {it.source === 'EMAIL' ? 'tidak ada lampiran' : it.sourceUrl ? 'buka di sumbernya' : 'tanpa CV'}
                         </span>
                         {dibuka && <span className="mt-1 block">{dibuka}</span>}
                       </>
