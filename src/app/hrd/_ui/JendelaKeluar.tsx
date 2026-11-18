@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Modal from './Modal';
 import { PeringatanDuaHrd } from './PeringatanDuaHrd';
 import { PeringatanCekNama } from './PeringatanCekNama';
@@ -64,7 +64,7 @@ export type KandidatKeluar = {
 const labelBagian = 'text-label font-semibold uppercase tracking-label text-soil';
 
 export default function JendelaTidakLolos({
-  kandidat,
+  kandidat: kandidatAwal,
   tahap,
   alasanAwal,
   pemetaan,
@@ -110,13 +110,20 @@ export default function JendelaTidakLolos({
    */
   const [alasanPer, setAlasanPer] = useState<Record<string, KodeAlasanTidakLolos | ''>>({});
   const alasanUntuk = (id: string): KodeAlasanTidakLolos | '' => alasanPer[id] || alasanKode;
-  const banyak = kandidat.length > 1;
+  /**
+   * T020: kandidat yang dikeluarkan di langkah "Periksa daftar" — tanpa kembali
+   * dan mengisi ulang alasan & saluran. Aturan massal tetap mengikuti pilihan
+   * awal (`banyak`).
+   */
+  const [dikeluarkan, setDikeluarkan] = useState<string[]>([]);
+  const kandidat = useMemo(() => kandidatAwal.filter((k) => !dikeluarkan.includes(k.id)), [kandidatAwal, dikeluarkan]);
+  const banyak = kandidatAwal.length > 1;
   const catatanTambahan = alasanAwal?.trim() ?? '';
   const [posisiPilih, setPosisiPilih] = useState<Record<string, string>>(
     Object.fromEntries((pemetaan?.kandidat ?? []).map((k) => [k.id, posisiAwal(k)])),
   );
   const [posisiSemua, setPosisiSemua] = useState('');
-  const belumDipetakan = pemetaan ? pemetaan.kandidat.filter((k) => !posisiPilih[k.id]) : [];
+  const belumDipetakan = pemetaan ? pemetaan.kandidat.filter((k) => !posisiPilih[k.id] && !dikeluarkan.includes(k.id)) : [];
   const [lowongan, setLowongan] = useState<LowonganKirim[] | null>(null);
   const [namaTes, setNamaTes] = useState<string[]>([]);
   const [posisiPer, setPosisiPer] = useState<Record<string, string | null>>({});
@@ -145,7 +152,7 @@ export default function JendelaTidakLolos({
     void fetch('/api/hrd/kiriman', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'SIAPKAN', jenis: 'PENOLAKAN', tahap, lamaranIds: kandidat.map((k) => k.id) }),
+      body: JSON.stringify({ action: 'SIAPKAN', jenis: 'PENOLAKAN', tahap, lamaranIds: kandidatAwal.map((k) => k.id) }),
     })
       .then((r) => r.json())
       .then((json) => {
@@ -162,7 +169,7 @@ export default function JendelaTidakLolos({
     return () => {
       batal = true;
     };
-  }, [kandidat, tahap]);
+  }, [kandidatAwal, tahap]);
 
   const kunci = (pid: string | null) => pid ?? '__tanpa__';
   /** Template umum: satu suntingan per saluran (× versi WhatsApp) untuk semua tab lowongan. */
@@ -409,6 +416,15 @@ export default function JendelaTidakLolos({
           ubahDiperiksa={setSudahDiperiksa}
           sibuk={sibuk}
           error={error}
+          keluarkan={
+            kandidat.length > 1
+              ? (id) => {
+                  setDikeluarkan((d) => [...d, id]);
+                  // Daftarnya berubah: centang "sudah memeriksa" harus diulang.
+                  setSudahDiperiksa(false);
+                }
+              : undefined
+          }
         />
       ) : (
       <div className="space-y-5">
@@ -644,7 +660,10 @@ export function KonfirmasiTidakLolos({
   sibuk,
   error,
   tanyaHentikan = null,
+  keluarkan,
 }: {
+  /** T020: keluarkan satu kandidat dari daftar (hanya kalau lebih dari satu). */
+  keluarkan?: (id: string) => void;
   kandidat: { id: string; nama: string; email: string | null }[];
   alasanUntuk: (id: string) => KodeAlasanTidakLolos | '';
   kabar: KabarTidakLolos;
@@ -715,7 +734,19 @@ export function KonfirmasiTidakLolos({
               return (
                 <tr key={k.id} className="border-t border-zinc-100 align-top">
                   <td className="px-3 py-2">
-                    <span className="block font-semibold text-tinta">{k.nama}</span>
+                    <span className="flex items-start justify-between gap-2">
+                      <span className="block font-semibold text-tinta">{k.nama}</span>
+                      {keluarkan && !sibuk && (
+                        <button
+                          type="button"
+                          onClick={() => keluarkan(k.id)}
+                          aria-label={`Keluarkan ${k.nama} dari daftar`}
+                          className="shrink-0 text-meta text-tinta-redup underline-offset-2 hover:text-rose-700 hover:underline"
+                        >
+                          Keluarkan
+                        </button>
+                      )}
+                    </span>
                     {emailBerangkat && (
                       <span className="block truncate text-meta text-tinta-redup" title={k.email || undefined}>
                         {k.email || '(tanpa email)'}
