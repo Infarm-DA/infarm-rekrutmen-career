@@ -78,6 +78,8 @@ export type KandidatKirim = {
   posisi: string | null;
   positionId: string | null;
   halangan: string | null;
+  /** T021: belum punya nama — sapaan pesannya "Halo," saja. */
+  tanpaNama?: boolean;
 };
 
 export type TemplateKirim = { perihal: string | null; isi: string; sumber: 'LOWONGAN' | 'UMUM' | 'BAWAAN' };
@@ -711,6 +713,12 @@ export default function JendelaKirim({
             {/* Penerima */}
             <section>
               <p className={labelBagian}>Penerima</p>
+              {/* T021: kandidat tanpa nama disebut sebelum dikirim. */}
+              {siap.some((k) => k.tanpaNama) && (
+                <p className="mt-1 text-meta text-amber-800">
+                  {siap.filter((k) => k.tanpaNama).length} kandidat belum punya nama. Pesan mereka dibuka dengan &ldquo;Halo,&rdquo; saja.
+                </p>
+              )}
               <ul className="mt-2 divide-y divide-zinc-100 rounded-xl border border-zinc-200">
                 {data.kandidat.map((k) => (
                   <li key={k.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-2.5 text-isi">

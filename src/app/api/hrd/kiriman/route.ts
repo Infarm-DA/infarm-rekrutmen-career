@@ -434,6 +434,8 @@ async function siapkan(
     kandidat.push({
       id: l.id,
       nama: sesi?.candidate?.fullName ?? l.applicantName ?? '(tanpa nama)',
+      /** T021: pesan untuk kandidat ini dibuka "Halo," saja. */
+      tanpaNama: !(sesi?.candidate?.fullName ?? l.applicantName ?? '').trim(),
       email,
       nomor: nomor.ok ? { e164: nomor.e164, tampil: nomor.tampil } : null,
       nomorAlasan: nomor.ok ? null : nomor.alasan,
