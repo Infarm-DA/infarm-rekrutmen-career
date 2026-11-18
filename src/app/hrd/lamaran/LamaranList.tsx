@@ -3743,7 +3743,9 @@ export default function LamaranList({
             <th scope="col" className={KELAS_TABEL.kepalaPakem}>Posisi</th>
             <th scope="col" className={KELAS_TABEL.kepalaPakem}>Diterima</th>
             <th scope="col" className={KELAS_TABEL.kepalaPakem}>CV</th>
-            <th scope="col" className={`${KELAS_TABEL.kepalaPakem} pr-4 text-right`}>Tindakan</th>
+            {/* T055: di layar < 1440px (mis. 1366) Tindakan menempel di kanan, seperti
+                Centang + Pelamar di kiri — lebar pakem kolom tidak diubah. */}
+            <th scope="col" className={`${KELAS_TABEL.kepalaPakem} sticky right-0 z-20 pr-4 text-right`}>Tindakan</th>
           </tr>
         </thead>
         <tbody>
@@ -4142,7 +4144,7 @@ export default function LamaranList({
                 })()}
               </td>
 
-              <td className={`${KELAS_TABEL.selPakem} whitespace-nowrap pr-4 text-right`}>
+              <td className={`${KELAS_TABEL.selPakem} sticky right-0 z-[1] bg-inherit whitespace-nowrap pr-4 text-right`}>
                 {/**
                  * Tombol utama + ⋯ (mockup Oktober 2026) — lihat
                  * `tindakanBaris()`. Menu ⋯ tetap digambar di luar tabel; yang

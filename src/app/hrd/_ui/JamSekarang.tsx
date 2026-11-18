@@ -52,7 +52,9 @@ export function JamSekarang() {
          sejak sebelum jamnya muncul. Angka tabular, bukan huruf mono: detik yang
          berganti tidak menggeser tulisan di sebelahnya, tanpa memasang huruf
          ketiga di bilah atas. */
-      className="m-0 hidden min-w-[31ch] shrink-0 whitespace-nowrap text-right text-meta tabular-nums text-brand-100 md:block"
+      /* T056 (18 November 2026): di layar < 1500px (mis. 1366) jam disembunyikan —
+         menu pil enam butir lebih penting daripada jam, dan dulu menunya terpotong. */
+      className="m-0 hidden min-w-[31ch] shrink-0 whitespace-nowrap text-right text-meta tabular-nums text-brand-100 min-[1500px]:block"
       /* Dibacakan sekali saja, bukan tiap detik: pembaca layar yang mengumumkan
          perubahan tiap detik menutupi seluruh isi halaman. */
       aria-live="off"
