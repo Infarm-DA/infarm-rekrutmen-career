@@ -447,11 +447,18 @@ async function main() {
       await simpanTemplate({ jenis, saluran, positionId: null, perihal: n.perihal, isi: n.isi, olehId: admin.id });
     }
   }
+  // Tanpa template email undangan interview, jadwal interview lewat email ditolak
+  // (gladi rilis 18 Nov 2026). Naskahnya bawaan kode, sudah memuat {{rincian}}.
+  {
+    const n = naskahBawaan({ jenis: 'UNDANGAN_INTERVIEW', saluran: 'EMAIL' });
+    await simpanTemplate({ jenis: 'UNDANGAN_INTERVIEW', saluran: 'EMAIL', positionId: null, perihal: n.perihal, isi: n.isi, olehId: admin.id });
+  }
+  // {{link_formulir}} wajib di WA undangan interview (template-wa.ts, keputusan T10).
   const wa = await buatTemplateWa(
     {
       jenis: 'UNDANGAN_INTERVIEW',
       judul: 'Contoh undangan interview',
-      isi: 'Halo {{nama}}, ini contoh undangan interview {{posisi}} pada {{tanggal}} pukul {{jam}} di {{lokasi}}.',
+      isi: 'Halo {{nama}}, ini contoh undangan interview {{posisi}} pada {{tanggal}} pukul {{jam}} di {{lokasi}}.\n\nIsi data diri: {{link_formulir}}',
     },
     admin.id,
   );
