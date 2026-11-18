@@ -7,6 +7,7 @@ import type { JenisSurat } from '@prisma/client';
 import KonfirmasiKirim from '../_ui/KonfirmasiKirim';
 import { sebabSuratGagal } from '@/lib/sebab-surat';
 import { kelasTombol } from '../_ui/Tombol';
+import { useTahanKeluar } from '../_ui/useTahanKeluar';
 
 /**
  * Daftar surat yang gagal terkirim, beserta tombol kirim ulang.
@@ -43,6 +44,9 @@ export default function SuratList({ baris }: { baris: BarisSurat[] }) {
   const router = useRouter();
   const [sedang, setSedang] = useState<string | null>(null);
   const [antre, setAntre] = useState<{ selesai: number; total: number } | null>(null);
+  // C3 (audit 18 November 2026): pindah halaman di tengah "Kirim ulang semua"
+  // menghentikan perulangannya tanpa kabar.
+  useTahanKeluar(antre !== null, 'Surat sedang dikirim ulang. Tinggalkan halaman ini dan hentikan sisanya?');
   const [hasil, setHasil] = useState<Record<string, Hasil>>({});
   const [error, setError] = useState<string | null>(null);
   /**
