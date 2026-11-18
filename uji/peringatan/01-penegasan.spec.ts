@@ -141,7 +141,7 @@ test('halaman sesi: Tambah waktu, Perpanjang, Cabut, Aktifkan kembali', async ({
     .poll(async () => (await prisma.testResult.findUniqueOrThrow({ where: { id: hasil.id }, select: { status: true } })).status)
     .toBe('FLAGGED_FOR_PSYCHOLOGIST');
 
-  // Tinjau hasil: "Pindahkan ke …" bertanya dulu (9g, 31 Okt 2026 — dulu "Lolos, lanjut …"); Kirim hasil ke user bertanya dulu.
+  // Tinjau hasil: Kirim hasil ke user bertanya dulu.
   await kirim(admin.api, `/api/hrd/lowongan/${low.id}`, {
     action: 'USER_TAMBAH',
     nama: 'Contoh Manajer Uji',
@@ -156,12 +156,7 @@ test('halaman sesi: Tambah waktu, Perpanjang, Cabut, Aktifkan kembali', async ({
   await kerjakanTes(anon, link2!, { nama: k2.nama, email: k2.email });
   await page.goto(`/hrd/lamaran?tab=PSIKOTES&posisi=${low.id}`);
   await page.getByRole('row').filter({ hasText: k2.nama }).getByRole('button', { name: 'Tinjau hasil' }).click();
-  await page.getByRole('button', { name: /^Pindahkan ke / }).click();
-  const lolos = dialog(page, 'Pindahkan ke Interview?');
-  await expect(lolos).toBeVisible();
-  await foto(page, '09-tinjau-hasil-lolos');
-  await lolos.getByRole('button', { name: 'Batal' }).click();
-  await expect(lolos).toBeHidden();
+  // T086 (18 November 2026): "Pindahkan ke Interview" tidak ditegaskan lagi — tidak ada yang dikirim.
 
   await page.getByRole('button', { name: 'Kirim hasil ke user' }).first().click();
   await page.getByRole('button', { name: /^Kirim ke \d+ user/ }).click();

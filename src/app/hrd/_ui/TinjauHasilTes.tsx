@@ -355,12 +355,6 @@ export default function TinjauHasilTes({
   const [alasanKode, setAlasanKode] = useState<KodeAlasanTidakLolos | ''>('');
   /** Konfirmasi akhir "tidak lolos" jalur lama — yang sama dengan jendela Tidak lolos (9h). */
   const [tanyaTolak, setTanyaTolak] = useState(false);
-  /**
-   * Penegasan "Lolos, lanjut …" (27 Oktober 2026, permintaan HRD). Tidak ada
-   * surat yang berangkat, tapi ini keputusan atas nasib orang dan memindahkan
-   * kandidat ke tab berikutnya — layar menyebut siapa dan ke mana.
-   */
-  const [tanyaLolos, setTanyaLolos] = useState(false);
   const [sibuk, setSibuk] = useState(false);
   /**
    * Panelnya TERTUTUP secara bawaan. Yang dikerjakan di jendela ini hampir
@@ -999,7 +993,7 @@ export default function TinjauHasilTes({
               Cadangkan
             </button>
             <button
-              onClick={() => setTanyaLolos(true)}
+              onClick={() => void putuskan('INTERVIEW')}
               disabled={sibuk || (jalurLolos !== null && !jalurLolos.boleh) || (keputusan !== undefined && !keputusan.pindah.boleh)}
               title={jalurLolos && !jalurLolos.boleh ? jalurLolos.sebab : undefined}
               className={kelasTombol('utama', 'sedang')}
@@ -1023,51 +1017,8 @@ export default function TinjauHasilTes({
 
       {interview && <KakiInterview aksi={interview} nama={hasil.nama} />}
 
-      {/* Penegasan terakhir sebelum surat penolakan berangkat. Ia menyebut nama
-          dan ALAMATNYA — itulah satu-satunya tempat alamat yang salah ketik
-          masih bisa ketahuan sebelum suratnya tidak bisa ditarik lagi. */}
-      {tanyaLolos && (
-        <Penegasan
-          judul={`Pindahkan ke ${tujuanTampil}?`}
-          keterangan={hasil.nama}
-          labelLanjut="Ya, pindahkan"
-          sedang={sibuk}
-          galat={error}
-          onBatal={() => setTanyaLolos(false)}
-          onLanjut={async () => {
-            if (await putuskan('INTERVIEW')) setTanyaLolos(false);
-          }}
-        >
-          {hasil.alurGabung ? (
-            // Alur gabung (9i butir 22): satu keputusan atas keduanya — tes teknis
-            // sudah dikerjakan dan ikut diloloskan. "Cabut keputusan" di halaman
-            // sesi tetap ada dan ikut mengosongkan lolos tes teknisnya.
-            <>
-              <p className="m-0">
-                <strong>{hasil.nama}</strong> dinyatakan lolos{' '}
-                {hasil.tes.length > 0 && hasil.tesTeknisGabung ? 'psikotes dan tes teknis' : hasil.tesTeknisGabung ? 'tes teknis' : 'psikotes'}{' '}
-                dan pindah ke tab <strong>Interview</strong>.
-              </p>
-              <p className="m-0 text-meta text-tinta-redup">
-                Belum ada yang dikirim ke kandidat. Jadwal interview diatur dan dikirim dari tab Interview.
-                Keputusan ini masih bisa dicabut dari halaman sesi.
-              </p>
-            </>
-          ) : (
-            <>
-              <p className="m-0">
-                <strong>{hasil.nama}</strong> dinyatakan lolos{' '}
-                {jalurLolos?.boleh && jalurLolos.jalur === 'JAWABAN_UJIAN' ? 'tes teknis' : 'psikotes'} dan pindah
-                ke tab <strong>{tujuanTampil}</strong>.
-              </p>
-              <p className="m-0 text-meta text-tinta-redup">
-                Belum ada yang dikirim ke kandidat. Langkah berikutnya (link tes teknis atau jadwal
-                interview) dikirim dari tab tujuan. Keputusan ini masih bisa dicabut dari halaman sesi.
-              </p>
-            </>
-          )}
-        </Penegasan>
-      )}
+      {/* T086 (18 November 2026): "Pindahkan ke Interview/Tes teknis" tidak ditegaskan lagi —
+          tidak ada yang dikirim, dan keputusannya masih bisa dicabut dari halaman sesi. */}
 
       {tanyaTolak && (
         <JendelaKonfirmasiTidakLolos
