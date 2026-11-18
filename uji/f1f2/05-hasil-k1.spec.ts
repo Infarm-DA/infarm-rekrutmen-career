@@ -76,7 +76,7 @@ test('5 & 6. Hasil ke user beku + versi norma; K1 cabut izin menyempitkan lalu m
   await admin.page.goto(`/hrd/pengaturan-lowongan/${H.id}`);
   const c1 = await cabut(admin.page, U.nama, 'Hasil tes (psikotes & tes teknis)');
   console.log('[6] penegasan psikotes:', c1.teks, '→', c1.json);
-  expect(c1.teks).toMatch(/1 tautan hasil/);
+  expect(c1.teks).toMatch(/1 link hasil/);
   expect(c1.json).toMatchObject({ disempitkan: 1, dicabut: 0 });
   t = await prisma.resultLink.findFirstOrThrow({ where: { positionUserId: U.id } });
   expect(t.bagian).toEqual(['PRESCREENING']);
