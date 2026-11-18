@@ -69,6 +69,8 @@ export function suratUndanganInterview(a: {
   tautanForm: string | null;
   formSampai: Date | null;
   perubahan: boolean;
+  /** T034: jadwal sebelum diubah — disebut di surat perubahan, bentuk tanggal surat ini. */
+  jadwalLama?: Date | null;
   /**
    * Pratinjau Template pesan: TANPA `{{rincian}}` tidak ada yang ditempel —
    * pratinjau menampilkan persis yang diketik. Pengiriman tetap menempel
@@ -103,7 +105,11 @@ export function suratUndanganInterview(a: {
       ]
     : [];
   const awalan = a.perubahan
-    ? ['Jadwal interview Bapak/Ibu di Infarm berubah. Berikut jadwal yang baru.', '']
+    ? [
+        'Jadwal interview Bapak/Ibu di Infarm berubah. Berikut jadwal yang baru.',
+        ...(a.jadwalLama ? [`Jadwal sebelumnya: ${tulisWaktuWib(a.jadwalLama)}.`] : []),
+        '',
+      ]
     : [];
   const isi = a.pembuka.isi.trim();
   const teks = POLA_RINCIAN.test(isi)

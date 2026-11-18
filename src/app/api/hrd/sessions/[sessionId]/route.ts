@@ -1013,11 +1013,14 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
           where: { id: params.sessionId },
           select: {
             interviewSentAt: true,
+            interviewAt: true,
             candidate: { select: { phone: true } },
             applications: { select: { id: true }, take: 1 },
           },
         });
         const perubahan = sebelum?.interviewSentAt !== null;
+        // T034: surat perubahan menyebut jadwal lama — dibaca SEBELUM disimpan.
+        const jadwalLama = perubahan ? (sebelum?.interviewAt ?? null) : null;
 
         // "Sudah dikabari di luar aplikasi" tanpa keterangan ditolak SEBELUM
         // jadwal disimpan — jejaknya satu-satunya catatan bahwa kandidat tahu.
@@ -1101,6 +1104,7 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
           sertakanForm: kabar === 'TIDAK' ? false : kabar === null ? body.sertakanForm : true,
           formValidForDays: body.formValidForDays,
           perubahan,
+          jadwalLama,
           // null = perilaku lama (dibaca dari sesinya).
           kirimKeKandidat: kabar === null ? undefined : !lewatWa && kabar !== 'TIDAK',
         });

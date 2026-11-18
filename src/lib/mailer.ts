@@ -607,6 +607,8 @@ export async function kirimJadwalInterview(args: {
   revisi: number;
   /** True kalau ini jadwal yang diperbarui, bukan yang pertama. */
   perubahan: boolean;
+  /** T034: jadwal sebelum diubah, disebut di surat perubahan (kandidat & internal). */
+  jadwalLama?: Date | null;
   /**
    * Penerima internal yang BENAR-BENAR dikirimi kali ini (H7c) — bagian dari
    * `tembusan`. Kosong/tidak disebut = semuanya. Dipakai "Kirim ulang" satu
@@ -720,6 +722,7 @@ export async function kirimJadwalInterview(args: {
               tautanForm: args.tautanForm ?? null,
               formSampai: args.formSampai ?? null,
               perubahan: args.perubahan,
+              jadwalLama: args.jadwalLama ?? null,
             }),
           });
 
@@ -783,6 +786,7 @@ export async function kirimJadwalInterview(args: {
         : keKandidat
           ? 'Anda dijadwalkan mengikuti interview berikut. Undangannya sudah dikirim ke kandidat.'
           : 'Anda dijadwalkan mengikuti interview berikut. Kandidat dikabari tim rekrutmen secara terpisah.',
+      ...(args.perubahan && args.jadwalLama ? [`Jadwal sebelumnya: ${tulisWaktuWib(args.jadwalLama)}.`] : []),
       '',
       ...rincianInternal,
       '',

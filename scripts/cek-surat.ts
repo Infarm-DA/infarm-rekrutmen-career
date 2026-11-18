@@ -307,5 +307,22 @@ console.log('\n== T030: teks polos surat tanpa penanda gaya WhatsApp ==');
   benar('alasan aplikasi (bukan GAGAL) diteruskan apa adanya', sebabSuratGagal('Pengaturan pengiriman email (SMTP_*) belum diisi.', 'BELUM_DIATUR').ringkas === 'Pengaturan pengiriman email (SMTP_*) belum diisi.');
 }
 
+{
+  // T034: surat perubahan jadwal menyebut jadwal lama, bentuk tanggal surat itu.
+  console.log('\nT034 — jadwal lama di surat perubahan');
+  const dasar = {
+    pembuka: { perihal: 'Undangan Interview — Infarm', isi: 'Yth. Budi,\n\n{{rincian}}' },
+    mulai: new Date('2026-11-20T03:00:00.000Z'),
+    lokasi: null,
+    catatan: null,
+    tautanForm: null,
+    formSampai: null,
+  };
+  const ubah = suratUndanganInterview({ ...dasar, perubahan: true, jadwalLama: new Date('2026-11-16T02:00:00.000Z') }).teks;
+  benar('perubahan + jadwal lama → "Jadwal sebelumnya:" dengan jam WIB', ubah.includes('Jadwal sebelumnya:') && ubah.includes('09.00'));
+  const pertama = suratUndanganInterview({ ...dasar, perubahan: false, jadwalLama: new Date('2026-11-16T02:00:00.000Z') }).teks;
+  benar('undangan pertama tidak menyebut jadwal sebelumnya', !pertama.includes('Jadwal sebelumnya'));
+}
+
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
 if (gagal > 0) process.exitCode = 1;

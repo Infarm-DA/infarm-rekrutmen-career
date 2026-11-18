@@ -141,6 +141,8 @@ export async function kirimUndanganInterview(args: {
    * sini sudah terlambat, karena jalur SCHEDULE_INTERVIEW menulis lebih dulu.
    */
   perubahan: boolean;
+  /** T034: jadwal sebelum diubah — disebut di surat perubahan. Null = tidak disebut. */
+  jadwalLama?: Date | null;
   /**
    * Kirim email ke kandidat? Tidak disebut = dibaca dari sesinya:
    *
@@ -347,6 +349,7 @@ export async function kirimUndanganInterview(args: {
     uid: sesi.interviewUid,
     revisi: sesi.interviewRevision,
     perubahan: args.perubahan,
+    jadwalLama: args.jadwalLama ?? null,
   });
 
   for (const p of hasil.internalPer) {
