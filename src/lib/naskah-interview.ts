@@ -36,7 +36,7 @@ ${isi}`);
     t.sumber === 'BAWAAN'
       ? PESAN_TEMPLATE_EMAIL_BELUM
       : belum.length > 0
-        ? `Naskah email undangan interview masih berisi isian yang belum diganti: ${belum.join(', ')}. Ganti dulu di Template pesan.`
+        ? `Naskah email undangan interview masih berisi isian yang belum diganti: ${belum.join(', ')}. Ganti dulu di Template pesan → Undangan interview → Email.`
         : null;
   return { perihal, isi, siap: alasan === null, alasan };
 }
