@@ -364,21 +364,24 @@ export default function TinjauHasilTes({
   const [kirimTerbuka, setKirimTerbuka] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Tab pertama: jawaban form kalau ada, kalau tidak test pertama. Yang dibaca
-  // HRD lebih dulu memang jawaban tulisannya — angka psikotes dibaca sesudah
-  // tahu orang ini melamar dengan alasan apa.
-  // Di tab Interview tab Penilaian SELALU ada (walau belum ada penilai) dan jadi tab pertama yang dibuka.
+  // T088 (18 November 2026): tab pertama = TES PERTAMA. Yang dibuka HRD dari
+  // "Tinjau hasil" adalah hasil tesnya; prescreening & form tetap satu ketukan.
+  // Dibuka dari tab Tes teknis → jawaban tes teknis dulu. Di tab Interview tab
+  // Penilaian SELALU ada (walau belum ada penilai) dan jadi tab pertama.
   const adaPenilai = (penilai?.total ?? 0) > 0 || interview !== null;
   const [tab, setTab] = useState<string>(
     (keNilai || interview) && adaPenilai
       ? TAB_NILAI
-      : hasil.prescreeningId || hasil.prescreeningWa
-      ? TAB_PRE
-      : hasil.screeningId
-      ? TAB_FORM
-      : hasil.ujianId && !hasil.tesTeknisGabung
+      : tahap === 'TES_TEKNIS' && hasil.ujianId && !hasil.tesTeknisGabung
         ? TAB_UJIAN
-        : (hasil.tes[0]?.attemptId ?? TAB_FORM),
+        : (hasil.tes[0]?.attemptId ??
+          (hasil.prescreeningId || hasil.prescreeningWa
+            ? TAB_PRE
+            : hasil.screeningId
+              ? TAB_FORM
+              : hasil.ujianId && !hasil.tesTeknisGabung
+                ? TAB_UJIAN
+                : TAB_FORM)),
   );
 
   /**
