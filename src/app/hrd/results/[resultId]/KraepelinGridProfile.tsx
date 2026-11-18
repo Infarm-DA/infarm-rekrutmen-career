@@ -207,6 +207,14 @@ export function KraepelinGridProfile({
         Menemukan dua angka bergaris bawah di antara pengecoh, lalu menjumlahkannya. Soal yang
         dilewati saat perpindahan bagian tidak dihitung benar maupun salah.
       </p>
+      {/* D5 (audit 18 November 2026): tanpa satu jawaban pun, skornya tetap
+          terhitung seperti orang yang mengerjakan — padahal ini justru tanda
+          jawaban yang hilang. HRD saja; rumus tidak disentuh. */}
+      {!untukUser && benar + salah + jumlahPindah === 0 && (
+        <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-isi text-amber-900" role="alert">
+          <strong>Tidak ada jawaban yang tersimpan.</strong> Periksa dengan kandidat sebelum memakai skor ini.
+        </p>
+      )}
 
       {/* Dua skala inilah hasil resminya; angka mentah di bawahnya pendukung.
 
