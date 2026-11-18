@@ -4,6 +4,7 @@ import { isianBakuUntuk } from '@/lib/screening';
 import { bacaSementara } from '@/lib/isian-sementara';
 import FormScreeningKandidat from './FormScreeningKandidat';
 import PemberitahuanVersi from '@/app/_ui/PemberitahuanVersi';
+import { KontakHrd } from '@/app/_ui/KontakHrd';
 
 export const dynamic = 'force-dynamic';
 
@@ -35,6 +36,7 @@ export default async function HalamanScreening({ params }: { params: { token: st
     return (
       <Kartu judul={hasil.alasan === 'SUDAH_DIJAWAB' ? 'Jawaban sudah terkirim' : 'Tidak dapat melanjutkan'}>
         <p className="text-zinc-600">{pesanTolak(hasil.alasan)}</p>
+        {hasil.alasan !== 'SUDAH_DIJAWAB' && <KontakHrd className="mt-2" />}
 
         {dijawab && (
           <p className="mt-3 rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-dasar text-zinc-600">

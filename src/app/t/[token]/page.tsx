@@ -13,6 +13,7 @@ import { PESAN_TOLAK_TES_TEKNIS, alurGabung, gerbangTesTeknis, keteranganTesTekn
 import { cariTesTeknisSesi } from '@/lib/screening-link';
 import { LogoKandidat } from '@/app/_ui/LogoKandidat';
 import PemberitahuanVersi from '@/app/_ui/PemberitahuanVersi';
+import { KontakHrd } from '@/app/_ui/KontakHrd';
 import { kelasTombol } from '@/app/hrd/_ui/Tombol';
 import {
   infoPelaksanaan,
@@ -26,7 +27,8 @@ export const dynamic = 'force-dynamic';
 
 const messages: Record<SessionGuardError, string> = {
   INVALID_TOKEN: 'Link tidak bisa dibuka. Pastikan Anda membuka link lengkap dari undangan.',
-  NOT_FOUND: 'Link tidak ditemukan. Hubungi tim rekrutmen Infarm.',
+  // T045: link lama yang sudah diganti juga jatuh ke sini — tokenId-nya tidak ada lagi.
+  NOT_FOUND: 'Link ini sudah tidak berlaku. Pakai link dari undangan terbaru.',
   EXPIRED: 'Masa berlaku link ini sudah habis. Hubungi tim rekrutmen Infarm.',
   CANCELLED: 'Link tes ini dibatalkan. Hubungi tim rekrutmen Infarm.',
   ALREADY_COMPLETED: 'Tes Anda sudah selesai. Terima kasih.',
@@ -60,6 +62,7 @@ export default async function SessionLandingPage({ params }: { params: { token: 
           <LogoKandidat className="mb-4" />
           <h1 className="mb-2 text-judul-modal font-bold text-tinta">Tidak dapat melanjutkan</h1>
           <p className="text-zinc-600">{messages[guard.error]}</p>
+          <KontakHrd className="mt-2" />
         </div>
       </main>
     );

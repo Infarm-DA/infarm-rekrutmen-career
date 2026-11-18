@@ -18,6 +18,7 @@ import { bacaNilaiJawaban } from '@/lib/screening-tampil';
 import { PanelTab, type ButirHasil } from './PanelTab';
 import PemberitahuanVersi from '@/app/_ui/PemberitahuanVersi';
 import { penilaianDibuka } from '@/lib/penilaian-interview';
+import { KontakHrd } from '@/app/_ui/KontakHrd';
 
 export const dynamic = 'force-dynamic';
 
@@ -89,7 +90,8 @@ function Pesan({ judul, children }: { judul: string; children: React.ReactNode }
     <main className="mx-auto min-h-screen max-w-2xl p-6">
       <div className="mt-10 rounded-xl border border-zinc-100 bg-white p-6 shadow-kartu">
         <h1 className="text-judul-modal font-bold text-tinta">{judul}</h1>
-        <p className="mt-2 text-dasar text-tinta-redup">{children}</p>
+        {/* div, bukan p: baris kontak (T044) adalah paragrafnya sendiri. */}
+        <div className="mt-2 text-dasar text-tinta-redup">{children}</div>
       </div>
     </main>
   );
@@ -107,6 +109,7 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
       <Pesan judul="Link tidak dikenali">
         Alamatnya mungkin terpotong saat disalin. Coba buka langsung dari email yang Anda terima,
         atau hubungi tim rekrutmen Infarm.
+        <KontakHrd className="mt-2" />
       </Pesan>
     );
   }
@@ -232,6 +235,7 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
     return (
       <Pesan judul="Link tidak dikenali">
         Link ini sudah tidak ada. Hubungi tim rekrutmen Infarm kalau masih perlu.
+        <KontakHrd className="mt-2" />
       </Pesan>
     );
   }
@@ -248,6 +252,7 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
     return (
       <Pesan judul="Link sudah tidak berlaku">
         Hubungi tim rekrutmen Infarm bila Anda masih membutuhkannya.
+        <KontakHrd className="mt-2" />
       </Pesan>
     );
   }

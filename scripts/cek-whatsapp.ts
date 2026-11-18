@@ -23,6 +23,7 @@ import {
   tanggalWib,
 } from '../src/lib/template-wa';
 import { bacaTautanSow } from '../src/lib/sow';
+import { bacaKontakHrd, masalahKontakHrd } from '../src/lib/kontak-hrd';
 import {
   CONTOH_PRESCREENING_WA,
   PENANDA_UNDANGAN_INTERVIEW,
@@ -460,6 +461,17 @@ sama(
   [memakaiSow(CONTOH_PRESCREENING_WA), CONTOH_PRESCREENING_WA.includes('tempel tautan')],
   [true, false],
 );
+console.log('');
+
+// T044: kontak HRD di halaman link mati (/t, /u, /s) — dari prisma/data/kontak-hrd.json.
+console.log('Kontak HRD (T044)');
+sama('kosong: tidak ada kalimat kontak', bacaKontakHrd({ email: '', whatsapp: '' }), { email: null, whatsapp: null });
+sama('kosong: satu masalah "kontak HRD belum diisi"', masalahKontakHrd({ email: '', whatsapp: '' }), ['kontak HRD belum diisi']);
+sama('terisi: nomor jadi tautan wa.me', bacaKontakHrd({ email: 'hrd@contoh.test', whatsapp: '0812-3456-7890' }).whatsapp?.tautan, 'https://wa.me/6281234567890');
+sama('nomor tidak terbaca dianggap tidak ada', bacaKontakHrd({ email: 'hrd@contoh.test', whatsapp: '021 555 1234' }).whatsapp, null);
+// Penahan rilis: berkas di repo HARUS terisi. Gagal di sini = rilis tertahan (keputusan pemilik).
+const kontak = masalahKontakHrd();
+sama(kontak.length > 0 ? kontak.join('; ') : 'kontak HRD sudah diisi', kontak, []);
 console.log('');
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
