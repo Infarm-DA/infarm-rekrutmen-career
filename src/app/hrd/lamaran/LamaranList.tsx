@@ -127,6 +127,8 @@ export type LamaranItem = {
   waDibukaPada: string | null;
   /** Email kiriman tahap ini TERKIRIM (kanal lencana, 9h butir 6). */
   emailTerkirim: boolean;
+  /** T003: email link gagal terkirim dan tidak ada email lain yang sampai. */
+  emailGagal: boolean;
   /**
    * Kiriman tahap ini pernah DISIAPKAN di antrean WhatsApp (13 November 2026) —
    * dasar lencana "Buka antrean WA" kalau belum dibuka dan tidak ada email.
@@ -6885,6 +6887,14 @@ function lencanaKeadaan(it: LamaranItem): {
   // Link sudah DISIAPKAN di antrean WhatsApp tapi belum dibuka HRD, dan tidak ada
   // email yang terkirim: link-nya belum sampai ke siapa pun.
   const antreanTertunda = it.waDisiapkan && it.waDibukaPada === null && !it.emailTerkirim;
+  // T003: yang satu-satunya email linknya GAGAL bukan "menunggu kandidat" — kandidat tidak pernah menerimanya.
+  const emailGagalSaja = it.emailGagal && it.waDibukaPada === null && !antreanTertunda;
+  const lencanaEmailGagal = {
+    teks: 'Email gagal terkirim',
+    nada: 'merah' as const,
+    sub: null,
+    judul: 'Email link gagal terkirim. Kirim ulang dari Surat belum terkirim.',
+  };
 
   // Mendahului semuanya: surat belum berangkat.
   if (it.keadaan === 'SURAT_TERTAHAN') {
@@ -6915,6 +6925,7 @@ function lencanaKeadaan(it: LamaranItem): {
     if (antreanTertunda) {
       return { teks: 'Buka antrean WA', nada: 'amber', sub: null, judul: 'Link sudah disiapkan di antrean WhatsApp tapi belum dibuka — lanjutkan antreannya' };
     }
+    if (emailGagalSaja) return lencanaEmailGagal;
     // Akses halaman tidak dihitung (jawaban 9) — "belum dibuka" dan "masih
     // mengisi" tidak bisa dibedakan, jadi satu kata; "Diam N hari" menandai
     // yang perlu ditagih.
@@ -7013,6 +7024,7 @@ function lencanaKeadaan(it: LamaranItem): {
       if (antreanTertunda) {
         return { teks: 'Buka antrean WA', nada: 'amber', sub: null, judul: 'Link sudah disiapkan di antrean WhatsApp tapi belum dibuka — lanjutkan antreannya' };
       }
+      if (emailGagalSaja) return lencanaEmailGagal;
       return {
         teks: LABEL_LENCANA.TERKIRIM,
         nada: 'amber',

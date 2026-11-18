@@ -1105,6 +1105,8 @@ export default async function LamaranPage({
     adaSow: Boolean(tautanPre?.agreementId),
     waDibukaPada: waDibuka.get(a.id)?.toISOString() ?? null,
     emailTerkirim: emailTerkirim.has(a.id),
+    // T003: email link gagal dan belum ada yang terkirim.
+    emailGagal: emailGagal.has(a.id) && !emailTerkirim.has(a.id),
     waDisiapkan: waDisiapkan.has(a.id),
     // "Dibuka" psikotes = data diri sudah diisi (9h jawaban 4); "Mengerjakan" =
     // ada tes yang sudah dimulai.
