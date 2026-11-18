@@ -666,7 +666,8 @@ export default function JendelaKirim({
         ulang
           ? 'Link lama sudah mati. Kirim link barunya ke kandidat.'
           : data
-            ? `${data.kandidat.length} kandidat · ${lowonganDipakai.length} lowongan`
+            ? // T025: "· 0 lowongan" tidak ditulis (semua kandidat dilewati).
+              `${data.kandidat.length} kandidat${lowonganDipakai.length > 0 ? ` · ${lowonganDipakai.length} lowongan` : ''}`
             : 'Memuat…'
       }
       keteranganKaki={

@@ -413,7 +413,11 @@ async function siapkan(
       halangan = await halanganLinkBaru(l.testSessionId);
     } else if (jenis === 'PSIKOTES') {
       if (l.testSessionId) {
-        halangan = 'Link psikotesnya sudah pernah dibuat. Pakai "Kirim ulang" atau "Lihat link" di barisnya.';
+        // T025: link yang baru diganti dan belum dikirim punya jalannya sendiri.
+        const lb = await prisma.testSession.findUnique({ where: { id: l.testSessionId }, select: { linkBaruSejak: true } });
+        halangan = lb?.linkBaruSejak
+          ? 'Link baru belum dikirim. Pakai "Kirim link baru" di barisnya.'
+          : 'Link psikotesnya sudah pernah dibuat. Pakai "Kirim ulang" atau "Lihat link" di barisnya.';
       } else if (!l.positionId) {
         halangan = 'Belum terhubung ke lowongan, jadi paket tesnya belum bisa ditentukan. Pilih lowongannya lewat “Ubah data & posisi” di menu ⋯.';
       } else {
