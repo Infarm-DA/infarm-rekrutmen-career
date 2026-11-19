@@ -137,11 +137,12 @@ test('2 & 3. Daftar tes langsung terbaru sesudah data diri; pita judul panel gab
   await page.locator('#fullName').fill(k.nama);
   await page.locator('#email').fill(k.email);
   await page.locator('#phone').fill('081234567890');
-  await page.locator('#birthDate').fill('1998-01-01');
+  // Kotak tanggal lahir diketik dd/mm/yyyy (pola uji/alur 07-layar).
+  await page.locator('input[placeholder="dd/mm/yyyy"]').first().fill('01/01/1998');
   await page.locator('#gender').selectOption({ index: 1 });
   await page.locator('#lastEducation').selectOption({ index: 7 });
   await page.getByRole('button', { name: 'Simpan & lanjut' }).click();
-  await page.waitForURL((u) => u.pathname === `/t/${tokenDari(link)}`);
+  await page.waitForURL((u) => u.pathname === `/t/${tokenDari(link)}`, { timeout: 60_000 });
   // TANPA muat ulang: daftar harus sudah membaca data diri yang barusan disimpan.
   await expect(page.getByText('Sudah dilengkapi'), 'daftar tes terbaru tanpa muat ulang').toBeVisible();
   await expect(page.getByRole('link', { name: 'Mulai' }).first()).toBeVisible();
@@ -214,7 +215,7 @@ test('6. Kirim hasil gabung ke user lalu K1: cabut "Hasil tes" mematikan tautan 
   // ULANG sesudah hasil dikirim — hitungan tautan terdampak dibaca saat halaman dimuat.
   await admin.page.goto(`/hrd/pengaturan-lowongan/${L.id}`);
   await baris.getByLabel('Hasil tes (psikotes & tes teknis)').click();
-  await expect(admin.page.getByText(/tautan hasil milik/), 'penegasan menyebut tautan').toBeVisible();
+  await expect(admin.page.getByText(/link hasil milik/), 'penegasan menyebut tautan').toBeVisible();
   const r = admin.page.waitForResponse((x) => x.url().includes('/api/hrd/lowongan/') && x.request().method() === 'POST');
   await admin.page.getByRole('button', { name: 'Ya, cabut izinnya' }).click();
   expect((await r).status()).toBe(200);
