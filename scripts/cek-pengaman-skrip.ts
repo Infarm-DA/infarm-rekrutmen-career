@@ -136,5 +136,42 @@ harusDitolak('reset:kandidat --hapus --produksi=<ref benar> (produksi dilarang)'
   }
 }
 
+{
+  // Pengosong kandidat & lowongan staging (19 November 2026): berkas env-nya
+  // PALSU ber-ref produksi, menunjuk 127.0.0.1:1 — kalau bobol pun tidak tersambung.
+  console.log('\nPengosong kandidat & lowongan staging dengan env ber-ref produksi harus berhenti:');
+  const dir = join('uji', 'hasil');
+  mkdirSync(dir, { recursive: true });
+  const berkasPalsu = join(dir, '.env.staging.palsu-produksi');
+  writeFileSync(
+    berkasPalsu,
+    [
+      'APP_LINGKUNGAN=staging',
+      `STAGING_PROJECT_REF=${PRODUKSI_REF}`,
+      `DATABASE_URL=${PALSU}`,
+      `DIRECT_URL=${PALSU}`,
+      'NEXTAUTH_SECRET=palsu-palsu-palsu-palsu-palsu-palsu',
+      'CANDIDATE_TOKEN_SECRET=palsu-palsu-palsu-palsu-palsu-palsu',
+      'APP_BASE_URL=http://localhost:1',
+      'NEXTAUTH_URL=http://localhost:1',
+      '',
+    ].join('\n'),
+  );
+  try {
+    for (const argumen of [['--periksa'], ['--hapus']]) {
+      const { kode, teks } = jalankan('scripts/kosongkan-kandidat-staging.ts', argumen, { STAGING_ENV_BERKAS: berkasPalsu });
+      if (kode === 2 && /bukan lingkungan staging|PRODUKSI/i.test(teks)) {
+        lolos++;
+        console.log(`  ✓ kosongkan-kandidat-staging ${argumen[0]}: berhenti sebelum menyambung`);
+      } else {
+        gagal++;
+        console.log(`  ✗ kosongkan-kandidat-staging ${argumen[0]} — kode ${kode}\n${teks.split('\n').slice(0, 6).map((l) => `      ${l}`).join('\n')}`);
+      }
+    }
+  } finally {
+    rmSync(berkasPalsu, { force: true });
+  }
+}
+
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
 if (gagal > 0) process.exitCode = 1;
