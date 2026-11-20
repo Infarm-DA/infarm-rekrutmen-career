@@ -2,7 +2,6 @@
 
 import { createContext, useContext, useEffect, useId, useRef } from 'react';
 import { IconTutup } from './Icons';
-import { kelasTombol } from './Tombol';
 
 /** T014: latar yang ditekan sesingkat ini sesudah jendela muncul adalah sisa klik ganda. */
 const JEDA_KLIK_GANDA_MS = 400;
@@ -127,7 +126,8 @@ export default function Modal({
   /** 'jadwal' = 900px & 'ulang' = 760px — jendela jadwal interview, mockup 9j papan 2 & 3. */
   /** 'kerja' = 900px — lebar baku SEMUA jendela kerja (pola tampilan, disetujui pemilik 20 Nov 2026). */
   /** 'pratinjau' = 1100px — jendela kerja yang punya pratinjau pesan di kolom kanan (putaran 4, mockup J04). */
-  lebar?: boolean | 'hasil' | 'sedang' | 'jadwal' | 'ulang' | 'kerja' | 'pratinjau';
+  /** 'kecil' = 520px — penegasan kecil (putaran 5: kepala & kaki sama dengan jendela kerja). */
+  lebar?: boolean | 'hasil' | 'sedang' | 'jadwal' | 'ulang' | 'kerja' | 'pratinjau' | 'kecil';
   /**
    * Selama `true`, Esc dan klik di luar kartu TIDAK menutup (H7b, 21 Oktober
    * 2026 — temuan S5). Dipakai selama pengiriman berurutan berjalan: jendela
@@ -252,7 +252,7 @@ export default function Modal({
       // Jarak ke tepi layar dibuat tipis pada jendela lebar: yang dikorbankan
       // oleh jarak itu adalah lebar grafiknya sendiri.
       className={`fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-zinc-900/50 ${
-        lebar ? 'p-2 sm:p-4' : 'p-4 sm:p-8'
+        lebar && lebar !== 'kecil' ? 'p-2 sm:p-4' : 'p-4 sm:p-8'
       }`}
     >
       <div
@@ -262,13 +262,15 @@ export default function Modal({
         onClick={(e) => e.stopPropagation()}
         ref={kartuRef}
         tabIndex={-1}
-        className={`w-full overflow-hidden rounded-2xl bg-white shadow-xl focus:outline-none ${
+        className={`w-full overflow-hidden rounded-xl bg-white text-dasar text-jendela-teks shadow-xl focus:outline-none ${
           lebar === 'hasil'
             ? 'max-w-[1320px]'
             : lebar === 'jadwal' || lebar === 'kerja'
               ? 'max-w-[900px]'
               : lebar === 'pratinjau'
               ? 'max-w-[1100px]'
+              : lebar === 'kecil'
+              ? 'max-w-[520px]'
               : lebar === 'ulang'
                 ? 'max-w-[760px]'
             : lebar === 'sedang'
@@ -331,18 +333,17 @@ export function KepalaModal({
 }) {
   const idJudul = useContext(IdJudulModal);
   return (
-    <div className="shrink-0 border-b border-zinc-100 px-6 py-5">
+    // Gaya mockup pemilik (putaran 5): padding 22/28/16, garis #e7ebe8, judul
+    // Geist 20/600 (BUKAN Montserrat — aturan base h2 ditimpa `font-sans`),
+    // baris kecil 13px abu, tombol ✕ 36px bergaris #d9dfdb sudut 8px.
+    <div className="shrink-0 border-b border-jendela-garis-kepala px-7 pb-4 pt-[22px]">
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-auto">
-          {judulKecil && (
-            <p className="mb-0.5 text-label font-semibold uppercase tracking-label text-soil">
-              {judulKecil}
-            </p>
-          )}
-          <h2 id={idJudul} className="m-0 font-judul text-judul-modal font-bold text-tinta">
+          {judulKecil && <p className="m-0 mb-1 text-isi text-jendela-abu">{judulKecil}</p>}
+          <h2 id={idJudul} className="m-0 font-sans text-[20px] font-semibold leading-[26px] text-jendela-teks">
             {judul}
           </h2>
-          {keterangan && <div className="mt-1 text-meta text-tinta-redup">{keterangan}</div>}
+          {keterangan && <div className="mt-1 break-words text-isi text-jendela-abu">{keterangan}</div>}
         </div>
         {aksi}
         <button
@@ -350,9 +351,9 @@ export function KepalaModal({
           onClick={tutup}
           aria-label="Tutup"
           title="Tutup"
-          className={kelasTombol('sekunder', 'ikon')}
+          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-jendela-garis-tutup bg-white text-jendela-isi transition hover:bg-jendela-latar"
         >
-          <IconTutup className="h-[18px] w-[18px]" />
+          <IconTutup className="h-4 w-4" />
         </button>
       </div>
       {children}
@@ -371,7 +372,7 @@ export function IsiModal({
   className?: string;
 }) {
   return (
-    <div className={`px-6 py-5 ${bergulir ? 'min-h-0 flex-1 overflow-y-auto' : ''} ${className}`}>
+    <div className={`px-7 py-5 ${bergulir ? 'min-h-0 flex-1 overflow-y-auto' : ''} ${className}`}>
       {children}
     </div>
   );
@@ -397,13 +398,14 @@ export function KakiModal({
 }) {
   return (
     <div
-      className={`flex shrink-0 flex-wrap items-center gap-2.5 border-t border-zinc-100 bg-zinc-50 px-6 py-4 ${
-        diDalamIsi ? '-mx-6 -mb-5 mt-5' : ''
+      // Mockup: kaki putih bergaris atas #e7ebe8, padding 14px 28px, jarak 10px.
+      className={`flex shrink-0 flex-wrap items-center gap-2.5 border-t border-jendela-garis-kepala bg-white px-7 py-3.5 ${
+        diDalamIsi ? '-mx-7 -mb-5 mt-5' : ''
       }`}
     >
-      {keterangan && <div className="min-w-0 text-meta text-tinta-redup">{keterangan}</div>}
+      {keterangan && <div className="min-w-0 text-isi text-jendela-abu">{keterangan}</div>}
       <span className="flex-auto" />
-      <div className="flex flex-wrap items-center justify-end gap-2">{children}</div>
+      <div className="flex flex-wrap items-center justify-end gap-2.5">{children}</div>
     </div>
   );
 }

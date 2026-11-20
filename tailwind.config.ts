@@ -1,5 +1,5 @@
 import type { Config } from 'tailwindcss';
-import { ARANG, BATA, BILAH, BIRU, BRAND, DAUN, SOIL, STATUS, TINTA } from './src/lib/warna';
+import { ARANG, BATA, BILAH, BIRU, BRAND, DAUN, JENDELA, SOIL, STATUS, TINTA } from './src/lib/warna';
 
 /**
  * Seluruh hex datang dari `src/lib/warna.ts` — lihat catatan di sana. Skala
@@ -64,6 +64,8 @@ const config: Config = {
         biru: BIRU,
         bata: BATA,
         daun: DAUN,
+        // Pop-up HRD & /u — nilai persis mockup pemilik (putaran 5). Lihat warna.ts.
+        jendela: JENDELA,
       },
     },
   },

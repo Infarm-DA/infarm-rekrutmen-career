@@ -1,7 +1,6 @@
 'use client';
 
-import { IconTutup } from './Icons';
-import { kelasTombol } from './Tombol';
+import { KepalaModal } from './Modal';
 
 /**
  * Potongan POLA JENDELA KERJA (disetujui pemilik 20 November 2026, putaran 3).
@@ -10,7 +9,8 @@ import { kelasTombol } from './Tombol';
  * masing-masing menyusun bentuknya sendiri — yang menulis sendiri suatu hari ada
  * satu yang tertinggal (alasan yang sama dengan kartu putih di `Modal`):
  *
- *  1. lebar baku 900px → `<Modal lebar="kerja">`; penegasan kecil tetap kecil;
+ *  1. lebar baku 900px → `<Modal lebar="kerja">`; pratinjau pesan 1100px;
+ *     penegasan kecil `lebar="kecil"` (520px) dengan kepala & kaki yang sama;
  *  2. judul pendek tanpa "&" dan tanpa angka; nama/jumlah + lowongan di baris
  *     kecil di bawahnya (`Kepala.sub`, atau `keterangan` pada `Modal`);
  *  3. `Bagian` bernomor: judul tebal 15px + paling banyak satu kalimat inti;
@@ -20,34 +20,56 @@ import { kelasTombol } from './Tombol';
  *     apa, termasuk salinan untuk HRD);
  *  6. satu tombol utama berlabel akibatnya; kalau mati → `SebabMati` (jingga);
  *  7. (halaman tes HP — bukan di sini).
+ *
+ * **GAYA = MOCKUP PEMILIK, persis** (putaran 5, 20 November 2026):
+ * `perbaikan-putaran-3-2026-11-20/mockup/M-*.html`. Ukuran, jarak, dan warna di
+ * berkas ini disalin dari sana; warnanya token `jendela-*` (`warna.ts`), bukan
+ * `brand-*`/`zinc-*` lama — nilainya memang berbeda. Jangan "merapikan" ke
+ * token lama: yang diminta jendela yang tidak terlihat beda dari mockupnya.
  */
 
-/** Satu bagian bernomor: judul tegas + satu kalimat inti. */
+/**
+ * Satu bagian bernomor: judul tegas + satu kalimat inti.
+ *
+ * Mockup: tiap bagian berpadding 20px 28px dan dipisah garis #eef1ef selebar
+ * KARTU. Karena itu `Bagian` memakai `-mx-7 px-7` — taruh ia sebagai anak
+ * LANGSUNG isi jendela yang berpadding 28px (`JendelaKerja`, `IsiModal`);
+ * bagian pertama menarik dirinya ke atas sebesar padding isi (`first:-mt-5`)
+ * supaya jaraknya dari kepala tetap 20px seperti mockup.
+ * Di kolom pratinjau/dua kolom, pakai `garis={false}`.
+ */
 export function Bagian({
   nomor,
   judul,
   inti,
   children,
+  garis = true,
+  className = '',
 }: {
   nomor?: number;
   judul: string;
   inti?: React.ReactNode;
   children?: React.ReactNode;
+  /** false = tanpa garis & padding sendiri (dalam kolom, mis. J04). */
+  garis?: boolean;
+  className?: string;
 }) {
   return (
-    // Pola B putaran 4 (mockup J04/J08/J09): bulatan 22px SEBARIS dengan judul,
-    // isi bagian di bawahnya selebar penuh — bukan kolom nomor tersendiri.
-    <section className="min-w-0">
-      <h3 className="flex items-center gap-2.5 text-[15px] font-semibold leading-6 text-tinta">
+    <section
+      className={`min-w-0 ${
+        garis ? '-mx-7 border-b border-jendela-garis-bagian px-7 py-5 first:-mt-5 last:border-b-0' : ''
+      } ${className}`}
+    >
+      <h3 className="m-0 flex items-center gap-2.5 text-[15px] font-semibold leading-[22px] text-jendela-teks">
         {nomor !== undefined && (
-          <span className="inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-brand-50 text-meta font-medium text-brand-700">
+          <span className="inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-jendela-hijau-muda text-meta font-normal text-jendela-hijau">
             {nomor}
           </span>
         )}
         {judul}
       </h3>
-      {inti && <p className="mt-1 text-meta text-tinta-redup">{inti}</p>}
-      {children && <div className="mt-2.5">{children}</div>}
+      {inti && <p className="m-0 mt-1 text-meta text-jendela-abu">{inti}</p>}
+      {children && <div className="mt-3">{children}</div>}
     </section>
   );
 }
@@ -73,33 +95,64 @@ export function KartuPilih({
       aria-checked={aktif}
       disabled={mati}
       onClick={onPilih}
-      className={`flex items-start gap-2.5 rounded-[10px] text-left transition disabled:cursor-not-allowed disabled:opacity-50 ${
-        aktif ? 'border-2 border-brand-600 bg-brand-25 p-[11px]' : 'border border-zinc-300 bg-white p-3 hover:border-zinc-400'
+      className={`flex items-start gap-2.5 rounded-[10px] text-left text-dasar text-jendela-teks transition disabled:cursor-not-allowed disabled:opacity-50 ${
+        aktif
+          ? 'border-2 border-jendela-hijau bg-jendela-kartu-aktif p-[11px]'
+          : 'border border-jendela-garis-isian bg-white p-3 hover:border-jendela-radio'
       }`}
     >
-      <span
-        className={`mt-0.5 h-4 w-4 shrink-0 rounded-full border-2 ${
-          aktif ? 'border-brand-600 bg-white ring-[3px] ring-inset ring-brand-600' : 'border-zinc-300'
-        }`}
-      />
+      <BulatanPilih aktif={aktif} />
       <span className="min-w-0">
-        <span className="block text-dasar font-medium text-tinta">{judul}</span>
-        {ket && <span className="mt-0.5 block text-meta text-tinta-redup">{ket}</span>}
+        <span className="block font-medium">{judul}</span>
+        {ket && <span className="mt-0.5 block text-meta text-jendela-abu">{ket}</span>}
       </span>
     </button>
   );
 }
 
+/** Bulatan radio mockup: aktif = cincin hijau 5px berisi putih; kosong = garis 1,5px. */
+export function BulatanPilih({ aktif, className = 'mt-0.5' }: { aktif: boolean; className?: string }) {
+  return (
+    <span
+      aria-hidden
+      className={`box-border h-4 w-4 shrink-0 rounded-full bg-white ${
+        aktif ? 'border-[5px] border-jendela-hijau' : 'border-[1.5px] border-jendela-radio'
+      } ${className}`}
+    />
+  );
+}
+
+/** Kotak centang mockup (18px, sudut 5px) — tampilan saja; input aslinya tetap milik pemanggil. */
+export function KotakCentang({ aktif }: { aktif: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={`box-border inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[5px] ${
+        aktif ? 'bg-jendela-hijau text-white' : 'border-[1.5px] border-jendela-garis-centang bg-white'
+      }`}
+    >
+      {aktif && (
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M5 12l5 5 9-10" />
+        </svg>
+      )}
+    </span>
+  );
+}
+
+/** Kelas `<input type="checkbox">` gaya mockup (warna centang hijau mockup). */
+export const KELAS_CENTANG_JENDELA = 'h-[18px] w-[18px] shrink-0 rounded-[5px] border-jendela-garis-centang accent-jendela-hijau';
+
 /** Keterangan kecil abu-abu bertanda ⓘ. */
 export function Info({ children, className = 'mt-2' }: { children: React.ReactNode; className?: string }) {
-  return <p className={`${className} text-meta text-tinta-redup`}>ⓘ {children}</p>;
+  return <p className={`${className} m-0 text-meta text-jendela-abu`}>ⓘ {children}</p>;
 }
 
 /** Lipatan untuk keterangan atau isian yang jarang dipakai. */
 export function Lipat({ ringkas, terbuka, children }: { ringkas: React.ReactNode; terbuka?: boolean; children: React.ReactNode }) {
   return (
     <details className="group mt-3" open={terbuka}>
-      <summary className="cursor-pointer text-isi font-medium text-brand-700 hover:text-brand-800">{ringkas}</summary>
+      <summary className="cursor-pointer text-isi text-jendela-hijau hover:text-jendela-hijau-sentuh">{ringkas}</summary>
       <div className="mt-2">{children}</div>
     </details>
   );
@@ -108,13 +161,21 @@ export function Lipat({ ringkas, terbuka, children }: { ringkas: React.ReactNode
 /**
  * Kotak "Yang akan terjadi": siapa menerima apa. Isi `children` dengan `<li>`.
  * Salinan untuk HRD (alamat pengirim / hrd@) WAJIB ikut disebut kalau ada.
+ * Mockup: latar #f6f8f7, sudut 10px, padding 14px 16px, judul 14/600, isi 13px #3d4842.
  */
-export function YangAkanTerjadi({ children, judul = 'Yang akan terjadi' }: { children: React.ReactNode; judul?: string }) {
+export function YangAkanTerjadi({
+  children,
+  judul = 'Yang akan terjadi',
+  className = 'my-5',
+}: {
+  children: React.ReactNode;
+  judul?: string;
+  className?: string;
+}) {
   return (
-    // Pola B: satu jenis penanda saja (butir bulat), isinya mengikuti pilihan aktif.
-    <section className="rounded-[10px] bg-zinc-50 px-4 py-3.5" aria-label={judul}>
-      <p className="mb-2 text-dasar font-semibold text-tinta">{judul}</p>
-      <ul className="list-disc space-y-1 pl-[18px] text-isi leading-relaxed text-zinc-700 marker:text-zinc-400">{children}</ul>
+    <section className={`rounded-[10px] bg-jendela-latar px-4 py-3.5 ${className}`} aria-label={judul}>
+      <p className="m-0 mb-2 text-dasar font-semibold text-jendela-teks">{judul}</p>
+      <ul className="m-0 list-disc pl-[18px] text-isi leading-[1.7] text-jendela-isi">{children}</ul>
     </section>
   );
 }
@@ -123,51 +184,83 @@ export function YangAkanTerjadi({ children, judul = 'Yang akan terjadi' }: { chi
 export function SebabMati({ children }: { children: React.ReactNode }) {
   if (!children) return null;
   return (
-    <span className="mr-auto text-isi font-medium text-amber-700" role="status">
+    <span className="mr-auto text-isi font-medium text-jendela-kurang" role="status">
       {children}
     </span>
   );
 }
 
-/** Kepala jendela kerja: judul Montserrat 20/700, baris kecil di bawahnya, ✕. */
+/** Kepala jendela kerja — sama dengan `KepalaModal` (gaya mockup ada di sana). */
 export function Kepala({ judul, sub, tutup }: { judul: string; sub?: React.ReactNode; tutup: () => void }) {
-  return (
-    <div className="flex shrink-0 items-start justify-between gap-3 border-b border-zinc-200 px-7 pb-4 pt-[22px]">
-      <div className="min-w-0 flex-auto">
-        <h2 className="m-0 text-[20px] font-semibold leading-[26px] text-tinta">{judul}</h2>
-        {sub && <p className="m-0 mt-1 break-words text-isi text-tinta-redup">{sub}</p>}
-      </div>
-      <button
-        type="button"
-        onClick={tutup}
-        aria-label="Tutup"
-        title="Tutup"
-        className={kelasTombol('sekunder', 'ikon', 'h-9 w-9 !rounded-lg !p-0')}
-      >
-        <IconTutup className="h-4 w-4" />
-      </button>
-    </div>
-  );
+  return <KepalaModal judul={judul} keterangan={sub} tutup={tutup} />;
 }
 
 /** Kaki jendela kerja: tombol kanan; `SebabMati`/kemajuan di kiri (`mr-auto`). */
 export function Kaki({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex shrink-0 flex-wrap items-center justify-end gap-2.5 border-t border-zinc-100 bg-white px-7 py-3.5">
+    <div className="flex shrink-0 flex-wrap items-center justify-end gap-2.5 border-t border-jendela-garis-kepala bg-white px-7 py-3.5">
       {children}
     </div>
   );
 }
 
-/** Isian pola B: tinggi 38px, sudut 8px. Dipakai bersama `KELAS_ISIAN` lama tanpa mengubahnya di layar lain. */
-export const KELAS_ISIAN_JENDELA =
-  'h-[38px] rounded-lg border border-zinc-300 bg-white px-3 text-isi text-tinta outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-300 disabled:bg-zinc-50';
+/**
+ * Tombol pop-up (mockup): tinggi 40, padding 0 18px, sudut 8, 14/500.
+ * utama = hijau mockup #17703c; sekunder = putih bergaris #cfd6d2;
+ * bahaya = merah #b42318 (tindakan menolak); bahayaGaris = tulisan merah bergaris;
+ * cadangan = cokelat tanah (satu warna dengan lencana Cadangan — tetap token soil).
+ */
+export type VarianTombolJendela = 'utama' | 'sekunder' | 'bahaya' | 'bahayaGaris' | 'cadangan';
+const VARIAN_JENDELA: Record<VarianTombolJendela, string> = {
+  utama:
+    'border-jendela-hijau bg-jendela-hijau text-white hover:border-jendela-hijau-sentuh hover:bg-jendela-hijau-sentuh hover:text-white',
+  sekunder: 'border-jendela-garis-isian bg-white text-jendela-teks hover:bg-jendela-latar hover:text-jendela-teks',
+  bahaya: 'border-jendela-merah bg-jendela-merah text-white hover:brightness-95 hover:text-white',
+  bahayaGaris: 'border-jendela-garis-isian bg-white text-jendela-merah hover:bg-jendela-latar hover:text-jendela-merah',
+  cadangan: 'border-soil-600 bg-soil-600 text-white hover:border-soil-700 hover:bg-soil-700 hover:text-white',
+};
+export function tombolJendela(varian: VarianTombolJendela = 'sekunder', tambahan = ''): string {
+  return `inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border px-[18px] text-dasar font-medium no-underline transition disabled:cursor-not-allowed disabled:opacity-45 ${VARIAN_JENDELA[varian]} ${tambahan}`.trim();
+}
 
-/** Garis jingga untuk isian wajib yang masih kosong — HANYA sesudah disentuh / tombol utama ditekan. */
-export const KELAS_ISIAN_KURANG = '!border-amber-500 ring-1 ring-amber-500';
+/** Tombol kecil di dalam isi jendela (mis. "Tambah penilai ↗"): tinggi 36. */
+export function tombolJendelaKecil(varian: VarianTombolJendela = 'sekunder', tambahan = ''): string {
+  return tombolJendela(varian, `!h-9 !px-3.5 ${tambahan}`);
+}
+
+/** Tautan di dalam jendela: hijau mockup, TANPA garis bawah (mockup), 13px. */
+export const KELAS_TAUTAN_JENDELA = 'text-isi text-jendela-hijau no-underline hover:text-jendela-hijau-sentuh';
+
+/** Tautan merah (mis. "Cabut"). */
+export const KELAS_TAUTAN_MERAH_JENDELA = 'text-isi text-jendela-merah no-underline hover:underline';
+
+/** Label isian: 12px abu DI ATAS isian (mockup), bukan huruf kapital. */
+export const KELAS_LABEL_JENDELA = 'mb-1.5 block text-meta text-jendela-abu';
+
+/** Isian pola B: tinggi 40px, sudut 8px, garis #cfd6d2, 14px. Untuk input & select. */
+export const KELAS_ISIAN_JENDELA =
+  'h-10 rounded-lg border border-jendela-garis-isian bg-white px-3 text-dasar text-jendela-teks outline-none transition placeholder:text-jendela-samar focus:border-jendela-hijau focus:ring-2 focus:ring-jendela-hijau-muda disabled:bg-jendela-latar';
+
+/** Textarea pola B: sama dengan isian, tinggi bebas. */
+export const KELAS_AREA_JENDELA =
+  'rounded-lg border border-jendela-garis-isian bg-white px-3 py-2.5 text-dasar text-jendela-teks outline-none transition placeholder:text-jendela-samar focus:border-jendela-hijau focus:ring-2 focus:ring-jendela-hijau-muda disabled:bg-jendela-latar';
+
+/** Garis jingga 1,5px untuk isian wajib yang masih kosong — HANYA sesudah disentuh / tombol utama ditekan. */
+export const KELAS_ISIAN_KURANG = '!border-[1.5px] !border-jendela-kurang';
 
 /** Kartu pilihan pola B: 3 kolom sama lebar (1 kolom di HP). */
 export const KELAS_KISI_KARTU = 'grid gap-2.5 sm:grid-cols-3';
+
+/** Kartu baca (user, pesan, daftar tes): garis #dfe4e1, sudut 12px. */
+export const KELAS_KARTU_JENDELA = 'rounded-xl border border-jendela-garis-kartu bg-white';
+
+/** Pil/lencana hijau di jendela (mis. nama tes): 12px, latar #e8f4ec, teks #17703c. */
+export const KELAS_PIL_JENDELA =
+  'inline-flex items-center rounded-full bg-jendela-hijau-muda px-2.5 py-1 text-meta font-medium text-jendela-hijau';
+
+/** Lencana amber di jendela (mis. "Tidak hadir"). */
+export const KELAS_PIL_AMBER_JENDELA =
+  'inline-flex items-center rounded-full bg-jendela-amber-muda px-2.5 py-[3px] text-meta font-medium text-jendela-amber-tua';
 
 /**
  * Keadaan kosong (mis. lowongan belum punya penilai/user): kotak garis putus,
@@ -176,12 +269,12 @@ export const KELAS_KISI_KARTU = 'grid gap-2.5 sm:grid-cols-3';
 export function KotakKosong({ judul, ket, tautan, teksTautan }: { judul: string; ket: React.ReactNode; tautan: string; teksTautan: string }) {
   return (
     // Mendatar seperti mockup J01/J08 (tombol di kanan); turun ke bawah di layar sempit.
-    <div className="flex flex-col gap-2.5 rounded-[10px] border border-dashed border-zinc-300 px-4 py-3.5 sm:flex-row sm:items-center">
+    <div className="flex flex-col gap-3.5 rounded-[10px] border border-dashed border-jendela-garis-isian px-4 py-3.5 sm:flex-row sm:items-center">
       <div className="min-w-0 flex-auto">
-        <p className="text-dasar font-medium text-tinta">{judul}</p>
-        <p className="mt-0.5 text-meta text-tinta-redup">{ket}</p>
+        <p className="m-0 text-dasar font-medium text-jendela-teks">{judul}</p>
+        <p className="m-0 mt-[3px] text-meta text-jendela-abu">{ket}</p>
       </div>
-      <a href={tautan} target="_blank" rel="noopener" className={kelasTombol('sekunder', 'kecil', 'shrink-0 self-start sm:self-center')}>
+      <a href={tautan} target="_blank" rel="noopener" className={tombolJendelaKecil('sekunder', 'shrink-0 self-start sm:self-center')}>
         {teksTautan} ↗
       </a>
     </div>
@@ -189,22 +282,73 @@ export function KotakKosong({ judul, ket, tautan, teksTautan }: { judul: string;
 }
 
 /** Baris pilihan bertanda chip (mis. "Besok 09.00", "7 hari"): pilih cepat, bukan pengganti isian. */
-export function ChipCepat({ pilihan, onPilih }: { pilihan: { kunci: string; teks: string; aktif?: boolean }[]; onPilih: (kunci: string) => void }) {
+export function ChipCepat({
+  pilihan,
+  onPilih,
+  label = null,
+}: {
+  pilihan: { kunci: string; teks: string; aktif?: boolean }[];
+  onPilih: (kunci: string) => void;
+  /** Tulisan abu di depan chip (mockup J08: "Cepat:"). */
+  label?: string | null;
+}) {
   return (
-    <div className="mt-2 flex flex-wrap gap-1.5">
+    <div className="mt-2.5 flex flex-wrap items-center gap-2 text-meta">
+      {label && <span className="text-jendela-abu">{label}</span>}
       {pilihan.map((p) => (
         <button
           key={p.kunci}
           type="button"
           onClick={() => onPilih(p.kunci)}
           aria-pressed={p.aktif ?? false}
-          className={`rounded-full border px-2.5 py-1 text-meta transition ${
-            p.aktif ? 'border-brand-600 bg-brand-25 text-brand-700' : 'border-zinc-300 bg-white text-zinc-700 hover:border-zinc-400'
+          className={`rounded-full border px-3 py-1 text-meta transition ${
+            p.aktif
+              ? 'border-jendela-hijau bg-jendela-hijau-muda text-jendela-hijau'
+              : 'border-jendela-garis-isian bg-white text-jendela-teks hover:border-jendela-radio'
           }`}
         >
           {p.teks}
         </button>
       ))}
+    </div>
+  );
+}
+
+/**
+ * Segmen (mis. Offline | Online) gaya mockup: bingkai garis 40px, pilihan aktif
+ * berlatar #e8f4ec dengan teks #17703c.
+ */
+export function SegmenJendela<K extends string>({
+  pilihan,
+  nilai,
+  onPilih,
+  label,
+}: {
+  pilihan: { kunci: K; teks: string; mati?: boolean; title?: string }[];
+  nilai: K;
+  onPilih: (kunci: K) => void;
+  label: string;
+}) {
+  return (
+    <div role="group" aria-label={label} className="box-border inline-flex h-10 gap-0.5 rounded-lg border border-jendela-garis-isian bg-white p-[3px]">
+      {pilihan.map((p) => {
+        const aktif = p.kunci === nilai;
+        return (
+          <button
+            key={p.kunci}
+            type="button"
+            aria-pressed={aktif}
+            disabled={p.mati}
+            title={p.title}
+            onClick={() => onPilih(p.kunci)}
+            className={`flex items-center rounded-md px-3.5 text-dasar transition disabled:cursor-not-allowed disabled:opacity-45 ${
+              aktif ? 'bg-jendela-hijau-muda font-medium text-jendela-hijau' : 'text-jendela-abu hover:text-jendela-teks'
+            }`}
+          >
+            {p.teks}
+          </button>
+        );
+      })}
     </div>
   );
 }

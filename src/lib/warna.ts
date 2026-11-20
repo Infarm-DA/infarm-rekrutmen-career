@@ -144,3 +144,41 @@ export const DAUN = {
   100: '#d9f0d5',
   800: '#00672e',
 } as const;
+
+/**
+ * Warna JENDELA (pop-up) — nilai PERSIS mockup pemilik
+ * `perbaikan-putaran-3-2026-11-20/mockup/M-*.html` (putaran 5, 20 November
+ * 2026): setiap pop-up HRD & /u memakai satu gaya ini. Sengaja token
+ * tersendiri, bukan `brand-*`/`zinc-*`: nilai mockup berbeda dari token lama
+ * (mis. hijau tombol #17703c ≠ brand-600 #00843b), dan pemilik meminta jendela
+ * yang tidak terlihat beda dari mockup bila disandingkan.
+ */
+export const JENDELA = {
+  teks: '#1c1f1d', // teks utama
+  abu: '#5b6660', // teks abu: label, keterangan, baris kecil kepala
+  samar: '#8a948e', // teks samar: isian kosong, "WIB"
+  isi: '#3d4842', // isi daftar "Yang akan terjadi", ikon ✕
+  pesan: '#2a302c', // teks pratinjau pesan
+  'garis-kepala': '#e7ebe8', // garis bawah kepala & atas kaki
+  'garis-bagian': '#eef1ef', // garis antar bagian
+  'garis-tutup': '#d9dfdb', // garis tombol tutup
+  'garis-isian': '#cfd6d2', // garis isian, tombol sekunder, chip
+  'garis-kartu': '#dfe4e1', // garis kartu baca (user, pesan)
+  'garis-centang': '#c9cfcb', // kotak centang kosong
+  radio: '#9aa49e', // bulatan pilihan kosong
+  hijau: '#17703c', // tombol utama, tautan, angka bagian, pilihan aktif
+  'hijau-sentuh': '#0f5a2f', // tautan & tombol saat disentuh
+  'hijau-muda': '#e8f4ec', // bulatan nomor bagian, segmen aktif
+  'kartu-aktif': '#f1f8f3', // latar kartu pilihan aktif
+  'garis-hijau-muda': '#cfe6d6', // garis kotak info hijau
+  'hijau-sangat-muda': '#fbfdfb', // latar kartu user tercentang
+  latar: '#f6f8f7', // kotak "Yang akan terjadi"
+  panel: '#fafbfa', // kolom pratinjau, kartu nonaktif
+  inisial: '#f0f2f1', // bulatan inisial
+  kurang: '#c2410c', // isian kurang & sebab tombol mati (jingga)
+  merah: '#b42318', // tombol penolakan, tautan "Cabut"
+  'amber-teks': '#9a5b00', // peringatan kecil (cek nama)
+  stabilo: '#fff4d6', // sorotan bagian pesan yang diisi aplikasi
+  'amber-muda': '#fdf0d5', // latar lencana amber
+  'amber-tua': '#7a4a00', // teks lencana amber
+} as const;
