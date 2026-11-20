@@ -113,8 +113,12 @@ export default async function SessionLandingPage({ params }: { params: { token: 
       <h1 className="text-judul font-bold text-tinta">Tes Rekrutmen Infarm</h1>
       <p className="mt-1 text-zinc-600">
         {session.candidate ? `Halo, ${session.candidate.fullName}.` : 'Selamat datang.'} Ikuti
-        {/* T049: "secara berurutan" sudah ada di petunjuk psikotes di bawah — tidak diulang. */}
-        {info.naskahPsikotes ? ' tahapan di bawah.' : ' tahapan di bawah secara berurutan.'}
+        {/* T049: kalimat urutan hanya SEKALI per halaman — di petunjuk psikotes
+            kalau ada, kalau tidak di sini. Berbunyi SARAN (putaran 5, 20 November
+            2026): server memang tidak mengunci urutan (keputusan HRD 21 September). */}
+        {info.naskahPsikotes
+          ? ' tahapan di bawah.'
+          : ' tahapan di bawah. Disarankan mengerjakan secara berurutan, dari nomor paling atas.'}
       </p>
 
       <ol className="mt-6 space-y-3">
@@ -305,7 +309,8 @@ function InfoPelaksanaan({ info }: { info: InfoPelaksanaanTes }) {
               batas waktu tanpa sisa waktu (1), tombol & waktu yang tidak bisa
               dihentikan + tidak bisa diulang (2), siap sebelum mulai + jangan
               keluar-masuk aplikasi (3, tambahan HRD 21 September), urutan +
-              ikuti petunjuk (4). "Secara berurutan" hanya di sini (T049). Nama
+              ikuti petunjuk (4). "Secara berurutan" hanya di sini (T049), berbunyi SARAN
+              (putaran 5) karena urutannya memang tidak dikunci. Nama
               tombol tetap persis tulisan tombolnya — kandidat mencari bunyi
               yang sama. Aplikasi tidak mengunci urutan maupun mencatat
               keluar-masuk aplikasi — keduanya permintaan. */}
@@ -325,8 +330,8 @@ function InfoPelaksanaan({ info }: { info: InfoPelaksanaanTes }) {
               membalas pesan.
             </li>
             <li>
-              Kerjakan tes <strong>secara berurutan</strong>, dari nomor paling atas, dan ikuti
-              petunjuk di setiap tes.
+              Disarankan mengerjakan tes <strong>secara berurutan</strong>, dari nomor paling atas.
+              Ikuti petunjuk di setiap tes.
             </li>
           </ol>
         </>
