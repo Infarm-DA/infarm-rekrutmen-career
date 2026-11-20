@@ -49,6 +49,8 @@ export type LowonganPindah = {
   adaTemplateWa: boolean;
   templatePrescreeningKurang: boolean;
   sowUrl: string | null;
+  /** Template prescreening WA lowongan ini memakai {{sow}}. */
+  templatePakaiSow: boolean;
 };
 
 export default function PindahLolosCv({
@@ -225,7 +227,13 @@ export default function PindahLolosCv({
                           <strong className="text-jendela-amber-teks">belum ada — belum bisa dikirim</strong>
                         )}
                         . Link SoW (Google Docs):{' '}
-                        {l.sowUrl ? 'ada' : <span className="text-jendela-amber-teks">belum ada, baris {'{{sow}}'} tidak ikut terkirim</span>}
+                        {l.sowUrl ? (
+                          'ada'
+                        ) : l.templatePakaiSow ? (
+                          <span className="text-jendela-amber-teks">belum ada, baris {'{{sow}}'} tidak ikut terkirim</span>
+                        ) : (
+                          'tidak dipakai'
+                        )}
                         . Menunggu dikirim dari tab Lolos CV.
                       </>
                     ) : tujuan === 'LOLOS_CV' ? (

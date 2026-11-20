@@ -362,6 +362,8 @@ export type LowonganPilihan = {
   templatePrescreeningKurang: boolean;
   /** Mode WA: lowongan punya template prescreening sendiri (T2.8). */
   adaTemplateWa: boolean;
+  /** Template prescreening WA memakai {{sow}} (panduan 20 Nov 2026). */
+  templatePakaiSow: boolean;
   /** Tautan SoW Google Docs — isi `{{sow}}` mode WhatsApp (T2.8). */
   sowUrl: string | null;
   /** Tahap yang dipakai lowongan ini — dasar "tahap dilewati otomatis". */
@@ -5495,6 +5497,7 @@ export default function LamaranList({
             prescreening: l.prescreening,
             adaTemplateWa: l.adaTemplateWa,
             templatePrescreeningKurang: l.templatePrescreeningKurang,
+            templatePakaiSow: l.templatePakaiSow,
             sowUrl: l.sowUrl,
           }))}
           tutup={() => setPindahFor(null)}

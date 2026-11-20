@@ -554,6 +554,11 @@ export type RingkasLowongan = {
    * "Yang terjadi setelah disimpan" (T2.8, 22 Oktober 2026).
    */
   adaTemplateWa: boolean;
+  /**
+   * Salah satu versi aktif template prescreening WA memakai `{{sow}}`. Tanpa itu,
+   * lowongan tanpa link SoW bukan kekurangan (panduan HRD, 20 November 2026).
+   */
+  templatePakaiSow: boolean;
   /** Tautan SoW Google Docs (`positions.sow_url`) — isi `{{sow}}` mode WhatsApp. */
   sowUrl: string | null;
 };
@@ -589,7 +594,8 @@ export async function ringkasSemuaLowongan(): Promise<RingkasLowongan[]> {
         naskahId: true,
         modePrescreening: true,
         sowUrl: true,
-        templateKiriman: { where: { jenis: 'PRESCREENING_WA', aktif: true }, select: { id: true }, take: 1 },
+        // isi ikut dibaca (panduan 20 Nov 2026): peringatan {{sow}} kosong hanya untuk template yang memakainya.
+        templateKiriman: { where: { jenis: 'PRESCREENING_WA', aktif: true }, select: { id: true, isi: true } },
         screeningForms: {
           orderBy: { sequence: 'asc' },
           select: { formId: true },
@@ -703,6 +709,7 @@ export async function ringkasSemuaLowongan(): Promise<RingkasLowongan[]> {
         adaFormPrescreening: pakaiPrescreening,
       }),
       adaTemplateWa: p.templateKiriman.length > 0,
+      templatePakaiSow: p.templateKiriman.some((t) => t.isi.includes('{{sow}}')),
       sowUrl: p.sowUrl,
     };
   });
