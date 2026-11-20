@@ -46,9 +46,14 @@ async function umum() {
     await tunggu(500);
     await foto(p, 'lencana-staging', { folder: F, jenis: 'tooltip', kotak: { x: 0, y: 0, width: 1440, height: 160 }, tooltip: await judul(lencana), tampak: 'Hover lencana STAGING (tooltip bawaan peramban; teksnya di kolom tooltip)' });
   }
-  const merah = p.locator('nav a [aria-label*="menunggu"], nav a span.bg-rose-600').first();
-  if (await merah.count()) await foto(p, 'nav-lencana-merah', { folder: F, jenis: 'tooltip', kotak: { x: 0, y: 0, width: 1440, height: 80 }, tooltip: (await merah.getAttribute('aria-label')) ?? '', tampak: 'Angka merah di pil menu' });
-  else tidakTersedia('nav-lencana-merah', 'tidak ada jawaban screening menunggu / surat gagal saat dipotret', F);
+  // Putaran 3/5: angka Progress rekrutmen kini ABU ("N perlu ditinjau"); merah hanya
+  // untuk Surat belum terkirim. Keduanya dipotret terpisah, dicari lewat aria-label.
+  const abu = p.locator('nav a span[aria-label*="perlu ditinjau"]').first();
+  if (await abu.count()) await foto(p, 'nav-lencana-progress', { folder: F, jenis: 'tooltip', kotak: { x: 0, y: 0, width: 1440, height: 80 }, tooltip: (await abu.getAttribute('aria-label')) ?? '', tampak: 'Angka abu di pil Progress rekrutmen (perlu ditinjau HRD)' });
+  else tidakTersedia('nav-lencana-progress', 'tidak ada yang perlu ditinjau HRD saat dipotret', F);
+  const merah = p.locator('nav a span.bg-rose-600').first();
+  if (await merah.count()) await foto(p, 'nav-lencana-merah', { folder: F, jenis: 'tooltip', kotak: { x: 0, y: 0, width: 1440, height: 80 }, tooltip: (await merah.getAttribute('aria-label')) ?? '', tampak: 'Angka merah di pil Surat belum terkirim' });
+  else tidakTersedia('nav-lencana-merah', 'tidak ada surat gagal terkirim saat dipotret', F);
   const tombolNama = p.locator('header button[aria-haspopup]').last();
   await tombolNama.hover();
   await tunggu(400);
