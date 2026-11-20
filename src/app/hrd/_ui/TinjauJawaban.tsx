@@ -1,5 +1,6 @@
 'use client';
 
+import { KELAS_ISIAN_JENDELA, tombolJendela } from './PolaJendela';
 import { useState } from 'react';
 import { KepalaModal } from './Modal';
 import { PeringatanDuaHrd } from './PeringatanDuaHrd';
@@ -205,10 +206,10 @@ export default function TinjauJawaban({
       */}
       {adaUjian ? (
         <div className="grid min-h-0 flex-1 grid-cols-1 divide-y divide-zinc-200 overflow-hidden lg:grid-cols-2 lg:divide-x lg:divide-y-0">
-          <div className="min-h-0 overflow-y-auto px-6 py-5">
+          <div className="min-h-0 overflow-y-auto px-7 py-5">
             <IsiJawabanScreening baris={b} bagian="FORM" />
           </div>
-          <div className="min-h-0 overflow-y-auto bg-zinc-50/60 px-6 py-5">
+          <div className="min-h-0 overflow-y-auto bg-jendela-panel px-7 py-5">
             <h3 className={`${judulKecil} mb-3`}>Jawaban ujian tulis</h3>
             <IsiJawabanScreening baris={b} bagian="UJIAN" />
           </div>
@@ -217,7 +218,7 @@ export default function TinjauJawaban({
         /* Dua kolom (mockup): kiri dibaca sekilas, kanan dibaca kata per kata
            — lebih lebar. Satu gulungan untuk keduanya, sama dengan mockup:
            kolom kiri pendek dan tetap terlihat di awal. */
-        <div className="grid min-h-0 flex-1 grid-cols-1 items-start gap-5 overflow-y-auto px-6 py-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)]">
+        <div className="grid min-h-0 flex-1 grid-cols-1 items-start gap-5 overflow-y-auto px-7 py-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)]">
           <div className="flex flex-col gap-3.5">
             <PeringatanPosisi baris={b} />
             <KotakSow baris={b} tanpaNaskahTampil />
@@ -257,7 +258,7 @@ export default function TinjauJawaban({
           dijawab berarti memutuskan atas isian yang belum ada — dan jawaban yang
           datang belakangan tidak akan pernah dibaca siapa pun. Dijaga juga di
           server, bukan hanya dengan menyembunyikan tombolnya. */}
-      <div className="shrink-0 border-t border-zinc-100 bg-zinc-50 px-6 py-4">
+      <div className="shrink-0 border-t border-jendela-garis-kepala bg-white px-7 py-3.5">
         {error && (
           <p className="mb-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">
             {error}
@@ -266,9 +267,9 @@ export default function TinjauJawaban({
 
         {b.berjawaban ? (
           <>
-            <label className="mb-1.5 block text-isi font-semibold text-tinta" htmlFor="catatan-tinjau">
+            <label className="mb-1.5 block text-isi font-semibold text-jendela-teks" htmlFor="catatan-tinjau">
               Catatan HRD{' '}
-              <span className="font-normal text-tinta-redup">
+              <span className="font-normal text-jendela-abu">
                 (opsional · tidak dikirim ke kandidat · alasan dipilih saat Tidak lolos)
               </span>
             </label>
@@ -278,7 +279,7 @@ export default function TinjauJawaban({
               onChange={(e) => setCatatan(e.target.value)}
               placeholder="mis. ekspektasi gaji di atas rentang, atau siap mulai bulan depan"
               maxLength={2000}
-              className={`${KELAS_ISIAN} w-full`}
+              className={`${KELAS_ISIAN_JENDELA} w-full`}
             />
 
             {/* Ketiganya berlatar penuh, bukan dua bergaris tepi seperti
@@ -288,7 +289,7 @@ export default function TinjauJawaban({
                 diredupkan supaya tidak tertekan. Urutannya mengikuti
                 `ui-reference`: yang menutup di kiri, yang melanjutkan di kanan. */}
             <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
-              <span className="min-w-[16rem] flex-1 text-meta text-tinta-redup">
+              <span className="min-w-[16rem] flex-1 text-meta text-jendela-abu">
                 {tulisanLanjut} hanya memindahkan kandidat, tidak mengirim apa pun. Kirim dari tab
                 tujuan.{tidakLolos && ' Tidak lolos membuka pilihan kabar lebih dulu.'}
               </span>
@@ -300,7 +301,7 @@ export default function TinjauJawaban({
                     ? (sebabTanpaTidakLolos ?? 'Tidak lolos dicatat dari menu ⋯ pada baris kandidat.')
                     : undefined
                 }
-                className={kelasTombol('bahaya', 'sedang')}
+                className={tombolJendela('bahaya')}
               >
                 Tidak lolos
               </button>
@@ -308,7 +309,7 @@ export default function TinjauJawaban({
                 <button
                   onClick={() => tinjau('CADANGAN')}
                   disabled={sibuk}
-                  className={kelasTombol('cadangan', 'sedang')}
+                  className={tombolJendela('cadangan')}
                 >
                   Cadangkan
                 </button>
@@ -316,7 +317,7 @@ export default function TinjauJawaban({
               <button
                 onClick={() => tinjau('LANJUT')}
                 disabled={sibuk}
-                className={kelasTombol('utama', 'sedang')}
+                className={tombolJendela('utama')}
               >
                 {tulisanLanjut}
               </button>

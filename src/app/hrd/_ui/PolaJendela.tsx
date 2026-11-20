@@ -225,7 +225,7 @@ export function Kaki({ children }: { children: React.ReactNode }) {
  * bahaya = merah #b42318 (tindakan menolak); bahayaGaris = tulisan merah bergaris;
  * cadangan = cokelat tanah (satu warna dengan lencana Cadangan — tetap token soil).
  */
-export type VarianTombolJendela = 'utama' | 'sekunder' | 'bahaya' | 'bahayaGaris' | 'cadangan';
+export type VarianTombolJendela = 'utama' | 'sekunder' | 'bahaya' | 'bahayaGaris' | 'cadangan' | 'cadanganGaris';
 const VARIAN_JENDELA: Record<VarianTombolJendela, string> = {
   utama:
     'border-jendela-hijau bg-jendela-hijau text-white hover:border-jendela-hijau-sentuh hover:bg-jendela-hijau-sentuh hover:text-white',
@@ -233,6 +233,7 @@ const VARIAN_JENDELA: Record<VarianTombolJendela, string> = {
   bahaya: 'border-jendela-merah bg-jendela-merah text-white hover:brightness-95 hover:text-white',
   bahayaGaris: 'border-jendela-garis-isian bg-white text-jendela-merah hover:bg-jendela-latar hover:text-jendela-merah',
   cadangan: 'border-soil-600 bg-soil-600 text-white hover:border-soil-700 hover:bg-soil-700 hover:text-white',
+  cadanganGaris: 'border-jendela-garis-isian bg-white text-soil-700 hover:bg-soil-100 hover:text-soil-700',
 };
 export function tombolJendela(varian: VarianTombolJendela = 'sekunder', tambahan = ''): string {
   return `inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border px-[18px] text-dasar font-medium no-underline transition disabled:cursor-not-allowed disabled:opacity-45 ${VARIAN_JENDELA[varian]} ${tambahan}`.trim();

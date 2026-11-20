@@ -1,5 +1,6 @@
 'use client';
 
+import { KELAS_ISIAN_JENDELA, tombolJendela } from './PolaJendela';
 import { useEffect, useRef, useState } from 'react';
 import Modal, { KepalaModal } from './Modal';
 import { Lencana } from './Lencana';
@@ -679,7 +680,7 @@ export default function TinjauHasilTes({
             <button
               type="button"
               onClick={() => setKirimTerbuka(true)}
-              className={kelasTombol('sekunder', 'sedang')}
+              className={tombolJendela('sekunder')}
             >
               Kirim hasil ke user
             </button>
@@ -762,7 +763,7 @@ export default function TinjauHasilTes({
           dan di atas grafik DISC (`KALIMAT_IPSATIF`) — TETAP ada di jendela
           keputusan dan tetap menyebut pengecualian CFIT. */}
       {tesAktif && (tesAktif.resultId || tesAktif.versiNorma) && (
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-b border-zinc-100 bg-zinc-50 px-6 py-2.5 text-meta text-tinta-redup">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-b border-jendela-garis-bagian bg-jendela-latar px-7 py-2.5 text-meta text-jendela-abu">
           <div>
             {tesAktif.resultId && (
               <SaklarSegmen
@@ -803,7 +804,7 @@ export default function TinjauHasilTes({
       {lamaranId && <PeringatanDuaHrd lamaranIds={[lamaranId]} jendela="TINJAU_HASIL" className="mx-6 mt-3 shrink-0" />}
 
       {/* -------------------------------------------------- ISI YANG BERGULIR */}
-      <div className="min-h-0 flex-1 overflow-y-auto bg-zinc-50 px-6 py-5">
+      <div className="min-h-0 flex-1 overflow-y-auto bg-jendela-latar px-7 py-5">
         {tab === TAB_NILAI ? (
           <PanelPenilaian sesiId={hasil.sesiId} onDilihat={segarkan} />
         ) : tab === TAB_UJIAN && hasil.tesTeknisGabung === 'BELUM' ? (
@@ -971,7 +972,7 @@ export default function TinjauHasilTes({
           Psikotes & Tes teknis). Di tempat baca-saja keadaannya sudah DIKATAKAN
           di kepala jendela ("Diputuskan … · hanya dibaca di tahap ini"). */}
       {!bacaSaja && (
-      <div className="shrink-0 border-t border-zinc-100 bg-zinc-50 px-6 py-4">
+      <div className="shrink-0 border-t border-jendela-garis-kepala bg-white px-7 py-3.5">
         {error && (
           <p className="mb-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">
             {error}
@@ -979,7 +980,7 @@ export default function TinjauHasilTes({
         )}
 
         {hasil.keputusan && (
-          <p className="mb-2 text-meta text-tinta-redup">
+          <p className="mb-2 text-meta text-jendela-abu">
             Keputusan sudah tercatat. Menekan tombol lain akan menggantinya.
           </p>
         )}
@@ -990,9 +991,9 @@ export default function TinjauHasilTes({
             kedua kotak sejajar; di layar sempit keduanya kembali bertumpuk. */}
         <div className={`grid gap-x-4 gap-y-2.5 ${tidakLolos ? '' : 'md:grid-cols-2'}`}>
           <div>
-            <label className="block text-label font-semibold uppercase tracking-label text-soil" htmlFor="catatan-hasil">
+            <label className="block text-meta text-jendela-abu" htmlFor="catatan-hasil">
               Catatan{' '}
-              <span className="font-normal normal-case tracking-normal text-tinta-redup">
+              <span className="text-jendela-abu">
                 (opsional · {tidakLolos ? 'alasan Tidak lolos dipilih di langkah berikutnya' : 'tidak sampai ke kandidat'})
               </span>
             </label>
@@ -1002,14 +1003,14 @@ export default function TinjauHasilTes({
               onChange={(e) => setCatatan(e.target.value)}
               placeholder="Catatan HRD, tidak dikirim ke kandidat"
               maxLength={2000}
-              className={`${KELAS_ISIAN} mt-1 w-full`}
+              className={`${KELAS_ISIAN_JENDELA} mt-1 w-full`}
             />
           </div>
           {!tidakLolos && <PilihAlasanTidakLolos id="alasan-hasil" nilai={alasanKode} ubah={setAlasanKode} />}
         </div>
 
         <div className="mt-2.5 flex flex-wrap items-center gap-2.5">
-          <p className="min-w-[18rem] flex-1 text-meta text-tinta-redup">
+          <p className="min-w-[18rem] flex-1 text-meta text-jendela-abu">
             “Pindahkan” memindahkan kandidat ke tab <strong>{tujuanTampil}</strong>, tidak
             mengirim apa pun.{' '}
             {tidakLolos
@@ -1020,14 +1021,14 @@ export default function TinjauHasilTes({
             <button
               onClick={() => mintaPutuskan('REJECTED')}
               disabled={sibuk || (keputusan !== undefined && !keputusan.tolak.boleh)}
-              className={kelasTombol('bahaya', 'sedang')}
+              className={tombolJendela('bahaya')}
             >
               Tidak lolos
             </button>
             <button
               onClick={() => putuskan('RESERVE')}
               disabled={sibuk || (keputusan !== undefined && !keputusan.cadangkan.boleh)}
-              className={kelasTombol('cadangan', 'sedang')}
+              className={tombolJendela('cadangan')}
             >
               Cadangkan
             </button>
@@ -1035,7 +1036,7 @@ export default function TinjauHasilTes({
               onClick={() => void putuskan('INTERVIEW')}
               disabled={sibuk || (jalurLolos !== null && !jalurLolos.boleh) || (keputusan !== undefined && !keputusan.pindah.boleh)}
               title={jalurLolos && !jalurLolos.boleh ? jalurLolos.sebab : undefined}
-              className={kelasTombol('utama', 'sedang')}
+              className={tombolJendela('utama')}
             >
               Pindahkan ke {tujuanTampil}
             </button>
@@ -1049,7 +1050,7 @@ export default function TinjauHasilTes({
             (jalurLolos && !jalurLolos.boleh ? jalurLolos.sebab : null) ??
             (keputusan && !keputusan.pindah.boleh ? keputusan.pindah.sebab : null) ??
             (keputusan && !keputusan.tolak.boleh ? keputusan.tolak.sebab : null);
-          return sebab ? <p className="mt-2 text-meta text-amber-800">{sebab}</p> : null;
+          return sebab ? <p className="mt-2 text-meta text-jendela-amber-teks">{sebab}</p> : null;
         })()}
       </div>
       )}
@@ -1130,10 +1131,10 @@ function KakiInterview({ aksi, nama }: { aksi: AksiInterviewTinjau; nama: string
   }
 
   return (
-    <div className="shrink-0 border-t border-zinc-100 bg-white px-6 py-4">
+    <div className="shrink-0 border-t border-jendela-garis-kepala bg-white px-7 py-3.5">
       {galat && <p className="mb-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{galat}</p>}
       {sebab.size > 0 && (
-        <ul className="mb-2.5 space-y-0.5 text-meta text-amber-800">
+        <ul className="mb-2.5 space-y-0.5 text-meta text-jendela-amber-teks">
           {[...sebab.entries()].map(([s, label]) => (
             <li key={s}>
               <strong>{label.join(' & ')}:</strong> {s}
@@ -1142,7 +1143,7 @@ function KakiInterview({ aksi, nama }: { aksi: AksiInterviewTinjau; nama: string
         </ul>
       )}
       <div className="flex flex-wrap items-center gap-2.5">
-        <button type="button" onClick={aksi.jadwalkanUlang} disabled={sibuk} className={kelasTombol('sekunder', 'jendela')}>
+        <button type="button" onClick={aksi.jadwalkanUlang} disabled={sibuk} className={tombolJendela('sekunder')}>
           {aksi.jadwalTersimpan ? 'Jadwalkan ulang' : 'Atur jadwal & kirim'}
         </button>
         {tidakHadir && <Lencana nada="amber">Tidak hadir</Lencana>}
@@ -1151,7 +1152,7 @@ function KakiInterview({ aksi, nama }: { aksi: AksiInterviewTinjau; nama: string
             type="button"
             onClick={() => void aturTanda(false)}
             disabled={sibuk}
-            className={kelasTombol('sekunder', 'jendela')}
+            className={tombolJendela('sekunder')}
           >
             Hapus tanda tidak hadir
           </button>
@@ -1161,7 +1162,7 @@ function KakiInterview({ aksi, nama }: { aksi: AksiInterviewTinjau; nama: string
             onClick={() => void aturTanda(true)}
             disabled={sibuk || !aksi.tandai.boleh}
             title={aksi.tandai.boleh ? undefined : aksi.tandai.sebab}
-            className={kelasTombol('sekunder', 'jendela')}
+            className={tombolJendela('sekunder')}
           >
             Tandai tidak hadir
           </button>
@@ -1172,11 +1173,11 @@ function KakiInterview({ aksi, nama }: { aksi: AksiInterviewTinjau; nama: string
           onClick={aksi.tidakLolos}
           disabled={sibuk || !aksi.tolak.boleh}
           title={aksi.tolak.boleh ? undefined : aksi.tolak.sebab}
-          className={kelasTombol('bahayaGaris', 'jendela')}
+          className={tombolJendela('bahayaGaris')}
         >
           Tidak lolos…
         </button>
-        <button type="button" onClick={aksi.cadangkan} disabled={sibuk} className={kelasTombol('cadanganGaris', 'jendela')}>
+        <button type="button" onClick={aksi.cadangkan} disabled={sibuk} className={tombolJendela('cadanganGaris')}>
           Cadangkan
         </button>
         <button
@@ -1184,7 +1185,7 @@ function KakiInterview({ aksi, nama }: { aksi: AksiInterviewTinjau; nama: string
           onClick={() => setTanyaOffering(true)}
           disabled={sibuk || !offering.boleh}
           title={offering.boleh ? undefined : offering.sebab}
-          className={kelasTombol('utama', 'jendela')}
+          className={tombolJendela('utama')}
         >
           Pindahkan ke Offering
         </button>

@@ -11,7 +11,7 @@ const VARIAN_KE_JENDELA: Record<VarianTombol, VarianTombolJendela> = {
   bahaya: 'bahaya',
   bahayaGaris: 'bahayaGaris',
   cadangan: 'cadangan',
-  cadanganGaris: 'cadangan',
+  cadanganGaris: 'cadanganGaris',
 };
 
 /**
