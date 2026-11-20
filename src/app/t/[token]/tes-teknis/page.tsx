@@ -39,7 +39,7 @@ export default async function HalamanTesTeknis({ params }: { params: { token: st
     );
   }
 
-  const { tautan, baku, pilihan, sesi } = buka;
+  const { tautan, baku, pilihan } = buka;
   const sementara = bacaSementara(tautan.isianSementara, 0);
 
   return (
@@ -71,15 +71,13 @@ export default async function HalamanTesTeknis({ params }: { params: { token: st
         isianBaku={[]}
         pilihan={pilihan}
         awal={baku}
-        berlakuSampai={tanggalJam(sesi.expiresAt)}
+        // Tanpa tanggal & jam batas asli (keputusan pemilik 20 November 2026): undangan
+        // psikotes sengaja menulis "24 jam", dan halaman di dalam link yang sama tidak
+        // boleh membuka batas aslinya. Batasnya tetap dijaga server lewat sesi.
+        berlakuSampai={null}
         sementara={sementara ? { isian: { ...sementara.isian, ...baku }, langkah: 0 } : null}
         tesTeknis={{ alamat: `/api/candidate/${params.token}/tes-teknis`, kembali }}
       />
     </>
   );
-}
-
-/** Tenggat dalam WIB — masa berlaku SESI, bukan kolom tautannya. */
-function tanggalJam(d: Date): string {
-  return `${new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Asia/Jakarta' }).format(d)} WIB`;
 }

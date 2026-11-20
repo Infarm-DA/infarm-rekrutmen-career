@@ -101,7 +101,13 @@ type Props = {
   isianBaku: { kunci: string; label: string }[];
   pilihan: PilihanLowongan;
   awal: { nama: string; email: string; jabatan: string; posisi: string; telepon?: string };
-  berlakuSampai: string;
+  /**
+   * Tanggal batas link, ditulis di kepala halaman. KOSONG untuk tes teknis di
+   * dalam link psikotes (keputusan pemilik 20 November 2026): undangannya sengaja
+   * menulis "24 jam", jadi halaman di dalam link yang sama tidak boleh membuka
+   * tanggal batas aslinya. /s/ (prescreening, data diri, tes teknis lama) tetap.
+   */
+  berlakuSampai: string | null;
   /** Formulir data diri (M1b): berlangkah, ber-WhatsApp, disimpan sementara. */
   dataDiri?: boolean;
   /** T043: kandidat sudah mengisi formulir singkat di /t — nama, email, WA tidak ditanya ulang. */
@@ -132,6 +138,9 @@ const kotak =
 const JUDUL_DATA_DIRI = JUDUL_FORMULIR_LENGKAP;
 const KAKI_DATA_DIRI = 'Ada pertanyaan? Balas pesan undangan interview dari tim rekrutmen.';
 // Tes teknis alur gabung dibuka dari link psikotes (/t), jadi pesannya undangan psikotes.
+/** Pengganti tanggal batas di tes teknis link psikotes (20 November 2026) — tanpa tanggal & jam. */
+export const KALIMAT_BATAS_TES_TEKNIS =
+  'Selesaikan sebelum masa berlaku link habis. Jawaban tersimpan otomatis selama Anda mengetik, dan hanya bisa dikirim satu kali.';
 const KAKI_TES_TEKNIS = 'Ada pertanyaan? Balas pesan undangan psikotes dari tim rekrutmen.';
 
 export default function FormScreeningKandidat({
@@ -448,8 +457,14 @@ export default function FormScreeningKandidat({
               sudah lewat bagi orang yang baru diundang interview. */}
           <h1 className="text-judul-modal font-bold text-tinta">{tesTeknis || tesTeknisLama ? 'Tes teknis' : dataDiri ? JUDUL_DATA_DIRI : TANPA_NASKAH.judul}</h1>
           <p className="mt-1 text-dasar text-tinta-redup">
-            Isi paling lambat <strong>{berlakuSampai}</strong>. Sesudah itu link ini tidak bisa
-            dibuka lagi.
+            {berlakuSampai ? (
+              <>
+                Isi paling lambat <strong>{berlakuSampai}</strong>. Sesudah itu link ini tidak bisa
+                dibuka lagi.
+              </>
+            ) : (
+              KALIMAT_BATAS_TES_TEKNIS
+            )}
           </p>
           {langkah.length > 1 && (
             <>

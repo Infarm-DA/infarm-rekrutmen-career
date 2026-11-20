@@ -788,5 +788,16 @@ console.log('\nVersi pesan WhatsApp + rotasi (27 Oktober 2026)');
   benar('WA undangan interview: template berisi isian tidak dipilih untuk dikirim', src('src/lib/antrean-interview.ts').includes('untukKirim: true'));
 }
 
+// Keputusan pemilik 20 November 2026: tes teknis DI DALAM link psikotes tidak menyebut
+// tanggal/jam batas asli — undangannya sengaja menulis "24 jam". /s/ tetap menulis tanggalnya.
+{
+  const src = (p: string) => readFileSync(p, 'utf8');
+  const hal = src('src/app/t/[token]/tes-teknis/page.tsx');
+  benar('tes teknis link psikotes: tanpa tanggal batas (berlakuSampai={null}, tanpa expiresAt)', hal.includes('berlakuSampai={null}') && !hal.includes('expiresAt'));
+  const kalimat = /KALIMAT_BATAS_TES_TEKNIS =\s*'([^']*)'/.exec(src('src/app/s/[token]/FormScreeningKandidat.tsx'))?.[1];
+  benar('kalimat pengganti ada dan tidak menyebut angka, tanggal, jam, atau hari', !!kalimat && !/[0-9]|WIB|\bjam\b|\bhari\b/i.test(kalimat));
+  benar('/s/ (prescreening & formulir data diri) tetap menulis tanggal batas', /berlakuSampai=\{[^n]/.test(src('src/app/s/[token]/page.tsx')));
+}
+
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
 if (gagal > 0) process.exitCode = 1;
