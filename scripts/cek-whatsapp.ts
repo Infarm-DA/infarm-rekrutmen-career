@@ -23,7 +23,7 @@ import {
   tanggalWib,
 } from '../src/lib/template-wa';
 import { bacaTautanSow } from '../src/lib/sow';
-import { bacaKontakHrd, masalahKontakHrd } from '../src/lib/kontak-hrd';
+import { bacaKontakHrd, kontakMasihDummy, masalahKontakHrd } from '../src/lib/kontak-hrd';
 import {
   CONTOH_PRESCREENING_WA,
   PENANDA_UNDANGAN_INTERVIEW,
@@ -475,6 +475,10 @@ sama('nomor tidak terbaca dianggap tidak ada', bacaKontakHrd({ email: 'hrd@conto
 // Penahan rilis: berkas di repo HARUS terisi. Gagal di sini = rilis tertahan (keputusan pemilik).
 const kontak = masalahKontakHrd();
 sama(kontak.length > 0 ? kontak.join('; ') : 'kontak HRD sudah diisi', kontak, []);
+sama('nomor dummy dikenali', kontakMasihDummy({ whatsapp: '0812-3456-7890' }).length, 1);
+sama('nomor lain bukan dummy', kontakMasihDummy({ whatsapp: '0812-9999-0000' }).length, 0);
+// Peringatan rilis (BUKAN kegagalan): nomor dummy di berkas repo harus diganti sebelum rilis.
+for (const w of kontakMasihDummy()) console.log(`  !!   PERINGATAN RILIS: ${w}`);
 console.log('');
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);

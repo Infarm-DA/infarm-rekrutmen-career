@@ -40,3 +40,19 @@ export function masalahKontakHrd(isi: { email?: unknown; whatsapp?: unknown } = 
   if (!k.whatsapp) salah.push('nomor WhatsApp kontak HRD belum diisi atau tidak terbaca');
   return salah;
 }
+
+/**
+ * Nomor/alamat yang diketahui DUMMY (uji Preview, keputusan pemilik 20 November
+ * 2026). Bukan galat — uji sekarang tetap lolos — tapi `cek:whatsapp` mencetak
+ * PERINGATAN RILIS selama salah satunya masih dipakai, supaya tidak ikut rilis.
+ */
+export const KONTAK_DUMMY = { whatsapp: ['6281234567890'] } as const;
+
+/** Peringatan rilis: kosong = tidak ada isian dummy. */
+export function kontakMasihDummy(isi: { email?: unknown; whatsapp?: unknown } = data): string[] {
+  const n = typeof isi.whatsapp === 'string' ? bacaNomor(isi.whatsapp) : null;
+  const e164 = n && n.ok ? n.e164 : null;
+  return e164 && (KONTAK_DUMMY.whatsapp as readonly string[]).includes(e164)
+    ? [`nomor WhatsApp kontak HRD (${isi.whatsapp}) masih DUMMY — ganti sebelum rilis`]
+    : [];
+}

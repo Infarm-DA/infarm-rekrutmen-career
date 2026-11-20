@@ -4,6 +4,7 @@
  * otomatis 24 jam); A12/K1 memundurkan batas waktu simulasi buatan uji ini
  * sendiri. A4 hanya MEMBUKA menu ⋯ baris cerita uji manual (tidak diklik).
  */
+import { bacaKontakHrd } from '../../src/lib/kontak-hrd';
 import { mkdirSync } from 'node:fs';
 import type { Browser, Page } from '@playwright/test';
 import { test, expect, prisma, type Hrd } from '../bantu/uji';
@@ -102,12 +103,15 @@ test('A12: tes yang waktunya habis langsung ditutup dan pindah ke halaman selesa
   await ctx.close();
 });
 
-test('K1: halaman link kedaluwarsa menampilkan kontak HRD (data contoh lokal)', async ({ admin, browser }) => {
+test('K1: halaman link kedaluwarsa menampilkan kontak HRD (dari prisma/data/kontak-hrd.json)', async ({ admin, browser }) => {
+  const kontak = bacaKontakHrd();
+  expect(kontak.email && kontak.whatsapp, 'kontak HRD terisi').toBeTruthy();
   const s = await simulasi(admin, ['PAPI']);
   await prisma.testSession.update({ where: { id: s.sesi.id }, data: { expiresAt: new Date(Date.now() - 3600_000) } });
   const { ctx, page } = await hp(browser);
   await page.goto(s.jalur);
-  await expect(page.getByText('rekrutmen.contoh@contoh.test')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(kontak.email!).first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(kontak.whatsapp!.tampil).first()).toBeVisible();
   await foto(page, 'K1-link-kedaluwarsa-kontak-hp');
   await ctx.close();
 });
