@@ -176,7 +176,7 @@ export function Info({ children, className = 'mt-2' }: { children: React.ReactNo
 export function Lipat({ ringkas, terbuka, children }: { ringkas: React.ReactNode; terbuka?: boolean; children: React.ReactNode }) {
   return (
     <details className="group mt-3" open={terbuka}>
-      <summary className="cursor-pointer text-isi text-jendela-hijau underline hover:text-jendela-hijau-sentuh">{ringkas}</summary>
+      <summary className="cursor-pointer list-none text-isi text-jendela-hijau underline hover:text-jendela-hijau-sentuh [&::-webkit-details-marker]:hidden">{ringkas}</summary>
       <div className="mt-2">{children}</div>
     </details>
   );

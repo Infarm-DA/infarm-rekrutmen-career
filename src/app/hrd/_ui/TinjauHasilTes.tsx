@@ -1095,6 +1095,7 @@ function KakiInterview({ aksi, nama }: { aksi: AksiInterviewTinjau; nama: string
   // baru menyusul sesudah halaman disegarkan, dan bisa keluar dari chip yang sedang
   // dibuka. Nilai lokal dipakai sampai server menyamainya.
   const [tandaLokal, setTandaLokal] = useState<boolean | null>(null);
+  const [tanyaTidakHadir, setTanyaTidakHadir] = useState(false);
   const tidakHadir = tandaLokal ?? aksi.tidakHadir;
   useEffect(() => {
     if (tandaLokal === aksi.tidakHadir) setTandaLokal(null);
@@ -1122,12 +1123,17 @@ function KakiInterview({ aksi, nama }: { aksi: AksiInterviewTinjau; nama: string
     if (g) setGalat(g);
     return g;
   }
-  async function aturTanda(tandai: boolean) {
+  async function aturTanda(tandai: boolean, sudahDitegaskan = false) {
     // K4 (20 November 2026): menandai TIDAK HADIR ditegaskan dulu — dulu satu
-    // klik langsung tercatat. Menghapus tanda tidak perlu ditanyakan.
-    if (tandai && !window.confirm('Tandai kandidat ini TIDAK HADIR di interview?\n\nTanda ini bisa dihapus lagi.')) return;
+    // klik langsung tercatat. Menghapus tanda tidak perlu ditanyakan. Putaran 5:
+    // penegasannya `Penegasan` bergaya jendela, bukan window.confirm bawaan.
+    if (tandai && !sudahDitegaskan) {
+      setTanyaTidakHadir(true);
+      return;
+    }
     const g = await jalan(() => aksi.aturTidakHadir(tandai));
     if (!g) setTandaLokal(tandai);
+    setTanyaTidakHadir(false);
   }
 
   return (
@@ -1190,6 +1196,23 @@ function KakiInterview({ aksi, nama }: { aksi: AksiInterviewTinjau; nama: string
           Pindahkan ke Offering
         </button>
       </div>
+      {tanyaTidakHadir && (
+        <Penegasan
+          judul="Tandai tidak hadir?"
+          keterangan={nama}
+          labelLanjut="Ya, tandai tidak hadir"
+          varian="bahaya"
+          sedang={sibuk}
+          galat={galat}
+          onBatal={() => setTanyaTidakHadir(false)}
+          onLanjut={() => void aturTanda(true, true)}
+        >
+          <p className="m-0">
+            <strong>{nama}</strong> dicatat tidak hadir di interview. Tanda ini bisa dihapus lagi. Tidak ada pesan yang
+            dikirim.
+          </p>
+        </Penegasan>
+      )}
       {tanyaOffering && (
         <Penegasan
           judul="Pindahkan ke Offering?"

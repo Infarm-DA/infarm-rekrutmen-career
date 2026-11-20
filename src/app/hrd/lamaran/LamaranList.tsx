@@ -1116,6 +1116,8 @@ export default function LamaranList({
    *
    * Isinya termasuk `jalankan` — tindakan yang ditunda sampai HRD menekan "Ya".
    */
+  /** K4: penegasan "Tandai tidak hadir" (menyebut nama — menu ⋯ berdempetan antar baris). */
+  const [tanyaTidakHadir, setTanyaTidakHadir] = useState<{ id: string; sid: string; nama: string } | null>(null);
   const [tanyaKirim, setTanyaKirim] = useState<{
     judul: string;
     jenisSurat: string;
@@ -1674,13 +1676,8 @@ export default function LamaranList({
                 onClick={() => {
                   // K4 (20 November 2026): satu klik di menu dulu langsung menandai.
                   // Penegasan menyebut NAMA orangnya — menu ⋯ berdempetan antar baris.
-                  if (
-                    !window.confirm(
-                      `Tandai ${it.applicantName ?? it.applicantEmail} TIDAK HADIR di interview?\n\nTanda ini bisa dihapus lagi lewat menu yang sama.`,
-                    )
-                  )
-                    return;
-                  void aksiSesi(it.id, sid, { action: 'TANDAI_TIDAK_HADIR' }, 'Kandidat ditandai tidak hadir.');
+                  // Putaran 5: Penegasan bergaya jendela, bukan window.confirm bawaan.
+                  setTanyaTidakHadir({ id: it.id, sid, nama: it.applicantName ?? it.applicantEmail ?? 'kandidat' });
                 }}
                 disabled={sedang}
                 className={kelas}
@@ -5423,6 +5420,25 @@ export default function LamaranList({
           sendirinya. */}
 
       {/* ------------------- Pop-up "Pindahkan ke Lolos CV" (20 Oktober 2026) */}
+      {tanyaTidakHadir && (
+        <Penegasan
+          judul="Tandai tidak hadir?"
+          keterangan={tanyaTidakHadir.nama}
+          labelLanjut="Ya, tandai tidak hadir"
+          varian="bahaya"
+          onBatal={() => setTanyaTidakHadir(null)}
+          onLanjut={() => {
+            const t = tanyaTidakHadir;
+            setTanyaTidakHadir(null);
+            void aksiSesi(t.id, t.sid, { action: 'TANDAI_TIDAK_HADIR' }, 'Kandidat ditandai tidak hadir.');
+          }}
+        >
+          <p className="m-0">
+            <strong>{tanyaTidakHadir.nama}</strong> dicatat tidak hadir di interview. Tanda ini bisa dihapus lagi lewat
+            menu yang sama. Tidak ada pesan yang dikirim.
+          </p>
+        </Penegasan>
+      )}
       {tanyaCadangan && (
         <Penegasan
           // Pola 2: judul tanpa angka; jumlahnya di baris kecil.
