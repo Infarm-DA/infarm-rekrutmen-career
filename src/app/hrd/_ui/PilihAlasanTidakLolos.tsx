@@ -45,8 +45,8 @@ export function PilihAlasanTidakLolos({
   return (
     <div>
       {!tanpaLabel && (
-        <label htmlFor={id} className={`block ${pola ? 'text-isi font-medium text-tinta' : KELAS_LABEL}`}>
-          {label ?? 'Alasan tidak lolos'} <span className="text-rose-600">*</span>
+        <label htmlFor={id} className={`block ${pola ? 'text-isi font-medium text-jendela-teks' : KELAS_LABEL}`}>
+          {label ?? 'Alasan tidak lolos'} <span className="text-jendela-merah">*</span>
         </label>
       )}
       <Pilihan
@@ -67,7 +67,7 @@ export function PilihAlasanTidakLolos({
           </option>
         ))}
       </Pilihan>
-      {!tanpaBantuan && <p className="mt-1 text-meta text-tinta-redup">Hanya untuk HRD. Tidak ikut ke pesan kandidat.</p>}
+      {!tanpaBantuan && <p className="mt-1 text-meta text-jendela-abu">Hanya untuk HRD. Tidak ikut ke pesan kandidat.</p>}
     </div>
   );
 }

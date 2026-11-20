@@ -5,8 +5,6 @@ import Modal from './Modal';
 import { PeringatanDuaHrd } from './PeringatanDuaHrd';
 import { KotakPeringatan } from './KotakPeringatan';
 import { SaklarSegmen } from './SaklarSegmen';
-import { kelasTombol } from './Tombol';
-import { KELAS_ISIAN } from './Isian';
 import { EmailPembeda, namaKembar, PesanPerLowongan, versiLowongan, type ButirAntrean, type LowonganKirim } from './JendelaKirim';
 import { jalankanKiriman, type ButirKirim } from './kiriman-berjalan';
 import { PilihAlasanTidakLolos } from './PilihAlasanTidakLolos';
@@ -25,16 +23,7 @@ import { bagiVersi, BATAS_EMAIL_SEKALI, pesanBatasEmail, periksaTemplateKiriman 
 import type { TabLamaran } from '@/lib/tahap';
 import { kabarTidakLolosUntuk, peringatanTidakLolos, type JalurTidakLolos, type KabarTidakLolos } from '@/lib/tidak-lolos';
 import { PESAN_GAGAL_MEMUAT, PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
-import {
-  Bagian,
-  Info,
-  KartuPilih,
-  KELAS_ISIAN_JENDELA,
-  KELAS_ISIAN_KURANG,
-  Lipat,
-  SebabMati,
-  YangAkanTerjadi,
-} from './PolaJendela';
+import { Bagian, Info, KartuPilih, KELAS_ISIAN_JENDELA, KELAS_ISIAN_KURANG, Lipat, SebabMati, YangAkanTerjadi, tombolJendela, DaftarBagian, KELAS_AREA_JENDELA } from './PolaJendela';
 import { JendelaKerja, sebutanPesan } from './JendelaKerja';
 
 /**
@@ -72,7 +61,8 @@ export type KandidatKeluar = {
 };
 
 // Label isian huruf biasa (pola 3): label HURUF KAPITAL kecil dibuang dari jendela.
-const labelBagian = 'text-isi font-semibold text-tinta';
+/** Label isian jendela kecil — gaya mockup: 12px abu di atas isian (putaran 5). */
+const labelBagian = 'text-meta text-jendela-abu';
 
 export default function JendelaTidakLolos({
   kandidat: kandidatAwal,
@@ -428,7 +418,7 @@ export default function JendelaTidakLolos({
   function bawahNama(k: KandidatKeluar) {
     if (cekNamaIds.has(k.id)) {
       return (
-        <p className="m-0 mt-0.5 text-meta text-amber-700">
+        <p className="m-0 mt-0.5 text-meta text-jendela-amber-teks">
           {k.nama.includes('@') ? 'Nama masih alamat email' : 'Nama mirip nama akun email'}
           {ubahData && (
             <>
@@ -436,7 +426,7 @@ export default function JendelaTidakLolos({
               <button
                 type="button"
                 onClick={() => ubahData(k.id)}
-                className="font-medium text-brand-700 underline hover:text-brand-750"
+                className="font-medium text-jendela-hijau underline hover:text-jendela-hijau-sentuh"
               >
                 Edit data
               </button>
@@ -447,7 +437,7 @@ export default function JendelaTidakLolos({
     }
     if (!k.email || k.email === k.nama) return null;
     return (
-      <p className="m-0 mt-0.5 truncate text-meta text-tinta-redup" title={k.email}>
+      <p className="m-0 mt-0.5 truncate text-meta text-jendela-abu" title={k.email}>
         {k.email}
         {kembar.has(k.nama) ? ' · nama kembar' : ''}
       </p>
@@ -464,13 +454,13 @@ export default function JendelaTidakLolos({
       kaki={
         periksa ? (
           <>
-            <button onClick={() => setPeriksa(false)} disabled={sibuk} className={kelasTombol('sekunder', 'sedang')}>
+            <button onClick={() => setPeriksa(false)} disabled={sibuk} className={tombolJendela('sekunder')}>
               Kembali
             </button>
             <button
               onClick={() => void jalankan()}
               disabled={sibuk || !sudahDiperiksa}
-              className={kelasTombol('bahaya', 'sedang')}
+              className={tombolJendela('bahaya')}
             >
               {sibuk ? `Mengerjakan${maju ? ` ${maju.selesai}/${maju.total}` : ''}…` : labelTandai}
             </button>
@@ -478,7 +468,7 @@ export default function JendelaTidakLolos({
         ) : (
           <>
             <SebabMati>{sebabMati}</SebabMati>
-            <button onClick={mintaTutup} className={kelasTombol('sekunder', 'sedang')}>
+            <button onClick={mintaTutup} className={tombolJendela('sekunder')}>
               Batal
             </button>
             <button
@@ -489,7 +479,7 @@ export default function JendelaTidakLolos({
               disabled={sibuk || sebabMati !== null || lowongan === null}
               // Pola B: tombol utama penolakan MERAH penuh (mockup J03). Langkah
               // periksa + centang tetap ada — aturan konfirmasi 30 Oktober 2026.
-              className={kelasTombol('bahaya', 'sedang')}
+              className={tombolJendela('bahaya')}
             >
               Periksa sebelum menandai
             </button>
@@ -541,13 +531,14 @@ export default function JendelaTidakLolos({
           jendela="TIDAK_LOLOS"
           namaKandidat={new Map(kandidat.map((k) => [k.id, k.nama]))}
         />
-        {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{error}</p>}
+        {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-jendela-merah">{error}</p>}
 
         {/* Pola B, mockup J03/J13 (20 November 2026): posisi dan alasan SATU
             bagian. Massal = tabel dengan baris abu "Untuk semua kandidat" lalu
             satu baris per orang; satuan = dua isian berdampingan. Kolom posisi
             hanya di Inbox — tab lain tidak menanyakan posisi, jadi tidak
             ditampilkan sama sekali. */}
+        <DaftarBagian>
         <Bagian
           nomor={nomor()}
           judul={pemetaan ? 'Posisi dan alasan' : 'Alasan'}
@@ -558,14 +549,14 @@ export default function JendelaTidakLolos({
           }
         >
           {pemetaan && pemetaan.lowongan.length === 0 && (
-            <p className="mb-2 text-meta text-rose-700">
+            <p className="mb-2 text-meta text-jendela-merah">
               Belum ada lowongan. Buat dulu lewat “Buka lowongan baru” di Pengaturan lowongan.
             </p>
           )}
           {banyak ? (
             <div className="text-isi">
-              <div className={`grid items-end gap-3 rounded-[10px] bg-zinc-50 p-3 ${kolomTabel}`}>
-                <div className="pb-2.5 font-medium text-tinta">Untuk semua kandidat</div>
+              <div className={`grid items-end gap-3 rounded-[10px] bg-jendela-latar p-3 ${kolomTabel}`}>
+                <div className="pb-2.5 font-medium text-jendela-teks">Untuk semua kandidat</div>
                 {pemetaan && (
                   <PilihPosisiRingkas
                     kandidat={KANDIDAT_SEMUA}
@@ -586,7 +577,7 @@ export default function JendelaTidakLolos({
                 />
                 {adaWaBerversi && <div />}
               </div>
-              <div className={`hidden gap-3 px-3 pb-1.5 pt-2.5 text-meta text-tinta-redup sm:grid ${kolomTabel}`}>
+              <div className={`hidden gap-3 px-3 pb-1.5 pt-2.5 text-meta text-jendela-abu sm:grid ${kolomTabel}`}>
                 <div>Kandidat</div>
                 {pemetaan && <div>Posisi</div>}
                 <div>Alasan</div>
@@ -597,9 +588,9 @@ export default function JendelaTidakLolos({
                 const posisiSendiri = posisiPilih[k.id] ?? '';
                 const alasanSendiri = alasanPer[k.id] ?? '';
                 return (
-                  <div key={k.id} className={`grid items-center gap-3 border-t border-zinc-100 px-3 py-2.5 ${kolomTabel}`}>
+                  <div key={k.id} className={`grid items-center gap-3 border-t border-jendela-garis-bagian px-3 py-2.5 ${kolomTabel}`}>
                     <div className="min-w-0">
-                      <p className="m-0 break-words font-medium text-tinta">{k.nama}</p>
+                      <p className="m-0 break-words font-medium text-jendela-teks">{k.nama}</p>
                       {bawahNama(k)}
                     </div>
                     {pemetaan &&
@@ -670,8 +661,8 @@ export default function JendelaTidakLolos({
               <div className="grid gap-3 sm:grid-cols-2">
                 {pemetaan && satu && satuPemetaan && (
                   <div>
-                    <label htmlFor="posisi-tidak-lolos" className="block text-isi font-medium text-tinta">
-                      Posisi <span className="text-rose-600">*</span>
+                    <label htmlFor="posisi-tidak-lolos" className="block text-isi font-medium text-jendela-teks">
+                      Posisi <span className="text-jendela-merah">*</span>
                     </label>
                     <div className="mt-1">
                       <PilihPosisiRingkas
@@ -690,8 +681,8 @@ export default function JendelaTidakLolos({
             </>
           )}
           {catatanTambahan && (
-            <div className="mt-3 rounded-xl bg-zinc-50 px-3 py-2.5 text-isi text-zinc-700">
-              <p className="m-0 font-medium text-tinta">Catatan dari jendela tinjauan</p>
+            <div className="mt-3 rounded-xl bg-jendela-latar px-3 py-2.5 text-isi text-jendela-isi">
+              <p className="m-0 font-medium text-jendela-teks">Catatan dari jendela tinjauan</p>
               <p className="m-0 mt-1 whitespace-pre-wrap">{catatanTambahan}</p>
               <Info className="m-0 mt-1">Disimpan bersama alasan. Tidak dikirim ke kandidat.</Info>
             </div>
@@ -721,7 +712,7 @@ export default function JendelaTidakLolos({
             />
           </div>
           {lewatBatasEmail && (
-            <p className="mt-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">
+            <p className="mt-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-jendela-merah">
               {pesanBatasEmail(kandidat.length)}
             </p>
           )}
@@ -764,7 +755,7 @@ export default function JendelaTidakLolos({
             <Info>Pesan WhatsApp dibagi bergiliran ke kandidat. Ganti per orang di kolom Pesan WhatsApp pada tabel di atas.</Info>
           )}
           {masalahPesan.tolak.length > 0 && (
-            <ul className="mt-3 list-disc space-y-0.5 rounded-xl border border-rose-200 bg-rose-50 p-3 pl-7 text-isi text-rose-700">
+            <ul className="mt-3 list-disc space-y-0.5 rounded-xl border border-rose-200 bg-rose-50 p-3 pl-7 text-isi text-jendela-merah">
               {masalahPesan.tolak.map((m) => (
                 <li key={m}>{m}</li>
               ))}
@@ -789,6 +780,7 @@ export default function JendelaTidakLolos({
           )}
           </Bagian>
         )}
+        </DaftarBagian>
 
         {/* Pola 5. Surat penolakan TIDAK memberi salinan ke HRD (`kirimPenolakan`
             di mailer.ts tanpa tembusan) — dikatakan supaya tidak dicari. */}
@@ -885,7 +877,7 @@ export function KonfirmasiTidakLolos({
   return (
     <div className="space-y-4">
       {tanyaHentikan}
-      {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{error}</p>}
+      {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-jendela-merah">{error}</p>}
       <KotakPeringatan>
         {kelompok.map((g) => (
           <p key={g.jenis} className="m-0">
@@ -903,9 +895,9 @@ export function KonfirmasiTidakLolos({
       <p className={labelBagian}>
         Periksa daftar ini · {n} kandidat{tahap ? ` · gugur di ${tabLamaranLabel[tahap].text}` : ''}
       </p>
-      <div className="max-h-72 overflow-y-auto rounded-xl border border-zinc-200">
+      <div className="max-h-72 overflow-y-auto rounded-xl border border-jendela-garis-kartu">
         <table className="w-full table-fixed border-collapse text-isi">
-          <thead className="sticky top-0 bg-zinc-50 text-left text-meta text-tinta-redup">
+          <thead className="sticky top-0 bg-jendela-latar text-left text-meta text-jendela-abu">
             <tr>
               <th className="w-[34%] px-3 py-2 font-semibold">Nama</th>
               <th className="px-3 py-2 font-semibold">Alasan</th>
@@ -916,10 +908,10 @@ export function KonfirmasiTidakLolos({
             {kandidat.map((k) => {
               const kode = alasanUntuk(k.id);
               return (
-                <tr key={k.id} className="border-t border-zinc-100 align-top">
+                <tr key={k.id} className="border-t border-jendela-garis-bagian align-top">
                   <td className="px-3 py-2">
                     <span className="flex items-start justify-between gap-2">
-                      <span className="block font-semibold text-tinta">
+                      <span className="block font-semibold text-jendela-teks">
                         {k.nama} <EmailPembeda nama={k.nama} email={k.email} kembar={namaKembar(kandidat)} />
                       </span>
                       {keluarkan && !sibuk && (
@@ -927,20 +919,20 @@ export function KonfirmasiTidakLolos({
                           type="button"
                           onClick={() => keluarkan(k.id)}
                           aria-label={`Keluarkan ${k.nama} dari daftar`}
-                          className="shrink-0 text-meta text-tinta-redup underline-offset-2 hover:text-rose-700 hover:underline"
+                          className="shrink-0 text-meta text-jendela-abu underline-offset-2 hover:text-jendela-merah hover:underline"
                         >
                           Keluarkan
                         </button>
                       )}
                     </span>
                     {emailBerangkat && (
-                      <span className="block truncate text-meta text-tinta-redup" title={k.email || undefined}>
+                      <span className="block truncate text-meta text-jendela-abu" title={k.email || undefined}>
                         {k.email || '(tanpa email)'}
                       </span>
                     )}
                   </td>
-                  <td className="px-3 py-2 text-tinta">{kode ? LABEL_ALASAN_TIDAK_LOLOS[kode] : '—'}</td>
-                  <td className="px-3 py-2 text-tinta">{sebutanKabar(k)}</td>
+                  <td className="px-3 py-2 text-jendela-teks">{kode ? LABEL_ALASAN_TIDAK_LOLOS[kode] : '—'}</td>
+                  <td className="px-3 py-2 text-jendela-teks">{sebutanKabar(k)}</td>
                 </tr>
               );
             })}
@@ -948,12 +940,12 @@ export function KonfirmasiTidakLolos({
         </table>
       </div>
       {catatanTambahan && (
-        <p className="text-meta text-tinta-redup">
+        <p className="text-meta text-jendela-abu">
           Catatan tambahan (untuk semua, tidak dikirim ke kandidat): {catatanTambahan}
         </p>
       )}
-      <p className="text-meta text-tinta-redup">Alasan yang dipilih tidak pernah ikut dikirim ke kandidat.</p>
-      <label className="flex items-center gap-2 text-isi font-semibold text-tinta">
+      <p className="text-meta text-jendela-abu">Alasan yang dipilih tidak pernah ikut dikirim ke kandidat.</p>
+      <label className="flex items-center gap-2 text-isi font-semibold text-jendela-teks">
         <input
           type="checkbox"
           checked={sudahDiperiksa}
@@ -1007,10 +999,10 @@ export function JendelaKonfirmasiTidakLolos({
       keterangan={kandidat.nama}
       kaki={
         <>
-          <button onClick={onBatal} disabled={sibuk} className={kelasTombol('sekunder', 'sedang')}>
+          <button onClick={onBatal} disabled={sibuk} className={tombolJendela('sekunder')}>
             Kembali
           </button>
-          <button onClick={onLanjut} disabled={sibuk || !sudahDiperiksa} className={kelasTombol('bahaya', 'sedang')}>
+          <button onClick={onLanjut} disabled={sibuk || !sudahDiperiksa} className={tombolJendela('bahaya')}>
             {sibuk ? 'Mengerjakan…' : penolakanMenyala && kandidat.email ? 'Tandai tidak lolos & kirim email' : 'Tandai tidak lolos'}
           </button>
         </>
@@ -1077,41 +1069,42 @@ export function JendelaMundur({
 
   return (
     <Modal
+      lebar="kecil"
       tutup={tutup}
       label="Mengundurkan diri"
       judul="Mengundurkan diri"
       keterangan={`${kandidat.nama} · tahap ${label}`}
       keteranganKaki={
         salah && alasanKode ? (
-          <span className="font-semibold text-amber-800">{salah}</span>
+          <span className="font-semibold text-jendela-amber-teks">{salah}</span>
         ) : (
           'Link yang masih berlaku tidak dimatikan. Bisa dibatalkan dari tab Mengundurkan diri.'
         )
       }
       kaki={
         <>
-          <button onClick={tutup} className={kelasTombol('sekunder', 'sedang')}>
+          <button onClick={tutup} className={tombolJendela('sekunder')}>
             Batal
           </button>
-          <button onClick={() => void jalankan()} disabled={sibuk || salah !== null} className={kelasTombol('utama', 'sedang')}>
+          <button onClick={() => void jalankan()} disabled={sibuk || salah !== null} className={tombolJendela('utama')}>
             {sibuk ? 'Mencatat…' : 'Catat mengundurkan diri'}
           </button>
         </>
       }
     >
       <div className="space-y-3">
-        {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{error}</p>}
-        <p className="text-isi text-tinta">
+        {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-jendela-merah">{error}</p>}
+        <p className="text-isi text-jendela-teks">
           Kandidat ini menyatakan tidak melanjutkan prosesnya. Tidak ada kabar yang dikirim dari sini.
         </p>
         <label className="block">
           <span className={labelBagian}>
-            Alasan <span className="text-rose-600">*</span>
+            Alasan <span className="text-jendela-merah">*</span>
           </span>
           <select
             value={alasanKode}
             onChange={(e) => setAlasanKode(e.target.value)}
-            className={`${KELAS_ISIAN} mt-1.5 w-full ${alasanKode ? '' : 'border-amber-400'}`}
+            className={`${KELAS_ISIAN_JENDELA} mt-1.5 w-full ${alasanKode ? '' : KELAS_ISIAN_KURANG}`}
           >
             <option value="">— Pilih alasan —</option>
             {DAFTAR_ALASAN_MUNDUR.map((a) => (
@@ -1123,10 +1116,10 @@ export function JendelaMundur({
         </label>
         <label className="block">
           <span className={labelBagian}>Catatan</span>{' '}
-          <span className="text-meta text-tinta-redup">
+          <span className="text-meta text-jendela-abu">
             {catatanWajib ? (
               <>
-                (<span className="text-rose-600">wajib</span> untuk alasan ini)
+                (<span className="text-jendela-merah">wajib</span> untuk alasan ini)
               </>
             ) : (
               '(opsional)'
@@ -1137,7 +1130,7 @@ export function JendelaMundur({
             onChange={(e) => setAlasan(e.target.value)}
             rows={2}
             maxLength={2000}
-            className={`${KELAS_ISIAN} mt-1.5 w-full`}
+            className={`${KELAS_AREA_JENDELA} mt-1.5 w-full`}
             placeholder="mis. sudah menandatangani kontrak di tempat lain"
           />
         </label>
@@ -1185,6 +1178,7 @@ export function JendelaTolakTawaran({
 
   return (
     <Modal
+      lebar="kecil"
       tutup={tutup}
       label="Kandidat menolak tawaran"
       judul="Kandidat menolak tawaran"
@@ -1192,13 +1186,13 @@ export function JendelaTolakTawaran({
       keteranganKaki="Tidak ada kabar yang dikirim dari sini."
       kaki={
         <>
-          <button onClick={tutup} className={kelasTombol('sekunder', 'sedang')}>
+          <button onClick={tutup} className={tombolJendela('sekunder')}>
             Batal
           </button>
           <button
             onClick={() => void jalankan()}
             disabled={sibuk || alasanTolak === ''}
-            className={kelasTombol('utama', 'sedang')}
+            className={tombolJendela('utama')}
           >
             {sibuk ? 'Mencatat…' : 'Catat penolakan'}
           </button>
@@ -1206,15 +1200,15 @@ export function JendelaTolakTawaran({
       }
     >
       <div className="space-y-3">
-        {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{error}</p>}
+        {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-jendela-merah">{error}</p>}
         <label className="block">
           <span className={labelBagian}>
-            Alasan kandidat menolak <span className="text-rose-600">*</span>
+            Alasan kandidat menolak <span className="text-jendela-merah">*</span>
           </span>
           <select
             value={alasanTolak}
             onChange={(e) => setAlasanTolak(e.target.value as OfferDeclineReason | '')}
-            className={`${KELAS_ISIAN} mt-1.5 w-full ${alasanTolak ? '' : 'border-amber-400'}`}
+            className={`${KELAS_ISIAN_JENDELA} mt-1.5 w-full ${alasanTolak ? '' : KELAS_ISIAN_KURANG}`}
           >
             <option value="">— Pilih alasan —</option>
             {ALASAN_TOLAK_TAWARAN.map((a) => (
@@ -1225,13 +1219,13 @@ export function JendelaTolakTawaran({
           </select>
         </label>
         <label className="block">
-          <span className={labelBagian}>Catatan</span> <span className="text-meta text-tinta-redup">(opsional)</span>
+          <span className={labelBagian}>Catatan</span> <span className="text-meta text-jendela-abu">(opsional)</span>
           <textarea
             value={catatan}
             onChange={(e) => setCatatan(e.target.value)}
             rows={2}
             maxLength={2000}
-            className={`${KELAS_ISIAN} mt-1.5 w-full`}
+            className={`${KELAS_AREA_JENDELA} mt-1.5 w-full`}
           />
         </label>
       </div>
@@ -1279,6 +1273,7 @@ export function JendelaBatalTolakTawaran({
 
   return (
     <Modal
+      lebar="kecil"
       tutup={tutup}
       label="Batalkan penolakan penawaran"
       judul="Batalkan penolakan penawaran"
@@ -1286,13 +1281,13 @@ export function JendelaBatalTolakTawaran({
       keteranganKaki="Kandidat kembali ke Offering dengan penawaran terkirim. Tidak ada kabar yang dikirim dari sini."
       kaki={
         <>
-          <button onClick={tutup} className={kelasTombol('sekunder', 'sedang')}>
+          <button onClick={tutup} className={tombolJendela('sekunder')}>
             Batal
           </button>
           <button
             onClick={() => void jalankan()}
             disabled={sibuk || kurang}
-            className={kelasTombol('utama', 'sedang')}
+            className={tombolJendela('utama')}
           >
             {sibuk ? 'Menyimpan…' : 'Batalkan penolakan'}
           </button>
@@ -1300,18 +1295,18 @@ export function JendelaBatalTolakTawaran({
       }
     >
       <div className="space-y-3">
-        {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{error}</p>}
+        {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-jendela-merah">{error}</p>}
         <label className="block">
           <span className={labelBagian}>
-            Alasan pembatalan <span className="text-rose-600">*</span>
+            Alasan pembatalan <span className="text-jendela-merah">*</span>
           </span>{' '}
-          <span className="text-meta text-tinta-redup">(minimal 10 huruf)</span>
+          <span className="text-meta text-jendela-abu">(minimal 10 huruf)</span>
           <textarea
             value={alasan}
             onChange={(e) => setAlasan(e.target.value)}
             rows={3}
             maxLength={1000}
-            className={`${KELAS_ISIAN} mt-1.5 w-full`}
+            className={`${KELAS_AREA_JENDELA} mt-1.5 w-full`}
           />
         </label>
       </div>
@@ -1362,6 +1357,7 @@ export function JendelaCadangan({
 
   return (
     <Modal
+      lebar="kecil"
       tutup={tutup}
       label="Cadangkan"
       judul="Cadangkan"
@@ -1369,29 +1365,29 @@ export function JendelaCadangan({
       keteranganKaki="Link yang masih berlaku tidak dimatikan. Bisa dibatalkan dari tab Cadangan."
       kaki={
         <>
-          <button onClick={tutup} className={kelasTombol('sekunder', 'sedang')}>
+          <button onClick={tutup} className={tombolJendela('sekunder')}>
             Batal
           </button>
-          <button onClick={() => void jalankan()} disabled={sibuk} className={kelasTombol('cadangan', 'sedang')}>
+          <button onClick={() => void jalankan()} disabled={sibuk} className={tombolJendela('cadangan')}>
             {sibuk ? 'Mencatat…' : 'Cadangkan'}
           </button>
         </>
       }
     >
       <div className="space-y-3">
-        {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{error}</p>}
-        <p className="text-isi text-tinta">
+        {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-jendela-merah">{error}</p>}
+        <p className="text-isi text-jendela-teks">
           Kandidat pindah ke tab <strong>Cadangan</strong> dan tidak dikabari apa pun.
         </p>
         <label className="block">
           <span className={labelBagian}>Alasan</span>{' '}
-          <span className="text-meta text-tinta-redup">(opsional)</span>
+          <span className="text-meta text-jendela-abu">(opsional)</span>
           <textarea
             value={alasan}
             onChange={(e) => setAlasan(e.target.value)}
             rows={2}
             maxLength={2000}
-            className={`${KELAS_ISIAN} mt-1.5 w-full`}
+            className={`${KELAS_AREA_JENDELA} mt-1.5 w-full`}
             placeholder="mis. menunggu pembanding, atau menunggu konfirmasi user"
           />
         </label>
@@ -1422,7 +1418,7 @@ function SamaSepertiSemua({ label, onKlik }: { label: string; onKlik: () => void
       onClick={onKlik}
       aria-label={label}
       title="Klik untuk memilih sendiri"
-      className="flex h-[38px] w-full items-center rounded-lg px-3 text-left text-isi text-tinta-redup hover:bg-zinc-50 hover:text-tinta"
+      className="flex h-10 w-full items-center rounded-lg px-3 text-left text-isi text-jendela-abu hover:bg-jendela-latar hover:text-jendela-teks"
     >
       Sama seperti semua
     </button>

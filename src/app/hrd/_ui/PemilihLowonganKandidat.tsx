@@ -4,7 +4,7 @@ import { Lencana } from './Lencana';
 import { kelasTombol } from './Tombol';
 import { KELAS_ISIAN } from './Isian';
 import { Pilihan } from './Pilihan';
-import { KELAS_ISIAN_JENDELA, KELAS_ISIAN_KURANG } from './PolaJendela';
+import { KELAS_ISIAN_JENDELA, KELAS_ISIAN_KURANG, tombolJendela } from './PolaJendela';
 
 /**
  * Pemilih lowongan per kandidat — SATU komponen untuk "Pindahkan ke Lolos CV"
@@ -110,14 +110,14 @@ export function TerapkanPosisiSemua({
   return (
     <div className="flex flex-wrap items-end gap-2">
       <label className="min-w-[14rem] flex-auto">
-        <span className="text-isi font-medium text-tinta">
+        <span className="text-isi font-medium text-jendela-teks">
           Terapkan satu posisi ke semua (opsional)
         </span>
         <Pilihan value={nilai} onChange={(e) => ubah(e.target.value)} className={`${KELAS_ISIAN} mt-1 w-full`}>
           <DaftarLowongan lowongan={lowongan} />
         </Pilihan>
       </label>
-      <button disabled={!nilai} onClick={terapkan} className={kelasTombol('sekunder', 'sedang')}>
+      <button disabled={!nilai} onClick={terapkan} className={tombolJendela('sekunder')}>
         Terapkan ke {jumlah} kandidat
       </button>
     </div>
@@ -172,9 +172,9 @@ export function PilihPosisiRingkas({
         <DaftarLowongan lowongan={lowongan} teksKosong={teksKosong} />
       </Pilihan>
       {usulan ? (
-        <p className="mt-1 text-meta text-brand-700">usulan dari subjek — sudah dicek</p>
+        <p className="mt-1 text-meta text-jendela-hijau">usulan dari subjek — sudah dicek</p>
       ) : kurang && k.ketikanTakCocok ? (
-        <p className="mt-1 break-words text-meta text-tinta-redup">“{k.ketikanTakCocok}” tidak ada di daftar lowongan</p>
+        <p className="mt-1 break-words text-meta text-jendela-abu">“{k.ketikanTakCocok}” tidak ada di daftar lowongan</p>
       ) : null}
     </div>
   );
