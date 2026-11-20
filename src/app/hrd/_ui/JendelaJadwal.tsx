@@ -16,23 +16,25 @@ import { tanggalCepat } from '@/lib/tanggal-cepat';
 import type { JadwalSesi } from './jadwal-sesi';
 import { SEBAB_JATAH, tulisGagalKirim } from '@/lib/template-kiriman';
 import Modal from './Modal';
-import { kelasTombol } from './Tombol';
-import { SaklarSegmen } from './SaklarSegmen';
 import {
   Bagian,
+  BulatanPilih,
   ChipCepat,
   Info,
   KartuPilih,
   Kaki,
   Kepala,
+  KELAS_CENTANG_JENDELA,
   KELAS_ISIAN_JENDELA,
   KELAS_ISIAN_KURANG,
   KELAS_KISI_KARTU,
+  KELAS_TAUTAN_JENDELA,
   KotakKosong,
+  SegmenJendela,
+  tombolJendelaKecil,
   Lipat,
   SebabMati,
-  YangAkanTerjadi,
-} from './PolaJendela';
+  YangAkanTerjadi, tombolJendela } from './PolaJendela';
 import { useTahanKeluar } from './useTahanKeluar';
 
 /**
@@ -73,7 +75,7 @@ export type SasaranJadwal = { id: string; dari: 'sesi' | 'lamaran'; nama: string
 type Saluran = 'EMAIL' | 'WHATSAPP' | 'LUAR' | 'SIMPAN';
 
 /** Label isian pola B: 12px abu di atas kotak. */
-const LABEL = 'mb-1.5 block text-meta text-tinta-redup';
+const LABEL = 'mb-1.5 block text-meta text-jendela-abu';
 
 /** `tempat` = link/lokasi khusus kandidat ini; kosong = ikut isian "Berlaku untuk semua". */
 type Baris = { tanggal: string; jam: string; tempat?: string };
@@ -108,7 +110,7 @@ export function KotakJam({
   // jadwal lama tidak diam-diam menggesernya.
   const daftarMenit = menit && !MENIT.includes(menit) ? [...MENIT, menit].sort() : MENIT;
   const ubah = (j: string, m: string) => onUbah(j && m ? `${j}:${m}` : '');
-  const kotak = 'h-full cursor-pointer appearance-none bg-transparent px-1 text-isi tabular-nums text-tinta outline-none';
+  const kotak = 'h-full cursor-pointer appearance-none bg-transparent px-0.5 text-dasar tabular-nums text-jendela-teks outline-none';
   return (
     <div
       role="group"
@@ -116,7 +118,7 @@ export function KotakJam({
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) onTinggal?.();
       }}
-      className={`flex h-[38px] w-full items-center rounded-lg border border-zinc-300 bg-white pl-2 pr-3 transition focus-within:border-brand-600 focus-within:ring-2 focus-within:ring-brand-300 ${
+      className={`flex h-10 w-full items-center rounded-lg border border-jendela-garis-isian bg-white px-3 transition focus-within:border-jendela-hijau focus-within:ring-2 focus-within:ring-jendela-hijau-muda ${
         kurang ? KELAS_ISIAN_KURANG : ''
       }`}
     >
@@ -128,7 +130,7 @@ export function KotakJam({
           </option>
         ))}
       </select>
-      <span className="text-isi text-tinta-redup">.</span>
+      <span className="text-dasar text-jendela-teks">.</span>
       <select aria-label={`${label} — menit`} value={menit} onChange={(e) => ubah(jam || '09', e.target.value)} className={kotak}>
         <option value="">--</option>
         {daftarMenit.map((m) => (
@@ -137,7 +139,7 @@ export function KotakJam({
           </option>
         ))}
       </select>
-      <span className="ml-auto pl-2 text-meta text-tinta-redup">WIB</span>
+      <span className="ml-auto pl-2 text-meta text-jendela-samar">WIB</span>
     </div>
   );
 }
@@ -418,16 +420,16 @@ export default function JendelaJadwal({
       <Kepala judul={judul} sub={sub} tutup={tutup} />
       <div className="min-h-0 flex-1 overflow-y-auto">
         {galatMuat && (
-          <p className="mx-7 mt-5 rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{galatMuat}</p>
+          <p className="mx-7 mt-5 rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-jendela-merah">{galatMuat}</p>
         )}
-        {!bahan && !galatMuat && <p className="px-7 py-5 text-isi text-tinta-redup">Membaca data kandidat…</p>}
+        {!bahan && !galatMuat && <p className="px-7 py-5 text-isi text-jendela-abu">Membaca data kandidat…</p>}
         {/* Semua sasaran dilewati: tidak ada yang bisa diisi, jadi sebabnya
             ditulis sebagai isi jendela — bukan pita peringatan di atas isian. */}
         {bahan && jalan.length === 0 && lewat.length > 0 && (
-          <div className="space-y-1 px-7 py-5 text-isi text-tinta">
+          <div className="space-y-1 px-7 py-5 text-isi text-jendela-teks">
             {lewat.map((l) => (
               <p key={l.nama}>
-                <span className="font-medium">{l.nama}</span> <span className="text-tinta-redup">— {l.sebab}.</span>
+                <span className="font-medium">{l.nama}</span> <span className="text-jendela-abu">— {l.sebab}.</span>
               </p>
             ))}
           </div>
@@ -436,7 +438,7 @@ export default function JendelaJadwal({
         {bahan && jalan.length > 0 && (
           <>
             {/* ── 1. WAKTU DAN TEMPAT ── */}
-            <div className="border-b border-zinc-100 px-7 py-5">
+            <div className="border-b border-jendela-garis-bagian px-7 py-5">
               <Bagian nomor={1} judul="Waktu dan tempat">
                 {satu ? (
                   <>
@@ -473,9 +475,9 @@ export default function JendelaJadwal({
                         </select>
                       </label>
                     </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="mt-2 text-meta text-tinta-redup">Cepat:</span>
+                    <div className="mb-4">
                       <ChipCepat
+                        label="Cepat:"
                         pilihan={chip.map((c) => ({
                           kunci: `${c.tanggal}T${c.jam}`,
                           teks: c.teks,
@@ -484,7 +486,7 @@ export default function JendelaJadwal({
                         onPilih={(k) => ubahBaris(satu.sasaran.id, { tanggal: k.slice(0, 10), jam: k.slice(11, 16) })}
                       />
                     </div>
-                    {sudahLewat.length > 0 && <p className="mt-2 text-meta text-rose-600">Jam itu sudah lewat.</p>}
+                    {sudahLewat.length > 0 && <p className="mt-2 text-meta text-jendela-merah">Jam itu sudah lewat.</p>}
                   </>
                 ) : (
                   <>
@@ -513,15 +515,15 @@ export default function JendelaJadwal({
                         <span className={LABEL}>Jam pertama</span>
                         <KotakJam label="Jam pertama isi otomatis" nilai={oto.jam} onUbah={(j) => setOto({ ...oto, jam: j })} />
                       </div>
-                      <button type="button" onClick={() => terapkanOtomatis()} className={kelasTombol('sekunder', 'kecil', 'mb-1')}>
+                      <button type="button" onClick={() => terapkanOtomatis()} className={tombolJendelaKecil('sekunder')}>
                         Isi berurutan tiap {menit} menit
                       </button>
                     </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="mt-2 text-meta text-tinta-redup">Cepat:</span>
+                    <div className="mb-4">
                       {/* Chip massal mengisi "isi otomatis" lalu langsung menerapkannya:
                           satu jam untuk semua baris berarti undangan yang bertabrakan. */}
                       <ChipCepat
+                        label="Cepat:"
                         pilihan={chip.map((c) => ({
                           kunci: `${c.tanggal}T${c.jam}`,
                           teks: c.teks,
@@ -534,7 +536,7 @@ export default function JendelaJadwal({
                         }}
                       />
                     </div>
-                    {otoGalat && <p className="mt-1.5 text-meta text-rose-600">{otoGalat}</p>}
+                    {otoGalat && <p className="mt-1.5 text-meta text-jendela-merah">{otoGalat}</p>}
                     <table className="mt-3 w-full border-collapse text-isi">
                       <tbody>
                         {jalan.map((b) => {
@@ -543,15 +545,15 @@ export default function JendelaJadwal({
                           const lewatJam = w !== '' && new Date(`${w}:00+07:00`).getTime() <= sekarang;
                           // Peringatan data di BARIS kandidatnya, bukan pita di atas jendela.
                           const catatanBaris = [
-                            lewatJam ? { teks: 'Jamnya sudah lewat', nada: 'text-rose-600' } : null,
-                            kandidatEmail && !b.tujuan ? { teks: 'Tanpa alamat email', nada: 'text-rose-600' } : null,
+                            lewatJam ? { teks: 'Jamnya sudah lewat', nada: 'text-jendela-merah' } : null,
+                            kandidatEmail && !b.tujuan ? { teks: 'Tanpa alamat email', nada: 'text-jendela-merah' } : null,
                             lewatWa && (!b.telepon || !bacaNomor(b.telepon).ok)
-                              ? { teks: 'Nomor WhatsApp belum terbaca — betulkan lewat Detail kandidat', nada: 'text-amber-800' }
+                              ? { teks: 'Nomor WhatsApp belum terbaca — betulkan lewat Detail kandidat', nada: 'text-jendela-amber-teks' }
                               : null,
                           ].filter((x): x is { teks: string; nada: string } => x !== null);
                           return (
-                            <tr key={b.sasaran.id} className="border-b border-zinc-100 align-top last:border-b-0">
-                              <td className="py-2 pr-3 pt-[18px] font-medium text-tinta">{b.nama}</td>
+                            <tr key={b.sasaran.id} className="border-b border-jendela-garis-bagian align-top last:border-b-0">
+                              <td className="py-2 pr-3 pt-[18px] font-medium text-jendela-teks">{b.nama}</td>
                               <td className="w-[180px] py-2 pr-3" onBlur={() => sentuh(`${b.sasaran.id}:tanggal`)}>
                                 <IsianTanggal
                                   aria-label={`Tanggal interview ${b.nama}`}
@@ -583,9 +585,9 @@ export default function JendelaJadwal({
                         })}
                         {/* Yang dilewati tetap di daftarnya sendiri, abu, beserta sebabnya. */}
                         {lewat.map((l) => (
-                          <tr key={`lewat-${l.nama}`} className="border-b border-zinc-100 last:border-b-0">
-                            <td className="py-2 pr-3 text-tinta-redup">{l.nama}</td>
-                            <td colSpan={3} className="py-2 text-meta text-tinta-redup">
+                          <tr key={`lewat-${l.nama}`} className="border-b border-jendela-garis-bagian last:border-b-0">
+                            <td className="py-2 pr-3 text-jendela-abu">{l.nama}</td>
+                            <td colSpan={3} className="py-2 text-meta text-jendela-abu">
                               Dilewati — {l.sebab}.
                             </td>
                           </tr>
@@ -595,8 +597,8 @@ export default function JendelaJadwal({
                   </>
                 )}
 
-                <div className="mt-4 flex flex-wrap items-start gap-3">
-                  <SaklarSegmen
+                <div className="flex flex-wrap items-start gap-3">
+                  <SegmenJendela
                     label="Jenis interview"
                     nilai={jenis}
                     onPilih={(j: JenisInterview) => {
@@ -622,7 +624,7 @@ export default function JendelaJadwal({
                     className={`${KELAS_ISIAN_JENDELA} min-w-0 flex-1`}
                   />
                 </div>
-                {tempat.trim() !== '' && !cekTempat.ok && <p className="mt-1.5 text-meta text-rose-600">{cekTempat.sebab}</p>}
+                {tempat.trim() !== '' && !cekTempat.ok && <p className="mt-1.5 text-meta text-jendela-merah">{cekTempat.sebab}</p>}
                 {jenis === 'ONLINE' && <Info>Buat link meeting-nya sendiri, lalu tempel di sini.</Info>}
                 {jalan.length > 1 && (
                   <Lipat
@@ -636,7 +638,7 @@ export default function JendelaJadwal({
                       return (
                         <Fragment key={b.sasaran.id}>
                           <label className="mt-2 grid items-center gap-2 sm:grid-cols-[200px_1fr]">
-                            <span className="text-isi text-tinta">{b.nama}</span>
+                            <span className="text-isi text-jendela-teks">{b.nama}</span>
                             <input
                               value={r.tempat ?? ''}
                               onChange={(e) => ubahBaris(b.sasaran.id, { tempat: e.target.value })}
@@ -646,7 +648,7 @@ export default function JendelaJadwal({
                               className={`${KELAS_ISIAN_JENDELA} w-full`}
                             />
                           </label>
-                          {!ctK.ok && (sendiri || tempat.trim() !== '') && <p className="text-meta text-rose-600">{ctK.sebab}</p>}
+                          {!ctK.ok && (sendiri || tempat.trim() !== '') && <p className="text-meta text-jendela-merah">{ctK.sebab}</p>}
                         </Fragment>
                       );
                     })}
@@ -666,7 +668,7 @@ export default function JendelaJadwal({
             </div>
 
             {/* ── 2. PENILAI ── */}
-            <div className="border-b border-zinc-100 px-7 py-5">
+            <div className="border-b border-jendela-garis-bagian px-7 py-5">
               <Bagian nomor={2} judul="Penilai" inti={users.length > 0 ? 'Yang dicentang ikut menilai dan menerima undangan.' : undefined}>
                 {users.length === 0 ? (
                   // Tab baru ke Rincian lowongan (id dari route jadwal sejak putaran 4).
@@ -678,25 +680,25 @@ export default function JendelaJadwal({
                   />
                 ) : (
                   <>
-                    <ul className="divide-y divide-zinc-100 rounded-[10px] border border-zinc-200">
+                    <ul className="divide-y divide-jendela-garis-bagian rounded-[10px] border border-jendela-garis-kartu">
                       {users.map((u) => {
                         const dipilih = pilihUser.includes(u.id);
                         return (
                           <li key={u.id}>
-                            <label className="flex cursor-pointer items-center gap-3 px-3 py-2.5 text-isi hover:bg-zinc-50">
+                            <label className="flex cursor-pointer items-center gap-3 px-3 py-2.5 text-isi hover:bg-jendela-latar">
                               <input
                                 type="checkbox"
                                 checked={dipilih}
                                 onChange={(e) =>
                                   setUserIds(e.target.checked ? [...pilihUser, u.id] : pilihUser.filter((x) => x !== u.id))
                                 }
-                                className="h-4 w-4 accent-brand-600"
+                                className={KELAS_CENTANG_JENDELA}
                               />
                               <span className="min-w-0 flex-auto">
-                                <span className="font-medium text-tinta">{u.nama}</span>
-                                {u.peran && <span className="text-tinta-redup"> · {u.peran}</span>}
+                                <span className="font-medium text-jendela-teks">{u.nama}</span>
+                                {u.peran && <span className="text-jendela-abu"> · {u.peran}</span>}
                               </span>
-                              <span className="hidden min-w-0 break-all text-meta text-tinta-redup sm:inline">{u.email}</span>
+                              <span className="hidden min-w-0 break-all text-meta text-jendela-abu sm:inline">{u.email}</span>
                             </label>
                           </li>
                         );
@@ -736,20 +738,22 @@ export default function JendelaJadwal({
                 </div>
                 {/* "Belum dikabari" bukan cara mengabari — pilihan kecil di bawah
                     kartu, bukan kartu keempat yang setara (mockup M-J08). */}
-                <label className="mt-3 inline-flex cursor-pointer items-center gap-2 text-isi text-tinta-redup">
+                <label className="mt-3 inline-flex cursor-pointer items-center gap-2 text-isi text-jendela-abu">
                   <input
                     type="radio"
                     name="kabari-kandidat-simpan"
                     checked={saluran === 'SIMPAN'}
                     onChange={() => setSaluran('SIMPAN')}
-                    className="h-3.5 w-3.5 accent-brand-600"
+                    className="peer sr-only"
                   />
+                  {/* Bulatan mockup 14px — input aslinya tetap ada untuk papan ketik & pembaca layar. */}
+                  <BulatanPilih aktif={saluran === 'SIMPAN'} className="!h-3.5 !w-3.5 peer-focus-visible:ring-2 peer-focus-visible:ring-jendela-hijau-muda" />
                   Belum dikabari — simpan jadwal saja
                 </label>
                 {!templateEmailSiap && (
                   <Info>
                     Untuk memakai Email,{' '}
-                    <Link href="/hrd/template-pesan?tab=interview" className="font-medium text-brand-700 underline">
+                    <Link href="/hrd/template-pesan?tab=interview" className={KELAS_TAUTAN_JENDELA}>
                       buat template email interview
                     </Link>{' '}
                     lebih dulu.
@@ -769,7 +773,7 @@ export default function JendelaJadwal({
                     </label>
                     <div>
                       <span className={LABEL}>Link formulir data diri dikirim lewat</span>
-                      <SaklarSegmen
+                      <SegmenJendela
                         label="Kirim link formulir lewat"
                         nilai={formLewat}
                         onPilih={setFormLewat}
@@ -782,9 +786,9 @@ export default function JendelaJadwal({
                   </div>
                 )}
                 {/* Satu kandidat: barisnya adalah jendela ini, jadi peringatan datanya di sini. */}
-                {satu && tanpaEmail.length > 0 && <p className="mt-2 text-meta text-rose-600">Kandidat ini tidak punya alamat email.</p>}
+                {satu && tanpaEmail.length > 0 && <p className="mt-2 text-meta text-jendela-merah">Kandidat ini tidak punya alamat email.</p>}
                 {satu && nomorSalah.length > 0 && (
-                  <p className="mt-2 text-meta text-amber-800">
+                  <p className="mt-2 text-meta text-jendela-amber-teks">
                     Nomor WhatsApp kandidat belum terbaca. Jadwalnya tetap tersimpan; betulkan nomornya lewat Detail kandidat
                     untuk membuka pesannya.
                   </p>
@@ -813,7 +817,7 @@ export default function JendelaJadwal({
                             : `undangan interview${
                                 belumIsiForm.length > 0 ? ` + link formulir data diri (berlaku ${MASA_FORMULIR_HARI} hari)` : ''
                               }`}{' '}
-                          di <span className="break-all text-tinta-redup">{satu.tujuan ?? 'tanpa email'}</span>.
+                          di <span className="break-all text-jendela-abu">{satu.tujuan ?? 'tanpa email'}</span>.
                         </li>
                       ) : (
                         <li>
@@ -858,9 +862,9 @@ export default function JendelaJadwal({
       </div>
 
       <Kaki>
-        {galat && <p className="mr-auto max-w-[60%] text-meta text-rose-700">{galat}</p>}
+        {galat && <p className="mr-auto max-w-[60%] text-meta text-jendela-merah">{galat}</p>}
         {kemajuan && (
-          <span className="mr-auto text-isi text-tinta-redup" role="status">
+          <span className="mr-auto text-isi text-jendela-abu" role="status">
             Menyimpan… {kemajuan.selesai}/{kemajuan.total}
           </span>
         )}
@@ -870,13 +874,13 @@ export default function JendelaJadwal({
             const r = ringkasJatah(jumlahSurat, tanya.sisa);
             return (
               <>
-                <span className={`mr-auto text-isi ${r.boleh ? 'text-tinta' : 'text-rose-700'}`} role="status">
+                <span className={`mr-auto text-isi ${r.boleh ? 'text-jendela-teks' : 'text-jendela-merah'}`} role="status">
                   {r.teks}
                 </span>
-                <button type="button" onClick={() => setTanya(null)} className={kelasTombol('sekunder', 'jendela')}>
+                <button type="button" onClick={() => setTanya(null)} className={tombolJendela('sekunder')}>
                   Kembali
                 </button>
-                <button type="button" disabled={!r.boleh} onClick={() => void simpan(false)} className={kelasTombol('utama', 'jendela')}>
+                <button type="button" disabled={!r.boleh} onClick={() => void simpan(false)} className={tombolJendela('utama')}>
                   Ya, lanjutkan
                 </button>
               </>
@@ -884,10 +888,10 @@ export default function JendelaJadwal({
           })()
         ) : (
           <>
-            <button type="button" onClick={tutup} disabled={kemajuan !== null} className={kelasTombol('sekunder', 'jendela')}>
+            <button type="button" onClick={tutup} disabled={kemajuan !== null} className={tombolJendela('sekunder')}>
               Batal
             </button>
-            <button type="button" onClick={() => void mintaKirim()} disabled={!bisaKirim} className={kelasTombol('utama', 'jendela')}>
+            <button type="button" onClick={() => void mintaKirim()} disabled={!bisaKirim} className={tombolJendela('utama')}>
               {labelUtama}
             </button>
           </>

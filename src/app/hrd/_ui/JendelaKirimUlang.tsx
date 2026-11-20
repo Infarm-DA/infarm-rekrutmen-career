@@ -4,8 +4,7 @@ import { useRef, useState } from 'react';
 import { MASA_FORMULIR_HARI, type SaluranUndangan } from '@/lib/jadwal-massal';
 import { tulisGagalKirim } from '@/lib/template-kiriman';
 import Modal from './Modal';
-import { kelasTombol } from './Tombol';
-import { Bagian, KartuPilih, Kaki, Kepala, YangAkanTerjadi } from './PolaJendela';
+import { Bagian, KartuPilih, Kaki, Kepala, YangAkanTerjadi, tombolJendela, KELAS_ISIAN_JENDELA, KELAS_KISI_KARTU, KELAS_LABEL_JENDELA } from './PolaJendela';
 
 /**
  * KIRIM ULANG UNDANGAN interview (9j jawaban benturan 3): jadwalnya TIDAK
@@ -80,13 +79,13 @@ export default function JendelaKirimUlang({
   return (
     <Modal tutup={tutup} lebar="kerja" label="Kirim ulang undangan interview" tinggiTetap tahan={sibuk}>
       <Kepala judul="Kirim ulang undangan interview" sub={`${nama} · jadwalnya tidak berubah`} tutup={tutup} />
-      <div className="min-h-0 flex-1 space-y-7 overflow-y-auto px-7 py-6">
+      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-7 py-5">
         <Bagian
           nomor={1}
           judul="Kabari kandidat"
           inti={`Bawaannya saluran undangan terakhir${saluranTerakhir ? '' : ' (belum pernah tercatat, jadi Email)'}.`}
         >
-          <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Kabari kandidat">
+          <div className={KELAS_KISI_KARTU} role="radiogroup" aria-label="Kabari kandidat">
             <KartuPilih
               aktif={saluran === 'EMAIL'}
               onPilih={() => setSaluran('EMAIL')}
@@ -108,15 +107,13 @@ export default function JendelaKirimUlang({
           </div>
           {saluran === 'LUAR' && (
             <label className="mt-3 block">
-              <span className="block text-isi font-medium text-tinta">
-                Bagaimana kandidat dikabari? <span className="font-normal text-tinta-redup">(boleh kosong)</span>
-              </span>
+              <span className={KELAS_LABEL_JENDELA}>Bagaimana kandidat dikabari? (boleh kosong)</span>
               <input
                 value={keterangan}
                 onChange={(e) => setKeterangan(e.target.value)}
                 maxLength={200}
                 placeholder="mis. ditelepon 5/11 pukul 10.15"
-                className="mt-1.5 h-10 w-full rounded-lg border border-zinc-300 bg-white px-3 text-dasar outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-300"
+                className={`${KELAS_ISIAN_JENDELA} w-full`}
               />
             </label>
           )}
@@ -124,26 +121,26 @@ export default function JendelaKirimUlang({
 
         <YangAkanTerjadi>
           {saluran === 'EMAIL' && (
-            <li>✉ {nama} (kandidat) menerima ulang email undangan interview, beserta link formulir data diri kalau belum diisi.</li>
+            <li>{nama} (kandidat) menerima ulang email undangan interview, beserta link formulir data diri kalau belum diisi.</li>
           )}
           {saluran === 'WHATSAPP' && (
             <li>
-              💬 Pesan masuk antrean WhatsApp di bilah atas tabel. Anda yang membuka WhatsApp dan menekan kirim; baris
+              Pesan masuk antrean WhatsApp di bilah atas tabel. Anda yang membuka WhatsApp dan menekan kirim; baris
               jadi “Undangan dibuka · WhatsApp” saat dibuka.
             </li>
           )}
-          {saluran === 'LUAR' && <li>✓ Hanya dicatat bahwa {nama} sudah dikabari ulang. Tidak ada yang dikirim.</li>}
+          {saluran === 'LUAR' && <li>Hanya dicatat bahwa {nama} sudah dikabari ulang. Tidak ada yang dikirim.</li>}
           {/* `hanyaKandidat: true` → surat internal tidak dikirim, jadi tidak ada
               salinan untuk HRD maupun penilai — dikatakan apa adanya. */}
-          <li className="text-tinta-redup">Penilai dan kotak surat HRD tidak dikirimi apa pun lewat jendela ini.</li>
+          <li>Penilai dan kotak surat HRD tidak dikirimi apa pun lewat jendela ini.</li>
         </YangAkanTerjadi>
       </div>
       <Kaki>
-        {galat && <p className="mr-auto text-meta text-rose-700">{galat}</p>}
-        <button type="button" onClick={tutup} disabled={sibuk} className={kelasTombol('sekunder', 'jendela')}>
+        {galat && <p className="mr-auto text-meta text-jendela-merah">{galat}</p>}
+        <button type="button" onClick={tutup} disabled={sibuk} className={tombolJendela('sekunder')}>
           Batal
         </button>
-        <button type="button" onClick={() => void kirim()} disabled={sibuk} className={kelasTombol('utama', 'jendela')}>
+        <button type="button" onClick={() => void kirim()} disabled={sibuk} className={tombolJendela('utama')}>
           {sibuk
             ? 'Mengirim…'
             : saluran === 'EMAIL'

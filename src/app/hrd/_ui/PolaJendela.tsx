@@ -29,37 +29,38 @@ import { KepalaModal } from './Modal';
  */
 
 /**
- * Satu bagian bernomor: judul tegas + satu kalimat inti.
+ * Daftar bagian bergaris pemisah (mockup): tiap anak berpadding 20px 28px dan
+ * dipisah garis #eef1ef SELEBAR KARTU. Pakai sebagai pengganti pembungkus
+ * `space-y-*` di dalam isi jendela berpadding 28px (`IsiModal`, `JendelaKerja`);
+ * `-mx-7 -mt-5` menghapus padding isi supaya jarak dari kepala tetap 20px.
  *
- * Mockup: tiap bagian berpadding 20px 28px dan dipisah garis #eef1ef selebar
- * KARTU. Karena itu `Bagian` memakai `-mx-7 px-7` — taruh ia sebagai anak
- * LANGSUNG isi jendela yang berpadding 28px (`JendelaKerja`, `IsiModal`);
- * bagian pertama menarik dirinya ke atas sebesar padding isi (`first:-mt-5`)
- * supaya jaraknya dari kepala tetap 20px seperti mockup.
- * Di kolom pratinjau/dua kolom, pakai `garis={false}`.
+ * Garisnya milik PEMBUNGKUS, bukan `Bagian`: belasan jendela memakai `Bagian`
+ * di dalam susunannya sendiri, dan garis bawaan di `Bagian` akan menggandakan
+ * garis/padding mereka. "Yang akan terjadi" ditaruh DI LUAR daftar ini (mockup:
+ * tanpa garis di atasnya).
  */
+export function DaftarBagian({ children, className = '' }: { children: React.ReactNode; className?: string }) {
+  return (
+    <div className={`-mx-7 -mt-5 divide-y divide-jendela-garis-bagian [&>*]:px-7 [&>*]:py-5 ${className}`}>{children}</div>
+  );
+}
+
+/** Satu bagian bernomor: judul tegas + satu kalimat inti. Garis pemisah: lihat `DaftarBagian`. */
 export function Bagian({
   nomor,
   judul,
   inti,
   children,
-  garis = true,
   className = '',
 }: {
   nomor?: number;
   judul: string;
   inti?: React.ReactNode;
   children?: React.ReactNode;
-  /** false = tanpa garis & padding sendiri (dalam kolom, mis. J04). */
-  garis?: boolean;
   className?: string;
 }) {
   return (
-    <section
-      className={`min-w-0 ${
-        garis ? '-mx-7 border-b border-jendela-garis-bagian px-7 py-5 first:-mt-5 last:border-b-0' : ''
-      } ${className}`}
-    >
+    <section className={`min-w-0 ${className}`}>
       <h3 className="m-0 flex items-center gap-2.5 text-[15px] font-semibold leading-[22px] text-jendela-teks">
         {nomor !== undefined && (
           <span className="inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-jendela-hijau-muda text-meta font-normal text-jendela-hijau">
@@ -152,7 +153,7 @@ export function Info({ children, className = 'mt-2' }: { children: React.ReactNo
 export function Lipat({ ringkas, terbuka, children }: { ringkas: React.ReactNode; terbuka?: boolean; children: React.ReactNode }) {
   return (
     <details className="group mt-3" open={terbuka}>
-      <summary className="cursor-pointer text-isi text-jendela-hijau hover:text-jendela-hijau-sentuh">{ringkas}</summary>
+      <summary className="cursor-pointer text-isi text-jendela-hijau underline hover:text-jendela-hijau-sentuh">{ringkas}</summary>
       <div className="mt-2">{children}</div>
     </details>
   );
@@ -166,7 +167,7 @@ export function Lipat({ ringkas, terbuka, children }: { ringkas: React.ReactNode
 export function YangAkanTerjadi({
   children,
   judul = 'Yang akan terjadi',
-  className = 'my-5',
+  className = '',
 }: {
   children: React.ReactNode;
   judul?: string;
@@ -228,11 +229,11 @@ export function tombolJendelaKecil(varian: VarianTombolJendela = 'sekunder', tam
   return tombolJendela(varian, `!h-9 !px-3.5 ${tambahan}`);
 }
 
-/** Tautan di dalam jendela: hijau mockup, TANPA garis bawah (mockup), 13px. */
-export const KELAS_TAUTAN_JENDELA = 'text-isi text-jendela-hijau no-underline hover:text-jendela-hijau-sentuh';
+/** Tautan di dalam jendela: hijau mockup, bergaris bawah (mockup memakai gaya tautan bawaan peramban), 13px. */
+export const KELAS_TAUTAN_JENDELA = 'text-isi text-jendela-hijau underline hover:text-jendela-hijau-sentuh';
 
 /** Tautan merah (mis. "Cabut"). */
-export const KELAS_TAUTAN_MERAH_JENDELA = 'text-isi text-jendela-merah no-underline hover:underline';
+export const KELAS_TAUTAN_MERAH_JENDELA = 'text-isi text-jendela-merah underline';
 
 /** Label isian: 12px abu DI ATAS isian (mockup), bukan huruf kapital. */
 export const KELAS_LABEL_JENDELA = 'mb-1.5 block text-meta text-jendela-abu';
@@ -259,6 +260,10 @@ export const KELAS_PIL_JENDELA =
   'inline-flex items-center rounded-full bg-jendela-hijau-muda px-2.5 py-1 text-meta font-medium text-jendela-hijau';
 
 /** Lencana amber di jendela (mis. "Tidak hadir"). */
+/** Lencana netral di jendela (mis. "Sudah lewat"). */
+export const KELAS_PIL_NETRAL_JENDELA =
+  'inline-flex items-center rounded-full bg-jendela-inisial px-2.5 py-[3px] text-meta font-medium text-jendela-abu';
+
 export const KELAS_PIL_AMBER_JENDELA =
   'inline-flex items-center rounded-full bg-jendela-amber-muda px-2.5 py-[3px] text-meta font-medium text-jendela-amber-tua';
 
