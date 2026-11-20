@@ -1,10 +1,21 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { kelasTombol } from './Tombol';
-import { KELAS_ISIAN } from './Isian';
 import Penegasan from './Penegasan';
-import { Bagian, Info, Kaki, Kepala, SebabMati, YangAkanTerjadi } from './PolaJendela';
+import {
+  Bagian,
+  DaftarBagian,
+  Info,
+  Kaki,
+  Kepala,
+  KELAS_CENTANG_JENDELA,
+  KELAS_ISIAN_JENDELA,
+  KELAS_TAUTAN_JENDELA,
+  SebabMati,
+  YangAkanTerjadi,
+  tombolJendela,
+  tombolJendelaKecil,
+} from './PolaJendela';
 import { BulatanInisial, PilihMasaBerlaku, TanpaUser, tanggalPendek, tautanLowongan } from './KirimHasilBersama';
 import { LABEL_BAGIAN, kelompokBagian, sebutanIzin, type BagianHasil } from '@/lib/hasil-user';
 import { PESAN_GAGAL_MEMUAT } from '@/lib/galat-klien';
@@ -87,28 +98,28 @@ function lencana(u: UserBaris): { teks: string; kelas: string; judul?: string } 
   const sampai = u.ikutProses ? 'selama proses' : u.berlakuSampai ? `s.d. ${tanggalPendek(u.berlakuSampai)}` : '';
   switch (u.keadaan) {
     case 'BELUM':
-      return { teks: 'Belum pernah dikirimi', kelas: 'text-tinta-redup' };
+      return { teks: 'Belum pernah dikirimi', kelas: 'text-jendela-abu' };
     case 'TERKIRIM_BELUM_DIBUKA':
       return {
         teks: `Terkirim${u.terakhirDikirim ? ` ${tanggalPendek(u.terakhirDikirim)}` : ''}, belum dibuka`,
-        kelas: 'rounded-full bg-amber-100 px-2.5 py-0.5 font-medium text-amber-800',
+        kelas: 'rounded-full bg-jendela-amber-muda px-2.5 py-[3px] font-medium text-jendela-amber-tua',
         judul: sampai ? `Link aktif ${sampai}` : undefined,
       };
     case 'DIBUKA':
       return {
         teks: sampai ? `Link aktif ${sampai}` : 'Sudah dibuka',
-        kelas: 'rounded-full bg-brand-50 px-2.5 py-0.5 font-medium text-brand-700',
+        kelas: 'rounded-full bg-jendela-hijau-muda px-2.5 py-[3px] font-medium text-jendela-hijau',
         judul: u.terakhirDikirim ? `Terakhir dikirim ${tanggal(u.terakhirDikirim)}, sudah dibuka` : undefined,
       };
     case 'KEDALUWARSA':
       return {
         teks: `Link kedaluwarsa${u.berlakuSampai ? ` ${tanggalPendek(u.berlakuSampai)}` : ''}`,
-        kelas: 'rounded-full bg-zinc-100 px-2.5 py-0.5 text-tinta-redup',
+        kelas: 'rounded-full bg-jendela-inisial px-2.5 py-[3px] text-jendela-abu',
       };
     case 'DICABUT':
       return {
         teks: `Link dicabut${u.dicabut ? ` ${tanggalPendek(u.dicabut.pada)}` : ''}`,
-        kelas: 'rounded-full bg-zinc-100 px-2.5 py-0.5 text-tinta-redup',
+        kelas: 'rounded-full bg-jendela-inisial px-2.5 py-[3px] text-jendela-abu',
         judul: u.dicabut?.oleh ? `Dicabut oleh ${u.dicabut.oleh}` : undefined,
       };
   }
@@ -318,9 +329,9 @@ export function PanelKirimUser({
         <Kepala judul="Kirim hasil ke user" sub={sub} tutup={tutup} />
         <div className="px-7 py-5">
           {error ? (
-            <p className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-meta text-rose-700">{error}</p>
+            <p className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-meta text-jendela-merah">{error}</p>
           ) : (
-            <p className="text-meta text-tinta-redup">Memuat daftar user…</p>
+            <p className="text-meta text-jendela-abu">Memuat daftar user…</p>
           )}
         </div>
       </>
@@ -345,7 +356,8 @@ export function PanelKirimUser({
   return (
     <>
       <Kepala judul="Kirim hasil ke user" sub={sub} tutup={tutup} />
-      <div className="min-h-0 flex-1 space-y-7 overflow-y-auto px-7 py-6">
+      <div className="min-h-0 flex-1 overflow-y-auto px-7 py-5">
+        <DaftarBagian>
         <Bagian
           nomor={1}
           judul="Pilih user dan yang boleh dibaca"
@@ -383,7 +395,7 @@ export function PanelKirimUser({
               href={tautanLowongan(isi.positionId)}
               target="_blank"
               rel="noopener"
-              className="mt-3 inline-block text-isi font-medium text-brand-700 hover:text-brand-800 hover:underline"
+              className={`mt-3 inline-block ${KELAS_TAUTAN_JENDELA}`}
             >
               + Tambah user di Pengaturan lowongan ↗
             </a>
@@ -395,8 +407,8 @@ export function PanelKirimUser({
         {/* Bagian 2 & "Yang akan terjadi" hanya berarti kalau ada user yang bisa
             dipilih — tanpa user keduanya cuma derau di bawah kotak kosong. */}
         {isi.users.length > 0 && (
-          <Bagian nomor={2} judul="Masa berlaku link" inti="Berlaku juga untuk link lama yang dikirim ulang.">
-            <PilihMasaBerlaku hari={hari} ubah={setHari} />
+          <Bagian nomor={2} judul="Link baru berlaku" kanan={<PilihMasaBerlaku hari={hari} ubah={setHari} />}>
+            <Info className="m-0">Berlaku juga untuk link lama yang dikirim ulang.</Info>
             {isi.users.some((u) => u.ikutProses && !u.dicabut) && (
               <Info>
                 Link penilai interview tidak memakai angka ini: link itu berlaku selama proses berjalan, sampai 3 hari
@@ -405,6 +417,7 @@ export function PanelKirimUser({
             )}
           </Bagian>
         )}
+        </DaftarBagian>
 
         {/* Apa yang akan terbaca user disebut SEBELUM tombolnya ditekan. Tanpa
             itu HRD tidak punya cara tahu apakah kiriman ini membawa sesuatu yang
@@ -412,36 +425,36 @@ export function PanelKirimUser({
         {isi.users.length > 0 && (
         <YangAkanTerjadi>
           {terpilih.length === 0 ? (
-            <li className="text-tinta-redup">Belum ada user yang dicentang.</li>
+            <li className="text-jendela-abu">Belum ada user yang dicentang.</li>
           ) : (
             terpilih.map((u) => (
               <li key={u.id} className="break-words">
-                <strong>{u.nama}</strong> <span className="break-all text-tinta-redup">‹{u.email}›</span> menerima
+                <strong>{u.nama}</strong> <span className="break-all text-jendela-abu">‹{u.email}›</span> menerima
                 email berisi link ke: {sebutanIzin(bagianUser[u.id] ?? []) || '—'}
                 {u.izin.length > 0 && ' (izin link lamanya diganti centang ini)'}.
               </li>
             ))
           )}
           {bagianTerbaca.length > 0 && (
-            <li className="text-tinta-redup">
+            <li className="text-jendela-abu">
               Yang terbaca lewat link: {bagianTerbaca.map((b) => LABEL_BAGIAN[b]).join(' · ')}.
             </li>
           )}
           {/* Muncul SEBELUM tombolnya ditekan, bukan sesudah. Yang dikirim data
               pribadi orang, dan keputusan itu harus diambil sadar. */}
-          <li className="text-tinta-redup">Formulir data diri dan catatan HRD tidak pernah ikut.</li>
+          <li className="text-jendela-abu">Formulir data diri dan catatan HRD tidak pernah ikut.</li>
           {/* Surat hasil ke user tidak bertembusan (lihat kirimHasilKeUser di mailer.ts), jadi
               dikatakan terang supaya tidak dicari di kotak masuk HRD. */}
-          <li className="text-tinta-redup">HRD tidak menerima salinan surat ini.</li>
+          <li className="text-jendela-abu">HRD tidak menerima salinan surat ini.</li>
         </YangAkanTerjadi>
         )}
 
-        {error && <p className="rounded-lg border border-rose-200 bg-rose-50 p-2 text-meta text-rose-700">{error}</p>}
+        {error && <p className="rounded-lg border border-rose-200 bg-rose-50 p-2 text-meta text-jendela-merah">{error}</p>}
 
         {kabar && (
-          <ul className="space-y-1 rounded-lg border border-zinc-200 bg-white p-3 text-meta">
+          <ul className="space-y-1 rounded-lg border border-jendela-garis-kartu bg-white p-3 text-meta">
             {kabar.map((k, i) => (
-              <li key={i} className={k.startsWith('✓') ? 'text-brand-800' : 'text-rose-700'}>
+              <li key={i} className={k.startsWith('✓') ? 'text-jendela-hijau' : 'text-jendela-merah'}>
                 {k}
               </li>
             ))}
@@ -451,14 +464,14 @@ export function PanelKirimUser({
 
       <Kaki>
         <SebabMati>{sebabMati}</SebabMati>
-        <button type="button" onClick={tutup} className={kelasTombol('sekunder', 'sedang')}>
+        <button type="button" onClick={tutup} className={tombolJendela('sekunder')}>
           {kabar ? 'Tutup' : 'Batal'}
         </button>
         <button
           type="button"
           onClick={() => setTanya(true)}
           disabled={busy || sebabMati !== null}
-          className={kelasTombol('utama', 'sedang')}
+          className={tombolJendela('utama')}
         >
           {busy ? 'Mengirim…' : `Kirim ke ${pilih.length} user`}
         </button>
@@ -477,12 +490,12 @@ export function PanelKirimUser({
             setTanya(false);
           }}
         >
-          <ul className="m-0 max-h-60 list-none overflow-y-auto rounded-[10px] border border-zinc-200 px-3 py-2.5">
+          <ul className="m-0 max-h-60 list-none overflow-y-auto rounded-[10px] border border-jendela-garis-kartu px-3 py-2.5">
             {terpilih.map((u) => (
               <li key={u.id} className="break-words py-0.5">
                 <span className="font-semibold">{u.nama}</span>{' '}
-                <span className="break-all text-tinta-redup">&lt;{u.email}&gt;</span>
-                <span className="text-meta text-tinta-redup"> — {sebutanIzin(bagianUser[u.id] ?? [])}</span>
+                <span className="break-all text-jendela-abu">&lt;{u.email}&gt;</span>
+                <span className="text-meta text-jendela-abu"> — {sebutanIzin(bagianUser[u.id] ?? [])}</span>
               </li>
             ))}
           </ul>
@@ -504,11 +517,16 @@ export function PanelKirimUser({
  * Satu user = satu kartu (mockup J01, putaran 3 — 20 November 2026).
  *
  * Baris 1 selalu tampil: centang kirim, inisial, nama, "email · jabatan", dan
- * lencana link di kanan. Baris 2 HANYA untuk user yang dicentang: bagian yang
- * boleh dibaca (chip, satu per KELOMPOK `kelompokBagian()` — aturannya kenal
- * "Prescreening" dan "Hasil tes", bukan per tes) dan aksi Salin/Cabut. Bagi
- * yang tidak dicentang, izin dan aksi itu tidak sedang diputuskan, jadi
- * menampilkannya cuma membuat daftar berderet chip mati.
+ * lencana link di kanan. Baris 2: chip bagian yang boleh dibaca HANYA untuk
+ * user yang dicentang (satu per KELOMPOK `kelompokBagian()` — aturannya kenal
+ * "Prescreening" dan "Hasil tes", bukan per tes). Bagi yang tidak dicentang,
+ * izin itu tidak sedang diputuskan, jadi menampilkannya cuma membuat daftar
+ * berderet chip mati.
+ *
+ * **"Cabut" SELALU tampil untuk link yang masih aktif, dicentang atau tidak**
+ * (putaran 5, disetujui pemilik — putaran 4 sempat menyembunyikannya bagi yang
+ * tidak dicentang). Mencabut bukan mengirim: HRD yang ingin mematikan link
+ * seorang user tidak boleh dipaksa mencentangnya sebagai penerima dulu.
  *
  * User yang link-nya dicabut dipudarkan selama tidak dicentang: ia tetap bisa
  * dikirimi lagi, tapi bukan penerima yang sedang aktif.
@@ -562,26 +580,28 @@ function KartuUser({
   return (
     <li
       className={`rounded-xl ${
-        dicentang ? 'border-2 border-brand-600 bg-brand-25 px-[15px] py-[13px]' : 'border border-zinc-200 bg-white px-4 py-3.5'
-      } ${pudar ? 'bg-zinc-50 opacity-60' : ''}`}
+        dicentang
+          ? 'border-2 border-jendela-hijau bg-jendela-hijau-sangat-muda px-[15px] py-[13px]'
+          : `border border-jendela-garis-kartu px-4 py-3.5 ${pudar ? 'bg-jendela-panel' : 'bg-white'}`
+      }`}
     >
       {/* Baris 1: centang, inisial, siapa, lencana link. */}
-      <label className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1.5">
+      <label className={`flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1.5 ${pudar ? 'opacity-70' : ''}`}>
         <input
           type="checkbox"
           checked={dicentang}
           onChange={onCentang}
-          className="h-[18px] w-[18px] shrink-0 accent-brand-600"
+          className={KELAS_CENTANG_JENDELA}
           aria-label={`Kirim ke ${u.nama}`}
         />
         <BulatanInisial nama={u.nama} nyala={dicentang} />
         <span className="min-w-0 flex-1">
-          <span className="block text-dasar font-medium text-tinta">{u.nama}</span>
-          <span className="block break-all text-meta text-tinta-redup">
+          <span className="block text-dasar font-medium text-jendela-teks">{u.nama}</span>
+          <span className="block break-all text-meta text-jendela-abu">
             {u.email}
             {u.peran && ` · ${u.peran}`}
           </span>
-          {penilai && <span className="block text-meta text-tinta-redup">{penilai}</span>}
+          {penilai && <span className="block text-meta text-jendela-abu">{penilai}</span>}
         </span>
         <span title={l.judul} className={`shrink-0 text-meta ${l.kelas}`}>
           {l.teks}
@@ -589,10 +609,10 @@ function KartuUser({
       </label>
 
       {/* Baris 2: hanya untuk yang dicentang. Indentasi = centang + inisial. */}
-      {dicentang && (kelompok.length > 0 || bolehSalin || bolehCabut) && !menanyaCabut && (
+      {((dicentang && kelompok.length > 0) || bolehSalin || bolehCabut) && !menanyaCabut && (
         <div className="mt-3 flex flex-wrap items-center gap-2 sm:pl-16">
-          {kelompok.length > 0 && <span className="mr-0.5 text-meta text-tinta-redup">Boleh dibaca:</span>}
-          {kelompok.map((k) => {
+          {dicentang && kelompok.length > 0 && <span className="mr-0.5 text-meta text-jendela-abu">Boleh dibaca:</span>}
+          {(dicentang ? kelompok : []).map((k) => {
             const nyala = k.bagian.some((b) => bagian.includes(b));
             return (
               <button
@@ -600,31 +620,31 @@ function KartuUser({
                 type="button"
                 aria-pressed={nyala}
                 onClick={() => onBagian(k.bagian)}
-                className={`rounded-full px-2.5 py-1 text-meta transition ${
+                className={`rounded-full px-3 py-1 text-dasar transition ${
                   nyala
-                    ? 'border border-brand-600 bg-brand-600 text-white hover:bg-brand-700'
-                    : 'border border-zinc-300 bg-white text-zinc-700 hover:border-zinc-400'
+                    ? 'border border-jendela-hijau bg-jendela-hijau text-white hover:bg-jendela-hijau-sentuh'
+                    : 'border border-jendela-garis-isian bg-white text-jendela-teks hover:border-jendela-radio'
                 }`}
               >
                 {nyala ? `✓ ${k.label}` : k.label}
               </button>
             );
           })}
-          {izinBerubah && <span className="text-meta text-tinta-redup">· sebelumnya: {sebutanIzin(u.izin)}</span>}
+          {izinBerubah && <span className="text-meta text-jendela-abu">· sebelumnya: {sebutanIzin(u.izin)}</span>}
           {(bolehSalin || bolehCabut) && (
-            <span className="ml-auto flex items-center gap-3.5 text-isi">
+            <span className="ml-auto flex items-center gap-3.5 text-dasar">
               {bolehSalin && (
                 <button
                   type="button"
                   onClick={onSalin}
                   title="Hanya di lingkungan uji."
-                  className="font-medium text-brand-700 hover:text-brand-800 hover:underline"
+                  className="text-jendela-hijau underline hover:text-jendela-hijau-sentuh"
                 >
                   Salin link
                 </button>
               )}
               {bolehCabut && (
-                <button type="button" onClick={onTanyaCabut} className="font-medium text-rose-700 hover:underline">
+                <button type="button" onClick={onTanyaCabut} className="text-jendela-merah underline">
                   Cabut
                 </button>
               )}
@@ -634,24 +654,24 @@ function KartuUser({
       )}
 
       {tersalin && (
-        <div className="mt-1.5 text-meta text-tinta sm:pl-16">
+        <div className="mt-1.5 text-meta text-jendela-teks sm:pl-16">
           {tersalin.teks}
           {tersalin.tautan && (
-            <input readOnly value={tersalin.tautan} aria-label="Link hasil" className={`${KELAS_ISIAN} mt-1 w-full`} />
+            <input readOnly value={tersalin.tautan} aria-label="Link hasil" className={`${KELAS_ISIAN_JENDELA} mt-1 w-full`} />
           )}
         </div>
       )}
 
       {menanyaCabut && (
-        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-meta text-tinta">
+        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-jendela-garis-kartu bg-white px-3 py-2 text-isi text-jendela-teks">
           <span className="min-w-0 flex-1">
             <strong>Cabut link {u.nama}?</strong> Halaman hasilnya tidak bisa dibuka lagi. Penilaian yang sudah diisi
             tetap tersimpan.
           </span>
-          <button type="button" onClick={onBatalCabut} disabled={cabutSibuk} className={kelasTombol('sekunder', 'kecil')}>
+          <button type="button" onClick={onBatalCabut} disabled={cabutSibuk} className={tombolJendelaKecil('sekunder')}>
             Batal
           </button>
-          <button type="button" onClick={onCabut} disabled={cabutSibuk} className={kelasTombol('bahaya', 'kecil')}>
+          <button type="button" onClick={onCabut} disabled={cabutSibuk} className={tombolJendelaKecil('bahaya')}>
             {cabutSibuk ? 'Mencabut…' : 'Cabut'}
           </button>
         </div>

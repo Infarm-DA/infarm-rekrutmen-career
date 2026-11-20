@@ -51,17 +51,19 @@ export function Bagian({
   judul,
   inti,
   children,
+  kanan,
   className = '',
 }: {
   nomor?: number;
   judul: string;
   inti?: React.ReactNode;
   children?: React.ReactNode;
+  /** Isian pendek SEBARIS dengan judul, rata kanan (mockup J01 "Link baru berlaku"). */
+  kanan?: React.ReactNode;
   className?: string;
 }) {
-  return (
-    <section className={`min-w-0 ${className}`}>
-      <h3 className="m-0 flex items-center gap-2.5 text-[15px] font-semibold leading-[22px] text-jendela-teks">
+  const kepala = (
+    <h3 className="m-0 flex items-center gap-2.5 text-[15px] font-semibold leading-[22px] text-jendela-teks">
         {nomor !== undefined && (
           <span className="inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-jendela-hijau-muda text-meta font-normal text-jendela-hijau">
             {nomor}
@@ -69,7 +71,19 @@ export function Bagian({
         )}
         {judul}
       </h3>
-      {inti && <p className="m-0 mt-1 text-meta text-jendela-abu">{inti}</p>}
+  );
+  return (
+    <section className={`min-w-0 ${className}`}>
+      {kanan ? (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {kepala}
+          <div className="flex flex-wrap items-center gap-3">{kanan}</div>
+        </div>
+      ) : (
+        kepala
+      )}
+      {/* Mockup J01: 13px abu, menjorok 32px sejajar teks judul (bukan bulatan nomornya). */}
+      {inti && <p className={`m-0 mt-1 text-isi text-jendela-abu ${nomor !== undefined ? 'pl-8' : ''}`}>{inti}</p>}
       {children && <div className="mt-3">{children}</div>}
     </section>
   );

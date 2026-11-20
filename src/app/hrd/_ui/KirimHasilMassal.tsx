@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Modal from './Modal';
-import { Bagian, Kaki, Kepala, Lipat, SebabMati, YangAkanTerjadi } from './PolaJendela';
+import { Bagian, Kaki, Kepala, Lipat, SebabMati, YangAkanTerjadi, tombolJendela, DaftarBagian, Info, KELAS_TAUTAN_JENDELA } from './PolaJendela';
 import KonfirmasiKirim from './KonfirmasiKirim';
 import {
   LABEL_BAGIAN_PENDEK,
@@ -12,7 +12,6 @@ import {
   type KandidatMassal,
   type TerimaHasil,
 } from '@/lib/hasil-user';
-import { kelasTombol } from './Tombol';
 import { PESAN_GAGAL_MEMUAT, PESAN_KONEKSI_PUTUS } from '@/lib/galat-klien';
 import { useTahanKeluar } from './useTahanKeluar';
 import { BulatanInisial, PilihMasaBerlaku, TanpaUser, TAUTAN_PENGATURAN_LOWONGAN } from './KirimHasilBersama';
@@ -221,15 +220,15 @@ export default function KirimHasilMassal({
       <Modal tutup={tutupAman} label="Kirim hasil ke user" lebar="kerja" tinggiTetap tahan={maju !== null}>
         <Kepala judul="Kirim hasil ke user" sub={sub} tutup={tutupAman} />
 
-        <div className="min-h-0 flex-1 space-y-7 overflow-y-auto px-7 py-6">
-          {error && <p className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-meta text-rose-700">{error}</p>}
+        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-7 py-5">
+          {error && <p className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-meta text-jendela-merah">{error}</p>}
 
-          {!ringkasan && !error && <p className="text-meta text-tinta-redup">Memuat ringkasan…</p>}
+          {!ringkasan && !error && <p className="text-meta text-jendela-abu">Memuat ringkasan…</p>}
 
           {ringkasan && kabar && (
             <ul className="space-y-1 text-meta">
               {kabar.map((b, i) => (
-                <li key={i} className={b.startsWith('✓') ? 'text-brand-800' : 'text-rose-700'}>
+                <li key={i} className={b.startsWith('✓') ? 'text-jendela-hijau' : 'text-jendela-merah'}>
                   {b}
                 </li>
               ))}
@@ -238,6 +237,7 @@ export default function KirimHasilMassal({
 
           {ringkasan && !kabar && (
             <>
+              <DaftarBagian>
               <Bagian
                 nomor={1}
                 judul="Pilih user penerima"
@@ -264,13 +264,13 @@ export default function KirimHasilMassal({
                           <label
                             className={`flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 rounded-xl ${
                               dicentang
-                                ? 'border-2 border-brand-600 bg-brand-25 px-[15px] py-[13px]'
-                                : 'border border-zinc-200 bg-white px-4 py-3.5'
+                                ? 'border-2 border-jendela-hijau bg-jendela-kartu-aktif px-[15px] py-[13px]'
+                                : 'border border-jendela-garis-kartu bg-white px-4 py-3.5'
                             }`}
                           >
                             <input
                               type="checkbox"
-                              className="h-[18px] w-[18px] shrink-0 accent-brand-600"
+                              className="h-[18px] w-[18px] shrink-0 accent-jendela-hijau"
                               checked={dicentang}
                               onChange={(e) =>
                                 setPilihUser((s) => (e.target.checked ? [...s, u.id] : s.filter((x) => x !== u.id)))
@@ -278,13 +278,13 @@ export default function KirimHasilMassal({
                             />
                             <BulatanInisial nama={u.nama} nyala={dicentang} />
                             <span className="min-w-0 flex-1">
-                              <span className="block text-dasar font-medium text-tinta">{u.nama}</span>
-                              <span className="block break-all text-meta text-tinta-redup">
+                              <span className="block text-dasar font-medium text-jendela-teks">{u.nama}</span>
+                              <span className="block break-all text-meta text-jendela-abu">
                                 {u.email}
                                 {u.peran && ` · ${u.peran}`}
                               </span>
                             </span>
-                            <span className="shrink-0 text-meta text-tinta-redup">Boleh dibaca: {terima}</span>
+                            <span className="shrink-0 text-meta text-jendela-abu">Boleh dibaca: {terima}</span>
                           </label>
                         </li>
                       );
@@ -296,7 +296,7 @@ export default function KirimHasilMassal({
                     href={TAUTAN_PENGATURAN_LOWONGAN}
                     target="_blank"
                     rel="noopener"
-                    className="mt-3 inline-block text-isi font-medium text-brand-700 hover:text-brand-800 hover:underline"
+                    className={`mt-3 inline-block ${KELAS_TAUTAN_JENDELA}`}
                   >
                     + Tambah user di Pengaturan lowongan ↗
                   </a>
@@ -304,11 +304,12 @@ export default function KirimHasilMassal({
               </Bagian>
 
               {ringkasan.users.length > 0 && (
-                <Bagian nomor={2} judul="Masa berlaku link" inti="Kalau ada hasil baru, kirim lagi dari sini dengan link yang sama.">
-                  <PilihMasaBerlaku hari={hari} ubah={setHari} />
-                  {masalahHari && <p className="mt-1 text-meta text-rose-700">{masalahHari}</p>}
+                <Bagian nomor={2} judul="Link baru berlaku" kanan={<PilihMasaBerlaku hari={hari} ubah={setHari} />}>
+                  <Info className="m-0">Kalau ada hasil baru, kirim lagi dari sini dengan link yang sama.</Info>
+                  {masalahHari && <p className="mt-1 text-meta text-jendela-merah">{masalahHari}</p>}
                 </Bagian>
               )}
+              </DaftarBagian>
 
               {rencana && ringkasan.users.length > 0 && (
                 <YangAkanTerjadi>
@@ -317,8 +318,8 @@ export default function KirimHasilMassal({
                     , satu surat per kandidat per user.
                   </li>
                   {rencana.kirim.map((k) => (
-                    <li key={k.sessionId} className="break-words text-tinta-redup">
-                      <strong className="text-tinta">{k.nama}</strong> →{' '}
+                    <li key={k.sessionId} className="break-words text-jendela-abu">
+                      <strong className="text-jendela-teks">{k.nama}</strong> →{' '}
                       {k.userIds
                         .map((id) => {
                           const u = ringkasan.users.find((x) => x.id === id);
@@ -333,8 +334,8 @@ export default function KirimHasilMassal({
                       <Lipat ringkas={`${rencana.dilewati.length} kandidat dilewati — tidak dikirimi apa pun`}>
                         <ul className="space-y-0.5">
                           {rencana.dilewati.map((d) => (
-                            <li key={d.nama} className="text-meta text-tinta-redup">
-                              <strong className="text-tinta">{d.nama}</strong> — {d.alasan}
+                            <li key={d.nama} className="text-meta text-jendela-abu">
+                              <strong className="text-jendela-teks">{d.nama}</strong> — {d.alasan}
                             </li>
                           ))}
                         </ul>
@@ -342,7 +343,7 @@ export default function KirimHasilMassal({
                     </li>
                   )}
                   {/* Surat hasil ke user tidak bertembusan (lihat kirimHasilKeUser di mailer.ts). */}
-                  <li className="text-tinta-redup">HRD tidak menerima salinan surat ini.</li>
+                  <li className="text-jendela-abu">HRD tidak menerima salinan surat ini.</li>
                 </YangAkanTerjadi>
               )}
             </>
@@ -351,13 +352,13 @@ export default function KirimHasilMassal({
 
         <Kaki>
           {maju ? (
-            <span className="mr-auto text-meta text-tinta-redup">
+            <span className="mr-auto text-meta text-jendela-abu">
               Mengirim {maju.selesai}/{maju.total}… {PESAN_TAHAN}
             </span>
           ) : (
             !kabar && <SebabMati>{sebabMati}</SebabMati>
           )}
-          <button type="button" onClick={tutupAman} disabled={maju !== null} className={kelasTombol('sekunder', 'sedang')}>
+          <button type="button" onClick={tutupAman} disabled={maju !== null} className={tombolJendela('sekunder')}>
             {kabar ? 'Tutup' : 'Batal'}
           </button>
           {!kabar && (
@@ -365,7 +366,7 @@ export default function KirimHasilMassal({
               type="button"
               disabled={!bolehKirim}
               onClick={() => setTanya(true)}
-              className={kelasTombol('utama', 'sedang')}
+              className={tombolJendela('utama')}
             >
               Kirim {rencana?.jumlahSurat ?? 0} surat
             </button>
@@ -375,7 +376,8 @@ export default function KirimHasilMassal({
 
       {tanya && rencana && (
         <KonfirmasiKirim
-          judul={`Kirim hasil ${rencana.kirim.length} kandidat?`}
+          // Judul TANPA angka (putaran 5); jumlah kandidat & surat disebut di isinya.
+          judul="Kirim hasil ke user?"
           jenisSurat="hasil tes ke user departemen"
           penerima={penerima}
           catatan={

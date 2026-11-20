@@ -1,7 +1,7 @@
 'use client';
 
 import Modal from './Modal';
-import { Tombol } from './Tombol';
+import { tombolJendela } from './PolaJendela';
 import { KotakPeringatan } from './KotakPeringatan';
 
 /**
@@ -82,12 +82,13 @@ export default function KonfirmasiKirim({
 
   return (
     <Modal
+      lebar="kecil"
       tutup={onBatal}
       judul={judul}
       keterangan={
         <>
-          Aplikasi akan mengirim <strong className="font-semibold text-tinta">{jenisSurat}</strong> ke{' '}
-          <strong className="font-semibold text-tinta">
+          Aplikasi akan mengirim <strong className="font-semibold text-jendela-teks">{jenisSurat}</strong> ke{' '}
+          <strong className="font-semibold text-jendela-teks">
             {penerima.length === 1 ? '1 penerima' : `${penerima.length} penerima`}
           </strong>
           .
@@ -104,12 +105,12 @@ export default function KonfirmasiKirim({
       keteranganKaki="Surat yang sudah dikirim tidak bisa ditarik. Alamat salah ketik dengan domain yang benar tetap tercatat “terkirim”."
       kaki={
         <>
-          <Tombol ukuran="sedang" onClick={onBatal} disabled={sedang}>
+          <button type="button" className={tombolJendela('sekunder')} onClick={onBatal} disabled={sedang}>
             Batal
-          </Tombol>
-          <Tombol varian="utama" ukuran="sedang" onClick={onLanjut} disabled={sedang}>
+          </button>
+          <button type="button" className={tombolJendela('utama')} onClick={onLanjut} disabled={sedang}>
             {sedang ? 'Mengirim…' : labelLanjut}
-          </Tombol>
+          </button>
         </>
       }
     >
@@ -118,19 +119,19 @@ export default function KonfirmasiKirim({
             penegasan ini ada gunanya. Tanpa alamat, pertanyaannya cuma
             "Anda yakin?", dan itu berhenti dibaca. */}
         <div className="flex flex-col gap-1.5">
-          <span className="text-isi font-semibold text-tinta">Penerima</span>
-          <ul className="max-h-60 overflow-y-auto rounded-[10px] border border-zinc-200 px-3 py-2.5 text-isi">
+          <span className="text-meta text-jendela-abu">Penerima</span>
+          <ul className="max-h-60 overflow-y-auto rounded-[10px] border border-jendela-garis-kartu px-3 py-2.5 text-isi">
             {tampil.map((p, i) => (
               <li key={`${p.email ?? 'tanpa'}-${i}`} className="py-0.5">
-                <span className="font-semibold text-tinta">{p.nama}</span>{' '}
+                <span className="font-semibold text-jendela-teks">{p.nama}</span>{' '}
                 {p.email ? (
-                  <span className="text-tinta-redup">&lt;{p.email}&gt;</span>
+                  <span className="text-jendela-abu">&lt;{p.email}&gt;</span>
                 ) : (
-                  <span className="font-semibold text-amber-800">(tidak punya alamat email)</span>
+                  <span className="font-semibold text-jendela-amber-teks">(tidak punya alamat email)</span>
                 )}
               </li>
             ))}
-            {sisa > 0 && <li className="py-0.5 text-tinta-redup">…dan {sisa} lainnya</li>}
+            {sisa > 0 && <li className="py-0.5 text-jendela-abu">…dan {sisa} lainnya</li>}
           </ul>
         </div>
 
@@ -143,12 +144,12 @@ export default function KonfirmasiKirim({
         )}
 
         {catatan && (
-          <div className="rounded-[10px] border border-zinc-200 bg-white px-3 py-2.5 text-meta text-zinc-600">
+          <div className="rounded-[10px] border border-jendela-garis-kartu bg-white px-3 py-2.5 text-meta text-jendela-abu">
             {catatan}
           </div>
         )}
 
-        <p className="m-0 text-meta text-tinta-redup">Periksa alamatnya sekali lagi sebelum menekan kirim.</p>
+        <p className="m-0 text-meta text-jendela-abu">Periksa alamatnya sekali lagi sebelum menekan kirim.</p>
       </div>
     </Modal>
   );

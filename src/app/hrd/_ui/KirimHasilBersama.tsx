@@ -1,6 +1,6 @@
 'use client';
 
-import { ChipCepat, KotakKosong } from './PolaJendela';
+import { KELAS_ISIAN_JENDELA, KotakKosong } from './PolaJendela';
 
 /**
  * Potongan bersama jendela "Kirim hasil ke user" — per kandidat (di dalam
@@ -11,7 +11,7 @@ import { ChipCepat, KotakKosong } from './PolaJendela';
  * lalu HRD melihat pilihan masa berlaku yang berbeda untuk keputusan yang sama.
  */
 
-/** Pilihan masa berlaku yang ditawarkan sebagai chip (mockup J01). */
+/** Pilihan masa berlaku (dropdown, mockup J01). */
 export const PILIHAN_HARI = [7, 14, 30, 60, 90] as const;
 
 /**
@@ -49,7 +49,7 @@ export function BulatanInisial({ nama, nyala }: { nama: string; nyala: boolean }
     <span
       aria-hidden="true"
       className={`inline-flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full text-isi font-semibold ${
-        nyala ? 'bg-brand-50 text-brand-700' : 'bg-zinc-100 text-tinta-redup'
+        nyala ? 'bg-jendela-hijau-muda text-jendela-hijau' : 'bg-jendela-inisial text-jendela-abu'
       }`}
     >
       {inisial(nama)}
@@ -58,23 +58,34 @@ export function BulatanInisial({ nama, nyala }: { nama: string; nyala: boolean }
 }
 
 /**
- * Masa berlaku link: satu baris chip + tanggal akhirnya. Nilai yang sedang
+ * Masa berlaku link: dropdown + tanggal akhirnya, sebaris dengan judul bagian
+ * (mockup J01, putaran 5 — putaran 3–4 memakai chip). Nilai yang sedang
  * dipakai tetapi bukan salah satu pilihan baku (mis. bawaan server berubah)
- * tetap ditampilkan sebagai chip — kalau disembunyikan, tidak ada chip yang
- * menyala dan HRD tidak tahu angka mana yang akan dipakai.
+ * tetap jadi pilihan — kalau tidak ada, dropdown menampilkan angka lain dari
+ * yang akan dipakai.
  */
 export function PilihMasaBerlaku({ hari, ubah }: { hari: number; ubah: (hari: number) => void }) {
   const daftar: number[] = [...PILIHAN_HARI];
   if (!daftar.includes(hari)) daftar.push(hari);
   daftar.sort((a, b) => a - b);
   return (
-    <div className="flex flex-wrap items-center gap-x-3">
-      <ChipCepat
-        pilihan={daftar.map((h) => ({ kunci: String(h), teks: `${h} hari`, aktif: h === hari }))}
-        onPilih={(k) => ubah(Number(k))}
-      />
-      <span className="mt-2 text-isi text-tinta-redup">sampai {tanggalAkhir(hari)}, dihitung dari saat dikirim</span>
-    </div>
+    <>
+      <select
+        value={hari}
+        onChange={(e) => ubah(Number(e.target.value))}
+        aria-label="Link baru berlaku (hari)"
+        className={`${KELAS_ISIAN_JENDELA} w-[104px]`}
+      >
+        {daftar.map((h) => (
+          <option key={h} value={h}>
+            {h} hari
+          </option>
+        ))}
+      </select>
+      <span className="text-dasar text-jendela-abu" title="Dihitung dari saat dikirim">
+        sampai {tanggalAkhir(hari)}
+      </span>
+    </>
   );
 }
 
