@@ -1,3 +1,5 @@
+import { readdirSync } from 'node:fs';
+
 /** @type {import('next').NextConfig} */
 
 /**
@@ -75,6 +77,27 @@ export const GAMBAR_CFIT_PREVIEW =
         '/api/hrd/psikotes/cfit/gambar/[id]': BERKAS_CFIT,
       }
     : {};
+
+/**
+ * Satu baris log build (P4, 20 November 2026) supaya keadaan paket CFIT terbaca di
+ * log build Vercel tanpa membuka Env Vars. Aman: hanya ya/tidak, nama sumber
+ * syaratnya, dan JUMLAH berkas gambar yang ada di mesin build — tidak ada nilai
+ * rahasia. `jpg=0` di Preview berarti berkasnya memang tidak ada di checkout
+ * (gambar CFIT di-.gitignore sejak 30 Oktober 2026), bukan salah aturan tracing.
+ */
+function hitungJpg(folder) {
+  try {
+    return readdirSync(folder).filter((f) => f.toLowerCase().endsWith('.jpg')).length;
+  } catch {
+    return 0;
+  }
+}
+if (process.env.NEXT_PHASE === 'phase-production-build' || process.argv.includes('build')) {
+  const sumber = [process.env.VERCEL_ENV ? `VERCEL_ENV=${process.env.VERCEL_ENV}` : 'VERCEL_ENV kosong', process.env.APP_LINGKUNGAN ? `APP_LINGKUNGAN=${process.env.APP_LINGKUNGAN}` : 'APP_LINGKUNGAN kosong'];
+  console.log(
+    `[cfit-paket] sertakan=${BUILD_LINGKUNGAN_UJI ? 'ya' : 'tidak'} · ${sumber.join(' · ')} · jpg cfit=${hitungJpg('prisma/data/cfit')} · jpg cfit-contoh=${hitungJpg('prisma/data/cfit-contoh')}`,
+  );
+}
 
 const nextConfig = {
   reactStrictMode: true,
