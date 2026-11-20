@@ -186,7 +186,7 @@ test('T017: Kirim hasil massal — tab ditahan selama berjalan', async ({ admin,
   const kirimBtn = page.getByRole('button', { name: /^Kirim \d+ surat$/ });
   await expect(kirimBtn).toBeEnabled({ timeout: 60_000 });
   await kirimBtn.click();
-  await page.getByRole('dialog').last().getByRole('button', { name: /^(Ya, kirim sekarang|Kirim( \d+)? email)$/ }).click();
+  await page.getByRole('dialog').last().getByRole('button', { name: /^(Ya, kirim sekarang|Kirim( \d+)? email|Kirim email ke \d+ kandidat)$/ }).click();
   await expect.poll(() => tertahan.length, { timeout: 30_000 }).toBeGreaterThan(0);
   await foto(page, 'ulang-t017-mengirim');
   const dialog: string[] = [];

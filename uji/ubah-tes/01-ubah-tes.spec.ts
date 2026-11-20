@@ -128,8 +128,8 @@ test('Ubah tes: saat kirim (khusus kandidat), sesudah terbit (link tetap), hak &
   await dlg.getByRole('button', { name: 'Pakai untuk kandidat ini' }).click();
   await expect(dlg.getByText(/tes diubah:/)).toBeVisible();
   await dlg.screenshot({ path: `${DIR}/02-jendela-kirim-tes-diubah.png` });
-  await dlg.getByRole('button', { name: /Kirim 1 email/ }).click();
-  await page.getByRole('dialog').last().getByRole('button', { name: /^(Ya, kirim sekarang|Kirim( \d+)? email)$/ }).click();
+  await dlg.getByRole('button', { name: /^Kirim (1 email|email ke 1 kandidat)/ }).click();
+  await page.getByRole('dialog').last().getByRole('button', { name: /^(Ya, kirim sekarang|Kirim( \d+)? email|Kirim email ke \d+ kandidat)$/ }).click();
   await expect.poll(async () => (await prisma.application.findUniqueOrThrow({ where: { id: C.id }, select: { testSessionId: true } })).testSessionId, { timeout: 60_000 }).not.toBeNull();
   expect(await kodeTes((await sesiLamaran(C.id)).id), 'C: dari layar, susunan khusus').toEqual(['PAPI', 'BELBIN']);
 

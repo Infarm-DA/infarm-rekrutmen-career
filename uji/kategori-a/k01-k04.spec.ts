@@ -154,7 +154,7 @@ test('T002: link yang sama pernah terkirim ke alamat lain → ditolak, lalu dite
     const baris = page.getByRole('row').filter({ hasText: nama });
     await baris.getByRole('button', { name: `Tindakan lain untuk ${nama}` }).click();
     await page.getByRole('button', { name: 'Kirim ulang undangan' }).click();
-    await page.getByRole('dialog').last().getByRole('button', { name: /^(Ya, kirim sekarang|Kirim( \d+)? email)$/ }).click();
+    await page.getByRole('dialog').last().getByRole('button', { name: /^(Ya, kirim sekarang|Kirim( \d+)? email|Kirim email ke \d+ kandidat)$/ }).click();
     await expect(page.getByText(`Link ini pernah terkirim ke`)).toBeVisible();
     await expect(page.getByText(lama, { exact: true })).toBeVisible();
     await expect(page.getByText('Ganti link khusus admin.')).toHaveCount(label === 'hrd' ? 1 : 0);

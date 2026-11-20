@@ -70,10 +70,10 @@ async function mulaiKirim(page: Page, posisiId: string) {
   await page.goto(`/hrd/lamaran?tab=PSIKOTES&posisi=${posisiId}`);
   await page.getByRole('checkbox', { name: /Pilih semua yang ditampilkan/ }).check();
   await page.getByRole('button', { name: 'Kirim link psikotes…' }).click();
-  const kirimBtn = page.getByRole('button', { name: /^Kirim 5 email$/ });
+  const kirimBtn = page.getByRole('button', { name: /^Kirim (5 email|email ke 5 kandidat)$/ });
   await expect(kirimBtn).toBeEnabled({ timeout: 60_000 });
   await kirimBtn.click();
-  await page.getByRole('dialog').last().getByRole('button', { name: /^(Ya, kirim sekarang|Kirim( \d+)? email)$/ }).click();
+  await page.getByRole('dialog').last().getByRole('button', { name: /^(Ya, kirim sekarang|Kirim( \d+)? email|Kirim email ke \d+ kandidat)$/ }).click();
 }
 
 async function tungguLaluMuatUlang(page: Page, nama: string) {

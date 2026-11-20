@@ -90,11 +90,20 @@ test('M7: Tidak lolos massal, tab ditutup di tengah, dibuka lagi → semua dipro
   await page.getByRole('button', { name: /Tidak lolos/ }).first().click();
   const dlg = page.getByRole('dialog', { name: 'Tidak lolos' });
   await expect(dlg).toBeVisible();
-  // Putaran 3: alasan per orang ada di lipatan "Atur per kandidat".
-  await dlg.getByText(/^Atur per kandidat/).click();
-  for (const k of K) await dlg.getByLabel(`Alasan untuk ${k.nama}`).selectOption({ index: 3 });
-  await dlg.getByLabel('Terapkan satu posisi ke semua (opsional)').selectOption({ label: L.nama });
-  await dlg.getByRole('button', { name: `Terapkan ke ${K.length} kandidat` }).click();
+  // Pola B (mockup J03): tabel posisi & alasan. Alasan per orang: "Sama seperti
+  // semua" diklik → jadi pilihan sendiri. Posisi diisi sekali di baris "Untuk
+  // semua kandidat" (berlaku untuk baris yang belum punya posisi sendiri).
+  for (const k of K) {
+    const ubah = dlg.getByRole('button', { name: `Ubah alasan untuk ${k.nama}` });
+    if (await ubah.count()) await ubah.click();
+    await dlg.getByLabel(`Alasan untuk ${k.nama}`).selectOption({ index: 3 });
+  }
+  await dlg.getByLabel('Posisi untuk semua kandidat').selectOption({ label: L.nama });
+  // Baris yang sudah punya posisi sendiri (tercatat/usulan) tidak ditimpa — samakan supaya maksud uji tetap.
+  for (const k of K) {
+    const p = dlg.getByLabel(`Posisi untuk ${k.nama}`);
+    if (await p.count()) await p.selectOption({ label: L.nama });
+  }
   // Putaran 3: saluran = kartu pilihan (radio); tombol akhir menyebut akibatnya.
   await dlg.getByRole('radio', { name: /^Email/ }).click();
   await (await periksaTidakLolos(page, dlg, K.length)).click();
@@ -145,10 +154,10 @@ test('M8: kirim link psikotes massal, dimuat ulang di tengah → lanjut, tanpa d
   await page.goto(`/hrd/lamaran?tab=PSIKOTES&posisi=${posisiId}`);
   await page.getByRole('checkbox', { name: /Pilih semua yang ditampilkan/ }).check();
   await page.getByRole('button', { name: 'Kirim link psikotes…' }).click();
-  const kirimBtn = page.getByRole('button', { name: /^Kirim 5 email$/ });
+  const kirimBtn = page.getByRole('button', { name: /^Kirim (5 email|email ke 5 kandidat)$/ });
   await expect(kirimBtn).toBeEnabled({ timeout: 60_000 });
   await kirimBtn.click();
-  await page.getByRole('dialog').last().getByRole('button', { name: /^(Ya, kirim sekarang|Kirim( \d+)? email)$/ }).click();
+  await page.getByRole('dialog').last().getByRole('button', { name: /^(Ya, kirim sekarang|Kirim( \d+)? email|Kirim email ke \d+ kandidat)$/ }).click();
   await expect(notifikasi(page).getByText(/^[12]\/5$/)).toBeVisible({ timeout: 90_000 });
   await foto(page, 'M8-sebelum-muat-ulang');
   await page.reload();

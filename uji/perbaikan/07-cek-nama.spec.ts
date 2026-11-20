@@ -82,7 +82,7 @@ test.describe.serial('Cek nama', () => {
     const kotak = dlg.getByText('Cek nama:').locator('..').locator('..');
     await expect(kotak).toContainText(NAMA_AKUN);
     await dlg.getByRole('group', { name: 'Saluran' }).getByRole('button', { name: 'Email', exact: true }).click();
-    await expect(dlg.getByRole('button', { name: /^Kirim 1 email/ }), 'tidak menghalangi').toBeEnabled();
+    await expect(dlg.getByRole('button', { name: /^Kirim (1 email|email ke 1 kandidat)/ }), 'tidak menghalangi').toBeEnabled();
     await tangkap(page, 'cek-nama-jendela-kirim');
 
     // Ubah data dari peringatan → kirim ditutup, Ubah data terbuka.
