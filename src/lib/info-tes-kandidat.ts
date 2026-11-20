@@ -79,7 +79,9 @@ export function infoPelaksanaan(k: KombinasiSesi): InfoPelaksanaan {
       naskahPsikotes: true,
       tandaiUntukPsikotes: true,
       poinTesTeknis,
-      teksBawah: [bawahPsikotes.replace('satu tes', 'satu tes psikotes') + ' Tes teknis terbuka setelah semua tes psikotes selesai.'],
+      // "Tes teknis terbuka setelah …" cukup SEKALI, di poin tes teknis panel
+      // (putaran 5, 20 November 2026 — dulu diulang di sini juga).
+      teksBawah: [bawahPsikotes.replace('satu tes', 'satu tes psikotes')],
     };
   }
   return {
