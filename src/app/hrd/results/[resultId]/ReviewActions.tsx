@@ -1,5 +1,6 @@
 'use client';
 
+import { KELAS_AREA_JENDELA, KELAS_ISIAN_JENDELA, KELAS_LABEL_JENDELA } from '@/app/hrd/_ui/PolaJendela';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import type { ResultStatus } from '@prisma/client';
@@ -193,7 +194,7 @@ export default function ReviewActions({
             }
           }}
         >
-          <label className="block text-meta font-semibold text-tinta" htmlFor="catatan-spv">
+          <label className={KELAS_LABEL_JENDELA} htmlFor="catatan-spv">
             Catatan untuk SPV HRD (opsional)
           </label>
           <textarea
@@ -202,9 +203,9 @@ export default function ReviewActions({
             value={catatanSpv}
             onChange={(e) => setCatatanSpv(e.target.value)}
             placeholder="mis. jawaban DISC tampak asal, mohon dicek sebelum interview"
-            className={`${KELAS_ISIAN} w-full`}
+            className={`${KELAS_AREA_JENDELA} w-full`}
           />
-          <p className="m-0 text-meta text-tinta-redup">Catatan ini hanya terbaca HRD, tidak sampai ke kandidat.</p>
+          <p className="m-0 text-meta text-jendela-abu">Catatan ini hanya terbaca HRD, tidak sampai ke kandidat.</p>
         </Penegasan>
       )}
 

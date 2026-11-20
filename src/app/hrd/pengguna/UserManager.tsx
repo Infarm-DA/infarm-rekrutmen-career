@@ -261,7 +261,7 @@ export default function UserManager({
             <strong>{tanyaNonaktif.name}</strong> langsung keluar dan tidak bisa masuk lagi. Yang
             sedang dia isi tidak akan tersimpan.
           </p>
-          <p className="m-0 text-meta text-tinta-redup">
+          <p className="m-0 text-meta text-jendela-abu">
             Data dan catatan yang pernah ia buat tetap tersimpan. Akunnya bisa diaktifkan lagi kapan
             saja.
           </p>

@@ -1,5 +1,6 @@
 'use client';
 
+import { KELAS_AREA_JENDELA, KELAS_ISIAN_JENDELA, KELAS_LABEL_JENDELA } from '@/app/hrd/_ui/PolaJendela';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import type { SessionStatus } from '@prisma/client';
@@ -334,7 +335,7 @@ export function SessionActions({
             {expired ? ', tapi masa berlakunya sudah habis. Perpanjang juga sesudahnya' : ''}.
             Tes yang belum selesai bisa dikerjakan lagi. Jawaban yang sudah masuk tetap tersimpan.
           </p>
-          <p className="m-0 text-meta text-tinta-redup">
+          <p className="m-0 text-meta text-jendela-abu">
             Kalau kandidat tidak sedang menunggu, sebaiknya kabari dulu sebelum mengaktifkan.
           </p>
         </Penegasan>
@@ -431,14 +432,14 @@ export function ExtraTimeButton({
           }}
           onLanjut={submit}
         >
-          <label className={`block ${KELAS_LABEL}`} htmlFor={`tambah-${attemptId}`}>
+          <label className={KELAS_LABEL_JENDELA} htmlFor={`tambah-${attemptId}`}>
             Tambahan waktu
           </label>
           <Pilihan
             id={`tambah-${attemptId}`}
             value={minutes}
             onChange={(e) => setMinutes(Number(e.target.value))}
-            className={KELAS_ISIAN}
+            className={`${KELAS_ISIAN_JENDELA} w-28`}
           >
             <option value={5}>5 menit</option>
             <option value={10}>10 menit</option>
@@ -453,7 +454,7 @@ export function ExtraTimeButton({
                 <strong>{nama}</strong>, dihitung dari sekarang, dan hasilnya jadi tidak setara
                 dengan kandidat lain.
               </p>
-              <label className={`block ${KELAS_LABEL}`} htmlFor={`alasan-${attemptId}`}>
+              <label className={KELAS_LABEL_JENDELA} htmlFor={`alasan-${attemptId}`}>
                 Alasan (wajib, tercatat)
               </label>
               <textarea
@@ -462,14 +463,14 @@ export function ExtraTimeButton({
                 value={alasan}
                 onChange={(e) => setAlasan(e.target.value)}
                 placeholder="mis. listrik padam di tengah tes, dikonfirmasi lewat telepon"
-                className={`${KELAS_ISIAN} w-full`}
+                className={`${KELAS_AREA_JENDELA} w-full`}
               />
               {alasan.trim().length < MIN_ALASAN_BUKA && (
-                <p className="m-0 text-meta text-tinta-redup">Minimal {MIN_ALASAN_BUKA} huruf.</p>
+                <p className="m-0 text-meta text-jendela-abu">Minimal {MIN_ALASAN_BUKA} huruf.</p>
               )}
             </>
           ) : (
-            <p className="m-0 text-meta text-tinta-redup">
+            <p className="m-0 text-meta text-jendela-abu">
               Tes ini belum tertutup, jadi waktu {nama} bertambah sebanyak itu. Jawaban yang sudah
               masuk tetap tersimpan.
             </p>
