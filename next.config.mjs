@@ -56,8 +56,19 @@ const gambarSoal = [{ key: 'Cross-Origin-Resource-Policy', value: 'same-origin' 
 
 /** Gambar soal CFIT dari berkas repo — HANYA build Preview Vercel (lihat outputFileTracingIncludes). */
 const BERKAS_CFIT = ['./prisma/data/cfit/**', './prisma/data/cfit-contoh/**'];
+/**
+ * Kapan berkas gambar CFIT ikut paket (P4, 20 November 2026). Dulu HANYA
+ * `VERCEL_ENV === 'preview'` — variabel SISTEM Vercel, yang baru terbaca saat
+ * build kalau "Automatically expose System Environment Variables" menyala.
+ * Preview 3196b9b membuktikan berkasnya tidak ikut (/api/hrd/cfit/gambar/1 →
+ * 404). Sekarang juga `APP_LINGKUNGAN === 'staging'`: variabel Preview yang
+ * diisi sendiri, jadi selalu terbaca saat build. Production tidak pernah
+ * `APP_LINGKUNGAN=staging` (boot menolak ref produksi di lingkungan uji), jadi
+ * paket Production tetap kosong dari berkas ini.
+ */
+export const BUILD_LINGKUNGAN_UJI = process.env.VERCEL_ENV === 'preview' || process.env.APP_LINGKUNGAN === 'staging';
 export const GAMBAR_CFIT_PREVIEW =
-  process.env.VERCEL_ENV === 'preview'
+  BUILD_LINGKUNGAN_UJI
     ? {
         '/api/candidate/[token]/attempt/[attemptId]/gambar/[nomor]': BERKAS_CFIT,
         '/api/hrd/cfit/gambar/[nomor]': BERKAS_CFIT,

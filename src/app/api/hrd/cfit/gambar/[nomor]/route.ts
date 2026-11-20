@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
 import { getApiHrdUser } from '@/lib/guards';
-import { bacaGambarCfit, definisiBank, HEADER_GAMBAR_CFIT } from '@/lib/cfit-gambar';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { bacaGambarCfit, definisiBank, folderRepo, HEADER_GAMBAR_CFIT, namaBerkasRepo } from '@/lib/cfit-gambar';
+import { lingkunganUji } from '@/lib/lingkungan';
 import { PESAN_SESI_HABIS } from '@/lib/galat-klien';
 
 /** Diunduh dari bucket (berkas repo hanya di lingkungan uji, sejak Deploy 2), jadi wajib runtime Node. */
@@ -30,6 +33,20 @@ export async function GET(req: Request, { params }: { params: { nomor: string } 
   const def = await definisiBank(sumber);
   const gambar = def ? await bacaGambarCfit(def.id, Number(params.nomor), sumber) : null;
   if (!gambar) {
+    // Lingkungan uji SAJA (P4, 20 November 2026): sebutkan sebabnya supaya satu
+    // kali membuka alamat ini di Preview cukup untuk tahu apakah berkas arsip
+    // ikut paket. Produksi tetap satu kalimat tanpa keterangan apa pun.
+    if (lingkunganUji()) {
+      const berkas = join(process.cwd(), folderRepo(sumber), namaBerkasRepo(Number(params.nomor) || 1));
+      return NextResponse.json(
+        {
+          message: 'Gambar soal tidak ditemukan.',
+          sebab: !def ? 'definisi tes CFIT tidak ada di database' : existsSync(berkas) ? 'berkas ada di paket, tapi tidak terbaca' : 'berkas arsip TIDAK ada di paket function',
+          berkasDicari: berkas,
+        },
+        { status: 404 },
+      );
+    }
     return NextResponse.json({ message: 'Gambar soal tidak ditemukan.' }, { status: 404 });
   }
 
