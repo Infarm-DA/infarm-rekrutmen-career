@@ -43,8 +43,8 @@ import {
  * (`tautanAman()`): antreannya tidak hilang karena tab ini tidak berpindah.
  */
 
-const judulKecil = 'text-label font-semibold uppercase tracking-label text-soil';
-const labelBagian = 'text-label font-semibold uppercase tracking-label text-soil';
+const judulKecil = 'text-meta font-medium text-tinta-redup';
+const labelBagian = 'text-meta font-medium text-tinta-redup';
 const KELAS_KARTU_ISI = 'flex flex-col gap-2 rounded-xl border border-zinc-200 bg-white px-4 py-3.5';
 const lencana = 'inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-label font-semibold';
 
@@ -453,7 +453,7 @@ export function KartuJawaban({
         return (
           <div key={p.id}>
             {formBaru && (
-              <p className="mb-1.5 mt-1 text-label font-semibold uppercase tracking-label text-soil">
+              <p className="mb-1.5 mt-1 text-meta font-medium text-tinta-redup">
                 {p.peran === 'UJIAN' ? 'Ujian' : p.peran === 'PRESCREENING' ? 'Prescreening' : 'Form'}:{' '}
                 {p.formJudul}
                 {p.formVersi !== null && ` · v${p.formVersi}`}
@@ -671,7 +671,7 @@ function BarisKv({ label, children }: { label: string; children: React.ReactNode
 function Baris({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
-      <dt className="text-label font-semibold uppercase tracking-kolom text-tinta-redup">{label}</dt>
+      <dt className="text-meta font-medium text-tinta-redup">{label}</dt>
       <dd className="text-tinta">{children}</dd>
     </div>
   );

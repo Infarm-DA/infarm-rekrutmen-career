@@ -167,7 +167,7 @@ export default async function HrdDashboardPage({
 
       {/* ---------------- Perlu tindakan ---------------- */}
       <section className="mt-5">
-        <h2 className="m-0 text-label font-semibold uppercase tracking-label text-soil">Perlu tindakan</h2>
+        <h2 className="m-0 text-meta font-medium text-tinta-redup">Perlu tindakan</h2>
         <p className="mt-1 text-meta text-tinta-redup">
           Setiap kotak membuka tab Progress rekrutmen dengan saringan yang sama. Angkanya sama dengan chip di sana.
         </p>
@@ -207,7 +207,7 @@ export default async function HrdDashboardPage({
       {/* ---------------- Posisi kandidat sekarang ---------------- */}
       <section className={`${KELAS_KARTU} mt-5 p-5`}>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="m-0 text-label font-semibold uppercase tracking-label text-soil">Posisi kandidat sekarang</h2>
+          <h2 className="m-0 text-meta font-medium text-tinta-redup">Posisi kandidat sekarang</h2>
           <span className="text-meta text-tinta-redup">
             <span className="tabular-nums">{ringkasan.berjalan}</span> berjalan · angka = tab Progress rekrutmen
           </span>
@@ -230,7 +230,7 @@ export default async function HrdDashboardPage({
 
       {/* ---------------- Keluar dari proses ---------------- */}
       <section className={`${KELAS_KARTU} mt-5 p-5`}>
-        <h2 className="m-0 text-label font-semibold uppercase tracking-label text-soil">Keluar dari proses</h2>
+        <h2 className="m-0 text-meta font-medium text-tinta-redup">Keluar dari proses</h2>
         <div className="mt-3 grid gap-4 md:grid-cols-3">
           {ringkasan.keluar.map((k) => {
             const maks = Math.max(1, ...k.perTahap.map((x) => x.jumlah));
@@ -258,7 +258,7 @@ export default async function HrdDashboardPage({
                 {/* Per alasan tidak lolos (26 Oktober 2026) — dari kode dropdown. */}
                 {k.perAlasan.length > 0 && (
                   <>
-                    <p className="mt-3 text-label font-semibold uppercase tracking-label text-soil">Alasan</p>
+                    <p className="mt-3 text-meta font-medium text-tinta-redup">Alasan</p>
                     <ul className="mt-1 space-y-0.5">
                       {k.perAlasan.map((x) => (
                         <li key={x.alasan} className="flex justify-between gap-2 text-meta">
@@ -279,7 +279,7 @@ export default async function HrdDashboardPage({
                     mengundurkan diri, masing-masing per alasannya. */}
                 {k.rincianMundur.map((r) => (
                   <div key={r.judul}>
-                    <p className="mt-3 flex justify-between gap-2 text-label font-semibold uppercase tracking-label text-soil">
+                    <p className="mt-3 flex justify-between gap-2 text-meta font-medium text-tinta-redup">
                       <span>{r.judul === 'MENOLAK_TAWARAN' ? 'Menolak tawaran' : 'Mengundurkan diri'}</span>
                       <span className="tabular-nums">{r.jumlah}</span>
                     </p>

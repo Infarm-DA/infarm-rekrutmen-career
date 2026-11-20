@@ -4997,7 +4997,7 @@ export default function LamaranList({
             {/* Ganti link (9i butir 9) — khusus admin, hanya kalau ada link psikotes. */}
             {adminSaya && rincianLamaran.testSessionId && (
               <section>
-                <p className="mb-1 text-label font-semibold uppercase tracking-label text-soil">Link psikotes</p>
+                <p className="mb-1 text-meta font-medium text-tinta-redup">Link psikotes</p>
                 <GantiLink
                   key={rincianLamaran.testSessionId}
                   sesiId={rincianLamaran.testSessionId}
@@ -5030,7 +5030,7 @@ export default function LamaranList({
                     className={`rounded-xl border p-4 ${amber ? 'border-amber-200 bg-amber-50' : 'border-jendela-garis-kartu bg-jendela-latar'}`}
                   >
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="m-0 text-label font-semibold uppercase tracking-label text-soil">
+                      <p className="m-0 text-meta font-medium text-tinta-redup">
                         Lamaran lain dari email ini
                       </p>
                       <Lencana nada={amber ? 'amber' : 'netral'}>
@@ -5105,7 +5105,7 @@ export default function LamaranList({
               </p>
             ) : isiEmail.isi ? (
               <div>
-                <p className="mb-1 text-label font-semibold uppercase tracking-label text-soil">
+                <p className="mb-1 text-meta font-medium text-tinta-redup">
                   Isi email
                 </p>
                 <pre className="max-h-80 overflow-auto whitespace-pre-wrap rounded-xl border border-jendela-garis-kartu bg-jendela-latar p-3 text-meta leading-relaxed text-jendela-isi">
@@ -6532,7 +6532,7 @@ function PanelWa({
               nomornya tidak terbaca, HRD perlu tahu sekarang — bukan setelah
               tautannya jadi dan ternyata tidak ada tempat mengirimnya. */}
           <div className="mt-3 rounded-xl border border-zinc-200 bg-white p-3 text-isi">
-            <span className="text-label font-semibold uppercase tracking-kolom text-tinta-redup">Nomor WhatsApp</span>
+            <span className="text-meta font-medium text-tinta-redup">Nomor WhatsApp</span>
             {nomor.ok ? (
               <p className="font-medium text-tinta">
                 {nomor.tampil}
@@ -6848,7 +6848,7 @@ function Baris({
 }) {
   return (
     <div className={`flex min-w-0 flex-col ${penuh ? 'sm:col-span-2' : ''}`}>
-      <dt className="text-label font-semibold uppercase tracking-label text-soil">{label}</dt>
+      <dt className="text-meta font-medium text-tinta-redup">{label}</dt>
       <dd className="break-words text-zinc-700">{children}</dd>
     </div>
   );

@@ -419,7 +419,7 @@ export default function DaftarDokumen({
               dibaca di halaman penyuntingnya. */}
           {jenisDok === 'prescreening' && dipilih && (
             <aside className={`${KELAS_KARTU} min-w-0 flex-[1_1_340px] p-4`}>
-              <p className="text-label font-semibold uppercase tracking-label text-soil">Pratinjau teks WhatsApp</p>
+              <p className="text-meta font-medium text-tinta-redup">Pratinjau teks WhatsApp</p>
               <p className="mt-1 text-isi font-semibold text-tinta">
                 {dipilih.judul || '(belum diberi judul)'}
                 {pratinjauWa?.versi ? ` · v${pratinjauWa.versi}` : ' · draf'}

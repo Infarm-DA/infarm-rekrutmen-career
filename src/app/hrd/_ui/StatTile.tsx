@@ -38,7 +38,7 @@ export function StatTile({
     <div className="rounded-xl border border-zinc-100 bg-white p-4 shadow-kartu">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-label font-semibold uppercase tracking-label text-soil">{label}</p>
+          <p className="text-meta font-medium text-tinta-redup">{label}</p>
           {/* Angka besar memakai lebar digit alami — tabular-nums membuatnya
               terlihat renggang pada ukuran display. */}
           <p className={`mt-1 text-judul font-semibold leading-none ${c.angka}`}>{nilai}</p>

@@ -372,7 +372,7 @@ function Kotak({
 }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-label font-semibold uppercase tracking-label text-soil">
+      <span className="mb-1 block text-meta font-medium text-tinta-redup">
         {label}
         {wajib && <span className="text-rose-500"> *</span>}
       </span>

@@ -109,7 +109,7 @@ export default function SalinVersi({
     >
       <div className="space-y-3">
         <label className="block">
-          <span className="text-label font-semibold uppercase tracking-label text-soil">Dari lowongan</span>
+          <span className="text-meta font-medium text-tinta-redup">Dari lowongan</span>
           <select value={dari} onChange={(e) => gantiSumber(e.target.value)} className={`${KELAS_ISIAN_JENDELA} mt-1.5 w-full`}>
             {dibuka.length > 0 && (
               <optgroup label="Dibuka">
@@ -136,7 +136,7 @@ export default function SalinVersi({
           </span>
         </label>
 
-        <p className="text-label font-semibold uppercase tracking-label text-soil">Pilih versi yang disalin</p>
+        <p className="text-meta font-medium text-tinta-redup">Pilih versi yang disalin</p>
         <ul className="space-y-2">
           {(lowongan?.versi ?? []).map((v) => {
             const on = pilih.includes(v.id);

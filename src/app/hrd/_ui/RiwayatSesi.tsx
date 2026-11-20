@@ -33,7 +33,7 @@ export function RiwayatSesi({ sesiId }: { sesiId: string }) {
       }}
       className="rounded-xl border border-zinc-200 bg-white p-3"
     >
-      <summary className="cursor-pointer text-label font-semibold uppercase tracking-label text-soil">
+      <summary className="cursor-pointer text-meta font-medium text-tinta-redup">
         Riwayat
       </summary>
       <div className="mt-2 text-isi">

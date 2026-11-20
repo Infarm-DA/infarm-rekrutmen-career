@@ -512,7 +512,7 @@ export default function NaskahManager({
                     pertanyaan "apa yang sebenarnya disetujui orang ini" datang
                     berbulan-bulan setelah versinya diganti. */}
                 <div className="flex flex-wrap items-center gap-1.5 border-b border-zinc-100 bg-zinc-50/60 px-5 py-3">
-                  <span className="mr-1 text-label font-semibold uppercase tracking-label text-soil">
+                  <span className="mr-1 text-meta font-medium text-tinta-redup">
                     Versi
                   </span>
                   {keluargaDibaca.versi.map((v) => {
@@ -1088,7 +1088,7 @@ function Pratinjau({
 
   return (
     <div className="bg-brand-25 px-5 py-6">
-      <p className="mb-4 text-label font-semibold uppercase tracking-label text-soil">
+      <p className="mb-4 text-meta font-medium text-tinta-redup">
         Pratinjau · pertanyaan lain dari dokumen di Rincian lowongan
       </p>
 

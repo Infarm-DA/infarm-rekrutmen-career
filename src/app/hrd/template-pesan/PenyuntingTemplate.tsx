@@ -94,7 +94,7 @@ const fmtWaktu = (iso: string) =>
     timeZone: 'Asia/Jakarta',
   }).format(new Date(iso));
 
-const labelBagian = 'text-label font-semibold uppercase tracking-label text-soil';
+const labelBagian = 'text-meta font-medium text-tinta-redup';
 
 /** Versi yang sedang dibuka: id tersimpan, atau draf versi baru. */
 type PilihVersi = string | 'BARU';

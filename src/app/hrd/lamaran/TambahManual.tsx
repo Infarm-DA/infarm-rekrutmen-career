@@ -1267,7 +1267,7 @@ function Bidang({
 }) {
   return (
     <div>
-      <label className="mb-1.5 block text-label font-semibold uppercase tracking-label text-soil">
+      <label className="mb-1.5 block text-meta font-medium text-tinta-redup">
         {label}
         {wajib && <span className="text-status-critical"> *</span>}
       </label>

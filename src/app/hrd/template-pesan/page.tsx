@@ -120,7 +120,7 @@ export default async function TemplatePesanPage({
       />
       <div className="mt-5 grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
         <nav aria-label="Jenis pesan" className="flex flex-col gap-1">
-          <span className="px-3 pb-1 text-label font-semibold uppercase tracking-label text-soil">Jenis pesan</span>
+          <span className="px-3 pb-1 text-meta font-medium text-tinta-redup">Jenis pesan</span>
           {jenisTampil.map((j) => (
             <Link
               key={j.kunci}
@@ -205,7 +205,7 @@ async function TabPrescreening({ pilih, tampilDitutup }: { pilih?: string; tampi
   return (
     <div className="grid gap-4 xl:grid-cols-[260px_minmax(0,1fr)]">
       <Kartu className="h-fit p-3">
-        <p className="px-1 pb-2 text-label font-semibold uppercase tracking-label text-soil">Template prescreening</p>
+        <p className="px-1 pb-2 text-meta font-medium text-tinta-redup">Template prescreening</p>
         {lowongan.length === 0 ? (
           <p className="px-1 text-meta text-tinta-redup">
             Belum ada lowongan dengan prescreening lewat WhatsApp. Mode prescreening dipilih di Pengaturan lowongan →

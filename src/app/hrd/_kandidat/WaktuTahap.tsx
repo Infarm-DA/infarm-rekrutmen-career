@@ -24,7 +24,7 @@ export function WaktuTahap({ waktu, kaki }: { waktu: RingkasTahap[]; kaki?: Reac
     <section className={`${KELAS_KARTU} mt-5 p-5`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="m-0 text-label font-semibold uppercase tracking-label text-soil">Waktu per tahap</h2>
+          <h2 className="m-0 text-meta font-medium text-tinta-redup">Waktu per tahap</h2>
           <p className="mt-1 text-meta text-tinta-redup">
             Kandidat yang sudah keluar dari tahap dalam periode ini. Waktu HRD dalam jam kerja (1 hari kerja = 9 jam),
             waktu kandidat dalam jam kalender.

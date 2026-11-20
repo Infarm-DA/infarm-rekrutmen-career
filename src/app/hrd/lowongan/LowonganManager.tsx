@@ -141,7 +141,7 @@ export default function LowonganManager({
             <Fragment key={b.id}>
               {tampilDitutup && i === dibuka.length && (
                 <div className="col-span-full mt-2 flex flex-wrap items-baseline gap-x-2">
-                  <span className="text-label font-semibold uppercase tracking-label text-soil">Lowongan ditutup</span>
+                  <span className="text-meta font-medium text-tinta-redup">Lowongan ditutup</span>
                   <span className="text-meta text-tinta-redup">
                     Tidak muncul di pilihan posisi, saringan, maupun daftar Dokumen.
                   </span>

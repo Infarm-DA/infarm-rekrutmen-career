@@ -316,7 +316,7 @@ function AddUserForm({
   // dengan cara bawaan peramban, password awal tidak boleh masuk ke alamat.
   return (
     <form method="post" onSubmit={submit} className="rounded-xl border border-zinc-100 bg-white shadow-kartu p-5">
-      <h2 className="mb-3 text-label font-semibold uppercase tracking-label text-soil">
+      <h2 className="mb-3 text-meta font-medium text-tinta-redup">
         Tambah pengguna
       </h2>
       <div className="grid gap-4 sm:grid-cols-2">

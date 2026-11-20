@@ -633,7 +633,7 @@ export default function PenyuntingDokumen({
       <div className="flex flex-wrap items-start gap-4">
         {/* ============================================ KIRI: susunan */}
         <aside className={`${KELAS_KARTU} flex-[0_1_250px] min-w-[220px] p-3 lg:sticky lg:top-[72px]`}>
-          <p className="px-1 pb-2 text-label font-semibold uppercase tracking-label text-soil">{kata.kelompok}</p>
+          <p className="px-1 pb-2 text-meta font-medium text-tinta-redup">{kata.kelompok}</p>
           {isi.pertanyaan.length === 0 ? (
             <p className="px-1 text-meta text-tinta-redup">Belum ada isi.</p>
           ) : (
@@ -761,7 +761,7 @@ export default function PenyuntingDokumen({
           {peran === 'FORM' && (
             <div className={`${KELAS_KARTU} p-4`}>
               <div className="flex items-baseline justify-between gap-2">
-                <p className="text-label font-semibold uppercase tracking-label text-soil">Data Anda</p>
+                <p className="text-meta font-medium text-tinta-redup">Data Anda</p>
                 <p className="text-meta text-tinta-redup">{isianBaku.length} isian terisi otomatis</p>
               </div>
               <ul className="mt-2 divide-y divide-zinc-100">
@@ -875,7 +875,7 @@ export default function PenyuntingDokumen({
         {/* ============================================ KANAN: pratinjau */}
         <aside className={`${KELAS_KARTU} min-w-0 flex-[1_1_340px] space-y-3 p-4 lg:sticky lg:top-[72px]`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-label font-semibold uppercase tracking-label text-soil">
+            <p className="text-meta font-medium text-tinta-redup">
               {peran === 'PRESCREENING' ? 'Pratinjau' : peran === 'UJIAN' ? 'Pratinjau halaman kandidat' : 'Pratinjau formulir kandidat'}
             </p>
             {peran === 'PRESCREENING' && (
@@ -922,7 +922,7 @@ export default function PenyuntingDokumen({
               <div className={`rounded-lg bg-brand-50 p-3 ${peran === 'FORM' ? 'mx-auto max-w-[340px]' : ''}`}>
                 <div className="space-y-4 rounded-lg bg-white p-4">
                   {langkahP.length > 1 && (
-                    <p className="text-label font-semibold uppercase tracking-label text-soil">
+                    <p className="text-meta font-medium text-tinta-redup">
                       Langkah {lp + 1} dari {langkahP.length}
                       {langkahP[lp].judul ? ` · ${langkahP[lp].judul}` : ' · Identitas'}
                     </p>

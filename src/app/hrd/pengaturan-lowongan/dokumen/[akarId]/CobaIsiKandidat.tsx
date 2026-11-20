@@ -229,7 +229,7 @@ export default function CobaIsiKandidat({
                     </p>
                     {langkah.length > 1 && (
                       <>
-                        <p className="mt-3 text-label font-semibold uppercase tracking-label text-soil">
+                        <p className="mt-3 text-meta font-medium text-tinta-redup">
                           Langkah {ke + 1} dari {langkah.length}
                           {langkah[ke].judul ? ` · ${langkah[ke].judul}` : ' · Identitas'}
                         </p>
@@ -242,7 +242,7 @@ export default function CobaIsiKandidat({
 
                   {ke === 0 && (
                     <section className="space-y-4">
-                      <h2 className="text-label font-semibold uppercase tracking-label text-soil">
+                      <h2 className="text-meta font-medium text-tinta-redup">
                         {dataDiri ? 'Identitas' : 'Data Anda'}
                       </h2>
                       <IsianBaku label={labelBaku('nama', 'Nama lengkap')} salah={pesanBaku('nama')}>

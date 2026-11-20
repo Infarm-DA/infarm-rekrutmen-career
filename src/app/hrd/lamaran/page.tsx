@@ -1377,7 +1377,7 @@ export default async function LamaranPage({
     <CaraKerja sebarisTombol>
         {mail && (
           <section className="space-y-1">
-            <p className="m-0 text-label font-semibold uppercase tracking-label text-soil">Aturan penarikan email</p>
+            <p className="m-0 text-meta font-medium text-tinta-redup">Aturan penarikan email</p>
             <div>
               {mail.IMAP_HANYA_BERTANDA ? (
                 <>
@@ -1430,7 +1430,7 @@ export default async function LamaranPage({
 
         {kirim.smtpSiap && !kirim.penolakanMenyala && (
           <section className="space-y-1">
-            <p className="m-0 text-label font-semibold uppercase tracking-label text-soil">Surat penolakan sedang dimatikan</p>
+            <p className="m-0 text-meta font-medium text-tinta-redup">Surat penolakan sedang dimatikan</p>
             <div>
               Surat email untuk pelamar <strong>tidak lolos</strong> sedang{' '}
               <strong>dimatikan</strong>. Pilihan Email di jendela Tidak lolos tidak bisa dipilih.

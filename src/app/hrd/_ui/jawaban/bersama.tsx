@@ -138,6 +138,6 @@ export const jamWib = (iso: string) =>
   new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(new Date(iso));
 
 /** Judul kecil bagian, sama dengan kartu hasil. */
-export const JUDUL_KECIL = 'text-label font-semibold uppercase tracking-label text-soil';
+export const JUDUL_KECIL = 'text-meta font-medium text-tinta-redup';
 
 export const KELAS_KARTU_JAWABAN = 'rounded-xl border border-zinc-100 bg-white shadow-kartu';

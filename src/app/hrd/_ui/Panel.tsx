@@ -53,7 +53,7 @@ export function PanelHead({
   return (
     <div className="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-100 bg-zinc-50 px-5 py-3.5">
       <div className="flex items-center gap-2.5">
-        <h2 className="font-sans text-label font-semibold uppercase tracking-label text-soil">{judul}</h2>
+        <h2 className="font-sans text-meta font-medium text-tinta-redup">{judul}</h2>
         {hitung && (
           <span className="rounded-full bg-zinc-100 px-[7px] text-label font-semibold text-zinc-600">
             {hitung}

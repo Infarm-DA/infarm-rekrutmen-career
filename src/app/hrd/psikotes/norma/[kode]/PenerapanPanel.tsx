@@ -474,7 +474,7 @@ export default function PenerapanPanel({
                   <div className="grid gap-4 xl:grid-cols-2">
                     {(['lama', 'baru'] as const).map((k) => (
                       <div key={k} className="min-w-0">
-                        <p className="mb-1 text-label font-semibold uppercase tracking-label text-soil">
+                        <p className="mb-1 text-meta font-medium text-tinta-redup">
                           {k === 'lama' ? 'Sekarang (tersimpan)' : 'Dengan versi baru'}
                         </p>
                         {tes && (
