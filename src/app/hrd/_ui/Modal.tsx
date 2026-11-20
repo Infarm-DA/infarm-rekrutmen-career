@@ -125,7 +125,8 @@ export default function Modal({
    * posisinya memotong nama lowongan, di `max-w-6xl` satu baris terasa kosong.
    */
   /** 'jadwal' = 900px & 'ulang' = 760px — jendela jadwal interview, mockup 9j papan 2 & 3. */
-  lebar?: boolean | 'hasil' | 'sedang' | 'jadwal' | 'ulang';
+  /** 'kerja' = 900px — lebar baku SEMUA jendela kerja (pola tampilan, disetujui pemilik 20 Nov 2026). */
+  lebar?: boolean | 'hasil' | 'sedang' | 'jadwal' | 'ulang' | 'kerja';
   /**
    * Selama `true`, Esc dan klik di luar kartu TIDAK menutup (H7b, 21 Oktober
    * 2026 — temuan S5). Dipakai selama pengiriman berurutan berjalan: jendela
@@ -263,7 +264,7 @@ export default function Modal({
         className={`w-full overflow-hidden rounded-2xl bg-white shadow-xl focus:outline-none ${
           lebar === 'hasil'
             ? 'max-w-[1320px]'
-            : lebar === 'jadwal'
+            : lebar === 'jadwal' || lebar === 'kerja'
               ? 'max-w-[900px]'
               : lebar === 'ulang'
                 ? 'max-w-[760px]'

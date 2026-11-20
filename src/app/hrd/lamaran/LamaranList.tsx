@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { PESAN_GAGAL_TINDAKAN, PESAN_KONEKSI_PUTUS } from '@/lib/galat-klien';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Pil } from '../_ui/Panel';
 import { KELAS_LENCANA, type NadaLencana } from '@/lib/lencana';
 import { IconCatatan, IconGanda, IconUnduh } from '../_ui/Icons';
@@ -71,6 +71,9 @@ import {
   type TabLamaran,
 } from '@/lib/tahap';
 import JendelaPerpanjang, { type SasaranPerpanjang } from '../_ui/JendelaPerpanjang';
+import JendelaPenawaran from '../_ui/JendelaPenawaran';
+import { JendelaKerja, sebutanPesan } from '../_ui/JendelaKerja';
+import { Bagian, SebabMati, YangAkanTerjadi } from '../_ui/PolaJendela';
 import { kanalKirim, LABEL_LENCANA, LENCANA_BERCHIP, lencanaPsikotes, lencanaTautan, type LencanaPsikotes } from '@/lib/lencana-tes';
 import { tabLamaranLabel } from '@/lib/labels';
 import { BilahTab } from '../_ui/Tab';
@@ -263,6 +266,9 @@ export type LamaranItem = {
     interviewMinutes: number;
     interviewOutcome: 'PASSED' | 'FAILED' | 'NEXT_ROUND' | 'NO_SHOW' | null;
     offerStatus: 'PREPARED' | 'SENT' | 'ACCEPTED' | 'DECLINED' | 'WITHDRAWN' | null;
+    offerPosition: string | null;
+    offerSalary: number | null;
+    offerNote: string | null;
     onboardingStatus: 'SCHEDULED' | 'JOINED' | 'NO_SHOW' | 'CANCELLED' | null;
   } | null;
   /**
@@ -1172,6 +1178,46 @@ export default function LamaranList({
   const pemicuRef = useRef<HTMLButtonElement | null>(null);
 
   /**
+   * Menempelkan menu ⋯ ke tombol yang membukanya (putaran 3, 20 November 2026).
+   *
+   * Dulu letaknya ditebak SEKALI saat klik: "buka ke atas kalau sisa layar di
+   * bawah < 280px", tanpa tahu tinggi menunya. Menu tiga kelompok setinggi
+   * ±400px yang dibuka ke atas dari baris ke-4 merentang sampai baris pertama —
+   * tepi atasnya (yang dibaca mata) jatuh di baris lain, dan terbaca sebagai
+   * menu orang lain. Ditambah T057: klik ⋯ bisa menggulir tabel (peramban
+   * membawa tombol ke dalam pandangan), sementara menunya tetap di koordinat
+   * sebelum gulir.
+   *
+   * Sekarang diukur SESUDAH menunya tergambar: tinggi menu sebenarnya + letak
+   * tombol saat itu. Ke bawah kalau muat; ke atas hanya kalau di bawah tidak
+   * muat DAN di atas lebih lega. Ditulis langsung ke `style` elemennya (bukan
+   * state) — React tidak menyentuh kunci gaya yang tidak pernah ia tulis.
+   */
+  const tempelMenu = useCallback(() => {
+    const m = menuRef.current;
+    const p = pemicuRef.current;
+    if (!m || !p) return;
+    const r = p.getBoundingClientRect();
+    const tinggi = m.scrollHeight;
+    const ruangBawah = window.innerHeight - r.bottom - 12;
+    const ruangAtas = r.top - 12;
+    const keAtas = tinggi > ruangBawah && ruangAtas > ruangBawah;
+    m.style.left = `${Math.max(8, Math.min(r.right - 264, window.innerWidth - 272))}px`;
+    if (keAtas) {
+      m.style.top = '';
+      m.style.bottom = `${window.innerHeight - r.top + 4}px`;
+      m.style.maxHeight = `${Math.max(120, ruangAtas)}px`;
+    } else {
+      m.style.bottom = '';
+      m.style.top = `${r.bottom + 4}px`;
+      m.style.maxHeight = `${Math.max(120, ruangBawah)}px`;
+    }
+  }, []);
+  useLayoutEffect(() => {
+    if (menuFor) tempelMenu();
+  }, [menuFor, tempelMenu]);
+
+  /**
    * Menu ditutup saat menekan di luar, menekan Esc, atau menggulir.
    *
    * Menggulir ikut menutup karena letaknya dicatat SEKALI saat dibuka: kalau
@@ -1217,7 +1263,12 @@ export default function LamaranList({
      */
     const dibukaPada = Date.now();
     const gulir = (e: Event) => {
-      if (Date.now() - dibukaPada < 300) return;
+      // Gulir akibat klik ⋯ sendiri: menunya ikut dipindah ke letak tombol yang
+      // baru, bukan dibiarkan di koordinat lama (sebab bug menu "lepas" baris).
+      if (Date.now() - dibukaPada < 300) {
+        tempelMenu();
+        return;
+      }
       tutup(e);
     };
 
@@ -1231,7 +1282,7 @@ export default function LamaranList({
       window.removeEventListener('scroll', gulir, true);
       window.removeEventListener('resize', tutup);
     };
-  }, [menuFor]);
+  }, [menuFor, tempelMenu]);
   const [tolakFor, setTolakFor] = useState<string | null>(null);
   /**
    * Jendela "Rincian lamaran": lamaran mana yang sedang dibuka.
@@ -1664,11 +1715,23 @@ export default function LamaranList({
       tambah(
         'BUKA_SESI',
         !(it.tab === 'MENGUNDURKAN_DIRI' || it.tab === 'PSIKOTES'),
-        (kelas) => (
-          <Link href={`/hrd/sessions/${it.testSessionId}?dari=lamaran`} className={kelas}>
-            {it.tab === 'OFFERING' && !it.sesudahTes?.offerStatus
-                ? 'Siapkan penawaran'
-                : it.tab === 'OFFERING'
+        (kelas) =>
+          // UX5 (20 November 2026): penawaran yang BELUM tercatat disiapkan di
+          // jendela, bukan di halaman sesi — antrean tab Offering tidak hilang.
+          // "Catat jawaban" & "Catat masuk kerja" tetap ke halaman sesi (tepat di
+          // panelnya). Putaran 3: "Catat jawaban" juga jendela — nilai lama
+          // penawaran (posisi, gaji, catatan) kini ikut dimuat di baris, jadi
+          // jendelanya tidak berangkat kosong dan tidak menghapus apa pun.
+          it.tab === 'OFFERING' && it.sesudahTes?.offerStatus !== 'ACCEPTED' ? (
+            <button type="button" onClick={() => setPenawaranFor(it)} className={kelas}>
+              {it.sesudahTes?.offerStatus ? 'Catat jawaban' : 'Siapkan penawaran'}
+            </button>
+          ) : (
+          <Link
+            href={`/hrd/sessions/${it.testSessionId}?dari=lamaran${it.tab === 'OFFERING' ? '#tahapan' : ''}`}
+            className={kelas}
+          >
+            {it.tab === 'OFFERING'
                   ? // Tab Offering memuat penawaran yang masih ditunggu
                     // jawabannya DAN yang sudah diterima. Tulisannya mengikuti
                     // mana yang sedang dilihat — tombol yang menyuruh "catat
@@ -1679,8 +1742,19 @@ export default function LamaranList({
                     : 'Catat jawaban' // dipendekkan (tabel pakem 9j): lebar kolom Tindakan dihitung dari tombol terpanjang
                   : 'Buka sesinya'}
           </Link>
-        ),
+          ),
       );
+    }
+    // H11 (20 November 2026): "Tambah waktu" sudah lama ada di halaman sesi
+    // (`grantExtraTime`), tapi tidak ada jalan yang terlihat dari tab Psikotes.
+    // Butir ini cuma membuka halaman sesi TEPAT di daftar tesnya; aturannya
+    // (tes mana boleh ditambah, CFIT/Kraepelin tidak) tetap di sana dan di server.
+    if (it.tab === 'PSIKOTES' && it.testSessionId && it.tesDimulai && it.tesSelesai < it.tesTotal) {
+      tambah('TAMBAH_WAKTU', false, (kelas) => (
+        <Link href={`/hrd/sessions/${it.testSessionId}?dari=lamaran#tambah-waktu`} className={kelas}>
+          Tambah waktu tes…
+        </Link>
+      ));
     }
     /* Tombolnya TIDAK disembunyikan walau nanti ditolak. Alasan penolakannya —
        tes mana yang sudah dikerjakan, sesi yang ternyata dibatalkan — justru
@@ -2512,6 +2586,8 @@ export default function LamaranList({
     };
   }, []);
   /** Perpanjang link (9h, 30 Oktober 2026) — sesi tes atau tautan /s/. */
+  /** Jendela "Siapkan penawaran" (UX5) — hanya untuk penawaran yang belum tercatat. */
+  const [penawaranFor, setPenawaranFor] = useState<LamaranItem | null>(null);
   const [perpanjangFor, setPerpanjangFor] = useState<{
     sasaran: SasaranPerpanjang;
     nama: string;
@@ -3820,8 +3896,11 @@ export default function LamaranList({
         <thead className="sticky top-0 z-10">
           <tr>
             {/* Centang SELALU ada (tabel pakem): di tab tanpa aksi massal ia
-                tampil mati, supaya kolom Pelamar tidak bergeser. */}
-            <th scope="col" className={`${KELAS_TABEL.kepalaPakem} sticky left-0 z-20 pl-4`}>
+                tampil mati, supaya kolom Pelamar tidak bergeser.
+                Centang & Pelamar menempel di kiri hanya mulai `sm` (putaran 3):
+                di HP 360px lebar keduanya + kolom Tindakan yang menempel di
+                kanan melebihi layar, dan Pelamar menutupi tombol baris. */}
+            <th scope="col" className={`${KELAS_TABEL.kepalaPakem} sm:sticky sm:left-0 z-20 pl-4`}>
               <input
                 type="checkbox"
                 aria-label={`Pilih semua yang ditampilkan (${tampil.length})`}
@@ -3838,7 +3917,7 @@ export default function LamaranList({
                 className="h-4 w-4 accent-brand-600 disabled:opacity-40"
               />
             </th>
-            <th scope="col" className={`${KELAS_TABEL.kepalaPakem} sticky left-[44px] z-20`}>Pelamar</th>
+            <th scope="col" className={`${KELAS_TABEL.kepalaPakem} sm:sticky sm:left-[44px] z-20`}>Pelamar</th>
             <th scope="col" className={KELAS_TABEL.kepalaPakem}>Status</th>
             <th scope="col" className={`${KELAS_TABEL.kepalaPakem} truncate`}>
               {JUDUL_KHUSUS[tab]}
@@ -3977,7 +4056,7 @@ export default function LamaranList({
                   bergeser tiap ganti tab, dan mata kehilangan tempat membaca. */}
               {/* Pilih + Pelamar menempel di kiri saat digulir menyamping;
                   latarnya `inherit` dari baris (putih / disentuh / terpilih). */}
-              <td className={`${KELAS_TABEL.selPakem} sticky left-0 z-[1] bg-inherit pl-4`}>
+              <td className={`${KELAS_TABEL.selPakem} sm:sticky sm:left-0 z-[1] bg-inherit pl-4`}>
                 {/* Selalu ada (tabel pakem); mati di tab tanpa aksi massal. Fieldset
                     mati sampai siap: centang sebelum itu tampak tanpa masuk `pilih`. */}
                 <fieldset disabled={!siap} className="contents">
@@ -4005,7 +4084,7 @@ export default function LamaranList({
 
               {/* PELAMAR — nama, alamat, nomor. Ketiganya satu kolom karena
                   ketiganya menjawab satu pertanyaan: ini siapa. */}
-              <td className={`${KELAS_TABEL.selPakem} sticky left-[44px] z-[1] bg-inherit overflow-hidden`}>
+              <td className={`${KELAS_TABEL.selPakem} sm:sticky sm:left-[44px] z-[1] bg-inherit overflow-hidden`}>
                 {/* Tanpa ubin inisial sejak mockup Oktober 2026: nama 13/600
                     di atas alamat 12px sudah cukup jadi jangkar mata, dan ubin
                     itu memakan lebar kolom yang justru dibutuhkan nama panjang. */}
@@ -4370,7 +4449,7 @@ export default function LamaranList({
                           jenisSurat:
                             it.tab === 'TES_TEKNIS' ? 'link ujian tulis' : 'link form',
                           penerima: [penerimaDari(it)],
-                          labelLanjut: 'Ya, terbitkan & kirim',
+                          labelLanjut: 'Ya, terbitkan dan kirim',
                           catatan: (
                             <>
                               Linknya <strong>baru diterbitkan sekarang</strong> dan berlaku{' '}
@@ -4606,15 +4685,11 @@ export default function LamaranList({
             onClick={() => setMenuFor(null)}
             style={{
               position: 'fixed',
-              ...(menuFor.bawah !== undefined ? { bottom: menuFor.bawah } : { top: menuFor.y }),
-              // Ditarik dari tepi KANAN tombolnya supaya menu tidak menjorok
-              // keluar layar pada kolom terakhir. Lebar 264px — mockup papan 1 (9j).
-              left: Math.max(8, menuFor.x - 264),
+              // top/bottom/left/maxHeight SENGAJA tidak ditulis di sini: diisi
+              // `tempelMenu()` dari tinggi menu sebenarnya & letak tombolnya,
+              // sebelum digambar. Ditarik dari tepi KANAN tombolnya, lebar 264px
+              // (mockup papan 1, 9j); terlalu tinggi → bergulir di dalam.
               width: 264,
-              // Sejak menunya punya tiga kelompok (21 Oktober 2026) ia bisa lebih
-              // tinggi daripada sisa layar di bawah baris terakhir — bergulir di
-              // dalam, bukan terpotong di tepi layar.
-              maxHeight: menuFor.bawah !== undefined ? `${menuFor.y - 8}px` : `calc(100vh - ${menuFor.y + 8}px)`,
               overflowY: 'auto',
               zIndex: 50,
             }}
@@ -4668,16 +4743,17 @@ export default function LamaranList({
           // Saat membaca: NAMA jadi judul besar dan "Rincian lamaran" sebutan
           // kecil di atasnya, dengan "Ubah data" sejajar di kepala (21 Oktober
           // 2026, permintaan HRD) — yang dicari di jendela ini orangnya.
-          judul={
-            sunting
-              ? 'Edit data & posisi'
-              : (rincianLamaran.applicantName ?? rincianLamaran.applicantEmail)
-          }
-          judulKecil={sunting ? undefined : 'Detail kandidat'}
+          // Pola tampilan (putaran 3, 20 November 2026): judul pendek tanpa "&",
+          // nama + lowongan di baris kecil di bawahnya — menggantikan "nama
+          // sebagai judul besar + sebutan kecil berhuruf kapital" (21 Oktober).
+          judul={sunting ? 'Edit data' : 'Detail kandidat'}
           keterangan={
-            sunting
-              ? 'Tahap, tes, dan jawaban kandidat tidak bisa diubah di sini.'
-              : undefined
+            <>
+              {[rincianLamaran.applicantName ?? rincianLamaran.applicantEmail, posisiDari(rincianLamaran)]
+                .filter(Boolean)
+                .join(' · ')}
+              {sunting && <span className="block">Tahap, tes, dan jawaban kandidat tidak bisa diubah di sini.</span>}
+            </>
           }
           aksiKepala={
             sunting ? undefined : (
@@ -5344,7 +5420,9 @@ export default function LamaranList({
       {/* ------------------- Pop-up "Pindahkan ke Lolos CV" (20 Oktober 2026) */}
       {tanyaCadangan && (
         <Penegasan
-          judul={`Cadangkan ${tanyaCadangan.length} kandidat?`}
+          // Pola 2: judul tanpa angka; jumlahnya di baris kecil.
+          judul="Cadangkan kandidat?"
+          keterangan={`${tanyaCadangan.length} kandidat`}
           labelLanjut="Ya, cadangkan"
           varian="cadangan"
           onBatal={() => setTanyaCadangan(null)}
@@ -5413,7 +5491,7 @@ export default function LamaranList({
         <Modal
           tutup={() => !relinkSibuk && (setRelinkFor(null), setRelinkGalat(null))}
           judul="Buat link baru?"
-          keterangan={relinkFor.applicantName ?? relinkFor.applicantEmail}
+          keterangan={[relinkFor.applicantName ?? relinkFor.applicantEmail, posisiDari(relinkFor)].filter(Boolean).join(' · ')}
           kaki={
             <>
               <button
@@ -5467,7 +5545,9 @@ export default function LamaranList({
         <Modal
           tutup={() => setAlamatLainFor(null)}
           judul="Kirim ulang undangan tes?"
-          keterangan={alamatLainFor.it.applicantName ?? alamatLainFor.it.applicantEmail}
+          keterangan={[alamatLainFor.it.applicantName ?? alamatLainFor.it.applicantEmail, posisiDari(alamatLainFor.it)]
+            .filter(Boolean)
+            .join(' · ')}
           kaki={
             <>
               <button type="button" onClick={() => setAlamatLainFor(null)} className={kelasTombol('sekunder')}>
@@ -5604,10 +5684,12 @@ export default function LamaranList({
         const keMana = gabungTujuan(jalan.map(tujuanLanjut), 'Psikotes');
         return (
           <Penegasan
-            judul={
+            // Pola 2: judul tanpa angka; nama/jumlah di baris kecil.
+            judul={daftar.length === 1 ? `${labelPindah(daftar[0])}?` : `Pindahkan ke ${keMana}?`}
+            keterangan={
               daftar.length === 1
-                ? `${labelPindah(daftar[0])}?`
-                : `Pindahkan ${jalan.length} kandidat ke ${keMana}?`
+                ? (daftar[0].applicantName ?? daftar[0].applicantEmail)
+                : `${jalan.length} dari ${daftar.length} kandidat bisa dipindahkan`
             }
             labelLanjut={daftar.length === 1 ? 'Ya, pindahkan' : `Ya, pindahkan ${jalan.length}`}
             varian="utama"
@@ -5669,9 +5751,10 @@ export default function LamaranList({
                   ? 'Tidak ada kandidat yang bisa dipindahkan.'
                   : 'Tidak ada kandidat yang bisa dicadangkan.'
                 : pindah
-                  ? `Pindahkan ${jalan.length} kandidat ke ${keMana}?`
-                  : `Cadangkan ${jalan.length} kandidat?`
+                  ? `Pindahkan ke ${keMana}?`
+                  : 'Cadangkan kandidat?'
             }
+            keterangan={`${jalan.length} dari ${daftar.length} kandidat`}
             labelLanjut={pindah ? `Ya, pindahkan ${jalan.length}` : `Ya, cadangkan ${jalan.length}`}
             varian={pindah ? 'utama' : 'cadangan'}
             lanjutMati={jalan.length === 0}
@@ -5730,7 +5813,8 @@ export default function LamaranList({
         const lewat = daftar.filter((i) => sebab(i) !== null).map((i) => `${i.applicantName ?? i.applicantEmail}: ${sebab(i)}`);
         return (
           <Penegasan
-            judul={`Pindahkan ${jalan.length} kandidat ke Offering?`}
+            judul="Pindahkan ke Offering?"
+            keterangan={`${jalan.length} dari ${daftar.length} kandidat`}
             labelLanjut={`Ya, pindahkan ${jalan.length}`}
             varian="utama"
             lanjutMati={jalan.length === 0}
@@ -5951,6 +6035,30 @@ export default function LamaranList({
           }}
         />
       )}
+      {/* ------------------------------------------ Siapkan penawaran (UX5) */}
+      {penawaranFor?.testSessionId && (
+        <JendelaPenawaran
+          sessionId={penawaranFor.testSessionId}
+          nama={penawaranFor.applicantName ?? penawaranFor.applicantEmail}
+          posisi={posisiDari(penawaranFor)}
+          awal={
+            penawaranFor.sesudahTes?.offerStatus
+              ? {
+                  status: penawaranFor.sesudahTes.offerStatus,
+                  posisi: penawaranFor.sesudahTes.offerPosition,
+                  gaji: penawaranFor.sesudahTes.offerSalary,
+                  catatan: penawaranFor.sesudahTes.offerNote,
+                }
+              : null
+          }
+          tutup={() => setPenawaranFor(null)}
+          selesai={(kabar) => {
+            setPenawaranFor(null);
+            setNotice(kabar);
+            router.refresh();
+          }}
+        />
+      )}
       {/* Jendela "Jadwalkan interview" (tanpa psikotes) DIGABUNG ke "Atur jadwal
           & kirim" di atas (26 Oktober 2026). */}
 
@@ -5962,7 +6070,9 @@ export default function LamaranList({
         <Modal
           tutup={() => setLinkFor(null)}
           label="Salin link"
-          judul={`${linkJenis === 'tes' ? 'Link tes' : 'Link prescreening'} · ${linkLamaran.applicantName ?? linkLamaran.applicantEmail}`}
+          // Pola 2: nama + lowongan di baris kecil, bukan di judul.
+          judul={linkJenis === 'tes' ? 'Link tes' : 'Link prescreening'}
+          keterangan={[linkLamaran.applicantName ?? linkLamaran.applicantEmail, posisiDari(linkLamaran)].filter(Boolean).join(' · ')}
         >
           <div>
             {/**
@@ -6065,36 +6175,16 @@ export default function LamaranList({
        * pertanyaan "kenapa di sini tidak ada" pasti muncul.
        */}
       {ujianMassalFor && (
-        <Modal tutup={() => setUjianMassalFor(null)} label="Kirim link ujian lewat email"
-          judul={`Kirim link ujian ke ${ujianMassalFor.length} kandidat?`}>
-          <div className="space-y-4">
-
-            <p className="text-meta text-tinta-redup">
-              Soal ujian mengikuti lowongan masing-masing. Yang lowongannya belum punya ujian gagal
-              dan disebut namanya.
-            </p>
-
-            <PeringatanMassalWa />
-
-            <label className="block text-isi">
-              <span className="mb-1.5 block text-label font-semibold uppercase tracking-label text-soil">
-                Ujian bisa dikerjakan berapa hari
-              </span>
-              <input
-                type="number"
-                min={1}
-                max={90}
-                value={ujianMassalHari}
-                onChange={(e) => setUjianMassalHari(Number(e.target.value))}
-                className={`${KELAS_ISIAN} w-28`}
-              />
-            </label>
-
-            <KakiModal diDalamIsi>
-              <button
-                onClick={() => setUjianMassalFor(null)}
-                className={kelasTombol('sekunder', 'sedang')}
-              >
+        // Pola jendela kerja (putaran 3): 900px, bagian bernomor, "Yang akan
+        // terjadi", satu tombol berlabel akibatnya. Isinya & jalurnya tetap.
+        <JendelaKerja
+          tutup={() => setUjianMassalFor(null)}
+          judul="Kirim link ujian"
+          sub={`${ujianMassalFor.length} kandidat · lewat email`}
+          kaki={
+            <>
+              <SebabMati>{massalBusy !== null ? 'Pengiriman lain masih berjalan.' : null}</SebabMati>
+              <button onClick={() => setUjianMassalFor(null)} className={kelasTombol('sekunder', 'sedang')}>
                 Batal
               </button>
               <button
@@ -6102,10 +6192,10 @@ export default function LamaranList({
                 onClick={() => {
                   const ids = ujianMassalFor;
                   setTanyaKirim({
-                    judul: `Kirim link ujian tulis ke ${ids.length} kandidat?`,
+                    judul: 'Kirim link ujian tulis?',
                     jenisSurat: 'link ujian tulis',
                     penerima: items.filter((i) => ids.includes(i.id)).map(penerimaDari),
-                    labelLanjut: 'Ya, terbitkan & kirim semua',
+                    labelLanjut: 'Ya, terbitkan dan kirim',
                     catatan: (
                       <>
                         Linknya <strong>baru diterbitkan sekarang</strong> dan berlaku{' '}
@@ -6120,11 +6210,34 @@ export default function LamaranList({
                 }}
                 className={kelasTombol('utama', 'sedang')}
               >
-                Kirim ke {ujianMassalFor.length} kandidat
+                Kirim link ujian
               </button>
-            </KakiModal>
+            </>
+          }
+        >
+          <div className="space-y-6">
+            <Bagian nomor={1} judul="Masa berlaku" inti="Ujian bisa dikerjakan berapa hari sejak linknya terbit.">
+              <label className="flex items-center gap-2 text-isi">
+                <input
+                  type="number"
+                  min={1}
+                  max={90}
+                  value={ujianMassalHari}
+                  onChange={(e) => setUjianMassalHari(Number(e.target.value))}
+                  className={`${KELAS_ISIAN} w-28`}
+                  aria-label="Masa berlaku link ujian, dalam hari"
+                />
+                hari
+              </label>
+            </Bagian>
+            <PeringatanMassalWa />
+            <YangAkanTerjadi>
+              <li>Tiap kandidat menerima email berisi link ujian tulis lowongannya masing-masing.</li>
+              <li>Yang lowongannya belum punya ujian gagal dan disebut namanya.</li>
+              <li>Sebelum berangkat, daftar penerimanya ditampilkan sekali lagi.</li>
+            </YangAkanTerjadi>
           </div>
-        </Modal>
+        </JendelaKerja>
       )}
 
       {/**
@@ -6135,48 +6248,14 @@ export default function LamaranList({
        * (jamnya memang berbeda-beda), lalu kirim sekaligus.
        */}
       {undanganMassalFor && (
-        <Modal
+        <JendelaKerja
           tutup={() => setUndanganMassalFor(null)}
-          label="Kirim undangan interview lewat email"
-          judul={`Kirim undangan interview ke ${undanganMassalFor.length} kandidat?`}
-        >
-          <div className="space-y-4">
-
-            <p className="text-meta text-tinta-redup">
-              Yang dikirim jadwal yang sudah tersimpan, beserta link formulir data diri. Kandidat
-              yang belum dijadwalkan gagal dan disebut namanya.
-            </p>
-
-            {/* Alasannya perlu disebut supaya tidak dikira tombolnya rusak:
-                mengirim ulang lewat jalur ini TIDAK menaikkan nomor revisi
-                kalender, jadi kandidat yang jadwalnya tidak berubah tidak
-                menerima surat berjudul "Perubahan Jadwal". */}
-            <p className="text-meta text-tinta-redup">
-              Kandidat yang undangannya sudah pernah terkirim akan menerimanya lagi sebagai
-              perubahan jadwal. Yang belum, menerimanya sebagai undangan pertama.
-            </p>
-
-            <PeringatanMassalWa />
-
-            <label className="block text-isi">
-              <span className="mb-1.5 block text-label font-semibold uppercase tracking-label text-soil">
-                Form kandidat bisa diisi berapa hari
-              </span>
-              <input
-                type="number"
-                min={1}
-                max={90}
-                value={undanganMassalHari}
-                onChange={(e) => setUndanganMassalHari(Number(e.target.value))}
-                className={`${KELAS_ISIAN} w-28`}
-              />
-            </label>
-
-            <KakiModal diDalamIsi>
-              <button
-                onClick={() => setUndanganMassalFor(null)}
-                className={kelasTombol('sekunder', 'sedang')}
-              >
+          judul="Kirim undangan interview"
+          sub={`${undanganMassalFor.length} kandidat · lewat email`}
+          kaki={
+            <>
+              <SebabMati>{massalBusy !== null ? 'Pengiriman lain masih berjalan.' : null}</SebabMati>
+              <button onClick={() => setUndanganMassalFor(null)} className={kelasTombol('sekunder', 'sedang')}>
                 Batal
               </button>
               <button
@@ -6184,7 +6263,7 @@ export default function LamaranList({
                 onClick={() => {
                   const ids = undanganMassalFor;
                   setTanyaKirim({
-                    judul: `Kirim undangan interview ke ${ids.length} kandidat?`,
+                    judul: 'Kirim undangan interview?',
                     jenisSurat: 'undangan interview beserta link form kandidat',
                     penerima: items.filter((i) => ids.includes(i.id)).map(penerimaDari),
                     labelLanjut: 'Ya, kirim semua',
@@ -6203,11 +6282,38 @@ export default function LamaranList({
                 }}
                 className={kelasTombol('utama', 'sedang')}
               >
-                Kirim ke {undanganMassalFor.length} kandidat
+                Kirim undangan
               </button>
-            </KakiModal>
+            </>
+          }
+        >
+          <div className="space-y-6">
+            <Bagian nomor={1} judul="Masa berlaku formulir" inti="Formulir data diri bisa diisi berapa hari.">
+              <label className="flex items-center gap-2 text-isi">
+                <input
+                  type="number"
+                  min={1}
+                  max={90}
+                  value={undanganMassalHari}
+                  onChange={(e) => setUndanganMassalHari(Number(e.target.value))}
+                  className={`${KELAS_ISIAN} w-28`}
+                  aria-label="Masa berlaku formulir data diri, dalam hari"
+                />
+                hari
+              </label>
+            </Bagian>
+            <PeringatanMassalWa />
+            <YangAkanTerjadi>
+              <li>Tiap kandidat menerima email undangan dengan jadwal yang sudah tersimpan, beserta link formulir data diri.</li>
+              {/* Alasannya perlu disebut supaya tidak dikira tombolnya rusak:
+                  mengirim ulang lewat jalur ini TIDAK menaikkan nomor revisi
+                  kalender, jadi yang jadwalnya tidak berubah tidak menerima surat
+                  berjudul "Perubahan Jadwal". */}
+              <li>Yang undangannya sudah pernah terkirim menerimanya lagi sebagai perubahan jadwal.</li>
+              <li>Kandidat yang belum dijadwalkan gagal dan disebut namanya.</li>
+            </YangAkanTerjadi>
           </div>
-        </Modal>
+        </JendelaKerja>
       )}
 
       {/**
@@ -6579,16 +6685,17 @@ function PanelWa({
               acak, boleh diganti — mengganti versi menimpa suntingan di kotak. */}
           {versi && versi.daftar.length > 1 && (
             <label className="mt-3 flex flex-wrap items-center gap-2 text-meta text-tinta-redup">
-              Versi pesan (dipilih acak)
+              Pesan (dipilih acak)
               <Pilihan
                 value={versi.id ?? ''}
                 onChange={(e) => versi.ganti(e.target.value)}
                 className={`${KELAS_ISIAN} py-1`}
-                aria-label="Versi pesan WhatsApp"
+                aria-label="Pesan WhatsApp"
               >
-                {versi.daftar.map((v) => (
+                {/* UX7: "Pesan 1 / Pesan 2" — hanya tampilan; tidak dikirim ke server. */}
+                {versi.daftar.map((v, i) => (
                   <option key={v.id} value={v.id}>
-                    {v.sebutan}
+                    {sebutanPesan(v.sebutan, i)}
                   </option>
                 ))}
               </Pilihan>

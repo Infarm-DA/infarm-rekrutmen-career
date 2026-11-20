@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import Modal, { KepalaModal } from './Modal';
+import Modal from './Modal';
+import { Bagian, Info, Kaki, Kepala, Lipat, SebabMati, YangAkanTerjadi } from './PolaJendela';
 import KonfirmasiKirim from './KonfirmasiKirim';
 import {
   MAX_HARI,
@@ -200,191 +201,174 @@ export default function KirimHasilMassal({
     .filter((u) => pilihUser.includes(u.id))
     .map((u) => ({ nama: u.nama, email: u.email }));
 
+  // Sebab tombol utama mati (pola 6) — syaratnya sama dengan `bolehKirim`.
+  const sebabMati = maju
+    ? null
+    : !ringkasan
+      ? null
+      : ringkasan.users.length === 0
+        ? 'Lowongan ini belum punya user.'
+        : pilihUser.length === 0
+          ? 'Centang minimal satu user.'
+          : masalahHari
+            ? masalahHari
+            : rencana && rencana.kirim.length === 0
+              ? 'Tidak ada hasil baru untuk dikirim.'
+              : null;
+
+  const sub = `${sessionIds.length} kandidat${ringkasan?.lowongan ? ` · ${ringkasan.lowongan}` : ''}`;
+
   return (
     <>
-      <Modal tutup={tutupAman} label="Kirim hasil ke user" tinggiTetap tahan={maju !== null}>
-        <div className="flex h-full flex-col">
-          <KepalaModal
-            judul="Kirim hasil ke user"
-            tutup={tutupAman}
-            keterangan={
-              ringkasan?.lowongan ? (
-                <>
-                  Lowongan <strong>{ringkasan.lowongan}</strong> · {sessionIds.length} kandidat
-                  tercentang
-                </>
-              ) : (
-                `${sessionIds.length} kandidat tercentang`
-              )
-            }
-          />
+      <Modal tutup={tutupAman} label="Kirim hasil ke user" lebar="kerja" tinggiTetap tahan={maju !== null}>
+        <Kepala judul="Kirim hasil ke user" sub={sub} tutup={tutupAman} />
 
-          <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
-            {error && (
-              <p className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-meta text-rose-700">
-                {error}
-              </p>
-            )}
+        <div className="min-h-0 flex-1 space-y-7 overflow-y-auto px-7 py-6">
+          {error && <p className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-meta text-rose-700">{error}</p>}
 
-            {!ringkasan && !error && (
-              <p className="text-meta text-tinta-redup">Memuat ringkasan…</p>
-            )}
+          {!ringkasan && !error && <p className="text-meta text-tinta-redup">Memuat ringkasan…</p>}
 
-            {ringkasan && kabar && (
-              <ul className="space-y-1 text-meta">
-                {kabar.map((b, i) => (
-                  <li
-                    key={i}
-                    className={b.startsWith('✓') ? 'text-brand-800' : 'text-rose-700'}
-                  >
-                    {b}
-                  </li>
-                ))}
-              </ul>
-            )}
+          {ringkasan && kabar && (
+            <ul className="space-y-1 text-meta">
+              {kabar.map((b, i) => (
+                <li key={i} className={b.startsWith('✓') ? 'text-brand-800' : 'text-rose-700'}>
+                  {b}
+                </li>
+              ))}
+            </ul>
+          )}
 
-            {ringkasan && !kabar && (
-              <>
+          {ringkasan && !kabar && (
+            <>
+              <Bagian
+                nomor={1}
+                judul="Pilih user penerima"
+                inti="Tiap kandidat dikirim dalam surat sendiri. Bagian yang boleh dibaca mengikuti “Terima hasil” tiap user."
+              >
                 {ringkasan.users.length === 0 ? (
                   <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-meta text-amber-900">
-                    Lowongan ini belum punya user. Tambahkan dulu di{' '}
-                    <strong>Pengaturan lowongan → Rincian</strong>.
+                    Lowongan ini belum punya user. Tambahkan dulu di <strong>Pengaturan lowongan → Rincian</strong>.
                   </p>
                 ) : (
-                  <>
-                    <p className="text-label font-semibold uppercase tracking-label text-soil">
-                      Penerima · {ringkasan.users.length} user lowongan ini
-                    </p>
-                    <ul className="mt-1.5 space-y-1.5">
-                      {ringkasan.users.map((u) => (
+                  <ul className="space-y-2.5">
+                    {ringkasan.users.map((u) => {
+                      const dicentang = pilihUser.includes(u.id);
+                      const terima =
+                        (
+                          [
+                            u.terimaPrescreening && LABEL_BAGIAN_PENDEK.PRESCREENING,
+                            terimaHasilTes(u) && 'Hasil tes',
+                          ].filter(Boolean) as string[]
+                        ).join(', ') || 'tidak ada';
+                      return (
                         <li key={u.id}>
-                          <label className="flex items-start gap-2 rounded-lg border border-zinc-200 bg-white px-3 py-2">
+                          <label
+                            className={`flex cursor-pointer items-start gap-2.5 rounded-xl border px-4 py-3 ${
+                              dicentang ? 'border-brand-600 bg-brand-25' : 'border-zinc-200 bg-white'
+                            }`}
+                          >
                             <input
                               type="checkbox"
-                              className="mt-0.5"
-                              checked={pilihUser.includes(u.id)}
+                              className="mt-0.5 h-4 w-4 shrink-0 accent-brand-600"
+                              checked={dicentang}
                               onChange={(e) =>
-                                setPilihUser((s) =>
-                                  e.target.checked ? [...s, u.id] : s.filter((x) => x !== u.id),
-                                )
+                                setPilihUser((s) => (e.target.checked ? [...s, u.id] : s.filter((x) => x !== u.id)))
                               }
                             />
-                            <span className="text-meta">
-                              <strong className="text-tinta">{u.nama}</strong>
-                              {u.peran ? (
-                                <span className="text-tinta-redup"> · {u.peran}</span>
-                              ) : null}
-                              <br />
-                              <span className="text-tinta-redup">{u.email}</span>
-                              <br />
-                              <span className="text-label text-tinta-redup">
-                                Terima hasil:{' '}
-                                {(
-                                  [
-                                    u.terimaPrescreening && LABEL_BAGIAN_PENDEK.PRESCREENING,
-                                    terimaHasilTes(u) && 'Hasil tes',
-                                  ].filter(Boolean) as string[]
-                                ).join(', ') || 'tidak ada'}
+                            <span className="min-w-0">
+                              <span className="block text-dasar font-medium text-tinta">
+                                {u.nama}
+                                {u.peran && <span className="font-normal text-tinta-redup"> · {u.peran}</span>}
                               </span>
+                              <span className="block break-all text-meta text-tinta-redup">{u.email}</span>
+                              <span className="mt-1 block text-meta text-tinta-redup">Boleh membaca: {terima}</span>
                             </span>
                           </label>
                         </li>
-                      ))}
-                    </ul>
-                  </>
+                      );
+                    })}
+                  </ul>
                 )}
+              </Bagian>
 
-                {rencana && (
-                  <div className="mt-4 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2">
-                    <p className="text-label font-semibold uppercase tracking-label text-soil">
-                      Yang akan dikirim
-                    </p>
-                    <p className="mt-0.5 text-meta text-zinc-700">
-                      <strong>{rencana.kirim.length} kandidat</strong> ·{' '}
-                      <strong>{rencana.jumlahSurat} surat</strong>
-                    </p>
-                    {rencana.kirim.length > 0 && (
-                      <ul className="mt-1 space-y-0.5">
-                        {rencana.kirim.map((k) => (
-                          <li key={k.sessionId} className="text-label leading-relaxed text-zinc-600">
-                            <strong>{k.nama}</strong> —{' '}
-                            {k.userIds
-                              .map((id) => {
-                                const u = ringkasan?.users.find((x) => x.id === id);
-                                const b = (k.bagian[id] ?? []).map((x) => LABEL_BAGIAN_PENDEK[x]).join(', ');
-                                return `${u?.nama ?? id} (${b})`;
-                              })
-                              .join(' · ')}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-
-                    {rencana.dilewati.length > 0 && (
-                      <>
-                        <p className="mt-3 text-label font-semibold uppercase tracking-label text-soil">
-                          Dilewati · {rencana.dilewati.length} orang
-                        </p>
-                        <ul className="mt-1 space-y-0.5">
-                          {rencana.dilewati.map((d) => (
-                            <li key={d.nama} className="text-label leading-relaxed text-zinc-600">
-                              • <strong>{d.nama}</strong> — {d.alasan}
-                            </li>
-                          ))}
-                        </ul>
-                      </>
-                    )}
-                  </div>
-                )}
-
-                <label className="mt-4 flex items-center gap-2 text-meta text-zinc-600">
-                  Link berlaku
+              <Bagian nomor={2} judul="Masa berlaku link">
+                <label className="flex items-center gap-2 text-dasar text-tinta">
                   <input
                     type="number"
                     min={MIN_HARI}
                     max={MAX_HARI}
                     value={hari}
                     onChange={(e) => setHari(Number(e.target.value))}
-                    className={`${KELAS_ISIAN} w-20 text-meta`}
+                    className={`${KELAS_ISIAN} w-20`}
+                    aria-label="Masa berlaku link (hari)"
                   />
-                  hari
+                  <span>hari sejak dikirim</span>
                 </label>
-                {masalahHari && <p className="mt-1 text-label text-rose-700">{masalahHari}</p>}
+                {masalahHari && <p className="mt-1 text-meta text-rose-700">{masalahHari}</p>}
+                <Info>Kalau ada hasil baru, kirim lagi dari sini dengan link yang sama.</Info>
+              </Bagian>
 
-                <p className="mt-3 text-label leading-relaxed text-tinta-redup">
-                  Tiap kandidat dikirim dalam <strong>surat sendiri</strong>. Kalau ada hasil baru, kirim
-                  lagi dari sini dengan link yang sama.
-                </p>
-              </>
-            )}
-          </div>
-
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-zinc-100 bg-zinc-50 px-6 py-4">
-            <span className="text-meta text-tinta-redup">
-              {maju ? `Mengirim ${maju.selesai}/${maju.total}… ${PESAN_TAHAN}` : ''}
-            </span>
-            <span className="flex gap-2">
-              <button
-                type="button"
-                onClick={tutupAman}
-                disabled={maju !== null}
-                className={kelasTombol('sekunder', 'sedang')}
-              >
-                {kabar ? 'Tutup' : 'Batal'}
-              </button>
-              {!kabar && (
-                <button
-                  type="button"
-                  disabled={!bolehKirim}
-                  onClick={() => setTanya(true)}
-                  className={kelasTombol('utama', 'sedang')}
-                >
-                  Kirim {rencana?.jumlahSurat ?? 0} surat
-                </button>
+              {rencana && (
+                <YangAkanTerjadi>
+                  <li>
+                    <strong>{rencana.jumlahSurat} surat</strong> untuk <strong>{rencana.kirim.length} kandidat</strong>
+                    , satu surat per kandidat per user.
+                  </li>
+                  {rencana.kirim.map((k) => (
+                    <li key={k.sessionId} className="break-words text-tinta-redup">
+                      <strong className="text-tinta">{k.nama}</strong> →{' '}
+                      {k.userIds
+                        .map((id) => {
+                          const u = ringkasan.users.find((x) => x.id === id);
+                          const b = (k.bagian[id] ?? []).map((x) => LABEL_BAGIAN_PENDEK[x]).join(', ');
+                          return `${u?.nama ?? id} (${b})`;
+                        })
+                        .join(' · ')}
+                    </li>
+                  ))}
+                  {rencana.dilewati.length > 0 && (
+                    <li>
+                      <Lipat ringkas={`${rencana.dilewati.length} kandidat dilewati — tidak dikirimi apa pun`}>
+                        <ul className="space-y-0.5">
+                          {rencana.dilewati.map((d) => (
+                            <li key={d.nama} className="text-meta text-tinta-redup">
+                              <strong className="text-tinta">{d.nama}</strong> — {d.alasan}
+                            </li>
+                          ))}
+                        </ul>
+                      </Lipat>
+                    </li>
+                  )}
+                  {/* Surat hasil ke user tidak bertembusan (lihat kirimHasilKeUser di mailer.ts). */}
+                  <li className="text-tinta-redup">HRD tidak menerima salinan surat ini.</li>
+                </YangAkanTerjadi>
               )}
-            </span>
-          </div>
+            </>
+          )}
         </div>
+
+        <Kaki>
+          {maju ? (
+            <span className="mr-auto text-meta text-tinta-redup">
+              Mengirim {maju.selesai}/{maju.total}… {PESAN_TAHAN}
+            </span>
+          ) : (
+            !kabar && <SebabMati>{sebabMati}</SebabMati>
+          )}
+          <button type="button" onClick={tutupAman} disabled={maju !== null} className={kelasTombol('sekunder', 'sedang')}>
+            {kabar ? 'Tutup' : 'Batal'}
+          </button>
+          {!kabar && (
+            <button
+              type="button"
+              disabled={!bolehKirim}
+              onClick={() => setTanya(true)}
+              className={kelasTombol('utama', 'sedang')}
+            >
+              Kirim {rencana?.jumlahSurat ?? 0} surat
+            </button>
+          )}
+        </Kaki>
       </Modal>
 
       {tanya && rencana && (

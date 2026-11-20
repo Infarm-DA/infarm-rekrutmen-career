@@ -11,7 +11,8 @@ import {
   tahapLabel,
 } from '@/lib/labels';
 import { tulisTanggal } from '@/lib/pipeline';
-import { pesanKeputusanTerkunci, TAB_BOLEH_PUTUSKAN, tahapRekrutmen } from '@/lib/tahap';
+import { pesanKeputusanTerkunci, TAB_BOLEH_PUTUSKAN, tahapRekrutmen, type TabLamaran } from '@/lib/tahap';
+import { KELAS_LENCANA, type NadaLencana } from '@/lib/lencana';
 import { bacaTabSatuLamaran } from '@/lib/hitung-tab';
 import { tabLamaranLabel } from '@/lib/labels';
 import { tulisWaktuWib } from '@/lib/kalender';
@@ -132,17 +133,34 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
 
   return (
     <div>
-      <Link href="/hrd" className="text-meta text-tinta-redup hover:text-tinta">
-        ← Semua kandidat
-      </Link>
+      {/* UX5 (20 November 2026): kembali ke Progress rekrutmen di TAB tempat
+          orangnya sekarang — tab dihitung `bacaTabSatuLamaran()`, aturan yang
+          sama dengan daftarnya. Sesi tanpa lamaran (link dari halaman Kandidat)
+          tidak punya tab, jadi tetap kembali ke Kandidat. */}
+      {posisiTab ? (
+        <Link href={`/hrd/lamaran?tab=${posisiTab.tab}`} className="text-meta text-tinta-redup hover:text-tinta">
+          ← Progress rekrutmen
+        </Link>
+      ) : (
+        <Link href="/hrd" className="text-meta text-tinta-redup hover:text-tinta">
+          ← Semua kandidat
+        </Link>
+      )}
 
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <h1 className="m-0 font-judul text-judul font-bold text-tinta">{namaTampil}</h1>
-        <Lencana kelas={badge.cls}>{badge.text}</Lencana>
-        {/* Tahap corong berdiri sendiri di sebelah status sesi: yang satu soal
-            linknya, yang satu soal orangnya. Sesi bisa "selesai" sementara
-            orangnya sudah bergabung — dua kabar yang berbeda. */}
-        <Lencana kelas={tahap.cls}>{tahap.text}</Lencana>
+        {posisiTab ? (
+          // Lencana = tab yang SAMA dengan di Progress rekrutmen, bukan status
+          // sesi mentah ("Selesai" untuk orang yang sudah di Offering).
+          <Lencana kelas={KELAS_LENCANA[nadaTab(posisiTab.tab)]}>{tabLamaranLabel[posisiTab.tab].text}</Lencana>
+        ) : (
+          <>
+            <Lencana kelas={badge.cls}>{badge.text}</Lencana>
+            {/* Sesi tanpa lamaran: tahap corong di sebelah status sesi — yang
+                satu soal linknya, yang satu soal orangnya. */}
+            <Lencana kelas={tahap.cls}>{tahap.text}</Lencana>
+          </>
+        )}
       </div>
 
       {/* Dua kolom di layar lebar (20 Oktober 2026, area kerja 1600px): kiri
@@ -262,7 +280,9 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
             </dl>
           </section>
 
-          <section className="space-y-3">
+          {/* `#tambah-waktu` = tujuan butir "Tambah waktu tes…" di menu ⋯ tab
+              Psikotes (H11): tombol "Tambah waktu" ada di tiap baris tes di sini. */}
+          <section id="tambah-waktu" className="scroll-mt-20 space-y-3">
             <div className="flex flex-wrap items-baseline justify-between gap-3">
               <h2 className="text-dasar font-bold text-tinta">
                 Tes dalam sesi ini
@@ -353,6 +373,14 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
       </div>
     </div>
   );
+}
+
+/** Warna lencana tab di judul halaman sesi — arti nada mengikuti `lencana.ts`. */
+function nadaTab(tab: TabLamaran): NadaLencana {
+  if (tab === 'BERGABUNG') return 'hijau';
+  if (tab === 'CADANGAN') return 'cokelat';
+  if (tab === 'TIDAK_LOLOS' || tab === 'MENGUNDURKAN_DIRI') return 'merah';
+  return 'netral';
 }
 
 function Row({ label, value }: { label: string; value?: string | null }) {

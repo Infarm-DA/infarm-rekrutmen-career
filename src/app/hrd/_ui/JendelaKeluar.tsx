@@ -26,6 +26,8 @@ import { bagiVersi, BATAS_EMAIL_SEKALI, pesanBatasEmail, periksaTemplateKiriman 
 import type { TabLamaran } from '@/lib/tahap';
 import { kabarTidakLolosUntuk, peringatanTidakLolos, type JalurTidakLolos, type KabarTidakLolos } from '@/lib/tidak-lolos';
 import { PESAN_GAGAL_MEMUAT, PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
+import { Bagian, Info, KartuPilih, Lipat, SebabMati, YangAkanTerjadi } from './PolaJendela';
+import { JendelaKerja, sebutanPesan } from './JendelaKerja';
 
 /**
  * Tidak lolos — 1 atau banyak kandidat (20 Oktober 2026, keputusan HRD
@@ -61,7 +63,8 @@ export type KandidatKeluar = {
   aksi: JalurTidakLolos;
 };
 
-const labelBagian = 'text-label font-semibold uppercase tracking-label text-soil';
+// Label isian huruf biasa (pola 3): label HURUF KAPITAL kecil dibuang dari jendela.
+const labelBagian = 'text-isi font-semibold text-tinta';
 
 export default function JendelaTidakLolos({
   kandidat: kandidatAwal,
@@ -220,7 +223,7 @@ export default function JendelaTidakLolos({
               { jenis: 'PENOLAKAN', saluran, perihal: saluran === 'EMAIL' ? p.perihal : null, isi: p.isi },
               { namaTesTambahan: namaTes, untukKirim: true },
             );
-            const awalan = saluran === 'WHATSAPP' && daftarVersi.length > 1 ? `${versiDari(vid).sebutan}: ` : '';
+            const awalan = saluran === 'WHATSAPP' && daftarVersi.length > 1 ? `${sebutanPesan(versiDari(vid).sebutan, Math.max(0, daftarVersi.findIndex((v) => v.id === versiDari(vid).id)))}: ` : '';
             acc.tolak.push(...h.tolak.map((m) => awalan + m));
             acc.peringatan.push(...h.peringatan.map((m) => awalan + m));
             return acc;
@@ -341,27 +344,53 @@ export default function JendelaTidakLolos({
   }
 
   const lowonganDipakai = lowongan ?? [];
+  const tahapTeks = tabLamaranLabel[tahap].text;
+  /** Yang benar-benar menerima surat: email menyala + punya alamat. */
+  const jumlahEmail = kabar === 'EMAIL' && penolakanMenyala ? kandidat.filter((k) => k.email).length : 0;
+  const adaWaBerversi = kabar === 'WHATSAPP' && daftarVersi.length > 1;
+  /** Alasan yang diisi per baris — Lipat "Atur per kandidat" terbuka sendiri kalau ada. */
+  const adaAlasanPer = Object.values(alasanPer).some(Boolean);
+
+  /**
+   * Sebab tombol mati (pola 6): SATU kalimat jingga di kiri kaki, bukan daftar
+   * nama sepanjang baris — namanya di tooltip, dan di tabel "Atur per kandidat".
+   */
+  const sebabMati =
+    belumDipetakan.length > 0 ? (
+      <span title={belumDipetakan.map((k) => k.nama).join(', ')}>
+        {banyak ? `${belumDipetakan.length} kandidat belum punya posisi` : 'Posisi belum dipilih'}
+      </span>
+    ) : tanpaAlasan.length > 0 ? (
+      <span title={tanpaAlasan.map((k) => k.nama).join(', ')}>
+        {banyak && alasanKode === '' && tanpaAlasan.length === kandidat.length
+          ? 'Alasan belum dipilih'
+          : banyak
+            ? `${tanpaAlasan.length} kandidat belum punya alasan`
+            : 'Alasan belum dipilih'}
+      </span>
+    ) : masalahPesan.tolak.length > 0 ? (
+      'Pesan belum bisa dikirim: lihat yang merah di bagian Pesan.'
+    ) : lewatBatasEmail ? (
+      `Lebih dari ${BATAS_EMAIL_SEKALI} email sekaligus.`
+    ) : null;
+
+  /** Label tombol akhir = akibatnya (pola 6). */
+  const labelTandai =
+    kabar === 'WHATSAPP'
+      ? 'Tandai tidak lolos & buka antrean WhatsApp'
+      : jumlahEmail > 0
+        ? `Tandai tidak lolos & kirim ${jumlahEmail === 1 ? 'email' : `${jumlahEmail} email`}`
+        : banyak
+          ? `Tandai ${kandidat.length} kandidat tidak lolos`
+          : 'Tandai tidak lolos';
+  let nomorBagian = 0;
+  const nomor = () => ++nomorBagian;
 
   return (
-    <Modal
+    <JendelaKerja
       tutup={mintaTutup}
-      label="Tidak lolos"
-      tinggiTetap
       judul="Tidak lolos"
-      keterangan={`${kandidat.length} kandidat · tahap ${tabLamaranLabel[tahap].text}`}
-      keteranganKaki={
-        belumDipetakan.length > 0 ? (
-          <span className="font-semibold text-amber-800">
-            Posisi belum dipilih: {belumDipetakan.map((k) => k.nama).join(', ')}
-          </span>
-        ) : tanpaAlasan.length > 0 ? (
-          <span className="font-semibold text-amber-800">
-            Alasan belum dipilih{banyak ? `: ${tanpaAlasan.map((k) => k.nama).join(', ')}` : ''}
-          </span>
-        ) : (
-          `Kandidat pindah ke tab Tidak lolos, tercatat “gugur di ${tabLamaranLabel[tahap].text}”.`
-        )
-      }
+      sub={`${banyak ? `${kandidat.length} kandidat` : (kandidat[0]?.nama ?? '')} · tahap ${tahapTeks}`}
       kaki={
         periksa ? (
           <>
@@ -373,13 +402,12 @@ export default function JendelaTidakLolos({
               disabled={sibuk || !sudahDiperiksa}
               className={kelasTombol('bahaya', 'sedang')}
             >
-              {sibuk
-                ? `Mengerjakan${maju ? ` ${maju.selesai}/${maju.total}` : ''}…`
-                : `Tidak loloskan ${kandidat.length} kandidat`}
+              {sibuk ? `Mengerjakan${maju ? ` ${maju.selesai}/${maju.total}` : ''}…` : labelTandai}
             </button>
           </>
         ) : (
           <>
+            <SebabMati>{sebabMati}</SebabMati>
             <button onClick={mintaTutup} className={kelasTombol('sekunder', 'sedang')}>
               Batal
             </button>
@@ -388,20 +416,28 @@ export default function JendelaTidakLolos({
                 setSudahDiperiksa(false);
                 setPeriksa(true);
               }}
-              disabled={sibuk || alasanKosong || lowongan === null || lewatBatasEmail || masalahPesan.tolak.length > 0}
+              disabled={sibuk || sebabMati !== null || lowongan === null}
               className={kelasTombol('bahayaGaris', 'sedang')}
             >
-              Periksa sebelum menandai…
+              Periksa sebelum menandai
             </button>
           </>
         )
       }
     >
+      <div className="space-y-6">
       {dilewati.length > 0 && (
         <KotakPeringatan>
           <p className="m-0">
-            <strong>{dilewati.length} dilewati</strong> — tidak ikut ditandai: {dilewati.join(' · ')}
+            <strong>{dilewati.length} kandidat dilewati</strong> dan tidak ikut ditandai.
           </p>
+          <Lipat ringkas="Lihat siapa dan sebabnya">
+            <ul className="m-0 list-disc space-y-0.5 pl-5 text-meta">
+              {dilewati.map((d) => (
+                <li key={d}>{d}</li>
+              ))}
+            </ul>
+          </Lipat>
         </KotakPeringatan>
       )}
       {periksa ? (
@@ -427,7 +463,7 @@ export default function JendelaTidakLolos({
           }
         />
       ) : (
-      <div className="space-y-5">
+      <>
         <PeringatanCekNama daftar={cekNama} ubahData={ubahData} />
         <PeringatanDuaHrd
           lamaranIds={kandidat.map((k) => k.id)}
@@ -435,64 +471,11 @@ export default function JendelaTidakLolos({
           namaKandidat={new Map(kandidat.map((k) => [k.id, k.nama]))}
         />
         {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{error}</p>}
-        <ul className="flex flex-wrap gap-1.5">
-          {kandidat.map((k) => (
-            <li key={k.id} className="flex items-center gap-1.5 rounded-full bg-zinc-100 px-2.5 py-0.5 text-isi text-tinta">
-              {k.nama} {/* T026: nama kembar dibedakan dengan emailnya. */}<EmailPembeda nama={k.nama} email={k.email} kembar={namaKembar(kandidat)} />
-              {/* Alasan kandidat ini (9g): kosong = ikut alasan untuk semua. */}
-              {banyak && (
-                <select
-                  value={alasanPer[k.id] ?? ''}
-                  onChange={(e) =>
-                    setAlasanPer((s) => ({ ...s, [k.id]: e.target.value as KodeAlasanTidakLolos | '' }))
-                  }
-                  disabled={sibuk}
-                  aria-label={`Alasan untuk ${k.nama}`}
-                  className="max-w-[12rem] rounded-full border border-zinc-300 bg-white px-1.5 py-0 text-meta"
-                >
-                  <option value="">alasan: ikut semua</option>
-                  {KODE_ALASAN_TIDAK_LOLOS.map((kode) => (
-                    <option key={kode} value={kode}>
-                      {LABEL_ALASAN_TIDAK_LOLOS[kode]}
-                    </option>
-                  ))}
-                </select>
-              )}
-              {/* Versi WhatsApp kandidat ini — rotasi, boleh diganti. */}
-              {kabar === 'WHATSAPP' && daftarVersi.length > 1 && (
-                <select
-                  value={versiDari(versiKandidat[k.id]).id ?? ''}
-                  onChange={(e) => setVersiKandidat((s) => ({ ...s, [k.id]: e.target.value || null }))}
-                  disabled={sibuk}
-                  aria-label={`Versi pesan untuk ${k.nama}`}
-                  className="rounded-full border border-zinc-300 bg-white px-1.5 py-0 text-meta"
-                >
-                  {daftarVersi.map((v) => (
-                    <option key={v.id ?? '-'} value={v.id ?? ''}>
-                      {v.sebutan}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </li>
-          ))}
-        </ul>
-        {kabar === 'WHATSAPP' && daftarVersi.length > 1 && (
-          <p className="-mt-3 text-meta text-tinta-redup">
-            Versi pesan dibagi bergiliran. Ganti per kandidat kalau perlu.
-          </p>
-        )}
 
         {pemetaan && (
-          <div className="space-y-3">
-            <p className={labelBagian}>
-              Posisi <span className="text-rose-600">*</span>{' '}
-              <span className="normal-case tracking-normal text-meta font-normal text-tinta-redup">
-                (supaya tercatat di lowongan mana)
-              </span>
-            </p>
+          <Bagian nomor={nomor()} judul="Posisi" inti="Supaya tercatat gugur di lowongan mana.">
             {pemetaan.lowongan.length === 0 && (
-              <p className="-mt-2 text-meta text-rose-700">
+              <p className="mb-2 text-meta text-rose-700">
                 Belum ada lowongan. Buat dulu lewat “Buka lowongan baru” di Pengaturan lowongan.
               </p>
             )}
@@ -507,73 +490,155 @@ export default function JendelaTidakLolos({
                 }
               />
             )}
-            <table className="w-full table-fixed border-collapse text-isi">
+            <table className="mt-2 w-full table-fixed border-collapse text-isi">
               <tbody>
-                {pemetaan.kandidat.map((k) => (
-                  <tr key={k.id} className="align-top">
-                    <td className="w-[38%] border-b border-zinc-100 py-2.5 pr-3">
-                      <p className="font-semibold text-tinta">{k.nama}</p>
-                      {k.subjek && <p className="mt-0.5 break-words text-meta text-tinta-redup">{k.subjek}</p>}
-                    </td>
-                    <td className="border-b border-zinc-100 py-2.5">
-                      <PilihPosisiKandidat
-                        kandidat={k}
-                        lowongan={pemetaan.lowongan}
-                        nilai={posisiPilih[k.id] ?? ''}
-                        ubah={(id) => setPosisiPilih((x) => ({ ...x, [k.id]: id }))}
-                      />
-                    </td>
-                  </tr>
-                ))}
+                {pemetaan.kandidat
+                  .filter((k) => !dikeluarkan.includes(k.id))
+                  .map((k) => (
+                    <tr key={k.id} className="align-top">
+                      <td className="w-[38%] border-b border-zinc-100 py-2.5 pr-3">
+                        <p className="font-semibold text-tinta">{k.nama}</p>
+                        {k.subjek && <p className="mt-0.5 break-words text-meta text-tinta-redup">{k.subjek}</p>}
+                      </td>
+                      <td className="border-b border-zinc-100 py-2.5">
+                        <PilihPosisiKandidat
+                          kandidat={k}
+                          lowongan={pemetaan.lowongan}
+                          nilai={posisiPilih[k.id] ?? ''}
+                          ubah={(id) => setPosisiPilih((x) => ({ ...x, [k.id]: id }))}
+                        />
+                      </td>
+                    </tr>
+                  ))}
               </tbody>
             </table>
-          </div>
+          </Bagian>
         )}
 
-        <PilihAlasanTidakLolos nilai={alasanKode} ubah={setAlasanKode} />
-        {banyak && (
-          <p className="-mt-3 text-meta text-tinta-redup">
-            Alasan ini berlaku untuk semua kandidat. Ganti per kandidat lewat pilihan di samping namanya.
-          </p>
-        )}
-        {catatanTambahan && (
-          <p className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-isi text-zinc-700">
-            <span className={labelBagian}>Catatan dari jendela tinjauan</span>
-            <span className="mt-1 block whitespace-pre-wrap">{catatanTambahan}</span>
-            <span className="mt-1 block text-meta text-tinta-redup">Disimpan bersama alasan. Tidak dikirim ke kandidat.</span>
-          </p>
-        )}
+        {/* Alasan (9g): satu pilihan untuk semua di atas — itu yang menonjol;
+            pengecualian per kandidat dilipat di tabel. */}
+        <Bagian
+          nomor={nomor()}
+          judul="Alasan"
+          inti={banyak ? 'Satu alasan untuk semua kandidat. Bisa diganti per kandidat di bawahnya.' : undefined}
+        >
+          <PilihAlasanTidakLolos
+            nilai={alasanKode}
+            ubah={setAlasanKode}
+            label={banyak ? 'Alasan untuk semua kandidat' : 'Alasan tidak lolos'}
+          />
+          {banyak && (
+            <Lipat
+              terbuka={adaAlasanPer || adaWaBerversi}
+              ringkas={`Atur per kandidat (${kandidat.length})${
+                adaAlasanPer ? ` · ${Object.values(alasanPer).filter(Boolean).length} alasan diganti` : ''
+              }`}
+            >
+              <div className="max-h-72 overflow-y-auto rounded-xl border border-zinc-200">
+                <table className="w-full table-fixed border-collapse text-isi">
+                  <thead className="sticky top-0 bg-zinc-50 text-left text-meta text-tinta-redup">
+                    <tr>
+                      <th className="w-[38%] px-3 py-2 font-semibold">Kandidat</th>
+                      <th className="px-3 py-2 font-semibold">Alasan</th>
+                      {adaWaBerversi && <th className="w-[24%] px-3 py-2 font-semibold">Pesan WhatsApp</th>}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {kandidat.map((k) => (
+                      <tr key={k.id} className="border-t border-zinc-100 align-middle">
+                        <td className="px-3 py-1.5">
+                          <span className="font-medium text-tinta">{k.nama}</span>{' '}
+                          {/* T026: nama kembar dibedakan dengan emailnya. */}
+                          <EmailPembeda nama={k.nama} email={k.email} kembar={namaKembar(kandidat)} />
+                        </td>
+                        <td className="px-3 py-1.5">
+                          {/* Kosong = ikut alasan untuk semua (9g). */}
+                          <select
+                            value={alasanPer[k.id] ?? ''}
+                            onChange={(e) =>
+                              setAlasanPer((s) => ({ ...s, [k.id]: e.target.value as KodeAlasanTidakLolos | '' }))
+                            }
+                            disabled={sibuk}
+                            aria-label={`Alasan untuk ${k.nama}`}
+                            className={`${KELAS_ISIAN} w-full py-1 text-meta ${
+                              alasanUntuk(k.id) === '' ? 'border-amber-400' : ''
+                            }`}
+                          >
+                            <option value="">
+                              {alasanKode ? `Sama (${LABEL_ALASAN_TIDAK_LOLOS[alasanKode]})` : '— Pilih alasan —'}
+                            </option>
+                            {KODE_ALASAN_TIDAK_LOLOS.map((kode) => (
+                              <option key={kode} value={kode}>
+                                {LABEL_ALASAN_TIDAK_LOLOS[kode]}
+                              </option>
+                            ))}
+                          </select>
+                        </td>
+                        {adaWaBerversi && (
+                          <td className="px-3 py-1.5">
+                            {/* Pesan WhatsApp kandidat ini — dibagi bergiliran, boleh diganti. */}
+                            <select
+                              value={versiDari(versiKandidat[k.id]).id ?? ''}
+                              onChange={(e) => setVersiKandidat((s) => ({ ...s, [k.id]: e.target.value || null }))}
+                              disabled={sibuk}
+                              aria-label={`Pesan untuk ${k.nama}`}
+                              className={`${KELAS_ISIAN} w-full py-1 text-meta`}
+                            >
+                              {daftarVersi.map((v, i) => (
+                                <option key={v.id ?? '-'} value={v.id ?? ''}>
+                                  {sebutanPesan(v.sebutan, i)}
+                                </option>
+                              ))}
+                            </select>
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Lipat>
+          )}
+          {catatanTambahan && (
+            <div className="mt-3 rounded-xl bg-zinc-50 px-3 py-2.5 text-isi text-zinc-700">
+              <p className="m-0 font-medium text-tinta">Catatan dari jendela tinjauan</p>
+              <p className="m-0 mt-1 whitespace-pre-wrap">{catatanTambahan}</p>
+              <Info className="m-0 mt-1">Disimpan bersama alasan. Tidak dikirim ke kandidat.</Info>
+            </div>
+          )}
+        </Bagian>
 
-        <div>
-          <p className={labelBagian}>Kabari kandidat lewat</p>
-          <div className="mt-1.5">
-            <SaklarSegmen
-              label="Kabari kandidat lewat"
-              nilai={kabar}
-              onPilih={setKabar}
-              pilihan={[
-                { kunci: 'EMAIL', teks: 'Email', mati: !penolakanMenyala, title: penolakanMenyala ? undefined : 'Surat penolakan lewat email sedang dimatikan.' },
-                { kunci: 'WHATSAPP', teks: 'WhatsApp' },
-                { kunci: 'TIDAK', teks: 'Tidak dikabari' },
-              ]}
+        <Bagian nomor={nomor()} judul="Kabari kandidat">
+          <div role="radiogroup" aria-label="Kabari kandidat" className="grid gap-2 sm:grid-cols-3">
+            <KartuPilih
+              aktif={kabar === 'EMAIL'}
+              mati={!penolakanMenyala}
+              onPilih={() => setKabar('EMAIL')}
+              judul="Email"
+              ket={penolakanMenyala ? 'Dikirim aplikasi. Tercatat terkirim atau gagal.' : 'Surat penolakan sedang dimatikan.'}
+            />
+            <KartuPilih
+              aktif={kabar === 'WHATSAPP'}
+              onPilih={() => setKabar('WHATSAPP')}
+              judul="WhatsApp"
+              ket="Antrean yang Anda buka dan kirim sendiri. Tanpa catatan terkirim."
+            />
+            <KartuPilih
+              aktif={kabar === 'TIDAK'}
+              onPilih={() => setKabar('TIDAK')}
+              judul="Tidak dikabari"
+              ket="Hanya dicatat di aplikasi."
             />
           </div>
-          <p className="mt-1.5 text-meta text-tinta-redup">
-            {kabar === 'EMAIL'
-              ? 'Tercatat terkirim atau gagal.'
-              : kabar === 'WHATSAPP'
-                ? 'Antrean yang Anda buka satu per satu. Tidak ada catatan terkirim.'
-                : 'Hanya dicatat di aplikasi.'}
-            {!penolakanMenyala && ' Surat penolakan lewat email sedang dimatikan.'}
-          </p>
           {lewatBatasEmail && (
             <p className="mt-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">
               {pesanBatasEmail(kandidat.length)}
             </p>
           )}
-        </div>
+        </Bagian>
 
         {kabar !== 'TIDAK' && lowonganDipakai.length > 0 && (
+          <Bagian nomor={nomor()} judul="Pesan">
           <PesanPerLowongan
             jenis="PENOLAKAN"
             saluran={saluran}
@@ -593,45 +658,74 @@ export default function JendelaTidakLolos({
               saluran === 'WHATSAPP' && daftarVersi.length > 1
                 ? () => (
                     <SaklarSegmen
-                      label="Versi yang ditinjau"
+                      label="Pesan yang ditinjau"
                       nilai={versiDari(versiTampil).id ?? ''}
                       onPilih={(id) => setVersiTampil(id || null)}
-                      pilihan={daftarVersi.map((v) => ({
+                      pilihan={daftarVersi.map((v, i) => ({
                         kunci: v.id ?? '',
-                        teks: `${v.sebutan ?? 'Bawaan'}${pesan[kunciPesan(v.id)] ? ' •' : ''}`,
+                        teks: `${sebutanPesan(v.sebutan, i)}${pesan[kunciPesan(v.id)] ? ' •' : ''}`,
                       }))}
                     />
                   )
                 : undefined
             }
           />
-        )}
-        {masalahPesan.tolak.length > 0 && (
-          <ul className="list-disc space-y-0.5 rounded-xl border border-rose-200 bg-rose-50 p-3 pl-7 text-isi text-rose-700">
-            {masalahPesan.tolak.map((m) => (
-              <li key={m}>{m}</li>
-            ))}
-          </ul>
-        )}
-        {/* Satu kotak berdaftar, sama dengan jendela kirim (audit copy batch 2):
-            kotak berwarna satu-satunya di jendela Tidak lolos. */}
-        {masalahPesan.peringatan.length > 0 && (
-          <KotakPeringatan>
-            <div>
-              <p>
-                <strong>Pesan tetap bisa dikirim, tapi perhatikan:</strong>
-              </p>
-              <ul className="mt-1 list-disc space-y-1 pl-5">
-                {masalahPesan.peringatan.map((m) => (
-                  <li key={m}>{m}</li>
-                ))}
-              </ul>
+          {adaWaBerversi && (
+            <Info>Pesan WhatsApp dibagi bergiliran ke kandidat. Ganti per kandidat lewat “Atur per kandidat”.</Info>
+          )}
+          {masalahPesan.tolak.length > 0 && (
+            <ul className="mt-3 list-disc space-y-0.5 rounded-xl border border-rose-200 bg-rose-50 p-3 pl-7 text-isi text-rose-700">
+              {masalahPesan.tolak.map((m) => (
+                <li key={m}>{m}</li>
+              ))}
+            </ul>
+          )}
+          {/* Satu kotak berdaftar, sama dengan jendela kirim (audit copy batch 2). */}
+          {masalahPesan.peringatan.length > 0 && (
+            <div className="mt-3">
+            <KotakPeringatan>
+              <div>
+                <p>
+                  <strong>Pesan tetap bisa dikirim, tapi perhatikan:</strong>
+                </p>
+                <ul className="mt-1 list-disc space-y-1 pl-5">
+                  {masalahPesan.peringatan.map((m) => (
+                    <li key={m}>{m}</li>
+                  ))}
+                </ul>
+              </div>
+            </KotakPeringatan>
             </div>
-          </KotakPeringatan>
+          )}
+          </Bagian>
         )}
-      </div>
+
+        {/* Pola 5. Surat penolakan TIDAK memberi salinan ke HRD (`kirimPenolakan`
+            di mailer.ts tanpa tembusan) — dikatakan supaya tidak dicari. */}
+        <YangAkanTerjadi>
+          <li>
+            {banyak ? `${kandidat.length} kandidat` : 'Kandidat'} pindah ke tab Tidak lolos, tercatat “gugur di{' '}
+            {tahapTeks}”.
+          </li>
+          {kabar === 'EMAIL' && penolakanMenyala && (
+            <>
+              <li>
+                {jumlahEmail} kandidat menerima email penolakan. Tidak ada salinan ke HRD; yang gagal muncul di Surat
+                belum terkirim.
+              </li>
+              {jumlahEmail < kandidat.length && (
+                <li>{kandidat.length - jumlahEmail} kandidat tanpa alamat email tidak menerima surat.</li>
+              )}
+            </>
+          )}
+          {kabar === 'WHATSAPP' && <li>Antrean WhatsApp terbuka. Anda membuka dan mengirim pesannya satu per satu.</li>}
+          {kabar === 'TIDAK' && <li>Kandidat tidak dikabari apa pun.</li>}
+          <li>Alasan hanya untuk HRD, tidak pernah ikut ke pesan kandidat.</li>
+        </YangAkanTerjadi>
+      </>
       )}
-    </Modal>
+      </div>
+    </JendelaKerja>
   );
 }
 
@@ -721,7 +815,7 @@ export function KonfirmasiTidakLolos({
       </p>
       <div className="max-h-72 overflow-y-auto rounded-xl border border-zinc-200">
         <table className="w-full table-fixed border-collapse text-isi">
-          <thead className="sticky top-0 bg-zinc-50 text-left text-label uppercase tracking-kolom text-tinta-redup">
+          <thead className="sticky top-0 bg-zinc-50 text-left text-meta text-tinta-redup">
             <tr>
               <th className="w-[34%] px-3 py-2 font-semibold">Nama</th>
               <th className="px-3 py-2 font-semibold">Alasan</th>
@@ -827,7 +921,7 @@ export function JendelaKonfirmasiTidakLolos({
             Kembali
           </button>
           <button onClick={onLanjut} disabled={sibuk || !sudahDiperiksa} className={kelasTombol('bahaya', 'sedang')}>
-            {sibuk ? 'Mengerjakan…' : 'Tidak loloskan 1 kandidat'}
+            {sibuk ? 'Mengerjakan…' : penolakanMenyala && kandidat.email ? 'Tandai tidak lolos & kirim email' : 'Tandai tidak lolos'}
           </button>
         </>
       }

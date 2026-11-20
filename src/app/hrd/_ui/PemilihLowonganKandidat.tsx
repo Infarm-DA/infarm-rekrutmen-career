@@ -103,7 +103,7 @@ export function TerapkanPosisiSemua({
   return (
     <div className="flex flex-wrap items-end gap-2">
       <label className="min-w-[14rem] flex-auto">
-        <span className="text-label font-semibold uppercase tracking-label text-soil">
+        <span className="text-isi font-medium text-tinta">
           Terapkan satu posisi ke semua (opsional)
         </span>
         <Pilihan value={nilai} onChange={(e) => ubah(e.target.value)} className={`${KELAS_ISIAN} mt-1 w-full`}>

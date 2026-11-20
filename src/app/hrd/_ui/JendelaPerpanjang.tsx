@@ -3,10 +3,11 @@
 import { IsianTanggal } from '@/app/_ui/IsianTanggal';
 import { useEffect, useState } from 'react';
 import { PESAN_KONEKSI_PUTUS } from '@/lib/galat-klien';
-import Modal from './Modal';
+import { JendelaKerja } from './JendelaKerja';
+import { Bagian, Info, Lipat, SebabMati, YangAkanTerjadi } from './PolaJendela';
 import PilihJam from './PilihJam';
 import { kelasTombol } from './Tombol';
-import { KELAS_ISIAN, KELAS_LABEL } from './Isian';
+import { KELAS_ISIAN } from './Isian';
 import { BATAS_ALASAN_PERPANJANG, JAM_TENGGAT_BAWAAN, periksaTenggatBaru } from '@/lib/sesi-buka';
 
 /**
@@ -111,14 +112,24 @@ export default function JendelaPerpanjang({
     else tutup();
   };
 
+  /** Sebab tombol mati (pola 6) — satu kalimat di kiri kaki. */
+  const sebabMati = hasil
+    ? null
+    : ditolakSesi
+      ? 'Link ini tidak bisa diperpanjang.'
+      : !cekTenggat.ok
+        ? cekTenggat.pesan
+        : terlaluPanjang
+          ? `Alasan paling panjang ${BATAS_ALASAN_PERPANJANG} huruf.`
+          : null;
+  const tenggatBaruTampil = cekTenggat.ok ? `${tanggalTampil(tanggal)} pukul ${jam} WIB` : null;
+
   return (
-    <Modal
+    <JendelaKerja
       tutup={tutupJendela}
       tahan={sibuk}
-      label="Perpanjang link"
       judul="Perpanjang link"
-      keterangan={`${nama} · ${sebutan}`}
-      keteranganKaki={hasil ? 'Link tetap sama. Kandidat memakai link yang sudah diterimanya.' : 'Tidak ada pesan yang dikirim.'}
+      sub={`${nama} · ${sebutan}`}
       kaki={
         hasil ? (
           <button onClick={tutupJendela} className={kelasTombol('utama', 'sedang')}>
@@ -126,90 +137,116 @@ export default function JendelaPerpanjang({
           </button>
         ) : (
           <>
+            <SebabMati>{sebabMati}</SebabMati>
             <button onClick={tutupJendela} disabled={sibuk} className={kelasTombol('sekunder', 'sedang')}>
               Batal
             </button>
             <button
               onClick={() => void simpan()}
-              disabled={sibuk || !siap || !cekTenggat.ok || terlaluPanjang}
+              disabled={sibuk || !siap || sebabMati !== null}
               className={kelasTombol('utama', 'sedang')}
             >
-              {sibuk ? 'Menyimpan…' : 'Perpanjang'}
+              {sibuk ? 'Menyimpan…' : 'Perpanjang link'}
             </button>
           </>
         )
       }
     >
-      <div className="space-y-4">
-        {error && <p className="m-0 text-meta text-rose-700">{error}</p>}
+      <div className="space-y-6">
+        {error && <p className="m-0 rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{error}</p>}
 
         {hasil ? (
-          <>
-            <p className="m-0 text-isi text-tinta">
-              Berlaku sampai <strong>{waktuWib(hasil.expiresAt)}</strong>. Linknya tetap sama. Kalau kandidat
-              kehilangan pesannya, salin dan kirim lagi dari sini.
-            </p>
+          <Bagian
+            judul="Link diperpanjang"
+            inti={
+              <>
+                Berlaku sampai <strong className="text-tinta">{waktuWib(hasil.expiresAt)}</strong>. Linknya tetap sama;
+                kalau kandidat kehilangan pesannya, salin dan kirim lagi dari sini.
+              </>
+            }
+          >
             <div className="flex gap-2">
               <input readOnly value={hasil.link} onFocus={(e) => e.target.select()} className={`${KELAS_ISIAN} min-w-0 flex-1`} />
               <button onClick={() => void salin()} className={kelasTombol('sekunder', 'sedang')}>
                 {tersalin ? 'Tersalin' : 'Salin'}
               </button>
             </div>
-            <p className="m-0 text-meta text-tinta-redup">Pembukaan link ini tercatat beserta nama Anda.</p>
-          </>
+            <Info>Pembukaan link ini tercatat beserta nama Anda.</Info>
+          </Bagian>
         ) : (
           <>
-            <p className="m-0 text-isi text-tinta">
-              Tenggat sekarang:{' '}
-              <strong>{tenggatSekarang ? waktuWib(tenggatSekarang) : sasaran.jenis === 'SESI' ? 'membaca…' : '—'}</strong>
-              {sasaran.jenis === 'SESI' && sesi?.kedaluwarsa ? ' (sudah kedaluwarsa)' : ''}
-              {/* T072: tanpa titik sesudah "membaca…" (titik ganda). */}
-              {tenggatSekarang || sasaran.jenis !== 'SESI' ? '.' : ''}
-            </p>
-            {ditolakSesi && (
-              <p className="m-0 rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">{ditolakSesi}</p>
-            )}
-            {sasaran.jenis === 'SESI' && sesi?.bisa && sesi.tetapTertutup.length > 0 && (
-              <p className="m-0 text-meta text-tinta-redup">
-                Tetap tertutup (sudah selesai): {sesi.tetapTertutup.join(', ')}. Yang bisa dikerjakan:{' '}
-                {sesi.akanTerbuka.join(', ')}.
-              </p>
-            )}
-            <div className="flex flex-wrap items-end gap-3">
-              <label className="block">
-                <span className={KELAS_LABEL}>Tenggat baru</span>
-                <IsianTanggal
-                  value={tanggal}
-                  onChange={(v) => setTanggal(v)}
-                  className={`${KELAS_ISIAN} mt-1 block`}
+            <Bagian
+              nomor={1}
+              judul="Tenggat baru"
+              inti={
+                <>
+                  Sekarang:{' '}
+                  <strong className="text-tinta">
+                    {tenggatSekarang ? waktuWib(tenggatSekarang) : sasaran.jenis === 'SESI' ? 'membaca…' : '—'}
+                  </strong>
+                  {sasaran.jenis === 'SESI' && sesi?.kedaluwarsa ? ' (sudah kedaluwarsa)' : ''}
+                  {/* T072: tanpa titik sesudah "membaca…" (titik ganda). */}
+                  {tenggatSekarang || sasaran.jenis !== 'SESI' ? '.' : ''}
+                </>
+              }
+            >
+              {ditolakSesi && (
+                <p className="mb-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">{ditolakSesi}</p>
+              )}
+              <div className="flex flex-wrap items-end gap-3">
+                <label className="block">
+                  <span className="text-isi font-medium text-tinta">Tanggal</span>
+                  <IsianTanggal
+                    value={tanggal}
+                    onChange={(v) => setTanggal(v)}
+                    className={`${KELAS_ISIAN} mt-1 block`}
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-isi font-medium text-tinta">Jam</span>
+                  <PilihJam nilai={jam} onUbah={setJam} menitAkhir />
+                </label>
+              </div>
+              {sasaran.jenis === 'SESI' && sesi?.bisa && sesi.tetapTertutup.length > 0 && (
+                <Info>
+                  Tetap tertutup (sudah selesai): {sesi.tetapTertutup.join(', ')}. Yang bisa dikerjakan:{' '}
+                  {sesi.akanTerbuka.join(', ')}.
+                </Info>
+              )}
+              <Lipat ringkas="Tambah alasan (opsional)" terbuka={alasan.length > 0}>
+                <textarea
+                  value={alasan}
+                  onChange={(e) => setAlasan(e.target.value)}
+                  rows={2}
+                  maxLength={BATAS_ALASAN_PERPANJANG + 50}
+                  aria-label="Alasan memperpanjang"
+                  className={`${KELAS_ISIAN} w-full`}
                 />
-              </label>
-              <label className="block">
-                <span className={KELAS_LABEL}>Jam</span>
-                <PilihJam nilai={jam} onUbah={setJam} menitAkhir />
-              </label>
-            </div>
-            {!cekTenggat.ok && <p className="m-0 text-meta text-amber-800">{cekTenggat.pesan}</p>}
-            <label className="block">
-              <span className={KELAS_LABEL}>
-                Alasan <span className="font-normal normal-case tracking-normal text-tinta-redup">(opsional)</span>
-              </span>
-              <textarea
-                value={alasan}
-                onChange={(e) => setAlasan(e.target.value)}
-                rows={2}
-                maxLength={BATAS_ALASAN_PERPANJANG + 50}
-                className={`${KELAS_ISIAN} mt-1 w-full`}
-              />
-            </label>
-            {terlaluPanjang && <p className="m-0 text-meta text-amber-800">Alasan paling panjang {BATAS_ALASAN_PERPANJANG} huruf.</p>}
-            <p className="m-0 text-meta text-tinta-redup">
-              Yang tercatat otomatis: siapa, kapan, tenggat lama → baru.
-            </p>
+              </Lipat>
+            </Bagian>
+
+            <YangAkanTerjadi>
+              <li>
+                {tenggatBaruTampil
+                  ? `Link yang sama tetap berlaku sampai ${tenggatBaruTampil}.`
+                  : 'Link yang sama tetap berlaku sampai tenggat baru.'}
+              </li>
+              <li>Tidak ada pesan yang dikirim ke kandidat.</li>
+              <li>Tercatat otomatis: siapa, kapan, tenggat lama → baru.</li>
+            </YangAkanTerjadi>
           </>
         )}
       </div>
-    </Modal>
+    </JendelaKerja>
+  );
+}
+
+/** "27 November 2026" dari `YYYY-MM-DD` — hanya tampilan. */
+function tanggalTampil(ymd: string): string {
+  const [y, m, d] = ymd.split('-').map(Number);
+  if (!y || !m || !d) return ymd;
+  return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
+    new Date(Date.UTC(y, m - 1, d)),
   );
 }
 

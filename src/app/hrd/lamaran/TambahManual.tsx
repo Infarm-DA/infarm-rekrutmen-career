@@ -37,6 +37,7 @@ import { PenyuntingPesan } from '../_ui/PenyuntingPesan';
 import { KELAS_PERINGATAN } from '../_ui/KotakPeringatan';
 import { isiTemplateKiriman, periksaNaskahPsikotes, type PenandaTes } from '@/lib/template-kiriman';
 import { Pilihan } from '@/app/hrd/_ui/Pilihan';
+import { sebutanPesan } from '../_ui/JendelaKerja';
 
 /**
  * Mencatat lamaran satu per satu — dan, kalau perlu, langsung di tahap tempat
@@ -842,7 +843,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
               Mengganti versi membuang suntingan — suntingannya milik versi lama. */}
           {lewat === 'WA' && tplPsikotes && tplPsikotes.wa.length > 1 && (
             <div className="mt-3 flex flex-wrap items-center gap-2 text-meta text-tinta-redup">
-              Versi pesan (dipilih acak)
+              Pesan (dipilih acak)
               <Pilihan
                 value={versiWa?.id ?? ''}
                 onChange={(e) => {
@@ -850,11 +851,13 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
                   setPesanSuntingan('');
                 }}
                 className={`${KELAS_ISIAN} py-1`}
-                aria-label="Versi pesan WhatsApp"
+                aria-label="Pesan WhatsApp"
               >
-                {tplPsikotes.wa.map((v) => (
+                {/* UX7: sebutan layar "Pesan 1 / Pesan 2" (`sebutanPesan`). Hanya
+                    tampilan — yang tersimpan di riwayat tetap sebutan server. */}
+                {tplPsikotes.wa.map((v, i) => (
                   <option key={v.id} value={v.id}>
-                    {v.sebutan}
+                    {sebutanPesan(v.sebutan, i)}
                   </option>
                 ))}
               </Pilihan>
@@ -1012,8 +1015,8 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
                  * formulir ini — tombol yang memang tidak mungkin ada di sini.
                  */
                 tahap === 'PSIKOTES' && lewat === 'WA'
-                ? 'Simpan & siapkan pesan WhatsApp'
-                : 'Simpan & jalankan'}
+                ? 'Simpan, lalu siapkan pesan WhatsApp'
+                : 'Simpan dan jalankan'}
         </button>
         <button onClick={kosongkan} className={kelasTombol('sekunder', 'sedang')}>
           Kosongkan
@@ -1047,7 +1050,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
 
       {tanyaKirim && (
         <KonfirmasiKirim
-          judul="Simpan & kirim undangan psikotes?"
+          judul="Simpan dan kirim undangan psikotes?"
           jenisSurat="undangan psikotes beserta link tesnya"
           penerima={[
             {
@@ -1055,7 +1058,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
               email: isi.applicantEmail.trim() || null,
             },
           ]}
-          labelLanjut="Ya, simpan & kirim"
+          labelLanjut="Ya, simpan dan kirim"
           sedang={busy}
           catatan={
             <>

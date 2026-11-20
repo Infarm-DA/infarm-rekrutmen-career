@@ -118,7 +118,7 @@ export default function KonfirmasiKirim({
             penegasan ini ada gunanya. Tanpa alamat, pertanyaannya cuma
             "Anda yakin?", dan itu berhenti dibaca. */}
         <div className="flex flex-col gap-1.5">
-          <span className="text-label font-semibold uppercase tracking-label text-soil">Penerima</span>
+          <span className="text-isi font-semibold text-tinta">Penerima</span>
           <ul className="max-h-60 overflow-y-auto rounded-[10px] border border-zinc-200 px-3 py-2.5 text-isi">
             {tampil.map((p, i) => (
               <li key={`${p.email ?? 'tanpa'}-${i}`} className="py-0.5">

@@ -454,7 +454,7 @@ console.log('\nSalin tautan: lingkungan uji saja');
   sama('route: butuh login', rt.includes('getApiHrdUser()'), true);
   sama('route: tautan dicabut tidak diberikan', rt.includes('revokedAt: null'), true);
   sama('route: setiap penyalinan dicatat', rt.includes('reviewLog.create'), true);
-  sama('panel: tombol bergantung pada server', readFileSync('src/app/hrd/_ui/KirimHasilUser.tsx', 'utf8').includes('isi.salinTautan && u.tautanAda'), true);
+  sama('panel: tombol bergantung pada server', readFileSync('src/app/hrd/_ui/KirimHasilUser.tsx', 'utf8').includes('salinTautan={isi.salinTautan}') && readFileSync('src/app/hrd/_ui/KirimHasilUser.tsx', 'utf8').includes('salinTautan && u.tautanAda'), true);
   sama('daftar: penanda dari lingkunganUji()', readFileSync('src/app/api/hrd/sessions/[sessionId]/kirim-hasil/route.ts', 'utf8').includes('salinTautan: lingkunganUji()'), true);
 }
 

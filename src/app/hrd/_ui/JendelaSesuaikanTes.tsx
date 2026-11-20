@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { MIN_ALASAN_BUKA, samaIsiTes, type RencanaSesuaikan } from '@/lib/sesi-buka';
 import { KELAS_ISIAN } from './Isian';
 import { IsianTanggal } from '@/app/_ui/IsianTanggal';
-import Modal from './Modal';
+import { JendelaKerja } from './JendelaKerja';
+import { Bagian, Info, SebabMati, YangAkanTerjadi } from './PolaJendela';
 import { kelasTombol } from './Tombol';
 import { Lencana } from './Lencana';
 import { PeringatanDuaHrd } from './PeringatanDuaHrd';
@@ -225,36 +226,67 @@ export default function JendelaSesuaikanTes({
     });
   }
 
+  /** Sebab tombol mati (pola 6) — satu kalimat jingga di kiri kaki. */
+  const sebabMati =
+    !data || !pilih
+      ? null
+      : pilih.length === 0
+        ? 'Pilih minimal satu tes.'
+        : !berubah
+          ? 'Belum ada perubahan.'
+          : rencana && rencana.tertahan.length > 0
+            ? 'Ada tes yang sudah dikerjakan dan tidak bisa dikeluarkan.'
+            : perluTanggal && berlakuSampai === ''
+              ? 'Tanggal berlaku link belum diisi.'
+              : alasan.trim().length < MIN_ALASAN_BUKA
+                ? `Alasan minimal ${MIN_ALASAN_BUKA} huruf.`
+                : null;
+  const judul = data?.selesai ? 'Tambah tes' : 'Ubah tes';
+
   return (
-    <Modal
+    <JendelaKerja
       tutup={tutup}
-      judul={`${data?.selesai ? 'Tambah tes' : 'Ubah tes'} · ${nama}`}
-      keterangan={
-        data ? `Paket lowongan ${data.lowongan}: ${data.paket.map((t) => t.nama).join(', ') || '—'}` : 'Memuat…'
-      }
-      keteranganKaki="Link tetap sama. Kandidat cukup membuka ulang linknya."
+      judul={judul}
+      sub={data ? `${nama} · ${data.lowongan}` : nama}
       kaki={
         <>
-          <button type="button" onClick={tutup} className={kelasTombol('sekunder')}>
+          <SebabMati>{sebabMati}</SebabMati>
+          <button type="button" onClick={tutup} className={kelasTombol('sekunder', 'sedang')}>
             Batal
           </button>
-          <button type="button" onClick={() => void simpan()} disabled={!bisa || sibuk} className={kelasTombol('utama')}>
-            {sibuk ? 'Menyimpan…' : pratinjauMemuat ? 'Menyiapkan pratinjau…' : 'Simpan tes'}
+          <button
+            type="button"
+            onClick={() => void simpan()}
+            disabled={!bisa || sibuk}
+            className={kelasTombol('utama', 'sedang')}
+          >
+            {sibuk ? 'Menyimpan…' : pratinjauMemuat ? 'Menyiapkan pratinjau…' : data?.selesai ? 'Tambah tes' : 'Simpan tes'}
           </button>
         </>
       }
     >
-      <PeringatanDuaHrd lamaranIds={[lamaranId]} jendela="SESUAIKAN_TES" className="mb-3" />
+      <div className="space-y-6">
+      <PeringatanDuaHrd lamaranIds={[lamaranId]} jendela="SESUAIKAN_TES" />
       {pesanSimpan && (
-        <p className="mb-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{pesanSimpan}</p>
+        <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{pesanSimpan}</p>
       )}
-      {error && <p className="mb-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{error}</p>}
+      {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{error}</p>}
       {!data && !error && <p className="text-isi text-tinta-redup">Membaca tes kandidat…</p>}
       {data && pilih && (
-        <div className="space-y-3">
-          <div>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-isi font-semibold text-tinta">Tes psikotes kandidat ini</span>
+        <>
+          <Bagian
+            nomor={1}
+            judul="Tes psikotes kandidat ini"
+            inti={
+              data.selesai
+                ? 'Tes yang sudah dikerjakan tidak dibuka lagi; centang tes yang ditambahkan.'
+                : 'Tes yang sudah dimulai terkunci. Yang belum dimulai boleh ditambah atau dikeluarkan.'
+            }
+          >
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-meta text-tinta-redup">
+                Paket lowongan: {data.paket.map((t) => t.nama).join(', ') || '—'}
+              </span>
               {!samaPaket && kodePaket.length > 0 && (
                 <button
                   type="button"
@@ -266,7 +298,7 @@ export default function JendelaSesuaikanTes({
                 </button>
               )}
             </div>
-            <ul className="mt-2 divide-y divide-zinc-100 rounded-xl border border-zinc-200 text-isi">
+            <ul className="divide-y divide-zinc-100 rounded-xl border border-zinc-200 text-isi">
               {daftar.map((t) => (
                 <li key={t.kode}>
                   <label className="flex cursor-pointer items-center justify-between gap-3 px-3.5 py-2">
@@ -287,69 +319,56 @@ export default function JendelaSesuaikanTes({
                 </li>
               ))}
             </ul>
-            {pilih.length === 0 ? (
-              <p className="mt-1 text-meta text-rose-700">Pilih minimal satu tes.</p>
-            ) : (
-              <p className="mt-1 text-meta text-tinta-redup">
-                {samaPaket
-                  ? 'Sama dengan paket lowongan.'
-                  : 'Berbeda dari paket lowongan: kandidat ini ditandai “tes disusun khusus”. Paket lowongannya tidak berubah.'}
+            {pilih.length > 0 && !samaPaket && (
+              <Info>
+                Berbeda dari paket lowongan: kandidat ini ditandai “tes disusun khusus”. Paket lowongannya tidak
+                berubah.
+              </Info>
+            )}
+            {rencana && rencana.tertahan.length > 0 && (
+              <p className="mt-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">
+                {rencana.tertahan.join(', ')} sudah dikerjakan, jadi tidak bisa dikeluarkan.
               </p>
             )}
-          </div>
+          </Bagian>
 
-          {rencana && berubah && (rencana.ditambah.length > 0 || rencana.dibuang.length > 0) && (
-            <ul className="flex flex-wrap gap-1.5">
-              {rencana.ditambah.map((t) => (
-                <li key={`+${t.kode}`}>
-                  <Lencana nada="amber">ditambahkan: {t.nama}</Lencana>
-                </li>
-              ))}
-              {rencana.dibuang.map((t) => (
-                <li key={`-${t.kode}`}>
-                  <Lencana nada="netral">dikeluarkan: {t.nama}</Lencana>
-                </li>
-              ))}
-            </ul>
-          )}
-          {rencana && rencana.tertahan.length > 0 && (
-            <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">
-              {rencana.tertahan.join(', ')} sudah dikerjakan, jadi tidak bisa dikeluarkan.
-            </p>
-          )}
-
-          {data.selesai && <p className="text-isi text-tinta">Tes yang sudah dikerjakan tidak dibuka lagi.</p>}
           {perluTanggal && (
-            <label className="block text-isi text-tinta">
-              <span className="font-semibold">Link berlaku sampai (wajib)</span>
+            <Bagian nomor={2} judul="Link berlaku sampai" inti="Link kandidat sudah lewat masa berlaku.">
               <IsianTanggal
                 value={berlakuSampai}
                 onChange={(v) => setBerlakuSampai(v)}
-                className={`${KELAS_ISIAN} mt-1 block`}
+                className={`${KELAS_ISIAN} block`}
               />
-              <span className="mt-1 block text-meta text-tinta-redup">Link kandidat sudah lewat masa berlaku.</span>
-            </label>
+            </Bagian>
           )}
 
-          <label className="block text-isi text-tinta">
-            <span className="font-semibold">Alasan (wajib, khusus admin, tercatat)</span>
+          <Bagian nomor={perluTanggal ? 3 : 2} judul="Alasan" inti="Wajib, khusus admin, dan tercatat.">
             <textarea
               value={alasan}
               onChange={(e) => setAlasan(e.target.value)}
               rows={2}
+              aria-label="Alasan mengubah tes"
               placeholder="mis. kandidat ini tidak perlu CFIT"
-              className={`${KELAS_ISIAN} mt-1 w-full`}
+              className={`${KELAS_ISIAN} w-full`}
             />
-            {alasan.trim().length < MIN_ALASAN_BUKA && (
-              <span className="mt-1 block text-meta text-tinta-redup">Minimal {MIN_ALASAN_BUKA} huruf.</span>
+          </Bagian>
+
+          <YangAkanTerjadi>
+            {rencana && berubah && rencana.ditambah.length > 0 && (
+              <li>Ditambahkan: {rencana.ditambah.map((t) => t.nama).join(', ')}.</li>
             )}
-          </label>
-          <p className="text-meta text-tinta-redup">
-            Sesudah disimpan, kabari kandidat supaya membuka ulang linknya. Aplikasi menawarkan “Kirim ulang
-            undangan” dengan link yang sama.
-          </p>
-        </div>
+            {rencana && berubah && rencana.dibuang.length > 0 && (
+              <li>Dikeluarkan: {rencana.dibuang.map((t) => t.nama).join(', ')}.</li>
+            )}
+            <li>Link tetap sama; kandidat cukup membuka ulang linknya.</li>
+            <li>
+              Tidak ada pesan yang dikirim otomatis. Sesudah disimpan, aplikasi menawarkan “Kirim ulang undangan”
+              dengan link yang sama.
+            </li>
+          </YangAkanTerjadi>
+        </>
       )}
-    </Modal>
+      </div>
+    </JendelaKerja>
   );
 }

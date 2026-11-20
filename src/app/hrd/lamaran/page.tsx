@@ -236,6 +236,11 @@ const ISI_LAMARAN = {
           // Kolom khusus tab Offering         select: { interviewOutcome: true, offerStatus: true, onboardingStatus: true }, Bergabung (tabel pakem 9j).
           offerSentAt: true,
           offerRespondedAt: true,
+          // UX5 (20 Nov 2026): nilai lama penawaran untuk jendela "Catat jawaban" —
+          // OFFER menulis ulang ketiganya, jendela yang berangkat kosong menghapusnya.
+          offerPosition: true,
+          offerSalary: true,
+          offerNote: true,
           onboardingPlannedOn: true,
           onboardingJoinedOn: true,
         },
@@ -1274,6 +1279,9 @@ export default async function LamaranPage({
           interviewMinutes: a.testSession.interviewMinutes,
           interviewOutcome: a.testSession.progress?.interviewOutcome ?? null,
           offerStatus: a.testSession.progress?.offerStatus ?? null,
+          offerPosition: a.testSession.progress?.offerPosition ?? null,
+          offerSalary: a.testSession.progress?.offerSalary ?? null,
+          offerNote: a.testSession.progress?.offerNote ?? null,
           onboardingStatus: a.testSession.progress?.onboardingStatus ?? null,
         }
       : null,

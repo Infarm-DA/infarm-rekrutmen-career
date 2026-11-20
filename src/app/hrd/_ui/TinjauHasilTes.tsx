@@ -180,7 +180,9 @@ function lencanaTes(t: TesRingkas): ButirTab<string>['lencana'] {
   return undefined;
 }
 
-const judulKecil = 'text-label font-semibold uppercase tracking-label text-soil';
+// Pola tampilan 20 November 2026: tanpa label HURUF KAPITAL kecil-kecil —
+// judul bagian di jendela kerja ditulis biasa, tebal.
+const judulKecil = 'text-isi font-semibold text-tinta';
 
 const LABEL_KEPUTUSAN_PRE: Record<'LANJUT' | 'CADANGAN' | 'TIDAK_LOLOS', string> = {
   LANJUT: 'Lanjut ke psikotes',
@@ -663,9 +665,11 @@ export default function TinjauHasilTes({
           luar bidang yang bergulir, jadi tetap terlihat saat isi digulir.
           TIDAK ada tautan ke halaman sesi — jendela ini tidak punya tautan
           keluar (keputusan HRD 23 Oktober 2026). */}
+      {/* Pola tampilan 20 November 2026 (pola 2): judul pendek = jenis
+          jendelanya, nama · lowongan di baris kecil di bawahnya. Label kapital
+          kecil di atas judul dibuang. */}
       <KepalaModal
-        judulKecil={interview ? 'Hasil kandidat' : 'Hasil psikotes kandidat'}
-        judul={hasil.nama}
+        judul={interview ? 'Hasil kandidat' : 'Hasil psikotes'}
         tutup={tutup}
         aksi={
           // Kolom kanan (M3c, mengikuti mockup): tombol kirim, lalu keadaan
@@ -702,16 +706,16 @@ export default function TinjauHasilTes({
         }
         keterangan={
           <div className="space-y-1.5">
+            <p className="m-0 text-isi text-tinta">
+              <span className="font-semibold">{hasil.nama}</span>
+              <span className="text-tinta-redup"> · {hasil.posisi ?? 'lowongan belum tercatat'}</span>
+              {hasil.posisi && hasil.posisiDipetakan === false && (
+                <Lencana nada="amber" className="ml-1.5">
+                  belum dipetakan
+                </Lencana>
+              )}
+            </p>
             <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-isi text-zinc-700">
-              <span>
-                <span className="text-meta text-tinta-redup">Lowongan</span>{' '}
-                {hasil.posisi ?? '—'}
-                {hasil.posisi && hasil.posisiDipetakan === false && (
-                  <Lencana nada="amber" className="ml-1.5">
-                    belum dipetakan
-                  </Lencana>
-                )}
-              </span>
               {hasil.labelPaket && (
                 <span title="Paket yang diterima kandidat ini. Tidak berubah walau paket lowongannya diubah.">
                   <span className="text-meta text-tinta-redup">Paket</span> {hasil.labelPaket}
@@ -722,7 +726,7 @@ export default function TinjauHasilTes({
                   Tes disusun khusus untuk kandidat ini
                 </Lencana>
               )}
-              {hasil.email && <span>{hasil.email}</span>}
+              {hasil.email && <span className="break-all">{hasil.email}</span>}
               {hasil.selesaiPada && (
                 <span>
                   <span className="text-meta text-tinta-redup">Selesai</span> {waktuWib(hasil.selesaiPada)}
@@ -956,8 +960,10 @@ export default function TinjauHasilTes({
         * bukan mengirimkan bacaan.
         */}
       {kirimTerbuka && (
-        <Modal tutup={() => setKirimTerbuka(false)} judul="Kirim hasil ke user departemen" keterangan={hasil.nama}>
-          <PanelKirimUser sessionId={hasil.sesiId} />
+        // Jendela kerja 900px (pola 1); kepala & kaki digambar panelnya sendiri
+        // supaya tombol kirim duduk di kaki bersama sebab matinya.
+        <Modal tutup={() => setKirimTerbuka(false)} lebar="kerja" tinggiTetap label="Kirim hasil ke user">
+          <PanelKirimUser sessionId={hasil.sesiId} namaKandidat={hasil.nama} tutup={() => setKirimTerbuka(false)} />
         </Modal>
       )}
 

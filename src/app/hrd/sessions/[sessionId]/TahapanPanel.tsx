@@ -152,8 +152,10 @@ export function TahapanPanel(p: TahapanProps) {
 
   const gajiAngka = offerSalary.replace(/\D/g, '');
 
+  // `id` = tujuan "Catat jawaban"/"Catat masuk kerja" dari tab Offering (UX5);
+  // `scroll-mt` memberi ruang untuk bilah atas HRD setinggi 56px.
   return (
-    <section className="rounded-xl border border-zinc-100 bg-white shadow-kartu p-5">
+    <section id="tahapan" className="scroll-mt-20 rounded-xl border border-zinc-100 bg-white shadow-kartu p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="m-0 text-dasar font-bold text-tinta">Tahap setelah interview</h2>

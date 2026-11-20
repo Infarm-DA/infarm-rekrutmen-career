@@ -659,8 +659,11 @@ function tampilkanNilai(bentuk: BarisJawaban['pertanyaan'][number]['bentuk'], ni
 function BarisKv({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex justify-between gap-3 py-1.5">
-      <dt>{label}</dt>
-      <dd className="text-right font-semibold text-tinta">{children}</dd>
+      <dt className="shrink-0">{label}</dt>
+      {/* Alamat email panjang tanpa spasi tidak boleh keluar dari kotak
+          (20 November 2026): `min-w-0` mengizinkan sel menyempit, dan
+          `overflow-wrap:anywhere` memotongnya di mana saja bila perlu. */}
+      <dd className="min-w-0 text-right font-semibold text-tinta [overflow-wrap:anywhere]">{children}</dd>
     </div>
   );
 }

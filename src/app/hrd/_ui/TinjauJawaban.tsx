@@ -53,7 +53,8 @@ const hasilLabel: Record<'LANJUT' | 'CADANGAN' | 'TIDAK_LOLOS', { text: string; 
   TIDAK_LOLOS: { text: 'Tidak lolos', cls: 'bg-zinc-100 text-zinc-600' },
 };
 
-const judulKecil = 'text-label font-semibold uppercase tracking-label text-soil';
+// Pola tampilan 20 November 2026: tanpa label HURUF KAPITAL kecil-kecil.
+const judulKecil = 'text-isi font-semibold text-tinta';
 
 export default function TinjauJawaban({
   baris,
@@ -164,20 +165,16 @@ export default function TinjauJawaban({
       {/* Kepala baku pop-up (mockup Oktober 2026): judulnya NAMA orangnya,
           keterangannya posisi & alamat. Tombol silang ikut dari KepalaModal —
           Esc dan latar gelap memang menutup, tapi keduanya tidak terlihat. */}
+      {/* Pola tampilan 20 November 2026 (pola 2): judul pendek = jenis
+          jawabannya; nama · lowongan di baris kecil di bawahnya. */}
       <KepalaModal
-        judul={nama}
+        judul={b.jenis === 'PRESCREENING' ? 'Jawaban prescreening' : b.jenis === 'UJIAN' ? 'Jawaban tes teknis' : 'Jawaban formulir'}
         tutup={tutup}
         keterangan={
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span>
-              {b.jenis === 'PRESCREENING'
-                ? 'Jawaban prescreening'
-                : b.jenis === 'UJIAN'
-                  ? 'Jawaban tes teknis'
-                  : 'Jawaban form'}
-            </span>
-            <span>
-              · {posisiBaris} · {b.diisi.email ?? b.dikirimKe.email ?? '—'}
+            <span className="min-w-0 break-words">
+              <span className="font-semibold text-tinta">{nama}</span> · {posisiBaris} ·{' '}
+              <span className="break-all">{b.diisi.email ?? b.dikirimKe.email ?? '—'}</span>
               {b.dikirimKe.telepon && ` · ${b.dikirimKe.telepon}`}
             </span>
             {b.tahap && <Pil text={b.tahap.text} cls={b.tahap.cls} />}
@@ -269,9 +266,9 @@ export default function TinjauJawaban({
 
         {b.berjawaban ? (
           <>
-            <label className="mb-1.5 block text-label font-semibold uppercase tracking-label text-soil" htmlFor="catatan-tinjau">
+            <label className="mb-1.5 block text-isi font-semibold text-tinta" htmlFor="catatan-tinjau">
               Catatan HRD{' '}
-              <span className="font-normal normal-case tracking-normal text-tinta-redup">
+              <span className="font-normal text-tinta-redup">
                 (opsional · tidak dikirim ke kandidat · alasan dipilih saat Tidak lolos)
               </span>
             </label>

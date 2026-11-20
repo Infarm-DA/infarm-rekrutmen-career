@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import Modal from './Modal';
+import { JendelaKerja } from './JendelaKerja';
+import { Bagian, Info, SebabMati, YangAkanTerjadi } from './PolaJendela';
 import { Lencana } from './Lencana';
 import { kelasTombol } from './Tombol';
 import { KELAS_ISIAN } from './Isian';
@@ -79,22 +80,13 @@ export default function PindahLolosCv({
   const lowonganPer = new Map(lowongan.map((l) => [l.id, l]));
 
   return (
-    <Modal
+    <JendelaKerja
       tutup={tutup}
-      label="Pindahkan ke Lolos CV"
-      tinggiTetap
-      lebar={kandidat.length > 1 ? true : 'sedang'}
       judul="Pindahkan ke Lolos CV"
-      keterangan={`${kandidat.length} kandidat · posisi tidak ditanya lagi di tahap berikutnya`}
-      keteranganKaki={
-        kosong > 0 ? (
-          <span className="font-semibold text-amber-800">{kosong} posisi belum dipilih</span>
-        ) : (
-          'Tidak ada pesan yang dikirim dari jendela ini.'
-        )
-      }
+      sub={kandidat.length === 1 ? kandidat[0].nama : `${kandidat.length} kandidat`}
       kaki={
         <>
+          <SebabMati>{kosong > 0 ? `${kosong} posisi belum dipilih` : null}</SebabMati>
           <button onClick={tutup} className={kelasTombol('sekunder', 'sedang')}>
             Batal
           </button>
@@ -111,14 +103,17 @@ export default function PindahLolosCv({
             disabled={kosong > 0}
             className={kelasTombol('utama', 'sedang')}
           >
-            Simpan &amp; pindahkan {kandidat.length} kandidat
+            {kandidat.length === 1 ? 'Pindahkan ke Lolos CV' : `Pindahkan ${kandidat.length} kandidat`}
           </button>
         </>
       }
     >
-      {/* Padding & guliran sudah dari IsiModal (prop `judul`) — yang kedua di
-          sini dulu membuat jarak tepinya dobel (27 Oktober 2026). */}
-      <div className="space-y-4">
+      <div className="space-y-6">
+        <Bagian
+          nomor={1}
+          judul="Posisi"
+          inti="Wajib per kandidat: dari sinilah SoW, prescreening, dan paket tesnya dibaca."
+        >
         {lowongan.length === 0 && (
           <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
             Belum ada lowongan. Buat dulu lewat “Buka lowongan baru” di Pengaturan lowongan.
@@ -135,16 +130,16 @@ export default function PindahLolosCv({
           />
         )}
 
-        <div className="overflow-x-auto">
+        <div className="mt-3 overflow-x-auto">
           <table className="w-full min-w-[40rem] border-collapse text-isi">
             <thead>
-              <tr className="text-left text-label font-semibold uppercase tracking-kolom text-tinta-redup">
+              <tr className="text-left text-meta font-semibold text-tinta-redup">
                 <th className="w-[30%] border-b border-zinc-200 px-2 py-2">Kandidat &amp; subjek email</th>
                 <th className="w-[40%] border-b border-zinc-200 px-2 py-2">
                   Posisi <span className="text-rose-600">*</span>
                 </th>
                 <th className="border-b border-zinc-200 px-2 py-2">
-                  No. WhatsApp <span className="normal-case tracking-normal">(opsional)</span>
+                  No. WhatsApp <span className="font-normal">(opsional)</span>
                 </th>
               </tr>
             </thead>
@@ -188,9 +183,12 @@ export default function PindahLolosCv({
           </table>
         </div>
 
-        <div className="rounded-xl border border-zinc-200 p-3.5">
-          <p className="text-label font-semibold uppercase tracking-label text-soil">Yang terjadi setelah disimpan</p>
-          <ul className="mt-2 space-y-2 text-isi">
+        <Info>Posisi tidak ditanyakan lagi di tahap berikutnya. Usulan dari subjek email sudah terisi; periksa sebelum menyimpan.</Info>
+        </Bagian>
+
+        {/* Pola 5 — per kandidat, aturan yang SAMA dengan perhitungan tab. */}
+        <YangAkanTerjadi judul="Yang terjadi setelah disimpan">
+          <li className="text-tinta-redup">Tidak ada pesan yang dikirim dari jendela ini.</li>
             {kandidat.map((k) => {
               const l = posisi[k.id] ? lowonganPer.get(posisi[k.id]) : undefined;
               if (!l) {
@@ -254,9 +252,8 @@ export default function PindahLolosCv({
                 </li>
               );
             })}
-          </ul>
-        </div>
+        </YangAkanTerjadi>
       </div>
-    </Modal>
+    </JendelaKerja>
   );
 }
