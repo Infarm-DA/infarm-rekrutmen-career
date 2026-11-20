@@ -1349,27 +1349,12 @@ export default function JendelaKirim({
                   ))}
                 </ul>
               )}
-              {/* Peringatan pemeriksa: MEMPERINGATKAN, tidak menahan. */}
-              {peringatanPesan.length > 0 && (
-                <div className="mt-3">
-                  <KotakPeringatan>
-                    <div>
-                      <p>
-                        <strong>Pesan tetap bisa dikirim, tapi perhatikan:</strong>
-                      </p>
-                      <ul className="mt-1 list-disc space-y-1 pl-5">
-                        {peringatanPesan.map((s) => (
-                          <li key={`${s.lowongan}|${s.pesan}`}>
-                            {lowonganDipakai.length > 1 && <strong>{s.lowongan}: </strong>}
-                            {s.pesan}
-                            {s.nama.length > 1 && <span className="block text-meta">Kandidat: {s.nama.join(', ')}</span>}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  </KotakPeringatan>
-                </div>
-              )}
+              {/* Kotak kuning "Pesan tetap bisa dikirim, tapi perhatikan…" DIBUANG dari
+                  jendela psikotes (putaran 5, keputusan pemilik): template "24 jam" adalah
+                  bunyi yang benar, dan pesan psikotes tidak membawa isian yang perlu
+                  diperingatkan di sini. Pesan yang DITOLAK pemeriksa tetap disebut merah
+                  di atas dan tetap mematikan tombol kirim. Prescreening tetap punya
+                  kotaknya ({{sow}} tanpa tautan SoW masih menuntut tindakan). */}
             </div>
           </div>
         </div>

@@ -221,7 +221,7 @@ test('J04: email 7 & 30 hari + antrean WA → pesan "24 jam", tanpa tanggal; exp
     console.log(`[J04] email ${n} hari: pratinjau "${batasPratinjau}" · surat "${batasSurat}" · expiresAt WIB ${tglWib(sesi.expiresAt!)}`);
     bukti[`email${n}`] = { pratinjau: batasPratinjau, surat: batasSurat, expiresAt: sesi.expiresAt };
     expect(batasSurat, 'surat menulis 24 jam').toMatch(/24 jam/);
-    expect(batasSurat, 'pratinjau = surat').toBe(batasPratinjau);
+    expect(batasSurat?.replace(/\*/g, ''), 'pratinjau = surat (tanda tebal *…* diabaikan)').toBe(batasPratinjau?.replace(/\*/g, ''));
     expect(surat.teks, 'surat tanpa tanggal/jam batas').not.toMatch(RE_TANGGAL);
     cekExpires(sesi.expiresAt!, dibuat, n);
   }
