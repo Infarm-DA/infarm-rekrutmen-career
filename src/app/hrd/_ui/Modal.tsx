@@ -126,8 +126,9 @@ export default function Modal({
   /** 'jadwal' = 900px & 'ulang' = 760px — jendela jadwal interview, mockup 9j papan 2 & 3. */
   /** 'kerja' = 900px — lebar baku SEMUA jendela kerja (pola tampilan, disetujui pemilik 20 Nov 2026). */
   /** 'pratinjau' = 1100px — jendela kerja yang punya pratinjau pesan di kolom kanan (putaran 4, mockup J04). */
+  /** 'luas' = 1280px — jendela kirim massal berpratinjau (P1 uji Preview, 20 Nov 2026). */
   /** 'kecil' = 520px — penegasan kecil (putaran 5: kepala & kaki sama dengan jendela kerja). */
-  lebar?: boolean | 'hasil' | 'sedang' | 'jadwal' | 'ulang' | 'kerja' | 'pratinjau' | 'kecil';
+  lebar?: boolean | 'hasil' | 'sedang' | 'jadwal' | 'ulang' | 'kerja' | 'pratinjau' | 'kecil' | 'luas';
   /**
    * Selama `true`, Esc dan klik di luar kartu TIDAK menutup (H7b, 21 Oktober
    * 2026 — temuan S5). Dipakai selama pengiriman berurutan berjalan: jendela
@@ -269,6 +270,8 @@ export default function Modal({
               ? 'max-w-[900px]'
               : lebar === 'pratinjau'
               ? 'max-w-[1100px]'
+              : lebar === 'luas'
+              ? 'max-w-[1280px]'
               : lebar === 'kecil'
               ? 'max-w-[520px]'
               : lebar === 'ulang'

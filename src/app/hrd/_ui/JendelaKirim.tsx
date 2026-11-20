@@ -983,7 +983,10 @@ export default function JendelaKirim({
     const kunciSuntingContoh = lContoh ? kunciPesan(lContoh, saluran === 'WHATSAPP' ? (versiKini?.id ?? null) : null) : null;
 
     return (
-      <Modal tutup={mintaTutup} label={judul} lebar="pratinjau" tinggiTetap>
+      // P1 uji Preview (20 November 2026): kiriman massal (mis. 20 kandidat di 17
+    // lowongan) memanjangkan kolom kiri — jendelanya dilebarkan sampai 1280px
+    // supaya kartu tes bisa dua kolom. Satu kandidat tetap 1100px (mockup J04).
+    <Modal tutup={mintaTutup} label={judul} lebar={data && (data.kandidat.length > 1 || lowonganDipakai.length > 1) ? 'luas' : 'pratinjau'} tinggiTetap>
         <Kepala judul={judul} sub={subJudul} tutup={mintaTutup} />
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto min-[1100px]:flex-row min-[1100px]:overflow-hidden">
           {/* ===== Kolom kiri: isian bernomor ===== */}
@@ -1043,7 +1046,11 @@ export default function JendelaKirim({
                 )}
 
                 <Bagian nomor={nomor()} judul="Tes yang dikirim">
-                  <div className="space-y-2">
+                  <LipatBanyak
+                    jumlah={lowonganDipakai.length}
+                    terbuka={lowonganDipakai.some((l) => l.linkPertama && adaPaket(l))}
+                  >
+                  <div className={lowonganDipakai.length > 1 ? 'grid gap-2 min-[1100px]:grid-cols-2' : 'space-y-2'}>
                     {lowonganDipakai.map((l) => {
                       // "Ubah tes" di kartu hanya untuk SATU kandidat (mockup J05); untuk
                       // banyak kandidat tes diubah per orang di daftar Penerima.
@@ -1104,6 +1111,7 @@ export default function JendelaKirim({
                       );
                     })}
                   </div>
+                  </LipatBanyak>
                 </Bagian>
 
                 {/* Saluran — dua kartu karena akibatnya berbeda (catatan pengiriman ada
@@ -2313,5 +2321,24 @@ export function AntreanWa({
         </Bagian>
       </div>
     </Modal>
+  );
+}
+
+
+/**
+ * Kartu paket tes per lowongan (P1 uji Preview, 20 November 2026): sampai empat
+ * lowongan tampil langsung; lebih dari itu dilipat jadi satu baris supaya kolom
+ * kiri tidak memanjang. Terbuka sendiri kalau ada peringatan yang perlu dibaca.
+ */
+function LipatBanyak({ jumlah, terbuka, children }: { jumlah: number; terbuka: boolean; children: React.ReactNode }) {
+  if (jumlah <= 4) return <>{children}</>;
+  return (
+    <details open={terbuka} className="group">
+      <summary className="cursor-pointer list-none text-isi text-jendela-hijau underline hover:text-jendela-hijau-sentuh [&::-webkit-details-marker]:hidden">
+        Paket tes untuk {jumlah} lowongan · <span className="group-open:hidden">Lihat</span>
+        <span className="hidden group-open:inline">Tutup</span>
+      </summary>
+      <div className="mt-2.5">{children}</div>
+    </details>
   );
 }
