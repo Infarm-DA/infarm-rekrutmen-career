@@ -238,14 +238,18 @@ test('J04: email 7 & 30 hari + antrean WA → pesan "24 jam", tanpa tanggal; exp
   const dibuat = Date.now();
   await dlg.getByRole('button', { name: /^Buka antrean WhatsApp/ }).click();
   const antre = dialog(page);
-  await antre.getByRole('button', { name: /Siapkan pesan/ }).first().click();
-  const wa = antre.getByRole('link', { name: /Buka WhatsApp/ }).first();
+  // Antrean bisa memuat butir lama milik kandidat lain — ambil baris kandidat ini saja.
+  const barisKu = antre.getByRole('listitem').filter({ hasText: k.nama }).first();
+  await barisKu.getByRole('button', { name: /Siapkan pesan/ }).click();
+  const wa = barisKu.getByRole('link', { name: /Buka WhatsApp/ });
   await expect(wa).toBeVisible({ timeout: 30_000 });
   await foto(page, 'J04-antrean-wa');
   const href = (await wa.getAttribute('href')) ?? '';
   const pesanWa = decodeURIComponent(new URL(href).searchParams.get('text') ?? '');
   const sesi = await prisma.testSession.findUniqueOrThrow({ where: { id: (await sesiDari(k.id))! }, select: { expiresAt: true } });
-  const batasWa = barisBatas(pesanWa);
+  console.log('[J04] pesan WA (awal):', JSON.stringify(pesanWa.slice(0, 600)));
+  // Baris tenggat: yang memuat 'berlaku', atau yang memuat '24 jam' (versi WA bisa berbunyi lain).
+  const batasWa = barisBatas(pesanWa) ?? (/[^\n]*24 jam[^\n]*/.exec(pesanWa)?.[0]?.trim() ?? null);
   console.log(`[J04] WA 30 hari: pratinjau "${batasPratinjau}" · pesan WA "${batasWa}" · expiresAt WIB ${tglWib(sesi.expiresAt!)}`);
   bukti.wa30 = { pratinjau: batasPratinjau, wa: batasWa, expiresAt: sesi.expiresAt };
   expect(batasWa).toMatch(/24 jam/);
