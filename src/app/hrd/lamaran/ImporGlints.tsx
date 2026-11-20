@@ -1,9 +1,9 @@
 'use client';
 
+import { tombolJendela, KELAS_ISIAN_JENDELA, KELAS_LABEL_JENDELA } from '../_ui/PolaJendela';
 import { useRouter } from 'next/navigation';
 import { kelasTombol } from '../_ui/Tombol';
 import { useState } from 'react';
-import { KELAS_ISIAN, KELAS_LABEL } from '../_ui/Isian';
 import { KELAS_TABEL } from '../_ui/Tabel';
 import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 
@@ -180,28 +180,28 @@ export function IsiGlints() {
   return (
     <div>
       <div className="mb-3">
-        <p className="text-isi text-tinta-redup">
+        <p className="text-isi text-jendela-abu">
           Di dashboard Glints: pilih lowongan → <strong>Kelola Kandidat</strong> →{' '}
           <strong>Export CSV</strong>, lalu unggah berkasnya di sini. Glints tidak menyediakan
           API untuk employer, jadi langkah unduh-unggah ini memang manual.
         </p>
-        <p className="mt-2 text-meta text-tinta-redup">
+        <p className="mt-2 text-meta text-jendela-abu">
           Ekspor CSV hanya ada di paket Glints tertentu. Kalau menunya tidak ada, pakai{' '}
           <strong>Ketik manual</strong>.
         </p>
       </div>
 
       {hasil && (
-        <div className="mb-3 rounded-xl border border-brand-200 bg-brand-25 p-4 text-isi">
-          <p className="font-medium text-brand-800">
+        <div className="mb-3 rounded-xl border border-brand-200 bg-jendela-kartu-aktif p-4 text-isi">
+          <p className="font-medium text-jendela-hijau">
             {hasil.masuk} lamaran masuk · {hasil.dilewati} dilewati (sudah pernah diimpor)
           </p>
           {hasil.ditolak.length > 0 && (
             <details className="mt-2">
-              <summary className="cursor-pointer text-amber-800">
+              <summary className="cursor-pointer text-jendela-amber-teks">
                 {hasil.ditolak.length} baris ditolak
               </summary>
-              <ul className="mt-1 list-disc space-y-0.5 pl-5 text-meta text-amber-800">
+              <ul className="mt-1 list-disc space-y-0.5 pl-5 text-meta text-jendela-amber-teks">
                 {hasil.ditolak.slice(0, 25).map((d, i) => (
                   <li key={i}>
                     Baris {d.baris}: {d.alasan}
@@ -217,14 +217,14 @@ export function IsiGlints() {
         type="file"
         accept=".csv,text/csv"
         onChange={pilihBerkas}
-        className="block w-full text-isi file:mr-3 file:rounded-lg file:border file:border-zinc-300 file:bg-white file:px-3 file:py-[7px] file:text-isi file:font-medium file:text-tinta hover:file:bg-zinc-50"
+        className="block w-full text-isi file:mr-3 file:rounded-lg file:border file:border-jendela-garis-isian file:bg-white file:px-3 file:py-[7px] file:text-isi file:font-medium file:text-jendela-teks hover:file:bg-jendela-latar"
       />
 
-      {error && <p className="mt-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{error}</p>}
+      {error && <p className="mt-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-isi text-jendela-merah">{error}</p>}
 
       {headers.length > 0 && (
         <>
-          <p className="mt-4 text-isi text-tinta-redup">
+          <p className="mt-4 text-isi text-jendela-abu">
             {rows.length} baris terbaca. Cocokkan kolomnya di bawah — periksa pratinjaunya sebelum
             menyimpan.
           </p>
@@ -232,7 +232,7 @@ export function IsiGlints() {
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             {TUJUAN.map((t) => (
               <div key={t.key}>
-                <label className={`mb-1.5 block ${KELAS_LABEL}`} htmlFor={t.key}>
+                <label className={`mb-1.5 block ${KELAS_LABEL_JENDELA}`} htmlFor={t.key}>
                   {t.label}
                   {t.wajib && <span className="text-status-critical"> *</span>}
                 </label>
@@ -242,7 +242,7 @@ export function IsiGlints() {
                   onChange={(e) =>
                     setMap((prev) => ({ ...prev, [t.key]: e.target.value || undefined }))
                   }
-                  className={`${KELAS_ISIAN} w-full`}
+                  className={`${KELAS_ISIAN_JENDELA} w-full`}
                 >
                   <option value="">— tidak dipakai —</option>
                   {headers.map((h) => (
@@ -251,15 +251,15 @@ export function IsiGlints() {
                     </option>
                   ))}
                 </Pilihan>
-                {t.petunjuk && <p className="mt-1 text-meta text-tinta-redup">{t.petunjuk}</p>}
+                {t.petunjuk && <p className="mt-1 text-meta text-jendela-abu">{t.petunjuk}</p>}
               </div>
             ))}
           </div>
 
-          <h3 className={`mt-4 ${KELAS_LABEL}`}>
+          <h3 className={`mt-4 ${KELAS_LABEL_JENDELA}`}>
             Pratinjau 3 baris pertama
           </h3>
-          <div className="mt-1 overflow-x-auto rounded-xl border border-zinc-200 bg-white">
+          <div className="mt-1 overflow-x-auto rounded-xl border border-jendela-garis-kartu bg-white">
             <table className={KELAS_TABEL.tabel}>
               <thead>
                 <tr>
@@ -287,7 +287,7 @@ export function IsiGlints() {
           <button
             onClick={simpan}
             disabled={busy || !map.applicantEmail}
-            className={kelasTombol('utama', 'sedang', 'mt-4')}
+            className={tombolJendela('utama', 'mt-4')}
           >
             {busy ? 'Mengimpor…' : `Impor ${rows.length} baris`}
           </button>

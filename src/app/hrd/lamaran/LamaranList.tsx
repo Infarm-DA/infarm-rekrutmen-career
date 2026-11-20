@@ -73,7 +73,7 @@ import {
 import JendelaPerpanjang, { type SasaranPerpanjang } from '../_ui/JendelaPerpanjang';
 import JendelaPenawaran from '../_ui/JendelaPenawaran';
 import { JendelaKerja, sebutanPesan } from '../_ui/JendelaKerja';
-import { Bagian, SebabMati, YangAkanTerjadi } from '../_ui/PolaJendela';
+import { Bagian, SebabMati, YangAkanTerjadi, tombolJendelaKecil } from '../_ui/PolaJendela';
 import { kanalKirim, LABEL_LENCANA, LENCANA_BERCHIP, lencanaPsikotes, lencanaTautan, type LencanaPsikotes } from '@/lib/lencana-tes';
 import { tabLamaranLabel } from '@/lib/labels';
 import { BilahTab } from '../_ui/Tab';
@@ -4743,13 +4743,18 @@ export default function LamaranList({
           // Saat membaca: NAMA jadi judul besar dan "Rincian lamaran" sebutan
           // kecil di atasnya, dengan "Ubah data" sejajar di kepala (21 Oktober
           // 2026, permintaan HRD) — yang dicari di jendela ini orangnya.
-          // Pola tampilan (putaran 3, 20 November 2026): judul pendek tanpa "&",
-          // nama + lowongan di baris kecil di bawahnya — menggantikan "nama
-          // sebagai judul besar + sebutan kecil berhuruf kapital" (21 Oktober).
-          judul={sunting ? 'Edit data' : 'Detail kandidat'}
+          // Putaran 5 (20 November 2026): NAMA kembali jadi judul besar
+          // (permintaan HRD 21 Oktober, sempat dibalik putaran 3), lowongan di
+          // baris kecil. Saat menyunting judulnya "Edit data", nama turun ke
+          // baris kecil — supaya jelas jendelanya sedang mengubah, bukan membaca.
+          lebar="kerja"
+          judul={sunting ? 'Edit data' : (rincianLamaran.applicantName ?? rincianLamaran.applicantEmail ?? 'Detail kandidat')}
           keterangan={
             <>
-              {[rincianLamaran.applicantName ?? rincianLamaran.applicantEmail, posisiDari(rincianLamaran)]
+              {(sunting
+                ? [rincianLamaran.applicantName ?? rincianLamaran.applicantEmail, posisiDari(rincianLamaran)]
+                : [posisiDari(rincianLamaran)]
+              )
                 .filter(Boolean)
                 .join(' · ')}
               {sunting && <span className="block">Tahap, tes, dan jawaban kandidat tidak bisa diubah di sini.</span>}
@@ -4761,7 +4766,7 @@ export default function LamaranList({
                  membaca datanya — bukan sebagai tombol kesembilan di baris
                  tabel. Yang menyadari ada salah ketik menyadarinya sambil
                  membaca, dan di situlah tombolnya harus berada. */
-              <button onClick={() => setSunting(true)} className={kelasTombol('sekunder', 'sedang')}>
+              <button onClick={() => setSunting(true)} className={tombolJendelaKecil('sekunder')}>
                 Edit
               </button>
             )

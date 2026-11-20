@@ -1,5 +1,6 @@
 'use client';
 
+import { tombolJendela } from '../_ui/PolaJendela';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import Modal, { KepalaModal } from '../_ui/Modal';
@@ -86,7 +87,7 @@ export default function InputLamaran({
   return (
     <>
       {tombol}
-      <Modal tutup={() => setBuka(false)} label="Input lamaran" lebar tinggiTetap>
+      <Modal tutup={() => setBuka(false)} label="Input lamaran" lebar="kerja" tinggiTetap>
         {/* Kepala dan bilah tab TIDAK ikut bergulir — pada tab CSV yang isinya
             bisa panjang (pratinjau puluhan baris), bilah tab yang ikut terdorong
             ke atas membuat jalan kembali ke tab lain hilang dari layar. */}
@@ -96,7 +97,7 @@ export default function InputLamaran({
           tutup={() => setBuka(false)}
         />
   
-        <div className="shrink-0 px-6">
+        <div className="shrink-0 px-7">
           <BilahTab<TabInput>
             label="Cara memasukkan lamaran"
             aktif={tab}
@@ -109,7 +110,7 @@ export default function InputLamaran({
           />
         </div>
   
-        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+        <div className="min-h-0 flex-1 overflow-y-auto px-7 py-5">
           {tab === 'EMAIL' && <IsiTarikEmail aktif={mailAktif} />}
           {tab === 'MANUAL' && <IsiManual lowongan={lowongan} />}
           {tab === 'CSV' && <IsiGlints />}
@@ -235,13 +236,13 @@ function IsiTarikEmail({ aktif }: { aktif: boolean }) {
 
   return (
     <div>
-      <p className="text-isi text-tinta-redup">
+      <p className="text-isi text-jendela-abu">
         Menarik lamaran baru dari mailbox rekrutmen. Aturan email mana yang ikut ditarik ada di
         keterangan “Aturan penarikan email” pada kepala halaman.
       </p>
 
       {!aktif && (
-        <p className="mt-3 text-meta text-tinta-redup">
+        <p className="mt-3 text-meta text-jendela-abu">
           Mailbox belum diatur, jadi email belum bisa ditarik. Pakai Ketik manual atau CSV Glints.
         </p>
       )}
@@ -250,7 +251,7 @@ function IsiTarikEmail({ aktif }: { aktif: boolean }) {
         <button
           onClick={tarik}
           disabled={busy || !aktif}
-          className={kelasTombol('utama', 'sedang')}
+          className={tombolJendela('utama')}
         >
           {busy ? 'Menarik…' : 'Tarik email sekarang'}
         </button>
@@ -259,7 +260,7 @@ function IsiTarikEmail({ aktif }: { aktif: boolean }) {
             25 pesan per putaran — dan layar yang diam membuat orang menekan
             tombolnya dua kali atau menutup tabnya di tengah jalan. */}
         {busy && maju && (
-          <span className="text-isi text-zinc-600">
+          <span className="text-isi text-jendela-abu">
             Putaran {maju.putaran} · {maju.ditarik} lamaran masuk…
           </span>
         )}
@@ -272,15 +273,15 @@ function IsiTarikEmail({ aktif }: { aktif: boolean }) {
             onClick={() => {
               berhenti.current = true;
             }}
-            className={kelasTombol('sekunder', 'sedang')}
+            className={tombolJendela('sekunder')}
           >
             Hentikan
           </button>
         )}
       </div>
 
-      {pesan && <p className="mt-3 text-isi text-zinc-600">{pesan}</p>}
-      {error && <p className="mt-3 text-isi text-rose-700">{error}</p>}
+      {pesan && <p className="mt-3 text-isi text-jendela-abu">{pesan}</p>}
+      {error && <p className="mt-3 text-isi text-jendela-merah">{error}</p>}
     </div>
   );
 }

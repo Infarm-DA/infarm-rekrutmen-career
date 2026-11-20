@@ -1,5 +1,6 @@
 'use client';
 
+import { tombolJendela, KELAS_ISIAN_JENDELA, KELAS_AREA_JENDELA } from '../_ui/PolaJendela';
 import { IsianTanggal } from '@/app/_ui/IsianTanggal';
 import { useState } from 'react';
 import { PESAN_GAGAL_MENYIMPAN, PESAN_KONEKSI_SIMPAN } from '@/lib/galat-klien';
@@ -12,7 +13,6 @@ import { periksaSunting } from '@/lib/lamaran-sunting';
 import type { LamaranItem, LowonganPilihan } from './LamaranList';
 import { kelasTombol } from '../_ui/Tombol';
 import { KakiModal } from '../_ui/Modal';
-import { KELAS_ISIAN as KELAS_ISIAN_BAKU } from '../_ui/Isian';
 import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 
 /**
@@ -179,7 +179,7 @@ export function SuntingLamaran({
 
       <div className="grid gap-3 sm:grid-cols-2">
         <Kotak label="Nama pelamar">
-          <input value={nama} onChange={(e) => setNama(e.target.value)} className={KELAS_ISIAN} />
+          <input value={nama} onChange={(e) => setNama(e.target.value)} className={`${KELAS_ISIAN_JENDELA} w-full`} />
         </Kotak>
 
         <Kotak label="Email" wajib>
@@ -187,10 +187,10 @@ export function SuntingLamaran({
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className={KELAS_ISIAN}
+            className={`${KELAS_ISIAN_JENDELA} w-full`}
           />
           {formulirBeda && (
-            <label className="mt-1.5 flex items-start gap-2 text-meta text-tinta">
+            <label className="mt-1.5 flex items-start gap-2 text-meta text-jendela-teks">
               <input
                 type="checkbox"
                 checked={pakaiUntukSurat}
@@ -199,7 +199,7 @@ export function SuntingLamaran({
               />
               <span>
                 Pakai alamat ini juga untuk surat
-                <span className="block text-tinta-redup">Alamat formulir kandidat: {emailFormulir}</span>
+                <span className="block text-jendela-abu">Alamat formulir kandidat: {emailFormulir}</span>
               </span>
             </label>
           )}
@@ -209,14 +209,14 @@ export function SuntingLamaran({
           <input
             value={telepon}
             onChange={(e) => setTelepon(e.target.value)}
-            className={KELAS_ISIAN}
+            className={`${KELAS_ISIAN_JENDELA} w-full`}
           />
           {/* Nomornya dibacakan kembali dalam bentuk internasional — itulah
               bentuk yang benar-benar dipakai membuka WhatsApp. Kalau layar
               menampilkan 08… sementara yang dikirim 62…, tidak ada cara
               memeriksa nomornya tertukar atau tidak. */}
           {telepon.trim() !== '' && (
-            <p className={`mt-1 text-meta ${nomor.ok ? 'text-brand-800' : 'text-amber-800'}`}>
+            <p className={`mt-1 text-meta ${nomor.ok ? 'text-jendela-hijau' : 'text-jendela-amber-teks'}`}>
               {nomor.ok ? `Terbaca: ${nomor.tampil}` : nomor.alasan}
             </p>
           )}
@@ -226,19 +226,19 @@ export function SuntingLamaran({
           <IsianTanggal
             value={tanggal}
             onChange={(v) => setTanggal(v)}
-            className={KELAS_ISIAN}
+            className={`${KELAS_ISIAN_JENDELA} w-full`}
           />
           {/* Jam yang sudah tersimpan tidak ikut berubah. Pada lamaran email jam
               itu waktu sungguhan dari pesannya, dan membetulkan tanggal yang
               salah ketik tidak boleh membuangnya. */}
-          <p className="mt-1 text-meta text-tinta-redup">Jam yang tersimpan tidak ikut berubah.</p>
+          <p className="mt-1 text-meta text-jendela-abu">Jam yang tersimpan tidak ikut berubah.</p>
         </Kotak>
 
         <Kotak label="Lowongan yang dilamar">
           <Pilihan
             value={posisiId}
             onChange={(e) => setPosisiId(e.target.value)}
-            className={KELAS_ISIAN}
+            className={`${KELAS_ISIAN_JENDELA} w-full`}
           >
             <option value="">— belum dipetakan —</option>
             {daftarPosisi.map((l) => (
@@ -252,14 +252,14 @@ export function SuntingLamaran({
 
         {dariEmail ? (
           <Kotak label="Dari mana pelamarnya datang">
-            <p className="py-2 text-dasar text-tinta">Email — ditarik dari mailbox, tidak bisa diganti</p>
+            <p className="py-2 text-dasar text-jendela-teks">Email — ditarik dari mailbox, tidak bisa diganti</p>
           </Kotak>
         ) : (
         <Kotak label="Dari mana pelamarnya datang">
           <Pilihan
             value={sumber}
             onChange={(e) => setSumber(e.target.value as SumberPilihan)}
-            className={KELAS_ISIAN}
+            className={`${KELAS_ISIAN_JENDELA} w-full`}
           >
             {SUMBER_PILIHAN.map((s) => (
               <option key={s.kunci} value={s.kunci}>
@@ -268,7 +268,7 @@ export function SuntingLamaran({
             ))}
           </Pilihan>
           {sumberAsliHilang && (
-            <span className="mt-1 block text-meta text-tinta-redup">
+            <span className="mt-1 block text-meta text-jendela-abu">
               Sumber lamaran ini, <strong>{LABEL_SUMBER[lamaran.source]}</strong>, tidak ada di
               pilihan. Kalau disimpan, sumbernya diganti pilihan di atas.
             </span>
@@ -282,7 +282,7 @@ export function SuntingLamaran({
               value={sumberLain}
               onChange={(e) => setSumberLain(e.target.value)}
               placeholder="mis. Job fair UGM"
-              className={KELAS_ISIAN}
+              className={`${KELAS_ISIAN_JENDELA} w-full`}
             />
           </Kotak>
         )}
@@ -292,7 +292,7 @@ export function SuntingLamaran({
             value={tautanCv}
             onChange={(e) => setTautanCv(e.target.value)}
             placeholder="https://…"
-            className={KELAS_ISIAN}
+            className={`${KELAS_ISIAN_JENDELA} w-full`}
           />
         </Kotak>
       </div>
@@ -302,7 +302,7 @@ export function SuntingLamaran({
           value={catatan}
           onChange={(e) => setCatatan(e.target.value)}
           rows={3}
-          className={KELAS_ISIAN}
+          className={`${KELAS_AREA_JENDELA} w-full`}
         />
       </Kotak>
 
@@ -338,19 +338,19 @@ export function SuntingLamaran({
       )}
 
       {error && (
-        <p className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-meta text-rose-700">
+        <p className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-meta text-jendela-merah">
           {error}
         </p>
       )}
 
       <KakiModal diDalamIsi keterangan="Perubahannya dicatat di riwayat beserta nilai lamanya dan nama Anda.">
-        <button onClick={batal} className={kelasTombol('sekunder', 'sedang')}>
+        <button onClick={batal} className={tombolJendela('sekunder')}>
           Batal
         </button>
         <button
           onClick={simpan}
           disabled={busy || masalah.length > 0}
-          className={kelasTombol('utama', 'sedang')}
+          className={tombolJendela('utama')}
         >
           {busy ? 'Menyimpan…' : 'Simpan perubahan'}
         </button>
@@ -360,7 +360,6 @@ export function SuntingLamaran({
 }
 
 // Kotak isian baku — satu bentuk dengan seluruh dashboard (mockup Oktober 2026).
-const KELAS_ISIAN = `${KELAS_ISIAN_BAKU} w-full`;
 
 function Kotak({
   label,
