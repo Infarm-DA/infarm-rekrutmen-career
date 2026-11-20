@@ -73,7 +73,7 @@ import {
 import JendelaPerpanjang, { type SasaranPerpanjang } from '../_ui/JendelaPerpanjang';
 import JendelaPenawaran from '../_ui/JendelaPenawaran';
 import { JendelaKerja, sebutanPesan } from '../_ui/JendelaKerja';
-import { Bagian, SebabMati, YangAkanTerjadi, tombolJendelaKecil } from '../_ui/PolaJendela';
+import { Bagian, KELAS_ISIAN_JENDELA, SebabMati, YangAkanTerjadi, tombolJendela, tombolJendelaKecil } from '../_ui/PolaJendela';
 import { kanalKirim, LABEL_LENCANA, LENCANA_BERCHIP, lencanaPsikotes, lencanaTautan, type LencanaPsikotes } from '@/lib/lencana-tes';
 import { tabLamaranLabel } from '@/lib/labels';
 import { BilahTab } from '../_ui/Tab';
@@ -4806,7 +4806,7 @@ export default function LamaranList({
             {/* Dua bidang (21 Oktober 2026, permintaan HRD): keterangan lamaran
                 bertumpuk di kiri, BERKAS TERLAMPIR sendirian di kanan — nama
                 berkas yang panjang tidak lagi menyela urutan keterangan. */}
-            <div className="grid gap-4 rounded-xl border border-zinc-200 bg-zinc-50 p-4 text-isi sm:grid-cols-2">
+            <div className="grid gap-4 rounded-xl border border-jendela-garis-kartu bg-jendela-latar p-4 text-isi sm:grid-cols-2">
             <dl className="grid content-start gap-3">
               <Baris label="Alamat email">{rincianLamaran.applicantEmail}</Baris>
               <Baris label="Nomor telepon">
@@ -4829,7 +4829,7 @@ export default function LamaranList({
                   tes per tahap) tetap bisa dibuka dari sini di tahap mana pun. */}
               {rincianLamaran.testSessionId && (
                 <Baris label="Halaman sesi">
-                  <Link href={`/hrd/sessions/${rincianLamaran.testSessionId}?dari=lamaran`} className="font-medium text-brand-700 hover:text-brand-750">
+                  <Link href={`/hrd/sessions/${rincianLamaran.testSessionId}?dari=lamaran`} className="font-medium text-jendela-hijau hover:text-brand-750">
                     Buka halaman sesi
                   </Link>
                 </Baris>
@@ -4879,7 +4879,7 @@ export default function LamaranList({
                     <>
                       {LABEL_ALASAN_TIDAK_LOLOS[rincianLamaran.alasanTidakLolos]}
                       {rincianLamaran.tahapKeluar && (
-                        <span className="text-tinta-redup">
+                        <span className="text-jendela-abu">
                           {' '}
                           · gugur di {tabLamaranLabel[rincianLamaran.tahapKeluar].text}
                         </span>
@@ -4889,13 +4889,13 @@ export default function LamaranList({
                     <>
                       {LABEL_SARING_ALASAN.SESI_DIBATALKAN}
                       {rincianLamaran.keluarAlasan && (
-                        <span className="text-tinta-redup"> — {rincianLamaran.keluarAlasan}</span>
+                        <span className="text-jendela-abu"> — {rincianLamaran.keluarAlasan}</span>
                       )}
                     </>
                   ) : rincianLamaran.keluarAlasan || rincianLamaran.note ? (
                     <span>
                       {rincianLamaran.keluarAlasan ?? rincianLamaran.note}{' '}
-                      <span className="text-tinta-redup">(teks lama)</span>
+                      <span className="text-jendela-abu">(teks lama)</span>
                     </span>
                   ) : (
                     <span className="text-zinc-400">tidak tercatat</span>
@@ -4917,7 +4917,7 @@ export default function LamaranList({
                 {rincianLamaran.importedBy ? (
                   rincianLamaran.importedBy
                 ) : rincianLamaran.importedAt ? (
-                  <span className="text-tinta-redup">otomatis (terjadwal)</span>
+                  <span className="text-jendela-abu">otomatis (terjadwal)</span>
                 ) : (
                   <span className="text-zinc-400">tidak tercatat</span>
                 )}
@@ -4967,14 +4967,14 @@ export default function LamaranList({
                               target={a.bisaDilihat ? '_blank' : undefined}
                               rel={a.bisaDilihat ? 'noreferrer noopener' : undefined}
                               title={a.bisaDilihat ? 'Buka di tab baru' : 'Unduh'}
-                              className="break-all text-brand-600 transition hover:text-brand-750"
+                              className="break-all text-jendela-hijau transition hover:text-brand-750"
                             >
                               {a.filename}
                             </a>
                           ) : (
                             <span className="break-all">{a.filename}</span>
                           )}
-                          <span className="shrink-0 text-meta text-tinta-redup">
+                          <span className="shrink-0 text-meta text-jendela-abu">
                             {ukuran(a.sizeBytes)}
                             {a.dariEmail ? '' : ' · buka di sumbernya'}
                           </span>
@@ -5030,7 +5030,7 @@ export default function LamaranList({
                 const amber = r.berjalan > 0;
                 return (
                   <div
-                    className={`rounded-xl border p-4 ${amber ? 'border-amber-200 bg-amber-50' : 'border-zinc-200 bg-zinc-50'}`}
+                    className={`rounded-xl border p-4 ${amber ? 'border-amber-200 bg-amber-50' : 'border-jendela-garis-kartu bg-jendela-latar'}`}
                   >
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="m-0 text-label font-semibold uppercase tracking-label text-soil">
@@ -5041,17 +5041,17 @@ export default function LamaranList({
                         {amber ? ` · ${r.berjalan} masih berjalan` : ' · semuanya sudah tertutup'}
                       </Lencana>
                     </div>
-                    <ul className="mt-2 divide-y divide-zinc-200/70 text-isi">
+                    <ul className="mt-2 divide-y divide-jendela-garis-bagian/70 text-isi">
                       {rincianLamaran.lamaranLain.map((l) => (
                         <li key={l.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-2">
                           <span className="min-w-0 flex-1">
-                            <span className={l.dipetakan ? 'text-tinta' : 'text-tinta-redup'}>{l.posisi ?? '—'}</span>
+                            <span className={l.dipetakan ? 'text-jendela-teks' : 'text-jendela-abu'}>{l.posisi ?? '—'}</span>
                             {!l.dipetakan && l.posisi && (
                               <Lencana nada="amber" className="ml-1.5">
                                 Belum dipetakan
                               </Lencana>
                             )}
-                            <span className="block text-meta text-tinta-redup">
+                            <span className="block text-meta text-jendela-abu">
                               diterima{' '}
                               {new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeZone: 'Asia/Jakarta' }).format(
                                 new Date(l.receivedAt),
@@ -5061,7 +5061,7 @@ export default function LamaranList({
                           <span className="flex flex-wrap items-center gap-1.5">
                             <Lencana nada={lainBerjalan(l.tab) ? 'hijau' : 'netral'}>{tabLamaranLabel[l.tab].text}</Lencana>
                             {l.tahapKeluar && (l.tab === 'TIDAK_LOLOS' || l.tab === 'MENGUNDURKAN_DIRI') && (
-                              <span className="text-meta text-tinta-redup">
+                              <span className="text-meta text-jendela-abu">
                                 {l.tab === 'MENGUNDURKAN_DIRI' ? 'mundur' : 'gugur'} di {tabLamaranLabel[l.tahapKeluar].text}
                                 {l.alasan && ` · ${l.alasan}`}
                               </span>
@@ -5070,14 +5070,14 @@ export default function LamaranList({
                           <Link
                             href={alamatKe(l.id, rincianLamaran.tab)}
                             onClick={() => setRincianFor(null)}
-                            className="text-meta font-medium text-brand-600 transition hover:text-brand-750"
+                            className="text-meta font-medium text-jendela-hijau transition hover:text-brand-750"
                           >
                             Buka ↗
                           </Link>
                         </li>
                       ))}
                     </ul>
-                    <p className={`mt-2 text-meta ${amber ? 'text-amber-900' : 'text-tinta-redup'}`}>
+                    <p className={`mt-2 text-meta ${amber ? 'text-amber-900' : 'text-jendela-abu'}`}>
                       Satu orang boleh melamar beberapa posisi. Tidak ada yang digabung otomatis — kalau ini lamaran
                       ulang, putuskan salah satunya lewat menu ⋯ (Tidak lolos dengan alasan “Pernah mendaftar dan
                       belum sesuai kebutuhan”, atau Mengundurkan diri).
@@ -5094,16 +5094,16 @@ export default function LamaranList({
                 href={rincianLamaran.sourceUrl}
                 target="_blank"
                 rel="noreferrer noopener"
-                className="inline-block text-meta font-medium text-brand-600 underline"
+                className="inline-block text-meta font-medium text-jendela-hijau underline"
               >
                 Buka di {LABEL_SUMBER[rincianLamaran.source]} ↗
               </a>
             )}
 
             {isiEmail?.id !== rincianLamaran.id ? (
-              <p className="text-meta text-tinta-redup">Memuat isi email…</p>
+              <p className="text-meta text-jendela-abu">Memuat isi email…</p>
             ) : isiEmail.isi === 'GAGAL' ? (
-              <p className="text-meta text-rose-700">
+              <p className="text-meta text-jendela-merah">
                 Isi email gagal dimuat. Tutup lalu buka lagi jendela ini.
               </p>
             ) : isiEmail.isi ? (
@@ -5111,7 +5111,7 @@ export default function LamaranList({
                 <p className="mb-1 text-label font-semibold uppercase tracking-label text-soil">
                   Isi email
                 </p>
-                <pre className="max-h-80 overflow-auto whitespace-pre-wrap rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-meta leading-relaxed text-zinc-700">
+                <pre className="max-h-80 overflow-auto whitespace-pre-wrap rounded-xl border border-jendela-garis-kartu bg-jendela-latar p-3 text-meta leading-relaxed text-jendela-isi">
                   {isiEmail.isi}
                 </pre>
               </div>
@@ -5119,7 +5119,7 @@ export default function LamaranList({
               // Dikatakan, bukan dihilangkan: baris yang hilang tidak bisa
               // membedakan "suratnya memang tanpa isi" dari "isinya belum
               // termuat".
-              <p className="text-meta text-tinta-redup">
+              <p className="text-meta text-jendela-abu">
                 {rincianLamaran.source === 'EMAIL'
                   ? 'Surat ini tidak punya isi yang tersimpan.'
                   : 'Lamaran ini diketik HRD, tanpa email asli.'}
@@ -5493,7 +5493,7 @@ export default function LamaranList({
 
       {/* ------------------- Jendela kirim prescreening / link psikotes */}
       {relinkFor && (
-        <Modal
+        <Modal lebar="kecil"
           tutup={() => !relinkSibuk && (setRelinkFor(null), setRelinkGalat(null))}
           judul="Buat link baru?"
           keterangan={[relinkFor.applicantName ?? relinkFor.applicantEmail, posisiDari(relinkFor)].filter(Boolean).join(' · ')}
@@ -5541,13 +5541,13 @@ export default function LamaranList({
             Link yang sekarang <strong>langsung mati</strong>, tapi jawaban yang sudah masuk tetap tersimpan.
             Sesudah ini, kirim link barunya lewat jendela kirim yang terbuka.
           </p>
-          {relinkGalat && <p className="mt-2 text-meta text-rose-700">{relinkGalat}</p>}
+          {relinkGalat && <p className="mt-2 text-meta text-jendela-merah">{relinkGalat}</p>}
         </Modal>
       )}
 
       {/* T002 (17 November 2026): link yang sama pernah terkirim ke alamat lain. */}
       {alamatLainFor && (
-        <Modal
+        <Modal lebar="kecil"
           tutup={() => setAlamatLainFor(null)}
           judul="Kirim ulang undangan tes?"
           keterangan={[alamatLainFor.it.applicantName ?? alamatLainFor.it.applicantEmail, posisiDari(alamatLainFor.it)]
@@ -5585,14 +5585,14 @@ export default function LamaranList({
             </>
           }
         >
-          <div className="space-y-2 text-isi text-tinta">
+          <div className="space-y-2 text-isi text-jendela-teks">
             {alamatLainFor.alamat.map((a) => (
               <p key={a} className="m-0">
                 Link ini pernah terkirim ke <strong>{a}</strong>.
               </p>
             ))}
             <p className="m-0">Kalau alamat itu bukan milik kandidat, ganti link dulu.</p>
-            {!adminSaya && <p className="m-0 text-meta text-tinta-redup">Ganti link khusus admin.</p>}
+            {!adminSaya && <p className="m-0 text-meta text-jendela-abu">Ganti link khusus admin.</p>}
           </div>
         </Modal>
       )}
@@ -6072,7 +6072,7 @@ export default function LamaranList({
 
       {/* --------------------------------------- Jendela "Lihat link tes" */}
       {linkLamaran && (
-        <Modal
+        <Modal lebar="kecil"
           tutup={() => setLinkFor(null)}
           label="Salin link"
           // Pola 2: nama + lowongan di baris kecil, bukan di judul.
@@ -6087,8 +6087,8 @@ export default function LamaranList({
              * menerbitkan yang baru — dan yang mengira begitu akan mengirim
              * ulang ke kandidat sambil menyangka tautan sebelumnya sudah mati.
              */}
-            <p className="text-isi text-zinc-700">
-              Ini <strong className="text-tinta">link yang sama</strong> dengan yang sudah
+            <p className="text-isi text-jendela-isi">
+              Ini <strong className="text-jendela-teks">link yang sama</strong> dengan yang sudah
               dikirim, bukan link baru. Tidak ada link yang dimatikan.
             </p>
 
@@ -6098,11 +6098,11 @@ export default function LamaranList({
               </p>
             )}
 
-            {!linkError && !linkIsi && <p className="mt-4 text-meta text-tinta-redup">Memuat…</p>}
+            {!linkError && !linkIsi && <p className="mt-4 text-meta text-jendela-abu">Memuat…</p>}
 
             {linkIsi && (
               <>
-                <p className="mt-3 break-all rounded-lg bg-zinc-50 p-3 font-mono text-meta text-zinc-700">
+                <p className="mt-3 break-all rounded-lg bg-jendela-latar p-3 font-mono text-meta text-jendela-isi">
                   {linkIsi}
                 </p>
                 {linkTenggat &&
@@ -6113,7 +6113,7 @@ export default function LamaranList({
                       WIB, jadi kandidat tidak bisa membukanya. Perpanjang lewat menu ⋯ → Perpanjang link.
                     </p>
                   ) : (
-                    <p className="mt-3 text-meta text-tinta-redup">
+                    <p className="mt-3 text-meta text-jendela-abu">
                       Berlaku sampai{' '}
                       {new Date(linkTenggat).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' })}{' '}
                       WIB. Tenggatnya tidak berubah.
@@ -6125,7 +6125,7 @@ export default function LamaranList({
                 >
                   <button
                     onClick={() => setLinkFor(null)}
-                    className={kelasTombol('sekunder', 'sedang')}
+                    className={tombolJendela('sekunder')}
                   >
                     Tutup
                   </button>
@@ -6135,7 +6135,7 @@ export default function LamaranList({
                         .writeText(linkIsi)
                         .then(() => setLinkTersalin(true));
                     }}
-                    className={kelasTombol('utama', 'sedang')}
+                    className={tombolJendela('utama')}
                   >
                     {linkTersalin ? 'Tersalin' : 'Salin link'}
                   </button>
@@ -6189,7 +6189,7 @@ export default function LamaranList({
           kaki={
             <>
               <SebabMati>{massalBusy !== null ? 'Pengiriman lain masih berjalan.' : null}</SebabMati>
-              <button onClick={() => setUjianMassalFor(null)} className={kelasTombol('sekunder', 'sedang')}>
+              <button onClick={() => setUjianMassalFor(null)} className={tombolJendela('sekunder')}>
                 Batal
               </button>
               <button
@@ -6213,7 +6213,7 @@ export default function LamaranList({
                     },
                   });
                 }}
-                className={kelasTombol('utama', 'sedang')}
+                className={tombolJendela('utama')}
               >
                 Kirim link ujian
               </button>
@@ -6229,7 +6229,7 @@ export default function LamaranList({
                   max={90}
                   value={ujianMassalHari}
                   onChange={(e) => setUjianMassalHari(Number(e.target.value))}
-                  className={`${KELAS_ISIAN} w-28`}
+                  className={`${KELAS_ISIAN_JENDELA} w-28`}
                   aria-label="Masa berlaku link ujian, dalam hari"
                 />
                 hari
@@ -6260,7 +6260,7 @@ export default function LamaranList({
           kaki={
             <>
               <SebabMati>{massalBusy !== null ? 'Pengiriman lain masih berjalan.' : null}</SebabMati>
-              <button onClick={() => setUndanganMassalFor(null)} className={kelasTombol('sekunder', 'sedang')}>
+              <button onClick={() => setUndanganMassalFor(null)} className={tombolJendela('sekunder')}>
                 Batal
               </button>
               <button
@@ -6285,7 +6285,7 @@ export default function LamaranList({
                     },
                   });
                 }}
-                className={kelasTombol('utama', 'sedang')}
+                className={tombolJendela('utama')}
               >
                 Kirim undangan
               </button>
@@ -6301,7 +6301,7 @@ export default function LamaranList({
                   max={90}
                   value={undanganMassalHari}
                   onChange={(e) => setUndanganMassalHari(Number(e.target.value))}
-                  className={`${KELAS_ISIAN} w-28`}
+                  className={`${KELAS_ISIAN_JENDELA} w-28`}
                   aria-label="Masa berlaku formulir data diri, dalam hari"
                 />
                 hari
