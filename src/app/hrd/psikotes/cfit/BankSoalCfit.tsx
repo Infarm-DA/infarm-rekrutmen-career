@@ -67,6 +67,7 @@ export default function BankSoalCfit({
   tabelSiap,
   tersimpan,
   storageSiap,
+  lingkunganUji = false,
   kunciTerakhir,
   bagianAwal,
 }: {
@@ -82,6 +83,8 @@ export default function BankSoalCfit({
   tabelSiap: boolean;
   tersimpan: boolean;
   storageSiap: boolean;
+  /** Staging/Preview: gambar dari berkas paket (arsip repo), bukan penyimpanan. */
+  lingkunganUji?: boolean;
   kunciTerakhir: string | null;
   bagianAwal: number;
 }) {
@@ -191,10 +194,18 @@ export default function BankSoalCfit({
           Gambar bank soal ini belum dipindah ke penyimpanan. Di aplikasi utama gambarnya tidak tampil (berkas
           repo hanya dibaca di lingkungan uji). Jalankan <code>npm run cfit:pindah-gambar -- --tulis</code>.
         </KotakPeringatan>
+      ) : !storageSiap && lingkunganUji ? (
+        // P4 uji Preview (20 November 2026): di lingkungan uji gambar memang dari
+        // berkas paket (cfit-gambar.ts), jadi ini keterangan, bukan peringatan —
+        // dan tanpa nama variabel server yang tidak berarti bagi HRD.
+        <p className="m-0 text-meta text-tinta-redup">
+          Lingkungan uji: gambar soal diambil dari salinan arsip di aplikasi. Mengganti gambar hanya bisa di aplikasi
+          utama.
+        </p>
       ) : !storageSiap ? (
         <KotakPeringatan className="px-3.5 py-3 text-isi">
-          SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY belum diatur di server ini, jadi gambar tidak bisa dibaca dari
-          penyimpanan maupun diganti.
+          Penyimpanan gambar belum tersambung, jadi gambar soal tidak bisa ditampilkan maupun diganti. Hubungi pengelola
+          aplikasi.
         </KotakPeringatan>
       ) : null}
 

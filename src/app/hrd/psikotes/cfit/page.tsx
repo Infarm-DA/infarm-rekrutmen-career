@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { lingkunganUji } from '@/lib/lingkungan';
 import { Prisma, UserRole } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { requireHrd } from '@/lib/guards';
@@ -150,6 +151,7 @@ export default async function BankSoalCfitPage({
         tabelSiap={gambar !== null}
         tersimpan={tersimpan}
         storageSiap={storageGambar() !== null}
+        lingkunganUji={lingkunganUji()}
         kunciTerakhir={kunciTerakhir ? `${kunciTerakhir.oleh} · ${formatDateTime(kunciTerakhir.pada)}` : null}
         bagianAwal={Number(searchParams.bagian) || 1}
       />

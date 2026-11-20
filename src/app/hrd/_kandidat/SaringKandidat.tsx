@@ -34,7 +34,9 @@ export function SaringKandidat({
           onChange={(e) => ganti('posisi', e.target.value, 'departemen')}
           className={`${KELAS_ISIAN} mt-1 min-w-[14rem]`}
         >
-          <option value="">Semua lowongan dibuka</option>
+          {/* "Semua lowongan" — tanpa pilihan angkanya memang mencakup lowongan yang sudah
+              ditutup juga (dulu tertulis "dibuka", keliru). */}
+          <option value="">Semua lowongan</option>
           {lowongan.map((l) => (
             <option key={l.id} value={l.id}>
               {l.nama}
@@ -71,6 +73,9 @@ export function SaringKandidat({
           <option value="TAHUN">Tahun ini</option>
         </Pilihan>
       </label>
+      {/* Periode hanya dipakai "Waktu per tahap" (M2b); bagian lain = keadaan sekarang.
+          Dikatakan supaya angka yang tidak berubah saat periode diganti tidak dikira galat. */}
+      <p className="m-0 pb-2 text-meta text-tinta-redup">Periode hanya berlaku untuk Waktu per tahap.</p>
     </div>
   );
 }

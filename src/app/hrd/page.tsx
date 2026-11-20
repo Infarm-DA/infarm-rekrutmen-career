@@ -49,7 +49,12 @@ export default async function HrdDashboardPage({
 
   const [ringkasan, totalSesi, sessions] = await Promise.all([
     bacaRingkasanKandidat({ periode, positionId, departemenId }, sekarang),
-    prisma.testSession.count({ where: { simulasi: false } }),
+    // Ikut saringan lowongan/departemen yang SAMA dengan daftar di bawah (uji Preview
+    // 20 November 2026): dulu selalu semua sesi, jadi "100 terbaru dari N" salah
+    // begitu saringan aktif.
+    prisma.testSession.count({
+      where: { simulasi: false, ...(positionId ? { positionId } : departemenId ? { position: { departemenId } } : {}) },
+    }),
     /** Simulasi HRD disaring di daftar maupun angkanya (7 September 2026). */
     prisma.testSession.findMany({
       where: {
