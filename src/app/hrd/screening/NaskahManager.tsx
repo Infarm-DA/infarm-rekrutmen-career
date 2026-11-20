@@ -1,5 +1,6 @@
 'use client';
 
+import { tombolJendela } from '@/app/hrd/_ui/PolaJendela';
 import { useRouter } from 'next/navigation';
 import { PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
 import { useMemo, useRef, useState } from 'react';
@@ -651,7 +652,7 @@ export default function NaskahManager({
                     placeholder="Ketentuan Awal Kerja — Staff"
                     className={`mt-1 ${kotakIsian}`}
                   />
-                  <p className="mt-1 text-meta text-tinta-redup">
+                  <p className="mt-1 text-meta text-jendela-abu">
                     Judul ini muncul saat memilih naskah di <strong>Rincian lowongan</strong>.
                     Sebutkan untuk siapa naskah ini.
                   </p>
@@ -677,9 +678,9 @@ export default function NaskahManager({
                     placeholder="Tuliskan naskah lengkap yang akan disetujui pelamar."
                     className={`${kotakIsian} rounded-t-none font-mono text-isi leading-relaxed`}
                   />
-                  <p className="mt-1 text-meta text-tinta-redup">
+                  <p className="mt-1 text-meta text-jendela-abu">
                     Tombol di atas menaruh penanda seperti{' '}
-                    <code className="text-zinc-600">**tebal**</code>. Teks dari Word bisa ditempel, tapi
+                    <code className="text-jendela-abu">**tebal**</code>. Teks dari Word bisa ditempel, tapi
                     formatnya hilang.{' '}
                     <span className="tabular-nums">
                       {draf.naskah.length.toLocaleString('id-ID')}
@@ -712,7 +713,7 @@ export default function NaskahManager({
                       maxLength={120}
                       className={`mt-1 ${kotakIsian}`}
                     />
-                    <p className="mt-1 text-meta text-tinta-redup">
+                    <p className="mt-1 text-meta text-jendela-abu">
                       Harus ada. Pilihan yang cuma satu arah bukan persetujuan.
                     </p>
                   </div>
@@ -730,7 +731,7 @@ export default function NaskahManager({
                     maxLength={2000}
                     className={`mt-1 ${kotakIsian}`}
                   />
-                  <p className="mt-1 text-meta text-tinta-redup">
+                  <p className="mt-1 text-meta text-jendela-abu">
                     Jangan menjanjikan link tes langsung terkirim. Jawabannya ditinjau dulu.
                   </p>
                 </div>
@@ -741,9 +742,9 @@ export default function NaskahManager({
                 "Simpan draf" tidak mengubah apa pun di luar layar ini;
                 "Terbitkan" membekukan; "Terbitkan & berlakukan" membuat seluruh
                 kandidat lowongan yang memakai naskah ini langsung menerimanya. */}
-            <div className="space-y-3 border-t border-zinc-100 px-5 py-4">
+            <div className="space-y-3 border-t border-jendela-garis-bagian px-5 py-4">
               <div className="flex flex-wrap items-center justify-end gap-2">
-                <span className="mr-auto text-meta text-tinta-redup">
+                <span className="mr-auto text-meta text-jendela-abu">
                   {versiPer.get(sunting)
                     ? `Terakhir disimpan ${waktuTampil(versiPer.get(sunting)!.diubahPada)}`
                     : 'Belum pernah disimpan'}
@@ -752,7 +753,7 @@ export default function NaskahManager({
                 <button
                   onClick={() => simpan('SIMPAN')}
                   disabled={busy !== null}
-                  className={kelasTombol('sekunder', 'sedang')}
+                  className={tombolJendela('sekunder')}
                 >
                   {busy === 'simpan' ? 'Menyimpan…' : 'Simpan draf'}
                 </button>
@@ -765,7 +766,7 @@ export default function NaskahManager({
                       ? 'Masih ada yang perlu dibereskan. Daftarnya di atas.'
                       : 'Dibekukan dan diberi nomor versi, tapi kandidat masih menerima versi yang berlaku sekarang.'
                   }
-                  className={kelasTombol('sekunder', 'sedang')}
+                  className={tombolJendela('sekunder')}
                 >
                   Terbitkan
                 </button>
@@ -778,14 +779,14 @@ export default function NaskahManager({
                       ? 'Masih ada yang perlu dibereskan. Daftarnya di atas.'
                       : 'Sejak ditekan, inilah naskah yang diterima kandidat.'
                   }
-                  className={kelasTombol('utama', 'sedang')}
+                  className={tombolJendela('utama')}
                 >
                   {busy === 'terbit' ? 'Menerbitkan…' : 'Terbitkan & berlakukan'}
                 </button>
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-meta text-tinta-redup">
+                <p className="text-meta text-jendela-abu">
                   <strong>Terbitkan</strong> mengunci naskah tanpa mengubah yang diterima kandidat.
                   Untuk memakainya, tekan <strong>Berlakukan versi ini</strong>.
                 </p>
@@ -821,14 +822,14 @@ export default function NaskahManager({
 
       {/* ------------------------------------------------ JENDELA: hapus versi */}
       {hapus && (
-        <Modal tutup={() => setHapus(null)} label="Hapus versi naskah">
+        <Modal lebar="kecil" tutup={() => setHapus(null)} label="Hapus versi naskah">
           <KepalaModal
             judul={hapus.versi === null ? 'Buang draf ini?' : `Hapus versi ${hapus.versi}?`}
             tutup={() => setHapus(null)}
           />
-          <div className="space-y-4 px-6 py-5">
+          <div className="space-y-4 px-7 py-5">
 
-            <p className="text-isi text-zinc-600">
+            <p className="text-isi text-jendela-abu">
               {hapus.judul || '(belum diberi judul)'} —{' '}
               {hapus.versi === null
                 ? 'draf belum pernah terbit.'
@@ -851,19 +852,19 @@ export default function NaskahManager({
               </p>
             )}
 
-            <p className="text-isi text-tinta-redup">Penghapusan ini tidak bisa dibatalkan.</p>
+            <p className="text-isi text-jendela-abu">Penghapusan ini tidak bisa dibatalkan.</p>
 
             <KakiModal diDalamIsi>
               <button
                 onClick={() => setHapus(null)}
-                className={kelasTombol('sekunder', 'sedang')}
+                className={tombolJendela('sekunder')}
               >
                 Batal
               </button>
               <button
                 onClick={() => hapusVersi(hapus)}
                 disabled={busy !== null}
-                className={kelasTombol('bahaya', 'sedang')}
+                className={tombolJendela('bahaya')}
               >
                 {busy?.startsWith('hapus-') ? 'Menghapus…' : 'Hapus'}
               </button>
@@ -874,12 +875,12 @@ export default function NaskahManager({
 
       {/* --------------------------------------- JENDELA: buang seluruh naskah */}
       {buang && (
-        <Modal tutup={() => setBuang(null)} label="Hapus naskah">
+        <Modal lebar="kecil" tutup={() => setBuang(null)} label="Hapus naskah">
           <KepalaModal
             judul={`Hapus “${buang.judul || '(belum diberi judul)'}” beserta semua versinya?`}
             tutup={() => setBuang(null)}
           />
-          <div className="space-y-4 px-6 py-5">
+          <div className="space-y-4 px-7 py-5">
 
             {/* Yang menentukan hapus atau arsip adalah keadaannya, bukan pilihan
                 HRD — jadi yang ditampilkan di sini bukan pertanyaan, melainkan
@@ -887,12 +888,12 @@ export default function NaskahManager({
             {(() => {
               const disetujui = buang.versi.reduce((n, v) => n + v.persetujuan, 0);
               return disetujui > 0 ? (
-                <p className="text-isi text-tinta">
+                <p className="text-isi text-jendela-teks">
                   <strong>{disetujui} kandidat sudah menyetujui naskah ini,</strong> jadi naskahnya
                   hanya dikeluarkan dari pustaka. Naskah yang mereka baca tetap bisa dibuka.
                 </p>
               ) : (
-                <p className="text-isi text-tinta">
+                <p className="text-isi text-jendela-teks">
                   Belum ada yang menyetujui, jadi{' '}
                   <strong>{buang.versi.length} versinya dihapus permanen</strong>.
                 </p>
@@ -909,14 +910,14 @@ export default function NaskahManager({
             <KakiModal diDalamIsi>
               <button
                 onClick={() => setBuang(null)}
-                className={kelasTombol('sekunder', 'sedang')}
+                className={tombolJendela('sekunder')}
               >
                 Batal
               </button>
               <button
                 onClick={() => buangNaskah(buang)}
                 disabled={busy !== null}
-                className={kelasTombol('bahaya', 'sedang')}
+                className={tombolJendela('bahaya')}
               >
                 {busy?.startsWith('buang-') ? 'Memproses…' : 'Hapus naskah'}
               </button>
@@ -932,9 +933,9 @@ export default function NaskahManager({
       {tambah && (
         <Modal tutup={() => setTambah(false)} label="Tambah naskah">
           <KepalaModal judul="Tambah SoW" tutup={() => setTambah(false)} />
-          <div className="space-y-4 px-6 py-5">
+          <div className="space-y-4 px-7 py-5">
 
-            <p className="text-isi text-zinc-600">
+            <p className="text-isi text-jendela-abu">
               Naskah baru dimulai dari <strong>kosong</strong>. Untuk menyalin naskah lain, pakai{' '}
               <strong>Buat versi baru</strong> di naskah itu.
             </p>
@@ -955,20 +956,20 @@ export default function NaskahManager({
                   if (e.key === 'Enter' && judulBaru.trim() !== '' && busy === null) tambahNaskah();
                 }}
               />
-              <p className="mt-1 text-meta text-tinta-redup">
+              <p className="mt-1 text-meta text-jendela-abu">
                 Sebutkan untuk siapa naskah ini. Judul ini muncul saat memilih naskah di{' '}
                 <strong>Rincian lowongan</strong>.
               </p>
             </div>
 
-            <p className="text-meta text-tinta-redup">
+            <p className="text-meta text-jendela-abu">
               Naskah baru masih <strong>draf</strong>. Terbitkan di sini, lalu pilih di Rincian lowongan.
             </p>
 
             <KakiModal diDalamIsi>
               <button
                 onClick={() => setTambah(false)}
-                className={kelasTombol('sekunder', 'sedang')}
+                className={tombolJendela('sekunder')}
               >
                 Batal
               </button>

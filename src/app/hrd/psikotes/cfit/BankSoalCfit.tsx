@@ -1,5 +1,6 @@
 'use client';
 
+import { KELAS_AREA_JENDELA, KELAS_LABEL_JENDELA } from '@/app/hrd/_ui/PolaJendela';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -504,27 +505,27 @@ function JendelaGanti({
       <div className="space-y-4">
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <div>
-            <div className={KELAS_LABEL}>Sekarang</div>
+            <div className={KELAS_LABEL_JENDELA}>Sekarang</div>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={srcGambar(bank, s)} alt="Gambar yang sekarang" className="mt-1 w-full rounded border border-zinc-200" />
+            <img src={srcGambar(bank, s)} alt="Gambar yang sekarang" className="mt-1 w-full rounded border border-jendela-garis-kartu" />
             {s.gambar && (
-              <div className="mt-1 text-meta text-tinta-redup">
+              <div className="mt-1 text-meta text-jendela-abu">
                 {s.gambar.lebar.toLocaleString('id-ID')}×{s.gambar.tinggi.toLocaleString('id-ID')} px
               </div>
             )}
           </div>
           <div>
-            <div className={KELAS_LABEL}>Pengganti</div>
+            <div className={KELAS_LABEL_JENDELA}>Pengganti</div>
             {pratinjau ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={pratinjau} alt="Gambar pengganti" className="mt-1 w-full rounded border border-zinc-200" />
+              <img src={pratinjau} alt="Gambar pengganti" className="mt-1 w-full rounded border border-jendela-garis-kartu" />
             ) : (
-              <div className="mt-1 flex h-32 items-center justify-center rounded border border-dashed border-zinc-300 text-meta text-tinta-redup">
+              <div className="mt-1 flex h-32 items-center justify-center rounded border border-dashed border-jendela-garis-isian text-meta text-jendela-abu">
                 belum dipilih
               </div>
             )}
             {cek?.ukuran && (
-              <div className="mt-1 text-meta text-tinta-redup">
+              <div className="mt-1 text-meta text-jendela-abu">
                 {cek.ukuran.lebar.toLocaleString('id-ID')}×{cek.ukuran.tinggi.toLocaleString('id-ID')} px
               </div>
             )}
@@ -532,7 +533,7 @@ function JendelaGanti({
         </div>
 
         <label className="block">
-          <span className={KELAS_LABEL}>Berkas pindaian (.jpg, lebar minimal {LEBAR_MIN_GANTI.toLocaleString('id-ID')} px, maksimal 4 MB)</span>
+          <span className={KELAS_LABEL_JENDELA}>Berkas pindaian (.jpg, lebar minimal {LEBAR_MIN_GANTI.toLocaleString('id-ID')} px, maksimal 4 MB)</span>
           <input
             type="file"
             accept="image/jpeg"
@@ -542,7 +543,7 @@ function JendelaGanti({
         </label>
 
         {cek && cek.tolak.length > 0 && (
-          <ul className="list-disc space-y-1 pl-5 text-isi text-rose-700">
+          <ul className="list-disc space-y-1 pl-5 text-isi text-jendela-merah">
             {cek.tolak.map((t) => (
               <li key={t}>{t}</li>
             ))}
@@ -561,16 +562,16 @@ function JendelaGanti({
         </label>
 
         <label className="block">
-          <span className={KELAS_LABEL}>Alasan (wajib, minimal 10 huruf)</span>
+          <span className={KELAS_LABEL_JENDELA}>Alasan (wajib, minimal 10 huruf)</span>
           <textarea
             value={alasan}
             onChange={(e) => setAlasan(e.target.value)}
             rows={2}
-            className={`${KELAS_ISIAN} mt-1`}
+            className={`${KELAS_AREA_JENDELA} mt-1`}
             placeholder="mis. Pindaian ulang 1.600 px dari lembar asli HRD"
           />
         </label>
-        {galat && <p className="text-isi text-rose-700">{galat}</p>}
+        {galat && <p className="text-isi text-jendela-merah">{galat}</p>}
       </div>
     </Modal>
   );

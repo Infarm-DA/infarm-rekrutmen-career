@@ -1,5 +1,6 @@
 'use client';
 
+import { tombolJendela, KELAS_ISIAN_JENDELA } from '@/app/hrd/_ui/PolaJendela';
 import { useState } from 'react';
 import Modal from '../_ui/Modal';
 import { kelasTombol } from '../_ui/Tombol';
@@ -92,14 +93,14 @@ export default function SalinVersi({
       }
       kaki={
         <>
-          <button type="button" onClick={tutup} className={kelasTombol('sekunder', 'sedang')}>
+          <button type="button" onClick={tutup} className={tombolJendela('sekunder')}>
             Batal
           </button>
           <button
             type="button"
             disabled={sibuk || pilih.length === 0 || lewat}
             onClick={() => void salin()}
-            className={kelasTombol('utama', 'sedang')}
+            className={tombolJendela('utama')}
           >
             {sibuk ? 'Menyalin…' : `Salin ${pilih.length} versi`}
           </button>
@@ -109,7 +110,7 @@ export default function SalinVersi({
       <div className="space-y-3">
         <label className="block">
           <span className="text-label font-semibold uppercase tracking-label text-soil">Dari lowongan</span>
-          <select value={dari} onChange={(e) => gantiSumber(e.target.value)} className={`${KELAS_ISIAN} mt-1.5 w-full`}>
+          <select value={dari} onChange={(e) => gantiSumber(e.target.value)} className={`${KELAS_ISIAN_JENDELA} mt-1.5 w-full`}>
             {dibuka.length > 0 && (
               <optgroup label="Dibuka">
                 {dibuka.map((s) => (
@@ -129,7 +130,7 @@ export default function SalinVersi({
               </optgroup>
             )}
           </select>
-          <span className="mt-1 block text-meta text-tinta-redup">
+          <span className="mt-1 block text-meta text-jendela-abu">
             Lowongan yang ditutup tetap bisa jadi sumber, mis. menyalin pesan periode lalu ke lowongan baru untuk
             posisi yang sama.
           </span>
@@ -143,7 +144,7 @@ export default function SalinVersi({
               <li key={v.id}>
                 <label
                   className={`flex items-start gap-2.5 rounded-[10px] border px-3 py-2.5 text-isi ${
-                    on ? 'border-brand-600 bg-brand-50' : 'border-zinc-200'
+                    on ? 'border-brand-600 bg-brand-50' : 'border-jendela-garis-kartu'
                   }`}
                 >
                   <input
@@ -152,11 +153,11 @@ export default function SalinVersi({
                     onChange={(e) =>
                       setPilih((p) => (e.target.checked ? [...p, v.id] : p.filter((x) => x !== v.id)))
                     }
-                    className="mt-1 accent-brand-600"
+                    className="mt-1 accent-jendela-hijau"
                   />
                   <span className="min-w-0">
                     <strong>{v.sebutan}</strong> {!v.aktif && <Lencana nada="netral">nonaktif</Lencana>}
-                    <span className="mt-0.5 block truncate text-meta text-tinta-redup">{v.cuplikan}</span>
+                    <span className="mt-0.5 block truncate text-meta text-jendela-abu">{v.cuplikan}</span>
                   </span>
                 </label>
               </li>
@@ -169,7 +170,7 @@ export default function SalinVersi({
           </p>
         )}
         {/* Salinan masuk nonaktif, jadi belum berakibat apa pun: baris abu. */}
-        <p className="text-meta text-tinta-redup">
+        <p className="text-meta text-jendela-abu">
           Kalimat ketikan ikut tersalin apa adanya, jadi <strong>periksa yang menyebut lowongan sumber</strong>.
           Salinan masuk dalam keadaan <strong>nonaktif</strong>.
         </p>

@@ -451,7 +451,7 @@ export default function PenerapanPanel({
           }
         >
           <div className="space-y-4">
-            <p className="text-isi text-tinta">
+            <p className="text-isi text-jendela-teks">
               Dari <strong className="tabular-nums">{banding.diRentang}</strong> hasil,{' '}
               {banding.dihitung < banding.diRentang ? `${banding.dihitung} yang terbaru dihitung ulang di layar. ` : 'Semuanya dihitung ulang di layar. '}
               <strong className="tabular-nums">{banding.berubah}</strong> akan tampil berbeda kalau dihitung dengan versi baru
@@ -459,14 +459,14 @@ export default function PenerapanPanel({
               {banding.gagal > 0 && ` ${banding.gagal} gagal dihitung.`} Tidak ada yang disimpan.
             </p>
             {banding.contoh.length === 0 ? (
-              <p className="text-isi text-tinta-redup">Tidak ada hasil yang tampilannya berubah.</p>
+              <p className="text-isi text-jendela-abu">Tidak ada hasil yang tampilannya berubah.</p>
             ) : (
               banding.contoh.map((c) => (
-                <div key={c.resultId} className="rounded-xl border border-zinc-200 p-3">
-                  <p className="mb-2 text-isi font-semibold text-tinta">
+                <div key={c.resultId} className="rounded-xl border border-jendela-garis-kartu p-3">
+                  <p className="mb-2 text-isi font-semibold text-jendela-teks">
                     {c.nama}
                     {c.selesai && (
-                      <span className="ml-2 text-meta font-normal text-tinta-redup">
+                      <span className="ml-2 text-meta font-normal text-jendela-abu">
                         selesai {new Date(c.selesai).toLocaleDateString('id-ID', { dateStyle: 'medium', timeZone: 'Asia/Jakarta' })}
                       </span>
                     )}
@@ -481,7 +481,7 @@ export default function PenerapanPanel({
                           <ProfilHasil tes={{ ...tes, summary: c[k].summary, tafsir: c[k].tafsir }} />
                         )}
                         {bacaDeskripsiKepribadian(c[k].summary) && (
-                          <p className="mt-2 rounded-lg bg-zinc-50 p-3 text-isi text-tinta">{bacaDeskripsiKepribadian(c[k].summary)}</p>
+                          <p className="mt-2 rounded-lg bg-jendela-latar p-3 text-isi text-jendela-teks">{bacaDeskripsiKepribadian(c[k].summary)}</p>
                         )}
                       </div>
                     ))}

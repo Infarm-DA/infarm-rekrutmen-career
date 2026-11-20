@@ -1,5 +1,6 @@
 'use client';
 
+import { tombolJendelaKecil } from '@/app/hrd/_ui/PolaJendela';
 import { IsianTanggal } from '@/app/_ui/IsianTanggal';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -441,10 +442,10 @@ export default function RincianLowongan({
           keteranganKaki="Kandidat yang sudah dikirimi sesuatu tidak ikut berpindah."
           kaki={
             <>
-              <button type="button" onClick={() => setTanyaPaket(false)} className={kelasTombol('sekunder')}>
+              <button type="button" onClick={() => setTanyaPaket(false)} className={tombolJendelaKecil('sekunder')}>
                 Batal
               </button>
-              <button type="button" onClick={() => void simpan(true)} className={kelasTombol('utama')}>
+              <button type="button" onClick={() => void simpan(true)} className={tombolJendelaKecil('utama')}>
                 Simpan perubahan
               </button>
             </>
@@ -452,39 +453,39 @@ export default function RincianLowongan({
         >
           {pindahTanpaJejak && (
             <div className="mb-4">
-              <p className="text-isi leading-relaxed text-tinta">
+              <p className="text-isi leading-relaxed text-jendela-teks">
                 <strong className="tabular-nums">{tanpaJejak.jumlah} kandidat</strong> di Lolos CV yang belum
                 dikirimi apa pun akan <strong>pindah</strong> dari tab{' '}
                 <strong>{tabLamaranLabel[tujuanAwal].text}</strong> ke{' '}
                 <strong>{tabLamaranLabel[tujuanBaru].text}</strong>:
               </p>
-              <ul className="mt-2 list-disc pl-5 text-isi text-tinta">
+              <ul className="mt-2 list-disc pl-5 text-isi text-jendela-teks">
                 {tanpaJejak.nama.map((n, i) => (
                   <li key={i}>{n}</li>
                 ))}
                 {tanpaJejak.jumlah > tanpaJejak.nama.length && (
-                  <li className="text-tinta-redup">dan {tanpaJejak.jumlah - tanpaJejak.nama.length} lainnya</li>
+                  <li className="text-jendela-abu">dan {tanpaJejak.jumlah - tanpaJejak.nama.length} lainnya</li>
                 )}
               </ul>
             </div>
           )}
           {berubahPaket && sesiBerjalan.jumlah > 0 && (
           <>
-          <p className="text-isi leading-relaxed text-tinta">
+          <p className="text-isi leading-relaxed text-jendela-teks">
             <strong className="tabular-nums">{sesiBerjalan.jumlah} kandidat</strong> lowongan ini sudah
             menerima link psikotes dan belum selesai. Mereka <strong>tetap mengerjakan paket lama</strong>:
           </p>
-          <ul className="mt-2 list-disc pl-5 text-isi text-tinta">
+          <ul className="mt-2 list-disc pl-5 text-isi text-jendela-teks">
             {sesiBerjalan.nama.map((n, i) => (
               <li key={i}>{n}</li>
             ))}
             {sesiBerjalan.jumlah > sesiBerjalan.nama.length && (
-              <li className="text-tinta-redup">
+              <li className="text-jendela-abu">
                 dan {sesiBerjalan.jumlah - sesiBerjalan.nama.length} lainnya
               </li>
             )}
           </ul>
-          <p className="mt-3 text-meta leading-relaxed text-tinta-redup">
+          <p className="mt-3 text-meta leading-relaxed text-jendela-abu">
             {/* T107 (17 November 2026): "Sesuaikan tes" sudah jadi "Ubah tes" — khusus
                 admin, link tetap sama (LamaranList.tsx, 12 November 2026). */}
             Untuk paket baru, admin memakai <strong>Ubah tes</strong> di menu ⋯ tab Psikotes. Linknya

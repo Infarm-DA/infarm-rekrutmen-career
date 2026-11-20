@@ -1,5 +1,6 @@
 'use client';
 
+import { tombolJendela, tombolJendelaKecil, KELAS_ISIAN_JENDELA } from '@/app/hrd/_ui/PolaJendela';
 import { useRouter } from 'next/navigation';
 import { PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
 import { useMemo, useState } from 'react';
@@ -107,13 +108,13 @@ function KelolaDepartemen({
       judul="Kelola departemen"
       keterangan="Dipakai di semua lowongan. Yang masih dipakai lowongan tidak bisa dihapus."
       kaki={
-        <button type="button" onClick={tutup} className={kelasTombol('sekunder', 'sedang')}>
+        <button type="button" onClick={tutup} className={tombolJendela('sekunder')}>
           Selesai
         </button>
       }
     >
       {daftar.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-zinc-200 px-3 py-4 text-center text-meta text-tinta-redup">
+        <p className="rounded-lg border border-dashed border-jendela-garis-kartu px-3 py-4 text-center text-meta text-jendela-abu">
           Belum ada departemen. Tambahkan yang pertama di bawah.
         </p>
       ) : (
@@ -121,11 +122,11 @@ function KelolaDepartemen({
           {daftar.map((d) => (
             <li
               key={d.id}
-              className="flex items-center justify-between gap-2 rounded-lg border border-zinc-200 px-3 py-2"
+              className="flex items-center justify-between gap-2 rounded-lg border border-jendela-garis-kartu px-3 py-2"
             >
               <span className="min-w-0">
-                <span className="block truncate text-isi font-semibold text-tinta">{d.nama}</span>
-                <span className="text-meta text-tinta-redup">
+                <span className="block truncate text-isi font-semibold text-jendela-teks">{d.nama}</span>
+                <span className="text-meta text-jendela-abu">
                   {d.dipakai === 0 ? 'belum dipakai lowongan' : `dipakai ${d.dipakai} lowongan`}
                 </span>
               </span>
@@ -133,18 +134,18 @@ function KelolaDepartemen({
                   penolakannya (berapa lowongan) justru yang perlu dibaca. */}
               {yakinHapus === d.id ? (
                 <span className="flex shrink-0 items-center gap-1.5">
-                  <span className="text-meta text-rose-700">Hapus “{d.nama}”?</span>
+                  <span className="text-meta text-jendela-merah">Hapus “{d.nama}”?</span>
                   <button
                     type="button"
                     disabled={busy}
                     onClick={async () => {
                       if (await panggil({ method: 'DELETE' }, `/api/hrd/departemen?id=${encodeURIComponent(d.id)}`)) setYakinHapus(null);
                     }}
-                    className={kelasTombol('bahaya', 'kecil')}
+                    className={tombolJendelaKecil('bahaya')}
                   >
                     Ya, hapus
                   </button>
-                  <button type="button" onClick={() => setYakinHapus(null)} className={kelasTombol('sekunder', 'kecil')}>
+                  <button type="button" onClick={() => setYakinHapus(null)} className={tombolJendelaKecil('sekunder')}>
                     Batal
                   </button>
                 </span>
@@ -174,7 +175,7 @@ function KelolaDepartemen({
           maxLength={BATAS_NAMA_DEPARTEMEN}
           placeholder="Nama departemen, mis. Gudang"
           aria-label="Nama departemen baru"
-          className={`${KELAS_ISIAN} min-w-0 flex-1`}
+          className={`${KELAS_ISIAN_JENDELA} min-w-0 flex-1`}
         />
         <button
           type="button"
@@ -182,12 +183,12 @@ function KelolaDepartemen({
           onClick={async () => {
             if (await panggil({ method: 'POST', body: JSON.stringify({ nama: nama.trim() }) })) setNama('');
           }}
-          className={kelasTombol('utama')}
+          className={tombolJendelaKecil('utama')}
         >
           Tambah
         </button>
       </div>
-      {masalah.length > 0 && <p className="mt-1.5 text-meta text-amber-800">{masalah.join(' ')}</p>}
+      {masalah.length > 0 && <p className="mt-1.5 text-meta text-jendela-amber-teks">{masalah.join(' ')}</p>}
       {error && (
         <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-meta text-amber-900">
           {error}

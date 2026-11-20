@@ -1,5 +1,6 @@
 'use client';
 
+import { tombolJendela, tombolJendelaKecil } from '@/app/hrd/_ui/PolaJendela';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
@@ -507,14 +508,14 @@ export default function DaftarDokumen({
           keterangan="Beri nama dulu. Pertanyaannya disusun di halaman berikutnya."
           kaki={
             <>
-              <button type="button" onClick={() => setBuat(false)} className={kelasTombol('sekunder', 'sedang')}>
+              <button type="button" onClick={() => setBuat(false)} className={tombolJendela('sekunder')}>
                 Batal
               </button>
               <button
                 type="button"
                 onClick={buatBaru}
                 disabled={busy !== null || judulBaru.trim() === '' || !adaJenis}
-                className={kelasTombol('utama', 'sedang')}
+                className={tombolJendela('utama')}
               >
                 {busy === 'baru' ? 'Membuat…' : 'Buat & sunting'}
               </button>
@@ -534,7 +535,7 @@ export default function DaftarDokumen({
                 autoFocus
                 className={`mt-1 ${kotakIsian}`}
               />
-              <p className="mt-1 text-meta text-tinta-redup">
+              <p className="mt-1 text-meta text-jendela-abu">
                 Muncul di pilihan Rincian lowongan
                 {jenisDok === 'prescreening' ? '.' : ' dan jadi judul bagian di halaman kandidat.'}
               </p>
@@ -545,7 +546,7 @@ export default function DaftarDokumen({
                   Jenis form
                 </label>
                 {jenis.length === 0 ? (
-                  <p className="mt-1 text-isi text-amber-800">
+                  <p className="mt-1 text-isi text-jendela-amber-teks">
                     Belum ada jenis form. Tambahkan dulu lewat tombol “Jenis form”.
                   </p>
                 ) : (
@@ -564,7 +565,7 @@ export default function DaftarDokumen({
                 )}
               </div>
             )}
-            <p className="text-meta text-tinta-redup">
+            <p className="text-meta text-jendela-abu">
               Yang dibuat masih <strong>draf</strong> dan belum terpasang di lowongan mana pun.
             </p>
           </div>
@@ -578,17 +579,17 @@ export default function DaftarDokumen({
           judul={`Riwayat versi · ${riwayat.judul || '(belum diberi judul)'}`}
           keterangan="Versi yang sudah terbit tidak bisa disunting. Yang berlaku dipakai pengiriman berikutnya."
         >
-          <ul className="divide-y divide-zinc-100">
+          <ul className="divide-y divide-jendela-garis-bagian">
             {(daftar.find((d) => d.akarId === riwayat.akarId) ?? riwayat).versi.map((v) => (
               <li key={v.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
                 <span className="min-w-0">
-                  <span className="font-semibold text-tinta">{v.versi === null ? 'Draf' : `v${v.versi}`}</span>
+                  <span className="font-semibold text-jendela-teks">{v.versi === null ? 'Draf' : `v${v.versi}`}</span>
                   {v.dipakai && v.versi !== null && (
                     <span className="ml-1.5">
                       <Lencana nada="hijau">berlaku</Lencana>
                     </span>
                   )}
-                  <span className="block text-meta text-tinta-redup">
+                  <span className="block text-meta text-jendela-abu">
                     {v.terbitPada ? `terbit ${waktuTampil(v.terbitPada)}` : `disimpan ${waktuTampil(v.diubahPada)}`}
                     {v.diubahOleh ? ` · ${v.diubahOleh}` : ''} ·{' '}
                     {v.terkirim > 0 ? `terkirim ke ${v.terkirim} kandidat` : 'belum dikirim ke siapa pun'}
@@ -599,7 +600,7 @@ export default function DaftarDokumen({
                     <button
                       type="button"
                       disabled={busy !== null}
-                      className={kelasTombol('sekunder')}
+                      className={tombolJendelaKecil('sekunder')}
                       onClick={async () => {
                         const out = await panggil(
                           `/api/hrd/screening/form/${v.id}`,
@@ -615,7 +616,7 @@ export default function DaftarDokumen({
                   <button
                     type="button"
                     disabled={busy !== null}
-                    className={kelasTombol('bahayaGaris')}
+                    className={tombolJendelaKecil('bahayaGaris')}
                     onClick={() => setHapusVersi(v)}
                   >
                     {v.versi === null ? 'Buang draf' : 'Hapus'}
@@ -629,12 +630,12 @@ export default function DaftarDokumen({
 
       {/* ------------------------------------------------ JENDELA: hapus versi */}
       {hapusVersi && (
-        <Modal tutup={() => setHapusVersi(null)} label="Hapus versi">
+        <Modal lebar="kecil" tutup={() => setHapusVersi(null)} label="Hapus versi">
           <KepalaModal
             judul={hapusVersi.versi === null ? 'Buang draf ini?' : `Hapus versi ${hapusVersi.versi}?`}
             tutup={() => setHapusVersi(null)}
           />
-          <div className="space-y-4 px-6 py-5">
+          <div className="space-y-4 px-7 py-5">
             {hapusVersi.terkirim > 0 && (
               <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-800">
                 <strong>Versi ini sudah dikirim ke {hapusVersi.terkirim} kandidat, jadi tidak bisa dihapus.</strong>{' '}
@@ -647,15 +648,15 @@ export default function DaftarDokumen({
                 yang tersisa jadi berlaku.
               </p>
             )}
-            <p className="text-isi text-tinta-redup">Penghapusan ini tidak bisa dibatalkan.</p>
+            <p className="text-isi text-jendela-abu">Penghapusan ini tidak bisa dibatalkan.</p>
             <KakiModal diDalamIsi>
-              <button type="button" onClick={() => setHapusVersi(null)} className={kelasTombol('sekunder', 'sedang')}>
+              <button type="button" onClick={() => setHapusVersi(null)} className={tombolJendela('sekunder')}>
                 Batal
               </button>
               <button
                 type="button"
                 disabled={busy !== null}
-                className={kelasTombol('bahaya', 'sedang')}
+                className={tombolJendela('bahaya')}
                 onClick={async () => {
                   const v = hapusVersi;
                   const out = await panggil(`/api/hrd/screening/form/${v.id}`, { method: 'DELETE' }, `hapus-${v.id}`);
@@ -678,19 +679,19 @@ export default function DaftarDokumen({
 
       {/* ------------------------------------------- JENDELA: hapus dokumen */}
       {buang && (
-        <Modal tutup={() => setBuang(null)} label="Hapus dokumen">
+        <Modal lebar="kecil" tutup={() => setBuang(null)} label="Hapus dokumen">
           <KepalaModal
             judul={`Hapus “${buang.judul || '(belum diberi judul)'}” beserta semua versinya?`}
             tutup={() => setBuang(null)}
           />
-          <div className="space-y-4 px-6 py-5">
+          <div className="space-y-4 px-7 py-5">
             {buang.versi.reduce((n, v) => n + v.terkirim, 0) > 0 ? (
-              <p className="text-isi text-tinta">
+              <p className="text-isi text-jendela-teks">
                 <strong>Sudah dikirim ke {buang.versi.reduce((n, v) => n + v.terkirim, 0)} kandidat,</strong> jadi
                 dokumen ini hanya dikeluarkan dari pustaka. Jawaban yang masuk tetap bisa dibaca.
               </p>
             ) : (
-              <p className="text-isi text-tinta">
+              <p className="text-isi text-jendela-teks">
                 Belum pernah dikirim, jadi <strong>{buang.versi.length} versinya dihapus permanen</strong>.
               </p>
             )}
@@ -701,13 +702,13 @@ export default function DaftarDokumen({
               </p>
             )}
             <KakiModal diDalamIsi>
-              <button type="button" onClick={() => setBuang(null)} className={kelasTombol('sekunder', 'sedang')}>
+              <button type="button" onClick={() => setBuang(null)} className={tombolJendela('sekunder')}>
                 Batal
               </button>
               <button
                 type="button"
                 disabled={busy !== null}
-                className={kelasTombol('bahaya', 'sedang')}
+                className={tombolJendela('bahaya')}
                 onClick={async () => {
                   const k = buang;
                   const out = await panggil(
@@ -771,26 +772,26 @@ function KelolaJenis({
       keterangan="Jenis hanya label pengelompok. Pertanyaan ke kandidat tidak berubah."
     >
       <div className="space-y-3">
-        {kabar && <p className="rounded-lg bg-brand-50 p-2 text-meta text-brand-800">{kabar}</p>}
+        {kabar && <p className="rounded-lg bg-brand-50 p-2 text-meta text-jendela-hijau">{kabar}</p>}
         {jenis.length === 0 ? (
-          <p className="text-isi text-tinta-redup">Belum ada jenis. Tanpa satu pun jenis, formulir data diri tidak bisa dibuat.</p>
+          <p className="text-isi text-jendela-abu">Belum ada jenis. Tanpa satu pun jenis, formulir data diri tidak bisa dibuat.</p>
         ) : (
           <ul className="space-y-2">
             {jenis.map((j) => (
-              <li key={j.id} className="flex items-start justify-between gap-2 rounded-xl border border-zinc-200 p-3">
+              <li key={j.id} className="flex items-start justify-between gap-2 rounded-xl border border-jendela-garis-kartu p-3">
                 <span className="min-w-0">
-                  <span className="block text-isi font-medium text-tinta">{j.nama}</span>
-                  {j.keterangan && <span className="text-meta text-tinta-redup">{j.keterangan}</span>}
+                  <span className="block text-isi font-medium text-jendela-teks">{j.nama}</span>
+                  {j.keterangan && <span className="text-meta text-jendela-abu">{j.keterangan}</span>}
                 </span>
                 {j.bawaan ? (
-                  <span className="shrink-0 text-meta text-tinta-redup">bawaan</span>
+                  <span className="shrink-0 text-meta text-jendela-abu">bawaan</span>
                 ) : yakinHapus === j.id ? (
                   <span className="flex shrink-0 items-center gap-1.5">
-                    <span className="text-meta text-rose-700">Hapus jenis ini?</span>
+                    <span className="text-meta text-jendela-merah">Hapus jenis ini?</span>
                     <button
                       type="button"
                       disabled={busy !== null}
-                      className={kelasTombol('bahaya', 'kecil')}
+                      className={tombolJendelaKecil('bahaya')}
                       onClick={async () => {
                         const out = await panggil(
                           `/api/hrd/screening/jenis-form?id=${encodeURIComponent(j.id)}`,
@@ -803,7 +804,7 @@ function KelolaJenis({
                     >
                       Ya, hapus
                     </button>
-                    <button type="button" onClick={() => setYakinHapus(null)} className={kelasTombol('sekunder', 'kecil')}>
+                    <button type="button" onClick={() => setYakinHapus(null)} className={tombolJendelaKecil('sekunder')}>
                       Batal
                     </button>
                   </span>
@@ -823,7 +824,7 @@ function KelolaJenis({
           </ul>
         )}
 
-        <div className="space-y-2 border-t border-zinc-100 pt-3">
+        <div className="space-y-2 border-t border-jendela-garis-bagian pt-3">
           <label className={labelIsian} htmlFor="nama-jenis">
             Tambah jenis
           </label>
@@ -854,7 +855,7 @@ function KelolaJenis({
           <button
             type="button"
             disabled={busy !== null || nama.trim() === '' || masalah.length > 0}
-            className={kelasTombol('utama', 'sedang')}
+            className={tombolJendela('utama')}
             onClick={async () => {
               const out = await panggil(
                 '/api/hrd/screening/jenis-form',

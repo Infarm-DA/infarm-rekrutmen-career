@@ -1,5 +1,6 @@
 'use client';
 
+import { tombolJendelaKecil, KELAS_ISIAN_JENDELA, KELAS_LABEL_JENDELA } from '@/app/hrd/_ui/PolaJendela';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Fragment, useMemo, useState } from 'react';
@@ -340,10 +341,10 @@ function BukaLowonganBaru({
       keterangan="Prescreening, SoW, psikotes, tes teknis, user, masa buka, dan anggaran diatur di Rincian lowongan sesudahnya."
       kaki={
         <>
-          <button type="button" onClick={tutup} className={kelasTombol('sekunder')}>
+          <button type="button" onClick={tutup} className={tombolJendelaKecil('sekunder')}>
             Batal
           </button>
-          <button type="button" onClick={() => void simpan()} disabled={!nama || busy} className={kelasTombol('utama')}>
+          <button type="button" onClick={() => void simpan()} disabled={!nama || busy} className={tombolJendelaKecil('utama')}>
             {busy ? 'Menyimpan…' : 'Buka & atur rincian'}
           </button>
         </>
@@ -352,8 +353,8 @@ function BukaLowonganBaru({
       <div className="space-y-3">
         <div className="grid gap-2 sm:grid-cols-2">
           <label className="block">
-            <span className={`block ${KELAS_LABEL}`}>
-              Jenjang jabatan <span className="text-rose-600">*</span>
+            <span className={`block ${KELAS_LABEL_JENDELA}`}>
+              Jenjang jabatan <span className="text-jendela-merah">*</span>
             </span>
             <input
               list="daftar-jenjang-baru"
@@ -361,33 +362,33 @@ function BukaLowonganBaru({
               onChange={(e) => setJabatan(e.target.value)}
               placeholder="Internship / Magang"
               maxLength={80}
-              className={`${KELAS_ISIAN} mt-1 w-full`}
+              className={`${KELAS_ISIAN_JENDELA} mt-1 w-full`}
             />
           </label>
           <label className="block">
-            <span className={`block ${KELAS_LABEL}`}>
-              Posisi <span className="text-rose-600">*</span>
+            <span className={`block ${KELAS_LABEL_JENDELA}`}>
+              Posisi <span className="text-jendela-merah">*</span>
             </span>
             <input
               value={posisi}
               onChange={(e) => setPosisi(e.target.value)}
               placeholder="Data Analyst"
               maxLength={120}
-              className={`${KELAS_ISIAN} mt-1 w-full`}
+              className={`${KELAS_ISIAN_JENDELA} mt-1 w-full`}
             />
           </label>
         </div>
         {/* Nama hasil hitungan diperlihatkan sebelum disimpan — inilah yang
             dicocokkan dengan ketikan posisi di subjek email lamaran. */}
-        <p className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-isi">
-          <span className={`block ${KELAS_LABEL}`}>Nama lowongan</span>
-          <span className={nama ? 'font-bold text-tinta' : 'text-zinc-400'}>{nama ?? 'terisi sendiri dari jenjang + posisi'}</span>
+        <p className="rounded-lg border border-jendela-garis-kartu bg-jendela-latar px-3 py-2 text-isi">
+          <span className={`block ${KELAS_LABEL_JENDELA}`}>Nama lowongan</span>
+          <span className={nama ? 'font-bold text-jendela-teks' : 'text-zinc-400'}>{nama ?? 'terisi sendiri dari jenjang + posisi'}</span>
         </p>
         <div>
-          <span className={`block ${KELAS_LABEL}`}>Departemen</span>
+          <span className={`block ${KELAS_LABEL_JENDELA}`}>Departemen</span>
           <PilihDepartemen id="baru-departemen" daftar={departemen} nilai={departemenId} ubah={setDepartemenId} />
         </div>
-        {error && <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-meta text-rose-700">{error}</p>}
+        {error && <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-meta text-jendela-merah">{error}</p>}
       </div>
       <datalist id="daftar-jenjang-baru">
         {JENJANG_JABATAN.map((j) => (
