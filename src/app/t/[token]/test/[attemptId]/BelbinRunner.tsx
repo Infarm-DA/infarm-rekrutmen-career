@@ -6,6 +6,8 @@ import AksiKirim from './AksiKirim';
 import { PenandaLatihan } from './PenandaLatihan';
 import { TumpukSoal } from './TumpukSoal';
 import { PesanKoneksi, useKoneksiWaktu } from './KoneksiWaktu';
+import { bacaPerangkatLain, headerPerangkat, PesanPerangkatLain } from './perangkat';
+import { TandaMemeriksaWaktu, useJagaWaktu } from './jaga-waktu';
 import { AMBANG_PESAN_KONEKSI, bacaStatusWaktu, jedaUlang } from '@/lib/waktu-sinkron';
 import {
   antreanSimpan,
@@ -14,7 +16,7 @@ import {
   PESAN_SIMPAN_ULANG,
   type HasilSimpan,
 } from '@/lib/simpan-berurut';
-import { kirimJawaban, KotakMasihDikirim, salinanTersisa, useSelesaiAman } from './kirim-jawaban';
+import { kirimJawaban, KotakMasihDikirim, salinanTersisa, tungguKoneksi, useSelesaiAman } from './kirim-jawaban';
 
 type Item = {
   id: string;
@@ -73,6 +75,8 @@ export default function BelbinRunner({
   const sisaWaktuRef = useRef(initialRemainingSeconds);
 
   const koneksi = useKoneksiWaktu();
+  // A12: jam server ditanya lebih dulu saat tab kembali terlihat / online.
+  const jaga = useJagaWaktu();
 
   /**
    * Satu-satunya otoritas waktu: jawaban server. Galat sementara diulang,
@@ -82,6 +86,8 @@ export default function BelbinRunner({
     try {
       const res = await fetch(`/api/candidate/${token}/attempt/${attemptId}/time`, {
         cache: 'no-store',
+        // A7: id perangkat per tab ikut detak waktu.
+        headers: headerPerangkat(),
       });
       const baca = bacaStatusWaktu(res.status);
       if (baca === 'TUTUP') {
@@ -94,13 +100,16 @@ export default function BelbinRunner({
       }
       const body = (await res.json()) as { open: boolean; time: { remainingSeconds: number } };
       koneksi.tersambung();
+      jaga.tersinkron();
+      bacaPerangkatLain(body);
       setRemaining(body.time.remainingSeconds);
       if (!body.open) finish('timeup');
     } catch {
       // Offline sementara: tetap tampilkan hitungan lokal, coba lagi berjeda.
       koneksi.gagal(() => void syncTime());
     }
-  }, [attemptId, finish, token, koneksi.gagal, koneksi.tersambung]);
+  }, [attemptId, finish, token, koneksi.gagal, koneksi.tersambung, jaga.tersinkron]);
+  jaga.sinkron.current = syncTime;
 
   useEffect(() => {
     void syncTime();
@@ -190,6 +199,7 @@ export default function BelbinRunner({
   const used = sum(allocation);
 
   function setPoints(optionKey: string, value: number) {
+    if (terkunci) return;
     const current = allocation[optionKey] ?? 0;
     const others = used - current;
     // Tidak pernah membiarkan total melewati 10.
@@ -204,12 +214,15 @@ export default function BelbinRunner({
   }
 
   function reset() {
+    if (terkunci) return;
     setAnswers((prev) => ({ ...prev, [item.id]: {} }));
     void simpanBerurut(item.id, { item, allocation: {} });
   }
 
   const completed = items.filter((it) => sum(answers[it.id]) === POINTS).length;
   const allDone = completed === items.length;
+  // A12: jawaban dikunci selama jam server diperiksa, atau saat hitungan lokal sudah nol.
+  const terkunci = !tanpaWaktu && (jaga.memeriksa || remaining <= 0);
 
   async function submit() {
     setClosing(true);
@@ -221,11 +234,15 @@ export default function BelbinRunner({
       kabar: setNotice,
       tunggu: (ms) => new Promise((ok) => setTimeout(ok, ms)),
       jeda: jedaUlang,
+      // A6: gagal karena koneksi = tunggu koneksi kembali lalu kirim lagi, sampai berhasil.
+      tungguKoneksi,
+      berhenti: () => closedRef.current,
     });
     if (hasil === 'gagal') {
       setClosing(false);
       return;
     }
+    if (hasil === 'berhenti') return;
     finish('submitted');
   }
 
@@ -233,6 +250,7 @@ export default function BelbinRunner({
     <main className="mx-auto max-w-3xl p-4 sm:p-6">
       <PesanKoneksi tampil={koneksi.putus} />
       <KotakMasihDikirim sisa={sisaKirim} />
+      <PesanPerangkatLain />
       <header className="sticky top-0 z-10 -mx-4 mb-4 flex items-center justify-between border-b border-zinc-200 bg-brand-50/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
         <div>
           <p className="text-sm font-medium">{testName}</p>
@@ -253,6 +271,8 @@ export default function BelbinRunner({
           memakan tempat saat tidak berlaku (`invisible`, bukan dibuang) —
           kalau tidak, tinggi soal berubah di tengah pengisiannya dan tombol
           di bawahnya ikut bergeser (27 Oktober 2026, permintaan HRD). */}
+      <TandaMemeriksaWaktu tampil={terkunci} />
+
       <TumpukSoal
         daftar={items}
         aktif={item}
@@ -305,7 +325,7 @@ export default function BelbinRunner({
                       <p className="text-sm">{opt.statement}</p>
                       <div className="mt-2 flex flex-wrap items-center gap-1">
                         {Array.from({ length: POINTS }, (_, i) => i + 1).map((n) => {
-                          const disabled = locked || n > value + sisa;
+                          const disabled = locked || terkunci || n > value + sisa;
                           const active = value === n;
                           return (
                             <button

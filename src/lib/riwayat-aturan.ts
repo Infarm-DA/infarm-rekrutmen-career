@@ -55,6 +55,8 @@ export const KEADAAN_RIWAYAT = [
   'batal_cadangan',
   'mundur',
   'batal_mundur',
+  /** Penolakan penawaran dibatalkan HRD — kembali ke Offering, penawaran terkirim (A4, 20 November 2026). */
+  'batal_tolak_tawaran',
   /** Buka lagi dari Tidak lolos, atau sesi diaktifkan kembali. */
   'dibuka_lagi',
   /** Tab berubah karena pemetaan lowongan/lamaran berubah, bukan karena aksi atas orangnya. */

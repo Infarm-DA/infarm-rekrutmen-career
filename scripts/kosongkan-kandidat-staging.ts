@@ -51,7 +51,14 @@ const CATATAN_KANDIDAT = [
   'LIHAT_LINK',
   'PERPANJANG_LINK',
   'HITUNG_ULANG_HASIL',
+  // Putaran 2 (20 November 2026): catatan halaman tes kandidat.
+  'GAMBAR_CFIT_GAGAL',
+  'PERANGKAT_PERTAMA',
+  'PERANGKAT_GANDA',
 ];
+
+/** Form tes teknis buatan skenario uji: judul "UJI-…", peran UJIAN, beserta versinya. */
+const FORM_UJI = `(judul LIKE 'UJI-%' AND peran = 'UJIAN' OR akar_id IN (SELECT id FROM screening_forms WHERE judul LIKE 'UJI-%' AND peran = 'UJIAN'))`;
 
 /** Urutan = urutan hapus (daun dulu). `syarat` = hanya sebagian baris. */
 const HAPUS_TABEL: { tabel: string; syarat?: string }[] = [
@@ -84,6 +91,13 @@ const HAPUS_TABEL: { tabel: string; syarat?: string }[] = [
   { tabel: 'position_screening_forms' },
   { tabel: 'template_kiriman', syarat: 'position_id IS NOT NULL' },
   { tabel: 'positions' },
+  // D1 (20 November 2026): form TES TEKNIS sisa skenario uji (judul berawalan
+  // "UJI-") ikut dibersihkan — dulu tertinggal di pustaka dan muncul di pilihan
+  // Rincian lowongan. Pustaka lain (dan form UJI- berperan lain) tetap utuh.
+  // Versi dihapus SEBELUM akarnya: `akar_id` RESTRICT diperiksa per baris.
+  { tabel: 'screening_questions', syarat: `form_id IN (SELECT id FROM screening_forms WHERE ${FORM_UJI})` },
+  { tabel: 'screening_forms', syarat: `${FORM_UJI} AND akar_id IS NOT NULL` },
+  { tabel: 'screening_forms', syarat: `${FORM_UJI} AND akar_id IS NULL` },
   {
     tabel: 'catatan_pengaturan',
     syarat: `jenis IN (${CATATAN_KANDIDAT.map((j) => `'${j}'`).join(', ')})`,
@@ -104,8 +118,6 @@ const PERTAHANKAN = [
   'profile_references',
   'profile_rules',
   'screening_form_types',
-  'screening_forms',
-  'screening_questions',
   'tafsir_versi',
   'test_definitions',
   'test_item_options',
@@ -171,7 +183,11 @@ async function potret(): Promise<Potret> {
   const sidikIsi: Record<string, string> = {};
   for (const t of PERTAHANKAN) sidikIsi[t] = await sidikTabel(t);
   // Sisa baris tabel yang dihapus sebagian: yang TIDAK memenuhi syarat hapus.
-  for (const h of SEBAGIAN) sidikIsi[`${h.tabel} (sisa)`] = await sidikTabel(h.tabel, `NOT (${h.syarat})`);
+  // Satu tabel bisa punya beberapa syarat (form UJI-: versi lalu akar) — sisanya = bukan SALAH SATU syarat.
+  for (const t of [...new Set(SEBAGIAN.map((h) => h.tabel))]) {
+    const syarat = SEBAGIAN.filter((h) => h.tabel === t).map((h) => `(${h.syarat})`).join(" OR ");
+    sidikIsi[`${t} (sisa)`] = await sidikTabel(t, `NOT (${syarat})`);
+  }
 
   const norma = await prisma.normTable.findMany({
     where: { isActive: true },
@@ -198,7 +214,7 @@ async function potret(): Promise<Potret> {
 
 async function rencana(): Promise<Record<string, number>> {
   const r: Record<string, number> = {};
-  for (const h of HAPUS_TABEL) r[h.tabel] = await jumlah(h.tabel, h.syarat);
+  for (const h of HAPUS_TABEL) r[h.tabel] = (r[h.tabel] ?? 0) + (await jumlah(h.tabel, h.syarat));
   return r;
 }
 
@@ -257,7 +273,7 @@ async function main() {
   await prisma.$transaction(
     async (tx) => {
       for (const h of HAPUS_TABEL) {
-        hasil[h.tabel] = await tx.$executeRawUnsafe(`DELETE FROM ${q(h.tabel)}${h.syarat ? ` WHERE ${h.syarat}` : ''}`);
+        hasil[h.tabel] = (hasil[h.tabel] ?? 0) + await tx.$executeRawUnsafe(`DELETE FROM ${q(h.tabel)}${h.syarat ? ` WHERE ${h.syarat}` : ''}`);
       }
     },
     { timeout: 120_000, maxWait: 20_000 },

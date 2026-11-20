@@ -12,6 +12,7 @@ import { MenuPengguna } from './_ui/MenuPengguna';
 import { KELAS_WADAH } from './_ui/Wadah';
 import { NotifikasiKirim } from './_ui/NotifikasiKirim';
 import PemberitahuanVersi from '@/app/_ui/PemberitahuanVersi';
+import PenjagaSesi from './_ui/PenjagaSesi';
 
 export default async function HrdLayout({ children }: { children: React.ReactNode }) {
   /**
@@ -145,14 +146,19 @@ export default async function HrdLayout({ children }: { children: React.ReactNod
         Lebarnya dari KELAS_WADAH — kelas yang sama dengan <main> di bawah,
         supaya wordmark sejajar dengan judul halaman.
       */}
+      {/* H6: sesi login habis di tengah pekerjaan → satu bilah "masuk lagi". */}
+      <PenjagaSesi />
       {/* Latar hijau merek (9 November 2026, keputusan pemilik), sama dengan tombol utama. */}
       <header className="sticky top-0 z-20 border-b border-brand-700 bg-brand-600 print:hidden">
-        <div className={`${KELAS_WADAH} flex h-14 flex-nowrap items-center gap-4 lg:gap-6`}>
+        <div className={`${KELAS_WADAH} flex h-14 flex-nowrap items-center gap-2 sm:gap-4 lg:gap-6`}>
           {/* Wordmark huruf kecil semua, seperti di mockup — bukan "Infarm":
               itulah cara nama perusahaannya ditulis di logonya sendiri. */}
           <Link href="/hrd" className="flex shrink-0 items-baseline gap-2 hover:text-inherit">
             <span className="font-judul text-wordmark font-bold text-white">infarm</span>
-            <span className="text-meta font-semibold uppercase tracking-label text-brand-100">
+            {/* Di HP disembunyikan (A3, 20 November 2026): logo + lencana + nama
+                dulu menghabiskan seluruh lebar bilah, sehingga menu tidak kebagian
+                tempat sama sekali dan tidak bisa disentuh maupun digeser. */}
+            <span className="hidden text-meta font-semibold uppercase tracking-label text-brand-100 sm:inline">
               Rekrutmen
             </span>
           </Link>
@@ -164,18 +170,18 @@ export default async function HrdLayout({ children }: { children: React.ReactNod
               // Diagnosis lingkungan hanya untuk admin (6 November 2026).
               <Link
                 href="/hrd/diagnosis"
-                className="shrink-0 rounded-full bg-amber-100 px-2.5 py-0.5 text-label font-bold uppercase tracking-label text-amber-800 hover:bg-amber-200"
+                className="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-label font-bold uppercase tracking-label text-amber-800 hover:bg-amber-200 sm:px-2.5"
                 title={keteranganLencanaUji(process.env, !suratDitahan())}
               >
-                Staging
+                <LencanaStaging />
               </Link>
             ) : (
               <span
-                className="shrink-0 rounded-full bg-amber-100 px-2.5 py-0.5 text-label font-bold uppercase tracking-label text-amber-800"
+                className="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-label font-bold uppercase tracking-label text-amber-800 sm:px-2.5"
                 // Mengikuti mode surat yang SEDANG menyala (22 Oktober 2026).
                 title={keteranganLencanaUji(process.env, !suratDitahan())}
               >
-                Staging
+                <LencanaStaging />
               </span>
             ))}
 
@@ -202,5 +208,21 @@ export default async function HrdLayout({ children }: { children: React.ReactNod
       <main className={`${KELAS_WADAH} pb-10 pt-6`}>{children}</main>
       <NotifikasiKirim />
     </div>
+  );
+}
+
+/**
+ * Isi lencana STAGING: di HP hanya titik (A3), di layar lebar tulisan. Tulisan
+ * "Staging" tetap ada untuk pembaca layar (`sr-only`) — dan untuk pemeriksa uji
+ * yang mencari tulisan itu di bilah atas sebelum memotret.
+ */
+function LencanaStaging() {
+  return (
+    <>
+      <span className="sm:hidden" aria-hidden>
+        ●
+      </span>
+      <span className="sr-only sm:not-sr-only">Staging</span>
+    </>
   );
 }

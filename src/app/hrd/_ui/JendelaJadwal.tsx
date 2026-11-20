@@ -5,6 +5,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { bacaNomor } from '@/lib/whatsapp';
 import {
+  MASA_FORMULIR_HARI,
   PILIHAN_MENIT,
   periksaTempat,
   ringkasJatah,
@@ -145,10 +146,21 @@ export default function JendelaJadwal({
 
   const dasarSah =
     jalan.length > 0 && tempatSalah.length === 0 && belumLengkap.length === 0 && sudahLewat.length === 0 && !kemajuan;
-  const bisaKirim =
-    dasarSah &&
-    !(kandidatEmail && (!templateEmailSiap || tanpaEmail.length > 0)) &&
-    !(saluran === 'LUAR' && keteranganLuar.trim().length < 3);
+  // Keterangan "di luar aplikasi" boleh kosong (B2, 20 November 2026).
+  const bisaKirim = dasarSah && !(kandidatEmail && (!templateEmailSiap || tanpaEmail.length > 0));
+
+  // Tombol utama menyebut yang BENAR-BENAR terjadi (B2): "kirim undangan ke
+  // kandidat" hanya kalau aplikasi memang mengirim email undangan ke kandidat.
+  const n = jalan.length;
+  const ekorPenilai = penilai.length > 0 ? ' & kirim ke penilai' : '';
+  const labelUtama =
+    saluran === 'EMAIL'
+      ? `Simpan & kirim undangan ke ${n} kandidat`
+      : saluran === 'WHATSAPP'
+        ? `Simpan${ekorPenilai} & buka antrean WhatsApp (${n})`
+        : formLewat === 'EMAIL'
+          ? `Simpan jadwal${ekorPenilai} & email link formulir (${n})`
+          : `Simpan jadwal${ekorPenilai} & buka antrean WhatsApp formulir (${n})`;
 
   // Surat yang berangkat: email kandidat (kalau lewat email) + satu undangan per penilai per kandidat.
   const jumlahSurat = jalan.length * ((kandidatEmail ? 1 : 0) + penilai.length);
@@ -209,7 +221,7 @@ export default function JendelaJadwal({
         kabar: simpanSaja ? 'SIMPAN' : saluran,
         ...(saluran === 'LUAR' && !simpanSaja ? { keteranganLuar: keteranganLuar.trim(), formLewat } : {}),
         sertakanForm: true,
-        formValidForDays: 14,
+        formValidForDays: MASA_FORMULIR_HARI,
       };
       const res =
         b.sasaran.dari === 'sesi'
@@ -518,7 +530,7 @@ export default function JendelaJadwal({
               </div>
               <p className="mt-2 text-meta text-tinta-redup">
                 {saluran === 'EMAIL'
-                  ? `Email undangan dikirim ke ${jalan.length} kandidat dan tercatat per kandidat. Yang belum mengisi formulir data diri ikut menerima linknya (berlaku 14 hari).`
+                  ? `Email undangan dikirim ke ${jalan.length} kandidat dan tercatat per kandidat. Yang belum mengisi formulir data diri ikut menerima linknya (berlaku ${MASA_FORMULIR_HARI} hari).`
                   : saluran === 'WHATSAPP'
                     ? `Sesudah disimpan, antrean WhatsApp terbuka. Anda membuka dan mengirim pesannya satu per satu. Link formulir ikut di pesan. Penilai tetap menerima email.`
                     : 'Kandidat sudah tahu jadwalnya. Link formulir tetap dikirim lewat saluran di bawah. Penilai tetap menerima email.'}
@@ -545,7 +557,7 @@ export default function JendelaJadwal({
                 <div className="mt-3 grid gap-3 sm:grid-cols-2">
                   <label className="block">
                     <span className={LABEL}>
-                      Bagaimana kandidat dikabari? <span className="text-rose-600">*</span>
+                      Bagaimana kandidat dikabari? (boleh kosong)
                     </span>
                     <input
                       value={keteranganLuar}
@@ -595,7 +607,7 @@ export default function JendelaJadwal({
                   Kembali
                 </button>
                 <button type="button" disabled={!r.boleh} onClick={() => void simpan(false)} className={kelasTombol('utama', 'jendela')}>
-                  Ya, simpan & kirim
+                  Ya, lanjutkan
                 </button>
               </>
             );
@@ -615,7 +627,7 @@ export default function JendelaJadwal({
               Simpan jadwalnya saja
             </button>
             <button type="button" onClick={() => void mintaKirim()} disabled={!bisaKirim} className={kelasTombol('utama', 'jendela')}>
-              {saluran === 'WHATSAPP' ? `Simpan & buka antrean WhatsApp (${jalan.length})` : `Simpan & kirim undangan ke ${jalan.length} kandidat`}
+              {labelUtama}
             </button>
           </>
         )}

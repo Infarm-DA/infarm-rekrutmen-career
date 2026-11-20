@@ -34,6 +34,7 @@ import {
   JUDUL_FORMULIR_LENGKAP,
   JUDUL_FORMULIR_SINGKAT,
   kalimatIsianFormulirPertama,
+  tanggalLahirSah,
 } from '../src/lib/profil-kandidat';
 import { readFileSync } from 'node:fs';
 import { namaUntukKandidat, punyaNamaKandidat, sebutanTesHrd } from '../src/lib/nama-tes';
@@ -326,6 +327,19 @@ sama('kalimat isian formulir pertama dibaca dari label ISIAN_PROFIL', kalimatIsi
   benar('/s: kandidat yang sudah mengisi /t tidak ditanya ulang', sp.includes('sudahDiisiPertama={pertama !== null}'));
   const fk = readFileSync('src/app/s/[token]/FormScreeningKandidat.tsx', 'utf8');
   benar('/s: judul formulir kedua = "lengkap"', fk.includes('const JUDUL_DATA_DIRI = JUDUL_FORMULIR_LENGKAP;'));
+}
+
+// V1 (20 November 2026): umur 15–70 menurut hari WIB.
+console.log('\nTanggal lahir 15–70 tahun (V1)');
+{
+  const kini = new Date('2026-11-20T03:00:00Z');
+  benar('umur 15 pas hari ini diterima', tanggalLahirSah('2011-11-20', kini));
+  benar('umur 14 (ulang tahun besok) ditolak', !tanggalLahirSah('2011-11-21', kini));
+  benar('umur 70 diterima', tanggalLahirSah('1956-01-01', kini));
+  benar('umur 71 ditolak', !tanggalLahirSah('1955-01-01', kini));
+  benar('tahun 2026 (salah ketik) ditolak', !tanggalLahirSah('2026-01-01', kini));
+  benar('tanggal yang tak ada di kalender ditolak', !tanggalLahirSah('2000-02-30', kini));
+  benar('19 Nov 23.00 WIB masih hari 19 (umur 15 besok)', !tanggalLahirSah('2011-11-20', new Date('2026-11-19T16:00:00Z')));
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);

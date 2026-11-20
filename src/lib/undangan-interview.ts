@@ -407,11 +407,22 @@ export async function kirimUndanganInterview(args: {
         ? `Undangan dikirim ke ${ke}.`
         : `Undangan tidak terkirim ke ${ke}: ${hasil.kandidat.alasan}`);
   if (hasil.internal) {
-    catatan +=
-      ' ' +
-      (hasil.internal.terkirim
-        ? `Pemberitahuan internal dikirim ke ${tembusan.join(', ')}.`
-        : `Pemberitahuan internal tidak terkirim ke ${tembusan.join(', ')}: ${hasil.internal.alasan}`);
+    // Disebut per penerima (A8, 20 November 2026): dulu satu kegagalan membuat
+    // kalimatnya berbunyi "tidak terkirim ke" SEMUA penerima, padahal yang lain
+    // sudah menerima suratnya — dan riwayat inilah yang dibaca saat menelusuri.
+    const per = hasil.internalPer;
+    if (per.length === 0) {
+      catatan +=
+        ' ' +
+        (hasil.internal.terkirim
+          ? `Pemberitahuan internal dikirim ke ${tembusan.join(', ')}.`
+          : `Pemberitahuan internal tidak terkirim ke ${tembusan.join(', ')}: ${hasil.internal.alasan}`);
+    } else {
+      const sampai = per.filter((p) => p.hasil.terkirim).map((p) => p.ke);
+      const gagal = per.flatMap((p) => (p.hasil.terkirim ? [] : [`${p.ke} (${p.hasil.alasan})`]));
+      if (sampai.length > 0) catatan += ` Pemberitahuan internal dikirim ke ${sampai.join(', ')}.`;
+      if (gagal.length > 0) catatan += ` Pemberitahuan internal tidak terkirim ke ${gagal.join('; ')}.`;
+    }
   }
 
   return {

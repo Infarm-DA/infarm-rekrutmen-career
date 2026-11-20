@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { MIN_ALASAN_BUKA, samaIsiTes, type RencanaSesuaikan } from '@/lib/sesi-buka';
 import { KELAS_ISIAN } from './Isian';
 import { IsianTanggal } from '@/app/_ui/IsianTanggal';
@@ -79,6 +79,19 @@ export default function JendelaSesuaikanTes({
   const [sibuk, setSibuk] = useState(false);
   /** T111: dinaikkan sesudah simpan DITOLAK — susunan yang berlaku dibaca ulang. */
   const [muatKe, setMuatKe] = useState(0);
+  /**
+   * R4 (uji manual 20 November 2026): pratinjau sedang dibaca server. Selama
+   * itu tombol Simpan mati ±2 detik tanpa satu kata pun — terbaca seperti
+   * tombol yang rusak.
+   */
+  const [pratinjauMemuat, setPratinjauMemuat] = useState(false);
+  /**
+   * Penolakan simpan, terpisah dari galat pratinjau: pratinjau yang berhasil
+   * sesudah daftar dibaca ulang tidak boleh menghapus kalimat ini.
+   */
+  const [pesanSimpan, setPesanSimpan] = useState<string | null>(null);
+  /** Pilihan saat simpan ditolak — dibandingkan dengan daftar yang dibaca ulang. */
+  const gagalRef = useRef<{ pesan: string; pilih: string[]; nama: Map<string, string>; versi: string } | null>(null);
 
   // Bahan awal: susunan yang berlaku sekarang.
   useEffect(() => {
@@ -92,7 +105,31 @@ export default function JendelaSesuaikanTes({
       }
       const d = json as Pratinjau;
       setData(d);
-      setPilih(d.kini);
+      const g = gagalRef.current;
+      gagalRef.current = null;
+      if (!g) {
+        setPilih(d.kini);
+        return;
+      }
+      // R4: daftar di jendela ini SUDAH dibaca ulang — kalimat server "tutup
+      // jendelanya dan buka lagi" tidak berlaku lagi. Yang perlu dikatakan:
+      // pilihan mana yang sudah tidak tersedia, atau bahwa admin lain baru menyimpan.
+      const tersedia = new Set([...d.bisaDikirim.map((t) => t.kode), ...d.kini]);
+      const hilang = g.pilih.filter((k) => !tersedia.has(k));
+      if (d.versi !== g.versi) {
+        setPilih(d.kini);
+        setPesanSimpan(
+          'Tidak tersimpan: tes kandidat ini baru saja diubah admin lain. Daftar di bawah sudah menampilkan susunan terbarunya. Periksa lagi, lalu simpan.',
+        );
+      } else if (hilang.length > 0) {
+        setPilih([...new Set([...g.pilih.filter((k) => tersedia.has(k)), ...d.terkunci])]);
+        setPesanSimpan(
+          `Tidak tersimpan: ${hilang.map((k) => g.nama.get(k) ?? k).join(', ')} sudah tidak tersedia (tesnya baru saja dimatikan), jadi dikeluarkan dari pilihan. Periksa lagi, lalu simpan.`,
+        );
+      } else {
+        setPilih(g.pilih);
+        setPesanSimpan(g.pesan.replace(/\s*Tutup jendelanya dan buka lagi\.?/i, '').trim() || 'Tes gagal diubah. Coba lagi.');
+      }
     });
     return () => {
       batal = true;
@@ -108,8 +145,10 @@ export default function JendelaSesuaikanTes({
       return;
     }
     let batal = false;
+    setPratinjauMemuat(true);
     void minta(sesiId, { action: 'PRATINJAU_SESUAIKAN', kode: pilih }).then(({ ok, json }) => {
       if (batal) return;
+      setPratinjauMemuat(false);
       if (ok) {
         setRencana((json as Pratinjau).rencana);
         setError(null);
@@ -117,6 +156,7 @@ export default function JendelaSesuaikanTes({
     });
     return () => {
       batal = true;
+      setPratinjauMemuat(false);
     };
     // `pilih` dibaca lewat kuncinya — larik baru dengan isi sama tidak perlu dibaca ulang.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -139,6 +179,7 @@ export default function JendelaSesuaikanTes({
     berubah &&
     (pilih?.length ?? 0) > 0 &&
     rencana !== null &&
+    !pratinjauMemuat &&
     rencana.tertahan.length === 0 &&
     alasan.trim().length >= MIN_ALASAN_BUKA &&
     !(perluTanggal && berlakuSampai === '');
@@ -151,6 +192,7 @@ export default function JendelaSesuaikanTes({
     if (!data || !pilih) return;
     setSibuk(true);
     setError(null);
+    setPesanSimpan(null);
     const { ok, json } = await minta(sesiId, {
       action: 'SESUAIKAN_TES',
       versi: data.versi,
@@ -162,7 +204,13 @@ export default function JendelaSesuaikanTes({
     });
     setSibuk(false);
     if (!ok) {
-      setError(json.message ?? 'Tes gagal diubah. Coba lagi.');
+      // Kalimatnya disusun sesudah daftar dibaca ulang (R4) — lihat efek pemuat.
+      gagalRef.current = {
+        pesan: json.message ?? 'Tes gagal diubah. Coba lagi.',
+        pilih,
+        nama: new Map(daftar.map((t) => [t.kode, t.nama])),
+        versi: data.versi,
+      };
       // T111 (18 November 2026): admin lain mungkin sudah mengubahnya — jendela
       // ini menampilkan susunan terbaru, bukan yang dibaca saat dibuka.
       setMuatKe((n) => n + 1);
@@ -191,12 +239,15 @@ export default function JendelaSesuaikanTes({
             Batal
           </button>
           <button type="button" onClick={() => void simpan()} disabled={!bisa || sibuk} className={kelasTombol('utama')}>
-            {sibuk ? 'Menyimpan…' : 'Simpan tes'}
+            {sibuk ? 'Menyimpan…' : pratinjauMemuat ? 'Menyiapkan pratinjau…' : 'Simpan tes'}
           </button>
         </>
       }
     >
       <PeringatanDuaHrd lamaranIds={[lamaranId]} jendela="SESUAIKAN_TES" className="mb-3" />
+      {pesanSimpan && (
+        <p className="mb-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{pesanSimpan}</p>
+      )}
       {error && <p className="mb-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{error}</p>}
       {!data && !error && <p className="text-isi text-tinta-redup">Membaca tes kandidat…</p>}
       {data && pilih && (

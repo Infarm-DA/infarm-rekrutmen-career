@@ -142,6 +142,30 @@ export type LowonganKirim = {
  * WhatsApp dibuka. `kirimanId` null = tidak pernah masuk antrean (nomor tidak
  * terbaca, atau gagal disiapkan) — butir itu hanya hidup di layar.
  */
+/**
+ * Nama yang muncul lebih dari sekali di satu daftar penerima (T026, uji manual
+ * 20 November 2026). Dua "Budi Santoso" berjajar tidak bisa dibedakan, dan yang
+ * keliru dibuka/dikeluarkan adalah orang yang salah — karena itu emailnya
+ * ditulis di sebelah namanya. Huruf besar-kecil & spasi berlebih diabaikan.
+ * `id` (lamaran) dihitung sekali: satu orang dengan dua butir antrean
+ * (psikotes + undangan interview) bukan nama kembar.
+ */
+export function namaKembar(daftar: readonly { nama: string; id?: string }[]): Set<string> {
+  const kunci = (n: string) => n.trim().replace(/\s+/g, ' ').toLowerCase();
+  const orang = new Map<string, Set<string>>();
+  daftar.forEach((d, i) => {
+    const k = kunci(d.nama);
+    orang.set(k, (orang.get(k) ?? new Set()).add(d.id ?? `#${i}`));
+  });
+  return new Set(daftar.map((d) => d.nama).filter((n) => (orang.get(kunci(n))?.size ?? 0) > 1));
+}
+
+/** Email di sebelah nama yang kembar — kosong kalau namanya tidak kembar. */
+export function EmailPembeda({ nama, email, kembar }: { nama: string; email: string | null | undefined; kembar: Set<string> }) {
+  if (!email || !kembar.has(nama)) return null;
+  return <span className="text-meta font-normal text-tinta-redup">({email})</span>;
+}
+
 export type ButirAntrean = {
   kirimanId: string | null;
   lamaranId: string;
@@ -313,6 +337,8 @@ export default function JendelaKirim({
 
   const kunciLow = (pid: string | null) => pid ?? '__tanpa__';
   const siap = data ? data.kandidat.filter((k) => !k.halangan) : [];
+  /** T026: nama yang sama di daftar penerima — emailnya ikut ditulis. */
+  const kembarPenerima = namaKembar(data?.kandidat ?? []);
   const terhalang = data ? data.kandidat.filter((k) => k.halangan) : [];
 
   /**
@@ -730,7 +756,11 @@ export default function JendelaKirim({
               <ul className="mt-2 divide-y divide-zinc-100 rounded-xl border border-zinc-200">
                 {data.kandidat.map((k) => (
                   <li key={k.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-2.5 text-isi">
-                    <span className="font-semibold text-tinta">{k.nama}</span>
+                    <span className="font-semibold text-tinta">
+                      {k.nama}{' '}
+                      {/* T026: lewat email alamatnya sudah tertulis di sebelahnya. */}
+                      {saluran !== 'EMAIL' && <EmailPembeda nama={k.nama} email={k.email} kembar={kembarPenerima} />}
+                    </span>
                     <span className="text-meta text-tinta-redup">
                       {saluran === 'EMAIL' ? k.email : (k.nomor?.tampil ?? 'nomor tidak terbaca')} ·{' '}
                       {k.posisi ?? 'belum dipetakan'}
@@ -1429,6 +1459,7 @@ export function AntreanWa({
   kirimLewatEmail,
   onDibuka,
   memuat = false,
+  emailButir,
 }: {
   /**
    * Antrean sedang dibaca ulang dari server (putaran 5) — "Siapkan pesan"
@@ -1444,6 +1475,8 @@ export function AntreanWa({
   kirimLewatEmail: ((b: ButirAntrean) => void) | null;
   /** Satu butir tercatat dibuka — pemanggil menyegarkan tabel di belakangnya. */
   onDibuka: () => void;
+  /** Email per lamaran, untuk membedakan nama kembar (T026). Opsional. */
+  emailButir?: (lamaranId: string) => string | null;
 }) {
   /** Butir yang sedang menunggu server — kuncinya terkunci sampai jawabannya datang. */
   const [sibuk, setSibuk] = useState<Record<string, 'siapkan' | 'catat'>>({});
@@ -1454,6 +1487,8 @@ export function AntreanWa({
   const bisaWa = antrean.butir.filter((b) => b.kirimanId && !b.alasan);
   const berikut = bisaWa.find((b) => !b.dibukaPada);
   const berikutKunci = berikut ? kunciButir(berikut) : null;
+  /** T026: nama kembar di antrean — email dibaca pemanggil (butir tidak membawanya). */
+  const kembarAntrean = namaKembar(antrean.butir.map((b) => ({ nama: b.nama, id: b.lamaranId })));
 
   /**
    * Updater, bukan salinan `antrean` dari render ini: jawaban yang datang
@@ -1580,7 +1615,9 @@ export function AntreanWa({
               <li key={kunci} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3.5 py-2.5 text-isi">
                 <span className="w-5 text-meta text-tinta-redup">{i + 1}</span>
                 <span className="min-w-0 flex-auto">
-                  <span className="block font-semibold text-tinta">{b.nama}</span>
+                  <span className="block font-semibold text-tinta">
+                    {b.nama} <EmailPembeda nama={b.nama} email={emailButir?.(b.lamaranId)} kembar={kembarAntrean} />
+                  </span>
                   <span className="block text-meta text-tinta-redup">
                     {b.posisi ?? '—'}
                     {/* Psikotes & undangan interview bisa bercampur di satu antrean (9j). */}

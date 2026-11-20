@@ -34,11 +34,16 @@ import {
  */
 
 type Milik = { rekomendasi: RekomendasiInterview; catatan: string; dikirimPada: string; diubahPada: string } | null;
+/**
+ * Penilai lain: STATUS saja (U4, keputusan pemilik 20 November 2026) —
+ * rekomendasi & catatannya tidak pernah dikirim server ke halaman ini, supaya
+ * penilaian tiap orang tetap mandiri dan tidak terbaca lewat sumber halaman.
+ */
 type Lain = {
   tautanId: string;
   nama: string;
   jabatan: string | null;
-  penilaian: { rekomendasi: RekomendasiInterview; catatan: string } | null;
+  sudahMengisi: boolean;
 };
 
 const jam = (iso: string) =>
@@ -173,7 +178,8 @@ export default function PenilaianInterview({
         <div className="flex flex-col gap-3 print:hidden">
           <p className="text-isi text-tinta-redup">
             Isi sesudah interview, dan ubah kapan saja sebelum tim rekrutmen menetapkan keputusan. Penilaian Anda
-            dibaca tim rekrutmen. Penilaian penilai lain baru terlihat setelah Anda mengirim.
+            dibaca tim rekrutmen. Penilaian penilai lain tidak ditampilkan — Anda hanya melihat siapa yang sudah
+            mengisi.
           </p>
           <p className={`${LABEL} mt-1`}>
             Rekomendasi <span className="text-rose-600">*</span>
@@ -259,7 +265,7 @@ export default function PenilaianInterview({
       {milik && lain.length > 0 && (
         <div className="mt-1.5">
           <p className={LABEL}>
-            Penilai lain · {lain.filter((l) => l.penilaian).length} dari {lain.length} sudah mengisi
+            Penilai lain · {lain.filter((l) => l.sudahMengisi).length} dari {lain.length} sudah mengisi
           </p>
           <ul className="mt-3">
             {lain.map((l) => (
@@ -269,13 +275,10 @@ export default function PenilaianInterview({
                     <span className="block text-dasar font-bold text-tinta">{l.nama}</span>
                     {l.jabatan && <span className="block text-meta text-tinta-redup">{l.jabatan}</span>}
                   </span>
-                  {l.penilaian ? (
-                    <PilRekomendasi r={l.penilaian.rekomendasi} />
-                  ) : (
-                    <span className="shrink-0 text-meta text-tinta-redup">{terkunci ? 'tidak mengisi' : 'belum mengisi'}</span>
-                  )}
+                  <span className="shrink-0 text-meta text-tinta-redup">
+                    {l.sudahMengisi ? 'sudah mengisi' : terkunci ? 'tidak mengisi' : 'belum mengisi'}
+                  </span>
                 </div>
-                {l.penilaian && <p className="whitespace-pre-line text-dasar text-tinta">{l.penilaian.catatan || '—'}</p>}
               </li>
             ))}
           </ul>

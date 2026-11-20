@@ -8,7 +8,7 @@ import { KotakPeringatan } from './KotakPeringatan';
 import { SaklarSegmen } from './SaklarSegmen';
 import { kelasTombol } from './Tombol';
 import { KELAS_ISIAN } from './Isian';
-import { PesanPerLowongan, versiLowongan, type ButirAntrean, type LowonganKirim } from './JendelaKirim';
+import { EmailPembeda, namaKembar, PesanPerLowongan, versiLowongan, type ButirAntrean, type LowonganKirim } from './JendelaKirim';
 import { jalankanKiriman, type ButirKirim } from './kiriman-berjalan';
 import { PilihAlasanTidakLolos } from './PilihAlasanTidakLolos';
 import {
@@ -438,7 +438,7 @@ export default function JendelaTidakLolos({
         <ul className="flex flex-wrap gap-1.5">
           {kandidat.map((k) => (
             <li key={k.id} className="flex items-center gap-1.5 rounded-full bg-zinc-100 px-2.5 py-0.5 text-isi text-tinta">
-              {k.nama}
+              {k.nama} {/* T026: nama kembar dibedakan dengan emailnya. */}<EmailPembeda nama={k.nama} email={k.email} kembar={namaKembar(kandidat)} />
               {/* Alasan kandidat ini (9g): kosong = ikut alasan untuk semua. */}
               {banyak && (
                 <select
@@ -735,7 +735,9 @@ export function KonfirmasiTidakLolos({
                 <tr key={k.id} className="border-t border-zinc-100 align-top">
                   <td className="px-3 py-2">
                     <span className="flex items-start justify-between gap-2">
-                      <span className="block font-semibold text-tinta">{k.nama}</span>
+                      <span className="block font-semibold text-tinta">
+                        {k.nama} <EmailPembeda nama={k.nama} email={k.email} kembar={namaKembar(kandidat)} />
+                      </span>
                       {keluarkan && !sibuk && (
                         <button
                           type="button"
@@ -1053,7 +1055,87 @@ export function JendelaTolakTawaran({
   );
 }
 
-const ALASAN_TOLAK_TAWARAN: OfferDeclineReason[] = ['SALARY', 'LOCATION', 'OTHER_OFFER', 'FAMILY', 'ROLE_MISMATCH', 'OTHER'];
+/**
+ * Batalkan penolakan penawaran (A4, 20 November 2026) — tab Mengundurkan diri.
+ * Kandidat kembali ke Offering dengan penawaran berstatus "terkirim". Alasan
+ * WAJIB, minimal 10 huruf — batas yang sama dengan `periksaAlasan()` yang
+ * dipakai server (tidak diimpor: `norma.ts` menarik modul CFIT ke bundel
+ * browser). Tidak mengirim kabar apa pun.
+ */
+export function JendelaBatalTolakTawaran({
+  kandidat,
+  tutup,
+  selesai,
+}: {
+  kandidat: { id: string; nama: string };
+  tutup: () => void;
+  selesai: (kabar: string) => void;
+}) {
+  const [alasan, setAlasan] = useState('');
+  const [sibuk, setSibuk] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const kurang = alasan.trim().length < 10;
+
+  async function jalankan() {
+    setSibuk(true);
+    setError(null);
+    const res = await fetch(`/api/hrd/lamaran/${kandidat.id}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'BATAL_TOLAK_TAWARAN', alasan: alasan.trim() }),
+    }).catch(() => null);
+    const json = res ? await res.json().catch(() => ({})) : {};
+    setSibuk(false);
+    if (!res || !res.ok) {
+      setError(json.message ?? PESAN_GAGAL_MENYIMPAN);
+      return;
+    }
+    selesai(`Penolakan penawaran ${kandidat.nama} dibatalkan. Kandidat kembali ke tab Offering.`);
+  }
+
+  return (
+    <Modal
+      tutup={tutup}
+      label="Batalkan penolakan penawaran"
+      judul="Batalkan penolakan penawaran"
+      keterangan={`${kandidat.nama} · tab Mengundurkan diri`}
+      keteranganKaki="Kandidat kembali ke Offering dengan penawaran terkirim. Tidak ada kabar yang dikirim dari sini."
+      kaki={
+        <>
+          <button onClick={tutup} className={kelasTombol('sekunder', 'sedang')}>
+            Batal
+          </button>
+          <button
+            onClick={() => void jalankan()}
+            disabled={sibuk || kurang}
+            className={kelasTombol('utama', 'sedang')}
+          >
+            {sibuk ? 'Menyimpan…' : 'Batalkan penolakan'}
+          </button>
+        </>
+      }
+    >
+      <div className="space-y-3">
+        {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{error}</p>}
+        <label className="block">
+          <span className={labelBagian}>
+            Alasan pembatalan <span className="text-rose-600">*</span>
+          </span>{' '}
+          <span className="text-meta text-tinta-redup">(minimal 10 huruf)</span>
+          <textarea
+            value={alasan}
+            onChange={(e) => setAlasan(e.target.value)}
+            rows={3}
+            maxLength={1000}
+            className={`${KELAS_ISIAN} mt-1.5 w-full`}
+          />
+        </label>
+      </div>
+    </Modal>
+  );
+}
+
+const ALASAN_TOLAK_TAWARAN: OfferDeclineReason[] =['SALARY', 'LOCATION', 'OTHER_OFFER', 'FAMILY', 'ROLE_MISMATCH', 'OTHER'];
 
 /**
  * Cadangan — di tahap mana pun (21 Oktober 2026, keputusan HRD). Pola yang

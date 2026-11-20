@@ -258,3 +258,30 @@ export function nomorKandidat(sesi: SesiUntukNomor): string | null {
   }
   return null;
 }
+
+// ============================================================
+// TANGGAL LAHIR — umur 15–70 (V1, keputusan pemilik 20 November 2026)
+// ============================================================
+
+export const UMUR_MIN = 15;
+export const UMUR_MAKS = 70;
+export const PESAN_TAHUN_LAHIR = 'Periksa tahun lahir Anda.';
+
+/**
+ * Umur WAJAR pelamar: 15–70 tahun pada hari ini (WIB). Di luar itu hampir pasti
+ * salah ketik tahun (2026 alih-alih 1996, atau 1906) — dan tanggal lahir yang
+ * keliru ikut tercetak di data diri yang dibaca pewawancara. `sekarang`
+ * diterima sebagai argumen supaya fungsinya murni.
+ */
+export function tanggalLahirSah(isian: string, sekarang: Date): boolean {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isian);
+  if (!m) return false;
+  const [t, b, h] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const lahir = new Date(Date.UTC(t, b - 1, h));
+  if (lahir.getUTCFullYear() !== t || lahir.getUTCMonth() !== b - 1 || lahir.getUTCDate() !== h) return false;
+  // Hari ini menurut WIB, bukan jam mesin (Vercel UTC).
+  const wib = new Date(sekarang.getTime() + 7 * 3600_000);
+  const [ht, hb, hh] = [wib.getUTCFullYear(), wib.getUTCMonth() + 1, wib.getUTCDate()];
+  const umur = ht - t - (hb < b || (hb === b && hh < h) ? 1 : 0);
+  return umur >= UMUR_MIN && umur <= UMUR_MAKS;
+}

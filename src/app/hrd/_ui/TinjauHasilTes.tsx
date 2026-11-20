@@ -70,6 +70,10 @@ export type TesRingkas = {
   tanpaCadangan?: boolean;
   /** T048: kalimat "Koneksi kandidat terputus …" (Kraepelin kotak), null = tidak ada. */
   terputus?: string | null;
+  /** A1: "Gambar soal 3, 5 tidak termuat …" (CFIT), null = tidak ada. */
+  gambarGagal?: string | null;
+  /** A7: "Dikerjakan dari 2 perangkat.", null = satu perangkat / tidak tercatat. */
+  perangkatGanda?: string | null;
   bolehDibandingkan: boolean;
   /** "Dihitung dengan norma … versi … (tanggal)" — null kalau hasilnya belum siap. */
   versiNorma?: string | null;
@@ -112,6 +116,8 @@ export type HasilSesi = {
   labelPaket?: string | null;
   /** Tes psikotes disusun khusus untuk kandidat ini (12 November 2026). */
   tesKhusus?: boolean;
+  /** R5: link masih hidup dan ada tes yang belum selesai — kepala tidak menulis "Menunggu keputusan HRD". */
+  masihMengerjakan?: boolean;
   selesaiPada: string | null;
   keputusan: string | null;
   catatanKeputusan: string | null;
@@ -165,6 +171,10 @@ const keputusanLabel: Record<string, { text: string; cls: string }> = {
  * yang perlu dibaca, dan warna saja bukan keterangan.
  */
 function lencanaTes(t: TesRingkas): ButirTab<string>['lencana'] {
+  // R5 (uji manual 20 November 2026): tes yang belum selesai bukan "perlu
+  // diperiksa" — belum ada yang bisa diperiksa. Abu, dengan keadaannya.
+  if (t.statusPengerjaan === 'NOT_STARTED') return { teks: 'belum dikerjakan', nada: 'abu' };
+  if (t.statusPengerjaan === 'IN_PROGRESS') return { teks: 'sedang dikerjakan', nada: 'abu' };
   if (t.peringatan.length > 0) return { teks: `${t.peringatan.length} catatan`, nada: 'amber' };
   if (t.butir.length === 0) return { teks: 'perlu diperiksa', nada: 'amber' };
   return undefined;
@@ -686,7 +696,7 @@ export default function TinjauHasilTes({
                 </span>
               </div>
             ) : (
-              <Lencana nada="netral">Menunggu keputusan HRD</Lencana>
+              <Lencana nada="netral">{hasil.masihMengerjakan ? 'Masih mengerjakan tes' : 'Menunggu keputusan HRD'}</Lencana>
             )}
           </div>
         }
@@ -841,6 +851,12 @@ export default function TinjauHasilTes({
             {tesAktif.terputus && (
               <p className="m-0 rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-meta text-zinc-700">{tesAktif.terputus}</p>
             )}
+            {tesAktif.gambarGagal && (
+              <p className="m-0 rounded-xl border border-amber-200 bg-amber-50 p-3 text-meta text-amber-900">{tesAktif.gambarGagal}</p>
+            )}
+            {tesAktif.perangkatGanda && (
+              <p className="m-0 rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-meta text-zinc-700">{tesAktif.perangkatGanda}</p>
+            )}
             {(tesAktif.tidakTerkirim ?? 0) > 0 && (
               <p className="m-0 rounded-xl border border-amber-200 bg-amber-50 p-3 text-meta text-amber-900">
                 {tesAktif.tidakTerkirim} jawaban tidak terkirim karena koneksi.
@@ -906,7 +922,9 @@ export default function TinjauHasilTes({
                 </p>
               ) : (
                 <p className="text-isi text-tinta-redup">
-                  {tesAktif.statusHasil === 'PENDING_CALCULATION'
+                  {tesAktif.statusPengerjaan === 'IN_PROGRESS'
+                    ? 'Kandidat sedang mengerjakan tes ini.'
+                    : tesAktif.statusHasil === 'PENDING_CALCULATION'
                     ? 'Hasilnya belum dihitung.'
                     : tesAktif.statusHasil === 'BELUM_ADA'
                       ? 'Tes ini belum dikerjakan atau belum dikirim.'
@@ -1098,6 +1116,9 @@ function KakiInterview({ aksi, nama }: { aksi: AksiInterviewTinjau; nama: string
     return g;
   }
   async function aturTanda(tandai: boolean) {
+    // K4 (20 November 2026): menandai TIDAK HADIR ditegaskan dulu — dulu satu
+    // klik langsung tercatat. Menghapus tanda tidak perlu ditanyakan.
+    if (tandai && !window.confirm('Tandai kandidat ini TIDAK HADIR di interview?\n\nTanda ini bisa dihapus lagi.')) return;
     const g = await jalan(() => aksi.aturTidakHadir(tandai));
     if (!g) setTandaLokal(tandai);
   }

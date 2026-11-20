@@ -17,6 +17,8 @@ export type JadwalSesi = {
   alasanTidakBoleh?: string | null;
   smtpSiap: boolean;
   templateEmailSiap: boolean;
+  /** B7: penilai yang sudah mengisi penilaian. Hanya dari route sesi; route lamaran tidak mengirimnya. */
+  jumlahPenilaian?: number;
   bisaKirimForm: boolean;
   /** Tautan form kandidat terakhir. `null` = belum pernah diterbitkan. */
   formSebelumnya: { status: 'MENUNGGU' | 'SETUJU' | 'TIDAK_BERSEDIA'; expiresAt: string } | null;

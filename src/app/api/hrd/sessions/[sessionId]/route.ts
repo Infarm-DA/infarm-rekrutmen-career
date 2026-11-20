@@ -28,7 +28,7 @@ import { bacaWaktuWib } from '@/lib/kalender';
 import { catatKirim } from '@/lib/pengiriman';
 import { catatSaluranUndangan, jadwalPernahDikabarkan, kirimUndanganInterview } from '@/lib/undangan-interview';
 import { siapkanAntreanInterview } from '@/lib/antrean-interview';
-import { periksaTempat } from '@/lib/jadwal-massal';
+import { MASA_FORMULIR_HARI, periksaTempat } from '@/lib/jadwal-massal';
 import { alamatLainTerkirim, emailKandidat } from '@/lib/profil-kandidat';
 import { denganRiwayat } from '@/lib/riwayat-tahap';
 import { aturJejakKeputusan } from '@/lib/jejak-keluar';
@@ -244,7 +244,7 @@ const bodySchema = z.discriminatedUnion('action', [
      */
     sertakanForm: z.boolean().default(false),
     /** Masa berlaku form kandidat, hanya dipakai kalau `sertakanForm`. */
-    formValidForDays: z.number().int().min(1).max(90).default(14),
+    formValidForDays: z.number().int().min(1).max(90).default(MASA_FORMULIR_HARI),
   }),
 
   /**
@@ -270,7 +270,7 @@ const bodySchema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('KIRIM_UNDANGAN'),
     sertakanForm: z.boolean().default(true),
-    formValidForDays: z.number().int().min(1).max(90).default(14),
+    formValidForDays: z.number().int().min(1).max(90).default(MASA_FORMULIR_HARI),
     /** "Kirim ulang undangan" (9j): hanya ke kandidat, penilai tidak dikirimi ulang. */
     hanyaKandidat: z.boolean().optional(),
   }),
@@ -298,7 +298,8 @@ const bodySchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('HAPUS_TIDAK_HADIR') }),
   z.object({ action: z.literal('PINDAH_OFFERING') }),
   /** Kirim ulang undangan "di luar aplikasi" (9j Tahap 5): mencatat saluran LUAR. */
-  z.object({ action: z.literal('CATAT_LUAR'), keteranganLuar: z.string().trim().min(3).max(200) }),
+  // Keterangan boleh kosong (B2, 20 November 2026) — sama dengan SCHEDULE_INTERVIEW.
+  z.object({ action: z.literal('CATAT_LUAR'), keteranganLuar: z.string().trim().max(200).default('') }),
   // "Kirim ulang undangan" lewat WhatsApp (9j): butir antrean baru, tidak ada yang terkirim.
   z.object({ action: z.literal('SIAPKAN_WA_INTERVIEW') }),
   /** T065: tab Offering, penawaran yang sudah dikirim — posisi & gaji dipertahankan. */
@@ -982,19 +983,24 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
               }));
             // Surat yang sengaja dimatikan bukan kegagalan yang perlu dibereskan.
             if (email.terkirim || email.sebab !== 'DIMATIKAN') {
-              await catatKirim({
-                jenis: JenisSurat.PENOLAKAN_TEST,
-                sasaranId: params.sessionId,
-                tujuan: ke,
-                hasil: email,
-                testSessionId: params.sessionId,
-              });
               // D3 (audit 18 November 2026): teks yang benar-benar berangkat ikut
               // dicatat, supaya "Kirim ulang" dan riwayat kiriman membaca bunyi
               // yang sama. Sesi tanpa lamaran tidak punya tempat mencatatnya.
               const lamaranSesi = await prisma.application.findFirst({
                 where: { testSessionId: params.sessionId },
                 select: { id: true },
+              });
+              await catatKirim({
+                jenis: JenisSurat.PENOLAKAN_TEST,
+                sasaranId: params.sessionId,
+                tujuan: ke,
+                hasil: email,
+                testSessionId: params.sessionId,
+                // D3 (temuan uji ulang 19 November 2026): tanpa lamaran di baris
+                // surat, "Kirim ulang" dari Surat belum terkirim tidak tahu kiriman
+                // siapa yang dicatat — pengiriman ulangnya hilang dari riwayat
+                // kiriman kandidat.
+                applicationId: lamaranSesi?.id ?? null,
               });
               if (lamaranSesi) {
                 await catatKiriman({
@@ -1045,14 +1051,9 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
         // T034: surat perubahan menyebut jadwal lama — dibaca SEBELUM disimpan.
         const jadwalLama = perubahan ? (sebelum?.interviewAt ?? null) : null;
 
-        // "Sudah dikabari di luar aplikasi" tanpa keterangan ditolak SEBELUM
-        // jadwal disimpan — jejaknya satu-satunya catatan bahwa kandidat tahu.
-        if (body.kabar === 'LUAR' && !body.keteranganLuar) {
-          return NextResponse.json(
-            { message: 'Tulis bagaimana kandidat dikabari, mis. "ditelepon 27/10".' },
-            { status: 400 },
-          );
-        }
+        // Keterangan "dikabari di luar aplikasi" BOLEH kosong (keputusan pemilik
+        // 20 November 2026, B2). Jejaknya tetap ada: riwayat menulis "(tanpa
+        // keterangan)", jadi pernyataan bahwa kandidat sudah tahu tidak hilang.
         // Email kandidat tanpa template email tersimpan DITOLAK sebelum jadwal
         // disimpan (26 Oktober 2026) — tidak ada lagi bunyi cadangan.
         const lewatEmail = body.kabar === 'EMAIL' || (body.kabar === 'LUAR' && body.formLewat === 'EMAIL');
@@ -1108,7 +1109,7 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
           break;
         }
         if (kabar === 'LUAR') {
-          note += ` Kandidat sudah dikabari di luar aplikasi: ${body.keteranganLuar}. Tautan formulir dikirim lewat ${
+          note += ` Kandidat sudah dikabari di luar aplikasi${body.keteranganLuar ? `: ${body.keteranganLuar}` : ' (tanpa keterangan)'}. Tautan formulir dikirim lewat ${
             body.formLewat === 'EMAIL' ? 'email' : 'WhatsApp'
           }.`;
         }
@@ -1161,7 +1162,7 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
       case 'CATAT_LUAR': {
         // "Kirim ulang undangan" lewat di luar aplikasi (9j, jawaban benturan 3).
         await catatSaluranUndangan(params.sessionId, 'LUAR');
-        note = `Kandidat dikabari ulang di luar aplikasi: ${body.keteranganLuar}.`;
+        note = `Kandidat dikabari ulang di luar aplikasi${body.keteranganLuar ? `: ${body.keteranganLuar}` : " (tanpa keterangan)"}.`;
         break;
       }
 
@@ -1282,9 +1283,9 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
         note = body.status
           ? `Masuk kerja: ${onboardingLabel[body.status]}.` +
             // T084: riwayat menulis dd/mm/yyyy.
-            (body.tanggalMasuk ? ` Tanggal masuk ${body.tanggalMasuk.split('-').reverse().join('/')}.` : '') +
+            (body.tanggalMasuk ? ` Tanggal benar-benar masuk ${body.tanggalMasuk.split('-').reverse().join('/')}.` : '') +
             (body.rencanaMasuk && !body.tanggalMasuk
-              ? ` Rencana masuk ${body.rencanaMasuk.split('-').reverse().join('/')}.`
+              ? ` Tanggal mulai bekerja disepakati ${body.rencanaMasuk.split('-').reverse().join('/')}.`
               : '')
           : 'Menghapus catatan masuk kerja.';
         payload = { onboardingStatus: body.status };

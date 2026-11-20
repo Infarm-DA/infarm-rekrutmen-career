@@ -9,7 +9,7 @@ import { naskahUndanganTesEmail, pasangTautan, PERIHAL_UNDANGAN_TES } from './na
 import { tanpaFormat } from './format-pesan';
 import { isiTemplateKiriman, type PenandaTes } from './template-kiriman';
 import { penolakanAktif, readSmtpEnv, suratDitahan } from './env';
-import { alihkanSurat, pesertaKalender, type SuratUji } from './surat-uji';
+import { alasanDitahanUji, alihkanSurat, pesertaKalender, type SuratUji } from './surat-uji';
 import { naskahPenolakan, naskahScreeningEmail } from './template-kiriman';
 import { buatIcs, tulisWaktuWib } from './kalender';
 import { suratHtml } from './surat-html';
@@ -38,7 +38,7 @@ import { PESAN_TEMPLATE_EMAIL_BELUM, suratUndanganInterview } from './surat-inte
 
 export type HasilKirim =
   | { terkirim: true }
-  | { terkirim: false; alasan: string; sebab: 'BELUM_DIATUR' | 'DIMATIKAN' | 'GAGAL' | 'JATAH' };
+  | { terkirim: false; alasan: string; sebab: 'BELUM_DIATUR' | 'DIMATIKAN' | 'GAGAL' | 'JATAH' | 'DITAHAN_UJI' };
 
 type SmtpEnv = NonNullable<ReturnType<typeof readSmtpEnv>>;
 
@@ -239,13 +239,15 @@ async function kirim(args: {
     // Kirim langsung staging ke tujuan di luar daftar izin (K2, 22 Oktober
     // 2026): tidak ada satu sambungan pun. Dicatat sebagai TIDAK terkirim,
     // beserta alasannya, supaya terbaca di "Surat belum terkirim" staging.
+    // Sebabnya SENDIRI, bukan 'GAGAL' (A8, 20 November 2026): 'GAGAL' dibaca
+    // layar sebagai "Server email menolak surat ini", padahal tidak ada server
+    // yang disambungi. Daftar izinnya dibaca dari aturan yang berlaku — di
+    // Preview domainnya kosong, jadi daftar yang ditulis tetap di sini menyesatkan.
     catatSuratUji(uji, args);
     return {
       terkirim: false,
-      sebab: 'GAGAL',
-      alasan:
-        `Staging: tujuan ${uji.ditahan.join(', ')} di luar daftar izin kirim langsung ` +
-        '(infarm.co.id, contoh.test, MAIL_UJI_IZIN_TUJUAN) — surat ditahan.',
+      sebab: 'DITAHAN_UJI',
+      alasan: alasanDitahanUji(uji.ditahan),
     };
   }
   const tujuan =

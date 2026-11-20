@@ -69,15 +69,20 @@ export function MenuPengguna({
         aria-expanded={buka}
         title={email}
         onClick={() => setBuka((b) => !b)}
-        className={`inline-flex max-w-[11rem] items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-isi font-medium transition sm:max-w-none ${
+        aria-label={`${nama} · ${peran}`}
+        className={`inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-isi font-medium transition sm:max-w-none sm:gap-1.5 sm:px-2.5 ${
           aktif || buka ? 'bg-white text-brand-800' : 'text-white hover:bg-brand-700'
         }`}
       >
-        <span className="truncate">
-          {nama}
-          {/* Peran disembunyikan di ponsel: nama yang terpotong lebih berguna
-              daripada peran yang utuh. */}
-          <span className="hidden sm:inline"> · {peran}</span>
+        {/* Di HP hanya INISIAL (A3, 20 November 2026): nama yang terpotong dulu
+            masih memakan ±176 px, dan bersama logo + lencana membuat menu di
+            sebelahnya tidak kebagian lebar sama sekali. Nama utuh ada di
+            aria-label dan di menu yang terbuka. */}
+        <span className="sm:hidden" aria-hidden>
+          {inisial(nama)}
+        </span>
+        <span className="hidden truncate sm:inline">
+          {nama} · {peran}
         </span>
         <IconPanahBawah className={`h-4 w-4 shrink-0 transition ${buka ? 'rotate-180' : ''}`} />
       </button>
@@ -110,4 +115,10 @@ export function MenuPengguna({
       )}
     </div>
   );
+}
+
+/** Dua huruf pertama dari dua kata pertama ("Contoh Admin Uji" → "CA"); alamat email → huruf pertamanya. */
+function inisial(nama: string): string {
+  const kata = nama.split('@')[0].split(/[\s._-]+/).filter(Boolean);
+  return (kata.slice(0, 2).map((k) => k[0]).join('') || '?').toUpperCase();
 }

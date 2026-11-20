@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { catatSaluranUndangan } from '@/lib/undangan-interview';
 import { siapkanAntreanInterview } from '@/lib/antrean-interview';
 import { batalkanKalenderPenilai, catatanPembatalan, type HasilPembatalan } from '@/lib/pembatalan-interview';
-import { periksaTempat } from '@/lib/jadwal-massal';
+import { MASA_FORMULIR_HARI, periksaTempat } from '@/lib/jadwal-massal';
 import { galatKlien, PESAN_GALAT_SERVER, PESAN_SESI_HABIS, PESAN_GAGAL_MENYIMPAN, pesanIsian } from '@/lib/galat-klien';
 import {
   ApplicationSource,
@@ -35,7 +35,9 @@ import { TAB_PERJALANAN } from '@/lib/tahap';
 import { tabLamaranLabel } from '@/lib/labels';
 import { catatanSunting, periksaSunting, ringkasPerubahan } from '@/lib/lamaran-sunting';
 import { bacaWaktuWib, tanggalWibJamSimpan } from '@/lib/kalender';
-import { setHiringDecision, tolakSebelumTes } from '@/lib/sessions';
+import { SessionActionError, setHiringDecision, tolakSebelumTes } from '@/lib/sessions';
+import { batalTolakTawaran } from '@/lib/pipeline';
+import { periksaAlasan } from '@/lib/norma';
 import { tinjauJawaban } from '@/lib/screening-link';
 import { ScreeningError } from '@/lib/screening-store';
 import { bolehBatalMundur, bolehCadangan, bolehPindahPsikotes, bolehTidakLolosMassal, pilihTidakLolos } from '@/lib/tidak-lolos';
@@ -113,6 +115,12 @@ const bodySchema = z.discriminatedUnion('action', [
     alasan: z.string().max(2000).optional(),
   }),
   z.object({ action: z.literal('BATAL_MUNDUR') }),
+  /**
+   * Batalkan penolakan penawaran (A4, 20 November 2026). Yang menolak tawaran
+   * berstatus LINKED + penawaran DECLINED — bukan MENGUNDURKAN_DIRI — jadi
+   * `BATAL_MUNDUR` tidak berlaku untuknya. Alasan wajib (`periksaAlasan()`).
+   */
+  z.object({ action: z.literal('BATAL_TOLAK_TAWARAN'), alasan: z.string().max(1000) }),
   /**
    * Tidak lolos di tab Psikotes, SEBELUM tesnya dikerjakan (22 September 2026).
    *
@@ -275,7 +283,7 @@ const bodySchema = z.discriminatedUnion('action', [
     keteranganLuar: z.string().trim().max(200).optional(),
     formLewat: z.enum(['WHATSAPP', 'EMAIL']).optional(),
     sertakanForm: z.boolean().default(false),
-    formValidForDays: z.number().int().min(1).max(90).default(14),
+    formValidForDays: z.number().int().min(1).max(90).default(MASA_FORMULIR_HARI),
     telepon: z.string().max(60).optional(),
   }),
 ]);
@@ -931,6 +939,22 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         return NextResponse.json({ ok: true });
       }
 
+      case 'BATAL_TOLAK_TAWARAN': {
+        const salah = periksaAlasan(body.alasan);
+        if (salah) return NextResponse.json({ message: salah.replace('Alasan perubahan', 'Alasan pembatalan') }, { status: 400 });
+        if (lamaran.status !== ApplicationStatus.LINKED || !lamaran.testSessionId) {
+          return NextResponse.json({ message: 'Kandidat ini tidak tercatat menolak penawaran.' }, { status: 409 });
+        }
+        // Keadaan penawaran & tab diperiksa ulang di bawah kunci baris lamaran.
+        try {
+          await batalTolakTawaran({ sessionId: lamaran.testSessionId, alasan: body.alasan, olehId: user.id });
+        } catch (e) {
+          if (e instanceof SessionActionError) return NextResponse.json({ message: e.message }, { status: 409 });
+          throw e;
+        }
+        return NextResponse.json({ ok: true });
+      }
+
       case 'LOLOS_CV': {
         // Isinya di `src/lib/lamaran-aksi.ts` — dipakai juga oleh formulir
         // "Input lamaran" yang bisa memasukkan kandidat langsung di tahap
@@ -1226,12 +1250,9 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         if (!mulai) {
           return NextResponse.json({ message: 'Tanggal atau jam interview tidak terbaca.' }, { status: 400 });
         }
-        if (body.kabar === 'LUAR' && !body.keteranganLuar) {
-          return NextResponse.json(
-            { message: 'Tulis bagaimana kandidat dikabari, mis. "ditelepon 27/10".' },
-            { status: 400 },
-          );
-        }
+        // Keterangan "dikabari di luar aplikasi" BOLEH kosong (keputusan pemilik
+        // 20 November 2026, B2). Yang kosong tetap meninggalkan jejak bahwa
+        // kandidat dinyatakan sudah tahu — riwayatnya berbunyi "(tanpa keterangan)".
         let lokasiLangsung = body.lokasi?.trim() || null;
         if (body.jenis) {
           const tempat = periksaTempat(body.jenis, body.lokasi ?? '');
@@ -1243,7 +1264,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         const hasil = await jadwalkanInterviewLangsung({
           simpanSaja: body.kabar === 'SIMPAN',
           formSelaluIkut: body.kabar === 'EMAIL' || body.kabar === 'WHATSAPP' || body.kabar === 'LUAR',
-          keteranganLuar: body.kabar === 'LUAR' ? (body.keteranganLuar ?? null) : null,
+          keteranganLuar: body.kabar === 'LUAR' ? body.keteranganLuar || '(tanpa keterangan)' : null,
           lamaranId: lamaran.id,
           olehId: user.id,
           mulai,

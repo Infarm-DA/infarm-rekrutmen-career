@@ -153,8 +153,12 @@ export default function FormScreeningKandidat({
   const [nama, setNama] = useState(s0?.nama ?? awal.nama);
   const [email, setEmail] = useState(s0?.email ?? awal.email);
   const [telepon, setTelepon] = useState(s0?.telepon ?? awal.telepon ?? '');
-  const [jabatan, setJabatan] = useState(s0?.jabatan || awal.jabatan);
-  const [posisi, setPosisi] = useState(s0?.posisi || awal.posisi);
+  // V2 (20 November 2026): di formulir data diri lengkap jenjang & posisi DIKUNCI
+  // ke lowongan tautannya, sama seperti formulir psikotes. Server ikut menolak
+  // kiriman yang berbeda (`kunciLowonganDataDiri()`).
+  const lowonganTerkunci = dataDiri && awal.jabatan !== '' && awal.posisi !== '';
+  const [jabatan, setJabatan] = useState(lowonganTerkunci ? awal.jabatan : s0?.jabatan || awal.jabatan);
+  const [posisi, setPosisi] = useState(lowonganTerkunci ? awal.posisi : s0?.posisi || awal.posisi);
   const [jawaban, setJawaban] = useState<Record<string, NilaiJawaban>>(() =>
     Object.fromEntries((s0?.jawaban ?? []).filter((j) => j.baris === undefined).map((j) => [j.questionId, j.nilai])),
   );
@@ -531,7 +535,16 @@ export default function FormScreeningKandidat({
             </>
             )}
 
-            {pilihan.jabatan.length === 0 && pilihan.posisi.length === 0 ? (
+            {lowonganTerkunci ? (
+              <Baris label="Posisi yang dilamar">
+                <p className="mt-1 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-dasar text-tinta">
+                  {awal.jabatan} {awal.posisi}
+                </p>
+                <p className="mt-1 text-meta text-tinta-redup">
+                  Diisi dari lamaran Anda. Kalau keliru, hubungi tim rekrutmen.
+                </p>
+              </Baris>
+            ) : pilihan.jabatan.length === 0 && pilihan.posisi.length === 0 ? (
               // Daftar lowongan belum dirinci HRD. Dikatakan apa adanya, bukan
               // ditampilkan sebagai kotak kosong yang tidak bisa dipilih — dan
               // isiannya tidak diwajibkan, karena orang yang membuka halaman ini

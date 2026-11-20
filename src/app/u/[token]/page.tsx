@@ -486,8 +486,9 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
   /**
    * Lembar Kandidat (Oktober 2026): tab "Penilaian interview" untuk PENILAI,
    * muncul begitu interview dijadwalkan. Penilaian penilai lain DISARING DI
-   * SINI, bukan di layar: yang belum mengirim penilaiannya sendiri tidak
-   * menerima satu baris pun milik orang lain ke peramban.
+   * SINI, bukan di layar: sejak U4 (keputusan pemilik 20 November 2026) yang
+   * sampai ke peramban hanya STATUS-nya ("sudah mengisi"), tidak pernah
+   * rekomendasi maupun catatannya — juga sesudah penilai ini mengirim.
    */
   const penilai = punyaInterview(tautan.bagian) && sesi.interviewAt;
   /**
@@ -511,7 +512,7 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
             tautanId: p.tautanId,
             nama: p.nama,
             jabatan: p.jabatan,
-            penilaian: p.penilaian ? { rekomendasi: p.penilaian.rekomendasi, catatan: p.penilaian.catatan } : null,
+            sudahMengisi: p.penilaian !== null,
           }))
       : [];
     butir.push({

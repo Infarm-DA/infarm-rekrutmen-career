@@ -189,6 +189,14 @@ export default function SuratList({ baris }: { baris: BarisSurat[] }) {
               <div className="mt-2 rounded-lg border border-zinc-200 bg-zinc-50 p-2.5 text-meta text-zinc-600">
                 {b.sebab === 'BELUM_DIATUR' ? (
                   'Pengaturan pengiriman email belum diisi.'
+                ) : b.sebab === 'DITAHAN_UJI' ? (
+                  // A8: surat ditahan staging bukan penolakan server — kalimat
+                  // aplikasinya (siapa ditahan, daftar izin yang berlaku) langsung
+                  // terbaca, tidak disembunyikan sebagai "rincian teknis".
+                  <>
+                    <p className="font-semibold">{sebabSuratGagal(b.alasan, b.sebab).ringkas}</p>
+                    {b.alasan && <p className="mt-1">{b.alasan}</p>}
+                  </>
                 ) : b.alasan ? (
                   // T004: kalimat Indonesia; galat SMTP aslinya tetap bisa dibaca.
                   <>

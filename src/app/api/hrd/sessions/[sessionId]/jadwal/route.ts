@@ -38,6 +38,8 @@ const isiJadwal = {
   interviewGuests: true,
   interviewSentAt: true,
   positionId: true,
+  // B7: jadwal boleh diubah walau penilai sudah mengisi — jendelanya menyebut berapa.
+  _count: { select: { penilaianInterview: true } },
   candidate: { select: { fullName: true, email: true, phone: true } },
   position: { select: { name: true, jabatan: true, posisi: true } },
   /**
@@ -134,6 +136,8 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
       telepon: nomorKandidat(sesi),
       teleponDariProfil: Boolean(sesi.candidate?.phone?.trim()),
       templateEmailSiap: naskah.siap,
+      /** Penilai yang sudah mengisi penilaian (B7) — penilaiannya tetap tersimpan saat jadwal diubah. */
+      jumlahPenilaian: sesi._count.penilaianInterview,
       tersimpan: sesi.interviewAt
         ? {
             mulai: untukKotakIsian(sesi.interviewAt),

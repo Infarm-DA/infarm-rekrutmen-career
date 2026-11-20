@@ -46,7 +46,12 @@ import {
   mulaiLacak,
 } from '../_ui/kiriman-berjalan';
 import JendelaSesuaikanTes from '../_ui/JendelaSesuaikanTes';
-import JendelaTidakLolos, { JendelaCadangan, JendelaMundur, JendelaTolakTawaran } from '../_ui/JendelaKeluar';
+import JendelaTidakLolos, {
+  JendelaBatalTolakTawaran,
+  JendelaCadangan,
+  JendelaMundur,
+  JendelaTolakTawaran,
+} from '../_ui/JendelaKeluar';
 import { mundurLewatTolakTawaran } from '@/lib/interview-aksi';
 import { bolehBatalMundur, type BolehKeputusan, type PilihanPindahPsikotes, type PilihanTidakLolos } from '@/lib/tidak-lolos';
 import type { ButirAntreanTersimpan } from '@/lib/kiriman';
@@ -1615,9 +1620,17 @@ export default function LamaranList({
           tambah('TANDA_TIDAK_HADIR', false, (kelas) =>
             b.boleh ? (
               <button
-                onClick={() =>
-                  void aksiSesi(it.id, sid, { action: 'TANDAI_TIDAK_HADIR' }, 'Kandidat ditandai tidak hadir.')
-                }
+                onClick={() => {
+                  // K4 (20 November 2026): satu klik di menu dulu langsung menandai.
+                  // Penegasan menyebut NAMA orangnya — menu ⋯ berdempetan antar baris.
+                  if (
+                    !window.confirm(
+                      `Tandai ${it.applicantName ?? it.applicantEmail} TIDAK HADIR di interview?\n\nTanda ini bisa dihapus lagi lewat menu yang sama.`,
+                    )
+                  )
+                    return;
+                  void aksiSesi(it.id, sid, { action: 'TANDAI_TIDAK_HADIR' }, 'Kandidat ditandai tidak hadir.');
+                }}
                 disabled={sedang}
                 className={kelas}
               >
@@ -2034,22 +2047,46 @@ export default function LamaranList({
         'keputusan',
       );
     }
-    // Ditutup untuk yang mundur dari tahap tes (9i, `bolehBatalMundur()`).
-    if (it.status === 'MENGUNDURKAN_DIRI' && bolehBatalMundur(it.tahapKeluar).boleh) {
+    // Ditutup untuk yang mundur dari tahap tes (9i, `bolehBatalMundur()`) — tetap
+    // TAMPIL, mati, beserta sebabnya (A4, 20 November 2026): tombol yang hilang
+    // tidak bisa membedakan "tidak boleh" dari "tidak ada fiturnya".
+    if (it.status === 'MENGUNDURKAN_DIRI') {
+      const b = bolehBatalMundur(it.tahapKeluar);
       tambah(
         'BATAL_MUNDUR',
         false,
+        (kelas) =>
+          b.boleh ? (
+            <button onClick={() => act(it.id, { action: 'BATAL_MUNDUR' })} disabled={sedang} className={kelas}>
+              Batalkan mengundurkan diri
+            </button>
+          ) : (
+            <button disabled title={b.sebab} className={kelas}>
+              Batalkan mengundurkan diri
+              <span className="mt-0.5 block text-label font-normal text-tinta-redup">{b.sebab}</span>
+            </button>
+          ),
+        'biasa',
+        'keputusan',
+      );
+    } else if (it.tab === 'MENGUNDURKAN_DIRI' && it.testSessionId && it.sesudahTes?.offerStatus === 'DECLINED') {
+      // Menolak penawaran (LINKED + DECLINED) juga jatuh ke tab ini, tapi bukan
+      // MENGUNDURKAN_DIRI — pembatalnya sendiri (A4). Menawarkan "Mengundurkan
+      // diri" di sini (cabang terakhir di bawah) cuma berakhir 409.
+      tambah(
+        'BATAL_TOLAK_TAWARAN',
+        false,
         (kelas) => (
-          <button onClick={() => act(it.id, { action: 'BATAL_MUNDUR' })} disabled={sedang} className={kelas}>
-            Batalkan mengundurkan diri
+          <button onClick={() => setBatalTolakFor(it)} disabled={sedang} className={kelas}>
+            Batalkan penolakan penawaran…
           </button>
         ),
         'biasa',
         'keputusan',
       );
     } else if (
+      // Status MENGUNDURKAN_DIRI sudah tertangkap cabang pertama.
       it.testSessionId &&
-      it.status !== 'MENGUNDURKAN_DIRI' &&
       mundurLewatTolakTawaran(it.tab, it.sesudahTes?.offerStatus ?? null)
     ) {
       // T065: penawaran yang sudah dikirim → satu jalan, "Kandidat menolak tawaran".
@@ -2064,7 +2101,11 @@ export default function LamaranList({
         'biasa',
         'keputusan',
       );
-    } else if (it.status !== 'MENGUNDURKAN_DIRI' && it.status !== 'IGNORED' && it.tab !== 'TIDAK_LOLOS') {
+    } else if (
+      it.status !== 'IGNORED' &&
+      it.tab !== 'TIDAK_LOLOS' &&
+      it.tab !== 'MENGUNDURKAN_DIRI'
+    ) {
       tambah(
         'MUNDUR',
         false,
@@ -2176,12 +2217,24 @@ export default function LamaranList({
    * ditulis dua kali pasti menyimpang.
    */
   const [hasilTab, setHasilTab] = useState<TabLamaran | null>(null);
+  /**
+   * Aturan tombol keputusan yang dihitung ulang server SAAT jendela dibuka
+   * (A5, 20 November 2026). Baris tabel membawa aturan dari saat halamannya
+   * dimuat — kandidat yang baru menyelesaikan tesnya terbaca "sedang
+   * mengerjakan" dan tombolnya mati sampai halaman dimuat ulang. Kosong =
+   * route belum mengirimnya; jatuh ke aturan baris.
+   */
+  const [hasilKeputusan, setHasilKeputusan] = useState<{
+    tes: { pindah: BolehKeputusan; cadangkan: BolehKeputusan };
+    tidakLolos: PilihanTidakLolos;
+  } | null>(null);
 
   async function bukaHasil(sessionId: string, dariTab: TabLamaran, keNilai = false) {
     setHasilFor(sessionId);
     setHasilTab(dariTab);
     setHasilKeNilai(keNilai);
     setHasilSesi(null);
+    setHasilKeputusan(null);
     setHasilError(null);
     const res = await fetch(`/api/hrd/sessions/${sessionId}/hasil`);
     if (!res.ok) {
@@ -2191,6 +2244,11 @@ export default function LamaranList({
     }
     const json = await res.json();
     setHasilSesi(json.hasil as HasilSesi);
+    const k = json.keputusan;
+    if (k && typeof k === 'object' && k.tes && k.tidakLolos) setHasilKeputusan(k as NonNullable<typeof hasilKeputusan>);
+    // Baris tabelnya ikut disegarkan: yang terbaca di jendela dan di baris
+    // (tombol utama, lencana keadaan) tidak boleh berselisih.
+    router.refresh();
   }
 
   // --- Jendela penjadwalan interview ---
@@ -2253,6 +2311,7 @@ export default function LamaranList({
   /** Jendela Mengundurkan diri. */
   const [mundurFor, setMundurFor] = useState<LamaranItem | null>(null);
   const [tolakTawaranFor, setTolakTawaranFor] = useState<LamaranItem | null>(null);
+  const [batalTolakFor, setBatalTolakFor] = useState<LamaranItem | null>(null);
   /**
    * T024: lamaran yang baru dikirimi lewat jendela kirim. Selama tabel belum
    * segar (router.refresh ±beberapa detik), barisnya berbunyi "Terkirim" dan
@@ -2299,6 +2358,38 @@ export default function LamaranList({
       .reduce<Record<string, number>>((n, b) => ({ ...n, [b.tab as string]: (n[b.tab as string] ?? 0) + 1 }), {}),
   ) as [TabLamaran, number][];
   const [antreanMemuat, setAntreanMemuat] = useState(false);
+
+  /**
+   * Tabel disegarkan saat tab peramban kembali terlihat (A5, 20 November 2026).
+   * Aturan tombol tiap baris dihitung server saat halaman dimuat; HRD yang
+   * kembali dari tab lain (kandidat baru saja menyelesaikan tesnya) melihat
+   * tombol yang mati sampai menekan F5.
+   *
+   * Paling sering sekali per 60 detik, dan TIDAK selagi ada yang sedang
+   * dikerjakan: jendela atau menu terbuka, tindakan massal / antrean berjalan,
+   * atau kursor di kotak isian. Segarnya sendiri tidak membuang state layar,
+   * tapi baris yang bergeser di bawah menu atau jendela yang terbuka membuat
+   * orang menindak baris yang salah.
+   */
+  const sibukRef = useRef(false);
+  sibukRef.current = Boolean(menuFor || massalBusy || busy || antreanMemuat || antreanTerbuka);
+  useEffect(() => {
+    let terakhir = Date.now();
+    const segarkan = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (Date.now() - terakhir < 60_000) return;
+      if (sibukRef.current) return;
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      const aktif = document.activeElement;
+      if (aktif instanceof HTMLInputElement || aktif instanceof HTMLTextAreaElement || aktif instanceof HTMLSelectElement) return;
+      if (aktif instanceof HTMLElement && aktif.isContentEditable) return;
+      terakhir = Date.now();
+      router.refresh();
+    };
+    document.addEventListener('visibilitychange', segarkan);
+    return () => document.removeEventListener('visibilitychange', segarkan);
+  }, [router]);
+
   const muatAntrean = useCallback(async (tambahan: ButirAntrean[] = []) => {
     setAntreanMemuat(true);
     try {
@@ -5113,19 +5204,21 @@ export default function LamaranList({
               })()}
               tidakLolos={(() => {
                 const it = items.find((i) => i.testSessionId === hasilFor);
-                if (!it || !it.tidakLolos.boleh) return undefined;
+                // A5: aturan segar dari route hasil menang atas baris yang dimuat lebih dulu.
+                const tl = hasilKeputusan?.tidakLolos ?? it?.tidakLolos;
+                if (!it || !tl?.boleh) return undefined;
                 return (catatan: string) => setKeluarFor({ ids: [it.id], tahap: it.tab, alasanAwal: catatan });
               })()}
               // Jalur lama (DECIDE): konfirmasi akhir yang sama, kalimatnya dari kabar dan tab.
               // Pindahkan / Cadangkan / Tidak lolos memakai aturan yang sama dengan aksi massal (9g).
               keputusan={(() => {
                 const it = items.find((i) => i.testSessionId === hasilFor);
-                return it
-                  ? {
-                      ...it.keputusanTes,
-                      tolak: it.tidakLolos.boleh ? ({ boleh: true } as const) : ({ boleh: false, sebab: it.tidakLolos.sebab } as const),
-                    }
-                  : undefined;
+                if (!it) return undefined;
+                const tl = hasilKeputusan?.tidakLolos ?? it.tidakLolos;
+                return {
+                  ...(hasilKeputusan?.tes ?? it.keputusanTes),
+                  tolak: tl.boleh ? ({ boleh: true } as const) : ({ boleh: false, sebab: tl.sebab } as const),
+                };
               })()}
               penolakanMenyala={penolakanMenyala}
               // Kaki keputusan tab Interview (9j Tahap 7, mockup papan 4). Aturannya
@@ -5158,7 +5251,10 @@ export default function LamaranList({
                   tidakHadir: it.keadaan === 'TIDAK_HADIR',
                   tandai: it.interview?.tandaiTidakHadir ?? belumJadwal,
                   offering: it.interview?.pindahOffering ?? belumJadwal,
-                  tolak: it.tidakLolos.boleh ? ({ boleh: true } as const) : ({ boleh: false, sebab: it.tidakLolos.sebab } as const),
+                  tolak: (() => {
+                    const tl = hasilKeputusan?.tidakLolos ?? it.tidakLolos;
+                    return tl.boleh ? ({ boleh: true } as const) : ({ boleh: false, sebab: tl.sebab } as const);
+                  })(),
                   jadwalkanUlang: () => {
                     setHasilFor(null);
                     if (it.sesudahTes?.interviewAt) setUlangFor(it);
@@ -5691,15 +5787,20 @@ export default function LamaranList({
           kandidat={keluarFor.ids
             .map((id) => items.find((i) => i.id === id))
             .filter((i): i is LamaranItem => Boolean(i))
-            .map((i) => ({
-              id: i.id,
-              nama: i.applicantName ?? i.applicantEmail,
-              email: i.applicantEmail,
-              // Jalurnya dihitung server per baris (`pilihTidakLolos()`) dan
-              // diperiksa ulang saat dikirim. Yang tidak boleh sudah disaring
-              // pemanggil; `ABAIKAN` di sini cuma pengisi tipe.
-              aksi: i.tidakLolos.boleh ? i.tidakLolos.jalur : ('ABAIKAN' as const),
-            }))}
+            .map((i) => {
+              // Dibuka dari Tinjau hasil: aturan segar jendela itu (A5) menang
+              // atas baris yang mungkin belum ikut tersegarkan.
+              const tl = hasilKeputusan && hasilFor && i.testSessionId === hasilFor ? hasilKeputusan.tidakLolos : i.tidakLolos;
+              return {
+                id: i.id,
+                nama: i.applicantName ?? i.applicantEmail,
+                email: i.applicantEmail,
+                // Jalurnya dihitung server per baris (`pilihTidakLolos()`) dan
+                // diperiksa ulang saat dikirim. Yang tidak boleh sudah disaring
+                // pemanggil; `ABAIKAN` di sini cuma pengisi tipe.
+                aksi: tl.boleh ? tl.jalur : ('ABAIKAN' as const),
+              };
+            })}
           tahap={keluarFor.tahap}
           alasanAwal={keluarFor.alasanAwal}
           // Inbox: posisi WAJIB per kandidat (26 Oktober 2026) — pemilih dan
@@ -5786,11 +5887,26 @@ export default function LamaranList({
         />
       )}
 
+      {/* ------------------- Batalkan penolakan penawaran (A4) */}
+      {batalTolakFor && (
+        <JendelaBatalTolakTawaran
+          kandidat={{ id: batalTolakFor.id, nama: batalTolakFor.applicantName ?? batalTolakFor.applicantEmail }}
+          tutup={() => setBatalTolakFor(null)}
+          selesai={(kabar) => {
+            setBatalTolakFor(null);
+            setNotice(kabar);
+            router.refresh();
+          }}
+        />
+      )}
+
       {/* ------------------- Antrean WhatsApp (bertahan walau ditutup) */}
       {antreanTab && antreanTerbuka && (
         <AntreanWa
           memuat={antreanMemuat}
           antrean={antreanTab}
+          // T026: email pembeda nama kembar — dari baris yang termuat di halaman ini.
+          emailButir={(id) => items.find((i) => i.id === id)?.applicantEmail ?? null}
           // Pembaru tetap untuk antrean UTUH — `AntreanWa` mengubah butir per
           // kunci, jadi butir tab lain tidak tersentuh.
           ubah={setAntrean}

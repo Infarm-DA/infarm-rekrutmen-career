@@ -2,7 +2,7 @@
 
 import { IsianTanggal } from '@/app/_ui/IsianTanggal';
 import { useEffect, useRef, useState } from 'react';
-import { PILIHAN_MENIT, periksaTempat, ringkasJatah, type JenisInterview, type SaluranUndangan } from '@/lib/jadwal-massal';
+import { MASA_FORMULIR_HARI, PILIHAN_MENIT, periksaTempat, ringkasJatah, type JenisInterview, type SaluranUndangan } from '@/lib/jadwal-massal';
 import type { JadwalSesi } from './jadwal-sesi';
 import { tulisGagalKirim } from '@/lib/template-kiriman';
 import Modal from './Modal';
@@ -108,7 +108,6 @@ export default function JendelaJadwalUlang({
     !sudahLewat &&
     cekTempat.ok &&
     !(lewatEmail && emailMati) &&
-    !(saluran === 'LUAR' && keteranganLuar.trim().length < 3) &&
     !sibuk;
   const jumlahSurat = (lewatEmail ? 1 : 0) + penilai.length;
 
@@ -143,7 +142,7 @@ export default function JendelaJadwalUlang({
         ...(saluran === 'LUAR' ? { keteranganLuar: keteranganLuar.trim(), formLewat: 'WHATSAPP' } : {}),
         alasanUlang: alasan.trim() || undefined,
         sertakanForm: true,
-        formValidForDays: 14,
+        formValidForDays: MASA_FORMULIR_HARI,
         kirim: true,
       }),
     }).catch(() => null);
@@ -195,6 +194,12 @@ export default function JendelaJadwalUlang({
               <p className="m-0 mt-1 text-meta text-tinta-redup">
                 {tidakHadirOleh ? `Ditandai tidak hadir oleh ${tidakHadirOleh}. ` : ''}Jadwal lama tetap tersimpan di Riwayat.
               </p>
+              {/* B7: menjadwalkan ulang tidak menghapus penilaian yang sudah masuk. */}
+              {(bahan?.jumlahPenilaian ?? 0) > 0 && (
+                <p className="m-0 mt-1 text-meta text-tinta-redup">
+                  {bahan!.jumlahPenilaian} penilai sudah mengisi — penilaiannya tetap tersimpan.
+                </p>
+              )}
             </div>
           </div>
         )}
@@ -326,7 +331,7 @@ export default function JendelaJadwalUlang({
                   value={keteranganLuar}
                   onChange={(e) => setKeteranganLuar(e.target.value)}
                   maxLength={200}
-                  placeholder="Bagaimana kandidat dikabari? mis. ditelepon 5/11 pukul 10.15 (wajib)"
+                  placeholder="Bagaimana kandidat dikabari? (boleh kosong) mis. ditelepon 5/11 pukul 10.15"
                   className={`${ISIAN} mt-3`}
                 />
               )}
@@ -348,7 +353,7 @@ export default function JendelaJadwalUlang({
                   Kembali
                 </button>
                 <button type="button" disabled={!r.boleh || sibuk} onClick={() => void simpan()} className={kelasTombol('utama', 'jendela')}>
-                  Ya, simpan & kabari
+                  Ya, lanjutkan
                 </button>
               </>
             );
@@ -359,7 +364,17 @@ export default function JendelaJadwalUlang({
               Batal
             </button>
             <button type="button" onClick={() => void minta()} disabled={!bisa} className={kelasTombol('utama', 'jendela')}>
-              {sibuk ? 'Menyimpan…' : `Simpan & kabari kandidat + ${penilai.length} penilai`}
+              {/* B2: tombolnya menyebut yang benar-benar terjadi — "kabari kandidat"
+                  hanya kalau aplikasi memang mengirim email ke kandidat. */}
+              {sibuk
+                ? 'Menyimpan…'
+                : saluran === 'EMAIL'
+                  ? `Simpan & kabari kandidat + ${penilai.length} penilai`
+                  : saluran === 'WHATSAPP'
+                    ? `Simpan${penilai.length > 0 ? ` & kirim ke ${penilai.length} penilai` : ''} & buka antrean WhatsApp`
+                    : penilai.length > 0
+                      ? `Simpan jadwal & kirim ke ${penilai.length} penilai`
+                      : 'Simpan jadwal'}
             </button>
           </>
         )}

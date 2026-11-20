@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation';
 
 import { PenandaLatihan } from './PenandaLatihan';
 import { PesanKoneksi, useKoneksiWaktu } from './KoneksiWaktu';
+import { bacaPerangkatLain, headerPerangkat, PesanPerangkatLain, tandaiPerangkatLain } from './perangkat';
+import { TandaMemeriksaWaktu, useJagaWaktu } from './jaga-waktu';
 import { AMBANG_PESAN_KONEKSI, bacaStatusWaktu, jedaUlang } from '@/lib/waktu-sinkron';
 import { layakDicatat } from '@/lib/koneksi-terputus';
 import { PESAN_SIMPAN_ULANG } from '@/lib/simpan-berurut';
@@ -496,6 +498,29 @@ export default function KraepelinGridRunner({
    */
   /** T048: jam kegagalan simpan PERTAMA sejak terakhir pulih — null = tersambung. */
   const mulaiPutus = useRef<number | null>(null);
+  /**
+   * A2 (uji manual 20 November 2026): SATU penanda untuk dua jalur — kiriman
+   * jawaban yang gagal DAN detak waktu (route time) yang gagal. Dulu hanya jawaban yang
+   * memulai hitungan, jadi kandidat yang diam selama mode pesawat tidak pernah
+   * tercatat terputus. Yang pertama pulih yang melapor; yang kedua menemukan
+   * penandanya sudah kosong, jadi satu putus tidak terlapor dua kali.
+   */
+  const catatPutus = () => {
+    if (mulaiPutus.current === null) mulaiPutus.current = Date.now();
+  };
+  const laporPutus = () => {
+    const mulai = mulaiPutus.current;
+    mulaiPutus.current = null;
+    const detik = mulai === null ? 0 : Math.round((Date.now() - mulai) / 1000);
+    // T048: lama terputus dilaporkan untuk HRD (≥15 dtk); gagal lapor tidak diulang.
+    if (!tanpaWaktu && layakDicatat(detik)) {
+      void fetch(`/api/candidate/${token}/attempt/${attemptId}/terputus`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ detik: Math.min(detik, 3600) }),
+      }).catch(() => null);
+    }
+  };
   const antrean = useRef<ReturnType<
     typeof antreanUrut<{ item: Soal; jawaban: { angka: number } | { pindah: true }; dipakaiMs: number }>
   > | null>(null);
@@ -520,11 +545,15 @@ export default function KraepelinGridRunner({
       try {
         const res = await fetch(`/api/candidate/${token}/attempt/${attemptId}/answer`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          // A7: id perangkat per tab — jawaban dari tab/perangkat lain ditandai server.
+          headers: { 'Content-Type': 'application/json', ...headerPerangkat() },
           body: JSON.stringify({ testItemId: item.id, answer: jawaban, timeSpentMs: dipakaiMs }),
           signal: putus.signal,
         });
-        if (res.ok) return 'ok';
+        if (res.ok) {
+          bacaPerangkatLain(await res.json().catch(() => null));
+          return 'ok';
+        }
         if (res.status === 409) {
           const body = await res.json().catch(() => ({}));
           if (body.code === 'TIME_UP' || body.code === 'CLOSED') {
@@ -533,9 +562,9 @@ export default function KraepelinGridRunner({
           }
           // T039: jawaban soal ini sudah tersimpan dengan isi lain — biasanya tes
           // yang sama dibuka di perangkat kedua. Dikatakan, bukan didiamkan.
-          if (body.code === 'JAWABAN_TERKUNCI') {
-            setPesan('Jawaban soal ini sudah tersimpan dari perangkat lain. Kerjakan tes di satu perangkat saja.');
-          }
+          // A7: kalimatnya kini satu untuk kelima runner (`PesanPerangkatLain`).
+          if (body.code === 'JAWABAN_TERKUNCI') tandaiPerangkatLain();
+          else bacaPerangkatLain(body);
           return 'lewati';
         }
         // 5xx, 429, 408 = sementara; 4xx lain = keputusan server, tidak diulang.
@@ -556,24 +585,14 @@ export default function KraepelinGridRunner({
         tunggu: (ms) => new Promise((ok) => setTimeout(ok, ms)),
         jeda: jedaUlang,
         padaGagal: (n) => {
-          if (mulaiPutus.current === null) mulaiPutus.current = Date.now();
+          catatPutus();
           if (n >= AMBANG_PESAN_KONEKSI) {
             setPesan(PESAN_SIMPAN_ULANG);
           }
         },
         padaPulih: () => {
           setPesan(null);
-          // T048: lama terputus dilaporkan untuk HRD (≥15 dtk); gagal lapor tidak diulang.
-          const mulai = mulaiPutus.current;
-          mulaiPutus.current = null;
-          const detik = mulai === null ? 0 : Math.round((Date.now() - mulai) / 1000);
-          if (!tanpaWaktu && layakDicatat(detik)) {
-            void fetch(`/api/candidate/${token}/attempt/${attemptId}/terputus`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ detik: Math.min(detik, 3600) }),
-            }).catch(() => null);
-          }
+          laporPutus();
         },
       },
     );
@@ -797,12 +816,18 @@ export default function KraepelinGridRunner({
    */
   const koneksi = useKoneksiWaktu();
   const { gagal: koneksiGagal, tersambung: koneksiTersambung } = koneksi;
+  // A12: jam server ditanya lebih dulu saat tab kembali terlihat / online.
+  const jaga = useJagaWaktu();
+  const { tersinkron: jagaTersinkron, sinkron: jagaSinkron } = jaga;
+  /** A12: jawaban & PINDAH dikunci selama jam server diperiksa, atau saat sisa sudah nol. */
+  const kunciWaktu = !tanpaWaktu && (jaga.memeriksa || sisa <= 0);
 
   useEffect(() => {
     const tanya = async () => {
       try {
         const res = await fetch(`/api/candidate/${token}/attempt/${attemptId}/time`, {
           cache: 'no-store',
+          headers: headerPerangkat(),
         });
         // Galat sementara diulang, bukan dibaca sebagai waktu habis (BUG-002).
         const baca = bacaStatusWaktu(res.status);
@@ -811,21 +836,29 @@ export default function KraepelinGridRunner({
           return;
         }
         if (baca === 'ULANG') {
+          catatPutus();
           koneksiGagal(() => void tanya());
           return;
         }
         const body = (await res.json()) as { open: boolean };
         koneksiTersambung();
+        jagaTersinkron();
+        bacaPerangkatLain(body);
+        laporPutus();
         if (!body.open) tutup('timeup');
       } catch {
         // Putus sebentar bukan alasan menghentikan pengerjaan.
+        catatPutus();
         koneksiGagal(() => void tanya());
       }
     };
+    jagaSinkron.current = tanya;
     void tanya();
     const id = setInterval(tanya, SYNC_MS);
     return () => clearInterval(id);
-  }, [attemptId, tutup, token, koneksiGagal, koneksiTersambung]);
+    // catatPutus & laporPutus hanya membaca ref dan nilai yang tidak berubah.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [attemptId, tutup, token, koneksiGagal, koneksiTersambung, jagaTersinkron, jagaSinkron]);
 
   // Aba-aba yang masih tertunda dihentikan saat halaman ditinggalkan. Tanpa ini
   // kata "pindah" masih terucap di halaman "sudah dikirim", tempat tidak ada
@@ -848,7 +881,7 @@ export default function KraepelinGridRunner({
   const jawab = useCallback(
     (nilai: number) => {
       const sekarang = performance.now();
-      if (!item || menutup || !siap.current || sekarang < jedaSampai.current) return;
+      if (!item || menutup || kunciWaktu || !siap.current || sekarang < jedaSampai.current) return;
 
       /**
        * Soal yang dipakai sebagai penanda PINDAH tidak bisa dijawab. Sejak tombol
@@ -875,7 +908,7 @@ export default function KraepelinGridRunner({
       setIdx(berikut);
       masukSoalPada.current = sekarang;
     },
-    [idx, item, menutup, siapkanAudio, simpan],
+    [idx, item, kunciWaktu, menutup, siapkanAudio, simpan],
   );
 
   /**
@@ -890,7 +923,7 @@ export default function KraepelinGridRunner({
    */
   const pindah = useCallback(() => {
     const sekarang = performance.now();
-    if (!item || menutup || !siap.current || sekarang < jedaSampai.current) return;
+    if (!item || menutup || kunciWaktu || !siap.current || sekarang < jedaSampai.current) return;
     if (terpakai.current.has(item.itemNumber)) return;
 
     terpakai.current.add(item.itemNumber);
@@ -904,7 +937,7 @@ export default function KraepelinGridRunner({
     idxRef.current = berikut;
     setIdx(berikut);
     masukSoalPada.current = sekarang;
-  }, [idx, item, menutup, siapkanAudio, simpan]);
+  }, [idx, item, kunciWaktu, menutup, siapkanAudio, simpan]);
 
   /**
    * Angka 0–9 pada papan ketik tetap bisa dipakai menjawab.
@@ -950,6 +983,7 @@ export default function KraepelinGridRunner({
   return (
     <main className="mx-auto max-w-2xl p-4 sm:p-6">
       <PesanKoneksi tampil={koneksi.putus} />
+      <PesanPerangkatLain />
       <header className="sticky top-0 z-10 -mx-4 mb-5 border-b border-zinc-200 bg-brand-50/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
         <div className="flex items-center justify-between gap-4">
           <div>
@@ -1068,13 +1102,14 @@ export default function KraepelinGridRunner({
               ditekan tetap tersorot walau soalnya sudah berganti, dan yang
               melihatnya mengira jawabannya belum berpindah. */}
           <section className="mt-5" aria-label="Pilihan jawaban">
+            <TandaMemeriksaWaktu tampil={kunciWaktu} />
             <div className="grid grid-cols-6 gap-2 sm:grid-cols-11">
               {Array.from({ length: 10 }, (_, n) => (
                 <button
                   key={n}
                   type="button"
                   onClick={() => jawab(n)}
-                  disabled={menutup}
+                  disabled={menutup || kunciWaktu}
                   className={`h-12 rounded border font-mono text-lg transition disabled:opacity-50 ${
                     jawabanPer[item.itemNumber] === n
                       ? 'border-brand-600 bg-brand-600 text-white'
@@ -1087,7 +1122,7 @@ export default function KraepelinGridRunner({
               <button
                 type="button"
                 onClick={pindah}
-                disabled={menutup}
+                disabled={menutup || kunciWaktu}
                 className="h-12 rounded border border-zinc-400 bg-zinc-100 text-[10px] font-bold tracking-wider text-zinc-700 transition hover:border-zinc-600 disabled:opacity-50"
               >
                 PINDAH

@@ -30,6 +30,7 @@
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { useRouter } from 'next/navigation';
 import { laporSampaiDiterima } from '../../lapor-ulang';
+import { bacaPerangkatLain, headerPerangkat } from './perangkat';
 
 /**
  * Lama menunggu antrean saat waktu habis. SAMA dengan `KELONGGARAN_TIKET_MS`
@@ -110,7 +111,8 @@ export async function kirimJawaban(o: {
 
   const res = await fetch(`/api/candidate/${o.token}/attempt/${o.attemptId}/answer`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    // A7: id perangkat per tab — server menandai kalau attempt ini juga dikerjakan dari tab/perangkat lain.
+    headers: { 'Content-Type': 'application/json', ...headerPerangkat() },
     body: JSON.stringify({
       testItemId: o.testItemId,
       answer: o.jawaban,
@@ -123,6 +125,7 @@ export async function kirimJawaban(o: {
     .clone()
     .json()
     .catch(() => ({}))) as { code?: string; tiket?: string; tersimpan?: boolean };
+  bacaPerangkatLain(body);
   const hapusKalauSama = () =>
     ubah(o.attemptId, (s) => {
       if (s[o.testItemId]?.isi === isi) delete s[o.testItemId];
@@ -224,6 +227,57 @@ export function useSelesaiAman(o: {
   );
 
   return { selesai, sisaKirim };
+}
+
+/**
+ * A6: menunggu koneksi kembali — selesai pada peristiwa `online` atau sesudah
+ * `ms`, mana yang lebih dulu. Dipakai tombol kirim DISC/PAPI/Belbin.
+ */
+export function tungguKoneksi(ms: number): Promise<void> {
+  return new Promise((ok) => {
+    const selesai = () => {
+      window.removeEventListener('online', selesai);
+      clearTimeout(jam);
+      ok();
+    };
+    const jam = setTimeout(selesai, ms);
+    window.addEventListener('online', selesai);
+  });
+}
+
+/**
+ * A12 (uji manual 20 November 2026): halaman tes dibuka SESUDAH waktunya habis.
+ * Server sudah menutup attempt-nya (`page.tsx`); di sini jawaban yang masih
+ * tersalin di perangkat dikirim sekali lagi (bertiket, diterima server sampai
+ * 60 dtk sesudah batas), sisanya disebut tidak terkirim, lalu pindah ke halaman
+ * selesai — persis jalan yang ditempuh runner saat waktunya habis.
+ */
+export function AlihWaktuHabis({ token, attemptId }: { token: string; attemptId: string }) {
+  const router = useRouter();
+  const jalan = useRef(false);
+  useEffect(() => {
+    if (jalan.current) return;
+    jalan.current = true;
+    void (async () => {
+      const sisa = salinanTersisa(attemptId);
+      const kirim = Object.entries(sisa).map(([testItemId, jawaban]) =>
+        kirimJawaban({ token, attemptId, testItemId, jawaban }).catch(() => null),
+      );
+      if (kirim.length > 0) {
+        await Promise.race([Promise.allSettled(kirim), new Promise((ok) => setTimeout(ok, 10_000))]);
+      }
+      const n = jumlahTersisa(attemptId);
+      kosongkanSalinan(attemptId);
+      router.replace(`/t/${token}/done?reason=timeup&a=${attemptId}${n > 0 ? `&tt=${n}` : ''}`);
+    })();
+  }, [attemptId, router, token]);
+  return (
+    <main className="mx-auto flex min-h-screen max-w-lg items-center p-6">
+      <p role="status" className="w-full text-center text-sm text-zinc-600">
+        Waktu tes sudah habis. Membuka halaman selesai…
+      </p>
+    </main>
+  );
 }
 
 /** Kotak di atas layar selama menunggu antrean sesudah waktu habis. */

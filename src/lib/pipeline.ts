@@ -338,6 +338,67 @@ export async function tolakTawaran(args: {
 }
 
 /**
+ * "Batalkan penolakan penawaran" dari tab Mengundurkan diri (uji manual
+ * 20 November 2026, A4). Penolakan yang tercatat keliru — HRD salah tekan, atau
+ * kandidat berubah pikiran sebelum posisinya diisi — dulu tidak punya jalan
+ * kembali sama sekali, sedangkan mundur di tahap lain punya "Batalkan
+ * mengundurkan diri".
+ *
+ * Penawarannya dikembalikan ke SENT, bukan ke PREPARED: penawaran itu memang
+ * sudah dikirim, dan `offerSentAt` adalah jejak kejadian sungguhan. Yang dibuang
+ * hanya jawaban kandidat (tanggal jawab + alasan menolak) — kalau alasan "gaji"
+ * tertinggal, ia ikut terhitung saat pola penolakan ditinjau. Posisi, gaji, dan
+ * catatan penawaran tidak disentuh. Alasan pembatalan WAJIB dan masuk
+ * `review_logs` apa adanya: mengembalikan orang yang sudah menolak adalah
+ * pengecualian, dan pertanyaan "kenapa" datang belakangan.
+ *
+ * Syaratnya diperiksa DI BAWAH kunci baris lamaran: penawaran masih DECLINED
+ * dan lamarannya masih terbaca di tab Mengundurkan diri — HRD kedua yang
+ * menekan bersamaan ditolak, bukan ikut menulis.
+ */
+export async function batalTolakTawaran(args: { sessionId: string; alasan: string; olehId: string }) {
+  const { sessionId, olehId } = args;
+  const alasan = args.alasan.trim();
+  return tulisProgress(
+    sessionId,
+    {
+      keadaan: 'batal_tolak_tawaran',
+      olehId,
+      statusSama: false,
+      // Bukan jalan keluar: `tahap_keluar` yang ditulis saat menolak dibersihkan.
+      keluar: false,
+      syarat: async (tx, sebelum) => {
+        const p = await tx.hiringProgress.findUnique({
+          where: { testSessionId: sessionId },
+          select: { offerStatus: true },
+        });
+        if (p?.offerStatus !== OfferStatus.DECLINED) {
+          throw new SessionActionError('Penawaran kandidat ini tidak sedang tercatat ditolak. Muat ulang halaman.');
+        }
+        if (sebelum.size === 0 || [...sebelum.values()].some((s) => s.tab !== 'MENGUNDURKAN_DIRI')) {
+          throw new SessionActionError('Kandidat ini sudah tidak di tab Mengundurkan diri. Muat ulang halaman.');
+        }
+      },
+    },
+    async (db) => {
+      const hasil = await db.hiringProgress.update({
+        where: { testSessionId: sessionId },
+        data: { offerStatus: OfferStatus.SENT, offerRespondedAt: null, offerDeclineReason: null, updatedById: olehId },
+      });
+      await db.reviewLog.create({
+        data: {
+          testSessionId: sessionId,
+          reviewerId: olehId,
+          action: 'COMMENT',
+          note: `Penolakan penawaran dibatalkan; kandidat kembali ke Offering (penawaran terkirim). Alasan: ${alasan}`,
+        },
+      });
+      return hasil;
+    },
+  );
+}
+
+/**
  * Mencatat masuk kerja.
  *
  * Hanya untuk yang menerima penawaran. Tanggal masuk yang sebenarnya wajib
@@ -370,10 +431,16 @@ export async function setOnboarding(args: {
   if (tanggalMasuk && !masuk) throw new SessionActionError('Tanggal masuk tidak sah.');
 
   if (status === OnboardingStatus.SCHEDULED && !rencana) {
-    throw new SessionActionError('Isi tanggal rencana masuk kerja.');
+    throw new SessionActionError('Isi tanggal mulai bekerja yang disepakati.');
   }
   if (status === OnboardingStatus.JOINED && !masuk) {
-    throw new SessionActionError('Isi tanggal masuk yang sebenarnya.');
+    throw new SessionActionError('Isi tanggal benar-benar masuk.');
+  }
+  // T083: tanggal benar-benar masuk adalah KEJADIAN — hanya ada kalau orangnya
+  // sudah bergabung. Pada status lain ia terbaca sebagai hari pertama yang
+  // tidak pernah terjadi, dan lama "lamaran sampai bekerja" ikut dihitung darinya.
+  if (status !== OnboardingStatus.JOINED && masuk) {
+    throw new SessionActionError('Tanggal benar-benar masuk hanya diisi kalau statusnya "Sudah bergabung".');
   }
   // T082: "Sudah bergabung" dengan tanggal yang belum tiba (WIB) bukan kejadian —
   // itu rencana, dan tab Bergabung menulisnya "Sudah masuk" sebelum terjadi.

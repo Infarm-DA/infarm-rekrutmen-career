@@ -200,7 +200,15 @@ export function PanelKirimUser({ sessionId }: { sessionId: string }) {
       setPilih(
         data.users.filter((u) => u.keadaan === 'BELUM' && u.bawaan.length > 0).map((u) => u.id),
       );
-      setBagianUser(Object.fromEntries(data.users.map((u) => [u.id, u.bawaan])));
+      // Uji manual 20 November 2026: user yang tautannya SUDAH terbit dicentang
+      // menurut izin yang TERSIMPAN (`bagianIzin()`), bukan bawaan "Terima hasil"
+      // — kalau tidak, membuka ulang jendela lalu menekan Kirim diam-diam
+      // mengganti apa yang selama ini terbaca user itu. Tautan penilai yang
+      // belum memuat izin hasil apa pun (izin kosong) dan tautan yang dicabut
+      // tetap memakai bawaan: di sana belum ada pilihan HRD yang perlu dijaga.
+      setBagianUser(
+        Object.fromEntries(data.users.map((u) => [u.id, u.tautanAda && u.izin.length > 0 ? u.izin : u.bawaan])),
+      );
     })();
     return () => {
       batal = true;

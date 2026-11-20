@@ -17,6 +17,8 @@ import { tabLamaranLabel } from '@/lib/labels';
 import { tulisWaktuWib } from '@/lib/kalender';
 import { statusPengiriman } from '@/lib/mailer';
 import { emailKandidat } from '@/lib/profil-kandidat';
+import { SUDAH_DIJAWAB } from '@/lib/screening-link';
+import { bacaNilaiJawaban } from '@/lib/screening-tampil';
 import { ExtraTimeButton, SessionActions } from './SessionActions';
 import { DecisionPanel } from './DecisionPanel';
 import PanelPenilaian from '@/app/hrd/_ui/PanelPenilaian';
@@ -84,6 +86,34 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
   // sama dengan route DECIDE, supaya layar tidak menawarkan yang pasti ditolak.
   const lamaranSesi = session.applications[0];
   const posisiTab = lamaranSesi ? await bacaTabSatuLamaran(lamaranSesi.id) : null;
+
+  // V3: alamat yang diisi kandidat di formulir data diri LENGKAP (tautan FORM),
+  // bukan cuma kolom `candidates.address` dari formulir profil psikotes —
+  // kandidat tanpa psikotes tidak pernah mengisi yang kedua. Dibaca dari
+  // pertanyaan yang DIBEKUKAN di tautannya, apa adanya; tidak ada yang dikarang.
+  const formDataDiri = lamaranSesi
+    ? await prisma.screeningSubmission.findFirst({
+        where: { applicationId: lamaranSesi.id, jenis: 'FORM', ...SUDAH_DIJAWAB },
+        orderBy: { createdAt: 'desc' },
+        select: {
+          jawaban: true,
+          forms: {
+            orderBy: { sequence: 'asc' },
+            select: {
+              form: {
+                select: { pertanyaan: { orderBy: { sequence: 'asc' }, select: { id: true, label: true, bentuk: true } } },
+              },
+            },
+          },
+        },
+      })
+    : null;
+  const alamatForm = formDataDiri
+    ? alamatDariFormulir(
+        formDataDiri.forms.flatMap((f) => f.form.pertanyaan),
+        Array.isArray(formDataDiri.jawaban) ? formDataDiri.jawaban : [],
+      )
+    : [];
   const keputusanTerkunci =
     posisiTab && !TAB_BOLEH_PUTUSKAN.includes(posisiTab.tab)
       ? pesanKeputusanTerkunci(tabLamaranLabel[posisiTab.tab].text)
@@ -220,7 +250,12 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
                   terlihat — bisa jadi pemetaannya keliru. */}
               <Row label="Lowongan" value={session.position?.name} />
               <Row label="Ditulis kandidat" value={c?.positionApplied} />
-              <Row label="Alamat" value={c?.address} />
+              {/* "Alamat" profil tetap; alamat dari formulir data diri ikut tampil
+                  di bawahnya kalau ada (V3), tanpa menimpa yang satu dengan yang lain. */}
+              {(c?.address || alamatForm.length === 0) && <Row label="Alamat" value={c?.address} />}
+              {alamatForm.map((a, i) => (
+                <Row key={i} label={`${a.label} (formulir data diri)`} value={a.nilai} />
+              ))}
               <Row label="Link dibuat oleh" value={session.createdBy?.name} />
               <Row label="Link berlaku sampai"value={formatDateTime(session.expiresAt)} />
               <Row label="Akses terakhir" value={session.lastAccessAt ? formatDateTime(session.lastAccessAt) : null} />
@@ -331,4 +366,42 @@ function Row({ label, value }: { label: string; value?: string | null }) {
 
 function formatDate(d: Date) {
   return new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeZone: 'UTC' }).format(d);
+}
+
+/**
+ * Alamat dari jawaban formulir data diri (V3, 20 November 2026). Formulirnya
+ * disusun HRD, jadi tidak ada pertanyaan "alamat" yang baku: yang diambil
+ * pertanyaan yang labelnya menyebut alamat, ATAU yang berada di bawah judul
+ * bagian yang menyebut alamat ("Alamat KTP" → Alamat, RT/RW, Kelurahan, …).
+ * Alamat email dan alamat tempat kerja bukan alamat kandidat, jadi dilewati.
+ * Hanya jawaban yang terisi; kelompok berulang tidak dibaca di sini.
+ */
+function alamatDariFormulir(
+  pertanyaan: { id: string; label: string; bentuk: string }[],
+  jawaban: unknown[],
+): { label: string; nilai: string }[] {
+  const bukanAlamatKandidat = /e-?mail|tempat kerja|kantor|perusahaan/i;
+  const hasil: { label: string; nilai: string }[] = [];
+  let bagian: { label: string; isi: string[] } | null = null;
+  const tutupBagian = () => {
+    if (bagian && bagian.isi.length > 0) hasil.push({ label: bagian.label, nilai: bagian.isi.join(', ') });
+    bagian = null;
+  };
+  for (const q of pertanyaan) {
+    if (q.bentuk === 'JUDUL_BAGIAN') {
+      tutupBagian();
+      if (/alamat/i.test(q.label) && !bukanAlamatKandidat.test(q.label)) bagian = { label: q.label, isi: [] };
+      continue;
+    }
+    const nilai = bacaNilaiJawaban(jawaban, q.id)?.trim();
+    if (!nilai || nilai === '(tidak terbaca)') continue;
+    if (bagian) {
+      // Di dalam bagian alamat: label ikut, kecuali kalau labelnya sendiri "Alamat".
+      (bagian as { label: string; isi: string[] }).isi.push(/^alamat$/i.test(q.label.trim()) ? nilai : `${q.label}: ${nilai}`);
+    } else if (/alamat/i.test(q.label) && !bukanAlamatKandidat.test(q.label)) {
+      hasil.push({ label: q.label, nilai });
+    }
+  }
+  tutupBagian();
+  return hasil;
 }

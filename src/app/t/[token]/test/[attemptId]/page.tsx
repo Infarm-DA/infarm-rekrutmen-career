@@ -2,7 +2,8 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { AttemptStatus, ScoringMethod, TestType } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
-import { bolehBukaAttempt, resolveCandidateSession, timeState } from '@/lib/candidate-session';
+import { assertAttemptOpen, bolehBukaAttempt, resolveCandidateSession, timeState } from '@/lib/candidate-session';
+import { AlihWaktuHabis } from './kirim-jawaban';
 import { bacaBagianCfit } from '@/lib/cfit';
 import { namaUntukKandidat } from '@/lib/nama-tes';
 import { terapkanSoalAcak } from '@/lib/kraepelin-soal';
@@ -89,6 +90,26 @@ export default async function TestPage({
    * mengatakan lima — tanpa satu pun error.
    */
   const soal = batasiSoalSimulasi(rekamVideo, def.code, def.items);
+
+  /**
+   * A12 (uji manual 20 November 2026): tes yang waktunya SUDAH habis tidak
+   * digambar lagi. Dulu halaman ini cuma menghitung `timeState()` lalu
+   * menggambar runner dengan sisa 0 — soal tetap tampil, kandidat (biasanya
+   * dari tab ponsel yang dibekukan) sempat menekan jawaban, baru server
+   * menolaknya. Sekarang gerbang tunggal `assertAttemptOpen()` menutupnya di
+   * sini, dan kandidat dibawa ke halaman selesai lewat `AlihWaktuHabis` —
+   * jawaban yang masih tersalin di perangkatnya dikirim dulu (bertiket).
+   * Simulasi rekam video tidak pernah habis (batasnya 30 hari).
+   */
+  if (
+    attempt.status === AttemptStatus.IN_PROGRESS &&
+    !rekamVideo &&
+    attempt.deadlineAt !== null &&
+    attempt.deadlineAt.getTime() <= Date.now()
+  ) {
+    const keadaan = await assertAttemptOpen(attempt.id);
+    if (!keadaan.open) return <AlihWaktuHabis token={params.token} attemptId={attempt.id} />;
+  }
 
   /**
    * Nama yang DILIHAT KANDIDAT — bukan nama aslinya (4 September 2026).

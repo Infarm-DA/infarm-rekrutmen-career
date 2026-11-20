@@ -6,6 +6,8 @@ import AksiKirim from './AksiKirim';
 import { PenandaLatihan } from './PenandaLatihan';
 import { TumpukSoal } from './TumpukSoal';
 import { PesanKoneksi, useKoneksiWaktu } from './KoneksiWaktu';
+import { bacaPerangkatLain, headerPerangkat, PesanPerangkatLain } from './perangkat';
+import { TandaMemeriksaWaktu, useJagaWaktu } from './jaga-waktu';
 import { AMBANG_PESAN_KONEKSI, bacaStatusWaktu, jedaUlang } from '@/lib/waktu-sinkron';
 import {
   antreanSimpan,
@@ -14,7 +16,7 @@ import {
   PESAN_SIMPAN_ULANG,
   type HasilSimpan,
 } from '@/lib/simpan-berurut';
-import { kirimJawaban, KotakMasihDikirim, salinanTersisa, useSelesaiAman } from './kirim-jawaban';
+import { kirimJawaban, KotakMasihDikirim, salinanTersisa, tungguKoneksi, useSelesaiAman } from './kirim-jawaban';
 
 type Item = {
   id: string;
@@ -72,6 +74,8 @@ export default function PapiRunner({
   const sisaWaktuRef = useRef(initialRemainingSeconds);
 
   const koneksi = useKoneksiWaktu();
+  // A12: jam server ditanya lebih dulu saat tab kembali terlihat / online.
+  const jaga = useJagaWaktu();
 
   /**
    * Satu-satunya otoritas waktu: jawaban server. Galat sementara diulang,
@@ -81,6 +85,8 @@ export default function PapiRunner({
     try {
       const res = await fetch(`/api/candidate/${token}/attempt/${attemptId}/time`, {
         cache: 'no-store',
+        // A7: id perangkat per tab ikut detak waktu.
+        headers: headerPerangkat(),
       });
       const baca = bacaStatusWaktu(res.status);
       if (baca === 'TUTUP') {
@@ -93,13 +99,16 @@ export default function PapiRunner({
       }
       const body = (await res.json()) as { open: boolean; time: { remainingSeconds: number } };
       koneksi.tersambung();
+      jaga.tersinkron();
+      bacaPerangkatLain(body);
       setRemaining(body.time.remainingSeconds);
       if (!body.open) finish('timeup');
     } catch {
       // Offline sementara: tetap tampilkan hitungan lokal, coba lagi berjeda.
       koneksi.gagal(() => void syncTime());
     }
-  }, [attemptId, finish, token, koneksi.gagal, koneksi.tersambung]);
+  }, [attemptId, finish, token, koneksi.gagal, koneksi.tersambung, jaga.tersinkron]);
+  jaga.sinkron.current = syncTime;
 
   useEffect(() => {
     void syncTime();
@@ -191,9 +200,12 @@ export default function PapiRunner({
   const choice = answers[item.id] ?? null;
   const answered = items.filter((it) => answers[it.id]).length;
   const allDone = answered === items.length;
+  // A12: jawaban dikunci selama jam server diperiksa, atau saat hitungan lokal sudah nol.
+  const terkunci = !tanpaWaktu && (jaga.memeriksa || remaining <= 0);
   const firstUnanswered = items.findIndex((it) => !answers[it.id]);
 
   function pick(optionKey: string) {
+    if (terkunci) return;
     const next = choice === optionKey ? null : optionKey;
     setAnswers((prev) => ({ ...prev, [item.id]: next }));
     void simpanBerurut(item.id, { item, choice: next });
@@ -216,11 +228,15 @@ export default function PapiRunner({
       kabar: setNotice,
       tunggu: (ms) => new Promise((ok) => setTimeout(ok, ms)),
       jeda: jedaUlang,
+      // A6: gagal karena koneksi = tunggu koneksi kembali lalu kirim lagi, sampai berhasil.
+      tungguKoneksi,
+      berhenti: () => closedRef.current,
     });
     if (hasil === 'gagal') {
       setClosing(false);
       return;
     }
+    if (hasil === 'berhenti') return;
     finish('submitted');
   }
 
@@ -228,6 +244,7 @@ export default function PapiRunner({
     <main className="mx-auto max-w-3xl p-4 sm:p-6">
       <PesanKoneksi tampil={koneksi.putus} />
       <KotakMasihDikirim sisa={sisaKirim} />
+      <PesanPerangkatLain />
       <header className="sticky top-0 z-10 -mx-4 mb-4 border-b border-zinc-200 bg-brand-50/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
         <div className="flex items-center justify-between">
           <div>
@@ -256,6 +273,8 @@ export default function PapiRunner({
         Mana yang lebih menggambarkan diri Anda?
       </p>
 
+      <TandaMemeriksaWaktu tampil={terkunci} />
+
       <TumpukSoal
         daftar={items}
         aktif={item}
@@ -268,6 +287,7 @@ export default function PapiRunner({
                   key={opt.optionKey}
                   type="button"
                   onClick={() => pick(opt.optionKey)}
+                  disabled={terkunci}
                   aria-pressed={active}
                   className={`flex w-full items-start gap-3 rounded-lg border p-4 text-left transition ${
                     active

@@ -6,6 +6,8 @@ import { prisma } from '@/lib/prisma';
 import { createHmac } from 'node:crypto';
 import { env } from '@/lib/env';
 import { buatTiket, LABEL_TIKET, periksaTiket } from '@/lib/tiket-jawaban';
+import { HEADER_PERANGKAT } from '@/lib/perangkat-ganda';
+import { periksaPerangkat } from '@/lib/perangkat-ganda-simpan';
 import {
   assertAttemptOpen,
   recalculateQuietly,
@@ -136,6 +138,19 @@ export async function POST(
       { status: 409 },
     );
   }
+
+  /**
+   * A7 (uji manual 20 November 2026): attempt ini juga dikerjakan dari tab /
+   * perangkat lain? Jawabannya TETAP disimpan — yang ditambahkan cuma tanda
+   * `perangkatLain` di jawaban (kandidat diperingatkan) dan catatan sekali untuk
+   * HRD. Tanpa id (halaman lama) tidak pernah terhitung. Dijalankan serentak
+   * dengan penyimpanan; sesudah jawaban pertama ia tidak menambah kueri.
+   */
+  const perangkatLainP =
+    attempt.status === 'IN_PROGRESS'
+      ? periksaPerangkat(attempt.id, req.headers.get(HEADER_PERANGKAT), guard.session.simulasi)
+      : Promise.resolve(false);
+  const tandaPerangkat = async () => ((await perangkatLainP) ? { perangkatLain: true } : {});
 
   const item = await prisma.testItem.findUnique({
     where: { id: parsed.data.testItemId },
@@ -382,7 +397,7 @@ export async function POST(
     });
     if (lamaTersimpan && JSON.stringify(lamaTersimpan.answer) !== JSON.stringify(grid.data)) {
       return NextResponse.json(
-        { message: 'Jawaban soal ini sudah tersimpan dan tidak dapat diubah.', code: 'JAWABAN_TERKUNCI' },
+        { message: 'Jawaban soal ini sudah tersimpan dan tidak dapat diubah.', code: 'JAWABAN_TERKUNCI', ...(await tandaPerangkat()) },
         { status: 409 },
       );
     }
@@ -395,7 +410,7 @@ export async function POST(
      * yang dibalas cukup "ok".
      */
     if (lamaTersimpan) {
-      return NextResponse.json({ ok: true, time: timeState(attempt) });
+      return NextResponse.json({ ok: true, time: timeState(attempt), ...(await tandaPerangkat()) });
     }
 
     answer = grid.data;
@@ -557,7 +572,7 @@ export async function POST(
   if (ditulisKeTertutup) await recalculateQuietly(attempt.id);
   if (tertulis === 'TERKUNCI') {
     return NextResponse.json(
-      { message: 'Jawaban soal ini sudah tersimpan dan tidak dapat diubah.', code: 'JAWABAN_TERKUNCI' },
+      { message: 'Jawaban soal ini sudah tersimpan dan tidak dapat diubah.', code: 'JAWABAN_TERKUNCI', ...(await tandaPerangkat()) },
       { status: 409 },
     );
   }
@@ -570,5 +585,5 @@ export async function POST(
     );
   }
 
-  return NextResponse.json({ ok: true, time: timeState(attempt) });
+  return NextResponse.json({ ok: true, time: timeState(attempt), ...(await tandaPerangkat()) });
 }

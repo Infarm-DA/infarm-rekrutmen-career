@@ -136,8 +136,15 @@ export function pesanMasihDikirim(n: number): string {
  * Tombol "Selesai & kirim" DISC/PAPI/Belbin (T041). Menunggu antrean jawaban
  * sampai KOSONG sambil menyebut jumlahnya — tanpa batas tunggu: batasnya waktu
  * tes itu sendiri (server menutup attempt, runner pindah ke halaman selesai).
- * Lalu mengirim; galat sementara (jaringan, 5xx, 429, 408) diulang berjeda,
- * paling banyak 3 kali. 409 = sudah tertutup = selesai.
+ * Lalu mengirim; galat sementara (jaringan, 5xx, 429, 408) diulang berjeda.
+ * 409 = sudah tertutup = selesai.
+ *
+ * A6 (uji manual 20 November 2026, menutup T041): sesudah tiga percobaan yang
+ * gagal sementara, TIDAK lagi berhenti dengan "Gagal mengirim…" — kandidat yang
+ * tidak menekan lagi menunggu di layar yang diam. Sekarang satu kalimat
+ * (`PESAN_KIRIM_MENUNGGU_KONEKSI`) lalu mencoba lagi begitu koneksi kembali
+ * (`tungguKoneksi`: peristiwa `online` atau 10 detik), sampai berhasil. Yang
+ * tetap `gagal` hanya keputusan server (4xx selain 408/429).
  */
 export async function kirimSesudahAntrean(o: {
   antrean: { selesai(batasMs: number): Promise<boolean>; sisa(): number };
@@ -145,10 +152,15 @@ export async function kirimSesudahAntrean(o: {
   kabar: (pesan: string | null) => void;
   tunggu: (ms: number) => Promise<void>;
   jeda: (gagalBerturut: number) => number;
-}): Promise<'ok' | 'gagal'> {
+  /** Menunggu koneksi kembali, paling lama `ms`. Tidak disebut = `tunggu(ms)`. */
+  tungguKoneksi?: (ms: number) => Promise<void>;
+  /** Halaman sudah pindah (mis. waktu habis lewat /time) — hentikan pengulangan. */
+  berhenti?: () => boolean;
+}): Promise<'ok' | 'gagal' | 'berhenti'> {
   while (!(await o.antrean.selesai(5_000))) o.kabar(pesanMasihDikirim(Math.max(1, o.antrean.sisa())));
   o.kabar(null);
   for (let n = 1; ; n++) {
+    if (o.berhenti?.()) return 'berhenti';
     let res: Response | null = null;
     try {
       res = await o.kirim();
@@ -157,10 +169,20 @@ export async function kirimSesudahAntrean(o: {
     }
     if (res && (res.ok || res.status === 409)) return 'ok';
     const sementara = !res || res.status >= 500 || res.status === 429 || res.status === 408;
-    if (!sementara || n >= 3) {
-      o.kabar(res ? 'Jawaban belum terkirim. Tekan Selesai & kirim lagi.' : 'Gagal mengirim. Periksa koneksi Anda lalu coba lagi.');
+    if (!sementara) {
+      o.kabar('Jawaban belum terkirim. Tekan Selesai & kirim lagi.');
       return 'gagal';
+    }
+    if (n >= 3) {
+      o.kabar(PESAN_KIRIM_MENUNGGU_KONEKSI);
+      await (o.tungguKoneksi ?? o.tunggu)(JEDA_KIRIM_MENUNGGU_MS);
+      continue;
     }
     await o.tunggu(o.jeda(n));
   }
 }
+
+/** A6: kalimat selama tombol kirim menunggu koneksi — tanpa menyalahkan siapa pun. */
+export const PESAN_KIRIM_MENUNGGU_KONEKSI = 'Jawaban dikirim otomatis begitu koneksi kembali — jangan tutup halaman.';
+/** A6: jeda antar percobaan selama menunggu koneksi (selain peristiwa `online`). */
+export const JEDA_KIRIM_MENUNGGU_MS = 10_000;

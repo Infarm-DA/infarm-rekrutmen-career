@@ -136,6 +136,7 @@ export async function bacaWaktuAttempt(publicToken: string, attemptId: string) {
     select: {
       id: true,
       tokenHash: true,
+      simulasi: true,
       status: true,
       expiresAt: true,
       attempts: {
@@ -147,7 +148,7 @@ export async function bacaWaktuAttempt(publicToken: string, attemptId: string) {
   const galat = await periksaSesi(parsed.signature, session);
   if (galat || !session) return { ok: false as const, error: galat ?? 'NOT_FOUND' };
 
-  return { ok: true as const, attempt: session.attempts[0] ?? null };
+  return { ok: true as const, attempt: session.attempts[0] ?? null, simulasi: session.simulasi };
 }
 
 export async function touchAccess(sessionId: string, ip?: string | null, ua?: string | null) {

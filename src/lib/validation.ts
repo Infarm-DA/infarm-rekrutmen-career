@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PESAN_TAHUN_LAHIR, tanggalLahirSah } from './profil-kandidat';
 
 /**
  * Pesan batas untuk skema JAWABAN tes. Isinya dikirim runner, bukan diketik
@@ -11,7 +12,11 @@ export const candidateProfileSchema = z.object({
   fullName: z.string().min(3, 'Nama minimal 3 huruf.').max(120, 'Nama terlalu panjang (maksimal 120 huruf).'),
   email: z.string().max(254, 'Alamat email terlalu panjang.').email('Periksa lagi email Anda.'),
   phone: z.string().min(8, 'Nomor HP terlalu pendek.').max(25, 'Nomor HP terlalu panjang.'),
-  birthDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Periksa tanggal lahir.'),
+  birthDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Periksa tanggal lahir.')
+    // V1 (20 November 2026): umur 15–70 tahun; di luar itu hampir pasti salah ketik tahun.
+    .refine((v) => tanggalLahirSah(v, new Date()), PESAN_TAHUN_LAHIR),
   gender: z.enum(['MALE', 'FEMALE']),
   address: z.string().max(400, 'Alamat terlalu panjang (maksimal 400 huruf).').optional().or(z.literal('')),
   /**

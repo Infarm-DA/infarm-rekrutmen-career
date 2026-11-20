@@ -54,6 +54,17 @@ const securityHeaders = [
  */
 const gambarSoal = [{ key: 'Cross-Origin-Resource-Policy', value: 'same-origin' }];
 
+/** Gambar soal CFIT dari berkas repo — HANYA build Preview Vercel (lihat outputFileTracingIncludes). */
+const BERKAS_CFIT = ['./prisma/data/cfit/**', './prisma/data/cfit-contoh/**'];
+export const GAMBAR_CFIT_PREVIEW =
+  process.env.VERCEL_ENV === 'preview'
+    ? {
+        '/api/candidate/[token]/attempt/[attemptId]/gambar/[nomor]': BERKAS_CFIT,
+        '/api/hrd/cfit/gambar/[nomor]': BERKAS_CFIT,
+        '/api/hrd/psikotes/cfit/gambar/[id]': BERKAS_CFIT,
+      }
+    : {};
+
 const nextConfig = {
   reactStrictMode: true,
   // `uji:alur` menyalakan server staging dengan folder build sendiri
@@ -83,9 +94,16 @@ const nextConfig = {
      * Gambar soal CFIT TIDAK disebut lagi (Deploy 2 Tahap H6): produksi
      * melayaninya dari bucket privat Supabase `soal-cfit`; berkas repo hanya
      * dibaca di lingkungan uji (`lingkunganUji()`) di laptop. Preview Vercel juga
-     * lingkungan uji: kalau dinyalakan lagi, gambar CFIT di sana 404.
+     * lingkungan uji: tanpa pengecualian di bawah, gambar CFIT di sana 404.
+     *
+     * KECUALI build PREVIEW (20 November 2026, temuan uji manual A1): Preview
+     * memakai database staging, yang barisnya menunjuk berkas bucket PRODUKSI
+     * (staging:salin-psikotes tidak menyalin berkasnya), jadi satu-satunya
+     * sumber gambar di sana berkas repo. `GAMBAR_CFIT_PREVIEW` kosong di build
+     * Production — paket function produksi tidak berubah.
      */
     outputFileTracingIncludes: {
+      ...GAMBAR_CFIT_PREVIEW,
       // Video instruksi TIDAK disertakan lagi (14 September 2026): pindah ke
       // Supabase Storage, dan route videonya cuma mengarahkan ke sana. Lihat
       // `src/lib/video-instruksi.ts`.

@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import type { SaluranUndangan } from '@/lib/jadwal-massal';
+import { MASA_FORMULIR_HARI, type SaluranUndangan } from '@/lib/jadwal-massal';
 import { tulisGagalKirim } from '@/lib/template-kiriman';
 import Modal from './Modal';
 import { kelasTombol } from './Tombol';
@@ -45,7 +45,7 @@ export default function JendelaKirimUlang({
     setGalat(null);
     const body =
       saluran === 'EMAIL'
-        ? { action: 'KIRIM_UNDANGAN', sertakanForm: true, formValidForDays: 14, hanyaKandidat: true }
+        ? { action: 'KIRIM_UNDANGAN', sertakanForm: true, formValidForDays: MASA_FORMULIR_HARI, hanyaKandidat: true }
         : saluran === 'WHATSAPP'
           ? { action: 'SIAPKAN_WA_INTERVIEW' }
           : { action: 'CATAT_LUAR', keteranganLuar: keterangan.trim() };
@@ -105,7 +105,7 @@ export default function JendelaKirimUlang({
               value={keterangan}
               onChange={(e) => setKeterangan(e.target.value)}
               maxLength={200}
-              placeholder="Bagaimana kandidat dikabari? mis. ditelepon 5/11 pukul 10.15 (wajib)"
+              placeholder="Bagaimana kandidat dikabari? (boleh kosong) mis. ditelepon 5/11 pukul 10.15"
               className="mt-3 h-10 w-full rounded-lg border border-zinc-300 bg-white px-3 text-dasar outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-300"
             />
           )}
@@ -130,10 +130,10 @@ export default function JendelaKirimUlang({
         <button
             type="button"
             onClick={() => void kirim()}
-            disabled={sibuk || (saluran === 'LUAR' && keterangan.trim().length < 3)}
+            disabled={sibuk}
             className={kelasTombol('utama', 'jendela')}
           >
-            {sibuk ? 'Mengirim…' : saluran === 'EMAIL' ? 'Kirim ulang lewat email' : saluran === 'WHATSAPP' ? 'Masukkan ke antrean WhatsApp' : 'Catat'}
+            {sibuk ? 'Mengirim…' : saluran === 'EMAIL' ? 'Kirim ulang lewat email' : saluran === 'WHATSAPP' ? 'Masukkan ke antrean WhatsApp' : 'Catat bahwa kandidat sudah dikabari'}
           </button>
       </Kaki>
     </Modal>

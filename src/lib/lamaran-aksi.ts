@@ -37,6 +37,7 @@ import { penandaTes, type PenandaTes } from '@/lib/template-kiriman';
 import { jatahEmailHabis } from '@/lib/kiriman';
 import { buatTesTeknisSesi } from '@/lib/screening-link';
 import { naskahEmailInterview, PESAN_TEMPLATE_EMAIL_BELUM } from '@/lib/naskah-interview';
+import { MASA_FORMULIR_HARI } from '@/lib/jadwal-massal';
 
 /** Tab tempat link psikotes boleh terbit (T009). Sama dengan tombol di layar. */
 const TAB_KIRIM_LINK_TES: readonly TabLamaran[] = ['PSIKOTES', 'TES_TEKNIS'];
@@ -44,7 +45,7 @@ const TAB_KIRIM_LINK_TES: readonly TabLamaran[] = ['PSIKOTES', 'TES_TEKNIS'];
 /** Bentuk hasil pengiriman dari `src/lib/mailer.ts`. */
 type HasilKirim =
   | { terkirim: true }
-  | { terkirim: false; alasan: string; sebab: 'BELUM_DIATUR' | 'DIMATIKAN' | 'GAGAL' | 'JATAH' };
+  | { terkirim: false; alasan: string; sebab: 'BELUM_DIATUR' | 'DIMATIKAN' | 'GAGAL' | 'JATAH' | 'DITAHAN_UJI' };
 
 /**
  * Kesalahan yang MEMBAWA kode statusnya sendiri.
@@ -754,7 +755,7 @@ export async function jadwalkanInterviewLangsung(args: {
         // Lembar Kandidat: formulir selalu ikut kalau saluran disebut (WhatsApp
         // lewat {{link_formulir}}); pemanggil lama tetap memakai centangnya.
         sertakanForm: args.formSelaluIkut ? true : Boolean(args.sertakanForm) && args.kirimEmailKandidat,
-        formValidForDays: args.formValidForDays ?? 14,
+        formValidForDays: args.formValidForDays ?? MASA_FORMULIR_HARI,
         perubahan: false,
         kirimKeKandidat: args.kirimEmailKandidat,
       });

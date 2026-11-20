@@ -55,7 +55,12 @@ export function FormMasuk() {
     // "belum login" yang digambar saat halaman masuk dibuka — sidebar tidak
     // muncul sampai halaman dimuat ulang. Muat penuh memaksa layout dihitung
     // ulang bersama sesi yang baru.
-    window.location.assign('/hrd');
+    //
+    // H6 (20 November 2026): kembali ke halaman tempat sesi habis
+    // (`?callbackUrl=`), bukan selalu ke /hrd. Hanya alamat /hrd di situs ini
+    // sendiri — alamat luar diabaikan, supaya tautan login tidak bisa dipakai
+    // mengalihkan orang ke situs lain.
+    window.location.assign(alamatKembali());
   }
 
   return (
@@ -161,4 +166,18 @@ function MataIkon({ tertutup }: { tertutup: boolean }) {
       {tertutup && <path d="m3 3 18 18" />}
     </svg>
   );
+}
+
+/** Tujuan sesudah masuk: `callbackUrl` kalau menunjuk /hrd di situs ini, selain itu /hrd. */
+function alamatKembali(): string {
+  try {
+    const minta = new URLSearchParams(window.location.search).get('callbackUrl');
+    if (!minta) return '/hrd';
+    const u = new URL(minta, window.location.origin);
+    if (u.origin !== window.location.origin) return '/hrd';
+    if (!u.pathname.startsWith('/hrd') || u.pathname.startsWith('/hrd/login')) return '/hrd';
+    return u.pathname + u.search;
+  } catch {
+    return '/hrd';
+  }
 }

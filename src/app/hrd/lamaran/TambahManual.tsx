@@ -507,11 +507,15 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Bidang label="Nama pelamar">
+        {/* T058 (20 November 2026): tulisan abu "Budi Santoso" dulu terbaca seperti
+            nama yang akan dipakai, padahal kotak kosong tersimpan sebagai alamat
+            email. Diganti keterangan yang jujur — namanya tetap boleh kosong
+            (lamaran CSV/email kadang tanpa nama), dan kandidat mengoreksinya
+            sendiri di formulir data diri. */}
+        <Bidang label="Nama pelamar" petunjuk="kalau dikosongkan, alamat email yang dipakai sebagai nama">
           <input
             value={isi.applicantName}
             onChange={(e) => ubah('applicantName', e.target.value)}
-            placeholder="Budi Santoso"
             className={`${KELAS_ISIAN} w-full`}
           />
         </Bidang>

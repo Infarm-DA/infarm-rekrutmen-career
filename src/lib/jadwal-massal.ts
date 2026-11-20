@@ -9,8 +9,20 @@ import { bacaTautan } from './screening';
 export type JenisInterview = 'ONLINE' | 'OFFLINE';
 export type SaluranUndangan = 'EMAIL' | 'WHATSAPP' | 'LUAR';
 
-/** Pilihan lama interview (menit) — sama dengan jendela jadwal yang lama. */
-export const PILIHAN_MENIT = [30, 45, 60, 90, 120] as const;
+/**
+ * Pilihan lama interview (menit). 15 ditambahkan 20 November 2026 (K4) untuk
+ * interview singkat; route sudah menerima minimal 15 sejak awal.
+ */
+export const PILIHAN_MENIT = [15, 30, 45, 60, 90, 120] as const;
+
+/**
+ * Masa berlaku tautan formulir data diri yang ikut undangan interview (A11,
+ * 20 November 2026). SATU angka untuk layar, route, dan pengirim: dulu "14"
+ * ditulis di tujuh tempat, dan HRD tidak punya isian untuk mengubahnya — angka
+ * yang tersebar begitu cepat atau lambat berselisih antara yang disebut layar
+ * dan yang benar-benar dipasang server.
+ */
+export const MASA_FORMULIR_HARI = 14;
 
 /**
  * "Isi otomatis: mulai [tanggal] pukul [jam], berurutan tiap [N] menit" (9j

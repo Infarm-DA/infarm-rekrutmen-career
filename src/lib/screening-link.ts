@@ -718,6 +718,29 @@ export class JawabanError extends Error {
 export type JejakPenekan = { ip?: string | null; userAgent?: string | null };
 
 /**
+ * V2 (keputusan pemilik 20 November 2026): di formulir data diri LENGKAP,
+ * jenjang & posisi DIKUNCI ke lowongan tautannya — sama seperti formulir
+ * psikotes. Posisi adalah keputusan HRD; kandidat yang menggantinya sendiri
+ * tercatat melamar lowongan lain tanpa ada layar yang bisa menerangkannya.
+ * Kiriman kosong diisi dari lowongan; kiriman yang BERBEDA ditolak (panggilan
+ * langsung ke API tidak melewati kotak yang terkunci di layar).
+ */
+export function kunciLowonganDataDiri<T extends { jabatan: string; posisi: string }>(
+  lowongan: { jabatan: string | null; posisi: string | null } | null,
+  isian: T,
+  dataDiri: boolean,
+): T {
+  if (!dataDiri || !lowongan?.jabatan || !lowongan.posisi) return isian;
+  const beda = (kirim: string, tetap: string) => kirim.trim() !== '' && kirim.trim() !== tetap;
+  if (beda(isian.jabatan, lowongan.jabatan) || beda(isian.posisi, lowongan.posisi)) {
+    throw new JawabanError(
+      'Jenjang dan posisi tidak bisa diubah — keduanya diisi dari lamaran Anda. Kalau keliru, hubungi tim rekrutmen.',
+    );
+  }
+  return { ...isian, jabatan: lowongan.jabatan, posisi: lowongan.posisi };
+}
+
+/**
  * Kandidat menyetujui naskah dan mengirim jawabannya.
  *
  * Pemeriksaannya dijalankan ulang di sini walau layar sudah memeriksanya.
@@ -734,10 +757,10 @@ export async function simpanPersetujuan(
   if (!buka.ok) throw new JawabanError(pesanTolak(buka.alasan));
 
   const { tautan } = buka;
-  const bersih = rapikanIsianKandidat(isian);
+  const dataDiri = tautanFormulirDataDiri(tautan);
+  const bersih = kunciLowonganDataDiri(tautan.position, rapikanIsianKandidat(isian), dataDiri);
   const pilihan = await pilihanLowongan();
 
-  const dataDiri = tautanFormulirDataDiri(tautan);
   const masalah = periksaIsianKandidat(pertanyaanTautan(tautan), bersih, pilihan, { telepon: dataDiri });
 
   if (masalah.length > 0) {
@@ -1174,10 +1197,16 @@ export function jawabanSatu(id: string) {
   return prisma.screeningSubmission.findUnique({ where: { id }, select: isiJawaban });
 }
 
-/** Berapa jawaban yang sudah masuk tapi belum ditinjau siapa pun. */
+/**
+ * Berapa jawaban yang sudah masuk tapi belum ditinjau siapa pun.
+ *
+ * Formulir data diri (`FORM`) TIDAK dihitung (A10, 20 November 2026): ia tidak
+ * punya tombol tinjau, jadi `hasilTinjauan`-nya tidak pernah terisi — angka
+ * merah di bilah atas hanya bisa naik dan tidak ada yang bisa menurunkannya.
+ */
 export function hitungMenungguTinjauan() {
   return prisma.screeningSubmission.count({
-    where: { ...SUDAH_DIJAWAB, hasilTinjauan: null },
+    where: { ...SUDAH_DIJAWAB, hasilTinjauan: null, jenis: { not: JenisTautan.FORM } },
   });
 }
 

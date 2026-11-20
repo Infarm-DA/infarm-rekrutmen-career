@@ -24,6 +24,7 @@ import { pilihTafsirHasil, type IsiTafsir } from '@/lib/tafsir';
 import { hitungKering } from '@/lib/scoring/run';
 import { bacaDeskripsiKepribadian } from '../../_ui/ProfilHasil';
 import { salinanUntukHasil } from '@/lib/hasil-beku';
+import { bacaCatatanPerangkat } from '@/lib/perangkat-ganda-simpan';
 
 export const dynamic = 'force-dynamic';
 
@@ -108,6 +109,9 @@ export default async function ResultDetailPage({
         .catch(() => [])
     ).map((c) => detikDariCatatan(c.sesudah)),
   );
+  // A1 & A7 (uji manual 20 November 2026): gambar CFIT tidak termuat / dikerjakan
+  // dari lebih dari satu perangkat. Keterangan HRD, skor tetap.
+  const catatanPerangkat = (await bacaCatatanPerangkat([result.testAttemptId])).get(result.testAttemptId);
   // Peringatan engine soal PINDAH Kraepelin sudah tampil di "Perlu
   // diperhatikan" di atas — kotak amber yang mengulangnya di kartu tidak
   // digambar lagi (M3c 6b).
@@ -262,6 +266,12 @@ export default async function ResultDetailPage({
 
       {terputus && (
         <p className="mt-4 rounded-lg border border-zinc-200 bg-zinc-50 p-4 text-isi text-zinc-700">{kalimatTerputus(terputus)}</p>
+      )}
+      {catatanPerangkat?.gambarGagal && (
+        <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-isi text-amber-900">{catatanPerangkat.gambarGagal}</p>
+      )}
+      {catatanPerangkat?.perangkatGanda && (
+        <p className="mt-4 rounded-lg border border-zinc-200 bg-zinc-50 p-4 text-isi text-zinc-700">{catatanPerangkat.perangkatGanda}</p>
       )}
 
       {tidakTerkirim > 0 && (

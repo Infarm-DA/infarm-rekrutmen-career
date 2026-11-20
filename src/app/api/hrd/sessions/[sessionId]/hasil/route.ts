@@ -9,6 +9,9 @@ import { getApiHrdUser } from '@/lib/guards';
 import { bolehDibandingkan, ringkasHasil } from '@/lib/hasil-ringkas';
 import { sebutanPosisi } from '@/lib/lowongan';
 import { PESAN_SESI_HABIS } from '@/lib/galat-klien';
+import { bacaCatatanPerangkat } from '@/lib/perangkat-ganda-simpan';
+import { bacaTabSatuLamaran, dasarTidakLolos } from '@/lib/hitung-tab';
+import { keputusanHasilTes, pilihTidakLolos } from '@/lib/tidak-lolos';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,6 +35,8 @@ const isiHasil = {
   decisionNote: true,
   decidedAt: true,
   completedAt: true,
+  // R5: "masih mengerjakan" butuh tahu apakah linknya masih hidup.
+  expiresAt: true,
   invitedEmail: true,
   // Tes disusun khusus (12 November 2026) — disebut di kepala Tinjau hasil.
   tesKhususPada: true,
@@ -88,6 +93,8 @@ const isiHasil = {
     orderBy: { receivedAt: 'desc' },
     take: 1,
     select: {
+      // Aturan keputusan dihitung ulang untuk lamaran ini (lihat `keputusan` di bawah).
+      id: true,
       // Nama untuk sesi tanpa tes (Lolos CV → langsung interview): kandidatnya
       // tidak pernah mengisi formulir data diri, jadi namanya hanya ada di sini.
       applicantName: true,
@@ -214,6 +221,26 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
     );
     return r ? kalimatTerputus(r) : null;
   };
+  // A1 & A7 (uji manual 20 November 2026): gambar CFIT yang tidak termuat dan
+  // tes yang dikerjakan dari lebih dari satu perangkat. Keterangan HRD saja.
+  const catatanPerangkat = await bacaCatatanPerangkat(sesi.attempts.map((a) => a.id));
+  /**
+   * Aturan keputusan dihitung SEGAR di server (20 November 2026) — sumber yang
+   * sama dengan baris Progress rekrutmen (`dasarTidakLolos()` →
+   * `keputusanHasilTes()` & `pilihTidakLolos()`), supaya jendela Tinjau hasil
+   * tidak memakai aturan yang basi dari daftar yang dimuat sebelumnya. Null kalau
+   * sesi ini tidak bertaut ke lamaran, atau gagal dibaca.
+   */
+  const lamaranId = sesi.applications[0]?.id ?? null;
+  const keputusanSegar = lamaranId
+    ? await bacaTabSatuLamaran(lamaranId)
+        .then((p) => {
+          if (!p) return null;
+          const dasar = dasarTidakLolos(p.lamaran, p.tab, p.keadaan, sesi.candidate !== null);
+          return { tes: keputusanHasilTes(dasar), tidakLolos: pilihTidakLolos(dasar) };
+        })
+        .catch(() => null)
+    : null;
   const tes = sesi.attempts.map((a) => {
     const hasilSiap =
       a.result !== null &&
@@ -236,6 +263,8 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
       tidakTerkirim: tidakTerkirimOf(a.id),
       tanpaCadangan: tanpaCadangan.has(`attempt:${a.id}`),
       terputus: terputusOf(a.id),
+      gambarGagal: catatanPerangkat.get(a.id)?.gambarGagal ?? null,
+      perangkatGanda: catatanPerangkat.get(a.id)?.perangkatGanda ?? null,
       dikirimPada: a.submittedAt?.toISOString() ?? null,
       resultId: a.result?.id ?? null,
       /** Kenapa angkanya belum ada — dibedakan dari "sudah ada tapi kosong". */
@@ -294,6 +323,15 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
         })),
       }),
       tesKhusus: sesi.tesKhususPada !== null,
+      /**
+       * R5 (uji manual 20 November 2026): kandidat MASIH mengerjakan — link hidup
+       * dan ada tes yang belum selesai. Jendela tidak menulis "Menunggu keputusan
+       * HRD" maupun "perlu diperiksa" untuk tes yang memang belum dikerjakan.
+       */
+      masihMengerjakan:
+        (sesi.status === 'PENDING' || sesi.status === 'PROFILE_COMPLETED' || sesi.status === 'IN_PROGRESS') &&
+        sesi.expiresAt.getTime() > Date.now() &&
+        sesi.attempts.some((a) => a.status === 'NOT_STARTED' || a.status === 'IN_PROGRESS'),
       selesaiPada: sesi.completedAt?.toISOString() ?? null,
       keputusan: sesi.hiringDecision as string | null,
       catatanKeputusan: sesi.decisionNote,
@@ -340,5 +378,6 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
       })(),
       tes,
     },
+    keputusan: keputusanSegar,
   });
 }

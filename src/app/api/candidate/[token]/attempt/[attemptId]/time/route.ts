@@ -7,6 +7,8 @@ import {
   sebabAttemptTertutup,
   timeState,
 } from '@/lib/candidate-session';
+import { HEADER_PERANGKAT } from '@/lib/perangkat-ganda';
+import { periksaPerangkat } from '@/lib/perangkat-ganda-simpan';
 
 /**
  * Heartbeat: client menanyakan sisa waktu ke server secara berkala.
@@ -20,7 +22,7 @@ import {
  * /answer & /submit.
  */
 export async function GET(
-  _req: Request,
+  req: Request,
   { params }: { params: { token: string; attemptId: string } },
 ) {
   const guard = await bacaWaktuAttempt(params.token, params.attemptId);
@@ -45,9 +47,15 @@ export async function GET(
       .catch(() => undefined);
   }
 
+  // A7: tab yang hanya membuka soal tanpa menjawab tetap terbaca lewat detak ini.
+  const perangkatLain = state.open
+    ? await periksaPerangkat(params.attemptId, req.headers.get(HEADER_PERANGKAT), guard.simulasi)
+    : false;
+
   return NextResponse.json({
     open: state.open,
     reason: state.reason,
+    ...(perangkatLain ? { perangkatLain: true } : {}),
     status: state.attempt.status,
     time: timeState(state.attempt),
     /**

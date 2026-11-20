@@ -121,6 +121,10 @@ export function TahapanPanel(p: TahapanProps) {
   const [rencanaMasuk, setRencanaMasuk] = useState(p.onboardingPlannedOn);
   const [tanggalMasuk, setTanggalMasuk] = useState(p.onboardingJoinedOn);
   const [masukNote, setMasukNote] = useState(p.onboardingNote ?? '');
+  // Hari ini menurut WIB (YYYY-MM-DD) — bukan zona laptop. Tanggal benar-benar
+  // masuk sesudah ini belum terjadi; server menolaknya juga (`setOnboarding`).
+  const hariIniWib = new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10);
+  const masukMendatang = masukStatus === 'JOINED' && tanggalMasuk !== '' && tanggalMasuk > hariIniWib;
 
   async function kirim(tag: string, body: Record<string, unknown>) {
     setBusy(tag);
@@ -375,8 +379,8 @@ export function TahapanPanel(p: TahapanProps) {
               baris={[
                 ['Status', onboardingStatusLabel[p.onboardingStatus].text],
                 // T084: dd/mm/yyyy, bukan YYYY-MM-DD mentah.
-                ['Rencana masuk', p.onboardingPlannedOn ? tanggalLayar(p.onboardingPlannedOn) : null],
-                ['Tanggal masuk', p.onboardingJoinedOn ? tanggalLayar(p.onboardingJoinedOn) : null],
+                ['Tanggal mulai bekerja (disepakati)', p.onboardingPlannedOn ? tanggalLayar(p.onboardingPlannedOn) : null],
+                ['Tanggal benar-benar masuk', p.onboardingJoinedOn ? tanggalLayar(p.onboardingJoinedOn) : null],
                 ['Catatan', p.onboardingNote],
               ]}
               onUbah={() => setUbahMasuk(true)}
@@ -408,7 +412,7 @@ export function TahapanPanel(p: TahapanProps) {
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
                 <div>
                   <label className={`mb-1 block ${KELAS_LABEL}`} htmlFor="rencana-masuk">
-                    Rencana masuk{' '}
+                    Tanggal mulai bekerja (disepakati){' '}
                     {masukStatus === 'SCHEDULED' && <span className="text-status-critical">*</span>}
                   </label>
                   <IsianTanggal
@@ -420,20 +424,32 @@ export function TahapanPanel(p: TahapanProps) {
                 </div>
                 <div>
                   <label className={`mb-1 block ${KELAS_LABEL}`} htmlFor="tanggal-masuk">
-                    Tanggal masuk sebenarnya{' '}
+                    Tanggal benar-benar masuk{' '}
                     {masukStatus === 'JOINED' && <span className="text-status-critical">*</span>}
                   </label>
+                  {/* T083/T084: kejadian, bukan rencana — hanya untuk "Sudah
+                      bergabung", dan tidak boleh di masa depan (server juga menjaga). */}
                   <IsianTanggal
                     id="tanggal-masuk"
-                    value={tanggalMasuk}
+                    value={masukStatus === 'JOINED' ? tanggalMasuk : ''}
                     onChange={(v) => setTanggalMasuk(v)}
+                    max={hariIniWib}
+                    disabled={masukStatus !== 'JOINED'}
                     className={`${KELAS_ISIAN} w-full`}
                   />
-                  {/* Dua tanggal, bukan satu: selisihnya yang menunjukkan berapa
-                      sering hari pertama bergeser. */}
-                  <p className="mt-1 text-meta text-tinta-redup">
-                    Isi tanggal sebenarnya walau berbeda dari rencana.
-                  </p>
+                  {masukMendatang ? (
+                    <p className="mt-1 text-meta text-status-critical">
+                      Tanggalnya belum tiba. Pilih “Tanggal masuk disepakati” dan isi tanggal mulai bekerja.
+                    </p>
+                  ) : (
+                    // Dua tanggal, bukan satu: selisihnya yang menunjukkan berapa
+                    // sering hari pertama bergeser.
+                    <p className="mt-1 text-meta text-tinta-redup">
+                      {masukStatus === 'JOINED'
+                        ? 'Isi tanggal sebenarnya walau berbeda dari yang disepakati.'
+                        : 'Diisi setelah statusnya “Sudah bergabung”.'}
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -455,7 +471,7 @@ export function TahapanPanel(p: TahapanProps) {
                     action: 'ONBOARDING',
                     status: masukStatus,
                     rencanaMasuk: rencanaMasuk || null,
-                    tanggalMasuk: tanggalMasuk || null,
+                    tanggalMasuk: masukStatus === 'JOINED' ? tanggalMasuk || null : null,
                     catatan: masukNote.trim() || undefined,
                   });
                   if (ok) setUbahMasuk(false);
@@ -463,7 +479,8 @@ export function TahapanPanel(p: TahapanProps) {
                 matikan={
                   !masukStatus ||
                   (masukStatus === 'SCHEDULED' && !rencanaMasuk) ||
-                  (masukStatus === 'JOINED' && !tanggalMasuk)
+                  (masukStatus === 'JOINED' && !tanggalMasuk) ||
+                  masukMendatang
                 }
                 busy={busy === 'masuk'}
                 batal={

@@ -467,14 +467,21 @@ export async function kirimUlang(deliveryId: string, olehId: string | null = nul
         ke,
         nama: sesi.candidate?.fullName ?? null,
       });
+      // D3 (20 November 2026): baris PENOLAKAN_TEST lama tidak membawa
+      // applicationId, jadi kirim ulangnya tidak tercatat di kiriman_kandidat —
+      // dan catatKirim tanpa applicationId menghapus jejaknya lagi pada
+      // percobaan berikutnya. Lamarannya dicari lewat sesinya.
+      const lamaranTes =
+        lamaran ?? (await prisma.application.findFirst({ where: { testSessionId: sesi.id }, select: { id: true } }));
       await catatKirim({
         jenis: baris.jenis,
         sasaranId: sesi.id,
         tujuan: ke,
         hasil,
         testSessionId: sesi.id,
+        ...(lamaranTes ? { applicationId: lamaranTes.id } : {}),
       });
-      if (lamaran) await catatPenolakanBawaan(lamaran.id, ke, sesi.candidate?.fullName ?? null, hasil, olehId, sesi.id);
+      if (lamaranTes) await catatPenolakanBawaan(lamaranTes.id, ke, sesi.candidate?.fullName ?? null, hasil, olehId, sesi.id);
       return { hasil, catatan: pesanUmum(hasil, ke) };
     }
 

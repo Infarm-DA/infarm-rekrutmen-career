@@ -11,6 +11,8 @@ import {
 import { InstruksiTampil } from '@/app/_ui/InstruksiTampil';
 import { PenandaLatihan } from './PenandaLatihan';
 import { PesanKoneksi, useKoneksiWaktu } from './KoneksiWaktu';
+import { bacaPerangkatLain, headerPerangkat, PesanPerangkatLain } from './perangkat';
+import { TandaMemeriksaWaktu, useJagaWaktu } from './jaga-waktu';
 import { AMBANG_PESAN_KONEKSI, bacaStatusWaktu, jedaUlang } from '@/lib/waktu-sinkron';
 import {
   antreanSimpan,
@@ -20,6 +22,7 @@ import {
   type HasilSimpan,
 } from '@/lib/simpan-berurut';
 import { kirimJawaban, KotakMasihDikirim, salinanTersisa, useSelesaiAman } from './kirim-jawaban';
+import { GambarSoalCfit } from './GambarSoalCfit';
 import { kelasTombol } from '@/app/hrd/_ui/Tombol';
 import { PemutarVideo } from '@/app/_ui/PemutarVideo';
 import type { SumberVideo } from '@/lib/video-youtube';
@@ -198,6 +201,8 @@ export default function CfitRunner({
   }, [attemptId, selesai, token]);
 
   const koneksi = useKoneksiWaktu();
+  // A12: jam server ditanya lebih dulu saat tab kembali terlihat / online.
+  const jaga = useJagaWaktu();
 
   /**
    * Menanyakan jam server berkala. Dua gunanya: menutup attempt yang lewat batas
@@ -209,6 +214,8 @@ export default function CfitRunner({
     try {
       const res = await fetch(`/api/candidate/${token}/attempt/${attemptId}/time`, {
         cache: 'no-store',
+        // A7: id perangkat per tab ikut detak waktu.
+        headers: headerPerangkat(),
       });
       // Galat sementara diulang, bukan dibaca sebagai waktu habis (BUG-002).
       const baca = bacaStatusWaktu(res.status);
@@ -226,6 +233,8 @@ export default function CfitRunner({
         time: { remainingSeconds: number };
       };
       koneksi.tersambung();
+      jaga.tersinkron();
+      bacaPerangkatLain(body);
       if (body.serverNow) {
         // Tengah perjalanan pulang-pergi dianggap saat jawabannya dibuat.
         const tengah = sebelum + (Date.now() - sebelum) / 2;
@@ -236,7 +245,8 @@ export default function CfitRunner({
       // Offline sementara: pakai selisih terakhir, tanyakan lagi berjeda.
       koneksi.gagal(() => void syncTime());
     }
-  }, [attemptId, finish, token, koneksi.gagal, koneksi.tersambung]);
+  }, [attemptId, finish, token, koneksi.gagal, koneksi.tersambung, jaga.tersinkron]);
+  jaga.sinkron.current = syncTime;
 
   useEffect(() => {
     void syncTime();
@@ -553,6 +563,38 @@ export default function CfitRunner({
   }, []);
 
   /**
+   * A1 (uji manual 20 November 2026): soal yang gambarnya sudah TAMPIL, per id.
+   * Tombol huruf soal yang gambarnya belum tampil dikunci — menjawab soal yang
+   * tidak terlihat menghasilkan IQ yang tidak menggambarkan siapa pun.
+   */
+  const [gambarSiap, setGambarSiap] = useState<Record<string, boolean>>({});
+  const tandaiGambarSiap = useCallback((id: string) => {
+    setGambarSiap((lama) => (lama[id] ? lama : { ...lama, [id]: true }));
+  }, []);
+  /** Nomor soal yang gambarnya sudah dilaporkan gagal — sekali per soal per attempt. */
+  const gambarDilapor = useRef(new Set<number>());
+  const laporGambarGagal = useCallback(
+    (nomor: number) => {
+      if (tanpaWaktu || gambarDilapor.current.has(nomor)) return;
+      gambarDilapor.current.add(nomor);
+      void fetch(`/api/candidate/${token}/attempt/${attemptId}/gambar-gagal`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nomor }),
+        keepalive: true,
+      })
+        .then((res) => {
+          // Gagal sampai (jaringan / 5xx): boleh dilaporkan lagi kalau gagal lagi.
+          if (!res.ok && res.status >= 500) gambarDilapor.current.delete(nomor);
+        })
+        .catch(() => gambarDilapor.current.delete(nomor));
+    },
+    [attemptId, tanpaWaktu, token],
+  );
+  /** A12: jawaban dikunci selama jam server diperiksa, atau saat sisa bagian sudah nol. */
+  const kunciWaktu = !tanpaWaktu && (jaga.memeriksa || (bacaan.berjalan?.sisaDetik ?? 1) <= 0);
+
+  /**
    * Menekan satu huruf.
    *
    * Berapa huruf yang boleh dipilih ditentukan BAGIANNYA (`jumlahJawaban`),
@@ -566,7 +608,7 @@ export default function CfitRunner({
    * tetap melepasnya.
    */
   function pilih(opsi: string) {
-    if (!item) return;
+    if (!item || kunciWaktu || !gambarSiap[item.id]) return;
     const maks = Math.max(1, berjalan?.jumlahJawaban ?? 1);
     const sekarangIni = answers[item.id] ?? [];
 
@@ -771,6 +813,7 @@ export default function CfitRunner({
     <main className="mx-auto max-w-3xl p-4 sm:p-6">
       <PesanKoneksi tampil={koneksi.putus} />
       <KotakMasihDikirim sisa={sisaKirim} />
+      <PesanPerangkatLain />
       <header className="sticky top-0 z-10 -mx-4 mb-4 border-b border-zinc-200 bg-brand-50/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
         <div className="flex items-center justify-between gap-3">
           <div>
@@ -807,13 +850,15 @@ export default function CfitRunner({
               tinggiGambar?.bagian === berjalan.nomor ? `${tinggiGambar.tinggi}px` : undefined,
           }}
         >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
+          {/* A1: diulang 2× lalu "Muat ulang gambar"; huruf dikunci sampai tampil. */}
+          <GambarSoalCfit
             key={item.id}
-            ref={pasangGambar}
+            pasang={pasangGambar}
             src={gambarUrl(item.itemNumber)}
             alt={`Soal ${item.nomorDiBagian} bagian ${item.bagian}`}
             onClick={() => setPerbesar(true)}
+            onSiap={() => tandaiGambarSiap(item.id)}
+            onGagal={() => laporGambarGagal(item.itemNumber)}
             className="mx-auto max-h-[420px] w-full cursor-zoom-in object-contain"
           />
         </div>
@@ -845,6 +890,7 @@ export default function CfitRunner({
         </p>
       )}
 
+      <TandaMemeriksaWaktu tampil={kunciWaktu} />
       <div className="flex flex-wrap gap-2">
         {item.opsi.map((opsi) => {
           const aktif = dipilihIni.includes(opsi);
@@ -853,8 +899,9 @@ export default function CfitRunner({
               key={opsi}
               type="button"
               onClick={() => pilih(opsi)}
+              disabled={kunciWaktu || !gambarSiap[item.id]}
               aria-pressed={aktif}
-              className={`h-14 w-14 rounded-lg border text-lg font-semibold transition ${
+              className={`h-14 w-14 rounded-lg border text-lg font-semibold transition disabled:opacity-40 ${
                 aktif
                   ? 'border-brand-500 bg-brand-600 text-white ring-1 ring-brand-500'
                   : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300 hover:bg-zinc-50'
@@ -1065,6 +1112,8 @@ export default function CfitRunner({
           src={gambarUrl(item.itemNumber)}
           alt={`Soal ${item.nomorDiBagian} bagian ${item.bagian}`}
           onTutup={() => setPerbesar(false)}
+          onSiap={() => tandaiGambarSiap(item.id)}
+          onGagal={() => laporGambarGagal(item.itemNumber)}
         />
       )}
     </main>
@@ -1228,10 +1277,14 @@ function GambarDiperbesar({
   src,
   alt,
   onTutup,
+  onSiap,
+  onGagal,
 }: {
   src: string;
   alt: string;
   onTutup: () => void;
+  onSiap: () => void;
+  onGagal: () => void;
 }) {
   const [skala, setSkala] = useState(() =>
     typeof window !== 'undefined' && window.innerWidth < 640 ? 200 : 100,
@@ -1277,11 +1330,13 @@ function GambarDiperbesar({
         </button>
       </div>
       <div className="flex-1 overflow-auto p-3">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
+        {/* A1: ulang & "Muat ulang gambar" yang sama dengan gambar di halaman. */}
+        <GambarSoalCfit
           src={src}
           alt={alt}
           style={{ width: `${skala}%`, maxWidth: 'none' }}
+          onSiap={onSiap}
+          onGagal={onGagal}
           className="mx-auto block rounded bg-white"
         />
       </div>

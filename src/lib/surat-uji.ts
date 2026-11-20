@@ -1,4 +1,12 @@
-import { alamatAlihan, alamatSaja, kirimLangsungUji, lingkunganUji, tujuanUjiDiizinkan } from './lingkungan';
+import {
+  alamatAlihan,
+  alamatIzinUji,
+  alamatSaja,
+  domainIzinUji,
+  kirimLangsungUji,
+  lingkunganUji,
+  tujuanUjiDiizinkan,
+} from './lingkungan';
 
 /**
  * Surat di lingkungan UJI (keputusan HRD 21 Oktober 2026).
@@ -87,4 +95,26 @@ export function pesertaKalender<T extends { email: string }>(peserta: T[], e: En
   if (kirimLangsungUji(e)) return peserta.filter((p) => tujuanUjiDiizinkan(p.email, e));
   const alihan = alamatAlihan(e);
   return alihan ? [{ email: alihan }] : [];
+}
+
+/**
+ * Kalimat untuk surat yang DITAHAN karena tujuannya di luar daftar izin (A8,
+ * 20 November 2026). Daftarnya dibaca dari aturan yang berlaku
+ * (`domainIzinUji()` + `MAIL_UJI_IZIN_TUJUAN`), bukan ditulis tetap: di
+ * Preview domainnya kosong, dan kalimat lama yang menyebut "infarm.co.id,
+ * contoh.test" membuat penguji mengira alamat Infarm mana pun akan sampai.
+ */
+export function alasanDitahanUji(ditahan: string[], e: Env = process.env): string {
+  const domain = domainIzinUji(e);
+  const alamat = alamatIzinUji(e);
+  const izin = [
+    ...(domain.length > 0 ? [`domain ${domain.join(', ')}`] : []),
+    ...(alamat.length > 0 ? [`alamat ${alamat.join(', ')}`] : []),
+  ];
+  return (
+    `Staging: ${ditahan.join(', ')} di luar daftar izin kirim langsung — surat ditahan, tidak ada yang dikirim. ` +
+    (izin.length > 0
+      ? `Yang diizinkan: ${izin.join('; ')}.`
+      : 'Daftar izin kosong (MAIL_UJI_IZIN_TUJUAN belum diisi), jadi semua surat ditahan.')
+  );
 }

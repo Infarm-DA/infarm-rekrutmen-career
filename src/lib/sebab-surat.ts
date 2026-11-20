@@ -17,6 +17,8 @@ export const SEBAB_SURAT = {
   TAK_TERHUBUNG: 'Server email tidak bisa dihubungi.',
   SIBUK: 'Server email sedang sibuk. Coba lagi nanti.',
   DITOLAK: 'Server email menolak surat ini.',
+  /** A8: tujuan di luar daftar izin kirim langsung STAGING — tidak ada server yang disambungi. */
+  DITAHAN_UJI: 'Ditahan (staging).',
 } as const;
 
 export function sebabSuratGagal(
@@ -24,6 +26,9 @@ export function sebabSuratGagal(
   sebab?: string | null,
 ): { ringkas: string; teknis: string | null } {
   const mentah = (alasan ?? '').trim();
+  // Ditahan staging: labelnya tetap, kalimat aplikasinya (siapa ditahan, daftar
+  // izin yang berlaku) ditampilkan sebagai rinciannya — bukan galat SMTP.
+  if (sebab === 'DITAHAN_UJI') return { ringkas: SEBAB_SURAT.DITAHAN_UJI, teknis: mentah || null };
   if (sebab && sebab !== 'GAGAL') return { ringkas: mentah || SEBAB_SURAT.DITOLAK, teknis: null };
   if (!mentah) return { ringkas: SEBAB_SURAT.DITOLAK, teknis: null };
   const ke = (ringkas: string) => ({ ringkas, teknis: mentah });
