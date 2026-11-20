@@ -49,9 +49,10 @@ export type NavItem = {
   href: string;
   label: string;
   /**
-   * Angka merah di sebelah kanan menu. Hanya dipakai untuk hal yang MENUNTUT
-   * tindakan — sekarang: surat yang gagal terkirim. Kalau dipakai juga untuk
-   * sekadar jumlah isi, orang berhenti memperhatikannya.
+   * Angka di sebelah kanan menu. Hanya dipakai untuk hal yang MENUNTUT
+   * tindakan — surat yang gagal terkirim (merah) dan yang menunggu ditinjau HRD
+   * (netral, lihat `lencanaNada`). Kalau dipakai juga untuk sekadar jumlah isi,
+   * orang berhenti memperhatikannya.
    */
   lencana?: number;
   /**
@@ -61,6 +62,12 @@ export type NavItem = {
    * terkirim" untuk semua menu.
    */
   lencanaLabel?: string;
+  /**
+   * Warna lencana (UX9, 20 November 2026). Merah HANYA untuk masalah — surat
+   * yang gagal berangkat. Pekerjaan yang menunggu (Progress rekrutmen) netral:
+   * kalau keduanya merah, merah berhenti berarti "ada yang rusak".
+   */
+  lencanaNada?: 'masalah' | 'pekerjaan';
   /**
    * Awalan path yang masih dianggap bagian dari menu ini. Dibutuhkan karena
    * halaman rincian punya alamat sendiri: /hrd/sessions/... dan /hrd/results/...
@@ -151,11 +158,15 @@ export default function Nav({ items }: { items: NavItem[] }) {
             }`}
           >
             {item.label}
-            {/* Merah, bukan warna merek: lencana ini hanya untuk hal yang
-                menuntut tindakan, dan hijau di atas pil hijau tidak terlihat. */}
+            {/* Bukan warna merek: hijau di atas pil hijau tidak terlihat. Merah
+                hanya untuk masalah; pekerjaan yang menunggu abu (zinc). Keterangan
+                lewat title (diarahkan/disentuh) DAN aria-label (pembaca layar). */}
             {item.lencana ? (
               <span
-                className="shrink-0 rounded-full bg-rose-600 px-1.5 text-label font-semibold tabular-nums text-white"
+                className={`shrink-0 rounded-full px-1.5 text-label font-semibold tabular-nums ${
+                  item.lencanaNada === 'masalah' ? 'bg-rose-600 text-white' : 'bg-zinc-200 text-zinc-800'
+                }`}
+                title={`${item.lencana} ${item.lencanaLabel ?? 'perlu ditangani'}`}
                 aria-label={`${item.lencana} ${item.lencanaLabel ?? 'perlu ditangani'}`}
               >
                 {item.lencana}

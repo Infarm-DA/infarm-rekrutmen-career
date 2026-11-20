@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { StatusKirim, UserRole } from '@prisma/client';
 import { penggunaSesiAktif } from '@/lib/guards';
 import { prisma } from '@/lib/prisma';
-import { hitungMenungguTinjauan } from '@/lib/screening-link';
+import { hitungPerluDitinjau } from '@/lib/perlu-ditinjau';
 import { roleLabel } from '@/lib/labels';
 import { suratDitahan } from '@/lib/env';
 import { keteranganLencanaUji, lingkunganUji } from '@/lib/lingkungan';
@@ -35,14 +35,13 @@ export default async function HrdLayout({ children }: { children: React.ReactNod
     : 0;
 
   /**
-   * Jawaban screening yang sudah masuk tapi belum ditinjau siapa pun.
-   *
-   * Diberi lencana dengan alasan yang sama seperti surat gagal: kandidat di
-   * tahap ini sudah menyetujui perjanjian dan sedang menunggu kabar, dan
-   * keterlambatannya tidak menimbulkan keluhan dari siapa pun — orangnya cuma
-   * pergi melamar ke tempat lain.
+   * Yang menunggu dibaca/diputuskan HRD di Progress rekrutmen: jawaban
+   * prescreening, psikotes selesai, tes teknis alur lama, interview yang
+   * menunggu keputusan (UX9, 20 November 2026). Hitungannya SATU dengan
+   * "Perlu tindakan" di halaman Kandidat (`perlu-ditinjau.ts`) — dulu menu
+   * menghitung baris jawaban screening sendiri dan angkanya berselisih.
    */
-  const jawabanMenunggu = pengguna ? await hitungMenungguTinjauan() : 0;
+  const perluDitinjau = pengguna ? await hitungPerluDitinjau() : 0;
 
   /**
    * Menu disusun di sini, bukan di dalam komponen Nav, supaya menu khusus admin
@@ -73,22 +72,16 @@ export default async function HrdLayout({ children }: { children: React.ReactNod
       label: 'Progress rekrutmen',
       match: ['/hrd/lamaran'],
       /**
-       * Berapa jawaban screening yang menunggu ditinjau.
-       *
-       * Pindah ke sini dari menu "Jawaban screening" yang dihapus, dan
-       * alasannya tetap sama seperti lencana surat gagal: kandidat di tahap
-       * ini sudah menyetujui perjanjian dan sedang menunggu kabar, dan
-       * keterlambatannya tidak menimbulkan keluhan dari siapa pun — orangnya
-       * cuma pergi melamar ke tempat lain. Angkanya harus mengejar mata HRD,
-       * bukan sebaliknya.
-       *
-       * Yang ditunjuk sekarang tab "Form masuk" di halaman ini, bukan halaman
-       * tersendiri. Halaman lamanya menampilkan daftar yang sama dengan tab
-       * itu, dan dua daftar yang menjawab pertanyaan yang sama pasti
-       * berselisih angkanya suatu hari.
+       * Berapa yang menunggu dibaca/diputuskan HRD. Kandidat di tahap itu
+       * sedang menunggu kabar, dan keterlambatannya tidak menimbulkan keluhan
+       * dari siapa pun — orangnya cuma pergi melamar ke tempat lain. Angkanya
+       * harus mengejar mata HRD, bukan sebaliknya; tapi ia pekerjaan, bukan
+       * kerusakan, jadi warnanya netral (UX9).
        */
-      lencana: jawabanMenunggu,
-      lencanaLabel: 'jawaban screening menunggu ditinjau',
+      lencana: perluDitinjau,
+      lencanaLabel: 'perlu ditinjau',
+      // Pekerjaan yang menunggu, bukan kerusakan: netral, bukan merah.
+      lencanaNada: 'pekerjaan',
     },
     {
       key: 'surat',
@@ -100,6 +93,7 @@ export default async function HrdLayout({ children }: { children: React.ReactNod
       // menghilang — jadi angkanya harus mengejar mata HRD, bukan sebaliknya.
       lencana: suratGagal,
       lencanaLabel: 'surat belum terkirim',
+      lencanaNada: 'masalah',
     },
     // Tiga halaman penunjang (20 Oktober 2026, keputusan bagian 9a): "Lowongan"
     // + "Form screening" jadi Pengaturan lowongan; "Test & norma" + "Simulasi

@@ -171,14 +171,31 @@ export default async function HrdDashboardPage({
         <p className="mt-1 text-meta text-tinta-redup">
           Setiap kotak membuka tab Progress rekrutmen dengan saringan yang sama. Angkanya sama dengan chip di sana.
         </p>
+        {/* UX9 (20 November 2026): jumlah yang menunggu dibaca/diputuskan HRD.
+            Hitungannya SATU dengan angka di menu Progress rekrutmen
+            (`perlu-ditinjau.ts`); menu selalu tanpa saringan, jadi angkanya
+            hanya sama selama halaman ini juga tanpa saringan. */}
+        <p className="mt-1 text-meta text-tinta">
+          <span className="font-semibold tabular-nums">{t.ditinjau.total}</span> perlu ditinjau HRD
+          {positionId || departemenId
+            ? ' dengan saringan ini (angka di menu Progress rekrutmen menghitung semua lowongan).'
+            : ', sama dengan angka di menu Progress rekrutmen.'}
+        </p>
         <div className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3">
           <KotakTindakan href={q('BELUM_SCREENING')} judul="Inbox belum disaring" angka={t.inbox.jumlah}
             sub={`tertua ${kalender(t.inbox.tertuaJam)}`} amber={t.inbox.lewat} amberTeks="lebih dari 3 hari kerja" />
+          <KotakTindakan href={q('LOLOS_CV', 'SIAP_DITINJAU')} judul="Prescreening perlu ditinjau" angka={t.ditinjau.prescreening}
+            sub="jawaban lewat aplikasi sudah masuk" />
           <KotakTindakan href={q('LOLOS_CV', 'MENUNGGU_WA')} judul="Prescreening menunggu jawaban WA" angka={t.wa.jumlah}
             amber={t.wa.lewat} amberTeks="diam lebih dari 3 hari kerja" />
           <KotakTindakan href={q('PSIKOTES', 'SIAP_DITINJAU')} judul="Psikotes perlu ditinjau" angka={t.psikotes.jumlah}
             amber={t.psikotes.lewat} amberTeks="menunggu lebih dari 2 hari kerja"
             sub={t.psikotes.belumMulaiLewat > 0 ? `${t.psikotes.belumMulaiLewat} belum mulai lebih dari 2 hari kerja` : undefined} />
+          {/* Alur lama: hanya selama masih ada yang menunggu (angkanya ikut menu). */}
+          {t.ditinjau.tesTeknisLama > 0 && (
+            <KotakTindakan href={q('TES_TEKNIS')} judul="Tes teknis (alur lama) perlu ditinjau"
+              angka={t.ditinjau.tesTeknisLama} />
+          )}
           <KotakTindakan href={q('INTERVIEW', 'PERLU_KEPUTUSAN')} judul="Interview menunggu keputusan" angka={t.hasilInterview.jumlah}
             amber={t.hasilInterview.lewat} amberTeks="lebih dari 2 hari kerja" />
           <KotakTindakan href="/hrd/surat" judul="Surat belum terkirim" angka={t.surat} sub="email gagal berangkat" />
@@ -196,7 +213,9 @@ export default async function HrdDashboardPage({
           </span>
         </div>
         <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-8">
-          {ringkasan.posisi.map((p) => (
+          {/* Tab "Tes teknis (alur lama)" hanya ada selama masih ada isinya, di
+              Progress rekrutmen pun begitu, jadi kotak 0-nya tidak digambar. */}
+          {ringkasan.posisi.filter((p) => !(p.tab === 'TES_TEKNIS' && p.jumlah === 0)).map((p) => (
             <Link key={p.tab} href={q(p.tab)} className="rounded-lg border border-zinc-200 p-3 hover:bg-zinc-50">
               <span className="block text-meta text-tinta-redup">{tabLamaranLabel[p.tab].text}</span>
               <span className="block text-judul-modal font-bold tabular-nums text-tinta">{p.jumlah}</span>

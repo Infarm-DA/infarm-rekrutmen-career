@@ -23,6 +23,7 @@ import { ApplicationStatus, StatusKirim, type Prisma } from '@prisma/client';
 import { SARING_ALASAN, golonganAlasan, type SaringAlasan } from './alasan-tidak-lolos';
 import { prisma } from './prisma';
 import { bacaCorongRingkas, KOTAK_MASUK, ringkasTabCorong } from './hitung-tab';
+import { perluDitinjauDari, type PerluDitinjau } from './perlu-ditinjau';
 import { ringkasSemuaLowongan } from './screening-paket';
 import { TAB_PERJALANAN, type KeadaanBaris, type TabLamaran } from './tahap';
 import { dataUji, emailTerusanHrd } from './data-uji';
@@ -51,6 +52,8 @@ export type RingkasanKandidat = {
     hasilInterview: { jumlah: number; lewat: number };
     surat: number;
     pengaturan: number;
+    /** Jumlah yang menunggu dibaca/diputuskan HRD — SATU hitungan dengan angka menu Progress rekrutmen (`perlu-ditinjau.ts`). */
+    ditinjau: PerluDitinjau;
   };
   posisi: { tab: TabLamaran; jumlah: number; tertuaJam: number | null }[];
   berjalan: number;
@@ -334,6 +337,7 @@ export async function bacaRingkasanKandidat(s: SaringKandidat, sekarang: Date = 
       },
       surat,
       pengaturan: lowongan.filter((l) => l.status !== 'DITUTUP' && l.templatePrescreeningKurang).length,
+      ditinjau: perluDitinjauDari(ringkas.perKeadaan),
     },
     posisi,
     berjalan: posisi.filter((p) => p.tab !== 'BERGABUNG').reduce((a, p) => a + p.jumlah, 0),

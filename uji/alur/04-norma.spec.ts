@@ -85,7 +85,51 @@ async function sebutan(normTableId: string) {
   return sebutanVersiNorma(n);
 }
 
+/**
+ * Norma PAPI yang berlaku SEBELUM skenario (20 November 2026). Skenario ini
+ * menyimpan dua versi norma PAPI baru dan membiarkannya berlaku; putaran
+ * berikutnya — dan seluruh hasil PAPI sesudahnya — lalu memakai norma
+ * bertanda "[uji …]", dan sidiknya tidak lagi sama dengan berkas repo
+ * (dulu dipulihkan tangan). Yang dicatat id-nya, bukan nomor versinya:
+ * nomor versi berikutnya tidak bisa ditebak.
+ *
+ * Dipulihkan di `afterAll`, jadi tetap jalan walau skenarionya gagal di
+ * tengah. Versi buatan skenario hanya DINONAKTIFKAN, tidak dihapus —
+ * hasil uji yang sudah dihitung ulang merujuknya lewat `norm_table_id`.
+ * `prisma` di sini dari `uji/bantu/db.ts`, yang memuat `_staging-env` lebih
+ * dulu: proses uji yang menunjuk produksi berhenti sebelum sampai ke sini.
+ */
+let normaAwal: { testDefinitionId: string; ids: string[] } | null = null;
+
+async function catatNormaPapiAwal() {
+  const def = await prisma.testDefinition.findFirstOrThrow({ where: { code: 'PAPI' }, select: { id: true } });
+  const aktif = await prisma.normTable.findMany({ where: { testDefinitionId: def.id, isActive: true }, select: { id: true } });
+  return { testDefinitionId: def.id, ids: aktif.map((a) => a.id) };
+}
+
+async function pulihkanNormaPapi(awal: { testDefinitionId: string; ids: string[] }) {
+  // Tanpa versi awal tidak ada yang bisa dikembalikan — skenarionya sendiri
+  // sudah gagal di normaPapiBaru(); jangan sampai semuanya ikut dimatikan.
+  if (awal.ids.length === 0) return;
+  // Satu transaksi, nonaktifkan dulu baru aktifkan: pembaca lain tidak pernah
+  // melihat dua versi (atau nol versi) berlaku sekaligus.
+  await prisma.$transaction([
+    prisma.normTable.updateMany({
+      where: { testDefinitionId: awal.testDefinitionId, isActive: true, id: { notIn: awal.ids } },
+      data: { isActive: false },
+    }),
+    prisma.normTable.updateMany({ where: { id: { in: awal.ids } }, data: { isActive: true } }),
+  ]);
+}
+
 test.describe('7. Norma baru & hasil yang sudah dikirim ke user', () => {
+  test.beforeAll(async () => {
+    normaAwal = await catatNormaPapiAwal();
+  });
+  test.afterAll(async () => {
+    if (normaAwal) await pulihkanNormaPapi(normaAwal);
+  });
+
   test('tanpa hitung ulang · hitung ulang "jangan ubah terkirim" · "perbarui juga"', async ({ admin, anon }) => {
     const L = await buatLowonganUji(admin, { nama: 'Norma', tes: ['PAPI'] });
     const emailUser = `user.norma.${Date.now()}@contoh.test`;
