@@ -101,6 +101,8 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
     ok: true,
     jadwal: {
       sesiId: sesi.id,
+      // Hanya id (putaran 4): tautan "Tambah penilai" membuka Rincian lowongan ini.
+      positionId: sesi.positionId,
       nama: sesi.candidate?.fullName ?? sesi.invitedEmail ?? '(tanpa nama)',
       // Alamat yang akan menerima undangan. Sama persis dengan yang dipakai
       // panel di halaman sesi — kalau berbeda, HRD melihat satu alamat di layar

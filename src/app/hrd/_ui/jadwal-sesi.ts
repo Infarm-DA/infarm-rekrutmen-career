@@ -6,6 +6,8 @@ import type { UserJadwal } from '@/lib/jadwal-bahan';
  * (jendela lama, dibuang 9j Tahap 10) tanpa perubahan isi.
  */
 export type JadwalSesi = {
+  /** Lowongan sesi/lamaran (putaran 4) — tautan "Tambah penilai" ke Rinciannya. */
+  positionId?: string | null;
   /** null = kandidat belum punya sesi; menyimpan membuat sesi tanpa tes. */
   sesiId: string | null;
   lamaranId: string | null;

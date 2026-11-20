@@ -61,6 +61,7 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
     jadwal: {
       sesiId: null,
       lamaranId: lamaran.id,
+      positionId: lamaran.positionId,
       nama: lamaran.applicantName ?? lamaran.applicantEmail,
       tujuan: lamaran.applicantEmail,
       posisi: sebutanPosisi(lamaran.position, lamaran.positionApplied).teks,

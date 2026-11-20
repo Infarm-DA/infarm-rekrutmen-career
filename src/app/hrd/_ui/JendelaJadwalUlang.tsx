@@ -1,33 +1,60 @@
 'use client';
 
 import { IsianTanggal } from '@/app/_ui/IsianTanggal';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { MASA_FORMULIR_HARI, PILIHAN_MENIT, periksaTempat, ringkasJatah, type JenisInterview, type SaluranUndangan } from '@/lib/jadwal-massal';
+import { hariIniWib, hariKerjaSesudah, ringkasWaktu, sebutJam, tanggalCepat } from '@/lib/tanggal-cepat';
 import type { JadwalSesi } from './jadwal-sesi';
 import { tulisGagalKirim } from '@/lib/template-kiriman';
 import Modal from './Modal';
-import PilihJam from './PilihJam';
+import { KotakJam } from './JendelaJadwal';
 import { kelasTombol } from './Tombol';
 import { Lencana } from './Lencana';
 import { SaklarSegmen } from './SaklarSegmen';
-import { Bagian, Info, KartuPilih, Kaki, Kepala, Lipat, SebabMati, YangAkanTerjadi } from './PolaJendela';
+import {
+  Bagian,
+  ChipCepat,
+  KartuPilih,
+  Kaki,
+  Kepala,
+  KELAS_ISIAN_JENDELA,
+  KELAS_ISIAN_KURANG,
+  KELAS_KISI_KARTU,
+  KotakKosong,
+  Lipat,
+  Info,
+  SebabMati,
+  YangAkanTerjadi,
+} from './PolaJendela';
 import { PESAN_KONEKSI_SIMPAN } from '@/lib/galat-klien';
 
 /**
- * JADWALKAN ULANG interview (9j butir 5, Tahap 6; mockup papan 3, 760px).
+ * JADWALKAN ULANG interview (9j butir 5, Tahap 6).
  *
- * Jadwal lama tampil DICORET (dengan tanda "Tidak hadir" kalau ada) dan tetap
- * tersimpan di Riwayat (`jadwal_interview_riwayat`, ditulis server di transaksi
- * yang sama dengan jadwal baru — `setJadwalInterview()`). Isian lama sudah
- * terisi; alasan OPSIONAL, ke riwayat, tidak dikirim ke kandidat. Kandidat
- * dikabari lewat saluran pilihan (bawaan: saluran undangan terakhir); penilai
- * menerima email "Perubahan jadwal" dan undangan kalendernya diperbarui (nomor
- * revisi naik — kode yang ada). Penilaian jadwal pertama dibiarkan (benturan 14).
+ * Jadwal lama tetap tersimpan di Riwayat (`jadwal_interview_riwayat`, ditulis
+ * server di transaksi yang sama dengan jadwal baru — `setJadwalInterview()`).
+ * Alasan OPSIONAL, ke riwayat, tidak dikirim ke kandidat. Kandidat dikabari
+ * lewat saluran pilihan (bawaan: saluran undangan terakhir); penilai menerima
+ * email "Perubahan jadwal" dan undangan kalendernya diperbarui (nomor revisi
+ * naik — kode yang ada). Penilaian jadwal pertama dibiarkan (benturan 14).
+ *
+ * MOCKUP PEMILIK M-J09 (pola B, putaran 3, 20 November 2026):
+ *  - jadwal lama SATU baris abu + lencana status, bukan pita merah bercoret —
+ *    yang dibaca orang di sini jadwal BARU, dan pita merah di paling atas
+ *    menarik mata ke yang sudah tidak berlaku; "ditandai oleh …" jadi tooltip;
+ *  - jadwal lama yang sudah lewat tidak disalin apa adanya ke tanggal (isian
+ *    yang langsung "sudah lewat" saat dibuka): tanggalnya diganti hari kerja
+ *    berikutnya, jam & lama tetap jadwal lama — jam itulah yang paling mungkin
+ *    dipakai lagi;
+ *  - "Waktunya sudah lewat" baru muncul SESUDAH isian diubah, sekali, di bawah
+ *    isian — tidak diulang di kaki;
+ *  - penilai sebagai chip "Nama · Jabatan" + "Ubah penilai".
  */
-// Pola tampilan 20 November 2026: label biasa, tanpa HURUF KAPITAL kecil-kecil.
-const LABEL = 'block text-isi font-medium text-tinta';
-const ISIAN =
-  'h-10 w-full rounded-lg border border-zinc-300 bg-white px-3 text-dasar text-tinta outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-300';
+
+/** Label isian pola B: 12px abu di atas kotak. */
+const LABEL = 'mb-1.5 block text-meta text-tinta-redup';
+
+const lewatWaktu = (kotak: string) => kotak !== '' && new Date(`${kotak}:00+07:00`).getTime() <= Date.now();
 
 export default function JendelaJadwalUlang({
   sesiId,
@@ -62,9 +89,15 @@ export default function JendelaJadwalUlang({
     saluranTerakhir === 'WHATSAPP' || saluranTerakhir === 'LUAR' ? saluranTerakhir : 'EMAIL',
   );
   const [keteranganLuar, setKeteranganLuar] = useState('');
+  // Sudah diubah orangnya: dasar pesan "sudah lewat" (tidak saat baru dibuka).
+  const [diubah, setDiubah] = useState(false);
+  const [disentuh, setDisentuh] = useState<{ tanggal: boolean; jam: boolean }>({ tanggal: false, jam: false });
   const [tanya, setTanya] = useState<{ sisa: number } | null>(null);
   const [sibuk, setSibuk] = useState(false);
   const jalanRef = useRef(false);
+
+  // Dihitung sekali saat jendela dibuka — lihat alasan yang sama di JendelaJadwal.
+  const dibuka = useMemo(() => new Date(), []);
 
   useEffect(() => {
     // Pemuatan yang sudah usang (efek dijalankan ulang) tidak boleh menimpa isian.
@@ -79,10 +112,11 @@ export default function JendelaJadwalUlang({
       }
       const j = json.jadwal as JadwalSesi;
       setBahan(j);
-      // Isian lama sudah terisi; ubah bila perlu (mockup papan 3).
       const t = j.tersimpan;
       if (t) {
-        setTanggal(t.mulai.slice(0, 10));
+        // Jadwal lama yang sudah lewat → hari kerja berikutnya, jam tetap.
+        const lama = t.mulai.slice(0, 10);
+        setTanggal(lewatWaktu(t.mulai.slice(0, 16)) ? (hariKerjaSesudah(hariIniWib(new Date()), 1)[0] ?? lama) : lama);
         setJam(t.mulai.slice(11, 16));
         setMenit(t.menit);
         setJenis(t.jenis === 'ONLINE' ? 'ONLINE' : 'OFFLINE');
@@ -99,7 +133,7 @@ export default function JendelaJadwalUlang({
   const penilai = (bahan?.users ?? []).filter((u) => userIds.includes(u.id));
   const cekTempat = periksaTempat(jenis, tempat);
   const mulai = tanggal && jam ? `${tanggal}T${jam}` : '';
-  const sudahLewat = mulai !== '' && new Date(`${mulai}:00+07:00`).getTime() <= Date.now();
+  const sudahLewat = lewatWaktu(mulai);
   const lewatEmail = saluran === 'EMAIL';
   const emailMati = !bahan?.templateEmailSiap || !bahan?.tujuan;
   const bisa =
@@ -110,6 +144,10 @@ export default function JendelaJadwalUlang({
     !(lewatEmail && emailMati) &&
     !sibuk;
   const jumlahSurat = (lewatEmail ? 1 : 0) + penilai.length;
+
+  // Chip: Besok · hari kerja berikut · sesudahnya, semuanya pada jam yang sedang diisi.
+  const jamChip = jam || t?.mulai.slice(11, 16) || '09:00';
+  const chip = useMemo(() => tanggalCepat(dibuka, 2), [dibuka]);
 
   async function minta() {
     setGalat(null);
@@ -175,13 +213,15 @@ export default function JendelaJadwalUlang({
   }
 
   // Sebab tombol utama mati (pola 6) — urutannya mengikuti syarat `bisa`.
+  // "Sudah lewat" sengaja tidak diulang di sini: pesannya sudah di bawah isian
+  // (mockup M-J09), dan dua kalimat yang sama di satu layar terbaca dua masalah.
   const sebabMati =
     !bahan || sibuk || tanya || bisa
       ? null
       : mulai === ''
-        ? 'Isi tanggal dan jam dulu.'
+        ? 'Isi tanggal dan jam mulai dulu.'
         : sudahLewat
-          ? 'Waktunya sudah lewat.'
+          ? null
           : !cekTempat.ok
             ? `Isi ${jenis === 'ONLINE' ? 'link meeting' : 'lokasi'} dulu.`
             : lewatEmail && !bahan.templateEmailSiap
@@ -190,199 +230,262 @@ export default function JendelaJadwalUlang({
                 ? 'Kandidat tidak punya alamat email.'
                 : null;
 
+  // Status jadwal lama untuk lencana — hanya dari data yang ada di jendela ini.
+  const statusLama = tidakHadirOleh
+    ? { teks: 'Tidak hadir', nada: 'amber' as const, title: `Ditandai tidak hadir oleh ${tidakHadirOleh}` }
+    : t && lewatWaktu(t.mulai.slice(0, 16))
+      ? { teks: 'Sudah lewat', nada: 'netral' as const, title: undefined }
+      : null;
+
+  const n = penilai.length;
+  const labelUtama = sibuk
+    ? 'Menyimpan…'
+    : saluran === 'EMAIL'
+      ? 'Simpan jadwal baru dan kirim email'
+      : saluran === 'WHATSAPP'
+        ? `Simpan jadwal baru${n > 0 ? ', kirim ke penilai,' : ''} dan buka antrean WhatsApp`
+        : n > 0
+          ? 'Simpan jadwal baru dan kirim ke penilai'
+          : 'Simpan jadwal baru';
+
   return (
     <Modal tutup={tutup} lebar="kerja" label="Jadwalkan ulang interview" tinggiTetap tahan={sibuk}>
       <Kepala judul="Jadwalkan ulang interview" sub={`${nama} · ${posisi ?? '—'}`} tutup={tutup} />
-      <div className="min-h-0 flex-1 space-y-7 overflow-y-auto px-7 py-6">
-        {!bahan && !galat && <p className="text-isi text-tinta-redup">Membaca jadwal…</p>}
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        {!bahan && !galat && <p className="px-7 py-5 text-isi text-tinta-redup">Membaca jadwal…</p>}
         {t && (
-          <div
-            className={`flex items-start gap-3 rounded-xl border px-4 py-3.5 ${
-              tidakHadirOleh ? 'border-bata-100 bg-bata-100/40' : 'border-zinc-200 bg-zinc-50'
-            }`}
-          >
-            {tidakHadirOleh && <Lencana nada="bata">Tidak hadir</Lencana>}
-            <div className="min-w-0">
-              <p className="m-0 break-words text-dasar text-tinta-redup line-through">
-                Jadwal lama: {t.mulaiTeks} · {t.jenis === 'ONLINE' ? 'Online' : t.jenis === 'OFFLINE' ? 'Offline' : '—'}
-                {t.lokasi ? ` · ${t.lokasi}` : ''}
-              </p>
-              <p className="m-0 mt-1 text-meta text-tinta-redup">
-                {tidakHadirOleh ? `Ditandai tidak hadir oleh ${tidakHadirOleh}. ` : ''}Jadwal lama tetap tersimpan di Riwayat.
-              </p>
-              {/* B7: menjadwalkan ulang tidak menghapus penilaian yang sudah masuk. */}
-              {(bahan?.jumlahPenilaian ?? 0) > 0 && (
-                <p className="m-0 mt-1 text-meta text-tinta-redup">
-                  {bahan!.jumlahPenilaian} penilai sudah mengisi — penilaiannya tetap tersimpan.
-                </p>
-              )}
-            </div>
+          <div className="mx-7 mt-4 flex items-center gap-3 rounded-[10px] bg-zinc-50 px-3.5 py-3 text-isi text-tinta" title={t.mulaiTeks}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden className="shrink-0 text-tinta-redup">
+              <rect x="3" y="5" width="18" height="16" rx="2" />
+              <path d="M3 10h18M8 3v4M16 3v4M10 14l4 4M14 14l-4 4" />
+            </svg>
+            <p className="m-0 min-w-0 flex-1 break-words">
+              <span className="text-tinta-redup">Jadwal lama</span> · {ringkasWaktu(t.mulai) ?? t.mulaiTeks}
+              {t.lokasi ? ` · ${t.lokasi}` : ''}
+            </p>
+            {statusLama && (
+              <span title={statusLama.title}>
+                <Lencana nada={statusLama.nada}>{statusLama.teks}</Lencana>
+              </span>
+            )}
           </div>
         )}
 
         {bahan && (
           <>
             {/* ── 1. JADWAL BARU ── */}
-            <Bagian nomor={1} judul="Jadwal baru" inti="Isian lama sudah terisi; ubah yang perlu saja.">
-              <div className="grid gap-4 sm:grid-cols-[1fr_auto_auto]">
-                <label className="block">
-                  <span className={LABEL}>Tanggal</span>
-                  <IsianTanggal value={tanggal} onChange={(v) => setTanggal(v)} className={`${ISIAN} mt-1.5`} />
-                </label>
-                <div>
-                  <span className={LABEL}>Jam mulai (WIB)</span>
-                  <div className="mt-1.5">
-                    <PilihJam nilai={jam} onUbah={setJam} />
+            <div className="border-b border-zinc-100 px-7 py-5">
+              <Bagian nomor={1} judul="Jadwal baru">
+                <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
+                  <div onBlur={() => setDisentuh((d) => ({ ...d, tanggal: true }))}>
+                    <span className={LABEL}>Tanggal</span>
+                    <IsianTanggal
+                      aria-label="Tanggal jadwal baru"
+                      value={tanggal}
+                      onChange={(v) => {
+                        setTanggal(v);
+                        setDiubah(true);
+                      }}
+                      className={`${KELAS_ISIAN_JENDELA} w-full ${disentuh.tanggal && !tanggal ? KELAS_ISIAN_KURANG : ''}`}
+                    />
                   </div>
+                  <div>
+                    <span className={LABEL}>Jam mulai</span>
+                    <KotakJam
+                      label="Jam mulai jadwal baru"
+                      nilai={jam}
+                      onUbah={(j) => {
+                        setJam(j);
+                        setDiubah(true);
+                      }}
+                      onTinggal={() => setDisentuh((d) => ({ ...d, jam: true }))}
+                      kurang={disentuh.jam && !jam}
+                    />
+                  </div>
+                  <label className="block">
+                    <span className={LABEL}>Lama</span>
+                    <select value={menit} onChange={(e) => setMenit(Number(e.target.value))} className={`${KELAS_ISIAN_JENDELA} w-full`}>
+                      {[...new Set([...PILIHAN_MENIT, menit])].sort((a, b) => a - b).map((m) => (
+                        <option key={m} value={m}>
+                          {m} menit
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                 </div>
-                <label className="block">
-                  <span className={LABEL}>Lama</span>
-                  <select value={menit} onChange={(e) => setMenit(Number(e.target.value))} className={`${ISIAN} mt-1.5`}>
-                    {[...new Set([...PILIHAN_MENIT, menit])].sort((a, b) => a - b).map((m) => (
-                      <option key={m} value={m}>
-                        {m} menit
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-              {sudahLewat && <p className="mt-1.5 text-meta text-rose-600">Waktunya sudah lewat.</p>}
-              <div className="mt-4 flex flex-wrap items-start gap-3">
-                <SaklarSegmen
-                  label="Jenis interview"
-                  nilai={jenis}
-                  onPilih={setJenis}
-                  pilihan={[
-                    { kunci: 'OFFLINE', teks: 'Offline' },
-                    { kunci: 'ONLINE', teks: 'Online' },
-                  ]}
-                />
-                <input
-                  value={tempat}
-                  onChange={(e) => setTempat(e.target.value)}
-                  maxLength={500}
-                  aria-label={jenis === 'ONLINE' ? 'Link meeting' : 'Lokasi'}
-                  placeholder={jenis === 'ONLINE' ? 'Tempel link meeting' : 'Alamat atau ruangan'}
-                  className={`${ISIAN} min-w-0 flex-1`}
-                />
-              </div>
-              {tempat.trim() !== '' && !cekTempat.ok && <p className="mt-1.5 text-meta text-rose-600">{cekTempat.sebab}</p>}
-            </Bagian>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="mt-2 text-meta text-tinta-redup">Cepat:</span>
+                  <ChipCepat
+                    pilihan={chip.map((c) => ({
+                      kunci: c.tanggal,
+                      teks: `${c.sebutan}, ${sebutJam(jamChip)}`,
+                      aktif: tanggal === c.tanggal && jam === jamChip,
+                    }))}
+                    onPilih={(k) => {
+                      setTanggal(k);
+                      setJam(jamChip);
+                      setDiubah(true);
+                    }}
+                  />
+                </div>
+                {diubah && sudahLewat && <p className="mt-2 text-meta font-medium text-amber-700">Waktunya sudah lewat.</p>}
+                <div className="mt-4 flex flex-wrap items-start gap-3">
+                  <SaklarSegmen
+                    label="Jenis interview"
+                    nilai={jenis}
+                    onPilih={setJenis}
+                    pilihan={[
+                      { kunci: 'OFFLINE', teks: 'Offline' },
+                      { kunci: 'ONLINE', teks: 'Online' },
+                    ]}
+                  />
+                  <input
+                    value={tempat}
+                    onChange={(e) => setTempat(e.target.value)}
+                    maxLength={500}
+                    aria-label={jenis === 'ONLINE' ? 'Link meeting' : 'Lokasi'}
+                    placeholder={jenis === 'ONLINE' ? 'Tempel link meeting' : 'Alamat atau ruangan'}
+                    className={`${KELAS_ISIAN_JENDELA} min-w-0 flex-1`}
+                  />
+                </div>
+                {tempat.trim() !== '' && !cekTempat.ok && <p className="mt-1.5 text-meta text-rose-600">{cekTempat.sebab}</p>}
+              </Bagian>
+            </div>
 
             {/* ── 2. PENILAI ── */}
-            <Bagian nomor={2} judul="Penilai" inti="Undangan kalender penilai ikut diperbarui.">
-              <div className="flex flex-wrap gap-2">
-                {penilai.map((u) => (
-                  <span key={u.id} className="inline-flex items-center gap-1.5 rounded-full bg-daun-100 px-3 py-1.5 text-isi font-semibold text-daun-800">
-                    ✓ {u.nama}
-                  </span>
-                ))}
-                <button
-                  type="button"
-                  onClick={() => setUbahPenilai(!ubahPenilai)}
-                  className="inline-flex items-center rounded-full border border-dashed border-zinc-400 bg-white px-3 py-1.5 text-isi font-semibold text-zinc-700"
-                >
-                  {ubahPenilai ? 'Selesai mengubah' : '+ Ubah penilai'}
-                </button>
-              </div>
-              {ubahPenilai && (
-                <ul className="mt-3 divide-y divide-zinc-100 rounded-lg border border-zinc-200">
-                  {bahan.users.map((u) => (
-                    <li key={u.id}>
-                      <label className="flex cursor-pointer items-center gap-2.5 px-3 py-2 text-dasar hover:bg-zinc-50">
-                        <input
-                          type="checkbox"
-                          checked={userIds.includes(u.id)}
-                          onChange={(e) => setUserIds(e.target.checked ? [...userIds, u.id] : userIds.filter((x) => x !== u.id))}
-                          className="h-4 w-4 accent-brand-600"
-                        />
-                        <span className="font-medium text-tinta">{u.nama}</span>
-                        {u.peran ? <span className="text-tinta-redup">· {u.peran}</span> : null}
-                      </label>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <Info>Penilai lain? Tambahkan sebagai user di Pengaturan lowongan.</Info>
-            </Bagian>
+            <div className="border-b border-zinc-100 px-7 py-5">
+              <Bagian nomor={2} judul="Penilai">
+                {bahan.users.length === 0 ? (
+                  // Tab baru ke Rincian lowongan (id dari route jadwal sejak putaran 4).
+                  <KotakKosong
+                    judul="Lowongan ini belum punya penilai"
+                    ket="Jadwal tetap bisa diubah. Penilai menerima Lembar Kandidat lewat email dan kalender."
+                    tautan={`/hrd/pengaturan-lowongan${bahan.positionId ? `/${bahan.positionId}` : ''}`}
+                    teksTautan="Tambah penilai"
+                  />
+                ) : (
+                  <>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {penilai.length === 0 && <span className="text-isi text-tinta-redup">Belum ada penilai dipilih.</span>}
+                      {penilai.map((u) => (
+                        <span key={u.id} className="rounded-full border border-zinc-300 px-3 py-[5px] text-isi text-tinta">
+                          {u.nama}
+                          {u.peran ? ` · ${u.peran}` : ''}
+                        </span>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={() => setUbahPenilai(!ubahPenilai)}
+                        aria-expanded={ubahPenilai}
+                        className="ml-1 text-isi font-medium text-brand-700 hover:text-brand-800"
+                      >
+                        {ubahPenilai ? 'Selesai mengubah' : 'Ubah penilai'}
+                      </button>
+                    </div>
+                    {ubahPenilai && (
+                      <ul className="mt-3 divide-y divide-zinc-100 rounded-[10px] border border-zinc-200">
+                        {bahan.users.map((u) => (
+                          <li key={u.id}>
+                            <label className="flex cursor-pointer items-center gap-2.5 px-3 py-2 text-isi hover:bg-zinc-50">
+                              <input
+                                type="checkbox"
+                                checked={userIds.includes(u.id)}
+                                onChange={(e) => setUserIds(e.target.checked ? [...userIds, u.id] : userIds.filter((x) => x !== u.id))}
+                                className="h-4 w-4 accent-brand-600"
+                              />
+                              <span className="font-medium text-tinta">{u.nama}</span>
+                              {u.peran ? <span className="text-tinta-redup">· {u.peran}</span> : null}
+                            </label>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </>
+                )}
+                {/* B7: menjadwalkan ulang tidak menghapus penilaian yang sudah masuk. */}
+                {(bahan.jumlahPenilaian ?? 0) > 0 && (
+                  <p className="m-0 mt-2.5 text-meta text-tinta-redup">
+                    {bahan.jumlahPenilaian} penilai sudah mengisi — penilaiannya tetap tersimpan.
+                  </p>
+                )}
+              </Bagian>
+            </div>
 
             {/* ── 3. KABARI KANDIDAT ── */}
-            <Bagian nomor={3} judul="Kabari kandidat" inti="Bawaannya saluran undangan terakhir.">
-              <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Kabari kandidat">
-                <KartuPilih
-                  aktif={saluran === 'EMAIL'}
-                  mati={emailMati}
-                  onPilih={() => setSaluran('EMAIL')}
-                  judul="Email"
-                  ket={
-                    !bahan.templateEmailSiap
-                      ? 'Template email interview belum dibuat.'
-                      : !bahan.tujuan
-                        ? 'Kandidat tidak punya alamat email.'
-                        : '“Perubahan jadwal” dikirim aplikasi.'
-                  }
-                />
-                <KartuPilih
-                  aktif={saluran === 'WHATSAPP'}
-                  onPilih={() => setSaluran('WHATSAPP')}
-                  judul="WhatsApp"
-                  ket="Anda mengirim pesannya dari antrean."
-                />
-                <KartuPilih
-                  aktif={saluran === 'LUAR'}
-                  onPilih={() => setSaluran('LUAR')}
-                  judul="Sudah dikabari di luar aplikasi"
-                  ket="Misalnya lewat telepon."
-                />
-              </div>
-              {saluran === 'LUAR' && (
-                <label className="mt-3 block">
-                  <span className={LABEL}>
-                    Bagaimana kandidat dikabari? <span className="font-normal text-tinta-redup">(boleh kosong)</span>
-                  </span>
+            <div className="px-7 py-5">
+              <Bagian nomor={3} judul="Kabari kandidat">
+                <div className={KELAS_KISI_KARTU} role="radiogroup" aria-label="Kabari kandidat">
+                  <KartuPilih
+                    aktif={saluran === 'EMAIL'}
+                    mati={emailMati}
+                    onPilih={() => setSaluran('EMAIL')}
+                    judul="Email"
+                    ket={!bahan.templateEmailSiap ? 'Template email belum dibuat' : !bahan.tujuan ? 'Kandidat tanpa alamat email' : 'Dikirim aplikasi'}
+                  />
+                  <KartuPilih
+                    aktif={saluran === 'WHATSAPP'}
+                    onPilih={() => setSaluran('WHATSAPP')}
+                    judul="WhatsApp"
+                    ket="Anda kirim dari antrean"
+                  />
+                  <KartuPilih
+                    aktif={saluran === 'LUAR'}
+                    onPilih={() => setSaluran('LUAR')}
+                    judul="Sudah dikabari di luar aplikasi"
+                    ket="Lewat telepon atau langsung"
+                  />
+                </div>
+                {saluran === 'LUAR' && (
                   <input
                     value={keteranganLuar}
                     onChange={(e) => setKeteranganLuar(e.target.value)}
                     maxLength={200}
-                    placeholder="mis. ditelepon 5/11 pukul 10.15"
-                    className={`${ISIAN} mt-1.5`}
+                    aria-label="Catatan cara kandidat dikabari (boleh kosong)"
+                    placeholder="Catatan (boleh kosong), mis. ditelepon 20/11 pukul 10.15"
+                    className={`${KELAS_ISIAN_JENDELA} mt-3 w-full`}
                   />
-                </label>
-              )}
-              <Lipat ringkas="Tambah alasan menjadwalkan ulang (opsional)" terbuka={alasan !== ''}>
-                <input
-                  value={alasan}
-                  onChange={(e) => setAlasan(e.target.value)}
-                  maxLength={500}
-                  aria-label="Alasan menjadwalkan ulang"
-                  placeholder="mis. Kandidat tidak hadir, minta dijadwalkan ulang lewat telepon."
-                  className={ISIAN}
-                />
-                <Info>Tercatat di Riwayat. Tidak dikirim ke kandidat.</Info>
-              </Lipat>
-            </Bagian>
+                )}
+                <Lipat ringkas="+ Alasan menjadwalkan ulang" terbuka={alasan !== ''}>
+                  <input
+                    value={alasan}
+                    onChange={(e) => setAlasan(e.target.value)}
+                    maxLength={500}
+                    aria-label="Alasan menjadwalkan ulang"
+                    placeholder="mis. Kandidat tidak hadir, minta dijadwalkan ulang lewat telepon."
+                    className={`${KELAS_ISIAN_JENDELA} w-full`}
+                  />
+                  <Info>Tercatat di Riwayat. Tidak dikirim ke kandidat.</Info>
+                </Lipat>
+              </Bagian>
+            </div>
 
             {/* ── YANG AKAN TERJADI ── */}
-            <YangAkanTerjadi>
-              <li>✓ Jadwal baru disimpan; jadwal lama masuk Riwayat{tidakHadirOleh ? ' dan tanda tidak hadir dihapus' : ''}.</li>
-              {saluran === 'EMAIL' && (
-                <li className="break-words">
-                  ✉ {nama} (kandidat) <span className="break-all text-tinta-redup">{bahan.tujuan ?? '—'}</span> · email
-                  “Perubahan jadwal interview”.
+            <div className="px-7 pb-5">
+              <YangAkanTerjadi>
+                <li>
+                  Jadwal {mulai ? `${ringkasWaktu(mulai) ?? mulai} ` : 'baru '}disimpan; jadwal lama pindah ke Riwayat
+                  {tidakHadirOleh ? ' dan tanda tidak hadir dihapus' : ''}.
                 </li>
-              )}
-              {saluran === 'WHATSAPP' && <li>💬 Pesan perubahan jadwal masuk antrean WhatsApp — Anda yang menekan kirim.</li>}
-              {saluran === 'LUAR' && <li>💬 Link formulir data diri masuk antrean WhatsApp (bagi yang belum mengisi).</li>}
-              {penilai.length > 0 && (
-                <li className="break-words">
-                  ✉ {penilai.length} penilai ({penilai.map((u) => u.nama).join(', ')}) · email “Perubahan jadwal” +
-                  undangan kalender diperbarui.
-                </li>
-              )}
-              {/* Surat internal selalu ikut ke alamat pengirim aplikasi
-                  (`penerimaInternalInterview()`). */}
-              <li>✉ Salinan untuk HRD: kotak surat pengirim aplikasi menerima pemberitahuan + undangan kalender yang diperbarui.</li>
-            </YangAkanTerjadi>
+                {saluran === 'EMAIL' && (
+                  <li className="break-words">
+                    {nama} menerima email “Perubahan jadwal interview” di{' '}
+                    <span className="break-all text-tinta-redup">{bahan.tujuan ?? '—'}</span>.
+                  </li>
+                )}
+                {saluran === 'WHATSAPP' && <li>Pesan perubahan jadwal masuk antrean WhatsApp — Anda yang menekan kirim.</li>}
+                {saluran === 'LUAR' && <li>Link formulir data diri masuk antrean WhatsApp (kalau kandidat belum mengisinya).</li>}
+                {penilai.length > 0 ? (
+                  <li className="break-words">
+                    {penilai.map((u) => u.nama).join(', ')} menerima email “Perubahan jadwal” + undangan kalender yang diperbarui.
+                  </li>
+                ) : (
+                  <li>Tidak ada penilai yang dikirimi undangan kalender.</li>
+                )}
+                {/* Surat internal selalu ikut ke alamat pengirim aplikasi
+                    (`penerimaInternalInterview()`). */}
+                <li>Salinan untuk HRD dikirim ke alamat pengirim aplikasi (pemberitahuan + undangan kalender yang diperbarui).</li>
+              </YangAkanTerjadi>
+            </div>
           </>
         )}
       </div>
@@ -411,18 +514,10 @@ export default function JendelaJadwalUlang({
             <button type="button" onClick={tutup} disabled={sibuk} className={kelasTombol('sekunder', 'jendela')}>
               Batal
             </button>
+            {/* B2: tombolnya menyebut yang benar-benar terjadi — "kirim email" hanya
+                kalau aplikasi memang mengirim email ke kandidat. */}
             <button type="button" onClick={() => void minta()} disabled={!bisa} className={kelasTombol('utama', 'jendela')}>
-              {/* B2: tombolnya menyebut yang benar-benar terjadi — "kabari kandidat"
-                  hanya kalau aplikasi memang mengirim email ke kandidat. */}
-              {sibuk
-                ? 'Menyimpan…'
-                : saluran === 'EMAIL'
-                  ? `Simpan & kabari kandidat + ${penilai.length} penilai`
-                  : saluran === 'WHATSAPP'
-                    ? `Simpan${penilai.length > 0 ? ` & kirim ke ${penilai.length} penilai` : ''} & buka antrean WhatsApp`
-                    : penilai.length > 0
-                      ? `Simpan jadwal & kirim ke ${penilai.length} penilai`
-                      : 'Simpan jadwal'}
+              {labelUtama}
             </button>
           </>
         )}
