@@ -22,13 +22,12 @@ export const KELAS_ISIAN =
 export const KELAS_ISIAN_KANDIDAT = KELAS_ISIAN.replace('text-isi', 'text-base sm:text-isi');
 
 /**
- * Label isian & label bagian (mockup Oktober 2026, kelas `.lbl`): 11px 600,
- * HURUF BESAR berjarak .06em, cokelat tanah. Satu kelas, karena di mockup
- * kepala kotak isian di pop-up dan label bagian di kartu memang satu gaya —
- * label abu "uppercase tracking-wide" yang tertinggal dari tampilan lama
- * terbaca seperti kepala kolom tabel.
+ * Label isian & label bagian: 12px abu, huruf biasa (putaran 5, 20 November
+ * 2026 — keputusan pemilik: label HURUF BESAR cokelat dibuang serentak di
+ * semua layar HRD, mengikuti mockup pop-up pemilik). Dulu 11px 600 HURUF
+ * BESAR berjarak .06em cokelat tanah (mockup Oktober 2026, kelas `.lbl`).
  */
-export const KELAS_LABEL = 'text-label font-semibold uppercase tracking-label text-soil';
+export const KELAS_LABEL = 'text-meta font-medium text-tinta-redup';
 
 /**
  * Tautan di dalam kalimat: hijau utama, bergaris bawah, hijau tua saat
