@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import AksiKirim from './AksiKirim';
 import { PenandaLatihan } from './PenandaLatihan';
 import { TumpukSoal } from './TumpukSoal';
+import { DeretNomor } from './DeretNomor';
 import { PesanKoneksi, useKoneksiWaktu } from './KoneksiWaktu';
 import { bacaPerangkatLain, headerPerangkat, PesanPerangkatLain } from './perangkat';
 import { TandaMemeriksaWaktu, useJagaWaktu } from './jaga-waktu';
@@ -310,10 +311,11 @@ export default function PapiRunner({
         )}
       />
 
-      <p className="mt-2 text-xs text-zinc-500">
-        Tekan pilihan yang sama untuk membatalkannya. Kalau kedua pernyataan terasa sama-sama
-        cocok atau sama-sama kurang cocok, pilih yang paling mendekati.
-      </p>
+      {/* Kalimat "Tekan pilihan yang sama… pilih yang paling mendekati" tidak
+          lagi diulang di bawah SETIAP soal (20 November 2026): "pilih yang
+          paling mendekati" pindah ke petunjuk sebelum Mulai (`page.tsx`,
+          `catatanTambahan`), dan cara membatalkan cukup ditemukan dengan
+          menekan — pilihan lain langsung menggantinya. */}
 
       {notice && <p className="mt-3 rounded bg-amber-50 p-3 text-sm text-amber-800">{notice}</p>}
 
@@ -330,29 +332,22 @@ export default function PapiRunner({
         onLompat={() => setIndex(firstUnanswered === -1 ? index : firstUnanswered)}
       />
 
-      {/* 90 kotak navigasi sengaja tetap ditampilkan supaya kandidat bisa
-          melihat sekaligus soal mana yang masih kosong. */}
-      <nav className="mt-3 flex flex-wrap gap-1" aria-label="Navigasi soal">
-        {items.map((it, i) => {
+      {/* 90 kotak navigasi: ringkasannya selalu terlihat, kotaknya dilipat
+          (20 November 2026) — di HP terbuka ia memakan dua layar per soal. */}
+      <DeretNomor
+        label="Navigasi soal"
+        daftar={items.map((it, i) => {
           const done = Boolean(answers[it.id]);
-          return (
-            <button
-              key={it.id}
-              onClick={() => setIndex(i)}
-              aria-label={`Soal ${it.itemNumber}${done ? ', sudah dijawab' : ', belum dijawab'}`}
-              className={`h-7 w-7 rounded text-[11px] font-medium tabular-nums ${
-                i === index
-                  ? 'bg-zinc-900 text-white'
-                  : done
-                    ? 'bg-brand-100 text-brand-700'
-                    : 'bg-zinc-200 text-zinc-600'
-              }`}
-            >
-              {it.itemNumber}
-            </button>
-          );
+          return {
+            kunci: it.id,
+            nomor: it.itemNumber,
+            aktif: i === index,
+            keadaan: done ? 'sudah' : 'belum',
+            ket: done ? 'sudah dijawab' : 'belum dijawab',
+            pilih: () => setIndex(i),
+          };
         })}
-      </nav>
+      />
     </main>
   );
 }

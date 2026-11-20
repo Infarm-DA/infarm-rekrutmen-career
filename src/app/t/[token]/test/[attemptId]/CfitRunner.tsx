@@ -23,6 +23,7 @@ import {
 } from '@/lib/simpan-berurut';
 import { kirimJawaban, KotakMasihDikirim, salinanTersisa, useSelesaiAman } from './kirim-jawaban';
 import { GambarSoalCfit } from './GambarSoalCfit';
+import { DeretNomor } from './DeretNomor';
 import { kelasTombol } from '@/app/hrd/_ui/Tombol';
 import { PemutarVideo } from '@/app/_ui/PemutarVideo';
 import type { SumberVideo } from '@/lib/video-youtube';
@@ -832,15 +833,29 @@ export default function CfitRunner({
         </div>
       </header>
 
-      <p className="mb-3 rounded border border-brand-300 bg-brand-50 p-3 text-sm text-brand-800">
-        <strong>
-          Bagian {berjalan.nomor} · {berjalan.label}
-        </strong>{' '}
-        — {soalBagian.length} soal.{' '}
-        {tanpaWaktu
-          ? 'Waktunya tidak berjalan di latihan. Tekan "Lanjut" di bawah kalau bagian ini sudah selesai direkam.'
-          : 'Begitu waktunya habis, bagian ini tertutup dan tidak bisa dibuka lagi.'}
-      </p>
+      {/* Kotak bagian HANYA di soal PERTAMA tiap bagian (20 November 2026).
+          Dulu tampil di atas SETIAP soal — di HP 360 px ia mendorong gambar
+          soal ke bawah dan, karena isinya selalu sama, berhenti dibaca setelah
+          soal kedua. Nomor dan nama bagian tetap ada di kepala halaman.
+
+          Petunjuk menjawab bagian satu-huruf ikut pindah ke sini (sebelumnya
+          satu kalimat di atas pilihan huruf pada setiap soal). Kalimatnya dari
+          HRD (14 September / 12 November 2026); yang dibuang dari bentuk 12
+          November hanya "Tekan pilihan yang sama untuk membatalkan, atau pilih
+          huruf lain untuk mengganti" — cara kerjanya tetap sama (`pilih()`).
+          Bagian dua huruf tetap TANPA kalimat menjawab (keputusan HRD). */}
+      {index === 0 && (
+        <p className="mb-3 rounded border border-brand-300 bg-brand-50 p-3 text-sm text-brand-800">
+          <strong>
+            Bagian {berjalan.nomor} · {berjalan.label}
+          </strong>{' '}
+          — {soalBagian.length} soal.{' '}
+          {perluHuruf > 1 ? '' : 'Pilih satu jawaban sesuai huruf yang tergambar. '}
+          {tanpaWaktu
+            ? 'Waktunya tidak berjalan di latihan. Tekan "Lanjut" di bawah kalau bagian ini sudah selesai direkam.'
+            : 'Begitu waktunya habis, bagian ini tertutup dan tidak bisa dibuka lagi.'}
+        </p>
+      )}
 
       <figure className="rounded-lg border border-zinc-200 bg-white p-3">
         <div
@@ -881,17 +896,19 @@ export default function CfitRunner({
           menyampaikannya sekarang naskah petunjuk tes dan video instruksi
           bagiannya. Kalimatnya diganti 12 November 2026 (persetujuan HRD):
           "menghapusnya" keliru, huruf lain MENGGANTI jawaban (lihat `pilih()`). */}
-      {perluHuruf > 1 ? (
-        <div className="mt-4" />
-      ) : (
-        <p className="mt-4 mb-2 text-sm text-zinc-600">
-          Pilih satu jawaban sesuai huruf yang tergambar. Tekan pilihan yang sama untuk membatalkan,
-          atau pilih huruf lain untuk mengganti.
-        </p>
-      )}
+      {/* Sejak 20 November 2026 kalimat itu tampil sekali, di kotak bagian di
+          atas (soal pertama) — lihat catatan di sana. */}
+      <div className="mt-4" />
 
       <TandaMemeriksaWaktu tampil={kunciWaktu} />
-      <div className="flex flex-wrap gap-2">
+      {/* Huruf a–f SATU BARIS sama lebar (20 November 2026). Dulu `flex-wrap`
+          dengan kotak 56 px: di HP 360 px enam huruf terbagi 5 + 1, dan huruf
+          f menggantung sendirian di baris kedua. Kolomnya sebanyak pilihan,
+          masing-masing paling lebar 56 px — di layar sempit menyusut rata. */}
+      <div
+        className="grid gap-2"
+        style={{ gridTemplateColumns: `repeat(${item.opsi.length}, minmax(0, 3.5rem))` }}
+      >
         {item.opsi.map((opsi) => {
           const aktif = dipilihIni.includes(opsi);
           return (
@@ -901,7 +918,7 @@ export default function CfitRunner({
               onClick={() => pilih(opsi)}
               disabled={kunciWaktu || !gambarSiap[item.id]}
               aria-pressed={aktif}
-              className={`h-14 w-14 rounded-lg border text-lg font-semibold transition disabled:opacity-40 ${
+              className={`h-14 w-full rounded-lg border text-lg font-semibold transition disabled:opacity-40 ${
                 aktif
                   ? 'border-brand-500 bg-brand-600 text-white ring-1 ring-brand-500'
                   : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300 hover:bg-zinc-50'
@@ -966,12 +983,15 @@ export default function CfitRunner({
             )}
           </p>
           {rincianBelumLengkap}
-          <div className="mt-3 flex flex-wrap justify-end gap-2">
+          {/* Di HP kedua tombol bertumpuk selebar penuh, tombol hijau di atas
+              (20 November 2026): sebaris, "Batal, saya periksa lagi" dan
+              "Ya, kirim jawaban" saling mendorong sampai terlipat. */}
+          <div className="mt-3 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <button
               type="button"
               onClick={() => setTanyaLanjut(false)}
               disabled={memulai || mengirim}
-              className={kelasTombol('sekunder', 'sedang', 'disabled:opacity-50')}
+              className={kelasTombol('sekunder', 'sedang', 'w-full disabled:opacity-50 sm:w-auto')}
             >
               Batal, saya periksa lagi
             </button>
@@ -985,7 +1005,7 @@ export default function CfitRunner({
                   void tutupBagian(nomorBerjalan);
                 }}
                 disabled={memulai}
-                className={kelasTombol('utama', 'sedang', 'disabled:opacity-50')}
+                className={kelasTombol('utama', 'sedang', 'w-full disabled:opacity-50 sm:w-auto')}
               >
                 {memulai ? 'Menyiapkan…' : `Ya, lanjut ke bagian ${bagianSesudahIni}`}
               </button>
@@ -994,7 +1014,7 @@ export default function CfitRunner({
                 type="button"
                 onClick={() => void kirimLebihAwal()}
                 disabled={mengirim}
-                className={kelasTombol('utama', 'sedang', 'disabled:opacity-50')}
+                className={kelasTombol('utama', 'sedang', 'w-full disabled:opacity-50 sm:w-auto')}
               >
                 {mengirim ? 'Mengirim…' : 'Ya, kirim jawaban'}
               </button>
@@ -1002,12 +1022,16 @@ export default function CfitRunner({
           </div>
         </div>
       ) : (
-        <div className="mt-6 flex flex-wrap items-start justify-between gap-3">
+        /* Dua tombol SAMA LEBAR di HP (20 November 2026). "Lanjut ke bagian
+           N" / "Kirim jawaban" tetap menggantikan Berikutnya di soal terakhir
+           bagian, dan kalimat "tidak wajib" jadi satu baris utuh di bawahnya
+           — dulu terjepit rata kanan di samping tombolnya. */
+        <div className="mt-6 grid grid-cols-2 gap-2">
           <button
             type="button"
             onClick={() => setIndex((i) => Math.max(0, i - 1))}
             disabled={index === 0}
-            className={kelasTombol('sekunder', 'sedang', 'disabled:opacity-40')}
+            className={kelasTombol('sekunder', 'sedang', 'w-full disabled:opacity-40')}
           >
             Sebelumnya
           </button>
@@ -1015,7 +1039,7 @@ export default function CfitRunner({
             <button
               type="button"
               onClick={() => setIndex((i) => Math.min(soalBagian.length - 1, i + 1))}
-              className={kelasTombol('utama', 'sedang')}
+              className={kelasTombol('utama', 'sedang', 'w-full')}
             >
               Berikutnya
             </button>
@@ -1025,50 +1049,52 @@ export default function CfitRunner({
              * berjalan, jadi tanpa tombol ini HRD terjebak di bagian pertama
              * dan tiga video instruksi sisanya tidak bisa direkam.
              */
-            <div className="flex flex-col items-end gap-1.5">
-              <button
-                type="button"
-                onClick={lanjutSimulasi}
-                disabled={memulai}
-                className={kelasTombol('utama', 'sedang', 'disabled:opacity-50')}
-              >
-                {memulai
-                  ? 'Menyiapkan…'
-                  : bagianSesudahIni === null
-                    ? 'Selesai latihan'
-                    : `Lanjut ke bagian ${bagianSesudahIni}`}
-              </button>
-              <p className="max-w-xs text-right text-xs text-amber-900">
+            <button
+              type="button"
+              onClick={lanjutSimulasi}
+              disabled={memulai}
+              className={kelasTombol('utama', 'sedang', 'w-full disabled:opacity-50')}
+            >
+              {memulai
+                ? 'Menyiapkan…'
+                : bagianSesudahIni === null
+                  ? 'Selesai latihan'
+                  : `Lanjut ke bagian ${bagianSesudahIni}`}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setTanyaLanjut(true)}
+              disabled={memulai || mengirim}
+              className={kelasTombol('utama', 'sedang', 'w-full disabled:opacity-50')}
+            >
+              {bagianSesudahIni !== null ? `Lanjut ke bagian ${bagianSesudahIni}` : 'Kirim jawaban'}
+            </button>
+          )}
+          {index === soalBagian.length - 1 &&
+            (tanpaWaktu ? (
+              <p className="col-span-2 text-xs text-amber-900">
                 {bagianSesudahIni === null
                   ? 'Ini bagian terakhir. Menekan tombol ini mengakhiri latihan.'
                   : `Bagian ${berjalan.nomor} akan ditutup dan tidak bisa dibuka lagi — sama seperti yang dialami kandidat saat waktunya habis.`}
               </p>
-            </div>
-          ) : (
-            <div className="flex flex-col items-end gap-1.5">
-              <button
-                type="button"
-                onClick={() => setTanyaLanjut(true)}
-                disabled={memulai || mengirim}
-                className={kelasTombol('utama', 'sedang', 'disabled:opacity-50')}
-              >
-                {bagianSesudahIni !== null ? `Lanjut ke bagian ${bagianSesudahIni}` : 'Kirim jawaban'}
-              </button>
-              <p className="max-w-xs text-right text-xs text-zinc-500">
+            ) : (
+              <p className="col-span-2 text-meta text-tinta-redup">
                 {bagianSesudahIni !== null
-                  ? 'Tidak wajib. Bagian berpindah sendiri saat waktunya habis.'
-                  : 'Tidak wajib. Jawaban terkirim sendiri saat waktunya habis.'}
+                  ? 'Tidak wajib — bagian berpindah sendiri saat waktunya habis.'
+                  : 'Tidak wajib — jawaban terkirim sendiri saat waktunya habis.'}
               </p>
-            </div>
-          )}
+            ))}
         </div>
       )}
 
       {/* Navigasi HANYA soal bagian yang sedang berjalan. Bagian yang sudah lewat
           tidak digambar sama sekali — tombol mati akan ditekan berulang kali dan
-          membuat kandidat mengira aplikasinya macet. */}
-      <nav className="mt-4 flex flex-wrap gap-1" aria-label={`Soal bagian ${berjalan.nomor}`}>
-        {soalBagian.map((s, i) => {
+          membuat kandidat mengira aplikasinya macet. Dilipat sejak 20 November
+          2026 (`DeretNomor`), sama dengan tes lain. */}
+      <DeretNomor
+        label={`Soal bagian ${berjalan.nomor}`}
+        daftar={soalBagian.map((s, i) => {
           const banyak = (answers[s.id] ?? []).length;
           const sudah = banyak >= perluHuruf;
           /**
@@ -1078,32 +1104,20 @@ export default function CfitRunner({
            * ketemu lagi.
            */
           const separuhIni = banyak > 0 && !sudah;
-          return (
-            <button
-              key={s.id}
-              onClick={() => setIndex(i)}
-              aria-label={`Soal ${s.nomorDiBagian}${
-                sudah
-                  ? ', sudah dijawab'
-                  : separuhIni
-                    ? `, baru ${banyak} dari ${perluHuruf} huruf`
-                    : ', belum dijawab'
-              }`}
-              className={`h-7 w-7 rounded text-[11px] font-medium tabular-nums ${
-                i === index
-                  ? 'bg-zinc-900 text-white'
-                  : sudah
-                    ? 'bg-brand-100 text-brand-700'
-                    : separuhIni
-                      ? 'bg-amber-100 text-amber-800'
-                      : 'bg-zinc-200 text-zinc-600'
-              }`}
-            >
-              {s.nomorDiBagian}
-            </button>
-          );
+          return {
+            kunci: s.id,
+            nomor: s.nomorDiBagian,
+            aktif: i === index,
+            keadaan: sudah ? 'sudah' : separuhIni ? 'separuh' : 'belum',
+            ket: sudah
+              ? 'sudah dijawab'
+              : separuhIni
+                ? `baru ${banyak} dari ${perluHuruf} huruf`
+                : 'belum dijawab',
+            pilih: () => setIndex(i),
+          };
         })}
-      </nav>
+      />
 
       {/* Baris "Urutan bagian: …" DIBUANG (14 September 2026, keputusan HRD). */}
 

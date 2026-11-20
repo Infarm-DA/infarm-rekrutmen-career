@@ -1133,16 +1133,31 @@ export default function KraepelinGridRunner({
                 sebelumnya tidak dapat dibuka; tombol yang tetap ada membuat
                 sebagian kandidat memakainya dan sebagian tidak. Lihat catatan 5
                 di kepala berkas. */}
-            <p className="mt-2 text-center text-xs text-zinc-500">
-              Jawaban bisa juga ditekan lewat angka <span className="font-mono">0</span>–
-              <span className="font-mono">9</span> di papan ketik. PINDAH hanya lewat tombolnya.
-              Jawaban yang sudah dipilih tidak dapat diubah.
-            </p>
+            {/* DUA paragraf (papan ketik + "tidak ada tombol kirim" di kaki
+                halaman) diringkas jadi SATU kalimat di sini (20 November 2026).
+                Ketiadaan tombol kirim tetap DIKATAKAN — lihat catatan 6 di
+                kepala berkas — hanya lebih pendek. Tidak ada angka apa pun
+                tentang PINDAH atau bagian (keputusan HRD 28 Agustus 2026).
+                Keterangan papan ketik hanya di layar lebar: di HP tidak ada
+                papan ketik angka yang bisa dipakai. Dirender hanya selama masih
+                ada soal, jadi tidak membantah tombol "Kirim jawaban" sesudah
+                soal habis (T038). */}
+            {!tanpaWaktu && (
+              <p className="mt-2 text-center text-xs text-zinc-500">
+                Jawaban tidak dapat diubah. Tidak ada tombol kirim — jawaban terkirim sendiri saat
+                waktunya habis.
+                <span className="hidden sm:inline">
+                  {' '}
+                  Angka <span className="font-mono">0</span>–<span className="font-mono">9</span> di
+                  papan ketik juga bisa dipakai; PINDAH hanya lewat tombolnya.
+                </span>
+              </p>
+            )}
           </section>
         </>
       )}
 
-      <footer className="mt-8 border-t border-zinc-200 pt-4">
+      <footer className={tanpaWaktu && !habis && !menutup ? 'mt-8 border-t border-zinc-200 pt-4' : 'hidden'}>
         {/* "Baca ulang petunjuk" DIBUANG (14 September 2026, keputusan HRD).
             Petunjuknya sudah dibaca di layar sebelum tombol Mulai. */}
 
@@ -1185,14 +1200,9 @@ export default function KraepelinGridRunner({
               sendiri saat waktunya habis.
             </p>
           </div>
-        ) : !habis ? (
-          // T038 (17 November 2026): sesudah soal habis tombol "Kirim jawaban" di
-          // atas yang berlaku — kalimat "tidak ada tombol kirim" membantahnya.
-          <p className="text-center text-xs text-zinc-500">
-            Tidak ada tombol kirim. Kerjakan terus sampai waktunya habis. Jawaban Anda tersimpan
-            satu per satu dan terkirim sendiri saat waktu selesai.
-          </p>
         ) : null}
+        {/* Kalimat "Tidak ada tombol kirim…" untuk kandidat pindah ke bawah
+            deret jawaban, diringkas jadi satu kalimat (20 November 2026). */}
       </footer>
     </main>
   );

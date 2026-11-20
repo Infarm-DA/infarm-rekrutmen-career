@@ -50,10 +50,17 @@ export function infoPelaksanaan(k: KombinasiSesi): InfoPelaksanaan {
     'Selesaikan tes teknis sebelum masa berlaku link habis.',
     ...(k === 'KEDUANYA' ? ['Tes teknis terbuka setelah semua tes psikotes selesai.'] : []),
   ];
-  const bawahPsikotes = [
-    'Begitu sebuah tes psikotes dimulai, waktunya berjalan terus sampai habis, jadi selesaikan dulu sebelum berpindah ke tes berikutnya.',
-    'Batas waktu tes psikotes dihitung di server. Begitu waktu habis, jawaban Anda otomatis terkirim dan tes tidak dapat dibuka lagi. Jangan menutup browser saat mengerjakan.',
-  ];
+  /**
+   * Teks bawah DIRINGKAS jadi satu paragraf (20 November 2026). Panel
+   * "Informasi Penting" sudah menyebut bahwa waktu langsung berjalan dan tidak
+   * bisa dihentikan, dan sudah meminta tes dikerjakan berurutan; dua paragraf
+   * di bawah daftar yang mengulangnya membuat halaman 360 px menyebut hal yang
+   * sama empat kali. Yang tinggal di sini hanya yang BELUM disebut panel:
+   * jangan pindah tes di tengah jalan, dan apa yang terjadi saat waktunya habis.
+   * "Berurutan" sekarang cuma SATU kali di halaman, di panel (T049).
+   */
+  const bawahPsikotes =
+    'Selesaikan satu tes sebelum pindah ke tes berikutnya. Saat waktunya habis, jawaban terkirim otomatis dan tes itu tidak bisa dibuka lagi.';
 
   if (k === 'TES_TEKNIS') {
     return {
@@ -61,10 +68,9 @@ export function infoPelaksanaan(k: KombinasiSesi): InfoPelaksanaan {
       naskahPsikotes: false,
       tandaiUntukPsikotes: false,
       poinTesTeknis,
-      teksBawah: [
-        'Isi formulir data diri dulu, lalu kerjakan tes teknis.',
-        `Tes teknis tidak punya batas waktu selain masa berlaku link. Jawaban tersimpan otomatis selama Anda mengetik, dan baru terkirim saat Anda menekan tombol kirim.`,
-      ],
+      // Paragraf kedua (batas waktu, tersimpan otomatis) dibuang — isinya sama
+      // persis dengan poin tes teknis di panel.
+      teksBawah: ['Isi formulir data diri dulu, lalu kerjakan tes teknis.'],
     };
   }
   if (k === 'KEDUANYA') {
@@ -73,10 +79,7 @@ export function infoPelaksanaan(k: KombinasiSesi): InfoPelaksanaan {
       naskahPsikotes: true,
       tandaiUntukPsikotes: true,
       poinTesTeknis,
-      teksBawah: [
-        'Kerjakan tes secara **berurutan**, dari nomor paling atas. ' + bawahPsikotes[0] + ' Tes teknis terbuka setelah semua tes psikotes selesai.',
-        bawahPsikotes[1],
-      ],
+      teksBawah: [bawahPsikotes.replace('satu tes', 'satu tes psikotes') + ' Tes teknis terbuka setelah semua tes psikotes selesai.'],
     };
   }
   return {
@@ -84,9 +87,6 @@ export function infoPelaksanaan(k: KombinasiSesi): InfoPelaksanaan {
     naskahPsikotes: true,
     tandaiUntukPsikotes: false,
     poinTesTeknis: [],
-    teksBawah: [
-      'Kerjakan tes secara **berurutan**, dari nomor paling atas. Begitu sebuah tes dimulai, waktunya berjalan terus sampai habis, jadi selesaikan dulu sebelum berpindah ke tes berikutnya.',
-      'Batas waktu dihitung di server. Begitu waktu habis, jawaban Anda otomatis terkirim dan tes tidak dapat dibuka lagi. Jangan menutup browser saat mengerjakan.',
-    ],
+    teksBawah: [bawahPsikotes],
   };
 }

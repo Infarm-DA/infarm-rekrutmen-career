@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import AksiKirim from './AksiKirim';
 import { PenandaLatihan } from './PenandaLatihan';
 import { TumpukSoal } from './TumpukSoal';
+import { DeretNomor } from './DeretNomor';
 import { PesanKoneksi, useKoneksiWaktu } from './KoneksiWaktu';
 import { bacaPerangkatLain, headerPerangkat, PesanPerangkatLain } from './perangkat';
 import { TandaMemeriksaWaktu, useJagaWaktu } from './jaga-waktu';
@@ -322,8 +323,23 @@ export default function BelbinRunner({
                         locked ? 'opacity-50' : ''
                       }`}
                     >
-                      <p className="text-sm">{opt.statement}</p>
-                      <div className="mt-2 flex flex-wrap items-center gap-1">
+                      {/* "hapus" pindah ke baris pernyataan, dan angka 1–10 jadi kisi
+                          5 + 5 di HP (10 sebaris di layar lebar) — 20 November 2026.
+                          Dulu angkanya terlipat 7 + 3 di layar 360 px dan
+                          "hapus" menempel di ekor baris kedua. */}
+                      <div className="flex items-start justify-between gap-3">
+                        <p className="text-sm">{opt.statement}</p>
+                        <button
+                          type="button"
+                          onClick={() => setPoints(opt.optionKey, 0)}
+                          aria-hidden={value > 0 ? undefined : true}
+                          tabIndex={value > 0 ? undefined : -1}
+                          className={`shrink-0 text-xs text-zinc-500 underline ${value > 0 ? '' : 'invisible'}`}
+                        >
+                          hapus
+                        </button>
+                      </div>
+                      <div className="mt-2 grid grid-cols-5 gap-1 sm:grid-cols-10">
                         {Array.from({ length: POINTS }, (_, i) => i + 1).map((n) => {
                           const disabled = locked || terkunci || n > value + sisa;
                           const active = value === n;
@@ -335,7 +351,7 @@ export default function BelbinRunner({
                               onClick={() => setPoints(opt.optionKey, active ? 0 : n)}
                               aria-pressed={active}
                               aria-label={`${n} poin untuk: ${opt.statement}`}
-                              className={`h-9 w-9 rounded text-sm font-medium tabular-nums transition ${
+                              className={`h-9 w-full rounded text-sm font-medium tabular-nums transition ${
                                 active
                                   ? 'bg-brand-600 text-white'
                                   : disabled
@@ -347,15 +363,6 @@ export default function BelbinRunner({
                             </button>
                           );
                         })}
-                        <button
-                          type="button"
-                          onClick={() => setPoints(opt.optionKey, 0)}
-                          aria-hidden={value > 0 ? undefined : true}
-                          tabIndex={value > 0 ? undefined : -1}
-                          className={`ml-1 text-xs text-zinc-500 underline ${value > 0 ? '' : 'invisible'}`}
-                        >
-                          hapus
-                        </button>
                       </div>
                     </li>
                   );
@@ -366,10 +373,11 @@ export default function BelbinRunner({
         }}
       />
 
-      <div className="mt-2 flex items-center justify-between gap-3">
-        <p className="text-xs text-zinc-500">
-          Tekan angka untuk memberi poin. Tekan angka yang sama untuk membatalkan.
-        </p>
+      {/* "Tekan angka untuk memberi poin…" tidak lagi diulang di bawah SETIAP
+          soal (20 November 2026) — pindah ke petunjuk sebelum Mulai
+          (`page.tsx`, `catatanTambahan`). Yang tinggal hanya tautan
+          pengosong, rata kanan. */}
+      <div className="mt-2 flex justify-end">
         <button
           onClick={reset}
           aria-hidden={used > 0 ? undefined : true}
@@ -401,26 +409,24 @@ export default function BelbinRunner({
         }}
       />
 
-      <nav className="mt-3 flex flex-wrap gap-1.5" aria-label="Navigasi soal">
-        {items.map((it, i) => {
-          const done = sum(answers[it.id]) === POINTS;
-          return (
-            <button
-              key={it.id}
-              onClick={() => setIndex(i)}
-              className={`h-8 w-8 rounded text-xs font-medium ${
-                i === index
-                  ? 'bg-zinc-900 text-white'
-                  : done
-                    ? 'bg-brand-100 text-brand-700'
-                    : 'bg-zinc-200 text-zinc-600'
-              }`}
-            >
-              {it.itemNumber}
-            </button>
-          );
+      {/* Deret nomor dilipat (20 November 2026). Soal yang sudah diberi poin
+          tapi belum genap 10 ditandai "separuh". */}
+      <DeretNomor
+        label="Navigasi soal"
+        daftar={items.map((it, i) => {
+          const jumlah = sum(answers[it.id]);
+          const done = jumlah === POINTS;
+          const separuh = !done && jumlah > 0;
+          return {
+            kunci: it.id,
+            nomor: it.itemNumber,
+            aktif: i === index,
+            keadaan: done ? 'sudah' : separuh ? 'separuh' : 'belum',
+            ket: done ? 'sudah 10 poin' : separuh ? `baru ${jumlah} dari ${POINTS} poin` : 'belum diisi',
+            pilih: () => setIndex(i),
+          };
         })}
-      </nav>
+      />
     </main>
   );
 }

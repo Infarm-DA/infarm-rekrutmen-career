@@ -95,7 +95,7 @@ export default async function SessionLandingPage({ params }: { params: { token: 
   );
 
   return (
-    <main className="mx-auto min-h-screen max-w-7xl p-6">
+    <main className="mx-auto min-h-screen max-w-7xl p-4 sm:p-6">
       <LogoKandidat className="mb-6" />
       <PemberitahuanVersi className="mb-6" />
       {/* DUA KOLOM SAMA LEBAR (15 September 2026, permintaan HRD): daftar tes di
@@ -298,33 +298,37 @@ function InfoPelaksanaan({ info }: { info: InfoPelaksanaanTes }) {
           {/* Judul bagian menonjol (31 Oktober 2026, uji manual 9i): tanpa itu instruksi
               psikotes dan tes teknis terbaca menyaru jadi satu daftar. */}
           {info.tandaiUntukPsikotes && <JudulBagianInfo>Tes psikotes</JudulBagianInfo>}
+          {/* DIRINGKAS jadi EMPAT butir (20 November 2026, uji manual HP 360 px).
+              Naskah 12 November memuat enam butir + kotak hijau ⏱️ + dua butir
+              tambahan, dan "waktu langsung berjalan / tidak bisa dihentikan /
+              pastikan siap" tersebut empat kali. Isinya tidak ada yang hilang:
+              batas waktu tanpa sisa waktu (1), tombol & waktu yang tidak bisa
+              dihentikan + tidak bisa diulang (2), siap sebelum mulai + jangan
+              keluar-masuk aplikasi (3, tambahan HRD 21 September), urutan +
+              ikuti petunjuk (4). "Secara berurutan" hanya di sini (T049). Nama
+              tombol tetap persis tulisan tombolnya — kandidat mencari bunyi
+              yang sama. Aplikasi tidak mengunci urutan maupun mencatat
+              keluar-masuk aplikasi — keduanya permintaan. */}
           <ol className="mt-2 list-decimal space-y-1.5 pl-5">
-            <li>Setiap tes punya batas waktu pengerjaan yang sudah ditetapkan{psi}.</li>
-            <li>Sisa waktu tidak ditampilkan selama tes berlangsung{psi}.</li>
             <li>
-              Pastikan Anda sudah siap dan punya cukup waktu sebelum menekan tombol{' '}
-              <strong>“Mulai tes sekarang” / “Mulai bagian 1”</strong>
-              {psi}.
+              Setiap tes punya batas waktu{psi}, tapi sisa waktunya tidak ditampilkan selama tes
+              berlangsung.
             </li>
             <li>
-              Begitu tombol “Mulai tes sekarang” / “Mulai bagian 1” ditekan{psi},{' '}
-              <strong>waktu pengerjaan langsung berjalan.</strong>
+              Begitu tombol <strong>“Mulai tes sekarang” / “Mulai bagian 1”</strong> ditekan{psi},{' '}
+              <strong>waktu langsung berjalan dan tidak bisa dihentikan.</strong> Tes yang sudah
+              dimulai tidak bisa diulang.
             </li>
             <li>
-              Tes yang sudah dimulai tidak bisa diulang. Pastikan koneksi internet dan kondisi
-              Anda sudah siap sebelum mulai.
+              Sebelum menekannya, pastikan koneksi internet stabil dan waktu Anda cukup. Selama
+              mengerjakan, <strong>jangan keluar-masuk ke aplikasi lain</strong>, misalnya untuk
+              membalas pesan.
             </li>
             <li>
-              Ikuti petunjuk di setiap tes dan kerjakan sesuai ketentuannya.
+              Kerjakan tes <strong>secara berurutan</strong>, dari nomor paling atas, dan ikuti
+              petunjuk di setiap tes.
             </li>
           </ol>
-
-          <p className="mt-4 rounded-lg bg-brand-50 p-3 text-tinta">
-            ⏱️ Pastikan Anda benar-benar siap sebelum menekan{' '}
-            <strong>“Mulai tes sekarang” / “Mulai bagian 1”</strong>
-            {psi}. Begitu tombol ditekan, pengerjaan langsung dimulai dan waktunya tidak bisa
-            dihentikan.
-          </p>
         </>
       )}
 
@@ -341,24 +345,6 @@ function InfoPelaksanaan({ info }: { info: InfoPelaksanaanTes }) {
             ))}
           </ul>
         </>
-      )}
-
-      {/* Tambahan di luar naskah 15 September (21 September 2026, tanggapan HRD
-          atas masukan uji coba no. 11 & 14). Ditaruh sesudah kotak hijau,
-          bukan disisipkan ke daftar bernomor HRD, supaya naskah aslinya tetap
-          terbaca utuh. Aplikasi tidak mengunci urutan maupun mencatat peserta
-          yang keluar-masuk aplikasi — keduanya hanya permintaan. Hanya kalau
-          ada psikotes: keduanya soal tes yang dihitung waktunya. */}
-      {info.naskahPsikotes && (
-        <ul className="mt-3 list-disc space-y-1.5 pl-5">
-          <li>
-            Kerjakan tes <strong>secara berurutan</strong>, dari nomor paling atas.
-          </li>
-          <li>
-            Selama mengerjakan, mohon <strong>jangan keluar-masuk ke aplikasi lain</strong>, misalnya
-            untuk membalas pesan.
-          </li>
-        </ul>
       )}
 
       <p className="mt-3">Semangat mengerjakan dan semoga lancar! ✨</p>

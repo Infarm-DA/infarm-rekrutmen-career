@@ -157,7 +157,7 @@ export default async function TestPage({
     // melayani bundel lama sampai tesnya selesai.
     return (
       <>
-        <div className="mx-auto max-w-2xl px-6">
+        <div className="mx-auto max-w-2xl px-4 sm:px-6">
           <PemberitahuanVersi className="mt-6" />
         </div>
         <StartPanel
@@ -178,6 +178,16 @@ export default async function TestPage({
           // petunjuknya sudah memuat "Ringkasan" berisi aturan yang sama persis,
           // dan dua daftar berjajar membuat orang mengira ada dua aturan.
           catatan={bagianCfit.length > 0 ? [] : undefined}
+          // Cara memilih yang dulu diulang di bawah SETIAP soal (20 November 2026).
+          // Ditulis di kode, bukan di petunjuk database: ia keterangan layar
+          // (cara menekan tombolnya), bukan naskah tes HRD.
+          catatanTambahan={
+            def.type === TestType.PAPI_KOSTICK
+              ? ['Kalau kedua pernyataan terasa sama-sama cocok atau sama-sama kurang cocok, pilih yang paling mendekati.']
+              : def.type === TestType.BELBIN
+                ? ['Tekan angka untuk memberi poin. Tekan angka yang sama untuk membatalkan.']
+                : undefined
+          }
         />
       </>
     );

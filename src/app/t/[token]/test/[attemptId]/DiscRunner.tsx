@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import AksiKirim from './AksiKirim';
 import { PenandaLatihan } from './PenandaLatihan';
 import { TumpukSoal } from './TumpukSoal';
+import { DeretNomor } from './DeretNomor';
 import { PesanKoneksi, useKoneksiWaktu } from './KoneksiWaktu';
 import { bacaPerangkatLain, headerPerangkat, PesanPerangkatLain } from './perangkat';
 import { TandaMemeriksaWaktu, useJagaWaktu } from './jaga-waktu';
@@ -326,10 +327,10 @@ export default function DiscRunner({
         }}
       />
 
-      <p className="mt-2 text-xs text-zinc-500">
-        Pilih satu pernyataan yang <strong>paling</strong> menggambarkan Anda dan satu yang{' '}
-        <strong>kurang</strong> menggambarkan Anda.
-      </p>
+      {/* Kalimat "Pilih satu yang paling… satu yang kurang…" tidak lagi diulang
+          di bawah SETIAP blok (20 November 2026): petunjuk sebelum Mulai sudah
+          memuatnya (PALING/KURANG ditebalkan), dan kepala kolom di atas
+          pernyataan menyebut kedua kolom itu pada setiap blok. */}
 
       {notice && <p className="mt-3 rounded bg-amber-50 p-3 text-sm text-amber-800">{notice}</p>}
 
@@ -352,27 +353,25 @@ export default function DiscRunner({
         }}
       />
 
-      <nav className="mt-3 flex flex-wrap gap-1.5" aria-label="Navigasi blok">
-        {items.map((it, i) => {
+      {/* Deret nomor dilipat (20 November 2026), sama dengan PAPI & Belbin.
+          Blok yang baru terisi satu kolom ditandai "separuh". */}
+      <DeretNomor
+        label="Navigasi blok"
+        satuan="blok"
+        daftar={items.map((it, i) => {
           const a = answers[it.id];
-          const done = a?.most && a?.least;
-          return (
-            <button
-              key={it.id}
-              onClick={() => setIndex(i)}
-              className={`h-8 w-8 rounded text-xs font-medium ${
-                i === index
-                  ? 'bg-zinc-900 text-white'
-                  : done
-                    ? 'bg-brand-100 text-brand-700'
-                    : 'bg-zinc-200 text-zinc-600'
-              }`}
-            >
-              {it.itemNumber}
-            </button>
-          );
+          const done = Boolean(a?.most && a?.least);
+          const separuh = !done && Boolean(a?.most || a?.least);
+          return {
+            kunci: it.id,
+            nomor: it.itemNumber,
+            aktif: i === index,
+            keadaan: done ? 'sudah' : separuh ? 'separuh' : 'belum',
+            ket: done ? 'sudah diisi' : separuh ? 'baru satu kolom' : 'belum diisi',
+            pilih: () => setIndex(i),
+          };
         })}
-      </nav>
+      />
     </main>
   );
 }

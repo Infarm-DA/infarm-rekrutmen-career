@@ -14,10 +14,10 @@ import { kelasTombol } from '@/app/hrd/_ui/Tombol';
  * sama-sama hijau begitu semua terisi, dan kandidat tidak tahu harus menekan
  * yang mana.
  *
- * | Keadaan        | Hijau            | Garis                     |
- * |----------------|------------------|---------------------------|
- * | belum lengkap  | Berikutnya       | Sebelumnya                |
- * | sudah lengkap  | Selesai & kirim  | Sebelumnya · Berikutnya   |
+ * | Keadaan        | Hijau                                 | Garis                     |
+ * |----------------|---------------------------------------|---------------------------|
+ * | belum lengkap  | Berikutnya (soal terakhir: Ke soal yang kosong) | Sebelumnya      |
+ * | sudah lengkap  | Selesai & kirim (baris sendiri)       | Sebelumnya · Berikutnya   |
  *
  * Tiga aturan lama yang tetap dipegang:
  *
@@ -33,10 +33,16 @@ import { kelasTombol } from '@/app/hrd/_ui/Tombol';
  *     sehingga kandidat yang mengisi tidak berurutan harus menyusuri kembali
  *     sampai nomor 90 hanya untuk menemukannya.
  *
- * Kotak kuning "Anda belum selesai mengerjakan" beserta tombol hijau "Periksa
- * yang belum terisi" diganti SATU baris kecil bertautan (27 Oktober 2026):
- * deret nomor di bawahnya sudah menandai mana yang kosong, dan kotak sebesar
- * itu yang tampil sejak soal pertama terbaca seperti kesalahan.
+ * Tata letak HP (20 November 2026, contoh tampilan B2): dua tombol pindah sama
+ * lebar di baris pertama, tombol kirim di BARIS SENDIRI selebar penuh — tiga
+ * tombol sebaris di layar 360 px berjejal, dan "Mengirim…" mendorong yang lain
+ * terlipat. Di soal terakhir yang belum lengkap, tombol hijau tidak pernah mati
+ * tanpa arah: ia jadi "Ke soal yang kosong".
+ *
+ * Baris keadaannya tidak lagi menyebut ANGKA (20 November 2026): jumlah yang
+ * belum diisi sudah tertulis di ringkasan deret nomor (`DeretNomor`), dan dua
+ * angka yang sama di dua tempat terbaca seperti dua hal. `sisa` tetap diterima
+ * supaya pemanggil tidak perlu disentuh.
  *
  * Perlu diingat: aturan nomor 2 hanya berlaku pada pengiriman yang ditekan
  * kandidat. Jawaban yang kehabisan waktu tetap terkirim otomatis apa adanya,
@@ -49,7 +55,6 @@ export default function AksiKirim({
   onSebelumnya,
   onBerikutnya,
   lengkap,
-  sisa,
   satuan,
   sedang,
   onKirim,
@@ -60,7 +65,7 @@ export default function AksiKirim({
   onSebelumnya: () => void;
   onBerikutnya: () => void;
   lengkap: boolean;
-  /** Berapa soal/blok yang belum lengkap. */
+  /** Berapa soal/blok yang belum lengkap (tidak lagi ditampilkan di sini). */
   sisa: number;
   /** "soal" untuk PAPI & Belbin, "blok" untuk DISC. */
   satuan: string;
@@ -69,63 +74,54 @@ export default function AksiKirim({
   /** Melompat ke soal pertama yang belum lengkap. */
   onLompat: () => void;
 }) {
+  const keKosong = !lengkap && !bisaMaju;
   return (
     <>
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={onSebelumnya}
-            disabled={!bisaMundur}
-            className={kelasTombol('sekunder', 'sedang', 'disabled:opacity-40')}
-          >
-            Sebelumnya
-          </button>
-          {lengkap && (
-            <button
-              type="button"
-              onClick={onBerikutnya}
-              disabled={!bisaMaju}
-              className={kelasTombol('sekunder', 'sedang', 'disabled:opacity-40')}
-            >
-              Berikutnya
-            </button>
-          )}
-        </div>
-
+      <div className="mt-6 grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          onClick={onSebelumnya}
+          disabled={!bisaMundur}
+          className={kelasTombol('sekunder', 'sedang', 'w-full disabled:opacity-40')}
+        >
+          Sebelumnya
+        </button>
         {lengkap ? (
-          <button
-            type="button"
-            onClick={onKirim}
-            disabled={sedang}
-            className={kelasTombol('utama', 'sedang')}
-          >
-            {sedang ? 'Mengirim…' : 'Selesai & kirim'}
-          </button>
-        ) : (
           <button
             type="button"
             onClick={onBerikutnya}
             disabled={!bisaMaju}
-            className={kelasTombol('utama', 'sedang', 'disabled:opacity-40')}
+            className={kelasTombol('sekunder', 'sedang', 'w-full disabled:opacity-40')}
           >
             Berikutnya
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={keKosong ? onLompat : onBerikutnya}
+            className={kelasTombol('utama', 'sedang', 'w-full')}
+          >
+            {keKosong ? 'Ke soal yang kosong' : 'Berikutnya'}
+          </button>
+        )}
+        {lengkap && (
+          <button
+            type="button"
+            onClick={onKirim}
+            disabled={sedang}
+            className={kelasTombol('utama', 'sedang', 'col-span-2 w-full')}
+          >
+            {sedang ? 'Mengirim…' : 'Selesai & kirim'}
           </button>
         )}
       </div>
 
-      <p role="status" className="mt-4 text-meta">
-        {lengkap ? (
-          <span className="text-brand-800">Semua {satuan} sudah terisi.</span>
-        ) : (
-          <span className="text-amber-900">
-            {sisa} {satuan} belum terisi. Tombol kirim muncul setelah semua terisi.{' '}
-            <button type="button" onClick={onLompat} className="font-medium text-brand-600 underline hover:text-brand-750">
-              Buka yang kosong
-            </button>
-          </span>
-        )}
-      </p>
+      {/* Ketiadaan tombol kirim tetap DIKATAKAN (aturan 1), satu kalimat pendek. */}
+      {!lengkap && (
+        <p role="status" className="mt-3 text-meta text-tinta-redup">
+          Tombol kirim muncul setelah semua {satuan} terisi.
+        </p>
+      )}
     </>
   );
 }
