@@ -366,8 +366,6 @@ async function bacaLamaran(id: string) {
       testSession: {
         select: {
           invitedEmail: true,
-          // Link baru (`ulang`): pratinjau {{batas_link}} memakai masa berlaku SESI ini.
-          expiresAt: true,
           candidate: { select: { fullName: true, email: true, phone: true } },
         },
       },
@@ -449,16 +447,6 @@ async function siapkan(
       posisi,
       positionId: l.positionId,
       halangan,
-      /**
-       * Link BARU dari sesi yang sudah ada (keputusan pemilik 20 November 2026):
-       * pratinjau {{batas_link}} & {{isi_tes}} memakai SESINYA, nilai yang sama
-       * dengan yang dipakai KIRIM. Link pertama: null — jendela menghitung dari
-       * masa berlaku yang dipilih, dengan rumus `createTestSession()`.
-       */
-      sesiUlang:
-        jenis === 'PSIKOTES' && ulang && l.testSessionId && sesi
-          ? { berlakuSampai: sesi.expiresAt.toISOString(), isiTes: await isiTesSesi(l.testSessionId) }
-          : null,
     });
   }
 
@@ -741,7 +729,7 @@ async function kirimSatu(
     if (h || !l.testSessionId) throw new KirimanError(h ?? 'Belum punya link psikotes.');
     const sesi = await prisma.testSession.findUniqueOrThrow({
       where: { id: l.testSessionId },
-      select: { id: true, tokenId: true, expiresAt: true },
+      select: { id: true, tokenId: true },
     });
     const link = rebuildCandidateLink(sesi.tokenId);
     if (b.saluran === 'EMAIL') {
@@ -750,17 +738,7 @@ async function kirimSatu(
       const tujuan = (l.testSession ? emailKandidat(l.testSession) : null) ?? l.applicantEmail;
       const email =
         (await jatahEmailHabis(nama ?? tujuan)) ??
-        (await kirimUndanganTest({
-          ke: tujuan,
-          nama,
-          link,
-          posisi,
-          teks: terisi.teks,
-          perihal,
-          isiTes,
-          // {{batas_link}} (20 November 2026): link baru memakai masa berlaku sesinya.
-          berlakuSampai: sesi.expiresAt,
-        }));
+        (await kirimUndanganTest({ ke: tujuan, nama, link, posisi, teks: terisi.teks, perihal, isiTes }));
       await catatKirim({
         jenis: JenisSurat.UNDANGAN_TEST,
         sasaranId: sesi.id,

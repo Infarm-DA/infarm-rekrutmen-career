@@ -7,7 +7,7 @@ import SMTPConnection from 'nodemailer/lib/smtp-connection';
 import { BATAS_SMTP, bolehUlangSmtp, type FaseSmtp } from './smtp-ulang';
 import { naskahUndanganTesEmail, pasangTautan, PERIHAL_UNDANGAN_TES } from './naskah-undangan';
 import { tanpaFormat } from './format-pesan';
-import { isiBatasLink, isiTemplateKiriman, tulisBatasLink, type PenandaTes } from './template-kiriman';
+import { isiTemplateKiriman, type PenandaTes } from './template-kiriman';
 import { penolakanAktif, readSmtpEnv, suratDitahan } from './env';
 import { alasanDitahanUji, alihkanSurat, pesertaKalender, type SuratUji } from './surat-uji';
 import { naskahPenolakan, naskahScreeningEmail } from './template-kiriman';
@@ -348,10 +348,9 @@ export async function kirimUndanganTest(args: {
   nama: string | null;
   link: string;
   /**
-   * Sebutan lowongannya, dari `sebutanPosisi()`. Menggantikan `namaTest`
-   * (14 September 2026): naskah bawaannya sama dengan WhatsApp, yang menyebut
-   * posisi dan tidak menyebut nama tes. Tanggal batas kembali disebut sejak
-   * 20 November 2026 — lihat `berlakuSampai`.
+   * Sebutan lowongannya, dari `sebutanPosisi()`. Menggantikan `berlakuSampai`
+   * dan `namaTest` (14 September 2026): naskah bawaannya sekarang sama dengan
+   * WhatsApp, yang menyebut posisi dan tidak menyebut tanggal maupun nama tes.
    */
   posisi: string | null;
   /**
@@ -370,13 +369,6 @@ export async function kirimUndanganTest(args: {
    * `isi-tes-db.ts` yang menghitungnya.
    */
   isiTes: PenandaTes;
-  /**
-   * `expiresAt` sesi yang linknya dikirim — isi `{{batas_link}}` (keputusan
-   * pemilik 20 November 2026). WAJIB: tanggalnya dibaca SERVER dari sesi, tidak
-   * pernah dari browser, dan pemanggil yang lupa menyebutnya tidak lolos
-   * typecheck. Dipasang di titik yang sama dengan `{{link}}`.
-   */
-  berlakuSampai: Date;
 }): Promise<HasilKirim> {
   /**
    * Naskah bawaannya disusun `naskah-undangan.ts` — SATU sumber, dipakai juga
@@ -386,21 +378,18 @@ export async function kirimUndanganTest(args: {
    */
   const isiTes = args.isiTes;
   const badan = args.teks?.trim()
-    ? pasangTautan(isiBatasLink(isiTemplateKiriman(args.teks, isiTes).teks, args.berlakuSampai), args.link)
+    ? pasangTautan(isiTemplateKiriman(args.teks, isiTes).teks, args.link)
     : naskahUndanganTesEmail({
         nama: args.nama,
         posisi: args.posisi,
         tautan: args.link,
         isiTes: args.isiTes.isi_tes,
         aturanWaktu: args.isiTes.aturan_waktu,
-        batasLink: tulisBatasLink(args.berlakuSampai),
       });
 
   return kirim({
     ke: args.ke,
-    perihal:
-      (args.perihal?.trim() ? isiBatasLink(isiTemplateKiriman(args.perihal, isiTes).teks, args.berlakuSampai) : null) ||
-      PERIHAL_UNDANGAN_TES,
+    perihal: (args.perihal?.trim() ? isiTemplateKiriman(args.perihal, isiTes).teks : null) || PERIHAL_UNDANGAN_TES,
     teks: badan,
   });
 }

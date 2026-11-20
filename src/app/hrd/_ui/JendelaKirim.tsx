@@ -33,7 +33,6 @@ import {
   periksaTemplateKiriman,
   pratinjauTemplate,
   TAUTAN_CONTOH_PRATINJAU,
-  tulisBatasLink,
   type DataKiriman,
   type JenisKiriman,
   type PenandaTes,
@@ -90,7 +89,7 @@ export type KandidatKirim = {
   tanpaNama?: boolean;
   /**
    * Link BARU (`ulang`): masa berlaku & isi tes SESInya, dari server — pratinjau
-   * {{batas_link}}/{{isi_tes}} memakai nilai yang sama dengan pesan sungguhan.
+   * {{isi_tes}} memakai nilai yang sama dengan pesan sungguhan.
    */
   sesiUlang?: { berlakuSampai: string; isiTes: PenandaTes } | null;
 };
@@ -740,9 +739,10 @@ export default function JendelaKirim({
 
   /**
    * Batas link psikotes — rumus yang SAMA dengan server (`createTestSession()`:
-   * sekarang + hari × 24 jam). Hanya untuk tampilan & pratinjau; yang tertulis
-   * di pesan diisi server dari `expiresAt` sesi (`{{batas_link}}`, keputusan
-   * pemilik 20 November 2026).
+   * sekarang + hari × 24 jam). Hanya info untuk HRD di sebelah isian hari:
+   * pesan ke kandidat TETAP menulis "24 jam" dan tidak pernah menyebut tanggal
+   * ini (keputusan HRD 7 & 14 September 2026, ditegaskan lagi pemilik
+   * 20 November 2026 — putaran 5 membatalkan {{batas_link}} putaran 4).
    */
   const batasBaru = new Date(Date.now() + hari * 24 * 60 * 60 * 1000);
 
@@ -950,11 +950,10 @@ export default function JendelaKirim({
     const lContoh = (kandidatContoh ? lowonganOf(kandidatContoh) : null) ?? lowonganDipakai[0] ?? null;
     const pContoh = lContoh ? pesanUntuk(lContoh) : null;
     const adaPaket = (l: LowonganKirim) => (l.paketTes ?? []).length > 0 || (l.tesTeknis ?? []).length > 0;
-    const batasContoh = kandidatContoh?.sesiUlang ? new Date(kandidatContoh.sesiUlang.berlakuSampai) : batasBaru;
     /**
      * Isian pratinjau — nilai yang SAMA dengan yang diisi server saat KIRIM:
      * nama & posisi kandidat pertama, {{isi_tes}} dari paket lowongannya (link
-     * baru: dari sesinya), dan {{batas_link}} dari masa berlaku. Server tetap
+     * baru: dari sesinya). Server tetap
      * yang menulis pesan sungguhan; ini cuma bacaan HRD.
      */
     const isiContoh: DataKiriman = {
@@ -970,12 +969,7 @@ export default function JendelaKirim({
               (lContoh.paketTes ?? []).length > 0,
             tesTeknis: (lContoh?.tesTeknis ?? []).length > 0,
           })),
-      batas_link: tulisBatasLink(batasContoh),
     };
-    /** Pesan yang dipakai kandidat menyebut {{batas_link}}? Template lama masih "24 jam". */
-    const pakaiBatas = lowonganDipakai.some((l) =>
-      versiDipakai(l).some((vid) => penandaKiriman(pesanUntuk(l, vid).isi).includes('batas_link')),
-    );
     const satuKandidat = data !== null && data.kandidat.length === 1;
     const tampilPenerima = data !== null && (data.kandidat.length > 1 || terhalang.length > 0);
     const daftarVersi = lContoh && saluran === 'WHATSAPP' ? versiLowongan(umumSaja && data ? (data.lowongan[0] ?? lContoh) : lContoh) : [];
@@ -1181,11 +1175,6 @@ export default function JendelaKirim({
                       </span>
                     </div>
                   )}
-                  <Info>
-                    {pakaiBatas
-                      ? 'Tanggal ini yang tertulis di pesan, jadi kandidat dan HRD melihat batas yang sama.'
-                      : 'Pesan yang dipakai belum menyebut tanggal ini (template lama). Tambahkan {{batas_link}} lewat Sunting pesan atau di Template pesan.'}
-                  </Info>
                 </Bagian>
 
                 <div className="mt-auto">
@@ -1303,7 +1292,7 @@ export default function JendelaKirim({
                     />
                     <p className="m-0 text-meta text-tinta-redup">
                       Penanda diisi per kandidat saat dikirim: {'{{nama}}'}, {'{{posisi}}'}, {'{{isi_tes}}'},{' '}
-                      {'{{aturan_waktu}}'}, {'{{batas_link}}'} (tanggal batas link). Baris {'{{link}}'} wajib ada. Nama
+                      {'{{aturan_waktu}}'}. Baris {'{{link}}'} wajib ada. Nama
                       asli tes dan lama berlaku dalam hari ditolak.
                     </p>
                   </div>
@@ -1924,7 +1913,7 @@ function IsiPertanyaanWa({
   );
 }
 
-/** "Jum, 27 Nov 2026" — tanggal batas di isian (mockup J04). Selalu WIB, seperti `tulisBatasLink()`. */
+/** "Jum, 27 Nov 2026" — tanggal batas di isian (mockup J04). Selalu WIB. Info untuk HRD saja — pesan ke kandidat tetap "24 jam". */
 function tanggalPendek(d: Date): string {
   return new Intl.DateTimeFormat('id-ID', {
     weekday: 'short',

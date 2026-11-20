@@ -22,20 +22,15 @@
  *    `periksaTemplateKiriman()` mengembalikan `tolak` (tidak boleh disimpan
  *    maupun dikirim) dan `peringatan` (boleh, tapi dikatakan). Dipakai halaman
  *    Template pesan, jendela kirim, jendela Tidak lolos, dan server di kedua
- *    jalur. Kalimat "mohon tidak diteruskan" pada undangan psikotes DULU
- *    terkunci keras; sejak H3 ia PERINGATAN — dengan sadar, keputusan 9a. Yang
- *    tetap DITOLAK: `{{link}}` hilang, nama asli tes, dan tenggat yang bisa
- *    terbaca LEBIH PANJANG (lihat butir berikut).
- *  - **`{{batas_link}}` = tanggal batas link yang SEBENARNYA** (keputusan
- *    pemilik 20 November 2026, membalik "24 jam ditulis tetap" keputusan HRD
- *    7/14 September). Diisi server dari `expiresAt` sesi (`tulisBatasLink()`),
- *    tidak pernah dari browser. Template lama yang masih menyebut "24 jam" tetap
- *    SAH — cuma diperingatkan lembut.
- *  - **`{{tenggat}}` dan lama berlaku dalam hari/minggu/bulan yang DIKETIK
- *    tetap DITOLAK di template psikotes.** Arah selisih yang aman hanya satu:
- *    naskah tidak boleh menyebut batas lebih PANJANG dari masa berlaku link.
- *    Tanggal sebenarnya lewat `{{batas_link}}` tidak melanggarnya; "7 hari"
- *    yang diketik bisa (HRD memilih 1–90 hari per pengiriman).
+ *    jalur. Kalimat "mohon tidak diteruskan" dan "24 jam" pada undangan
+ *    psikotes DULU terkunci keras; sejak H3 keduanya PERINGATAN — dengan sadar,
+ *    keputusan 9a. Yang tetap DITOLAK: `{{link}}` hilang, nama asli tes, dan
+ *    tenggat yang bisa terbaca LEBIH PANJANG (lihat butir berikut).
+ *  - **`{{tenggat}}` dan lama berlaku dalam hari/minggu/bulan DITOLAK di
+ *    template psikotes.** Tenggat sesungguhnya (`validForDays`) dipilih HRD
+ *    1–90 hari, dan arah selisih yang aman hanya satu: naskah boleh menyebut
+ *    tenggat lebih PENDEK, tidak pernah lebih panjang. "48 jam" cuma
+ *    diperingatkan; "7 hari" ditolak (dikonfirmasi HRD 24 Oktober 2026).
  *  - **Naskah bawaan psikotes = `naskahTesWa()`**, bukan salinannya. Seluruh
  *    pengunci `cek:whatsapp` ikut menjaganya.
  *  - **Yang disimpan per kandidat adalah teks dengan `{{link}}` BELUM diganti.**
@@ -88,13 +83,7 @@ export const PENANDA_KIRIMAN = [
   { kunci: 'nama', keterangan: 'Nama kandidat' },
   { kunci: 'posisi', keterangan: 'Posisi yang dilamar' },
   { kunci: 'link', keterangan: 'Link untuk kandidat — wajib pada prescreening & psikotes' },
-  { kunci: 'tenggat', keterangan: 'Batas link berlaku (tidak dipakai di undangan psikotes — pakai {{batas_link}})' },
-  // Keputusan pemilik 20 November 2026: undangan psikotes menyebut TANGGAL batas
-  // link yang sebenarnya, diisi server dari `expiresAt` sesi.
-  {
-    kunci: 'batas_link',
-    keterangan: 'Tanggal terakhir link tes bisa dibuka, mis. Jumat, 27 November 2026 — hanya undangan psikotes',
-  },
+  { kunci: 'tenggat', keterangan: 'Batas link berlaku (tidak dipakai di undangan psikotes)' },
   {
     kunci: 'pertanyaan',
     keterangan: 'Soal dari pustaka prescreening lowongan, bernomor — opsional, hanya prescreening WhatsApp',
@@ -150,9 +139,7 @@ export function penandaUntuk(jenis: JenisKiriman, saluran?: SaluranKiriman): Kun
       : [...PENANDA_UNDANGAN_INTERVIEW, 'link_formulir', 'batas_formulir'];
   }
   // Template gabungan (Tahap 8): {{isi_tes}} hanya di undangan psikotes & tes teknis.
-  // {{batas_link}} (20 November 2026) hanya di sini: hanya link psikotes yang
-  // tanggal batasnya diisi dari sesi tes kandidat.
-  if (jenis === 'PSIKOTES') return ['nama', 'posisi', 'link', 'tenggat', 'isi_tes', 'aturan_waktu', 'batas_link'];
+  if (jenis === 'PSIKOTES') return ['nama', 'posisi', 'link', 'tenggat', 'isi_tes', 'aturan_waktu'];
   return ['nama', 'posisi', 'link', 'tenggat'];
 }
 
@@ -205,57 +192,16 @@ export function memakaiSow(isi: string): boolean {
  * diperingatkan — lihat kepala berkas. Dibandingkan tanpa peduli besar-kecil
  * huruf.
  *
- * Bunyi baru sejak 20 November 2026 ("Link berlaku sampai {{batas_link}}",
- * keputusan pemilik). Bunyi LAMA ("… 24 jam ke depan" 12 November, "Tautan …
- * kedepan" sebelumnya) tetap dikenali lewat `KALIMAT_DISARANKAN_LAMA`: template
- * yang sudah disimpan HRD memakainya, tetap SAH, dan tidak boleh kehilangan
- * tandanya hanya karena naskah bawaannya berganti.
+ * Bunyi baru sejak 12 November 2026 ("Link … ke depan", keputusan HRD).
+ * Bunyi LAMA ("Tautan … kedepan") tetap dikenali lewat
+ * `KALIMAT_DISARANKAN_LAMA`: template yang sudah disimpan HRD memakainya, dan
+ * tidak boleh kehilangan tandanya hanya karena naskah bawaannya berganti.
  */
 export const KALIMAT_DISARANKAN_PSIKOTES = [
-  'Link berlaku sampai {{batas_link}}',
+  'Link berlaku sampai 24 jam ke depan',
   'mohon tidak diteruskan kepada orang lain',
 ] as const;
-export const KALIMAT_DISARANKAN_LAMA = [
-  'Link berlaku sampai 24 jam ke depan',
-  'Tautan berlaku sampai 24 jam kedepan',
-] as const;
-
-/**
- * Tanggal batas link dalam bentuk panjang WIB — "Jumat, 27 November 2026".
- * Isi `{{batas_link}}` (keputusan pemilik 20 November 2026). Dipakai SERVER atas
- * `expiresAt` sesi, dan jendela kirim atas tanggal yang dihitung dengan rumus
- * yang sama dengan `createTestSession()` — jadi pratinjau dan surat tidak
- * berselisih. Zona DIPASANG ke WIB: Vercel berjam UTC, dan link yang dibuat
- * pukul 06.00 WIB tidak boleh tertulis sehari lebih awal.
- */
-export function tulisBatasLink(d: Date): string {
-  const tgl = new Intl.DateTimeFormat('id-ID', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'Asia/Jakarta',
-  }).format(d);
-  // JAM ikut ditulis (putaran 4): expiresAt = jam pembuatan + N×24 jam, bukan
-  // akhir hari. "sampai Jumat" saja terbaca berlaku sepanjang Jumat — lebih
-  // PANJANG dari kenyataan, arah selisih yang tidak pernah boleh (CLAUDE.md).
-  const jam = new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Jakarta' })
-    .format(d)
-    .replace(':', '.');
-  return `${tgl} pukul ${jam} WIB`;
-}
-
-/**
- * Mengganti `{{batas_link}}` dengan tanggal batas link — dipasang di titik yang
- * SAMA dengan `{{link}}` (`pasangTautan()`): saat tautannya disusun, dari
- * `expiresAt` sesi yang berlaku saat itu. Teks yang disimpan per kandidat
- * tetap berpenanda, seperti `{{link}}`, supaya kirim ulang menyebut tanggal
- * sesinya yang terkini (sesudah diperpanjang/dibuka kembali), bukan salinan basi.
- * Penanda lain tidak disentuh.
- */
-export function isiBatasLink(teks: string, berlakuSampai: Date): string {
-  return teks.replace(/\{\{\s*batas_link\s*\}\}/g, tulisBatasLink(berlakuSampai));
-}
+export const KALIMAT_DISARANKAN_LAMA = ['Tautan berlaku sampai 24 jam kedepan'] as const;
 
 /**
  * Lama berlaku yang bisa terbaca LEBIH PANJANG dari tenggat sesungguhnya.
@@ -512,14 +458,7 @@ export function periksaTemplateKiriman(
       '{{sow}} hanya bisa dipakai di template prescreening WhatsApp. Pesan ini tidak membawa link SoW lowongan.',
     );
   }
-  // {{batas_link}} di jenis lain — sama alasannya dengan {{sow}}: kalimatnya
-  // sendiri lebih jelas daripada "penanda tidak dikenal".
-  if (!dikenal.has('batas_link') && semua.includes('batas_link')) {
-    tolak.push(
-      '{{batas_link}} hanya bisa dipakai di undangan psikotes — hanya di sana tanggal batasnya diambil dari link tes kandidat.',
-    );
-  }
-  const asing = [...new Set(semua.filter((k) => !dikenal.has(k) && k !== 'sow' && k !== 'batas_link'))];
+  const asing = [...new Set(semua.filter((k) => !dikenal.has(k) && k !== 'sow'))];
   if (asing.length > 0) {
     tolak.push(
       `Penanda tidak dikenal: ${asing.map((k) => `{{${k}}}`).join(', ')}. ` +
@@ -658,34 +597,26 @@ ${isi}`);
         '"Mohon tidak diteruskan kepada orang lain" tidak ada. Boleh disimpan, tapi link tes bisa diteruskan dan dikerjakan orang lain atas nama kandidat. Disarankan tetap dicantumkan.',
       );
     }
-    /**
-     * Batas link (keputusan pemilik 20 November 2026, membalik 7/14 September):
-     * peringatan "24 jam hilang" dan "angka jam bukan 24" DIBUANG. Yang ada
-     * sekarang: {{batas_link}} = terpenuhi; tanpa itu = peringatan LEMBUT, dan
-     * template lama yang masih "24 jam" tetap SAH (data produksi tidak diubah).
-     */
     const jam = [...isi.matchAll(LAMA_JAM)].map((m) => Number(m[1]));
-    if (semua.includes('batas_link')) {
-      terpenuhi.push('{{batas_link}} ada — tanggal batas di pesan sama dengan masa berlaku link yang dikirim.');
-    } else if (jam.length > 0) {
+    if (jam.length === 0) {
       peringatan.push(
-        `Pesan ini menyebut lama berlaku dalam jam (${[...new Set(jam)].map((j) => `"${j} jam"`).join(', ')}). Boleh disimpan. Sekarang bisa memakai {{batas_link}} supaya pesan menyebut tanggal yang sama dengan masa berlaku link.`,
+        'Tenggat "24 jam" tidak ada. Boleh disimpan, tapi tanpa tenggat kandidat cenderung menunda lalu mengerjakan tesnya terburu-buru di hari terakhir.',
+      );
+    } else if (jam.some((j) => j !== 24)) {
+      peringatan.push(
+        `Tenggat diubah jadi ${[...new Set(jam.filter((j) => j !== 24))].map((j) => `"${j} jam"`).join(', ')}. Boleh disimpan — pastikan angkanya tidak melebihi masa berlaku link yang dipilih saat mengirim.`,
       );
     } else {
-      peringatan.push(
-        '{{batas_link}} tidak dipakai — kandidat tidak membaca sampai kapan linknya bisa dibuka. Boleh disimpan.',
-      );
+      terpenuhi.push('Tenggat "24 jam" ada.');
     }
-    if (penandaKiriman(isi).includes('tenggat') || penandaKiriman(perihal).includes('tenggat')) {
+    if (penandaKiriman(isi).includes('tenggat')) {
       tolak.push(
-        'Undangan psikotes tidak memakai {{tenggat}}. Pakai {{batas_link}} — diisi tanggal batas link tes kandidat itu sendiri.',
+        'Undangan psikotes tidak memakai {{tenggat}}. Pesannya menyebut "24 jam" — tenggat sesungguhnya lebih panjang, dan menyebut keduanya membuat orang memilih yang lebih longgar.',
       );
     }
-    // Arah selisih tetap dijaga: lama berlaku yang DIKETIK dalam hari/minggu/
-    // bulan bisa lebih panjang dari masa berlaku yang dipilih saat mengirim.
     if (LAMA_PANJANG.test(isi) || LAMA_PANJANG.test(perihal)) {
       tolak.push(
-        'Undangan psikotes tidak boleh menyebut lamanya dalam hari, minggu, atau bulan — kandidat bisa mengira waktunya lebih panjang daripada masa berlaku link sebenarnya. Pakai {{batas_link}} untuk menyebut tanggal batasnya.',
+        'Undangan psikotes tidak boleh menyebut lamanya dalam hari, minggu, atau bulan — kandidat bisa mengira waktunya lebih panjang daripada masa berlaku link sebenarnya. Tulis dalam jam.',
       );
     }
   }
@@ -811,12 +742,7 @@ export function naskahBawaan(t: {
       return {
         perihal: perihal('Undangan Mengerjakan Tes Rekrutmen — Infarm'),
         // Template gabungan (Tahap 8): {{isi_tes}} diisi menurut lowongan kandidat.
-        isi: naskahTesWa({
-          ...penanda,
-          isiTes: '{{isi_tes}}',
-          aturanWaktu: '{{aturan_waktu}}',
-          batasLink: '{{batas_link}}',
-        }),
+        isi: naskahTesWa({ ...penanda, isiTes: '{{isi_tes}}', aturanWaktu: '{{aturan_waktu}}' }),
       };
     case 'PRESCREENING': {
       const adaSow = t.adaSow !== false;

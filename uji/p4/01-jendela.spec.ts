@@ -6,7 +6,7 @@
  *   J08 tanpa penilai → kotak kosong "Tambah penilai"; dengan penilai → chip
  *   J01 lowongan tanpa user → kotak kosong; 3 user (aktif · baru · dicabut)
  *   J03 tiga kandidat, satu tanpa posisi → garis jingga + sebab di kaki
- *   J04 7 hari & 30 hari → tanggal isian = tanggal pratinjau = tanggal di surat tertahan = expiresAt sesi
+ *   J04 (putaran 5) email 7 & 30 hari + antrean WA → pesan "24 jam" tanpa tanggal, pratinjau = pesan, expiresAt N hari
  *
  * Hanya MEMBUKA jendela, kecuali J04 (satu email dikirim, ditahan) dan J01 (penyiapan
  * lewat route yang sama dengan layar: kirim lalu cabut satu tautan).
@@ -170,47 +170,89 @@ test('J03: satu kandidat tanpa posisi → garis jingga & sebab di kaki', async (
   void r;
 });
 
-test('J04: 7 & 30 hari → tanggal isian = pratinjau = surat = expiresAt', async ({ admin }) => {
-  const L = await buatLowongan(admin, { nama: 'J04', tes: ['PAPI'] });
-  const k = await buatKandidat(admin, L.id, 'J04 kandidat', surel('j04'));
-  await aksiLamaran(admin.api, k.id, { action: 'LOLOS_CV', positionId: L.id });
-  const page = admin.page;
+/**
+ * Putaran 5 (keputusan pemilik FINAL): pesan psikotes kembali menulis "24 jam" dan
+ * TIDAK menyebut tanggal/jam batas link. Masa berlaku link untuk HRD tetap N hari
+ * (expiresAt = dibuat + N×24 jam). Tiga jalur: email 7 hari, email 30 hari, antrean
+ * WhatsApp 30 hari. Surat DITAHAN; WhatsApp tidak pernah dibuka (href dibaca saja).
+ */
+const RE_TANGGAL = /(Senin|Selasa|Rabu|Kamis|Jumat|Sabtu|Minggu),? \d{1,2} [A-Z][a-z]+ \d{4}|pukul \d{2}\.\d{2}/;
+async function bukaKirimPsikotes(page: Page, L: { id: string }, nama: string) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await bukaLamaran(page, 'PSIKOTES', L.id);
-  await page.getByRole('row').filter({ hasText: k.nama }).getByRole('button', { name: /^Kirim link/ }).first().click();
+  await page.getByRole('row').filter({ hasText: nama }).getByRole('button', { name: /^Kirim link/ }).first().click();
   const dlg = dialog(page);
   await expect(dlg.getByRole('heading', { name: /Kirim link psikotes/ })).toBeVisible();
+  return dlg;
+}
+async function aturHari(page: Page, dlg: ReturnType<typeof dialog>, n: number) {
   const hari = dlg.locator('input[type="number"]').first();
-  const tanggalUntuk = async (n: number) => {
-    await hari.fill(String(n));
-    await hari.blur();
-    await page.waitForTimeout(400);
-    const teks = (await dlg.innerText()).replace(/\s+/g, ' ');
-    const pratinjau = /berlaku sampai ([A-Z][a-z]+, \d{1,2} [A-Z][a-z]+ \d{4} pukul \d{2}\.\d{2} WIB)/.exec(teks)?.[1] ?? null;
-    await foto(page, `J04-${n}-hari`);
-    return { teks, pratinjau };
-  };
-  // Template umum di staging masih versi lama ("24 jam"); isi DATABASE tidak diubah —
-  // pesan disunting untuk pengiriman ini saja, dengan penanda baru.
-  await dlg.getByRole('button', { name: 'Sunting pesan' }).click();
-  const isi = dlg.locator('[contenteditable][aria-label="Isi pesan"]').first(); // penyunting contentEditable
-  await isi.fill((await isi.innerText()).replace(/(Tautan|Link) berlaku sampai 24 jam ke ?depan\./, 'Link berlaku sampai {{batas_link}}.'));
-  await dlg.getByRole('button', { name: 'Selesai menyunting' }).click();
-  const t7 = await tanggalUntuk(7);
-  const t30 = await tanggalUntuk(30);
-  console.log('[J04] pratinjau 7 =', t7.pratinjau, '· 30 =', t30.pratinjau);
-  expect(t7.pratinjau).not.toBeNull();
-  expect(t30.pratinjau).not.toBe(t7.pratinjau);
-  // Kirim dengan 30 hari (surat DITAHAN), lalu bandingkan tiga sumber.
-  await dlg.getByRole('button', { name: /^Kirim email/ }).last().click();
-  await dialog(page).getByRole('button', { name: /^(Ya, kirim sekarang|Kirim( \d+)? email|Kirim email ke \d+ kandidat)$/ }).click();
-  await expect.poll(() => suratUntuk(k.email).length, { timeout: 90_000 }).toBeGreaterThan(0);
-  const surat = suratUntuk(k.email).at(-1)!;
-  const sid = (await sesiDari(k.id))!;
-  const sesi = await prisma.testSession.findUniqueOrThrow({ where: { id: sid }, select: { expiresAt: true } });
-  console.log('[J04] surat:', /berlaku sampai[^.\n]*/.exec(surat.teks)?.[0], '· expiresAt WIB', tglWib(sesi.expiresAt!));
-  expect(surat.teks, 'tanggal di surat = pratinjau').toContain(t30.pratinjau!);
-  expect(surat.teks, 'tidak lagi menyebut 24 jam').not.toMatch(/24 jam/);
+  await hari.fill(String(n));
+  await hari.blur();
+  await page.waitForTimeout(400);
+}
+function cekExpires(expiresAt: Date, dibuat: number, n: number) {
+  const selisih = Math.abs(expiresAt.getTime() - (dibuat + n * 86_400_000));
+  expect(selisih, `expiresAt = dibuat + ${n}×24 jam`).toBeLessThan(15 * 60_000);
+}
+const barisBatas = (t: string) => /[^\n.]*berlaku sampai[^\n]*/i.exec(t)?.[0]?.trim() ?? null;
+
+test('J04: email 7 & 30 hari + antrean WA → pesan "24 jam", tanpa tanggal; expiresAt N hari', async ({ admin }) => {
+  const L = await buatLowongan(admin, { nama: 'J04', tes: ['PAPI'] });
+  const page = admin.page;
+  const bukti: Record<string, unknown> = {};
+  for (const n of [7, 30]) {
+    const k = await buatKandidat(admin, L.id, `J04 email ${n}`, surel(`j04-${n}`));
+    await aksiLamaran(admin.api, k.id, { action: 'LOLOS_CV', positionId: L.id });
+    const dlg = await bukaKirimPsikotes(page, L, k.nama);
+    await aturHari(page, dlg, n);
+    const teks = await dlg.innerText();
+    await foto(page, `J04-email-${n}-hari`);
+    expect(teks, 'pratinjau menulis 24 jam').toMatch(/24 jam/);
+    expect(teks, 'tanpa peringatan template lama').not.toMatch(/template lama|tapi perhatikan|batas_link/);
+    const batasPratinjau = barisBatas(teks);
+    const dibuat = Date.now();
+    await dlg.getByRole('button', { name: /^Kirim email/ }).last().click();
+    await dialog(page).getByRole('button', { name: /^(Ya, kirim sekarang|Kirim( \d+)? email|Kirim email ke \d+ kandidat)$/ }).click();
+    await expect.poll(() => suratUntuk(k.email).length, { timeout: 90_000 }).toBeGreaterThan(0);
+    const surat = suratUntuk(k.email).at(-1)!;
+    const sesi = await prisma.testSession.findUniqueOrThrow({ where: { id: (await sesiDari(k.id))! }, select: { expiresAt: true } });
+    const batasSurat = barisBatas(surat.teks);
+    console.log(`[J04] email ${n} hari: pratinjau "${batasPratinjau}" · surat "${batasSurat}" · expiresAt WIB ${tglWib(sesi.expiresAt!)}`);
+    bukti[`email${n}`] = { pratinjau: batasPratinjau, surat: batasSurat, expiresAt: sesi.expiresAt };
+    expect(batasSurat, 'surat menulis 24 jam').toMatch(/24 jam/);
+    expect(batasSurat, 'pratinjau = surat').toBe(batasPratinjau);
+    expect(surat.teks, 'surat tanpa tanggal/jam batas').not.toMatch(RE_TANGGAL);
+    cekExpires(sesi.expiresAt!, dibuat, n);
+  }
+  // Antrean WhatsApp, 30 hari.
+  const k = await buatKandidat(admin, L.id, 'J04 wa 30', surel('j04-wa'));
+  await aksiLamaran(admin.api, k.id, { action: 'LOLOS_CV', positionId: L.id });
+  const dlg = await bukaKirimPsikotes(page, L, k.nama);
+  await dlg.getByRole('radio', { name: /WhatsApp/ }).first().click();
+  await aturHari(page, dlg, 30);
+  const teks = await dlg.innerText();
+  expect(teks).toMatch(/24 jam/);
+  expect(teks).not.toMatch(/template lama|tapi perhatikan|batas_link/);
+  const batasPratinjau = barisBatas(teks);
+  const dibuat = Date.now();
+  await dlg.getByRole('button', { name: /^Buka antrean WhatsApp/ }).click();
+  const antre = dialog(page);
+  await antre.getByRole('button', { name: /Siapkan pesan/ }).first().click();
+  const wa = antre.getByRole('link', { name: /Buka WhatsApp/ }).first();
+  await expect(wa).toBeVisible({ timeout: 30_000 });
+  await foto(page, 'J04-antrean-wa');
+  const href = (await wa.getAttribute('href')) ?? '';
+  const pesanWa = decodeURIComponent(new URL(href).searchParams.get('text') ?? '');
+  const sesi = await prisma.testSession.findUniqueOrThrow({ where: { id: (await sesiDari(k.id))! }, select: { expiresAt: true } });
+  const batasWa = barisBatas(pesanWa);
+  console.log(`[J04] WA 30 hari: pratinjau "${batasPratinjau}" · pesan WA "${batasWa}" · expiresAt WIB ${tglWib(sesi.expiresAt!)}`);
+  bukti.wa30 = { pratinjau: batasPratinjau, wa: batasWa, expiresAt: sesi.expiresAt };
+  expect(batasWa).toMatch(/24 jam/);
+  expect(batasWa?.replace(/\*/g, ''), 'pratinjau = pesan WA').toBe(batasPratinjau?.replace(/\*/g, ''));
+  expect(pesanWa, 'pesan WA tanpa tanggal/jam batas').not.toMatch(RE_TANGGAL);
+  cekExpires(sesi.expiresAt!, dibuat, 30);
+  console.log('[J04] BUKTI', JSON.stringify(bukti));
 });
 
 test.afterAll(async () => {
