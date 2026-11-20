@@ -131,6 +131,8 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
     ok: true,
     namaKandidat: sesi.candidate?.fullName ?? 'Kandidat',
     lowongan: sesi.position?.name ?? null,
+    // Hanya id (putaran 4): tautan "Tambah user" membuka Rincian lowongan ini, bukan daftar.
+    positionId: sesi.positionId,
     bagian,
     labelBagian: bagian.map((b) => LABEL_BAGIAN[b]),
     hariBawaan: HARI_BAWAAN,

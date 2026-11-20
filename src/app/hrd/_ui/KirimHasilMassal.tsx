@@ -2,11 +2,9 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Modal from './Modal';
-import { Bagian, Info, Kaki, Kepala, Lipat, SebabMati, YangAkanTerjadi } from './PolaJendela';
+import { Bagian, Kaki, Kepala, Lipat, SebabMati, YangAkanTerjadi } from './PolaJendela';
 import KonfirmasiKirim from './KonfirmasiKirim';
 import {
-  MAX_HARI,
-  MIN_HARI,
   LABEL_BAGIAN_PENDEK,
   periksaHari,
   rencanaKirimMassal,
@@ -15,9 +13,9 @@ import {
   type TerimaHasil,
 } from '@/lib/hasil-user';
 import { kelasTombol } from './Tombol';
-import { KELAS_ISIAN } from './Isian';
 import { PESAN_GAGAL_MEMUAT, PESAN_KONEKSI_PUTUS } from '@/lib/galat-klien';
 import { useTahanKeluar } from './useTahanKeluar';
+import { BulatanInisial, PilihMasaBerlaku, TanpaUser, TAUTAN_PENGATURAN_LOWONGAN } from './KirimHasilBersama';
 
 /**
  * Mengirim hasil tes untuk BEBERAPA KANDIDAT sekaligus (16 September 2026).
@@ -246,9 +244,7 @@ export default function KirimHasilMassal({
                 inti="Tiap kandidat dikirim dalam surat sendiri. Bagian yang boleh dibaca mengikuti “Terima hasil” tiap user."
               >
                 {ringkasan.users.length === 0 ? (
-                  <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-meta text-amber-900">
-                    Lowongan ini belum punya user. Tambahkan dulu di <strong>Pengaturan lowongan → Rincian</strong>.
-                  </p>
+                  <TanpaUser />
                 ) : (
                   <ul className="space-y-2.5">
                     {ringkasan.users.map((u) => {
@@ -262,53 +258,59 @@ export default function KirimHasilMassal({
                         ).join(', ') || 'tidak ada';
                       return (
                         <li key={u.id}>
+                          {/* Bentuk kartu sama dengan J01 per kandidat. "Boleh
+                              dibaca" di sini teks, bukan chip: massal memakai
+                              "Terima hasil" tiap user apa adanya (Tahap H2). */}
                           <label
-                            className={`flex cursor-pointer items-start gap-2.5 rounded-xl border px-4 py-3 ${
-                              dicentang ? 'border-brand-600 bg-brand-25' : 'border-zinc-200 bg-white'
+                            className={`flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 rounded-xl ${
+                              dicentang
+                                ? 'border-2 border-brand-600 bg-brand-25 px-[15px] py-[13px]'
+                                : 'border border-zinc-200 bg-white px-4 py-3.5'
                             }`}
                           >
                             <input
                               type="checkbox"
-                              className="mt-0.5 h-4 w-4 shrink-0 accent-brand-600"
+                              className="h-[18px] w-[18px] shrink-0 accent-brand-600"
                               checked={dicentang}
                               onChange={(e) =>
                                 setPilihUser((s) => (e.target.checked ? [...s, u.id] : s.filter((x) => x !== u.id)))
                               }
                             />
-                            <span className="min-w-0">
-                              <span className="block text-dasar font-medium text-tinta">
-                                {u.nama}
-                                {u.peran && <span className="font-normal text-tinta-redup"> · {u.peran}</span>}
+                            <BulatanInisial nama={u.nama} nyala={dicentang} />
+                            <span className="min-w-0 flex-1">
+                              <span className="block text-dasar font-medium text-tinta">{u.nama}</span>
+                              <span className="block break-all text-meta text-tinta-redup">
+                                {u.email}
+                                {u.peran && ` · ${u.peran}`}
                               </span>
-                              <span className="block break-all text-meta text-tinta-redup">{u.email}</span>
-                              <span className="mt-1 block text-meta text-tinta-redup">Boleh membaca: {terima}</span>
                             </span>
+                            <span className="shrink-0 text-meta text-tinta-redup">Boleh dibaca: {terima}</span>
                           </label>
                         </li>
                       );
                     })}
                   </ul>
                 )}
+                {ringkasan.users.length > 0 && (
+                  <a
+                    href={TAUTAN_PENGATURAN_LOWONGAN}
+                    target="_blank"
+                    rel="noopener"
+                    className="mt-3 inline-block text-isi font-medium text-brand-700 hover:text-brand-800 hover:underline"
+                  >
+                    + Tambah user di Pengaturan lowongan ↗
+                  </a>
+                )}
               </Bagian>
 
-              <Bagian nomor={2} judul="Masa berlaku link">
-                <label className="flex items-center gap-2 text-dasar text-tinta">
-                  <input
-                    type="number"
-                    min={MIN_HARI}
-                    max={MAX_HARI}
-                    value={hari}
-                    onChange={(e) => setHari(Number(e.target.value))}
-                    className={`${KELAS_ISIAN} w-20`}
-                    aria-label="Masa berlaku link (hari)"
-                  />
-                  <span>hari sejak dikirim</span>
-                </label>
-                {masalahHari && <p className="mt-1 text-meta text-rose-700">{masalahHari}</p>}
-                <Info>Kalau ada hasil baru, kirim lagi dari sini dengan link yang sama.</Info>
-              </Bagian>
+              {ringkasan.users.length > 0 && (
+                <Bagian nomor={2} judul="Masa berlaku link" inti="Kalau ada hasil baru, kirim lagi dari sini dengan link yang sama.">
+                  <PilihMasaBerlaku hari={hari} ubah={setHari} />
+                  {masalahHari && <p className="mt-1 text-meta text-rose-700">{masalahHari}</p>}
+                </Bagian>
+              )}
 
-              {rencana && (
+              {rencana && ringkasan.users.length > 0 && (
                 <YangAkanTerjadi>
                   <li>
                     <strong>{rencana.jumlahSurat} surat</strong> untuk <strong>{rencana.kirim.length} kandidat</strong>

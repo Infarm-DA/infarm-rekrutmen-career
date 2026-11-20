@@ -5,6 +5,7 @@ import { kelasTombol } from './Tombol';
 import { KELAS_ISIAN } from './Isian';
 import Penegasan from './Penegasan';
 import { Bagian, Info, Kaki, Kepala, SebabMati, YangAkanTerjadi } from './PolaJendela';
+import { BulatanInisial, PilihMasaBerlaku, TanpaUser, tanggalPendek, tautanLowongan } from './KirimHasilBersama';
 import { LABEL_BAGIAN, kelompokBagian, sebutanIzin, type BagianHasil } from '@/lib/hasil-user';
 import { PESAN_GAGAL_MEMUAT } from '@/lib/galat-klien';
 
@@ -71,29 +72,47 @@ type Isi = {
   labelBagian: string[];
   hariBawaan: number;
   salinTautan: boolean;
+  positionId?: string | null;
   users: UserBaris[];
 };
 
-const LABEL_KEADAAN: Record<UserBaris['keadaan'], string> = {
-  BELUM: 'Belum dikirim',
-  TERKIRIM_BELUM_DIBUKA: 'Terkirim, belum dibuka',
-  DIBUKA: 'Sudah dibuka',
-  KEDALUWARSA: 'Kedaluwarsa',
-  DICABUT: 'Dicabut',
-};
-
 /**
- * Warna keadaan. **"Terkirim, belum dibuka" ditandai amber**, bukan hijau —
- * itu pertanda paling awal bahwa suratnya tidak sampai atau alamatnya keliru,
- * dan warna hijau di situ membuatnya terbaca sebagai beres.
+ * Lencana keadaan di kanan kartu (mockup J01): yang dibaca HRD adalah "link
+ * ini masih hidup sampai kapan", bukan nama keadaannya. **"Terkirim, belum
+ * dibuka" tetap amber**, bukan hijau — itu pertanda paling awal bahwa suratnya
+ * tidak sampai atau alamatnya keliru, dan hijau di situ terbaca sebagai beres.
+ * "Belum pernah dikirimi" teks polos tanpa latar: tidak ada yang perlu dicermati.
  */
-const WARNA: Record<UserBaris['keadaan'], string> = {
-  BELUM: 'bg-zinc-100 text-zinc-600',
-  TERKIRIM_BELUM_DIBUKA: 'bg-amber-100 text-amber-800',
-  DIBUKA: 'bg-brand-100 text-brand-800',
-  KEDALUWARSA: 'bg-zinc-200 text-tinta-redup',
-  DICABUT: 'bg-zinc-200 text-tinta-redup',
-};
+function lencana(u: UserBaris): { teks: string; kelas: string; judul?: string } {
+  const sampai = u.ikutProses ? 'selama proses' : u.berlakuSampai ? `s.d. ${tanggalPendek(u.berlakuSampai)}` : '';
+  switch (u.keadaan) {
+    case 'BELUM':
+      return { teks: 'Belum pernah dikirimi', kelas: 'text-tinta-redup' };
+    case 'TERKIRIM_BELUM_DIBUKA':
+      return {
+        teks: `Terkirim${u.terakhirDikirim ? ` ${tanggalPendek(u.terakhirDikirim)}` : ''}, belum dibuka`,
+        kelas: 'rounded-full bg-amber-100 px-2.5 py-0.5 font-medium text-amber-800',
+        judul: sampai ? `Link aktif ${sampai}` : undefined,
+      };
+    case 'DIBUKA':
+      return {
+        teks: sampai ? `Link aktif ${sampai}` : 'Sudah dibuka',
+        kelas: 'rounded-full bg-brand-50 px-2.5 py-0.5 font-medium text-brand-700',
+        judul: u.terakhirDikirim ? `Terakhir dikirim ${tanggal(u.terakhirDikirim)}, sudah dibuka` : undefined,
+      };
+    case 'KEDALUWARSA':
+      return {
+        teks: `Link kedaluwarsa${u.berlakuSampai ? ` ${tanggalPendek(u.berlakuSampai)}` : ''}`,
+        kelas: 'rounded-full bg-zinc-100 px-2.5 py-0.5 text-tinta-redup',
+      };
+    case 'DICABUT':
+      return {
+        teks: `Link dicabut${u.dicabut ? ` ${tanggalPendek(u.dicabut.pada)}` : ''}`,
+        kelas: 'rounded-full bg-zinc-100 px-2.5 py-0.5 text-tinta-redup',
+        judul: u.dicabut?.oleh ? `Dicabut oleh ${u.dicabut.oleh}` : undefined,
+      };
+  }
+}
 
 function tanggal(iso: string | null): string {
   if (!iso) return '';
@@ -329,14 +348,13 @@ export function PanelKirimUser({
       <div className="min-h-0 flex-1 space-y-7 overflow-y-auto px-7 py-6">
         <Bagian
           nomor={1}
-          judul="Pilih user penerima"
-          inti="Satu link per user. Kalau ada hasil baru, kirim lagi dari sini dengan link yang sama."
+          judul="Pilih user dan yang boleh dibaca"
+          inti="Satu link per user. Hasil baru dikirim lagi dengan link yang sama."
         >
           {isi.users.length === 0 ? (
-            <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-meta text-amber-900">
-              Lowongan ini belum punya user. Tambahkan dulu di <strong>Pengaturan lowongan → Rincian</strong>.
-            </p>
+            <TanpaUser positionId={isi.positionId} />
           ) : (
+            <>
             <ul className="space-y-2.5">
               {isi.users.map((u) => (
                 <KartuUser
@@ -360,34 +378,38 @@ export function PanelKirimUser({
                 />
               ))}
             </ul>
+            {/* Tab baru: jendela ini dan hasil yang sedang dibaca tidak hilang. */}
+            <a
+              href={tautanLowongan(isi.positionId)}
+              target="_blank"
+              rel="noopener"
+              className="mt-3 inline-block text-isi font-medium text-brand-700 hover:text-brand-800 hover:underline"
+            >
+              + Tambah user di Pengaturan lowongan ↗
+            </a>
+            </>
           )}
           {!adaHasil && <Info>Belum ada hasil yang bisa dikirim untuk kandidat ini.</Info>}
         </Bagian>
 
-        <Bagian nomor={2} judul="Masa berlaku link">
-          <label className="flex items-center gap-2 text-dasar text-tinta">
-            <input
-              type="number"
-              min={1}
-              max={90}
-              value={hari}
-              onChange={(e) => setHari(Math.max(1, Math.min(90, Number(e.target.value) || 1)))}
-              className={`${KELAS_ISIAN} w-20`}
-              aria-label="Masa berlaku link (hari)"
-            />
-            <span>hari sejak dikirim</span>
-          </label>
-          {isi.users.some((u) => u.ikutProses && !u.dicabut) && (
-            <Info>
-              Link penilai interview tidak memakai angka ini: link itu berlaku selama proses berjalan, sampai 3 hari
-              sesudah kandidat keluar.
-            </Info>
-          )}
-        </Bagian>
+        {/* Bagian 2 & "Yang akan terjadi" hanya berarti kalau ada user yang bisa
+            dipilih — tanpa user keduanya cuma derau di bawah kotak kosong. */}
+        {isi.users.length > 0 && (
+          <Bagian nomor={2} judul="Masa berlaku link" inti="Berlaku juga untuk link lama yang dikirim ulang.">
+            <PilihMasaBerlaku hari={hari} ubah={setHari} />
+            {isi.users.some((u) => u.ikutProses && !u.dicabut) && (
+              <Info>
+                Link penilai interview tidak memakai angka ini: link itu berlaku selama proses berjalan, sampai 3 hari
+                sesudah kandidat keluar.
+              </Info>
+            )}
+          </Bagian>
+        )}
 
         {/* Apa yang akan terbaca user disebut SEBELUM tombolnya ditekan. Tanpa
             itu HRD tidak punya cara tahu apakah kiriman ini membawa sesuatu yang
             baru atau mengulang yang sama. */}
+        {isi.users.length > 0 && (
         <YangAkanTerjadi>
           {terpilih.length === 0 ? (
             <li className="text-tinta-redup">Belum ada user yang dicentang.</li>
@@ -412,6 +434,7 @@ export function PanelKirimUser({
               dikatakan terang supaya tidak dicari di kotak masuk HRD. */}
           <li className="text-tinta-redup">HRD tidak menerima salinan surat ini.</li>
         </YangAkanTerjadi>
+        )}
 
         {error && <p className="rounded-lg border border-rose-200 bg-rose-50 p-2 text-meta text-rose-700">{error}</p>}
 
@@ -429,7 +452,7 @@ export function PanelKirimUser({
       <Kaki>
         <SebabMati>{sebabMati}</SebabMati>
         <button type="button" onClick={tutup} className={kelasTombol('sekunder', 'sedang')}>
-          Tutup
+          {kabar ? 'Tutup' : 'Batal'}
         </button>
         <button
           type="button"
@@ -478,11 +501,17 @@ export function PanelKirimUser({
 }
 
 /**
- * Satu user = satu kartu (pola tampilan 20 November 2026 — pemilik: "berantakan
- * sekali"). Dulu centang, izin bagian, Salin/Cabut, dan masa berlaku bertumpuk
- * dalam baris yang muncul-hilang; sekarang tiga baris tetap: siapa + keadaan,
- * bagian yang boleh dibaca, lalu keterangan abu kecil. Aksi sekunder berupa
- * tautan kecil di kanan supaya tidak bersaing dengan tombol kirim di kaki.
+ * Satu user = satu kartu (mockup J01, putaran 3 — 20 November 2026).
+ *
+ * Baris 1 selalu tampil: centang kirim, inisial, nama, "email · jabatan", dan
+ * lencana link di kanan. Baris 2 HANYA untuk user yang dicentang: bagian yang
+ * boleh dibaca (chip, satu per KELOMPOK `kelompokBagian()` — aturannya kenal
+ * "Prescreening" dan "Hasil tes", bukan per tes) dan aksi Salin/Cabut. Bagi
+ * yang tidak dicentang, izin dan aksi itu tidak sedang diputuskan, jadi
+ * menampilkannya cuma membuat daftar berderet chip mati.
+ *
+ * User yang link-nya dicabut dipudarkan selama tidak dicentang: ia tetap bisa
+ * dikirimi lagi, tapi bukan penerima yang sedang aktif.
  */
 function KartuUser({
   u,
@@ -505,6 +534,7 @@ function KartuUser({
   kelompok: ReturnType<typeof kelompokBagian>;
   bagian: BagianHasil[];
   salinTautan: boolean;
+  positionId?: string | null;
   tersalin: { teks: string; tautan?: string } | null;
   menanyaCabut: boolean;
   cabutSibuk: boolean;
@@ -518,91 +548,93 @@ function KartuUser({
   const bolehSalin = salinTautan && u.tautanAda;
   const bolehCabut = !u.dicabut && u.keadaan !== 'BELUM';
   // Hanya kalau centangnya berbeda dari izin link yang sudah terbit
-  // (12 November 2026): kalau sama, tulisannya cuma mengulang centang.
+  // (12 November 2026): kalau sama, tulisannya cuma mengulang chip.
   const izinBerubah = u.izin.length > 0 && [...u.izin].sort().join() !== [...bagian].sort().join();
+  const l = lencana(u);
+  const pudar = u.keadaan === 'DICABUT' && !dicentang;
 
-  const keterangan: string[] = [];
-  if (u.dicabut) {
-    keterangan.push(`Link dicabut${u.dicabut.oleh ? ` oleh ${u.dicabut.oleh}` : ''}, ${tanggal(u.dicabut.pada)}.`);
-  } else if (u.penilai) {
-    keterangan.push(
-      `Penilai interview · ${u.ikutProses ? 'link berlaku selama proses kandidat berjalan' : 'masa berlaku tetap'} · ${
-        u.mengisiPada ? `mengisi ${tanggal(u.mengisiPada)}` : 'belum mengisi'
-      }.`,
-    );
-  }
-  if (!u.dicabut && !u.ikutProses && u.tautanAda && u.berlakuSampai) {
-    keterangan.push(`Link berlaku sampai ${tanggal(u.berlakuSampai)}.`);
-  }
+  // Keterangan penilai tetap disebut: pemegang link itu penilai interview, dan
+  // link-nya hidup mengikuti proses, bukan angka hari di bagian 2.
+  const penilai = u.penilai
+    ? `Penilai interview · ${u.mengisiPada ? `mengisi ${tanggal(u.mengisiPada)}` : 'belum mengisi'}`
+    : null;
 
   return (
-    <li className={`rounded-xl border px-4 py-3 ${dicentang ? 'border-brand-600 bg-brand-25' : 'border-zinc-200 bg-white'}`}>
-      {/* Baris 1: centang kirim, nama · jabatan, keadaan, aksi kecil. */}
-      <div className="flex flex-wrap items-start gap-x-3 gap-y-1.5">
-        <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-2.5">
-          <input type="checkbox" checked={dicentang} onChange={onCentang} className="mt-0.5 h-4 w-4 shrink-0 accent-brand-600" />
-          <span className="min-w-0">
-            <span className="block text-dasar font-medium text-tinta">
-              {u.nama}
-              {u.peran && <span className="font-normal text-tinta-redup"> · {u.peran}</span>}
-            </span>
-            <span className="block break-all text-meta text-tinta-redup">{u.email}</span>
+    <li
+      className={`rounded-xl ${
+        dicentang ? 'border-2 border-brand-600 bg-brand-25 px-[15px] py-[13px]' : 'border border-zinc-200 bg-white px-4 py-3.5'
+      } ${pudar ? 'bg-zinc-50 opacity-60' : ''}`}
+    >
+      {/* Baris 1: centang, inisial, siapa, lencana link. */}
+      <label className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1.5">
+        <input
+          type="checkbox"
+          checked={dicentang}
+          onChange={onCentang}
+          className="h-[18px] w-[18px] shrink-0 accent-brand-600"
+          aria-label={`Kirim ke ${u.nama}`}
+        />
+        <BulatanInisial nama={u.nama} nyala={dicentang} />
+        <span className="min-w-0 flex-1">
+          <span className="block text-dasar font-medium text-tinta">{u.nama}</span>
+          <span className="block break-all text-meta text-tinta-redup">
+            {u.email}
+            {u.peran && ` · ${u.peran}`}
           </span>
-        </label>
-        <span className={`shrink-0 rounded-full px-2 py-0.5 text-label font-semibold ${WARNA[u.keadaan]}`}>
-          {LABEL_KEADAAN[u.keadaan]}
-          {u.terakhirDikirim && ` · ${tanggal(u.terakhirDikirim)}`}
+          {penilai && <span className="block text-meta text-tinta-redup">{penilai}</span>}
         </span>
-        {(bolehSalin || bolehCabut) && !menanyaCabut && (
-          <span className="flex shrink-0 items-center gap-3 text-meta">
-            {bolehSalin && (
-              <button
-                type="button"
-                onClick={onSalin}
-                title="Hanya di lingkungan uji."
-                className="font-medium text-brand-700 hover:underline"
-              >
-                Salin link
-              </button>
-            )}
-            {bolehCabut && (
-              <button type="button" onClick={onTanyaCabut} className="font-medium text-rose-700 hover:underline">
-                Cabut link
-              </button>
-            )}
-          </span>
-        )}
-      </div>
+        <span title={l.judul} className={`shrink-0 text-meta ${l.kelas}`}>
+          {l.teks}
+        </span>
+      </label>
 
-      {/* Baris 2: bagian yang boleh dibaca — selalu tampil supaya sejajar antar
-          kartu; mati selama user-nya tidak dicentang. */}
-      {kelompok.length > 0 && (
-        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 pl-[26px]">
-          <span className="text-meta text-tinta-redup">Boleh membaca:</span>
-          {kelompok.map((k) => (
-            <label
-              key={k.kunci}
-              className={`inline-flex items-center gap-1.5 text-meta ${dicentang ? 'cursor-pointer text-tinta' : 'text-zinc-400'}`}
-            >
-              <input
-                type="checkbox"
-                disabled={!dicentang}
-                checked={k.bagian.some((b) => bagian.includes(b))}
-                onChange={() => onBagian(k.bagian)}
-                className="h-3.5 w-3.5 accent-brand-600"
-              />
-              {k.label}
-            </label>
-          ))}
-          {dicentang && izinBerubah && <span className="text-meta text-tinta-redup">· sebelumnya: {sebutanIzin(u.izin)}</span>}
+      {/* Baris 2: hanya untuk yang dicentang. Indentasi = centang + inisial. */}
+      {dicentang && (kelompok.length > 0 || bolehSalin || bolehCabut) && !menanyaCabut && (
+        <div className="mt-3 flex flex-wrap items-center gap-2 sm:pl-16">
+          {kelompok.length > 0 && <span className="mr-0.5 text-meta text-tinta-redup">Boleh dibaca:</span>}
+          {kelompok.map((k) => {
+            const nyala = k.bagian.some((b) => bagian.includes(b));
+            return (
+              <button
+                key={k.kunci}
+                type="button"
+                aria-pressed={nyala}
+                onClick={() => onBagian(k.bagian)}
+                className={`rounded-full px-2.5 py-1 text-meta transition ${
+                  nyala
+                    ? 'border border-brand-600 bg-brand-600 text-white hover:bg-brand-700'
+                    : 'border border-zinc-300 bg-white text-zinc-700 hover:border-zinc-400'
+                }`}
+              >
+                {nyala ? `✓ ${k.label}` : k.label}
+              </button>
+            );
+          })}
+          {izinBerubah && <span className="text-meta text-tinta-redup">· sebelumnya: {sebutanIzin(u.izin)}</span>}
+          {(bolehSalin || bolehCabut) && (
+            <span className="ml-auto flex items-center gap-3.5 text-isi">
+              {bolehSalin && (
+                <button
+                  type="button"
+                  onClick={onSalin}
+                  title="Hanya di lingkungan uji."
+                  className="font-medium text-brand-700 hover:text-brand-800 hover:underline"
+                >
+                  Salin link
+                </button>
+              )}
+              {bolehCabut && (
+                <button type="button" onClick={onTanyaCabut} className="font-medium text-rose-700 hover:underline">
+                  Cabut
+                </button>
+              )}
+            </span>
+          )}
         </div>
       )}
 
-      {/* Baris 3: keterangan abu kecil satu baris. */}
-      {keterangan.length > 0 && <p className="mt-1.5 pl-[26px] text-meta text-tinta-redup">{keterangan.join(' ')}</p>}
-
       {tersalin && (
-        <div className="mt-1.5 pl-[26px] text-meta text-tinta">
+        <div className="mt-1.5 text-meta text-tinta sm:pl-16">
           {tersalin.teks}
           {tersalin.tautan && (
             <input readOnly value={tersalin.tautan} aria-label="Link hasil" className={`${KELAS_ISIAN} mt-1 w-full`} />
@@ -611,7 +643,7 @@ function KartuUser({
       )}
 
       {menanyaCabut && (
-        <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-meta text-tinta">
+        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-meta text-tinta">
           <span className="min-w-0 flex-1">
             <strong>Cabut link {u.nama}?</strong> Halaman hasilnya tidak bisa dibuka lagi. Penilaian yang sudah diisi
             tetap tersimpan.
