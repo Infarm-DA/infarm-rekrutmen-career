@@ -1,6 +1,7 @@
 'use client';
 
 import { KELAS_ISIAN, KELAS_LABEL } from './Isian';
+import { KELAS_ISIAN_JENDELA, KELAS_ISIAN_KURANG } from './PolaJendela';
 import {
   KODE_ALASAN_TIDAK_LOLOS,
   LABEL_ALASAN_TIDAK_LOLOS,
@@ -18,28 +19,46 @@ import { Pilihan } from './Pilihan';
  * `label` tetap label HURUF KAPITAL lama: jendela lain yang memakainya
  * (halaman sesi, Tinjau hasil) menyamakan jarak & label kotaknya dengan bentuk
  * ini, dan belum ikut pola — mengubahnya dari sini membuat mereka berselisih.
+ *
+ * Bentuk pola juga memakai isian 38px dan garis jingga untuk yang kosong
+ * (mockup J03/J13, 20 November 2026). `tanpaLabel` = kotak saja, `label` jadi
+ * nama aksesibelnya (baris "Untuk semua kandidat" di tabel — judul kolomnya
+ * sudah menyebut "Alasan"); `tanpaBantuan` = kalimat "Hanya untuk HRD" sudah
+ * ditulis di kalimat inti bagiannya, jadi tidak diulang di bawah kotak.
  */
 export function PilihAlasanTidakLolos({
   nilai,
   ubah,
   id = 'alasan-tidak-lolos',
   label,
+  tanpaLabel,
+  tanpaBantuan,
 }: {
   nilai: KodeAlasanTidakLolos | '';
   ubah: (kode: KodeAlasanTidakLolos | '') => void;
   id?: string;
   label?: string;
+  tanpaLabel?: boolean;
+  tanpaBantuan?: boolean;
 }) {
+  const pola = Boolean(label);
   return (
     <div>
-      <label htmlFor={id} className={`block ${label ? 'text-isi font-medium text-tinta' : KELAS_LABEL}`}>
-        {label ?? 'Alasan tidak lolos'} <span className="text-rose-600">*</span>
-      </label>
+      {!tanpaLabel && (
+        <label htmlFor={id} className={`block ${pola ? 'text-isi font-medium text-tinta' : KELAS_LABEL}`}>
+          {label ?? 'Alasan tidak lolos'} <span className="text-rose-600">*</span>
+        </label>
+      )}
       <Pilihan
         id={id}
         value={nilai}
+        aria-label={tanpaLabel ? label : undefined}
         onChange={(e) => ubah(e.target.value as KodeAlasanTidakLolos | '')}
-        className={`${KELAS_ISIAN} mt-1 w-full ${nilai ? '' : 'border-amber-400'}`}
+        className={
+          pola
+            ? `${KELAS_ISIAN_JENDELA} w-full ${tanpaLabel ? '' : 'mt-1'} ${nilai ? '' : KELAS_ISIAN_KURANG}`
+            : `${KELAS_ISIAN} mt-1 w-full ${nilai ? '' : 'border-amber-400'}`
+        }
       >
         <option value="">— Pilih alasan —</option>
         {KODE_ALASAN_TIDAK_LOLOS.map((k) => (
@@ -48,7 +67,7 @@ export function PilihAlasanTidakLolos({
           </option>
         ))}
       </Pilihan>
-      <p className="mt-1 text-meta text-tinta-redup">Hanya untuk HRD. Tidak ikut ke pesan kandidat.</p>
+      {!tanpaBantuan && <p className="mt-1 text-meta text-tinta-redup">Hanya untuk HRD. Tidak ikut ke pesan kandidat.</p>}
     </div>
   );
 }

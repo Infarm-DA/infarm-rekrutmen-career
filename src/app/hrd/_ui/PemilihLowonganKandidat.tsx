@@ -4,6 +4,7 @@ import { Lencana } from './Lencana';
 import { kelasTombol } from './Tombol';
 import { KELAS_ISIAN } from './Isian';
 import { Pilihan } from './Pilihan';
+import { KELAS_ISIAN_JENDELA, KELAS_ISIAN_KURANG } from './PolaJendela';
 
 /**
  * Pemilih lowongan per kandidat — SATU komponen untuk "Pindahkan ke Lolos CV"
@@ -34,10 +35,16 @@ export function posisiAwal(k: KandidatPemetaan): string {
   return k.positionIdTercatat ?? k.usulanPositionId ?? '';
 }
 
-export function DaftarLowongan({ lowongan }: { lowongan: OpsiLowongan[] }) {
+export function DaftarLowongan({
+  lowongan,
+  teksKosong = '— Pilih posisi —',
+}: {
+  lowongan: OpsiLowongan[];
+  teksKosong?: string;
+}) {
   return (
     <>
-      <option value="">— Pilih posisi —</option>
+      <option value="">{teksKosong}</option>
       {lowongan.map((l) => (
         <option key={l.id} value={l.id}>
           {l.sebutan}
@@ -113,6 +120,62 @@ export function TerapkanPosisiSemua({
       <button disabled={!nilai} onClick={terapkan} className={kelasTombol('sekunder', 'sedang')}>
         Terapkan ke {jumlah} kandidat
       </button>
+    </div>
+  );
+}
+
+/**
+ * Pemilih posisi RINGKAS untuk tabel jendela Tidak lolos (pola B, mockup J03,
+ * 20 November 2026): isian 38px, yang wajib tapi kosong bergaris jingga — tanpa
+ * lencana "wajib dipilih" yang menambah satu baris per orang. Usulan subjek dan
+ * ketikan yang tidak cocok tetap disebut, sebagai teks kecil di bawahnya.
+ *
+ * Komponen terpisah dari `PilihPosisiKandidat`, bukan saklar di dalamnya:
+ * "Pindahkan ke Lolos CV" belum ikut pola B, dan bentuknya tidak boleh ikut
+ * berubah dari sini.
+ */
+export function PilihPosisiRingkas({
+  kandidat: k,
+  lowongan,
+  nilai,
+  ubah,
+  kurang,
+  teksKosong,
+  id,
+  label,
+  autoFocus,
+}: {
+  kandidat: KandidatPemetaan;
+  lowongan: OpsiLowongan[];
+  nilai: string;
+  ubah: (id: string) => void;
+  /** Wajib tapi belum ada posisi (sendiri maupun dari baris "semua"). */
+  kurang: boolean;
+  /** Tulisan pilihan kosong — "Sama seperti semua" kalau baris "semua" sudah diisi. */
+  teksKosong?: string;
+  id?: string;
+  /** Nama aksesibel; tanpa ini "Posisi untuk <nama>". */
+  label?: string;
+  autoFocus?: boolean;
+}) {
+  const usulan = !k.positionIdTercatat && k.usulanPositionId && nilai === k.usulanPositionId;
+  return (
+    <div className="min-w-0">
+      <Pilihan
+        id={id}
+        value={nilai}
+        autoFocus={autoFocus}
+        onChange={(e) => ubah(e.target.value)}
+        aria-label={label ?? `Posisi untuk ${k.nama}`}
+        className={`${KELAS_ISIAN_JENDELA} w-full ${kurang ? KELAS_ISIAN_KURANG : ''}`}
+      >
+        <DaftarLowongan lowongan={lowongan} teksKosong={teksKosong} />
+      </Pilihan>
+      {usulan ? (
+        <p className="mt-1 text-meta text-brand-700">usulan dari subjek — sudah dicek</p>
+      ) : kurang && k.ketikanTakCocok ? (
+        <p className="mt-1 break-words text-meta text-tinta-redup">“{k.ketikanTakCocok}” tidak ada di daftar lowongan</p>
+      ) : null}
     </div>
   );
 }

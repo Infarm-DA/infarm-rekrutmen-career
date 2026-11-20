@@ -103,10 +103,17 @@ test('A3. Tidak lolos: Email, WhatsApp, tidak dikabari; massal campur; tanpa "Bu
   await page.getByRole('button', { name: /Tidak lolos/ }).first().click();
   const dlg = page.getByRole('dialog', { name: 'Tidak lolos' });
   await expect(dlg).toBeVisible();
-  for (const k of [K.A3m1, K.A3m2]) await dlg.getByLabel(`Alasan untuk ${k.nama}`).selectOption({ index: 3 });
-  // Inbox: posisi wajib per kandidat — satu posisi diterapkan ke semua.
-  await dlg.getByLabel('Terapkan satu posisi ke semua (opsional)').selectOption({ label: d.L2!.nama });
-  await dlg.getByRole('button', { name: 'Terapkan ke 2 kandidat' }).click();
+  // Pola B (mockup J03): alasan per orang lewat "Sama seperti semua" → pilihan sendiri.
+  for (const k of [K.A3m1, K.A3m2]) {
+    await dlg.getByRole('button', { name: `Ubah alasan untuk ${k.nama}` }).click();
+    await dlg.getByLabel(`Alasan untuk ${k.nama}`).selectOption({ index: 3 });
+  }
+  // Inbox: posisi wajib per kandidat — diisi sekali di baris "Untuk semua kandidat".
+  await dlg.getByLabel('Posisi untuk semua kandidat').selectOption({ label: d.L2!.nama });
+  for (const k of [K.A3m1, K.A3m2]) {
+    const p = dlg.getByLabel(`Posisi untuk ${k.nama}`);
+    if (await p.count()) await p.selectOption({ label: d.L2!.nama });
+  }
   await dlg.getByRole('button', { name: 'Email', exact: true }).click();
   await dlg.getByRole('button', { name: 'Periksa sebelum menandai…' }).click();
   const isi = await dlg.innerText();
