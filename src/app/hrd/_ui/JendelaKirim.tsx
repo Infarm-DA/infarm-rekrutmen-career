@@ -4,10 +4,8 @@ import { KETERANGAN_LINK_PERTAMA } from '@/lib/kunci-paket';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import Modal from './Modal';
 import KonfirmasiKirim from './KonfirmasiKirim';
-import { SaklarSegmen } from './SaklarSegmen';
 import { Lencana } from './Lencana';
 import UbahTesKirim, { type TesPilihan } from './UbahTesKirim';
-import { kelasTombol } from './Tombol';
 import { KELAS_ISIAN } from './Isian';
 import { KotakPeringatan } from './KotakPeringatan';
 import { PeringatanDuaHrd } from './PeringatanDuaHrd';
@@ -39,8 +37,8 @@ import {
   type SaluranKiriman,
 } from '@/lib/template-kiriman';
 import { PESAN_GAGAL_MEMUAT, PESAN_KONEKSI_PUTUS } from '@/lib/galat-klien';
-import { Bagian, Info, Kaki, KartuPilih, Kepala, KELAS_ISIAN_JENDELA, Lipat, SebabMati, YangAkanTerjadi } from './PolaJendela';
-import { JendelaKerja, sebutanPesan } from './JendelaKerja';
+import { Bagian, Info, Kaki, KartuPilih, Kepala, KELAS_ISIAN_JENDELA, Lipat, SebabMati, YangAkanTerjadi, tombolJendela, SegmenJendela, KELAS_TAUTAN_JENDELA, tombolJendelaKecil, KELAS_AREA_JENDELA, KELAS_PIL_JENDELA, KELAS_PIL_AMBER_JENDELA, KELAS_PIL_NETRAL_JENDELA } from './PolaJendela';
+import { sebutanPesan } from './JendelaKerja';
 
 /**
  * Jendela kirim — satu untuk 1 atau banyak kandidat (20 Oktober 2026,
@@ -175,7 +173,7 @@ export function namaKembar(daftar: readonly { nama: string; id?: string }[]): Se
 /** Email di sebelah nama yang kembar — kosong kalau namanya tidak kembar. */
 export function EmailPembeda({ nama, email, kembar }: { nama: string; email: string | null | undefined; kembar: Set<string> }) {
   if (!email || !kembar.has(nama)) return null;
-  return <span className="text-meta font-normal text-tinta-redup">({email})</span>;
+  return <span className="text-meta font-normal text-jendela-abu">({email})</span>;
 }
 
 export type ButirAntrean = {
@@ -823,15 +821,15 @@ export default function JendelaKirim({
 
   /** Daftar penerima — baris per kandidat beserta halangan, Ubah tes, dan pesan WA-nya. */
   const daftarPenerima = data ? (
-    <ul className="divide-y divide-zinc-100 rounded-xl border border-zinc-200">
+    <ul className="divide-y divide-jendela-garis-bagian rounded-xl border border-jendela-garis-kartu">
       {data.kandidat.map((k) => (
         <li key={k.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-2.5 text-isi">
-          <span className="font-semibold text-tinta">
+          <span className="font-semibold text-jendela-teks">
             {k.nama}{' '}
             {/* T026: lewat email alamatnya sudah tertulis di sebelahnya. */}
             {saluran !== 'EMAIL' && <EmailPembeda nama={k.nama} email={k.email} kembar={kembarPenerima} />}
           </span>
-          <span className="text-meta text-tinta-redup">
+          <span className="text-meta text-jendela-abu">
             {saluran === 'EMAIL'
               ? k.email || '(tanpa email)'
               : (k.nomor?.tampil ??
@@ -853,7 +851,7 @@ export default function JendelaKirim({
                 type="button"
                 onClick={() => setUbahTesFor((x) => (x === k.id ? null : k.id))}
                 disabled={sibuk !== null}
-                className="text-meta font-medium text-brand-700 underline-offset-2 hover:underline"
+                className="text-meta font-medium text-jendela-hijau underline-offset-2 hover:underline"
               >
                 Ubah tes
               </button>
@@ -867,7 +865,7 @@ export default function JendelaKirim({
             const daftar = l ? versiLowongan(umumSaja ? (data.lowongan[0] ?? l) : l) : [];
             if (!l || daftar.length < 2) return null;
             return (
-              <label className="ml-auto flex items-center gap-1.5 text-meta text-tinta-redup">
+              <label className="ml-auto flex items-center gap-1.5 text-meta text-jendela-abu">
                 <span className="sr-only">Pesan untuk {k.nama}</span>
                 <select
                   value={versiDari(l, versiKandidat[k.id]).id ?? ''}
@@ -897,14 +895,14 @@ export default function JendelaKirim({
   const isiKaki = (
     <>
       <SebabMati>{sebabMati}</SebabMati>
-      <button onClick={mintaTutup} className={kelasTombol('sekunder', 'sedang')}>
+      <button onClick={mintaTutup} className={tombolJendela('sekunder')}>
         Batal
       </button>
       {saluran === 'EMAIL' ? (
         <button
           onClick={() => setTanya(true)}
           disabled={!data || sebabMati !== null || sibuk !== null}
-          className={kelasTombol('utama', 'sedang')}
+          className={tombolJendela('utama')}
         >
           {/* T026: selama data dimuat tombolnya tidak berbunyi "Kirim 0 email". */}
           {sibuk === 'kirim' ? `Mengirim${teksMaju}` : !data ? 'Memuat…' : labelKirimEmail}
@@ -913,7 +911,7 @@ export default function JendelaKirim({
         <button
           onClick={() => void sekali(siapkanAntrean)()}
           disabled={!data || sebabMati !== null || sibuk !== null}
-          className={kelasTombol('utama', 'sedang')}
+          className={tombolJendela('utama')}
         >
           {sibuk === 'antrean' ? `Menyiapkan${teksMaju}` : 'Buka antrean WhatsApp'}
         </button>
@@ -942,8 +940,8 @@ export default function JendelaKirim({
    * baru terlihat kalau keduanya berdampingan. Di bawah 1100px satu kolom,
    * pratinjau terlipat.
    *
-   * Prescreening & penolakan tetap satu kolom (`JendelaKerja`): pesannya tidak
-   * membawa isian yang dipilih di jendela ini.
+   * Prescreening kini juga dua kolom (putaran 5, C2) — susunannya di bawah,
+   * tanpa pratinjau berstabilo karena pesannya tidak membawa isian jendela ini.
    */
   if (jenis === 'PSIKOTES') {
     const kandidatContoh = siap[0] ?? null;
@@ -989,9 +987,9 @@ export default function JendelaKirim({
         <Kepala judul={judul} sub={subJudul} tutup={mintaTutup} />
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto min-[1100px]:flex-row min-[1100px]:overflow-hidden">
           {/* ===== Kolom kiri: isian bernomor ===== */}
-          <div className="flex min-w-0 flex-col gap-[22px] px-7 py-5 min-[1100px]:min-h-0 min-[1100px]:flex-[1_1_0%] min-[1100px]:overflow-y-auto min-[1100px]:border-r min-[1100px]:border-zinc-100">
-            {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{error}</p>}
-            {!data && !error && <p className="text-isi text-tinta-redup">Memuat kandidat dan template…</p>}
+          <div className="flex min-w-0 flex-col gap-[22px] px-7 py-5 min-[1100px]:min-h-0 min-[1100px]:flex-[1_1_0%] min-[1100px]:overflow-y-auto min-[1100px]:border-r min-[1100px]:border-jendela-garis-bagian">
+            {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-jendela-merah">{error}</p>}
+            {!data && !error && <p className="text-isi text-jendela-abu">Memuat kandidat dan template…</p>}
             {data && (
               <>
                 {(cekNama.length > 0 || ulang) && (
@@ -1020,7 +1018,7 @@ export default function JendelaKirim({
                     }
                   >
                     {siap.some((k) => k.tanpaNama) && (
-                      <p className="mb-2 text-meta text-amber-800">
+                      <p className="mb-2 text-meta text-jendela-amber-teks">
                         {siap.filter((k) => k.tanpaNama).length} kandidat belum punya nama. Pesan mereka dibuka dengan &ldquo;Halo,&rdquo; saja.
                       </p>
                     )}
@@ -1033,7 +1031,7 @@ export default function JendelaKirim({
                         Object.keys(tesKhusus).length > 0
                       }
                     >
-                      <summary className="cursor-pointer text-isi font-medium text-brand-700 hover:text-brand-800">
+                      <summary className="cursor-pointer text-isi font-medium text-jendela-hijau hover:text-jendela-hijau">
                         Lihat daftar penerima
                       </summary>
                       <div className="mt-2">{daftarPenerima}</div>
@@ -1060,24 +1058,24 @@ export default function JendelaKirim({
                             })
                           : (l.paketTes ?? []);
                       return (
-                        <div key={kunciLow(l.positionId)} className="rounded-[10px] border border-zinc-200 px-3.5 py-3">
-                          {lowonganDipakai.length > 1 && <p className="mb-1.5 text-meta font-medium text-tinta">{l.nama}</p>}
+                        <div key={kunciLow(l.positionId)} className="rounded-[10px] border border-jendela-garis-kartu px-3.5 py-3">
+                          {lowonganDipakai.length > 1 && <p className="mb-1.5 text-meta font-medium text-jendela-teks">{l.nama}</p>}
                           <div className="flex flex-wrap items-center gap-2">
                             {tesTampil.map((t) => (
                               <span
                                 key={t.kode}
-                                className="rounded-full bg-brand-50 px-2.5 py-1 text-meta font-medium text-brand-700"
+                                className="rounded-full bg-jendela-hijau-muda px-2.5 py-1 text-meta font-medium text-jendela-hijau"
                               >
                                 {t.nama.replace(/\s*\(.*\)$/, '')}
                                 {t.samaran && <> · {t.samaran}</>}
-                                {!t.aktif && <span className="text-rose-700"> · dimatikan, link tidak bisa dibuat</span>}
+                                {!t.aktif && <span className="text-jendela-merah"> · dimatikan, link tidak bisa dibuat</span>}
                               </span>
                             ))}
                             {tesTampil.length === 0 && (l.tesTeknis ?? []).length > 0 && (
-                              <span className="text-meta text-tinta-redup">Tanpa psikotes, tes teknis saja.</span>
+                              <span className="text-meta text-jendela-abu">Tanpa psikotes, tes teknis saja.</span>
                             )}
                             {tesTampil.length === 0 && (l.tesTeknis ?? []).length === 0 && (
-                              <span className="text-meta text-amber-800">Belum ada paket tes.</span>
+                              <span className="text-meta text-jendela-amber-teks">Belum ada paket tes.</span>
                             )}
                             {kSatu && tesKhusus[kSatu.id] && <Lencana nada="amber">diubah untuk kandidat ini</Lencana>}
                             {bisaUbah && kSatu && (
@@ -1085,13 +1083,13 @@ export default function JendelaKirim({
                                 type="button"
                                 onClick={() => setUbahTesFor((x) => (x === kSatu.id ? null : kSatu.id))}
                                 disabled={sibuk !== null}
-                                className="ml-auto text-isi font-medium text-brand-700 underline-offset-2 hover:underline"
+                                className={`ml-auto ${KELAS_TAUTAN_JENDELA}`}
                               >
                                 Ubah tes
                               </button>
                             )}
                           </div>
-                          <p className="m-0 mt-2.5 text-meta text-tinta-redup">
+                          <p className="m-0 mt-2.5 text-meta text-jendela-abu">
                             Kandidat hanya melihat nama samaran
                             {tesTampil.length > 0 ? ` (${tesTampil.map((t) => t.samaran).filter(Boolean).join(', ')})` : ''}.{' '}
                             {(l.tesTeknis ?? []).length > 0 ? `Tes teknis: ${(l.tesTeknis ?? []).join(' · ')}.` : 'Tidak ada tes teknis.'}
@@ -1136,7 +1134,7 @@ export default function JendelaKirim({
                     />
                   </div>
                   {lewatBatasEmail && (
-                    <p className="mt-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">
+                    <p className="mt-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-jendela-merah">
                       {pesanBatasEmail(siap.length)}
                     </p>
                   )}
@@ -1144,7 +1142,7 @@ export default function JendelaKirim({
 
                 <Bagian nomor={nomor()} judul="Batas mengerjakan">
                   {ulang ? (
-                    <p className="m-0 text-isi text-tinta">
+                    <p className="m-0 text-isi text-jendela-teks">
                       {satuKandidat && kandidatContoh?.sesiUlang ? (
                         <>
                           Link baru berlaku sampai{' '}
@@ -1156,7 +1154,7 @@ export default function JendelaKirim({
                       )}
                     </p>
                   ) : (
-                    <div className="flex flex-wrap items-center gap-2.5 text-isi text-tinta">
+                    <div className="flex flex-wrap items-center gap-2.5 text-isi text-jendela-teks">
                       <label className="flex items-center gap-2">
                         <span className="sr-only">Link berlaku (hari)</span>
                         <input
@@ -1213,7 +1211,7 @@ export default function JendelaKirim({
           </div>
 
           {/* ===== Kolom kanan: pratinjau pesan ===== */}
-          <div className="min-w-0 border-t border-zinc-100 bg-zinc-50/60 px-7 py-5 min-[1100px]:min-h-0 min-[1100px]:flex-[1.1_1_0%] min-[1100px]:overflow-y-auto min-[1100px]:border-t-0">
+          <div className="min-w-0 border-t border-jendela-garis-bagian bg-jendela-panel px-7 py-5 min-[1100px]:min-h-0 min-[1100px]:flex-[1.1_1_0%] min-[1100px]:overflow-y-auto min-[1100px]:border-t-0">
             {/* Di bawah 1100px pratinjau terlipat: tombol ini membukanya. Bukan
                 <details>: editor & pilihan versi hidup di dalamnya, dan keadaan
                 lipat harus sama dengan kolom lebar (satu tempat, satu keadaan). */}
@@ -1221,24 +1219,24 @@ export default function JendelaKirim({
               type="button"
               onClick={() => setLihatPratinjau((v) => !v)}
               aria-expanded={lihatPratinjau}
-              className="flex w-full items-center gap-2 text-left text-dasar font-semibold text-tinta min-[1100px]:hidden"
+              className="flex w-full items-center gap-2 text-left text-dasar font-semibold text-jendela-teks min-[1100px]:hidden"
             >
-              <span aria-hidden className={`text-meta text-tinta-redup transition ${lihatPratinjau ? 'rotate-90' : ''}`}>
+              <span aria-hidden className={`text-meta text-jendela-abu transition ${lihatPratinjau ? 'rotate-90' : ''}`}>
                 ▸
               </span>
               Pratinjau pesan
-              {sumberPesan && <span className="text-meta font-normal text-tinta-redup">{sumberPesan}</span>}
+              {sumberPesan && <span className="text-meta font-normal text-jendela-abu">{sumberPesan}</span>}
             </button>
             <div className={`${lihatPratinjau ? 'mt-3 block' : 'hidden'} min-[1100px]:mt-0 min-[1100px]:block`}>
               <div className="mb-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
-                <h3 className="m-0 hidden text-[15px] font-semibold text-tinta min-[1100px]:block">Pratinjau pesan</h3>
-                {sumberPesan && <span className="hidden text-meta text-tinta-redup min-[1100px]:inline">{sumberPesan}</span>}
+                <h3 className="m-0 hidden text-[15px] font-semibold text-jendela-teks min-[1100px]:block">Pratinjau pesan</h3>
+                {sumberPesan && <span className="hidden text-meta text-jendela-abu min-[1100px]:inline">{sumberPesan}</span>}
                 {pContoh?.disunting && <Lencana nada="amber">disunting</Lencana>}
                 {lContoh && (
                   <button
                     type="button"
                     onClick={() => setSuntingPratinjau((v) => !v)}
-                    className="ml-auto text-isi font-medium text-brand-700 underline-offset-2 hover:underline"
+                    className="ml-auto text-isi font-medium text-jendela-hijau underline-offset-2 hover:underline"
                   >
                     {suntingPratinjau ? 'Selesai menyunting' : 'Sunting pesan'}
                   </button>
@@ -1246,8 +1244,8 @@ export default function JendelaKirim({
               </div>
               {lContoh && saluran === 'WHATSAPP' && daftarVersi.length > 1 && (
                 <div className="mb-2.5 flex flex-wrap items-center gap-2">
-                  <span className="text-meta text-tinta-redup">Pesan yang ditinjau</span>
-                  <SaklarSegmen
+                  <span className="text-meta text-jendela-abu">Pesan yang ditinjau</span>
+                  <SegmenJendela
                     label="Pesan yang ditinjau"
                     nilai={versiKini?.id ?? ''}
                     onPilih={(id) => pilihVersiTinjau(lContoh, id || null)}
@@ -1260,13 +1258,13 @@ export default function JendelaKirim({
                 </div>
               )}
 
-              {!data && !error && <p className="text-isi text-tinta-redup">Memuat template…</p>}
+              {!data && !error && <p className="text-isi text-jendela-abu">Memuat template…</p>}
               {lContoh && pContoh && kunciSuntingContoh && (
                 suntingPratinjau ? (
-                  <div className="space-y-2 rounded-[10px] border border-zinc-200 bg-white p-3">
+                  <div className="space-y-2 rounded-[10px] border border-jendela-garis-kartu bg-white p-3">
                     {saluran === 'EMAIL' && (
                       <label className="block text-isi">
-                        <span className="text-meta text-tinta-redup">Perihal</span>
+                        <span className="text-meta text-jendela-abu">Perihal</span>
                         <input
                           value={pContoh.perihal}
                           onChange={(e) =>
@@ -1290,7 +1288,7 @@ export default function JendelaKirim({
                       }
                       baris={Math.min(18, Math.max(8, pContoh.isi.split('\n').length + 1))}
                     />
-                    <p className="m-0 text-meta text-tinta-redup">
+                    <p className="m-0 text-meta text-jendela-abu">
                       Penanda diisi per kandidat saat dikirim: {'{{nama}}'}, {'{{posisi}}'}, {'{{isi_tes}}'},{' '}
                       {'{{aturan_waktu}}'}. Baris {'{{link}}'} wajib ada. Nama
                       asli tes dan lama berlaku dalam hari ditolak.
@@ -1299,8 +1297,8 @@ export default function JendelaKirim({
                 ) : (
                   <>
                     {data && data.kandidat.length > 1 && kandidatContoh && (
-                      <p className="m-0 mb-2 text-meta text-tinta-redup">
-                        Pratinjau untuk <strong className="font-medium text-tinta">{kandidatContoh.nama}</strong> (kandidat
+                      <p className="m-0 mb-2 text-meta text-jendela-abu">
+                        Pratinjau untuk <strong className="font-medium text-jendela-teks">{kandidatContoh.nama}</strong> (kandidat
                         pertama). Nama, posisi, dan tanggal menyesuaikan tiap kandidat.
                       </p>
                     )}
@@ -1309,7 +1307,7 @@ export default function JendelaKirim({
                       isi={pContoh.isi}
                       data={isiContoh}
                     />
-                    <p className="m-0 mt-2.5 text-meta text-tinta-redup">
+                    <p className="m-0 mt-2.5 text-meta text-jendela-abu">
                       Bagian bergembok selalu ada di pesan. Bagian berstabilo diambil dari isian di kiri.
                     </p>
                   </>
@@ -1320,12 +1318,12 @@ export default function JendelaKirim({
                   semua lowongan; "perbarui" menyimpannya ke Template pesan. */}
               {adaSuntingan && (
                 <fieldset className="mt-4 space-y-1.5 text-isi">
-                  <legend className="text-isi font-semibold text-tinta">Suntingan ini berlaku untuk</legend>
+                  <legend className="text-isi font-semibold text-jendela-teks">Suntingan ini berlaku untuk</legend>
                   <label className="flex items-start gap-2">
                     <input type="radio" checked={!simpanDefault} onChange={() => setSimpanDefault(false)} className="mt-1" />
                     <span>
                       <strong>Pengiriman ini saja</strong>
-                      <span className="block text-meta text-tinta-redup">
+                      <span className="block text-meta text-jendela-abu">
                         Template tidak berubah. Teks yang terkirim tetap tersimpan di riwayat kandidat.
                       </span>
                     </span>
@@ -1334,7 +1332,7 @@ export default function JendelaKirim({
                     <input type="radio" checked={simpanDefault} onChange={() => setSimpanDefault(true)} className="mt-1" />
                     <span>
                       <strong>{daftarVersi.length > 1 ? 'Perbarui pesan yang disunting' : 'Perbarui template umum'}</strong>
-                      <span className="block text-meta text-tinta-redup">
+                      <span className="block text-meta text-jendela-abu">
                         {daftarVersi.length > 1
                           ? 'Pesan bertanda • disimpan ke versinya sendiri di Template pesan.'
                           : 'Pengiriman berikutnya untuk semua lowongan memakai teks ini.'}
@@ -1345,7 +1343,7 @@ export default function JendelaKirim({
               )}
 
               {masalahPesan.length > 0 && (
-                <ul className="mt-3 list-disc space-y-0.5 rounded-xl border border-rose-200 bg-rose-50 p-3 pl-7 text-isi text-rose-700">
+                <ul className="mt-3 list-disc space-y-0.5 rounded-xl border border-rose-200 bg-rose-50 p-3 pl-7 text-isi text-jendela-merah">
                   {masalahPesan.map((m) => (
                     <li key={m}>{m}</li>
                   ))}
@@ -1382,17 +1380,16 @@ export default function JendelaKirim({
   }
 
   return (
-    <JendelaKerja
-      tutup={mintaTutup}
-      judul={judul}
-      sub={subJudul}
-      kaki={isiKaki}
-    >
-      <div className="space-y-6">
+    // Dua kolom seperti J04 (putaran 5, C2): isian di kiri, pesan di kanan —
+    // pesan prescreening dibaca sambil memilih saluran, jadi keduanya terlihat bersamaan.
+    <Modal tutup={mintaTutup} label={judul} lebar="pratinjau" tinggiTetap>
+      <Kepala judul={judul} sub={subJudul} tutup={mintaTutup} />
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto min-[1100px]:flex-row min-[1100px]:overflow-hidden">
+        <div className="flex min-w-0 flex-col gap-[22px] px-7 py-5 min-[1100px]:min-h-0 min-[1100px]:flex-[1_1_0%] min-[1100px]:overflow-y-auto min-[1100px]:border-r min-[1100px]:border-jendela-garis-bagian">
         {error && (
-          <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{error}</p>
+          <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-jendela-merah">{error}</p>
         )}
-        {!data && !error && <p className="text-isi text-tinta-redup">Memuat kandidat dan template…</p>}
+        {!data && !error && <p className="text-isi text-jendela-abu">Memuat kandidat dan template…</p>}
 
         {data && (
           <>
@@ -1415,7 +1412,7 @@ export default function JendelaKirim({
             >
               {/* T021: kandidat tanpa nama disebut sebelum dikirim. */}
               {siap.some((k) => k.tanpaNama) && (
-                <p className="mb-2 text-meta text-amber-800">
+                <p className="mb-2 text-meta text-jendela-amber-teks">
                   {siap.filter((k) => k.tanpaNama).length} kandidat belum punya nama. Pesan mereka dibuka dengan &ldquo;Halo,&rdquo; saja.
                 </p>
               )}
@@ -1442,10 +1439,10 @@ export default function JendelaKirim({
                   turun kalau ruangnya habis. */}
               <div className="flex flex-wrap gap-2">
                 {lowonganDipakai.map((l) => (
-                  <div key={kunciLow(l.positionId)} className="min-w-0 max-w-full rounded-xl border border-zinc-200 p-3 text-isi">
-                    <p className="font-semibold text-tinta">{l.nama}</p>
+                  <div key={kunciLow(l.positionId)} className="min-w-0 max-w-full rounded-xl border border-jendela-garis-kartu p-3 text-isi">
+                    <p className="font-semibold text-jendela-teks">{l.nama}</p>
                     {jenis === 'PRESCREENING' && l.isiTautan && (
-                      <div className="mt-1 space-y-0.5 text-meta text-tinta-redup">
+                      <div className="mt-1 space-y-0.5 text-meta text-jendela-abu">
                         <p>
                           SoW: {l.isiTautan.sow ? <em>{l.isiTautan.sow}</em> : 'tidak ada'}
                         </p>
@@ -1456,7 +1453,7 @@ export default function JendelaKirim({
                             : 'tidak ada'}
                         </p>
                         {l.isiTautan.dilewati.length > 0 && (
-                          <p className="text-amber-800">Dilewati (belum terbit): {l.isiTautan.dilewati.join(', ')}</p>
+                          <p className="text-jendela-amber-teks">Dilewati (belum terbit): {l.isiTautan.dilewati.join(', ')}</p>
                         )}
                       </div>
                     )}
@@ -1489,7 +1486,7 @@ export default function JendelaKirim({
                 />
               </div>
               {!lewatWa && !ulang && (
-                <label className="mt-4 flex flex-wrap items-center gap-2 text-isi text-tinta">
+                <label className="mt-4 flex flex-wrap items-center gap-2 text-isi text-jendela-teks">
                   <span className="font-medium">Berlaku</span>
                   <input
                     type="number"
@@ -1497,94 +1494,18 @@ export default function JendelaKirim({
                     max={90}
                     value={hari}
                     onChange={(e) => setHari(Math.min(90, Math.max(1, Number(e.target.value) || 1)))}
-                    className={`${KELAS_ISIAN} w-20`}
+                    className={`${KELAS_ISIAN_JENDELA} w-20`}
                   />
                   <span>hari (1–90)</span>
                 </label>
               )}
               {lewatBatasEmail && (
-                <p className="mt-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">
+                <p className="mt-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-jendela-merah">
                   {pesanBatasEmail(siap.length)}
                 </p>
               )}
             </Bagian>
 
-            {/* Pesan per lowongan */}
-            <Bagian nomor={nomor()} judul={lowonganDipakai.length > 1 ? 'Pesan per lowongan' : 'Pesan'}>
-            <PesanPerLowongan
-              jenis={jenis}
-              saluran={saluran}
-              lowongan={lowonganDipakai}
-              jumlahPer={(pid) => siap.filter((k) => kunciLow(k.positionId) === kunciLow(pid)).length}
-              ambil={(l) => pesanUntuk(l)}
-              ubah={(l, p) =>
-                setPesan((s) => ({
-                  ...s,
-                  [kunciPesan(l, saluran === 'WHATSAPP' ? versiDari(l, versiDitinjau(l)).id : null)]: {
-                    ...p,
-                    disunting: true,
-                  },
-                }))
-              }
-              pemilihVersi={
-                saluran === 'WHATSAPP'
-                  ? (l) => {
-                      const daftar = versiLowongan(umumSaja && data ? (data.lowongan[0] ?? l) : l);
-                      if (daftar.length < 2) return null;
-                      const kini = versiDari(l, versiDitinjau(l)).id;
-                      return (
-                        <SaklarSegmen
-                          label="Pesan yang ditinjau"
-                          nilai={kini ?? ''}
-                          onPilih={(id) => pilihVersiTinjau(l, id || null)}
-                          pilihan={daftar.map((v, i) => ({
-                            kunci: v.id ?? '',
-                            teks: `${sebutanPesan(v.sebutan, i)}${pesan[kunciPesan(l, v.id)] ? ' •' : ''}`,
-                            ...(pesan[kunciPesan(l, v.id)] ? { title: 'disunting untuk pengiriman ini' } : {}),
-                          }))}
-                        />
-                      );
-                    }
-                  : undefined
-              }
-              simpanDefault={simpanDefault}
-              setSimpanDefault={setSimpanDefault}
-              adaSuntingan={Object.values(pesan).some((p) => p.disunting)}
-              kandidatPertama={(l) => siap.find((k) => kunciLow(k.positionId) === kunciLow(l.positionId)) ?? null}
-            />
-
-            {masalahPesan.length > 0 && (
-              <ul className="mt-3 list-disc space-y-0.5 rounded-xl border border-rose-200 bg-rose-50 p-3 pl-7 text-isi text-rose-700">
-                {masalahPesan.map((m) => (
-                  <li key={m}>{m}</li>
-                ))}
-              </ul>
-            )}
-
-            {/* Peringatan pemeriksa ({{sow}} tanpa tautan SoW, "mohon tidak
-                diteruskan" dibuang, …): MEMPERINGATKAN, tidak menahan. Sengaja
-                bukan bagian dari masalahPesan, yang mematikan tombol kirim. */}
-            {peringatanPesan.length > 0 && (
-              <div className="mt-3">
-              <KotakPeringatan>
-                <div>
-                  <p>
-                    <strong>Pesan tetap bisa dikirim, tapi perhatikan:</strong>
-                  </p>
-                  <ul className="mt-1 list-disc space-y-1 pl-5">
-                    {peringatanPesan.map((s) => (
-                      <li key={`${s.lowongan}|${s.pesan}`}>
-                        {lowonganDipakai.length > 1 && <strong>{s.lowongan}: </strong>}
-                        {s.pesan}
-                        {s.nama.length > 0 && <span className="block text-meta">Kandidat: {s.nama.join(', ')}</span>}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </KotakPeringatan>
-              </div>
-            )}
-            </Bagian>
 
             {/* Pola 5: siapa menerima apa. Undangan psikotes & link prescreening
                 TIDAK memberi salinan ke HRD (`kirimUndanganTest`/
@@ -1618,10 +1539,91 @@ export default function JendelaKirim({
             </YangAkanTerjadi>
           </>
         )}
-      </div>
+        </div>
+        {data && (
+          <div className="min-w-0 border-t border-jendela-garis-bagian bg-jendela-panel px-7 py-5 min-[1100px]:min-h-0 min-[1100px]:flex-[1.1_1_0%] min-[1100px]:overflow-y-auto min-[1100px]:border-t-0">
+            {/* Pesan per lowongan */}
+            <Bagian nomor={nomor()} judul={lowonganDipakai.length > 1 ? 'Pesan per lowongan' : 'Pesan'}>
+            <PesanPerLowongan
+              jenis={jenis}
+              saluran={saluran}
+              lowongan={lowonganDipakai}
+              jumlahPer={(pid) => siap.filter((k) => kunciLow(k.positionId) === kunciLow(pid)).length}
+              ambil={(l) => pesanUntuk(l)}
+              ubah={(l, p) =>
+                setPesan((s) => ({
+                  ...s,
+                  [kunciPesan(l, saluran === 'WHATSAPP' ? versiDari(l, versiDitinjau(l)).id : null)]: {
+                    ...p,
+                    disunting: true,
+                  },
+                }))
+              }
+              pemilihVersi={
+                saluran === 'WHATSAPP'
+                  ? (l) => {
+                      const daftar = versiLowongan(umumSaja && data ? (data.lowongan[0] ?? l) : l);
+                      if (daftar.length < 2) return null;
+                      const kini = versiDari(l, versiDitinjau(l)).id;
+                      return (
+                        <SegmenJendela
+                          label="Pesan yang ditinjau"
+                          nilai={kini ?? ''}
+                          onPilih={(id) => pilihVersiTinjau(l, id || null)}
+                          pilihan={daftar.map((v, i) => ({
+                            kunci: v.id ?? '',
+                            teks: `${sebutanPesan(v.sebutan, i)}${pesan[kunciPesan(l, v.id)] ? ' •' : ''}`,
+                            ...(pesan[kunciPesan(l, v.id)] ? { title: 'disunting untuk pengiriman ini' } : {}),
+                          }))}
+                        />
+                      );
+                    }
+                  : undefined
+              }
+              simpanDefault={simpanDefault}
+              setSimpanDefault={setSimpanDefault}
+              adaSuntingan={Object.values(pesan).some((p) => p.disunting)}
+              kandidatPertama={(l) => siap.find((k) => kunciLow(k.positionId) === kunciLow(l.positionId)) ?? null}
+            />
 
+            {masalahPesan.length > 0 && (
+              <ul className="mt-3 list-disc space-y-0.5 rounded-xl border border-rose-200 bg-rose-50 p-3 pl-7 text-isi text-jendela-merah">
+                {masalahPesan.map((m) => (
+                  <li key={m}>{m}</li>
+                ))}
+              </ul>
+            )}
+
+            {/* Peringatan pemeriksa ({{sow}} tanpa tautan SoW, "mohon tidak
+                diteruskan" dibuang, …): MEMPERINGATKAN, tidak menahan. Sengaja
+                bukan bagian dari masalahPesan, yang mematikan tombol kirim. */}
+            {peringatanPesan.length > 0 && (
+              <div className="mt-3">
+              <KotakPeringatan>
+                <div>
+                  <p>
+                    <strong>Pesan tetap bisa dikirim, tapi perhatikan:</strong>
+                  </p>
+                  <ul className="mt-1 list-disc space-y-1 pl-5">
+                    {peringatanPesan.map((s) => (
+                      <li key={`${s.lowongan}|${s.pesan}`}>
+                        {lowonganDipakai.length > 1 && <strong>{s.lowongan}: </strong>}
+                        {s.pesan}
+                        {s.nama.length > 0 && <span className="block text-meta">Kandidat: {s.nama.join(', ')}</span>}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </KotakPeringatan>
+              </div>
+            )}
+            </Bagian>
+          </div>
+        )}
+      </div>
+      <Kaki>{isiKaki}</Kaki>
       {konfirmasi}
-    </JendelaKerja>
+    </Modal>
   );
 }
 
@@ -1710,7 +1712,7 @@ export function PesanPerLowongan({
                 setSunting(false);
               }}
               className={`rounded-full border px-3 py-1 text-isi ${
-                i === aktif ? 'border-brand-600 bg-brand-100 font-semibold text-brand-800' : 'border-zinc-300 text-zinc-600'
+                i === aktif ? 'border-jendela-hijau bg-jendela-hijau-muda font-semibold text-jendela-hijau' : 'border-jendela-garis-isian text-jendela-abu'
               }`}
             >
               {x.nama} · {jumlahPer(x.positionId)}
@@ -1721,14 +1723,14 @@ export function PesanPerLowongan({
 
       {pemilih && (
         <div className="mb-2 flex flex-wrap items-center gap-2">
-          <span className="text-meta text-tinta-redup">Pesan yang ditinjau</span>
+          <span className="text-meta text-jendela-abu">Pesan yang ditinjau</span>
           {pemilih}
         </div>
       )}
 
-      <div className="rounded-xl border border-zinc-200">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 px-3.5 py-2">
-          <p className="text-meta text-tinta-redup">
+      <div className="rounded-xl border border-jendela-garis-kartu">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-jendela-garis-bagian px-3.5 py-2">
+          <p className="text-meta text-jendela-abu">
             {jenis === 'PSIKOTES'
               ? 'Undangan psikotes'
               : jenis === 'PRESCREENING' || jenis === 'PRESCREENING_WA'
@@ -1737,18 +1739,18 @@ export function PesanPerLowongan({
             {saluran === 'WHATSAPP' ? ' WA' : ''} — {l.nama} ({sumber})
           </p>
           {p.disunting && <Lencana nada="amber">disunting</Lencana>}
-          <button onClick={() => setSunting((v) => !v)} className={kelasTombol('sekunder', 'kecil')}>
+          <button onClick={() => setSunting((v) => !v)} className={tombolJendelaKecil('sekunder')}>
             {sunting ? 'Selesai menyunting' : 'Sunting pesan'}
           </button>
         </div>
         {saluran === 'EMAIL' && (
-          <label className="block border-b border-zinc-100 px-3.5 py-2 text-isi">
-            <span className="text-meta text-tinta-redup">Perihal: </span>
+          <label className="block border-b border-jendela-garis-bagian px-3.5 py-2 text-isi">
+            <span className="text-meta text-jendela-abu">Perihal: </span>
             {sunting ? (
               <input
                 value={p.perihal}
                 onChange={(e) => ubah(l, { perihal: e.target.value, isi: p.isi })}
-                className={`${KELAS_ISIAN} mt-1 w-full`}
+                className={`${KELAS_AREA_JENDELA} mt-1 w-full`}
               />
             ) : (
               <TeksBerpenanda teks={p.perihal} />
@@ -1764,26 +1766,26 @@ export function PesanPerLowongan({
             className="p-2"
           />
         ) : terisi && contoh ? (
-          <div className="px-3.5 py-3 text-isi text-tinta">
-            <p className="text-meta text-tinta-redup">
-              Pratinjau untuk <strong className="text-tinta">{contoh.nama}</strong>
+          <div className="px-3.5 py-3 text-isi text-jendela-teks">
+            <p className="text-meta text-jendela-abu">
+              Pratinjau untuk <strong className="text-jendela-teks">{contoh.nama}</strong>
               {jumlahPer(l.positionId) > 1 ? ' (kandidat pertama)' : ''}.
             </p>
-            <div className="mt-2 whitespace-pre-wrap rounded-xl rounded-bl-sm bg-brand-100 px-3.5 py-3 leading-5">
+            <div className="mt-2 whitespace-pre-wrap rounded-xl rounded-bl-sm bg-jendela-hijau-muda px-3.5 py-3 leading-5">
               <TeksBerformat teks={terisi.teks} />
             </div>
             {terisi.kosong.length > 0 && (
-              <p className="mt-1.5 text-meta text-amber-800">
+              <p className="mt-1.5 text-meta text-jendela-amber-teks">
                 Kosong di pesan ini: {terisi.kosong.map((k) => `{{${k}}}`).join(', ')}.
               </p>
             )}
           </div>
         ) : (
-          <div className="space-y-0.5 px-3.5 py-3 text-isi text-tinta">
+          <div className="space-y-0.5 px-3.5 py-3 text-isi text-jendela-teks">
             {p.isi.split('\n').map((baris, i) => {
               const kunci = barisTerkunci(jenis, baris);
               return kunci === 'WAJIB_ADA' ? (
-                <p key={i} className="flex items-start gap-2 rounded-md bg-zinc-100 px-2 py-1 text-zinc-600">
+                <p key={i} className="flex items-start gap-2 rounded-md bg-jendela-inisial px-2 py-1 text-jendela-abu">
                   <IconGembok className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                   <span className="flex-auto">
                     <TeksBerpenanda teks={baris} />
@@ -1791,11 +1793,11 @@ export function PesanPerLowongan({
                   <span className="shrink-0 text-meta font-medium text-soil">wajib ada</span>
                 </p>
               ) : kunci === 'DISARANKAN' ? (
-                <p key={i} className="flex items-start gap-2 rounded-md bg-zinc-50 px-2 py-1">
+                <p key={i} className="flex items-start gap-2 rounded-md bg-jendela-latar px-2 py-1">
                   <span className="flex-auto whitespace-pre-wrap">
                     <TeksBerpenanda teks={baris} />
                   </span>
-                  <span className="shrink-0 text-meta font-medium text-tinta-redup">
+                  <span className="shrink-0 text-meta font-medium text-jendela-abu">
                     disarankan
                   </span>
                 </p>
@@ -1810,7 +1812,7 @@ export function PesanPerLowongan({
       </div>
       {/* Aturan penanda dilipat (pola 3): dibaca saat menyunting, bukan tiap kali mengirim. */}
       <Lipat ringkas="Aturan penanda di pesan">
-        <div className="space-y-1 text-meta text-tinta-redup">
+        <div className="space-y-1 text-meta text-jendela-abu">
           {jenis === 'PSIKOTES' && (
             <p className="m-0">
               Baris {'{{link}}'} wajib ada. Nama asli tes dan masa berlaku dalam hari ditolak. Kalimat
@@ -1834,12 +1836,12 @@ export function PesanPerLowongan({
 
       {adaSuntingan && (
         <fieldset className="mt-3 space-y-1.5 text-isi">
-          <legend className="text-isi font-semibold text-tinta">Suntingan ini berlaku untuk</legend>
+          <legend className="text-isi font-semibold text-jendela-teks">Suntingan ini berlaku untuk</legend>
           <label className="flex items-start gap-2">
             <input type="radio" checked={!simpanDefault} onChange={() => setSimpanDefault(false)} className="mt-1" />
             <span>
               <strong>Pengiriman ini saja</strong>
-              <span className="block text-meta text-tinta-redup">
+              <span className="block text-meta text-jendela-abu">
                 {jenis === 'PRESCREENING_WA'
                   ? 'Template tidak berubah. Yang tercatat hanya judul template, bukan teks pesannya.'
                   : 'Template default tidak berubah. Teks yang terkirim tetap tersimpan di riwayat kandidat.'}
@@ -1856,7 +1858,7 @@ export function PesanPerLowongan({
                     ? 'Perbarui template umum'
                     : 'Perbarui template default lowongan ini'}
               </strong>
-              <span className="block text-meta text-tinta-redup">
+              <span className="block text-meta text-jendela-abu">
                 {pemilih
                   ? 'Pesan bertanda • disimpan ke versinya sendiri di Template pesan.'
                   : umum
@@ -1887,22 +1889,22 @@ function IsiPertanyaanWa({
     <section className="space-y-2">
       {/* Judul bagian ("Soal prescreening") digambar pemanggil. */}
       {lowongan.map((l) => (
-        <details key={l.positionId ?? 'tanpa'} className="rounded-xl border border-zinc-200 text-isi">
-          <summary className="cursor-pointer px-3.5 py-2 font-semibold text-tinta">
+        <details key={l.positionId ?? 'tanpa'} className="rounded-xl border border-jendela-garis-kartu text-isi">
+          <summary className="cursor-pointer px-3.5 py-2 font-semibold text-jendela-teks">
             {l.nama}
-            <span className="ml-2 font-normal text-meta text-tinta-redup">
+            <span className="ml-2 font-normal text-meta text-jendela-abu">
               {memakaiPertanyaan(pesanUntuk(l).isi)
                 ? `${l.prescreeningWa?.jumlahSoal ?? 0} soal dari pustaka`
                 : 'pesan tidak memakai {{pertanyaan}}, soal ditulis langsung di pesan'}
             </span>
           </summary>
-          <div className="border-t border-zinc-100 px-3.5 py-3">
+          <div className="border-t border-jendela-garis-bagian px-3.5 py-3">
             {l.prescreeningWa && l.prescreeningWa.jumlahSoal > 0 ? (
-              <pre className="whitespace-pre-wrap font-sans text-isi text-tinta">{l.prescreeningWa.pertanyaan}</pre>
+              <pre className="whitespace-pre-wrap font-sans text-isi text-jendela-teks">{l.prescreeningWa.pertanyaan}</pre>
             ) : (
-              <p className="text-meta text-tinta-redup">Lowongan ini belum punya soal prescreening yang terbit.</p>
+              <p className="text-meta text-jendela-abu">Lowongan ini belum punya soal prescreening yang terbit.</p>
             )}
-            <p className="mt-2 text-meta text-tinta-redup">
+            <p className="mt-2 text-meta text-jendela-abu">
               Disusun otomatis dari pustaka prescreening lowongan: bernomor, pilihan ganda ditulis a/b/c, judul
               bagian tidak dinomori.
             </p>
@@ -1954,13 +1956,13 @@ function PotonganPratinjau({ teks }: { teks: string }) {
         x === S_LINK ? (
           <span
             key={i}
-            className="inline-flex items-center gap-1.5 rounded-md border border-brand-200 bg-brand-25 px-2 py-0.5 font-medium text-brand-700"
+            className="inline-flex items-center gap-1.5 rounded-md border border-jendela-garis-hijau-muda bg-jendela-kartu-aktif px-2 py-0.5 font-medium text-jendela-hijau"
           >
             <IconGembok className="h-3.5 w-3.5 shrink-0" />
             {TAUTAN_CONTOH_PRATINJAU}
           </span>
         ) : x.startsWith(S_MULAI) ? (
-          <mark key={i} className="rounded bg-amber-100 px-1 text-inherit">
+          <mark key={i} className="rounded bg-jendela-stabilo px-1 text-inherit">
             {x.slice(1, -1)}
           </mark>
         ) : (
@@ -1985,9 +1987,9 @@ function PratinjauPesanTes({ perihal, isi, data }: { perihal: string | null; isi
   const perihalTerisi = perihal === null ? null : isiTemplateKiriman(perihal, terbungkus).teks;
   const baris = isiTerisi.teks.replace(/\r\n/g, '\n').split('\n');
   return (
-    <div className="rounded-[10px] border border-zinc-200 bg-white px-5 py-4 text-isi leading-relaxed text-tinta">
+    <div className="rounded-[10px] border border-jendela-garis-kartu bg-white px-5 py-[18px] text-isi leading-[1.65] text-jendela-pesan">
       {perihalTerisi !== null && (
-        <p className="m-0 mb-3 border-b border-zinc-100 pb-2.5 text-meta text-tinta-redup">
+        <p className="m-0 mb-3 border-b border-jendela-garis-bagian pb-2.5 text-meta text-jendela-abu">
           Perihal: <PotonganPratinjau teks={perihalTerisi} />
         </p>
       )}
@@ -1996,7 +1998,7 @@ function PratinjauPesanTes({ perihal, isi, data }: { perihal: string | null; isi
           // Baris link berdiri sendiri: kotak selebar pesan, seperti mockup.
           <div
             key={i}
-            className="my-1 flex items-center gap-2 rounded-lg border border-brand-200 bg-brand-25 px-3 py-2 font-medium text-brand-700"
+            className="my-1 flex items-center gap-2 rounded-lg border border-jendela-garis-hijau-muda bg-jendela-kartu-aktif px-3 py-2 font-medium text-jendela-hijau"
           >
             <IconGembok className="h-3.5 w-3.5 shrink-0" />
             {TAUTAN_CONTOH_PRATINJAU}
@@ -2015,7 +2017,7 @@ function PratinjauPesanTes({ perihal, isi, data }: { perihal: string | null; isi
         ),
       )}
       {isiTerisi.kosong.length > 0 && (
-        <p className="m-0 mt-2 text-meta text-amber-800">
+        <p className="m-0 mt-2 text-meta text-jendela-amber-teks">
           Kosong di pesan ini: {isiTerisi.kosong.map((k) => `{{${k}}}`).join(', ')}.
         </p>
       )}
@@ -2031,7 +2033,7 @@ function TeksBerpenanda({ teks }: { teks: string }) {
       {uraiBaris(teks).map((r, j) => {
         let isi: React.ReactNode = r.teks.split(/(\{\{[^{}]*\}\})/g).map((x, i) =>
           /^\{\{[^{}]*\}\}$/.test(x) ? (
-            <span key={i} className="rounded-full bg-brand-100 px-1.5 text-label font-semibold text-brand-800">
+            <span key={i} className="rounded-full bg-jendela-hijau-muda px-1.5 text-label font-semibold text-jendela-hijau">
               {x}
             </span>
           ) : (
@@ -2194,64 +2196,66 @@ export function AntreanWa({
     <Modal
       tutup={tutup}
       label={antrean.judul}
+      lebar="kerja"
       tinggiTetap
       judul={antrean.judul}
       keterangan={`${antrean.butir.length} kandidat · antrean WhatsApp`}
       keteranganKaki="Jendela ini aman ditutup. Antreannya bisa dilanjutkan nanti."
       kaki={
-        <button onClick={tutup} className={kelasTombol('sekunder', 'sedang')}>
+        <button onClick={tutup} className={tombolJendela('sekunder')}>
           Tutup
         </button>
       }
     >
-      <div className="space-y-4">
-        <KotakPeringatan>
-          <p>
-            <strong>Beri jeda antarpesan</strong> supaya nomor Anda tidak ditandai spam.
-          </p>
-        </KotakPeringatan>
-        <p className="text-meta text-tinta-redup">
-          “Siapkan pesan” memeriksa ulang kandidat dan memakai link yang berlaku sekarang.
-        </p>
-        <div className="flex items-center justify-between text-isi">
-          <p className="text-isi font-semibold text-tinta">Antrean</p>
-          <p className="text-meta text-tinta-redup">
-            {dibuka} dari {bisaWa.length} dibuka · boleh tidak berurutan
-          </p>
-        </div>
-        <ol className="divide-y divide-zinc-100 rounded-xl border border-zinc-200">
+      {/* Gaya mockup (putaran 5, C2): satu bagian bernomor, daftar dalam kartu
+          bergaris, tombol & lencana gaya jendela. Isi & urutan kerja tidak berubah. */}
+      <div>
+        <Bagian
+          nomor={1}
+          judul="Buka WhatsApp satu per satu"
+          kanan={
+            <span className="text-isi text-jendela-abu">
+              {dibuka} dari {bisaWa.length} dibuka · boleh tidak berurutan
+            </span>
+          }
+        >
+        <Info className="m-0 mb-3">
+          Beri jeda antarpesan supaya nomor Anda tidak ditandai spam. “Siapkan pesan” memeriksa ulang kandidat dan memakai
+          link yang berlaku sekarang.
+        </Info>
+        <ol className="m-0 list-none divide-y divide-jendela-garis-bagian rounded-xl border border-jendela-garis-kartu p-0">
           {antrean.butir.map((b, i) => {
             const kunci = kunciButir(b);
             const menunggu = sibuk[kunci];
             return (
-              <li key={kunci} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3.5 py-2.5 text-isi">
-                <span className="w-5 text-meta text-tinta-redup">{i + 1}</span>
+              <li key={kunci} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-3 text-dasar">
+                <span className="w-5 text-meta text-jendela-abu">{i + 1}</span>
                 <span className="min-w-0 flex-auto">
-                  <span className="block font-semibold text-tinta">
+                  <span className="block font-semibold text-jendela-teks">
                     {b.nama} <EmailPembeda nama={b.nama} email={emailButir?.(b.lamaranId)} kembar={kembarAntrean} />
                   </span>
-                  <span className="block text-meta text-tinta-redup">
+                  <span className="block text-meta text-jendela-abu">
                     {b.posisi ?? '—'}
                     {/* Psikotes & undangan interview bisa bercampur di satu antrean (9j). */}
                     {b.jenis === 'UNDANGAN_INTERVIEW' && ' · undangan interview'}
                   </span>
                   {/* T018: butir lama dibedakan kalau antreannya bercampur. */}
-                  {campur && !b.baru && <span className="block text-meta text-tinta-redup">Dari pengiriman sebelumnya</span>}
+                  {campur && !b.baru && <span className="block text-meta text-jendela-abu">Dari pengiriman sebelumnya</span>}
                 </span>
-                <span className="text-meta text-tinta">{b.tampil ?? '—'}</span>
+                <span className="text-meta text-jendela-teks">{b.tampil ?? '—'}</span>
                 {b.alasan ? (
                   <>
-                    <Lencana nada="amber">{b.kirimanId ? 'Dilewati' : 'Tidak bisa lewat WA'}</Lencana>
-                    <span className="w-full pl-8 text-meta text-amber-800">{b.alasan}</span>
+                    <span className={KELAS_PIL_AMBER_JENDELA}>{b.kirimanId ? 'Dilewati' : 'Tidak bisa lewat WA'}</span>
+                    <span className="w-full pl-8 text-meta text-jendela-amber-teks">{b.alasan}</span>
                     {kirimLewatEmail && !b.kirimanId && (b.jenis === 'PRESCREENING' || b.jenis === 'PSIKOTES') && (
-                      <button onClick={() => kirimLewatEmail(b)} className={kelasTombol('sekunder', 'kecil')}>
+                      <button onClick={() => kirimLewatEmail(b)} className={tombolJendelaKecil('sekunder')}>
                         Kirim lewat email
                       </button>
                     )}
                   </>
                 ) : b.dibukaPada ? (
                   <>
-                    <Lencana nada="hijau">Dibuka {jam(b.dibukaPada)}</Lencana>
+                    <span className={KELAS_PIL_JENDELA}>Dibuka {jam(b.dibukaPada)}</span>
                     {/* Membuka ulang pesan yang SAMA, tanpa dicatat lagi — untuk
                         jendela WhatsApp yang tertutup sebelum Kirim ditekan. */}
                     {b.teks && (
@@ -2260,7 +2264,7 @@ export function AntreanWa({
                         target="_blank"
                         rel="noopener noreferrer"
                         title="Pesan yang sama. Jangan dikirim dua kali."
-                        className={kelasTombol('sekunder', 'kecil')}
+                        className={tombolJendelaKecil('sekunder')}
                       >
                         Buka lagi
                       </a>
@@ -2268,20 +2272,20 @@ export function AntreanWa({
                   </>
                 ) : (
                   <>
-                    <Lencana nada={kunci === berikutKunci ? 'amber' : 'netral'}>
+                    <span className={kunci === berikutKunci ? KELAS_PIL_AMBER_JENDELA : KELAS_PIL_NETRAL_JENDELA}>
                       {menunggu === 'catat' ? 'Mencatat…' : kunci === berikutKunci ? 'Berikutnya' : 'Menunggu'}
-                    </Lencana>
+                    </span>
                     {b.gagalCatat?.ulangi ? (
                       <button
                         onClick={() => void catatDibuka(b)}
                         disabled={Boolean(menunggu)}
-                        className={kelasTombol('utama', 'kecil')}
+                        className={tombolJendelaKecil('utama')}
                       >
                         {menunggu === 'catat' ? 'Mencatat…' : 'Catat sebagai dibuka'}
                       </button>
                     ) : b.teks ? (
                       menunggu ? (
-                        <button disabled className={kelasTombol('sekunder', 'kecil')}>
+                        <button disabled className={tombolJendelaKecil('sekunder')}>
                           Buka WhatsApp
                         </button>
                       ) : (
@@ -2290,7 +2294,7 @@ export function AntreanWa({
                           target="_blank"
                           rel="noopener noreferrer"
                           onClick={() => void catatDibuka(b)}
-                          className={kelasTombol(kunci === berikutKunci ? 'utama' : 'sekunder', 'kecil')}
+                          className={tombolJendelaKecil(kunci === berikutKunci ? 'utama' : 'sekunder')}
                         >
                           Buka WhatsApp
                         </a>
@@ -2299,7 +2303,7 @@ export function AntreanWa({
                       <button
                         onClick={() => void siapkanButir(b)}
                         disabled={Boolean(menunggu) || memuat}
-                        className={kelasTombol('sekunder', 'kecil')}
+                        className={tombolJendelaKecil('sekunder')}
                       >
                         {memuat ? 'Memuat antrean…' : menunggu === 'siapkan' ? 'Menyiapkan…' : 'Siapkan pesan'}
                       </button>
@@ -2321,6 +2325,7 @@ export function AntreanWa({
             );
           })}
         </ol>
+        </Bagian>
       </div>
     </Modal>
   );
