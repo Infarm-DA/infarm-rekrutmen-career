@@ -401,6 +401,24 @@ export default function JendelaTidakLolos({
    * apa adanya; yang hanya mirip nama akun email disebut "mirip".
    */
   const petaPemetaan = new Map((pemetaan?.kandidat ?? []).map((p) => [p.id, p]));
+  /**
+   * P2 uji Preview (20 November 2026): kandidat yang posisinya BELUM jelas (tidak
+   * tercatat dan subjek tidak cocok dengan lowongan mana pun) dikumpulkan paling
+   * atas — itu yang perlu dipilih; yang sudah jelas langsung terisi di bawahnya.
+   * Urutan tampilan saja; aturan & yang dikirim ke server tidak berubah.
+   */
+  const belumJelas = (id: string) => {
+    const p = petaPemetaan.get(id);
+    return Boolean(p) && !posisiAwal(p!);
+  };
+  const kandidatTampil = pemetaan ? [...kandidat].sort((a, b) => Number(belumJelas(b.id)) - Number(belumJelas(a.id))) : kandidat;
+  const sebabBelumJelas = (id: string) => {
+    const p = petaPemetaan.get(id);
+    if (!p || posisiAwal(p)) return null;
+    return p.ketikanTakCocok
+      ? `Subjek email menyebut “${p.ketikanTakCocok}”, tidak cocok dengan lowongan mana pun.`
+      : 'Subjek email tidak menyebut posisi, dan lamaran belum dipetakan.';
+  };
   const satu = banyak ? null : (kandidat[0] ?? null);
   const satuPemetaan = satu ? (petaPemetaan.get(satu.id) ?? null) : null;
   /**
@@ -556,7 +574,16 @@ export default function JendelaTidakLolos({
           {banyak ? (
             <div className="text-isi">
               <div className={`grid items-end gap-3 rounded-[10px] bg-jendela-latar p-3 ${kolomTabel}`}>
-                <div className="pb-2.5 font-medium text-jendela-teks">Untuk semua kandidat</div>
+                <div className="pb-1 font-medium text-jendela-teks">
+                  Untuk semua kandidat
+                  {pemetaan && (
+                    // P2: posisi di sini = lowongan tempat kandidat DICATAT gugur, bukan ketikan di email.
+                    <p className="m-0 mt-0.5 text-meta font-normal text-jendela-abu">
+                      Posisi = lowongan tempat kandidat dicatat gugur (bukan tulisan di subjek email). Mengisi baris yang
+                      posisinya belum jelas.
+                    </p>
+                  )}
+                </div>
                 {pemetaan && (
                   <PilihPosisiRingkas
                     kandidat={KANDIDAT_SEMUA}
@@ -579,19 +606,25 @@ export default function JendelaTidakLolos({
               </div>
               <div className={`hidden gap-3 px-3 pb-1.5 pt-2.5 text-meta text-jendela-abu sm:grid ${kolomTabel}`}>
                 <div>Kandidat</div>
-                {pemetaan && <div>Posisi</div>}
+                {pemetaan && (
+                  <div title="Lowongan tempat kandidat dicatat gugur — dipakai laporan per lowongan dan kata posisi di surat penolakan.">
+                    Posisi (dicatat gugur di)
+                  </div>
+                )}
                 <div>Alasan</div>
                 {adaWaBerversi && <div>Pesan WhatsApp</div>}
               </div>
-              {kandidat.map((k) => {
+              {kandidatTampil.map((k) => {
                 const p = petaPemetaan.get(k.id);
                 const posisiSendiri = posisiPilih[k.id] ?? '';
+                const sebab = sebabBelumJelas(k.id);
                 const alasanSendiri = alasanPer[k.id] ?? '';
                 return (
                   <div key={k.id} className={`grid items-center gap-3 border-t border-jendela-garis-bagian px-3 py-2.5 ${kolomTabel}`}>
                     <div className="min-w-0">
                       <p className="m-0 break-words font-medium text-jendela-teks">{k.nama}</p>
                       {bawahNama(k)}
+                      {sebab && <p className="m-0 mt-0.5 text-meta text-jendela-amber-teks">{sebab}</p>}
                     </div>
                     {pemetaan &&
                       p &&
