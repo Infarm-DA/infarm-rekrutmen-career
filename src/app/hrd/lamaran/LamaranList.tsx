@@ -1499,7 +1499,10 @@ export default function LamaranList({
         : (ubah.tab && ubah.tab !== tab) || ubah.posisi !== undefined
           ? null
           : keadaanDipilih;
-    if (keadaanTujuan && (TAB_BERCHIP as readonly string[]).includes(tabTujuan)) {
+    // Tab Interview juga bersaringan keadaan (9j Tahap 4) — dulu terlewat di sini,
+    // jadi pilihannya tidak pernah sampai ke alamat dan tabelnya tetap "Semua"
+    // (temuan uji Preview 20 November 2026).
+    if (keadaanTujuan && ((TAB_BERCHIP as readonly string[]).includes(tabTujuan) || tabTujuan === 'INTERVIEW')) {
       q.set('keadaan', keadaanTujuan);
     }
     // Chip lencana: aturan yang sama — tab "Psikotes & Tes teknis" saja.
@@ -4602,7 +4605,11 @@ export default function LamaranList({
             <strong className="font-semibold text-tinta">
               {(halaman - 1) * barisMaks + tampil.length}
             </strong>{' '}
-            dari <strong className="font-semibold text-tinta">{jumlah(tab)}</strong> di tab ini
+            {/* Saringan aktif: penyebutnya jumlah HASIL SARINGAN, sama dengan angka di
+                dropdown dan dengan pembagian halaman (temuan uji Preview 20 Nov 2026 —
+                dulu tetap angka tab, jadi "1–3 dari 18" untuk saringan berisi 3). */}
+            dari <strong className="font-semibold text-tinta">{jumlahDitampilkan}</strong>{' '}
+            {jumlahDitampilkan !== jumlah(tab) ? `hasil saringan (${jumlah(tab)} di tab ini)` : 'di tab ini'}
           </span>
           <span className="flex-auto" />
           {totalHalaman > 1 && (
