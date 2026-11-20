@@ -61,7 +61,7 @@ async function mulaiKirim(page: Page, posisiId: string) {
   const kirimBtn = page.getByRole('button', { name: /^Kirim 5 email$/ });
   await expect(kirimBtn).toBeEnabled({ timeout: 60_000 });
   await kirimBtn.click();
-  await page.getByRole('button', { name: 'Ya, kirim sekarang' }).click();
+  await page.getByRole('dialog').last().getByRole('button', { name: /^(Ya, kirim sekarang|Kirim( \d+)? email)$/ }).click();
 }
 
 async function hitung(kandidat: Kandidat[]) {

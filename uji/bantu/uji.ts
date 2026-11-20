@@ -516,8 +516,8 @@ export const TEMPLATE_WA_UJI = CONTOH_PRESCREENING_WA.split('\n')
  * tombol "Tidak loloskan N kandidat" (dikembalikan, belum ditekan).
  */
 export async function periksaTidakLolos(page: Page, dlg: import('@playwright/test').Locator, jumlah: number) {
-  await dlg.getByRole('button', { name: 'Periksa sebelum menandai…' }).click();
-  const tombol = dlg.getByRole('button', { name: `Tidak loloskan ${jumlah} kandidat` });
+  await dlg.getByRole('button', { name: /^Periksa sebelum menandai/ }).click();
+  const tombol = dlg.getByRole('button', { name: new RegExp(`^(Tidak loloskan ${jumlah} kandidat|Tandai (${jumlah} kandidat )?tidak lolos.*)$`) });
   await expect(tombol, 'mati sebelum dicentang').toBeDisabled();
   await dlg.getByLabel('Saya sudah memeriksa daftar ini').check();
   await expect(tombol).toBeEnabled();

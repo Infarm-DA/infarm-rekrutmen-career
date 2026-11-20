@@ -15,7 +15,7 @@ test('4. RELINK — kirim link (email), Buat link baru, tutup tanpa kirim → le
   await kirimDlg.getByRole('group', { name: 'Saluran' }).getByRole('button', { name: 'Email', exact: true }).click();
   await kirimDlg.getByRole('button', { name: /^Kirim 1 email/ }).click();
   const r = admin.page.waitForResponse((x) => x.url().includes('/api/hrd/kiriman') && x.request().method() === 'POST' && (x.request().postData() ?? '').includes('"KIRIM"'));
-  await admin.page.getByRole('button', { name: 'Ya, kirim sekarang' }).click();
+  await admin.page.getByRole('dialog').last().getByRole('button', { name: /^(Ya, kirim sekarang|Kirim( \d+)? email)$/ }).click();
   expect((await r).status()).toBe(200);
   const linkLama = tautanTerakhir(k.email, '/t/');
   const sesiId = await sesiDari(k.id);

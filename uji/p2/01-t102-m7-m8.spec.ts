@@ -15,7 +15,7 @@
  */
 import { mkdirSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { test, expect, prisma, kirim, aksiLamaran, aksiLowongan, sesiDari, suratUntuk, tabDari, type Hrd } from '../bantu/uji';
+import { test, expect, prisma, kirim, aksiLamaran, aksiLowongan, sesiDari, suratUntuk, tabDari, periksaTidakLolos, type Hrd } from '../bantu/uji';
 import { diLari } from '../bantu/keluaran';
 import { rebuildResultLink } from '../../src/lib/hasil-token';
 import { lowonganKasus } from '../e2e9j/_kasus';
@@ -90,13 +90,14 @@ test('M7: Tidak lolos massal, tab ditutup di tengah, dibuka lagi → semua dipro
   await page.getByRole('button', { name: /Tidak lolos/ }).first().click();
   const dlg = page.getByRole('dialog', { name: 'Tidak lolos' });
   await expect(dlg).toBeVisible();
+  // Putaran 3: alasan per orang ada di lipatan "Atur per kandidat".
+  await dlg.getByText(/^Atur per kandidat/).click();
   for (const k of K) await dlg.getByLabel(`Alasan untuk ${k.nama}`).selectOption({ index: 3 });
   await dlg.getByLabel('Terapkan satu posisi ke semua (opsional)').selectOption({ label: L.nama });
   await dlg.getByRole('button', { name: `Terapkan ke ${K.length} kandidat` }).click();
-  await dlg.getByRole('button', { name: 'Email', exact: true }).click();
-  await dlg.getByRole('button', { name: 'Periksa sebelum menandai…' }).click();
-  await dlg.getByLabel('Saya sudah memeriksa daftar ini').check();
-  await dlg.getByRole('button', { name: `Tidak loloskan ${K.length} kandidat` }).click();
+  // Putaran 3: saluran = kartu pilihan (radio); tombol akhir menyebut akibatnya.
+  await dlg.getByRole('radio', { name: /^Email/ }).click();
+  await (await periksaTidakLolos(page, dlg, K.length)).click();
   await expect(notifikasi(page).getByText(/^[12]\/4$/)).toBeVisible({ timeout: 90_000 });
   await foto(page, 'M7-sebelum-tab-ditutup');
   // Tab DITUTUP (tanpa dialog "tinggalkan halaman?"), lalu halaman HRD dibuka lagi di peramban yang sama.
@@ -147,7 +148,7 @@ test('M8: kirim link psikotes massal, dimuat ulang di tengah → lanjut, tanpa d
   const kirimBtn = page.getByRole('button', { name: /^Kirim 5 email$/ });
   await expect(kirimBtn).toBeEnabled({ timeout: 60_000 });
   await kirimBtn.click();
-  await page.getByRole('button', { name: 'Ya, kirim sekarang' }).click();
+  await page.getByRole('dialog').last().getByRole('button', { name: /^(Ya, kirim sekarang|Kirim( \d+)? email)$/ }).click();
   await expect(notifikasi(page).getByText(/^[12]\/5$/)).toBeVisible({ timeout: 90_000 });
   await foto(page, 'M8-sebelum-muat-ulang');
   await page.reload();
