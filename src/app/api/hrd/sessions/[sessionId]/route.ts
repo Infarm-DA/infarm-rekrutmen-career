@@ -754,6 +754,10 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
           link: rebuildCandidateLink(sesi.tokenId),
           posisi: posisiUlang,
           isiTes: isiTesUlang,
+          // {{batas_link}} (20 November 2026): masa berlaku sesi SEKARANG — teks
+          // tersimpan tetap berpenanda, jadi sesi yang diperpanjang/dibuka kembali
+          // menyebut tanggal terbarunya.
+          berlakuSampai: sesi.expiresAt,
           teks: naskahUlang.isi,
           perihal: naskahUlang.perihal || null,
         });

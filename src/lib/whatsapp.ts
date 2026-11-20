@@ -190,9 +190,9 @@ export function naskahScreeningWa(args: {
  * siapa pun yang memegangnya bisa mengerjakan tes atas nama orang lain.
  *
  * Yang kedua dulu berupa TANGGAL batas ("berlaku sampai 3 September 2026"),
- * diganti jadi lamanya atas permintaan HRD, 7 September 2026. Keduanya
- * sama-sama terang: yang penting tenggatnya tidak bisa dibaca sebagai
- * "kapan saja".
+ * diganti jadi lamanya ("24 jam") atas permintaan HRD 7 September 2026, lalu
+ * DIKEMBALIKAN ke tanggal oleh keputusan pemilik 20 November 2026 (membalik
+ * keputusan HRD 7/14 September). Lihat `batasLink` di bawah.
  */
 /**
  * Kalimat aturan waktu untuk link yang memuat psikotes — keputusan HRD atas
@@ -219,6 +219,13 @@ export function naskahTesWa(args: {
    * gabungan memakai penanda `{{aturan_waktu}}`. Bawaannya kalimat psikotes.
    */
   aturanWaktu?: string;
+  /**
+   * Tanggal terakhir link bisa dibuka, bentuk panjang WIB ("Jumat, 27 November
+   * 2026") — `tulisBatasLink()` atas `expiresAt` sesi, dihitung SERVER. Naskah
+   * bawaan template mengisinya `{{batas_link}}`. WAJIB, bukan opsional: pemanggil
+   * yang lupa menyebut tanggalnya tidak boleh lolos typecheck.
+   */
+  batasLink: string;
 }): string {
   const aturan = args.aturanWaktu === undefined ? KALIMAT_ATURAN_WAKTU : args.aturanWaktu.trim();
   const sapaan = args.nama?.trim() ? `Halo ${args.nama.trim()},` : 'Halo,';
@@ -227,7 +234,7 @@ export function naskahTesWa(args: {
    * larangan meneruskan — tiga hal yang paling sering terlewat dibaca.
    * Bentuknya bentuk tebal WhatsApp, dan surat email menggambarnya tebal juga
    * (`surat-html.ts`), jadi naskah ini tetap SATU untuk kedua saluran. Bintang
-   * mengapit kalimat utuh, bukan menyela di tengahnya: kalimat "24 jam" dan
+   * mengapit kalimat utuh, bukan menyela di tengahnya: kalimat batas link dan
    * "mohon tidak diteruskan" tetap utuh hurufnya, dan pemeriksa template
    * (`periksaTemplateKiriman()`) serta `cek:whatsapp` tetap menemukannya.
    */
@@ -256,26 +263,24 @@ export function naskahTesWa(args: {
     args.tautan,
     '',
     /**
-     * "24 jam" DITULIS TETAP, berapa pun masa berlaku yang dipilih HRD.
+     * TANGGAL BATAS YANG SEBENARNYA (keputusan pemilik 20 November 2026, membalik
+     * keputusan HRD 7 & 14 September 2026 yang menulis "24 jam" tetap).
      *
-     * Ini keputusan HRD 7 September 2026, dan sudah dikonfirmasi ulang setelah
-     * diangkat: tenggat yang panjang membuat kandidat mengulur, lalu mengerjakan
-     * tes pada hari terakhir dalam keadaan terburu-buru — dan yang diukur di
-     * Kraepelin serta CFIT justru terpengaruh oleh itu. Angka pendek yang
-     * disebut lebih dulu adalah dorongan supaya tesnya dikerjakan segera.
+     * "24 jam" dulu sengaja lebih pendek dari masa berlaku link supaya kandidat
+     * tidak mengulur. Yang ditukar ternyata lebih mahal: kandidat dan HRD
+     * membaca dua batas yang berbeda, dan HRD tidak bisa menjawab "sampai kapan
+     * sebenarnya". Sekarang pesan menyebut tanggal yang SAMA dengan `expiresAt`
+     * link — dihitung server dari `validForDays`, tidak pernah dari browser.
      *
-     * YANG DITUKAR, dan ini harus tetap terbaca oleh yang mengubahnya nanti:
-     * kalimat ini **tidak sama dengan masa berlaku sesungguhnya** kalau HRD
-     * memilih lebih dari 1 hari. Tautannya tetap hidup sesudah 24 jam, jadi
-     * kandidat yang terlambat masih bisa mengerjakannya — yang tidak boleh
-     * terjadi adalah kebalikannya, yaitu naskah menjanjikan LEBIH LAMA daripada
-     * yang sebenarnya. Itu yang membuat orang kehilangan tesnya.
+     * Arah selisih tetap dijaga: pesan tidak boleh menyebut batas LEBIH PANJANG
+     * daripada yang sebenarnya. Tanggal yang sebenarnya tidak melanggarnya; yang
+     * tetap DITOLAK pemeriksa adalah `{{tenggat}}` dan lama berlaku dalam
+     * hari/minggu/bulan yang diketik tangan (`periksaTemplateKiriman()`).
      *
-     * Karena itu angkanya tidak boleh diturunkan dari `validForDays`: satu-
-     * satunya arah yang aman untuk berbeda adalah menyebut tenggat yang lebih
-     * pendek. `cek:whatsapp` menguncinya.
+     * "Link", bukan "Tautan": seluruh naskah ini memakai "link" sejak keputusan
+     * HRD 12 November 2026.
      */
-    '*Link berlaku sampai 24 jam ke depan.*',
+    `*Link berlaku sampai ${args.batasLink}.*`,
     '',
     '*Link ini hanya untuk Anda, mohon tidak diteruskan kepada orang lain.* Kerjakan di tempat yang tenang dan pastikan sambungan internet stabil.',
     '',

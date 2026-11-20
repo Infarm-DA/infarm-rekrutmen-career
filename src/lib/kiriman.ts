@@ -38,6 +38,7 @@ import {
   sebutanVersi,
   cakupanTemplate,
   kunciSasaran,
+  isiBatasLink,
   naskahBawaan,
   periksaTemplateKiriman,
   type JenisKiriman,
@@ -1055,7 +1056,18 @@ export async function tautanAntrean(
       },
     });
   }
-  return { e164: nomor.e164, tampil: nomor.tampil, teks: pasangTautan(b.isi, link) };
+  /**
+   * {{batas_link}} (keputusan pemilik 20 November 2026) dipasang di titik yang
+   * sama dengan {{link}}: dari `expiresAt` sesi yang BERLAKU saat pesan
+   * disiapkan — teks tersimpan tetap berpenanda, jadi link yang diperpanjang di
+   * antara "disiapkan" dan "dibuka" menyebut tanggal terbarunya.
+   */
+  let teks = b.isi;
+  if (b.jenis === JenisKirimanDb.PSIKOTES && layak.sesiId) {
+    const sesi = await prisma.testSession.findUnique({ where: { id: layak.sesiId }, select: { expiresAt: true } });
+    if (sesi) teks = isiBatasLink(teks, sesi.expiresAt);
+  }
+  return { e164: nomor.e164, tampil: nomor.tampil, teks: pasangTautan(teks, link) };
 }
 
 /**

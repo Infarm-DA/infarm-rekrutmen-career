@@ -35,9 +35,16 @@ import { kelasTombol } from '../_ui/Tombol';
 import { KELAS_ISIAN, KELAS_LABEL } from '../_ui/Isian';
 import { PenyuntingPesan } from '../_ui/PenyuntingPesan';
 import { KELAS_PERINGATAN } from '../_ui/KotakPeringatan';
-import { isiTemplateKiriman, periksaNaskahPsikotes, type PenandaTes } from '@/lib/template-kiriman';
+import { isiBatasLink, isiTemplateKiriman, periksaNaskahPsikotes, type PenandaTes } from '@/lib/template-kiriman';
 import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 import { sebutanPesan } from '../_ui/JendelaKerja';
+
+/**
+ * Penanda tanggal batas link di naskah yang ditinjau (20 November 2026). Seperti
+ * `{{link}}`, ia baru diisi sesudah linknya terbit: tanggalnya `expiresAt` sesi,
+ * dihitung server — layar tidak menebaknya.
+ */
+const PENANDA_BATAS = '{{batas_link}}';
 
 /**
  * Mencatat lamaran satu per satu — dan, kalau perlu, langsung di tahap tempat
@@ -277,10 +284,10 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
     lewat === 'EMAIL'
       ? tplPsikotes
         ? isiTemplateKiriman(tplPsikotes.email.isi, dataNaskah).teks
-        : naskahUndanganTesEmail({ ...dataNaskah, tautan: PENANDA_LINK })
+        : naskahUndanganTesEmail({ ...dataNaskah, tautan: PENANDA_LINK, batasLink: PENANDA_BATAS })
       : versiWa
         ? isiTemplateKiriman(versiWa.isi, dataNaskah).teks
-        : naskahTesWa({ ...dataNaskah, tautan: PENANDA_LINK });
+        : naskahTesWa({ ...dataNaskah, tautan: PENANDA_LINK, batasLink: PENANDA_BATAS });
 
   const pesan = pesanSuntingan || pesanBawaan;
   const perihal =
@@ -1094,6 +1101,13 @@ function SetelahSimpan({ hasil, tutup }: { hasil: Hasil; tutup: () => void }) {
 
   const sampai = hasil.expiresAt ? new Date(hasil.expiresAt) : null;
   const sampaiTeks = sampai ? tanggalWib(sampai) : '';
+  /**
+   * {{batas_link}} (keputusan pemilik 20 November 2026) diisi dari `expiresAt`
+   * yang dikembalikan SERVER untuk link yang barusan terbit — bukan dihitung
+   * ulang di layar. Tanpa tanggal dari server penandanya dibiarkan, dan
+   * pesannya tidak ditawarkan lewat WhatsApp (lihat `adaTombolWa`).
+   */
+  const pasangBatas = (t: string) => (sampai ? isiBatasLink(t, sampai) : t);
 
   /**
    * Naskah yang SUDAH DITINJAU HRD di formulir, tautannya baru disisipkan di
@@ -1104,22 +1118,26 @@ function SetelahSimpan({ hasil, tutup }: { hasil: Hasil; tutup: () => void }) {
    * Cadangannya naskah bawaan, untuk hasil yang datang tanpa `pesan` (mis. dari
    * pemanggil lama).
    */
-  const naskah = hasil.link
-    ? pasangTautan(
-        // {{isi_tes}} diisi dari yang BENAR-BENAR terbit (server), bukan ditebak di layar.
-        isiTemplateKiriman(
-          hasil.pesan ||
-          naskahTesWa({
-            nama: hasil.nama,
-            posisi: hasil.posisi,
-            tautan: PENANDA_LINK,
-            ...(hasil.isiTes ? { isiTes: hasil.isiTes.isi_tes, aturanWaktu: hasil.isiTes.aturan_waktu } : {}),
-          }),
-          { ...(hasil.isiTes ?? {}) },
-        ).teks,
-        hasil.link,
-      )
-    : '';
+  const naskah =
+    hasil.link && sampai
+      ? pasangTautan(
+          // {{isi_tes}} diisi dari yang BENAR-BENAR terbit (server), bukan ditebak di layar.
+          pasangBatas(
+            isiTemplateKiriman(
+              hasil.pesan ||
+                naskahTesWa({
+                  nama: hasil.nama,
+                  posisi: hasil.posisi,
+                  tautan: PENANDA_LINK,
+                  batasLink: PENANDA_BATAS,
+                  ...(hasil.isiTes ? { isiTes: hasil.isiTes.isi_tes, aturanWaktu: hasil.isiTes.aturan_waktu } : {}),
+                }),
+              { ...(hasil.isiTes ?? {}) },
+            ).teks,
+          ),
+          hasil.link,
+        )
+      : '';
 
   /**
    * Dipakai meredupkan tombol penutup. Ditulis terpisah dari penjaga JSX-nya

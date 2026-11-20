@@ -31,6 +31,7 @@ import {
   isiTemplateKiriman,
   memakaiSow,
   periksaTemplateKiriman,
+  tulisBatasLink,
 } from '../src/lib/template-kiriman';
 
 let lolos = 0;
@@ -235,33 +236,45 @@ sama('tetap tidak menjanjikan tes', /\btes\b|psikotes/i.test(tanpaNaskah), false
 
 console.log('\nNaskah link psikotes:');
 
+// Tanggal batas = expiresAt sesi, dalam bentuk panjang WIB (tulisBatasLink()).
+// 27 November 2026 00.30 WIB = 26 November 17.30 UTC: harus tertulis tanggal 27,
+// bukan 26 — Vercel berjam UTC.
+const batasContoh = tulisBatasLink(new Date('2026-11-26T17:30:00Z'));
+sama('tanggal batas bentuk panjang WIB', batasContoh, 'Jumat, 27 November 2026 pukul 00.30 WIB'); // jam ikut: link mati pada jamnya, bukan akhir hari
+
 const pesanTes = naskahTesWa({
   nama: 'Ainur',
   posisi: 'Data Analyst',
   tautan: 'https://rekrutmen.infarm.co.id/t/xyz',
+  batasLink: batasContoh,
 });
 
 sama('menyapa dengan namanya', pesanTes.startsWith('Halo Ainur,'), true);
 sama('menyebut posisinya', pesanTes.includes('Data Analyst'), true);
 sama('tautannya ada', pesanTes.includes('https://rekrutmen.infarm.co.id/t/xyz'), true);
-sama('menyebut 24 jam', pesanTes.includes('Link berlaku sampai 24 jam ke depan'), true);
 sama('pengirimnya jelas', pesanTes.includes('Tim Rekrutmen Infarm'), true);
 
 /**
- * "24 JAM" DITULIS TETAP, berapa pun masa berlaku yang dipilih HRD.
+ * TANGGAL BATAS YANG SEBENARNYA — keputusan pemilik 20 November 2026 MEMBALIK
+ * keputusan HRD 7/14 September 2026 ("24 jam" ditulis tetap, tidak diturunkan
+ * dari validForDays). Pesan sekarang menyebut tanggal yang sama dengan masa
+ * berlaku link, jadi kandidat dan HRD membaca batas yang sama.
  *
- * Keputusan HRD 7 September 2026, dikonfirmasi ulang setelah diangkat: tenggat
- * yang panjang membuat kandidat mengulur lalu mengerjakan tesnya terburu-buru
- * di hari terakhir — dan yang diukur Kraepelin serta CFIT justru terpengaruh
- * oleh itu.
- *
- * Yang dikunci di sini ARAH selisihnya. Naskah boleh menyebut tenggat yang
- * lebih PENDEK daripada sebenarnya — tautannya tetap hidup, jadi yang terlambat
- * masih bisa mengerjakan — tapi tidak pernah boleh menyebut yang lebih PANJANG,
- * karena itu yang membuat orang kehilangan tesnya. Karena itu naskahnya tidak
- * boleh menyebut lamanya dalam HARI sama sekali.
+ * Yang TETAP dikunci: ARAH selisihnya. Pesan tidak pernah boleh menyebut batas
+ * yang lebih PANJANG daripada sebenarnya — tanggal sebenarnya tidak melanggar
+ * itu, lama berlaku dalam HARI yang diketik bisa. Karena itu naskahnya tetap
+ * tidak menyebut lamanya dalam hari, dan tidak lagi menyebut "24 jam".
  */
+sama('menyebut tanggal batas yang sebenarnya', pesanTes.includes('Link berlaku sampai Jumat, 27 November 2026 pukul 00.30 WIB.'), true);
+sama('tidak lagi menyebut "24 jam"', pesanTes.includes('24 jam'), false);
 sama('tidak pernah menyebut lamanya dalam hari', /\b\d+\s*hari\b/.test(pesanTes), false);
+sama(
+  'naskah bawaan template memakai {{batas_link}}',
+  naskahTesWa({ nama: '{{nama}}', posisi: '{{posisi}}', tautan: '{{link}}', batasLink: '{{batas_link}}' }).includes(
+    'Link berlaku sampai {{batas_link}}.',
+  ),
+  true,
+);
 
 // Link tes semacam kunci: siapa pun yang memegangnya bisa mengerjakan tes atas
 // nama orang lain. Kalimat itu HARUS ada — tanpa peringatan, tautannya
@@ -279,6 +292,7 @@ sama(
     nama: null,
     posisi: null,
     tautan: 'https://x/t/1',
+    batasLink: batasContoh,
   }).startsWith('Halo,'),
   true,
 );
@@ -298,6 +312,7 @@ sama(
     nama: 'Ainur',
     posisi: null,
     tautan: 'https://x/t/1',
+    batasLink: batasContoh,
   }).includes('Tes yang dikerjakan'),
   false,
 );

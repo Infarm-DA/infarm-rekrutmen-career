@@ -28,6 +28,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   BATAS_EMAIL_SEKALI,
+  isiBatasLink,
   barisTerkunci,
   jamJatahLonggar,
   pesanJatahHabis,
@@ -89,6 +90,8 @@ function benar(nama: string, nilai: boolean, keterangan = '') {
 const CONTOH = {
   nama: 'Budi Santoso',
   posisi: 'Internship Data Analyst',
+  // Tanggal batas link (keputusan pemilik 20 November 2026): bentuk tulisBatasLink().
+  batasLink: 'Jumat, 27 November 2026',
 };
 
 console.log('\n== Naskah bawaan email ==');
@@ -125,10 +128,12 @@ console.log('\n== Naskah bawaan email ==');
   benar('tidak menyebut nama tes', !/PAPI|DISC|Belbin|Kraepelin|CFIT/i.test(teks));
 
   /**
-   * "24 jam", bukan tanggal batas, dan tidak pernah dalam HARI. Arah selisih
-   * yang aman: naskah menyebut tenggat yang lebih PENDEK daripada sebenarnya.
+   * TANGGAL BATAS sebenarnya, bukan "24 jam" — keputusan pemilik 20 November
+   * 2026 membalik keputusan HRD 7/14 September. Arah selisih tetap dijaga:
+   * tidak pernah menyebut lamanya dalam HARI (bisa lebih panjang dari link).
    */
-  benar('menyebut 24 jam', teks.includes('24 jam'));
+  benar('menyebut tanggal batas link', teks.includes(`Link berlaku sampai ${CONTOH.batasLink}.`));
+  benar('tidak lagi menyebut 24 jam', !teks.includes('24 jam'));
   benar('tidak menyebut lamanya dalam hari', !/\b\d+\s*hari\b/.test(teks));
 
   /** Tanpa nama, sapaannya tetap sopan — bukan "Halo null,". */
@@ -159,6 +164,7 @@ console.log('\n== Naskah bawaan WhatsApp ==');
     nama: CONTOH.nama,
     posisi: 'Internship Data Analyst',
     tautan: PENANDA_LINK,
+    batasLink: '{{batas_link}}',
   });
 
   benar('penandanya tetap utuh', teks.includes(PENANDA_LINK));
@@ -276,6 +282,7 @@ console.log('\n== Template kiriman ==');
   const terisi = isiTemplateKiriman(psikotes.isi, {
     nama: CONTOH.nama,
     posisi: CONTOH.posisi,
+    batas_link: CONTOH.batasLink,
     ...penandaTes({ psikotes: true, tesTeknis: false }),
   });
   sama(
@@ -284,7 +291,12 @@ console.log('\n== Template kiriman ==');
     naskahTesWa({ ...CONTOH, tautan }),
   );
   for (const k of KOMBINASI_ISI_TES) {
-    const t = isiTemplateKiriman(psikotes.isi, { nama: CONTOH.nama, posisi: CONTOH.posisi, ...k.penanda });
+    const t = isiTemplateKiriman(psikotes.isi, {
+      nama: CONTOH.nama,
+      posisi: CONTOH.posisi,
+      batas_link: CONTOH.batasLink,
+      ...k.penanda,
+    });
     sama(
       `template gabungan (${k.label}) = naskahTesWa({ isiTes, aturanWaktu })`,
       pasangTautan(t.teks, tautan),
@@ -303,7 +315,24 @@ console.log('\n== Template kiriman ==');
     naskahTesWa({ ...CONTOH, tautan, isiTes: 'tes psikotes', aturanWaktu: aturanWaktuUntuk({ psikotes: true }) }),
   );
   benar('tes teknis saja tidak menyebut tombol Mulai', !naskahTesWa({ ...CONTOH, tautan, isiTes: 'tes teknis', aturanWaktu: '' }).includes('tombol Mulai'));
-  benar('kalimat "24 jam" tetap untuk tes teknis saja', naskahTesWa({ ...CONTOH, tautan, isiTes: 'tes teknis', aturanWaktu: '' }).includes('24 jam ke depan'));
+  benar('tanggal batas tetap disebut untuk tes teknis saja', naskahTesWa({ ...CONTOH, tautan, isiTes: 'tes teknis', aturanWaktu: '' }).includes(CONTOH.batasLink));
+  // {{batas_link}} (keputusan pemilik 20 November 2026): hanya undangan psikotes.
+  benar('{{batas_link}} sah di PSIKOTES', penandaUntuk('PSIKOTES').includes('batas_link'));
+  benar('{{batas_link}} TIDAK sah di UJIAN', !penandaUntuk('UJIAN').includes('batas_link'));
+  benar('{{batas_link}} TIDAK sah di PRESCREENING', !penandaUntuk('PRESCREENING').includes('batas_link'));
+  benar(
+    '{{batas_link}} di penolakan ditolak dengan kalimatnya sendiri',
+    periksaTolak({ jenis: 'PENOLAKAN', saluran: 'WHATSAPP', perihal: null, isi: 'Halo {{nama}}, sampai {{batas_link}}.' }).some(
+      (m) => m.startsWith('{{batas_link}} hanya'),
+    ),
+  );
+  benar('naskah bawaan memakai {{batas_link}}', psikotes.isi.includes('Link berlaku sampai {{batas_link}}.'));
+  sama(
+    'isiBatasLink mengisi tanggal WIB (UTC 17.30 = esok hari WIB)',
+    isiBatasLink('sampai {{batas_link}}.', new Date('2026-11-26T17:30:00Z')),
+    'sampai Jumat, 27 November 2026 pukul 00.30 WIB.',
+  );
+  sama('isiBatasLink tidak menyentuh {{link}}', isiBatasLink('{{link}}', new Date()), '{{link}}');
   benar('{{aturan_waktu}} sah di PSIKOTES', penandaUntuk('PSIKOTES').includes('aturan_waktu'));
   benar('{{aturan_waktu}} TIDAK sah di UJIAN', !penandaUntuk('UJIAN').includes('aturan_waktu'));
   benar('{{aturan_waktu}} TIDAK sah di PENOLAKAN', !penandaUntuk('PENOLAKAN').includes('aturan_waktu'));
@@ -348,23 +377,32 @@ console.log('\n== Template kiriman ==');
 
   benar('psikotes tanpa {{link}} ditolak', tolak(psikotes.isi.replace(PENANDA_LINK, '')));
 
-  // DILONGGARKAN DENGAN SADAR (Tahap H3): dulu keduanya DITOLAK.
-  const tanpa24 = buang(psikotes.isi, '24 jam ke depan');
-  benar('psikotes tanpa "24 jam ke depan" BOLEH disimpan', !tolak(tanpa24));
-  benar('… tapi diperingatkan', ingatkan(tanpa24).some((m) => m.includes('24 jam')));
+  // DILONGGARKAN DENGAN SADAR (Tahap H3): dulu keduanya DITOLAK. Sejak
+  // keputusan pemilik 20 November 2026 kalimat batasnya {{batas_link}}.
+  const tanpaBatas = buang(psikotes.isi, '{{batas_link}}');
+  benar('psikotes tanpa {{batas_link}} BOLEH disimpan', !tolak(tanpaBatas));
+  benar('… tapi diperingatkan', ingatkan(tanpaBatas).some((m) => m.includes('{{batas_link}}')));
   const tanpaTerus = buang(psikotes.isi, 'mohon tidak diteruskan');
   benar('psikotes tanpa "mohon tidak diteruskan" BOLEH disimpan', !tolak(tanpaTerus));
   benar('… tapi diperingatkan', ingatkan(tanpaTerus).some((m) => /mohon tidak diteruskan/i.test(m)));
-  // Bunyi LAMA ("Tautan … kedepan", sebelum 12 November 2026) masih ada di
-  // template yang disimpan HRD. Ia tidak boleh tiba-tiba diperingatkan atau
-  // kehilangan tanda "disarankan" hanya karena naskah bawaannya berganti.
-  const lama = psikotes.isi.replace(/\bLink\b/g, 'Tautan').replace('ke depan', 'kedepan');
-  benar('naskah bawaan memakai bunyi baru (Link … ke depan)', psikotes.isi.includes('Link berlaku sampai 24 jam ke depan'));
+  // Bunyi LAMA ("… 24 jam ke depan" 12 November, "Tautan … kedepan" sebelumnya)
+  // masih ada di template yang disimpan HRD. Keputusan pemilik 20 November 2026
+  // membalik "24 jam ditulis tetap", tapi template lama TETAP SAH — data
+  // produksi tidak diubah. Ia cuma diperingatkan LEMBUT (ajakan memakai
+  // {{batas_link}}), tidak ditolak, dan tidak kehilangan tanda "disarankan".
+  const lama = psikotes.isi
+    .replace('{{batas_link}}', '24 jam kedepan')
+    .replace(/\bLink\b/g, 'Tautan');
   benar('template bunyi lama memang berbeda', lama.includes('Tautan berlaku sampai 24 jam kedepan'));
-  sama('template bunyi lama tanpa peringatan', ingatkan(lama), []);
   benar('template bunyi lama tidak ditolak', !tolak(lama));
+  sama(
+    'template bunyi lama cuma diperingatkan lembut soal {{batas_link}}',
+    ingatkan(lama).length === 1 && ingatkan(lama)[0].includes('{{batas_link}}') && ingatkan(lama)[0].includes('24 jam'),
+    true,
+  );
   for (const [nama, baris] of [
-    ['baru', '*Link berlaku sampai 24 jam ke depan.*'],
+    ['baru', '*Link berlaku sampai {{batas_link}}.*'],
+    ['12 November', '*Link berlaku sampai 24 jam ke depan.*'],
     ['lama', '*Tautan berlaku sampai 24 jam kedepan.*'],
     ['campuran 1', '*Tautan berlaku sampai 24 jam ke depan.*'],
     ['campuran 2', '*Link berlaku sampai 24 jam kedepan.*'],
@@ -372,8 +410,8 @@ console.log('\n== Template kiriman ==');
     ['teruskan (lama)', '*Tautan ini hanya untuk Anda, mohon tidak diteruskan kepada orang lain.*'],
   ] as const) sama(`baris disarankan dikenali: ${nama}`, barisTerkunci('PSIKOTES', baris), 'DISARANKAN');
   sama('baris biasa tidak ditandai', barisTerkunci('PSIKOTES', 'Halo Budi'), null);
-  const jam48 = psikotes.isi.replace('24 jam', '48 jam');
-  benar('"24 jam" diganti "48 jam" BOLEH disimpan', !tolak(jam48));
+  const jam48 = psikotes.isi.replace('{{batas_link}}', '48 jam ke depan');
+  benar('"48 jam" yang diketik BOLEH disimpan', !tolak(jam48));
   benar('… tapi diperingatkan dan angkanya disebut', ingatkan(jam48).some((m) => m.includes('48 jam')));
 
   // TETAP DITOLAK: tenggat yang bisa terbaca LEBIH PANJANG dari sebenarnya.

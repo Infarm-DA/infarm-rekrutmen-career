@@ -48,8 +48,8 @@ export const PERIHAL_UNDANGAN_TES = 'Undangan Mengerjakan Tes Rekrutmen — Infa
  * salinan untuk satu bunyi pasti menyimpang suatu hari, dan yang menyimpang di
  * sini tidak memunculkan error — kandidat yang dikirimi lewat email membaca
  * aturan yang berbeda dari yang dikirimi lewat WhatsApp. Seluruh pengunci
- * `cek:whatsapp` (kalimat "mohon tidak diteruskan", tanpa nama tes, "24 jam"
- * yang tidak pernah diturunkan dari `validForDays`) sekarang ikut menjaga email.
+ * `cek:whatsapp` (kalimat "mohon tidak diteruskan", tanpa nama tes, tanggal
+ * batas dari masa berlaku link) sekarang ikut menjaga email.
  *
  * Tiga ikutan yang disengaja, dan ketiganya jangan dikembalikan tanpa membaca:
  *
@@ -58,10 +58,10 @@ export const PERIHAL_UNDANGAN_TES = 'Undangan Mengerjakan Tes Rekrutmen — Infa
  *    "Tes Kerja A" sejak 4 September 2026, sementara surat undangannya masih
  *    menulis "Tes PAPI Kostick" — nama yang dicari orang bersama kata "kunci
  *    jawaban".
- *  - **Tanggal batas sebenarnya tidak lagi ditulis.** Gantinya "24 jam", arah
- *    selisih yang aman: tautannya tetap hidup lebih lama daripada yang disebut,
- *    jadi yang terlambat masih bisa mengerjakan. Yang tidak pernah boleh adalah
- *    kebalikannya.
+ *  - ~~Tanggal batas sebenarnya tidak lagi ditulis (gantinya "24 jam")~~ —
+ *    DIBALIK keputusan pemilik 20 November 2026: naskahnya kembali menyebut
+ *    TANGGAL batas yang sama dengan masa berlaku link (`batasLink`). Arah
+ *    selisih tetap dijaga — tanggal sebenarnya tidak pernah lebih panjang.
  *  - **Posisinya disebut**, dari `sebutanPosisi()` — sumber yang sama dengan
  *    kolom posisi di Progress rekrutmen, supaya surat dan layar tidak menyebut
  *    dua nama berbeda untuk satu lowongan.
@@ -81,6 +81,8 @@ export function naskahUndanganTesEmail(args: {
   isiTes?: string;
   /** Kalimat aturan waktu (31 Oktober 2026) — kosong untuk tes teknis saja. */
   aturanWaktu?: string;
+  /** Tanggal batas link (`tulisBatasLink()`), atau `{{batas_link}}` di naskah template. */
+  batasLink: string;
 }): string {
   return naskahTesWa(args);
 }

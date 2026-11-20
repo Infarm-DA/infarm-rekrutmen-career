@@ -1,7 +1,7 @@
 'use client';
 
 import { KETERANGAN_LINK_PERTAMA } from '@/lib/kunci-paket';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import Modal from './Modal';
 import KonfirmasiKirim from './KonfirmasiKirim';
 import { SaklarSegmen } from './SaklarSegmen';
@@ -25,16 +25,22 @@ import {
   BATAS_EMAIL_SEKALI,
   cakupanTemplate,
   halanganPrescreeningWa,
-  isiTesUntuk,
+  isiTemplateKiriman,
   memakaiPertanyaan,
+  penandaKiriman,
+  penandaTes,
   pesanBatasEmail,
   periksaTemplateKiriman,
   pratinjauTemplate,
+  TAUTAN_CONTOH_PRATINJAU,
+  tulisBatasLink,
+  type DataKiriman,
   type JenisKiriman,
+  type PenandaTes,
   type SaluranKiriman,
 } from '@/lib/template-kiriman';
 import { PESAN_GAGAL_MEMUAT, PESAN_KONEKSI_PUTUS } from '@/lib/galat-klien';
-import { Bagian, Info, KartuPilih, Lipat, SebabMati, YangAkanTerjadi } from './PolaJendela';
+import { Bagian, Info, Kaki, KartuPilih, Kepala, KELAS_ISIAN_JENDELA, Lipat, SebabMati, YangAkanTerjadi } from './PolaJendela';
 import { JendelaKerja, sebutanPesan } from './JendelaKerja';
 
 /**
@@ -82,6 +88,11 @@ export type KandidatKirim = {
   halangan: string | null;
   /** T021: belum punya nama — sapaan pesannya "Halo," saja. */
   tanpaNama?: boolean;
+  /**
+   * Link BARU (`ulang`): masa berlaku & isi tes SESInya, dari server — pratinjau
+   * {{batas_link}}/{{isi_tes}} memakai nilai yang sama dengan pesan sungguhan.
+   */
+  sesiUlang?: { berlakuSampai: string; isiTes: PenandaTes } | null;
 };
 
 export type TemplateKirim = { perihal: string | null; isi: string; sumber: 'LOWONGAN' | 'UMUM' | 'BAWAAN' };
@@ -292,6 +303,9 @@ export default function JendelaKirim({
   const [tanya, setTanya] = useState(false);
   const [pesan, setPesan] = useState<Record<string, { perihal: string; isi: string; disunting: boolean }>>({});
   const [simpanDefault, setSimpanDefault] = useState(false);
+  /** Link psikotes (dua kolom): pratinjau terlipat di layar < 1100px, dan mode sunting pesannya. */
+  const [lihatPratinjau, setLihatPratinjau] = useState(false);
+  const [suntingPratinjau, setSuntingPratinjau] = useState(false);
   /** Kemajuan pengiriman berurutan — layar yang diam membuat orang menekan dua kali. */
   const [maju, setMaju] = useState<{ selesai: number; total: number } | null>(null);
   /**
@@ -382,6 +396,25 @@ export default function JendelaKirim({
 
   const kunciTampil = (l: LowonganKirim) => (umumSaja ? '__umum__' : kunciLow(l.positionId));
 
+  /**
+   * Versi yang sedang DITINJAU. Selama HRD belum memilih, yang ditinjau versi
+   * milik kandidat pertama (hasil rotasi) — bukan versi pertama di daftar. Dulu
+   * pratinjau satu kandidat menampilkan "Pesan 1" sementara kandidatnya
+   * dirotasi ke "Pesan 2", dan yang terkirim bukan yang dibaca HRD.
+   */
+  function versiDitinjau(l: LowonganKirim): string | null | undefined {
+    const k = kunciTampil(l);
+    if (k in versiTampil) return versiTampil[k];
+    const pertama = umumSaja ? siap[0] : siap.find((x) => kunciLow(x.positionId) === kunciLow(l.positionId));
+    return pertama ? versiKandidat[pertama.id] : undefined;
+  }
+
+  /** Memilih versi yang ditinjau; kandidat TUNGGAL ikut dikirimi versi itu (yang dibaca = yang dikirim). */
+  function pilihVersiTinjau(l: LowonganKirim, id: string | null) {
+    setVersiTampil((s) => ({ ...s, [kunciTampil(l)]: id }));
+    if (siap.length === 1) setVersiKandidat({ [siap[0].id]: id });
+  }
+
   function versiDari(l: LowonganKirim, versiId: string | null | undefined) {
     const daftar = versiLowongan(umumSaja && data ? (data.lowongan[0] ?? l) : l);
     return daftar.find((v) => v.id === versiId) ?? daftar[0];
@@ -397,7 +430,7 @@ export default function JendelaKirim({
       const t = l.template.EMAIL;
       return sunting ?? { perihal: t.perihal ?? '', isi: t.isi, disunting: false };
     }
-    const v = versiDari(l, versiId === undefined ? versiTampil[kunciTampil(l)] : versiId);
+    const v = versiDari(l, versiId === undefined ? versiDitinjau(l) : versiId);
     return pesan[kunciPesan(l, v.id)] ?? { perihal: '', isi: v.isi, disunting: false };
   }
 
@@ -705,13 +738,13 @@ export default function JendelaKirim({
         .filter(Boolean)
         .join(' · ');
 
-  /** Tanggal link psikotes kedaluwarsa — rumus yang sama dengan server (`createTestSession`). */
-  const berlakuSampai = new Intl.DateTimeFormat('id-ID', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'Asia/Jakarta',
-  }).format(new Date(Date.now() + hari * 24 * 60 * 60 * 1000));
+  /**
+   * Batas link psikotes — rumus yang SAMA dengan server (`createTestSession()`:
+   * sekarang + hari × 24 jam). Hanya untuk tampilan & pratinjau; yang tertulis
+   * di pesan diisi server dari `expiresAt` sesi (`{{batas_link}}`, keputusan
+   * pemilik 20 November 2026).
+   */
+  const batasBaru = new Date(Date.now() + hari * 24 * 60 * 60 * 1000);
 
   /** Sebab tombol utama mati — satu kalimat di kiri kaki (pola 6), bukan daftar. */
   const sebabMati = !data
@@ -728,43 +761,643 @@ export default function JendelaKirim({
   let nomorBagian = 0;
   const nomor = () => ++nomorBagian;
 
+  /**
+   * Pemilih "Ubah tes" untuk SATU kandidat (12 November 2026). Dipakai di baris
+   * penerima (banyak kandidat) DAN di kartu "Tes yang dikirim" (satu kandidat,
+   * mockup J04/J05) — satu fungsi supaya keduanya tidak menyimpang.
+   */
+  function panelUbahTes(k: KandidatKirim) {
+    if (!data || ubahTesFor !== k.id) return null;
+    const l = lowonganOf(k);
+    if (!l || !l.positionId) return null;
+    const paket = (l.paketTes ?? []).map((x) => x.kode);
+    return (
+      <UbahTesKirim
+        namaKandidat={k.nama}
+        tesPilihan={data.tesPilihan ?? []}
+        paket={paket}
+        awal={tesKhusus[k.id] ?? paket}
+        lowongan={{ positionId: l.positionId, nama: l.nama, jumlahPenerima: l.jumlahPenerima ?? 0, diubahPada: l.diubahPada ?? null }}
+        admin={data.admin === true}
+        batal={() => setUbahTesFor(null)}
+        pakaiUntukKandidat={(kode) => {
+          setTesKhusus((s) => {
+            const baru = { ...s };
+            if (kode) baru[k.id] = kode;
+            else delete baru[k.id];
+            return baru;
+          });
+          setUbahTesFor(null);
+        }}
+        paketLowonganDiubah={(kode, diubahPada) => {
+          const pilihan = data.tesPilihan ?? [];
+          setData((d) =>
+            d && {
+              ...d,
+              lowongan: d.lowongan.map((x) =>
+                x.positionId !== l.positionId
+                  ? x
+                  : {
+                      ...x,
+                      diubahPada,
+                      paketTes: kode.map((kd) => {
+                        const p = pilihan.find((y) => y.kode === kd);
+                        return { kode: kd, nama: p?.nama ?? kd, samaran: p?.samaran ?? '', aktif: true };
+                      }),
+                    },
+              ),
+            },
+          );
+          // Paket baru berlaku untuk semua kandidat lowongan ini: susunan
+          // khusus kandidat ini dilepas (kini sama dengan paketnya).
+          setTesKhusus((s) => {
+            const baru = { ...s };
+            delete baru[k.id];
+            return baru;
+          });
+          setUbahTesFor(null);
+        }}
+      />
+    );
+  }
+
+  /** Daftar penerima — baris per kandidat beserta halangan, Ubah tes, dan pesan WA-nya. */
+  const daftarPenerima = data ? (
+    <ul className="divide-y divide-zinc-100 rounded-xl border border-zinc-200">
+      {data.kandidat.map((k) => (
+        <li key={k.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-2.5 text-isi">
+          <span className="font-semibold text-tinta">
+            {k.nama}{' '}
+            {/* T026: lewat email alamatnya sudah tertulis di sebelahnya. */}
+            {saluran !== 'EMAIL' && <EmailPembeda nama={k.nama} email={k.email} kembar={kembarPenerima} />}
+          </span>
+          <span className="text-meta text-tinta-redup">
+            {saluran === 'EMAIL'
+              ? k.email || '(tanpa email)'
+              : (k.nomor?.tampil ??
+                // Kosong ≠ salah bentuk: yang kosong cukup diisi, yang salah bentuk perlu dibetulkan.
+                (k.nomorMentah?.trim() ? 'nomor tidak terbaca' : 'belum ada nomor'))}
+            {lowonganDipakai.length > 1 || !k.positionId ? ` · ${k.posisi ?? 'belum dipetakan'}` : ''}
+          </span>
+          {k.halangan && <Lencana nada="amber">dilewati — {k.halangan}</Lencana>}
+          {/* Ubah tes (12 November 2026): tes psikotes kandidat ini saja, atau
+              jadikan paket lowongan. Hanya link psikotes PERTAMA. */}
+          {!k.halangan && jenis === 'PSIKOTES' && !ulang && k.positionId && (data.tesPilihan ?? []).length > 0 && (
+            <span className="ml-auto flex items-center gap-2">
+              {tesKhusus[k.id] && (
+                <Lencana nada="amber">
+                  tes diubah: {tesKhusus[k.id].map((kd) => (data.tesPilihan ?? []).find((x) => x.kode === kd)?.nama.replace(/\s*\(.*\)$/, '') ?? kd).join(', ')}
+                </Lencana>
+              )}
+              <button
+                type="button"
+                onClick={() => setUbahTesFor((x) => (x === k.id ? null : k.id))}
+                disabled={sibuk !== null}
+                className="text-meta font-medium text-brand-700 underline-offset-2 hover:underline"
+              >
+                Ubah tes
+              </button>
+            </span>
+          )}
+          {panelUbahTes(k)}
+          {/* Versi WhatsApp (27 Oktober 2026): dipilih rotasi, boleh
+              diganti untuk orang ini saja. */}
+          {!k.halangan && saluran === 'WHATSAPP' && (() => {
+            const l = lowonganOf(k);
+            const daftar = l ? versiLowongan(umumSaja ? (data.lowongan[0] ?? l) : l) : [];
+            if (!l || daftar.length < 2) return null;
+            return (
+              <label className="ml-auto flex items-center gap-1.5 text-meta text-tinta-redup">
+                <span className="sr-only">Pesan untuk {k.nama}</span>
+                <select
+                  value={versiDari(l, versiKandidat[k.id]).id ?? ''}
+                  onChange={(e) => setVersiKandidat((s) => ({ ...s, [k.id]: e.target.value || null }))}
+                  disabled={sibuk !== null}
+                  className={`${KELAS_ISIAN} py-1 text-meta`}
+                  aria-label={`Pesan untuk ${k.nama}`}
+                >
+                  {daftar.map((v, i) => (
+                    <option key={v.id ?? '-'} value={v.id ?? ''}>
+                      {sebutanPesan(v.sebutan, i)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            );
+          })()}
+        </li>
+      ))}
+    </ul>
+  ) : null;
+
+  /** Label tombol utama — jujur soal akibatnya: berapa kandidat, lewat apa. */
+  const labelKirimEmail = `Kirim email ke ${siap.length} kandidat`;
+
+  /** Kaki bersama: sebab mati (jingga, kiri) · Batal · satu tombol utama. */
+  const isiKaki = (
+    <>
+      <SebabMati>{sebabMati}</SebabMati>
+      <button onClick={mintaTutup} className={kelasTombol('sekunder', 'sedang')}>
+        Batal
+      </button>
+      {saluran === 'EMAIL' ? (
+        <button
+          onClick={() => setTanya(true)}
+          disabled={!data || sebabMati !== null || sibuk !== null}
+          className={kelasTombol('utama', 'sedang')}
+        >
+          {/* T026: selama data dimuat tombolnya tidak berbunyi "Kirim 0 email". */}
+          {sibuk === 'kirim' ? `Mengirim${teksMaju}` : !data ? 'Memuat…' : labelKirimEmail}
+        </button>
+      ) : (
+        <button
+          onClick={() => void sekali(siapkanAntrean)()}
+          disabled={!data || sebabMati !== null || sibuk !== null}
+          className={kelasTombol('utama', 'sedang')}
+        >
+          {sibuk === 'antrean' ? `Menyiapkan${teksMaju}` : 'Buka antrean WhatsApp'}
+        </button>
+      )}
+    </>
+  );
+
+  const konfirmasi = tanya && data && (
+    <KonfirmasiKirim
+      judul="Kirim email sekarang?"
+      jenisSurat={jenis === 'PRESCREENING' ? 'link prescreening' : 'undangan psikotes'}
+      penerima={siap.map((k) => ({ nama: k.nama, email: k.email || null }))}
+      catatan={<>Satu email per kandidat, dikirim berurutan. Yang gagal disebut namanya.</>}
+      labelLanjut={labelKirimEmail}
+      sedang={sibuk !== null}
+      onBatal={() => setTanya(false)}
+      onLanjut={() => void sekali(kirimEmail)()}
+    />
+  );
+
+  /**
+   * LINK PSIKOTES — tata letak DUA KOLOM (mockup pemilik M-J04, 20 November
+   * 2026): kiri isian bernomor + "Yang akan terjadi", kanan pratinjau pesan.
+   * Pratinjau ada di samping isian karena yang paling sering keliru di jendela
+   * ini adalah pesan yang tidak sesuai isian (tanggal, posisi) — dan selisih itu
+   * baru terlihat kalau keduanya berdampingan. Di bawah 1100px satu kolom,
+   * pratinjau terlipat.
+   *
+   * Prescreening & penolakan tetap satu kolom (`JendelaKerja`): pesannya tidak
+   * membawa isian yang dipilih di jendela ini.
+   */
+  if (jenis === 'PSIKOTES') {
+    const kandidatContoh = siap[0] ?? null;
+    const lContoh = (kandidatContoh ? lowonganOf(kandidatContoh) : null) ?? lowonganDipakai[0] ?? null;
+    const pContoh = lContoh ? pesanUntuk(lContoh) : null;
+    const adaPaket = (l: LowonganKirim) => (l.paketTes ?? []).length > 0 || (l.tesTeknis ?? []).length > 0;
+    const batasContoh = kandidatContoh?.sesiUlang ? new Date(kandidatContoh.sesiUlang.berlakuSampai) : batasBaru;
+    /**
+     * Isian pratinjau — nilai yang SAMA dengan yang diisi server saat KIRIM:
+     * nama & posisi kandidat pertama, {{isi_tes}} dari paket lowongannya (link
+     * baru: dari sesinya), dan {{batas_link}} dari masa berlaku. Server tetap
+     * yang menulis pesan sungguhan; ini cuma bacaan HRD.
+     */
+    const isiContoh: DataKiriman = {
+      nama: kandidatContoh && !kandidatContoh.tanpaNama ? kandidatContoh.nama : null,
+      posisi: kandidatContoh?.posisi ?? lContoh?.nama ?? null,
+      ...(kandidatContoh?.sesiUlang
+        ? kandidatContoh.sesiUlang.isiTes
+        : penandaTes({
+            // Sama dengan `isiTesLowongan()`: tes khusus atau tanpa lowongan = psikotes.
+            psikotes:
+              Boolean(kandidatContoh && tesKhusus[kandidatContoh.id]) ||
+              !lContoh?.positionId ||
+              (lContoh.paketTes ?? []).length > 0,
+            tesTeknis: (lContoh?.tesTeknis ?? []).length > 0,
+          })),
+      batas_link: tulisBatasLink(batasContoh),
+    };
+    /** Pesan yang dipakai kandidat menyebut {{batas_link}}? Template lama masih "24 jam". */
+    const pakaiBatas = lowonganDipakai.some((l) =>
+      versiDipakai(l).some((vid) => penandaKiriman(pesanUntuk(l, vid).isi).includes('batas_link')),
+    );
+    const satuKandidat = data !== null && data.kandidat.length === 1;
+    const tampilPenerima = data !== null && (data.kandidat.length > 1 || terhalang.length > 0);
+    const daftarVersi = lContoh && saluran === 'WHATSAPP' ? versiLowongan(umumSaja && data ? (data.lowongan[0] ?? lContoh) : lContoh) : [];
+    const versiKini = lContoh && saluran === 'WHATSAPP' ? versiDari(lContoh, versiDitinjau(lContoh)) : null;
+    const sumberPesan = !lContoh
+      ? null
+      : saluran === 'WHATSAPP' && daftarVersi.length > 1 && versiKini
+        ? sebutanPesan(versiKini.sebutan, Math.max(0, daftarVersi.findIndex((v) => v.id === versiKini.id)))
+        : lContoh.template[saluran].sumber === 'BAWAAN'
+          ? 'Template umum (bawaan aplikasi)'
+          : 'Template umum';
+    const adaSuntingan = Object.values(pesan).some((x) => x.disunting);
+    const kunciSuntingContoh = lContoh ? kunciPesan(lContoh, saluran === 'WHATSAPP' ? (versiKini?.id ?? null) : null) : null;
+
+    return (
+      <Modal tutup={mintaTutup} label={judul} lebar="pratinjau" tinggiTetap>
+        <Kepala judul={judul} sub={subJudul} tutup={mintaTutup} />
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto min-[1100px]:flex-row min-[1100px]:overflow-hidden">
+          {/* ===== Kolom kiri: isian bernomor ===== */}
+          <div className="flex min-w-0 flex-col gap-[22px] px-7 py-5 min-[1100px]:min-h-0 min-[1100px]:flex-[1_1_0%] min-[1100px]:overflow-y-auto min-[1100px]:border-r min-[1100px]:border-zinc-100">
+            {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{error}</p>}
+            {!data && !error && <p className="text-isi text-tinta-redup">Memuat kandidat dan template…</p>}
+            {data && (
+              <>
+                {(cekNama.length > 0 || ulang) && (
+                  <div className="space-y-2">
+                    <PeringatanCekNama daftar={cekNama} ubahData={ubahData} />
+                    {ulang && <Info className="m-0">Link lama sudah mati. Kirim link barunya ke kandidat.</Info>}
+                  </div>
+                )}
+                <PeringatanDuaHrd
+                  lamaranIds={lamaranIds}
+                  jendela="KIRIM"
+                  namaKandidat={new Map(data.kandidat.map((k) => [k.id, k.nama]))}
+                />
+
+                {/* Penerima: hanya kalau lebih dari satu orang atau ada yang dilewati —
+                    satu kandidat sudah disebut di baris kecil di bawah judul. Daftar
+                    dilipat (pola 3), terbuka sendiri kalau ada yang perlu dibaca. */}
+                {tampilPenerima && (
+                  <Bagian
+                    nomor={nomor()}
+                    judul="Penerima"
+                    inti={
+                      terhalang.length > 0
+                        ? `${siap.length} kandidat dikirimi; ${terhalang.length} dilewati.`
+                        : `${siap.length} kandidat dikirimi.`
+                    }
+                  >
+                    {siap.some((k) => k.tanpaNama) && (
+                      <p className="mb-2 text-meta text-amber-800">
+                        {siap.filter((k) => k.tanpaNama).length} kandidat belum punya nama. Pesan mereka dibuka dengan &ldquo;Halo,&rdquo; saja.
+                      </p>
+                    )}
+                    <details
+                      className="group"
+                      open={
+                        terhalang.length > 0 ||
+                        ubahTesFor !== null ||
+                        (saluran === 'WHATSAPP' && tanpaNomor.length > 0) ||
+                        Object.keys(tesKhusus).length > 0
+                      }
+                    >
+                      <summary className="cursor-pointer text-isi font-medium text-brand-700 hover:text-brand-800">
+                        Lihat daftar penerima
+                      </summary>
+                      <div className="mt-2">{daftarPenerima}</div>
+                    </details>
+                    {saluran === 'WHATSAPP' && lowonganDipakai.some((l) => versiLowongan(l).length > 1) && (
+                      <Info>Pesan dibagi bergiliran supaya tidak berbunyi sama semua. Ganti per kandidat kalau perlu.</Info>
+                    )}
+                  </Bagian>
+                )}
+
+                <Bagian nomor={nomor()} judul="Tes yang dikirim">
+                  <div className="space-y-2">
+                    {lowonganDipakai.map((l) => {
+                      // "Ubah tes" di kartu hanya untuk SATU kandidat (mockup J05); untuk
+                      // banyak kandidat tes diubah per orang di daftar Penerima.
+                      const kSatu = satuKandidat && siap.length === 1 ? siap[0] : null;
+                      const bisaUbah =
+                        kSatu !== null && !ulang && Boolean(kSatu.positionId) && (data.tesPilihan ?? []).length > 0;
+                      const tesTampil =
+                        kSatu && tesKhusus[kSatu.id]
+                          ? tesKhusus[kSatu.id].map((kd) => {
+                              const t = (data.tesPilihan ?? []).find((x) => x.kode === kd);
+                              return { kode: kd, nama: t?.nama ?? kd, samaran: t?.samaran ?? '', aktif: true };
+                            })
+                          : (l.paketTes ?? []);
+                      return (
+                        <div key={kunciLow(l.positionId)} className="rounded-[10px] border border-zinc-200 px-3.5 py-3">
+                          {lowonganDipakai.length > 1 && <p className="mb-1.5 text-meta font-medium text-tinta">{l.nama}</p>}
+                          <div className="flex flex-wrap items-center gap-2">
+                            {tesTampil.map((t) => (
+                              <span
+                                key={t.kode}
+                                className="rounded-full bg-brand-50 px-2.5 py-1 text-meta font-medium text-brand-700"
+                              >
+                                {t.nama.replace(/\s*\(.*\)$/, '')}
+                                {t.samaran && <> · {t.samaran}</>}
+                                {!t.aktif && <span className="text-rose-700"> · dimatikan, link tidak bisa dibuat</span>}
+                              </span>
+                            ))}
+                            {tesTampil.length === 0 && (l.tesTeknis ?? []).length > 0 && (
+                              <span className="text-meta text-tinta-redup">Tanpa psikotes, tes teknis saja.</span>
+                            )}
+                            {tesTampil.length === 0 && (l.tesTeknis ?? []).length === 0 && (
+                              <span className="text-meta text-amber-800">Belum ada paket tes.</span>
+                            )}
+                            {kSatu && tesKhusus[kSatu.id] && <Lencana nada="amber">diubah untuk kandidat ini</Lencana>}
+                            {bisaUbah && kSatu && (
+                              <button
+                                type="button"
+                                onClick={() => setUbahTesFor((x) => (x === kSatu.id ? null : kSatu.id))}
+                                disabled={sibuk !== null}
+                                className="ml-auto text-isi font-medium text-brand-700 underline-offset-2 hover:underline"
+                              >
+                                Ubah tes
+                              </button>
+                            )}
+                          </div>
+                          <p className="m-0 mt-2.5 text-meta text-tinta-redup">
+                            Kandidat hanya melihat nama samaran
+                            {tesTampil.length > 0 ? ` (${tesTampil.map((t) => t.samaran).filter(Boolean).join(', ')})` : ''}.{' '}
+                            {(l.tesTeknis ?? []).length > 0 ? `Tes teknis: ${(l.tesTeknis ?? []).join(' · ')}.` : 'Tidak ada tes teknis.'}
+                          </p>
+                          {l.linkPertama && adaPaket(l) && (
+                            <p className="m-0 mt-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-meta font-medium text-amber-900">
+                              {KETERANGAN_LINK_PERTAMA}
+                            </p>
+                          )}
+                          {kSatu && panelUbahTes(kSatu)}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </Bagian>
+
+                {/* Saluran — dua kartu karena akibatnya berbeda (catatan pengiriman ada
+                    atau tidak sama sekali). Tabel email vs WhatsApp di CLAUDE.md. */}
+                <Bagian nomor={nomor()} judul="Cara mengirim">
+                  <div role="radiogroup" aria-label="Cara mengirim" className="grid gap-2.5 sm:grid-cols-2">
+                    <KartuPilih
+                      aktif={saluran === 'EMAIL'}
+                      onPilih={() => setSaluran('EMAIL')}
+                      judul="Email"
+                      ket="Dikirim aplikasi. Tercatat terkirim atau gagal."
+                    />
+                    <KartuPilih
+                      aktif={saluran === 'WHATSAPP'}
+                      onPilih={() => setSaluran('WHATSAPP')}
+                      judul={siap.length > 1 ? 'WhatsApp · antrean' : 'WhatsApp'}
+                      ket={
+                        <>
+                          Anda membuka dan mengirim sendiri. Tidak ada catatan terkirim.
+                          {satuKandidat && siap[0] && (
+                            <span className="mt-0.5 block">
+                              {siap[0].nomor?.tampil ??
+                                (siap[0].nomorMentah?.trim() ? 'Nomor tidak terbaca.' : 'Belum ada nomor.')}
+                            </span>
+                          )}
+                        </>
+                      }
+                    />
+                  </div>
+                  {lewatBatasEmail && (
+                    <p className="mt-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">
+                      {pesanBatasEmail(siap.length)}
+                    </p>
+                  )}
+                </Bagian>
+
+                <Bagian nomor={nomor()} judul="Batas mengerjakan">
+                  {ulang ? (
+                    <p className="m-0 text-isi text-tinta">
+                      {satuKandidat && kandidatContoh?.sesiUlang ? (
+                        <>
+                          Link baru berlaku sampai{' '}
+                          <span className="font-medium">{tanggalPendek(new Date(kandidatContoh.sesiUlang.berlakuSampai))}</span>, sama
+                          dengan link lama.
+                        </>
+                      ) : (
+                        'Setiap link baru berlaku sampai tanggal yang sama dengan link lamanya.'
+                      )}
+                    </p>
+                  ) : (
+                    <div className="flex flex-wrap items-center gap-2.5 text-isi text-tinta">
+                      <label className="flex items-center gap-2">
+                        <span className="sr-only">Link berlaku (hari)</span>
+                        <input
+                          type="number"
+                          min={1}
+                          max={90}
+                          value={hari}
+                          onChange={(e) => setHari(Math.min(90, Math.max(1, Number(e.target.value) || 1)))}
+                          className={`${KELAS_ISIAN_JENDELA} w-20`}
+                          aria-label="Link berlaku, dalam hari (1–90)"
+                        />
+                        <span>hari</span>
+                      </label>
+                      <span>
+                        sampai <span className="font-medium">{tanggalPendek(batasBaru)}</span>
+                      </span>
+                    </div>
+                  )}
+                  <Info>
+                    {pakaiBatas
+                      ? 'Tanggal ini yang tertulis di pesan, jadi kandidat dan HRD melihat batas yang sama.'
+                      : 'Pesan yang dipakai belum menyebut tanggal ini (template lama). Tambahkan {{batas_link}} lewat Sunting pesan atau di Template pesan.'}
+                  </Info>
+                </Bagian>
+
+                <div className="mt-auto">
+                  <YangAkanTerjadi>
+                    {saluran === 'EMAIL' ? (
+                      <>
+                        <li>
+                          {satuKandidat && siap[0]
+                            ? `${siap[0].nama} menerima email berisi link tes pribadi.`
+                            : `${siap.length - tanpaEmail.length} kandidat menerima email berisi link tes pribadi, satu email per orang.`}
+                        </li>
+                        {tanpaEmail.length > 0 && <li>{tanpaEmail.length} kandidat tanpa alamat email tidak menerima apa pun.</li>}
+                        {lowonganDipakai.some((l) => l.linkPertama && adaPaket(l)) && <li>{KETERANGAN_LINK_PERTAMA}</li>}
+                        <li>Tidak ada salinan ke HRD. Yang gagal terkirim muncul di Surat belum terkirim.</li>
+                      </>
+                    ) : (
+                      <>
+                        <li>
+                          {ulang
+                            ? `Antrean WhatsApp terbuka untuk ${siap.length} kandidat.`
+                            : `Link dibuat sekarang untuk ${siap.length} kandidat, lalu antrean WhatsApp terbuka.`}
+                        </li>
+                        <li>Anda membuka WhatsApp dan menekan Kirim sendiri, satu per satu. Aplikasi hanya mencatat jam dibukanya.</li>
+                        {tanpaNomor.length > 0 && (
+                          <li>{tanpaNomor.length} kandidat tanpa nomor yang terbaca tidak bisa dikirimi lewat WhatsApp.</li>
+                        )}
+                        {lowonganDipakai.some((l) => l.linkPertama && adaPaket(l)) && <li>{KETERANGAN_LINK_PERTAMA}</li>}
+                      </>
+                    )}
+                    {terhalang.length > 0 && <li>{terhalang.length} kandidat dilewati dan tidak dikirimi apa pun.</li>}
+                    {ulang && <li>Link baru berlaku sampai tanggal yang sama dengan link lama.</li>}
+                  </YangAkanTerjadi>
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* ===== Kolom kanan: pratinjau pesan ===== */}
+          <div className="min-w-0 border-t border-zinc-100 bg-zinc-50/60 px-7 py-5 min-[1100px]:min-h-0 min-[1100px]:flex-[1.1_1_0%] min-[1100px]:overflow-y-auto min-[1100px]:border-t-0">
+            {/* Di bawah 1100px pratinjau terlipat: tombol ini membukanya. Bukan
+                <details>: editor & pilihan versi hidup di dalamnya, dan keadaan
+                lipat harus sama dengan kolom lebar (satu tempat, satu keadaan). */}
+            <button
+              type="button"
+              onClick={() => setLihatPratinjau((v) => !v)}
+              aria-expanded={lihatPratinjau}
+              className="flex w-full items-center gap-2 text-left text-dasar font-semibold text-tinta min-[1100px]:hidden"
+            >
+              <span aria-hidden className={`text-meta text-tinta-redup transition ${lihatPratinjau ? 'rotate-90' : ''}`}>
+                ▸
+              </span>
+              Pratinjau pesan
+              {sumberPesan && <span className="text-meta font-normal text-tinta-redup">{sumberPesan}</span>}
+            </button>
+            <div className={`${lihatPratinjau ? 'mt-3 block' : 'hidden'} min-[1100px]:mt-0 min-[1100px]:block`}>
+              <div className="mb-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+                <h3 className="m-0 hidden text-[15px] font-semibold text-tinta min-[1100px]:block">Pratinjau pesan</h3>
+                {sumberPesan && <span className="hidden text-meta text-tinta-redup min-[1100px]:inline">{sumberPesan}</span>}
+                {pContoh?.disunting && <Lencana nada="amber">disunting</Lencana>}
+                {lContoh && (
+                  <button
+                    type="button"
+                    onClick={() => setSuntingPratinjau((v) => !v)}
+                    className="ml-auto text-isi font-medium text-brand-700 underline-offset-2 hover:underline"
+                  >
+                    {suntingPratinjau ? 'Selesai menyunting' : 'Sunting pesan'}
+                  </button>
+                )}
+              </div>
+              {lContoh && saluran === 'WHATSAPP' && daftarVersi.length > 1 && (
+                <div className="mb-2.5 flex flex-wrap items-center gap-2">
+                  <span className="text-meta text-tinta-redup">Pesan yang ditinjau</span>
+                  <SaklarSegmen
+                    label="Pesan yang ditinjau"
+                    nilai={versiKini?.id ?? ''}
+                    onPilih={(id) => pilihVersiTinjau(lContoh, id || null)}
+                    pilihan={daftarVersi.map((v, i) => ({
+                      kunci: v.id ?? '',
+                      teks: `${sebutanPesan(v.sebutan, i)}${pesan[kunciPesan(lContoh, v.id)] ? ' •' : ''}`,
+                      ...(pesan[kunciPesan(lContoh, v.id)] ? { title: 'disunting untuk pengiriman ini' } : {}),
+                    }))}
+                  />
+                </div>
+              )}
+
+              {!data && !error && <p className="text-isi text-tinta-redup">Memuat template…</p>}
+              {lContoh && pContoh && kunciSuntingContoh && (
+                suntingPratinjau ? (
+                  <div className="space-y-2 rounded-[10px] border border-zinc-200 bg-white p-3">
+                    {saluran === 'EMAIL' && (
+                      <label className="block text-isi">
+                        <span className="text-meta text-tinta-redup">Perihal</span>
+                        <input
+                          value={pContoh.perihal}
+                          onChange={(e) =>
+                            setPesan((s) => ({
+                              ...s,
+                              [kunciSuntingContoh]: { perihal: e.target.value, isi: pContoh.isi, disunting: true },
+                            }))
+                          }
+                          className={`${KELAS_ISIAN_JENDELA} mt-1 w-full`}
+                        />
+                      </label>
+                    )}
+                    <PenyuntingPesan
+                      label="Isi pesan"
+                      nilai={pContoh.isi}
+                      ubah={(isi) =>
+                        setPesan((s) => ({
+                          ...s,
+                          [kunciSuntingContoh]: { perihal: pContoh.perihal, isi, disunting: true },
+                        }))
+                      }
+                      baris={Math.min(18, Math.max(8, pContoh.isi.split('\n').length + 1))}
+                    />
+                    <p className="m-0 text-meta text-tinta-redup">
+                      Penanda diisi per kandidat saat dikirim: {'{{nama}}'}, {'{{posisi}}'}, {'{{isi_tes}}'},{' '}
+                      {'{{aturan_waktu}}'}, {'{{batas_link}}'} (tanggal batas link). Baris {'{{link}}'} wajib ada. Nama
+                      asli tes dan lama berlaku dalam hari ditolak.
+                    </p>
+                  </div>
+                ) : (
+                  <>
+                    {data && data.kandidat.length > 1 && kandidatContoh && (
+                      <p className="m-0 mb-2 text-meta text-tinta-redup">
+                        Pratinjau untuk <strong className="font-medium text-tinta">{kandidatContoh.nama}</strong> (kandidat
+                        pertama). Nama, posisi, dan tanggal menyesuaikan tiap kandidat.
+                      </p>
+                    )}
+                    <PratinjauPesanTes
+                      perihal={saluran === 'EMAIL' ? pContoh.perihal : null}
+                      isi={pContoh.isi}
+                      data={isiContoh}
+                    />
+                    <p className="m-0 mt-2.5 text-meta text-tinta-redup">
+                      Bagian bergembok selalu ada di pesan. Bagian berstabilo diambil dari isian di kiri.
+                    </p>
+                  </>
+                )
+              )}
+
+              {/* "Suntingan ini berlaku untuk" — template UMUM: satu suntingan untuk
+                  semua lowongan; "perbarui" menyimpannya ke Template pesan. */}
+              {adaSuntingan && (
+                <fieldset className="mt-4 space-y-1.5 text-isi">
+                  <legend className="text-isi font-semibold text-tinta">Suntingan ini berlaku untuk</legend>
+                  <label className="flex items-start gap-2">
+                    <input type="radio" checked={!simpanDefault} onChange={() => setSimpanDefault(false)} className="mt-1" />
+                    <span>
+                      <strong>Pengiriman ini saja</strong>
+                      <span className="block text-meta text-tinta-redup">
+                        Template tidak berubah. Teks yang terkirim tetap tersimpan di riwayat kandidat.
+                      </span>
+                    </span>
+                  </label>
+                  <label className="flex items-start gap-2">
+                    <input type="radio" checked={simpanDefault} onChange={() => setSimpanDefault(true)} className="mt-1" />
+                    <span>
+                      <strong>{daftarVersi.length > 1 ? 'Perbarui pesan yang disunting' : 'Perbarui template umum'}</strong>
+                      <span className="block text-meta text-tinta-redup">
+                        {daftarVersi.length > 1
+                          ? 'Pesan bertanda • disimpan ke versinya sendiri di Template pesan.'
+                          : 'Pengiriman berikutnya untuk semua lowongan memakai teks ini.'}
+                      </span>
+                    </span>
+                  </label>
+                </fieldset>
+              )}
+
+              {masalahPesan.length > 0 && (
+                <ul className="mt-3 list-disc space-y-0.5 rounded-xl border border-rose-200 bg-rose-50 p-3 pl-7 text-isi text-rose-700">
+                  {masalahPesan.map((m) => (
+                    <li key={m}>{m}</li>
+                  ))}
+                </ul>
+              )}
+              {/* Peringatan pemeriksa: MEMPERINGATKAN, tidak menahan. */}
+              {peringatanPesan.length > 0 && (
+                <div className="mt-3">
+                  <KotakPeringatan>
+                    <div>
+                      <p>
+                        <strong>Pesan tetap bisa dikirim, tapi perhatikan:</strong>
+                      </p>
+                      <ul className="mt-1 list-disc space-y-1 pl-5">
+                        {peringatanPesan.map((s) => (
+                          <li key={`${s.lowongan}|${s.pesan}`}>
+                            {lowonganDipakai.length > 1 && <strong>{s.lowongan}: </strong>}
+                            {s.pesan}
+                            {s.nama.length > 1 && <span className="block text-meta">Kandidat: {s.nama.join(', ')}</span>}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </KotakPeringatan>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+        <Kaki>{isiKaki}</Kaki>
+        {konfirmasi}
+      </Modal>
+    );
+  }
+
   return (
     <JendelaKerja
       tutup={mintaTutup}
       judul={judul}
       sub={subJudul}
-      kaki={
-        <>
-          <SebabMati>{sebabMati}</SebabMati>
-          <button onClick={mintaTutup} className={kelasTombol('sekunder', 'sedang')}>
-            Batal
-          </button>
-          {saluran === 'EMAIL' ? (
-            <button
-              onClick={() => setTanya(true)}
-              disabled={!data || sebabMati !== null || sibuk !== null}
-              className={kelasTombol('utama', 'sedang')}
-            >
-              {/* T026: selama data dimuat tombolnya tidak berbunyi "Kirim 0 email". */}
-              {sibuk === 'kirim'
-                ? `Mengirim${teksMaju}`
-                : !data
-                  ? 'Memuat…'
-                  : siap.length === 1
-                    ? 'Kirim email'
-                    : `Kirim ${siap.length} email`}
-            </button>
-          ) : (
-            <button
-              onClick={() => void sekali(siapkanAntrean)()}
-              disabled={!data || sebabMati !== null || sibuk !== null}
-              className={kelasTombol('utama', 'sedang')}
-            >
-              {sibuk === 'antrean' ? `Menyiapkan${teksMaju}` : 'Buka antrean WhatsApp'}
-            </button>
-          )}
-        </>
-      }
+      kaki={isiKaki}
     >
       <div className="space-y-6">
         {error && (
@@ -797,123 +1430,7 @@ export default function JendelaKirim({
                   {siap.filter((k) => k.tanpaNama).length} kandidat belum punya nama. Pesan mereka dibuka dengan &ldquo;Halo,&rdquo; saja.
                 </p>
               )}
-              <ul className="divide-y divide-zinc-100 rounded-xl border border-zinc-200">
-                {data.kandidat.map((k) => (
-                  <li key={k.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-2.5 text-isi">
-                    <span className="font-semibold text-tinta">
-                      {k.nama}{' '}
-                      {/* T026: lewat email alamatnya sudah tertulis di sebelahnya. */}
-                      {saluran !== 'EMAIL' && <EmailPembeda nama={k.nama} email={k.email} kembar={kembarPenerima} />}
-                    </span>
-                    <span className="text-meta text-tinta-redup">
-                      {saluran === 'EMAIL'
-                        ? k.email || '(tanpa email)'
-                        : (k.nomor?.tampil ??
-                          // Kosong ≠ salah bentuk: yang kosong cukup diisi, yang salah bentuk perlu dibetulkan.
-                          (k.nomorMentah?.trim() ? 'nomor tidak terbaca' : 'belum ada nomor'))}
-                      {lowonganDipakai.length > 1 || !k.positionId ? ` · ${k.posisi ?? 'belum dipetakan'}` : ''}
-                    </span>
-                    {k.halangan && <Lencana nada="amber">dilewati — {k.halangan}</Lencana>}
-                    {/* Ubah tes (12 November 2026): tes psikotes kandidat ini saja, atau
-                        jadikan paket lowongan. Hanya link psikotes PERTAMA. */}
-                    {!k.halangan && jenis === 'PSIKOTES' && !ulang && k.positionId && (data.tesPilihan ?? []).length > 0 && (
-                      <span className="ml-auto flex items-center gap-2">
-                        {tesKhusus[k.id] && (
-                          <Lencana nada="amber">
-                            tes diubah: {tesKhusus[k.id].map((kd) => (data.tesPilihan ?? []).find((x) => x.kode === kd)?.nama.replace(/\s*\(.*\)$/, '') ?? kd).join(', ')}
-                          </Lencana>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => setUbahTesFor((x) => (x === k.id ? null : k.id))}
-                          disabled={sibuk !== null}
-                          className="text-meta font-medium text-brand-700 underline-offset-2 hover:underline"
-                        >
-                          Ubah tes
-                        </button>
-                      </span>
-                    )}
-                    {ubahTesFor === k.id && (() => {
-                      const l = lowonganOf(k);
-                      if (!l || !l.positionId) return null;
-                      const paket = (l.paketTes ?? []).map((x) => x.kode);
-                      return (
-                        <UbahTesKirim
-                          namaKandidat={k.nama}
-                          tesPilihan={data.tesPilihan ?? []}
-                          paket={paket}
-                          awal={tesKhusus[k.id] ?? paket}
-                          lowongan={{ positionId: l.positionId, nama: l.nama, jumlahPenerima: l.jumlahPenerima ?? 0, diubahPada: l.diubahPada ?? null }}
-                          admin={data.admin === true}
-                          batal={() => setUbahTesFor(null)}
-                          pakaiUntukKandidat={(kode) => {
-                            setTesKhusus((s) => {
-                              const baru = { ...s };
-                              if (kode) baru[k.id] = kode;
-                              else delete baru[k.id];
-                              return baru;
-                            });
-                            setUbahTesFor(null);
-                          }}
-                          paketLowonganDiubah={(kode, diubahPada) => {
-                            const pilihan = data.tesPilihan ?? [];
-                            setData((d) =>
-                              d && {
-                                ...d,
-                                lowongan: d.lowongan.map((x) =>
-                                  x.positionId !== l.positionId
-                                    ? x
-                                    : {
-                                        ...x,
-                                        diubahPada,
-                                        paketTes: kode.map((kd) => {
-                                          const p = pilihan.find((y) => y.kode === kd);
-                                          return { kode: kd, nama: p?.nama ?? kd, samaran: p?.samaran ?? '', aktif: true };
-                                        }),
-                                      },
-                                ),
-                              },
-                            );
-                            // Paket baru berlaku untuk semua kandidat lowongan ini: susunan
-                            // khusus kandidat ini dilepas (kini sama dengan paketnya).
-                            setTesKhusus((s) => {
-                              const baru = { ...s };
-                              delete baru[k.id];
-                              return baru;
-                            });
-                            setUbahTesFor(null);
-                          }}
-                        />
-                      );
-                    })()}
-                    {/* Versi WhatsApp (27 Oktober 2026): dipilih rotasi, boleh
-                        diganti untuk orang ini saja. */}
-                    {!k.halangan && saluran === 'WHATSAPP' && (() => {
-                      const l = lowonganOf(k);
-                      const daftar = l ? versiLowongan(umumSaja ? (data.lowongan[0] ?? l) : l) : [];
-                      if (!l || daftar.length < 2) return null;
-                      return (
-                        <label className="ml-auto flex items-center gap-1.5 text-meta text-tinta-redup">
-                          <span className="sr-only">Pesan untuk {k.nama}</span>
-                          <select
-                            value={versiDari(l, versiKandidat[k.id]).id ?? ''}
-                            onChange={(e) => setVersiKandidat((s) => ({ ...s, [k.id]: e.target.value || null }))}
-                            disabled={sibuk !== null}
-                            className={`${KELAS_ISIAN} py-1 text-meta`}
-                            aria-label={`Pesan untuk ${k.nama}`}
-                          >
-                            {daftar.map((v, i) => (
-                              <option key={v.id ?? '-'} value={v.id ?? ''}>
-                                {sebutanPesan(v.sebutan, i)}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                      );
-                    })()}
-                  </li>
-                ))}
-              </ul>
+              {daftarPenerima}
               {saluran === 'WHATSAPP' && lowonganDipakai.some((l) => versiLowongan(l).length > 1) && (
                 <Info>Pesan dibagi bergiliran supaya tidak berbunyi sama semua. Ganti per kandidat kalau perlu.</Info>
               )}
@@ -928,8 +1445,8 @@ export default function JendelaKirim({
             ) : (
             <Bagian
               nomor={nomor()}
-              judul={jenis === 'PRESCREENING' ? 'Isi link' : 'Tes yang dikirim'}
-              inti={jenis === 'PSIKOTES' ? 'Paket tes dari Rincian lowongan.' : 'Diambil dari pemetaan lowongan.'}
+              judul="Isi link"
+              inti="Diambil dari pemetaan lowongan."
             >
               {/* Kartu selebar isinya, bukan setengah kolom (27 Oktober 2026,
                   permintaan HRD): deret tes memanjang satu baris dulu, baru
@@ -954,54 +1471,9 @@ export default function JendelaKirim({
                         )}
                       </div>
                     )}
-                    {jenis === 'PSIKOTES' && (
-                      <div className="mt-1.5 flex flex-wrap gap-1.5">
-                        {(l.paketTes ?? []).map((t) => (
-                          <span
-                            key={t.kode}
-                            className="rounded-full border border-brand-200 px-2 py-0.5 text-label font-semibold text-brand-800"
-                          >
-                            {t.nama.replace(/\s*\(.*\)$/, '')}{' '}
-                            <span className="font-normal text-tinta-redup">{t.samaran}</span>
-                            {!t.aktif && <span className="text-rose-700"> · dimatikan, link tidak bisa dibuat</span>}
-                          </span>
-                        ))}
-                        {(l.paketTes ?? []).length === 0 && (l.tesTeknis ?? []).length > 0 && (
-                          <span className="text-meta text-tinta-redup">Tanpa psikotes — tes teknis saja.</span>
-                        )}
-                        {(l.paketTes ?? []).length === 0 && (l.tesTeknis ?? []).length === 0 && (
-                          <span className="text-meta text-amber-800">Belum ada paket tes.</span>
-                        )}
-                      </div>
-                    )}
-                    {jenis === 'PSIKOTES' && !ulang && ((l.paketTes ?? []).length > 0 || (l.tesTeknis ?? []).length > 0) && (
-                      // Template gabungan (9i Tahap 8): bunyi {{isi_tes}} untuk lowongan ini —
-                      // fungsi yang SAMA dengan yang dipakai server saat mengirim. Link baru
-                      // (`ulang`) membaca isi sesinya sendiri di server, jadi tidak disebut di sini.
-                      <p className="m-0 mt-1 text-meta text-tinta-redup">
-                        {'{{isi_tes}}'} di pesan berbunyi: &ldquo;
-                        {isiTesUntuk({
-                          psikotes: (l.paketTes ?? []).length > 0,
-                          tesTeknis: (l.tesTeknis ?? []).length > 0,
-                        })}
-                        &rdquo;
-                      </p>
-                    )}
-                    {jenis === 'PSIKOTES' && l.linkPertama && (
-                      <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-meta leading-relaxed text-amber-900">
-                        <p className="m-0">
-                          Tes teknis:{' '}
-                          {l.linkPertama.ujian.length > 0 ? l.linkPertama.ujian.join(' · ') : 'tidak ada'}
-                        </p>
-                        <p className="m-0 mt-0.5 font-semibold">{KETERANGAN_LINK_PERTAMA}</p>
-                      </div>
-                    )}
                   </div>
                 ))}
               </div>
-              {jenis === 'PSIKOTES' && (
-                <Info>Kandidat hanya melihat nama samaran (Tes A, Tes Kerja B, …).</Info>
-              )}
             </Bagian>
             )}
 
@@ -1029,7 +1501,7 @@ export default function JendelaKirim({
               </div>
               {!lewatWa && !ulang && (
                 <label className="mt-4 flex flex-wrap items-center gap-2 text-isi text-tinta">
-                  <span className="font-medium">{jenis === 'PSIKOTES' ? 'Link berlaku' : 'Berlaku'}</span>
+                  <span className="font-medium">Berlaku</span>
                   <input
                     type="number"
                     min={1}
@@ -1040,12 +1512,6 @@ export default function JendelaKirim({
                   />
                   <span>hari (1–90)</span>
                 </label>
-              )}
-              {jenis === 'PSIKOTES' && (
-                <Info>
-                  Pesan bawaan menyebut batas 24 jam supaya kandidat segera mengerjakan; link sebenarnya tetap bisa
-                  dibuka sampai {ulang ? 'tanggal yang sama dengan link lama' : berlakuSampai}.
-                </Info>
               )}
               {lewatBatasEmail && (
                 <p className="mt-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">
@@ -1065,7 +1531,7 @@ export default function JendelaKirim({
               ubah={(l, p) =>
                 setPesan((s) => ({
                   ...s,
-                  [kunciPesan(l, saluran === 'WHATSAPP' ? versiDari(l, versiTampil[kunciTampil(l)]).id : null)]: {
+                  [kunciPesan(l, saluran === 'WHATSAPP' ? versiDari(l, versiDitinjau(l)).id : null)]: {
                     ...p,
                     disunting: true,
                   },
@@ -1076,12 +1542,12 @@ export default function JendelaKirim({
                   ? (l) => {
                       const daftar = versiLowongan(umumSaja && data ? (data.lowongan[0] ?? l) : l);
                       if (daftar.length < 2) return null;
-                      const kini = versiDari(l, versiTampil[kunciTampil(l)]).id;
+                      const kini = versiDari(l, versiDitinjau(l)).id;
                       return (
                         <SaklarSegmen
                           label="Pesan yang ditinjau"
                           nilai={kini ?? ''}
-                          onPilih={(id) => setVersiTampil((s) => ({ ...s, [kunciTampil(l)]: id || null }))}
+                          onPilih={(id) => pilihVersiTinjau(l, id || null)}
                           pilihan={daftar.map((v, i) => ({
                             kunci: v.id ?? '',
                             teks: `${sebutanPesan(v.sebutan, i)}${pesan[kunciPesan(l, v.id)] ? ' •' : ''}`,
@@ -1165,18 +1631,7 @@ export default function JendelaKirim({
         )}
       </div>
 
-      {tanya && data && (
-        <KonfirmasiKirim
-          judul="Kirim email sekarang?"
-          jenisSurat={jenis === 'PRESCREENING' ? 'link prescreening' : 'undangan psikotes'}
-          penerima={siap.map((k) => ({ nama: k.nama, email: k.email || null }))}
-          catatan={<>Satu email per kandidat, dikirim berurutan. Yang gagal disebut namanya.</>}
-          labelLanjut={siap.length === 1 ? 'Kirim email' : `Kirim ${siap.length} email`}
-          sedang={sibuk !== null}
-          onBatal={() => setTanya(false)}
-          onLanjut={() => void sekali(kirimEmail)()}
-        />
-      )}
+      {konfirmasi}
     </JendelaKerja>
   );
 }
@@ -1466,6 +1921,116 @@ function IsiPertanyaanWa({
         </details>
       ))}
     </section>
+  );
+}
+
+/** "Jum, 27 Nov 2026" — tanggal batas di isian (mockup J04). Selalu WIB, seperti `tulisBatasLink()`. */
+function tanggalPendek(d: Date): string {
+  return new Intl.DateTimeFormat('id-ID', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'Asia/Jakarta',
+  }).format(d) +
+    // Jam ikut, sama dengan pesan: link mati pada jam pembuatannya, bukan akhir hari.
+    ` · ${new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Jakarta' }).format(d).replace(':', '.')} WIB`;
+}
+
+/**
+ * Penanda sementara di pratinjau: nilai isian dibungkus \uE000…\uE001 dan
+ * `{{link}}` diganti \uE002 SEBELUM diisi `isiTemplateKiriman()` — pengisi yang
+ * sama dengan pengiriman (baris `{{aturan_waktu}}` kosong ikut dibuang, spasi
+ * sebelum tanda baca dirapikan). Sesudahnya penandanya dipecah jadi stabilo dan
+ * kotak bergembok. Karakter Unicode area pribadi: tidak mungkin diketik HRD.
+ */
+const S_MULAI = '\uE000';
+const S_AKHIR = '\uE001';
+const S_LINK = '\uE002';
+const POLA_SENTINEL = /(\uE000[^\uE001]*\uE001|\uE002)/g;
+
+function bungkusNilai(data: DataKiriman): DataKiriman {
+  const hasil: DataKiriman = {};
+  for (const [k, v] of Object.entries(data) as [keyof DataKiriman, string | null | undefined][]) {
+    hasil[k] = v && v.trim() ? `${S_MULAI}${v.trim()}${S_AKHIR}` : v;
+  }
+  return hasil;
+}
+
+/** Satu potongan teks pratinjau: stabilo untuk nilai isian, gembok untuk link. */
+function PotonganPratinjau({ teks }: { teks: string }) {
+  return (
+    <>
+      {teks.split(POLA_SENTINEL).map((x, i) =>
+        x === S_LINK ? (
+          <span
+            key={i}
+            className="inline-flex items-center gap-1.5 rounded-md border border-brand-200 bg-brand-25 px-2 py-0.5 font-medium text-brand-700"
+          >
+            <IconGembok className="h-3.5 w-3.5 shrink-0" />
+            {TAUTAN_CONTOH_PRATINJAU}
+          </span>
+        ) : x.startsWith(S_MULAI) ? (
+          <mark key={i} className="rounded bg-amber-100 px-1 text-inherit">
+            {x.slice(1, -1)}
+          </mark>
+        ) : (
+          // Sentinel yang terbelah gaya (*…* di tengah nilai) tidak tampil sebagai kotak kosong.
+          <Fragment key={i}>{x.replace(/[-]/g, '')}</Fragment>
+        ),
+      )}
+    </>
+  );
+}
+
+/**
+ * Pratinjau undangan psikotes (mockup J04): perihal, lalu isi berformat;
+ * `{{link}}` jadi kotak hijau bergembok (selalu ada, tidak bisa dihapus dari
+ * pesan yang sah), nilai dari isian di kiri (nama, posisi, isi tes, tanggal
+ * batas) distabilo. Pengisinya `isiTemplateKiriman()` yang dipakai server, jadi
+ * yang dibaca HRD = yang diterima kandidat, kecuali linknya.
+ */
+function PratinjauPesanTes({ perihal, isi, data }: { perihal: string | null; isi: string; data: DataKiriman }) {
+  const terbungkus = { ...bungkusNilai(data), link: S_LINK };
+  const isiTerisi = isiTemplateKiriman(isi, terbungkus);
+  const perihalTerisi = perihal === null ? null : isiTemplateKiriman(perihal, terbungkus).teks;
+  const baris = isiTerisi.teks.replace(/\r\n/g, '\n').split('\n');
+  return (
+    <div className="rounded-[10px] border border-zinc-200 bg-white px-5 py-4 text-isi leading-relaxed text-tinta">
+      {perihalTerisi !== null && (
+        <p className="m-0 mb-3 border-b border-zinc-100 pb-2.5 text-meta text-tinta-redup">
+          Perihal: <PotonganPratinjau teks={perihalTerisi} />
+        </p>
+      )}
+      {baris.map((b, i) =>
+        b.trim() === S_LINK ? (
+          // Baris link berdiri sendiri: kotak selebar pesan, seperti mockup.
+          <div
+            key={i}
+            className="my-1 flex items-center gap-2 rounded-lg border border-brand-200 bg-brand-25 px-3 py-2 font-medium text-brand-700"
+          >
+            <IconGembok className="h-3.5 w-3.5 shrink-0" />
+            {TAUTAN_CONTOH_PRATINJAU}
+          </div>
+        ) : b.trim() === '' ? (
+          <div key={i} className="h-3" aria-hidden />
+        ) : (
+          <p key={i} className="m-0 whitespace-pre-wrap">
+            {uraiBaris(b).map((r, j) => {
+              let isiRuas: React.ReactNode = <PotonganPratinjau teks={r.teks} />;
+              if (r.miring) isiRuas = <em>{isiRuas}</em>;
+              if (r.tebal) isiRuas = <strong className="font-semibold">{isiRuas}</strong>;
+              return <Fragment key={j}>{isiRuas}</Fragment>;
+            })}
+          </p>
+        ),
+      )}
+      {isiTerisi.kosong.length > 0 && (
+        <p className="m-0 mt-2 text-meta text-amber-800">
+          Kosong di pesan ini: {isiTerisi.kosong.map((k) => `{{${k}}}`).join(', ')}.
+        </p>
+      )}
+    </div>
   );
 }
 

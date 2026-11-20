@@ -483,6 +483,10 @@ export async function terbitkanLinkTes(args: {
         teks: args.pesan ?? null,
         perihal: args.perihal ?? null,
         isiTes,
+        // {{batas_link}} (keputusan pemilik 20 November 2026): `expiresAt` sesi yang
+        // barusan terbit. Masa berlakunya dihitung ulang sesaat sesudah surat
+        // sampai (`tandaiUndanganTerkirim()`) — selisihnya detik, tanggalnya sama.
+        berlakuSampai: expiresAt,
       })))
     : null;
 

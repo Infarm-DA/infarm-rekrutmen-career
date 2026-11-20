@@ -12,6 +12,7 @@ import {
   naskahBawaan,
   sebutanVersi,
   TAUTAN_CONTOH_PRATINJAU,
+  tulisBatasLink,
   type DataKiriman,
   type SaluranKiriman,
 } from '@/lib/template-kiriman';
@@ -315,6 +316,9 @@ async function TabUmum({ jenis }: { jenis: 'PSIKOTES' | 'PENOLAKAN' | 'UJIAN' })
     // karangan. Tanpa lowongan, penandanya tampil kosong di pratinjau.
     posisi: contohLowongan ? sebutanLowongan(contohLowongan) : null,
     tenggat: tenggatContoh(),
+    // {{batas_link}} (20 November 2026): contoh 7 hari dari sekarang — bawaan
+    // masa berlaku di jendela kirim; yang terkirim memakai expiresAt sesinya.
+    batas_link: tulisBatasLink(new Date(Date.now() + 7 * 24 * 3600 * 1000)),
   };
 
   return (

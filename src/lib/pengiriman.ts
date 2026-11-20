@@ -291,6 +291,8 @@ export async function kirimUlang(deliveryId: string, olehId: string | null = nul
         // HRD diam-diam tidak dipakai dan surat ulang selalu naskah bawaan kode.
         ...(dulu ? { teks: dulu.isi, perihal: dulu.perihal } : {}),
         isiTes: await isiTesSesi(sesi.id),
+        // {{batas_link}} (20 November 2026): masa berlaku link yang barusan disusun ulang.
+        berlakuSampai: terbit.expiresAt,
       });
 
       // Masa berlaku baru mulai berjalan sekarang — sama seperti pengiriman
@@ -324,6 +326,9 @@ export async function kirimUlang(deliveryId: string, olehId: string | null = nul
             tautan: PENANDA_LINK,
             isiTes: tes.isi_tes,
             aturanWaktu: tes.aturan_waktu,
+            // Disimpan berpenanda, seperti {{link}}: kirim ulang berikutnya
+            // menyebut masa berlaku sesi saat itu.
+            batasLink: '{{batas_link}}',
           }),
           status: statusDariHasil(hasil),
           olehId,
