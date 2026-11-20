@@ -6,8 +6,7 @@ import { formatRupiah } from '@/lib/labels';
 import { bolehTolakTawaran } from '@/lib/interview-aksi';
 import { PESAN_GAGAL_MENYIMPAN, PESAN_KONEKSI_PUTUS } from '@/lib/galat-klien';
 import { JendelaKerja } from './JendelaKerja';
-import { Bagian, Info, KartuPilih, SebabMati } from './PolaJendela';
-import { KELAS_ISIAN, KELAS_LABEL } from './Isian';
+import { Bagian, Info, KartuPilih, SebabMati, tombolJendela, KELAS_ISIAN_JENDELA, KELAS_AREA_JENDELA, KELAS_LABEL_JENDELA, KELAS_ISI_BERBAGIAN } from './PolaJendela';
 import { kelasTombol } from './Tombol';
 
 /**
@@ -98,21 +97,21 @@ export default function JendelaPenawaran({
       kaki={
         <>
           <SebabMati>{!status ? 'Pilih status penawarannya dulu.' : null}</SebabMati>
-          <button type="button" onClick={tutup} className={kelasTombol('sekunder', 'sedang')}>
+          <button type="button" onClick={tutup} className={tombolJendela('sekunder')}>
             Batal
           </button>
           <button
             type="button"
             onClick={() => void simpan()}
             disabled={!status || busy}
-            className={kelasTombol('utama', 'sedang')}
+            className={tombolJendela('utama')}
           >
             {busy ? "Menyimpan…" : awal ? "Simpan jawaban" : "Catat penawaran"}
           </button>
         </>
       }
     >
-      <div className="space-y-6">
+      <div className={KELAS_ISI_BERBAGIAN}>
         <Bagian nomor={1} judul="Status penawaran" inti="Pilih yang sedang terjadi sekarang.">
           <div role="radiogroup" aria-label="Status penawaran" className="grid gap-2 sm:grid-cols-2">
             {/* Aturan yang sama dengan pemilih di halaman sesi: "menolak" hanya
@@ -132,7 +131,7 @@ export default function JendelaPenawaran({
         <Bagian nomor={2} judul="Isi penawaran" inti="Boleh dikosongkan kalau belum ada angkanya.">
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className={`mb-1 block ${KELAS_LABEL}`} htmlFor="jp-posisi">
+              <label className={`mb-1 block ${KELAS_LABEL_JENDELA}`} htmlFor="jp-posisi">
                 Posisi yang ditawarkan
               </label>
               <input
@@ -141,11 +140,11 @@ export default function JendelaPenawaran({
                 onChange={(e) => setPosisiTawar(e.target.value)}
                 maxLength={200}
                 placeholder="Kosongkan kalau sama dengan yang dilamar"
-                className={`${KELAS_ISIAN} w-full`}
+                className={`${KELAS_ISIAN_JENDELA} w-full`}
               />
             </div>
             <div>
-              <label className={`mb-1 block ${KELAS_LABEL}`} htmlFor="jp-gaji">
+              <label className={`mb-1 block ${KELAS_LABEL_JENDELA}`} htmlFor="jp-gaji">
                 Gaji per bulan
               </label>
               <input
@@ -154,12 +153,12 @@ export default function JendelaPenawaran({
                 value={gaji}
                 onChange={(e) => setGaji(e.target.value)}
                 placeholder="mis. 6000000"
-                className={`${KELAS_ISIAN} w-full tabular-nums`}
+                className={`${KELAS_ISIAN_JENDELA} w-full tabular-nums`}
               />
-              {gajiAngka && <p className="mt-1 text-meta text-tinta-redup">{formatRupiah(Number(gajiAngka))}</p>}
+              {gajiAngka && <p className="mt-1 text-meta text-jendela-abu">{formatRupiah(Number(gajiAngka))}</p>}
             </div>
           </div>
-          <label className={`mb-1 mt-3 block ${KELAS_LABEL}`} htmlFor="jp-catatan">
+          <label className={`mb-1 mt-3 block ${KELAS_LABEL_JENDELA}`} htmlFor="jp-catatan">
             Catatan
           </label>
           <textarea
@@ -167,7 +166,7 @@ export default function JendelaPenawaran({
             value={catatan}
             onChange={(e) => setCatatan(e.target.value)}
             rows={2}
-            className={`${KELAS_ISIAN} w-full`}
+            className={`${KELAS_AREA_JENDELA} w-full`}
           />
           {/* Kalimat ini menentukan apakah tombol ditekan dengan tenang: tanpa
               itu "Sudah dikirim" terbaca seolah aplikasinya yang mengirim. */}
@@ -176,7 +175,7 @@ export default function JendelaPenawaran({
         </Bagian>
 
         {error && (
-          <p className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700" role="alert">
+          <p className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-isi text-jendela-merah" role="alert">
             {error}
           </p>
         )}

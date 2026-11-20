@@ -45,6 +45,15 @@ export function DaftarBagian({ children, className = '' }: { children: React.Rea
   );
 }
 
+/**
+ * Pembungkus isi jendela yang susunannya bercabang (bagian bersyarat, kotak
+ * peringatan di antara bagian): tiap `Bagian` anak langsung mendapat garis
+ * pemisah selebar kartu di bawahnya (mockup). Dipakai bila `DaftarBagian`
+ * tidak bisa membungkus bagian-bagiannya secara utuh.
+ */
+export const KELAS_ISI_BERBAGIAN =
+  'space-y-5 [&>[data-bagian]]:-mx-7 [&>[data-bagian]]:border-b [&>[data-bagian]]:border-jendela-garis-bagian [&>[data-bagian]]:px-7 [&>[data-bagian]]:pb-5';
+
 /** Satu bagian bernomor: judul tegas + satu kalimat inti. Garis pemisah: lihat `DaftarBagian`. */
 export function Bagian({
   nomor,
@@ -73,7 +82,7 @@ export function Bagian({
       </h3>
   );
   return (
-    <section className={`min-w-0 ${className}`}>
+    <section data-bagian="" className={`min-w-0 ${className}`}>
       {kanan ? (
         <div className="flex flex-wrap items-center justify-between gap-3">
           {kepala}

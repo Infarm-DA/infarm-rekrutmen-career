@@ -4,10 +4,9 @@ import { IsianTanggal } from '@/app/_ui/IsianTanggal';
 import { useEffect, useState } from 'react';
 import { PESAN_KONEKSI_PUTUS } from '@/lib/galat-klien';
 import { JendelaKerja } from './JendelaKerja';
-import { Bagian, Info, Lipat, SebabMati, YangAkanTerjadi } from './PolaJendela';
+import { Bagian, Info, Lipat, SebabMati, YangAkanTerjadi, tombolJendela, KELAS_ISIAN_JENDELA, KELAS_AREA_JENDELA, KELAS_ISI_BERBAGIAN } from './PolaJendela';
 import PilihJam from './PilihJam';
 import { kelasTombol } from './Tombol';
-import { KELAS_ISIAN } from './Isian';
 import { BATAS_ALASAN_PERPANJANG, JAM_TENGGAT_BAWAAN, periksaTenggatBaru } from '@/lib/sesi-buka';
 
 /**
@@ -132,19 +131,19 @@ export default function JendelaPerpanjang({
       sub={`${nama} · ${sebutan}`}
       kaki={
         hasil ? (
-          <button onClick={tutupJendela} className={kelasTombol('utama', 'sedang')}>
+          <button onClick={tutupJendela} className={tombolJendela('utama')}>
             Selesai
           </button>
         ) : (
           <>
             <SebabMati>{sebabMati}</SebabMati>
-            <button onClick={tutupJendela} disabled={sibuk} className={kelasTombol('sekunder', 'sedang')}>
+            <button onClick={tutupJendela} disabled={sibuk} className={tombolJendela('sekunder')}>
               Batal
             </button>
             <button
               onClick={() => void simpan()}
               disabled={sibuk || !siap || sebabMati !== null}
-              className={kelasTombol('utama', 'sedang')}
+              className={tombolJendela('utama')}
             >
               {sibuk ? 'Menyimpan…' : 'Perpanjang link'}
             </button>
@@ -152,22 +151,22 @@ export default function JendelaPerpanjang({
         )
       }
     >
-      <div className="space-y-6">
-        {error && <p className="m-0 rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{error}</p>}
+      <div className={KELAS_ISI_BERBAGIAN}>
+        {error && <p className="m-0 rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-jendela-merah">{error}</p>}
 
         {hasil ? (
           <Bagian
             judul="Link diperpanjang"
             inti={
               <>
-                Berlaku sampai <strong className="text-tinta">{waktuWib(hasil.expiresAt)}</strong>. Linknya tetap sama;
+                Berlaku sampai <strong className="text-jendela-teks">{waktuWib(hasil.expiresAt)}</strong>. Linknya tetap sama;
                 kalau kandidat kehilangan pesannya, salin dan kirim lagi dari sini.
               </>
             }
           >
             <div className="flex gap-2">
-              <input readOnly value={hasil.link} onFocus={(e) => e.target.select()} className={`${KELAS_ISIAN} min-w-0 flex-1`} />
-              <button onClick={() => void salin()} className={kelasTombol('sekunder', 'sedang')}>
+              <input readOnly value={hasil.link} onFocus={(e) => e.target.select()} className={`${KELAS_ISIAN_JENDELA} min-w-0 flex-1`} />
+              <button onClick={() => void salin()} className={tombolJendela('sekunder')}>
                 {tersalin ? 'Tersalin' : 'Salin'}
               </button>
             </div>
@@ -181,7 +180,7 @@ export default function JendelaPerpanjang({
               inti={
                 <>
                   Sekarang:{' '}
-                  <strong className="text-tinta">
+                  <strong className="text-jendela-teks">
                     {tenggatSekarang ? waktuWib(tenggatSekarang) : sasaran.jenis === 'SESI' ? 'membaca…' : '—'}
                   </strong>
                   {sasaran.jenis === 'SESI' && sesi?.kedaluwarsa ? ' (sudah kedaluwarsa)' : ''}
@@ -195,15 +194,15 @@ export default function JendelaPerpanjang({
               )}
               <div className="flex flex-wrap items-end gap-3">
                 <label className="block">
-                  <span className="text-isi font-medium text-tinta">Tanggal</span>
+                  <span className="text-isi font-medium text-jendela-teks">Tanggal</span>
                   <IsianTanggal
                     value={tanggal}
                     onChange={(v) => setTanggal(v)}
-                    className={`${KELAS_ISIAN} mt-1 block`}
+                    className={`${KELAS_ISIAN_JENDELA} mt-1 block`}
                   />
                 </label>
                 <label className="block">
-                  <span className="text-isi font-medium text-tinta">Jam</span>
+                  <span className="text-isi font-medium text-jendela-teks">Jam</span>
                   <PilihJam nilai={jam} onUbah={setJam} menitAkhir />
                 </label>
               </div>
@@ -220,7 +219,7 @@ export default function JendelaPerpanjang({
                   rows={2}
                   maxLength={BATAS_ALASAN_PERPANJANG + 50}
                   aria-label="Alasan memperpanjang"
-                  className={`${KELAS_ISIAN} w-full`}
+                  className={`${KELAS_AREA_JENDELA} w-full`}
                 />
               </Lipat>
             </Bagian>

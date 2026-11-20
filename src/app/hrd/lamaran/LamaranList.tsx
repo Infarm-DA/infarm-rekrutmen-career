@@ -73,7 +73,7 @@ import {
 import JendelaPerpanjang, { type SasaranPerpanjang } from '../_ui/JendelaPerpanjang';
 import JendelaPenawaran from '../_ui/JendelaPenawaran';
 import { JendelaKerja, sebutanPesan } from '../_ui/JendelaKerja';
-import { Bagian, KELAS_ISIAN_JENDELA, SebabMati, YangAkanTerjadi, tombolJendela, tombolJendelaKecil } from '../_ui/PolaJendela';
+import { Bagian, KELAS_ISI_BERBAGIAN, KELAS_ISIAN_JENDELA, SebabMati, YangAkanTerjadi, tombolJendela, tombolJendelaKecil } from '../_ui/PolaJendela';
 import { kanalKirim, LABEL_LENCANA, LENCANA_BERCHIP, lencanaPsikotes, lencanaTautan, type LencanaPsikotes } from '@/lib/lencana-tes';
 import { tabLamaranLabel } from '@/lib/labels';
 import { BilahTab } from '../_ui/Tab';
@@ -6220,7 +6220,7 @@ export default function LamaranList({
             </>
           }
         >
-          <div className="space-y-6">
+          <div className={KELAS_ISI_BERBAGIAN}>
             <Bagian nomor={1} judul="Masa berlaku" inti="Ujian bisa dikerjakan berapa hari sejak linknya terbit.">
               <label className="flex items-center gap-2 text-isi">
                 <input
@@ -6292,7 +6292,7 @@ export default function LamaranList({
             </>
           }
         >
-          <div className="space-y-6">
+          <div className={KELAS_ISI_BERBAGIAN}>
             <Bagian nomor={1} judul="Masa berlaku formulir" inti="Formulir data diri bisa diisi berapa hari.">
               <label className="flex items-center gap-2 text-isi">
                 <input

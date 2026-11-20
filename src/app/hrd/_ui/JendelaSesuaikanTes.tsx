@@ -2,10 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { MIN_ALASAN_BUKA, samaIsiTes, type RencanaSesuaikan } from '@/lib/sesi-buka';
-import { KELAS_ISIAN } from './Isian';
 import { IsianTanggal } from '@/app/_ui/IsianTanggal';
 import { JendelaKerja } from './JendelaKerja';
-import { Bagian, Info, SebabMati, YangAkanTerjadi } from './PolaJendela';
+import { Bagian, Info, SebabMati, YangAkanTerjadi, tombolJendela, KELAS_ISIAN_JENDELA, KELAS_AREA_JENDELA, KELAS_ISI_BERBAGIAN } from './PolaJendela';
 import { kelasTombol } from './Tombol';
 import { Lencana } from './Lencana';
 import { PeringatanDuaHrd } from './PeringatanDuaHrd';
@@ -251,27 +250,27 @@ export default function JendelaSesuaikanTes({
       kaki={
         <>
           <SebabMati>{sebabMati}</SebabMati>
-          <button type="button" onClick={tutup} className={kelasTombol('sekunder', 'sedang')}>
+          <button type="button" onClick={tutup} className={tombolJendela('sekunder')}>
             Batal
           </button>
           <button
             type="button"
             onClick={() => void simpan()}
             disabled={!bisa || sibuk}
-            className={kelasTombol('utama', 'sedang')}
+            className={tombolJendela('utama')}
           >
             {sibuk ? 'Menyimpan…' : pratinjauMemuat ? 'Menyiapkan pratinjau…' : data?.selesai ? 'Tambah tes' : 'Simpan tes'}
           </button>
         </>
       }
     >
-      <div className="space-y-6">
+      <div className={KELAS_ISI_BERBAGIAN}>
       <PeringatanDuaHrd lamaranIds={[lamaranId]} jendela="SESUAIKAN_TES" />
       {pesanSimpan && (
-        <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{pesanSimpan}</p>
+        <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-jendela-merah">{pesanSimpan}</p>
       )}
-      {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{error}</p>}
-      {!data && !error && <p className="text-isi text-tinta-redup">Membaca tes kandidat…</p>}
+      {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-jendela-merah">{error}</p>}
+      {!data && !error && <p className="text-isi text-jendela-abu">Membaca tes kandidat…</p>}
       {data && pilih && (
         <>
           <Bagian
@@ -284,7 +283,7 @@ export default function JendelaSesuaikanTes({
             }
           >
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <span className="text-meta text-tinta-redup">
+              <span className="text-meta text-jendela-abu">
                 Paket lowongan: {data.paket.map((t) => t.nama).join(', ') || '—'}
               </span>
               {!samaPaket && kodePaket.length > 0 && (
@@ -292,17 +291,17 @@ export default function JendelaSesuaikanTes({
                   type="button"
                   // Tes yang sudah dimulai tetap ikut walau tidak ada di paket.
                   onClick={() => setPilih([...new Set([...kodePaket, ...data.terkunci])])}
-                  className="text-meta font-medium text-brand-700 underline-offset-2 hover:underline"
+                  className="text-meta font-medium text-jendela-hijau underline-offset-2 hover:underline"
                 >
                   Samakan dengan paket lowongan
                 </button>
               )}
             </div>
-            <ul className="divide-y divide-zinc-100 rounded-xl border border-zinc-200 text-isi">
+            <ul className="divide-y divide-jendela-garis-bagian rounded-xl border border-jendela-garis-kartu text-isi">
               {daftar.map((t) => (
                 <li key={t.kode}>
                   <label className="flex cursor-pointer items-center justify-between gap-3 px-3.5 py-2">
-                    <span className="flex items-center gap-2 text-tinta">
+                    <span className="flex items-center gap-2 text-jendela-teks">
                       <input
                         type="checkbox"
                         checked={pilih.includes(t.kode)}
@@ -326,7 +325,7 @@ export default function JendelaSesuaikanTes({
               </Info>
             )}
             {rencana && rencana.tertahan.length > 0 && (
-              <p className="mt-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">
+              <p className="mt-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-jendela-merah">
                 {rencana.tertahan.join(', ')} sudah dikerjakan, jadi tidak bisa dikeluarkan.
               </p>
             )}
@@ -337,7 +336,7 @@ export default function JendelaSesuaikanTes({
               <IsianTanggal
                 value={berlakuSampai}
                 onChange={(v) => setBerlakuSampai(v)}
-                className={`${KELAS_ISIAN} block`}
+                className={`${KELAS_ISIAN_JENDELA} block`}
               />
             </Bagian>
           )}
@@ -349,7 +348,7 @@ export default function JendelaSesuaikanTes({
               rows={2}
               aria-label="Alasan mengubah tes"
               placeholder="mis. kandidat ini tidak perlu CFIT"
-              className={`${KELAS_ISIAN} w-full`}
+              className={`${KELAS_AREA_JENDELA} w-full`}
             />
           </Bagian>
 

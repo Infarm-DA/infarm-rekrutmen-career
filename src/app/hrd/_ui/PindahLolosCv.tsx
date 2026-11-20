@@ -2,10 +2,9 @@
 
 import { useState } from 'react';
 import { JendelaKerja } from './JendelaKerja';
-import { Bagian, Info, SebabMati, YangAkanTerjadi } from './PolaJendela';
+import { Bagian, Info, SebabMati, YangAkanTerjadi, tombolJendela, KELAS_ISIAN_JENDELA, KELAS_ISI_BERBAGIAN } from './PolaJendela';
 import { Lencana } from './Lencana';
 import { kelasTombol } from './Tombol';
-import { KELAS_ISIAN } from './Isian';
 import { PilihPosisiKandidat, TerapkanPosisiSemua, posisiAwal, type KandidatPemetaan } from './PemilihLowonganKandidat';
 import { bacaNomor } from '@/lib/whatsapp';
 import { tujuanSetelahLolosCv, type PaketTahap } from '@/lib/tahap';
@@ -87,7 +86,7 @@ export default function PindahLolosCv({
       kaki={
         <>
           <SebabMati>{kosong > 0 ? `${kosong} posisi belum dipilih` : null}</SebabMati>
-          <button onClick={tutup} className={kelasTombol('sekunder', 'sedang')}>
+          <button onClick={tutup} className={tombolJendela('sekunder')}>
             Batal
           </button>
           <button
@@ -101,14 +100,14 @@ export default function PindahLolosCv({
               )
             }
             disabled={kosong > 0}
-            className={kelasTombol('utama', 'sedang')}
+            className={tombolJendela('utama')}
           >
             {kandidat.length === 1 ? 'Pindahkan ke Lolos CV' : `Pindahkan ${kandidat.length} kandidat`}
           </button>
         </>
       }
     >
-      <div className="space-y-6">
+      <div className={KELAS_ISI_BERBAGIAN}>
         <Bagian
           nomor={1}
           judul="Posisi"
@@ -133,12 +132,12 @@ export default function PindahLolosCv({
         <div className="mt-3 overflow-x-auto">
           <table className="w-full min-w-[40rem] border-collapse text-isi">
             <thead>
-              <tr className="text-left text-meta font-semibold text-tinta-redup">
-                <th className="w-[30%] border-b border-zinc-200 px-2 py-2">Kandidat &amp; subjek email</th>
-                <th className="w-[40%] border-b border-zinc-200 px-2 py-2">
-                  Posisi <span className="text-rose-600">*</span>
+              <tr className="text-left text-meta font-semibold text-jendela-abu">
+                <th className="w-[30%] border-b border-jendela-garis-kartu px-2 py-2">Kandidat &amp; subjek email</th>
+                <th className="w-[40%] border-b border-jendela-garis-kartu px-2 py-2">
+                  Posisi <span className="text-jendela-merah">*</span>
                 </th>
-                <th className="border-b border-zinc-200 px-2 py-2">
+                <th className="border-b border-jendela-garis-kartu px-2 py-2">
                   No. WhatsApp <span className="font-normal">(opsional)</span>
                 </th>
               </tr>
@@ -149,11 +148,11 @@ export default function PindahLolosCv({
                 const nomor = telepon[k.id].trim() ? bacaNomor(telepon[k.id]) : null;
                 return (
                   <tr key={k.id} className="align-top">
-                    <td className="border-b border-zinc-100 px-2 py-3">
-                      <p className="font-semibold text-tinta">{k.nama}</p>
-                      {k.subjek && <p className="mt-0.5 break-words text-meta text-tinta-redup">{k.subjek}</p>}
+                    <td className="border-b border-jendela-garis-bagian px-2 py-3">
+                      <p className="font-semibold text-jendela-teks">{k.nama}</p>
+                      {k.subjek && <p className="mt-0.5 break-words text-meta text-jendela-abu">{k.subjek}</p>}
                     </td>
-                    <td className="border-b border-zinc-100 px-2 py-3">
+                    <td className="border-b border-jendela-garis-bagian px-2 py-3">
                       <PilihPosisiKandidat
                         kandidat={k}
                         lowongan={lowongan}
@@ -161,17 +160,17 @@ export default function PindahLolosCv({
                         ubah={(id) => setPosisi((x) => ({ ...x, [k.id]: id }))}
                       />
                     </td>
-                    <td className="border-b border-zinc-100 px-2 py-3">
+                    <td className="border-b border-jendela-garis-bagian px-2 py-3">
                       <input
                         value={telepon[k.id]}
                         onChange={(e) => setTelepon((s) => ({ ...s, [k.id]: e.target.value }))}
                         placeholder="Boleh kosong"
                         inputMode="tel"
                         aria-label={`Nomor WhatsApp ${k.nama}`}
-                        className={`${KELAS_ISIAN} w-full`}
+                        className={`${KELAS_ISIAN_JENDELA} w-full`}
                       />
                       {nomor && (
-                        <p className={`mt-1 text-meta ${nomor.ok ? 'text-brand-800' : 'text-amber-800'}`}>
+                        <p className={`mt-1 text-meta ${nomor.ok ? 'text-jendela-hijau' : 'text-jendela-amber-teks'}`}>
                           {nomor.ok ? `terbaca ${nomor.tampil}` : nomor.alasan}
                         </p>
                       )}
@@ -188,13 +187,13 @@ export default function PindahLolosCv({
 
         {/* Pola 5 — per kandidat, aturan yang SAMA dengan perhitungan tab. */}
         <YangAkanTerjadi judul="Yang terjadi setelah disimpan">
-          <li className="text-tinta-redup">Tidak ada pesan yang dikirim dari jendela ini.</li>
+          <li className="text-jendela-abu">Tidak ada pesan yang dikirim dari jendela ini.</li>
             {kandidat.map((k) => {
               const l = posisi[k.id] ? lowonganPer.get(posisi[k.id]) : undefined;
               if (!l) {
                 return (
-                  <li key={k.id} className="text-tinta-redup">
-                    <strong className="text-tinta">{k.nama.split(' ')[0]}</strong> — posisi belum dipilih.
+                  <li key={k.id} className="text-jendela-abu">
+                    <strong className="text-jendela-teks">{k.nama.split(' ')[0]}</strong> — posisi belum dipilih.
                   </li>
                 );
               }
@@ -223,10 +222,10 @@ export default function PindahLolosCv({
                         {l.adaTemplateWa ? (
                           'ada'
                         ) : (
-                          <strong className="text-amber-800">belum ada — belum bisa dikirim</strong>
+                          <strong className="text-jendela-amber-teks">belum ada — belum bisa dikirim</strong>
                         )}
                         . Link SoW (Google Docs):{' '}
-                        {l.sowUrl ? 'ada' : <span className="text-amber-800">belum ada, baris {'{{sow}}'} tidak ikut terkirim</span>}
+                        {l.sowUrl ? 'ada' : <span className="text-jendela-amber-teks">belum ada, baris {'{{sow}}'} tidak ikut terkirim</span>}
                         . Menunggu dikirim dari tab Lolos CV.
                       </>
                     ) : tujuan === 'LOLOS_CV' ? (
