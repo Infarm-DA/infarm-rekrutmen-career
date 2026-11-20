@@ -366,7 +366,10 @@ export default function JendelaTidakLolos({
   const sebabMati =
     belumDipetakan.length > 0 ? (
       <span title={belumDipetakan.map((k) => k.nama).join(', ')}>
-        {banyak ? `Pilih posisi untuk ${belumDipetakan.length} kandidat dulu.` : 'Pilih posisi dulu.'}
+        {/* P2: menyebut AKIBAT kosongnya — posisi wajib di Inbox (keputusan HRD 26 Okt,
+            dijaga server di route lamaran): tanpa posisi kandidat tidak bisa ditandai. */}
+        {banyak ? `Pilih posisi untuk ${belumDipetakan.length} kandidat dulu` : 'Pilih posisi dulu'} — tanpa posisi, kandidat
+        tidak bisa ditandai tidak lolos.
       </span>
     ) : tanpaAlasan.length > 0 ? (
       <span title={tanpaAlasan.map((k) => k.nama).join(', ')}>
