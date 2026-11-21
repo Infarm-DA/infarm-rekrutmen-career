@@ -441,7 +441,7 @@ export default function PenerapanPanel({
       {bukaBanding && banding && (
         <Modal
           tutup={() => setBukaBanding(false)}
-          lebar
+          lebar="hasil"
           tinggiTetap
           judul="Lama vs baru, sebelum menyimpan"
           keterangan={
@@ -471,7 +471,9 @@ export default function PenerapanPanel({
                       </span>
                     )}
                   </p>
-                  <div className="grid gap-4 xl:grid-cols-2">
+                  {/* Uji akhir 21 Nov 2026 (T04): kartu hasil (PAPI dua kolom kelompok) butuh lebar penuh —
+                      berdampingan baru di layar ≥1536 px; di bawahnya lama di atas, baru di bawah. */}
+                  <div className="grid gap-4 2xl:grid-cols-2">
                     {(['lama', 'baru'] as const).map((k) => (
                       <div key={k} className="min-w-0">
                         <p className="mb-1 text-meta font-medium text-tinta-redup">
