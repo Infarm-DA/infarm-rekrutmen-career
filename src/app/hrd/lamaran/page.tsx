@@ -55,7 +55,7 @@ import { ringkasSemuaLowongan } from '@/lib/screening-paket';
 import { daftarPosisi } from '@/lib/posisi';
 import LamaranList, { type LamaranItem } from './LamaranList';
 import InputLamaran from './InputLamaran';
-import { nomorKandidat } from '@/lib/profil-kandidat';
+import { emailKandidat, nomorKandidat } from '@/lib/profil-kandidat';
 import { belumMenyentuhLinkTes } from '@/lib/attempt-status';
 import CaraKerja from '../_ui/CaraKerja';
 import { PageHeader } from '../_ui/StatTile';
@@ -189,6 +189,8 @@ const ISI_LAMARAN = {
   testSession: {
     select: {
       id: true,
+      // Uji akhir 21 Nov 2026 (T10): alamat tujuan surat = `emailKandidat(sesi)`.
+      invitedEmail: true,
       deliveries: SURAT_TERTAHAN_SELECT,
       status: true,
       hiringDecision: true,
@@ -1155,6 +1157,10 @@ export default async function LamaranPage({
     source: a.source,
     sourceLain: a.sourceLain,
     applicantEmail: a.applicantEmail,
+    // Uji akhir 21 Nov 2026 (T10): penegasan kirim menyebut alamat yang BENAR-BENAR dituju
+    // server. Sesudah kandidat mengisi formulir, alamatnya di sana yang dipakai (aturan
+    // 4 Sept 2026), bukan email lamaran yang diketik HRD.
+    emailTujuan: (a.testSession ? emailKandidat(a.testSession) : null) ?? a.applicantEmail,
     applicantName: a.applicantName,
     /**
      * Nomor yang BERLAKU, bukan yang pertama kali dicatat.

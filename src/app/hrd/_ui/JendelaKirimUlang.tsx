@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { MASA_FORMULIR_HARI, type SaluranUndangan } from '@/lib/jadwal-massal';
 import { tulisGagalKirim } from '@/lib/template-kiriman';
 import Modal from './Modal';
@@ -32,6 +32,21 @@ export default function JendelaKirimUlang({
     saluranTerakhir === 'WHATSAPP' || saluranTerakhir === 'LUAR' ? saluranTerakhir : 'EMAIL',
   );
   const [keterangan, setKeterangan] = useState('');
+  // Uji akhir 21 Nov 2026 (T07): alamat tujuan ditulis sebelum dikirim (aturan penegasan
+  // 8 Sept). Dibaca dari route jadwal = `emailKandidat(sesi)`, alamat yang benar-benar dipakai server.
+  const [tujuan, setTujuan] = useState<string | null>(null);
+  useEffect(() => {
+    let batal = false;
+    fetch(`/api/hrd/sessions/${sesiId}/jadwal`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (!batal) setTujuan((j?.jadwal?.tujuan as string | null | undefined) ?? null);
+      })
+      .catch(() => undefined);
+    return () => {
+      batal = true;
+    };
+  }, [sesiId]);
   const [sibuk, setSibuk] = useState(false);
   const [galat, setGalat] = useState<string | null>(null);
   const jalanRef = useRef(false);
@@ -121,7 +136,15 @@ export default function JendelaKirimUlang({
 
         <YangAkanTerjadi>
           {saluran === 'EMAIL' && (
-            <li>{nama} (kandidat) menerima ulang email undangan interview, beserta link formulir data diri kalau belum diisi.</li>
+            <li>
+              {nama} (kandidat) menerima ulang email undangan interview
+              {tujuan ? (
+                <>
+                  {' '}di <strong>{tujuan}</strong>
+                </>
+              ) : null}
+              , beserta link formulir data diri kalau belum diisi.
+            </li>
           )}
           {saluran === 'WHATSAPP' && (
             <li>

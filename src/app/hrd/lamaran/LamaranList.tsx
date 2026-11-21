@@ -108,6 +108,8 @@ export type LamaranItem = {
   /** Keterangan saluran kalau `source` = LAINNYA. */
   sourceLain: string | null;
   applicantEmail: string;
+  /** Alamat yang benar-benar dituju surat berikutnya (`emailKandidat(sesi)`, cadangan email lamaran). */
+  emailTujuan: string;
   applicantName: string | null;
   phone: string | null;
   positionApplied: string | null;
@@ -1138,7 +1140,7 @@ export default function LamaranList({
    */
   const penerimaDari = (it: LamaranItem): PenerimaSurat => ({
     nama: it.applicantName ?? it.applicantEmail,
-    email: it.applicantEmail,
+    email: it.emailTujuan,
   });
   // `tab` sekarang PROP, dibaca server dari alamat halaman (?tab=…) — bukan
   // lagi state di sini. Lihat catatan pada propnya.
@@ -4450,7 +4452,8 @@ export default function LamaranList({
                               : 'Kirim link form?',
                           jenisSurat:
                             it.tab === 'TES_TEKNIS' ? 'link ujian tulis' : 'link form',
-                          penerima: [penerimaDari(it)],
+                          // Link ujian/form dikirim ke email LAMARAN (api/hrd/screening/tautan).
+                          penerima: [{ ...penerimaDari(it), email: it.applicantEmail }],
                           labelLanjut: 'Ya, terbitkan dan kirim',
                           catatan: (
                             <>
