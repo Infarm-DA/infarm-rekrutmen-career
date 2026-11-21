@@ -167,6 +167,7 @@ async function TabPrescreening({ pilih, tampilDitutup }: { pilih?: string; tampi
   }
   for (const [k, v] of versiPer) versiPer.set(k, v.sort((a, b) => a.varian - b.varian));
   const sekarang = new Date();
+  const ringkasPer = new Map(ringkas.map((l) => [l.id, l]));
   const berstatus = semuaLowongan.map((l) => ({
     ...l,
     status: statusLowongan({ aktif: l.isActive, openAt: l.openAt, closeAt: l.closeAt }, sekarang),
@@ -219,6 +220,9 @@ async function TabPrescreening({ pilih, tampilDitutup }: { pilih?: string; tampi
               const ada = aktif > 0;
               const tutup = ditutup.includes(l);
               const diLolosCv = lolosCvPer.get(l.id) ?? 0;
+              // Uji akhir 21 Nov 2026 (T03): lowongan tanpa form prescreening dan tanpa template memang
+              // TIDAK memakai prescreening — label netral, bukan amber "belum bisa dikirimi".
+              const tanpaPrescreening = versi.length === 0 && !(ringkasPer.get(l.id)?.prescreening.length ?? 0);
               return (
                 <li key={l.id}>
                   <Link
@@ -230,12 +234,14 @@ async function TabPrescreening({ pilih, tampilDitutup }: { pilih?: string; tampi
                   >
                     <span className="min-w-0">
                       <strong className="block">{sebutanLowongan(l)}</strong>
-                      <span className={`block text-meta ${ada ? 'text-tinta-redup' : 'text-amber-800'}`}>
+                      <span className={`block text-meta ${ada || tanpaPrescreening ? 'text-tinta-redup' : 'text-amber-800'}`}>
                         {ada
                           ? `${aktif} versi aktif${versi.length > aktif ? ` · ${versi.length - aktif} nonaktif` : ''}`
-                          : versi.length > 0
-                            ? 'tidak ada versi aktif, belum bisa dikirimi prescreening'
-                            : 'belum ada template, belum bisa dikirimi prescreening'}
+                          : tanpaPrescreening
+                            ? 'tidak memakai prescreening (template baru membuatnya memakai)'
+                            : versi.length > 0
+                              ? 'tidak ada versi aktif, belum bisa dikirimi prescreening'
+                              : 'belum ada template, belum bisa dikirimi prescreening'}
                       </span>
                       {tutup && (
                         <span className="block text-meta text-tinta-redup">

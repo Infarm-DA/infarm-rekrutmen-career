@@ -315,8 +315,10 @@ export default function NormaPanel({
                   {kode === 'KRAEPELIN' && 'Angka terakhir 999 berarti "ke atas". '}
                   {kode === 'CFIT' &&
                     'Baris batas (di bawah / di atas) tidak menghasilkan angka IQ. Yang tersimpan keterangannya. '}
-                  Menambah atau membuang baris rentang dilakukan lewat unggah berkas. Sel yang diubah ditandai kuning
-                  beserta nilai semulanya.
+                  {/* Uji akhir 21 Nov 2026 (T01): cara mengubah hanya untuk yang boleh mengubah —
+                      HRD baca-saja melihat sel terkunci, kalimat ini membuatnya mencari tombol yang tidak ada. */}
+                  {bolehUbah &&
+                    'Menambah atau membuang baris rentang dilakukan lewat unggah berkas. Sel yang diubah ditandai kuning beserta nilai semulanya.'}
                 </p>
               </>
             ) : (

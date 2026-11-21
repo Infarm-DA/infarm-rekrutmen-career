@@ -912,7 +912,13 @@ export default function RincianLowongan({
             </Perjalanan>
             <Perjalanan tahap="Psikotes" dipakai={!!dipakai('PSIKOTES')}>
               {dipakai('PSIKOTES')
-                ? draf.testCodes.map((k, i) => namaUntukKandidat(k, i + 1)).join(', ')
+                ? // Uji akhir 21 Nov 2026 (T02): layar HRD menyebut nama asli + samaran, sama dengan pilihan di atas.
+                  draf.testCodes
+                    .map((k, i) => {
+                      const t = pilihanTest.find((x) => x.kode === k);
+                      return t ? sebutanTesHrd(t.nama, t.kode) : namaUntukKandidat(k, i + 1);
+                    })
+                    .join(', ')
                 : 'dilewati'}
             </Perjalanan>
             <Perjalanan tahap="Tes teknis" dipakai={!!dipakai('TES_TEKNIS')}>
