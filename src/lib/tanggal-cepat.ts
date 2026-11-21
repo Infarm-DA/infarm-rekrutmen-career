@@ -48,7 +48,9 @@ export function namaHari(tanggal: string): string {
 export function tanggalCepat(sekarang: Date, jumlahHariKerja: number, k: KalenderKerja = KALENDER_BAWAAN): { tanggal: string; sebutan: string }[] {
   const besok = tambahHari(hariIniWib(sekarang), 1);
   return [
-    { tanggal: besok, sebutan: 'Besok' },
+    // Uji akhir 21 Nov 2026 (T11): pada Sabtu "Besok" = Minggu — tanggalnya tetap (mockup J09),
+    // tapi harinya DISEBUT supaya interview hari libur tidak terjadwal tanpa disadari.
+    { tanggal: besok, sebutan: hariKerja(besok, k) ? 'Besok' : `Besok (${namaHari(besok)})` },
     ...hariKerjaSesudah(besok, jumlahHariKerja, k).map((t) => ({ tanggal: t, sebutan: namaHari(t) })),
   ];
 }
