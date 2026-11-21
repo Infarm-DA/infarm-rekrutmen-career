@@ -178,8 +178,8 @@ export default function PenilaianInterview({
         <div className="flex flex-col gap-3 print:hidden">
           <p className="text-isi text-tinta-redup">
             Isi sesudah interview, dan ubah kapan saja sebelum tim rekrutmen menetapkan keputusan. Penilaian Anda
-            dibaca tim rekrutmen. Penilaian penilai lain tidak ditampilkan — Anda hanya melihat siapa yang sudah
-            mengisi.
+            dibaca tim rekrutmen. Penilaian penilai lain tidak ditampilkan — sesudah Anda mengirim penilaian, Anda
+            melihat siapa saja yang sudah mengisi.
           </p>
           <p className={`${LABEL} mt-1`}>
             Rekomendasi <span className="text-rose-600">*</span>
