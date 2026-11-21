@@ -21,7 +21,7 @@ import { offerDeclineReasonLabel, tabLamaranLabel } from '@/lib/labels';
 import type { OfferDeclineReason } from '@prisma/client';
 import { bagiVersi, BATAS_EMAIL_SEKALI, pesanBatasEmail, periksaTemplateKiriman } from '@/lib/template-kiriman';
 import type { TabLamaran } from '@/lib/tahap';
-import { kabarTidakLolosUntuk, peringatanTidakLolos, type JalurTidakLolos, type KabarTidakLolos } from '@/lib/tidak-lolos';
+import { bolehBatalMundur, kabarTidakLolosUntuk, peringatanTidakLolos, type JalurTidakLolos, type KabarTidakLolos } from '@/lib/tidak-lolos';
 import { PESAN_GAGAL_MEMUAT, PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
 import { Bagian, Info, KartuPilih, KELAS_ISIAN_JENDELA, KELAS_ISIAN_KURANG, Lipat, SebabMati, YangAkanTerjadi, tombolJendela, DaftarBagian, KELAS_AREA_JENDELA } from './PolaJendela';
 import { JendelaKerja, sebutanPesan } from './JendelaKerja';
@@ -1114,7 +1114,14 @@ export function JendelaMundur({
         salah && alasanKode ? (
           <span className="font-semibold text-jendela-amber-teks">{salah}</span>
         ) : (
-          'Link yang masih berlaku tidak dimatikan. Bisa dibatalkan dari tab Mengundurkan diri.'
+          // Uji akhir 21 Nov 2026 (T08): kalimatnya mengikuti aturan yang sama dengan tombol
+          // "Batalkan mengundurkan diri" (`bolehBatalMundur`) — mundur di Psikotes / Tes teknis final.
+          (() => {
+            const batal = bolehBatalMundur(tahap);
+            return batal.boleh
+              ? 'Link yang masih berlaku tidak dimatikan. Bisa dibatalkan dari tab Mengundurkan diri.'
+              : `Link yang masih berlaku tidak dimatikan. ${batal.sebab}`;
+          })()
         )
       }
       kaki={
