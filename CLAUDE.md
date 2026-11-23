@@ -8819,7 +8819,8 @@ pernah memuat ulang sendiri.**
   `VERCEL_GIT_COMMIT_SHA` yang dibaca server saat halaman digambar. Salah satu
   kosong (laptop, staging) = mati diam-diam. Arah salahnya selalu diam.
 - **Memeriksa** saat tab kembali terlihat/difokuskan dan lewat detak 1 menit,
-  tapi **paling sering sekali per 5 menit** (`bolehPeriksa()`); tab tersembunyi
+  tapi **paling sering sekali per menit** (`bolehPeriksa()`; dulu 5 menit, diturunkan
+  23 November 2026 karena bersama build Vercel banner baru muncul ±15 menit sesudah push); tab tersembunyi
   tidak memeriksa; gagal jaringan diam dan dicoba di jadwal berikutnya.
   Permintaannya `?_=<jam>` + `cache: 'no-store'` — query diabaikan berkas statis.
 - **Tempatnya**: layout HRD (di bawah bilah atas, tidak menempel), `/t`

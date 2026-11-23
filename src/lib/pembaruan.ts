@@ -13,8 +13,14 @@
  * menyuruh orang memuat ulang di tengah isian tanpa alasan apa pun.
  */
 
-/** Paling sering sekali per 5 menit — termasuk pemeriksaan karena tab difokuskan. */
-export const SELANG_PERIKSA_MS = 5 * 60_000;
+/**
+ * Paling sering sekali per MENIT — termasuk pemeriksaan karena tab difokuskan.
+ * Dulu 5 menit (26 Oktober 2026); diturunkan 23 November 2026 (uji Preview B7):
+ * ditambah 5–10 menit build Vercel, banner baru muncul sampai ±15 menit sesudah
+ * push, dan terbaca "tidak muncul". Yang dibaca cuma berkas statis kecil dari
+ * CDN (tanpa function), jadi biayanya hampir nol.
+ */
+export const SELANG_PERIKSA_MS = 60_000;
 
 export type HasilPeriksa = { ok: true; versi: string | null } | { ok: false };
 

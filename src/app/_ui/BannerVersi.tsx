@@ -27,7 +27,7 @@ const KALIMAT: Record<JenisHalaman, string> = {
     'Versi baru aplikasi sudah tersedia. Salin dulu jawaban yang panjang, karena isian yang belum dikirim bisa hilang. Lalu muat ulang halaman.',
 };
 
-/** Detak pengecekan jadwal; jedanya sendiri dijaga `bolehPeriksa()` (5 menit). */
+/** Detak pengecekan jadwal; jedanya sendiri dijaga `bolehPeriksa()` (1 menit). */
 const DETAK_MS = 60_000;
 
 export default function BannerVersi({

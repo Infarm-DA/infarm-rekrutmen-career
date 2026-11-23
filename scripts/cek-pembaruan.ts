@@ -58,9 +58,9 @@ sama('belum pernah, tab terlihat → periksa', bolehPeriksa(t0, null, true), tru
 sama('tab tersembunyi → tidak pernah', bolehPeriksa(t0, null, false), false);
 sama('tersembunyi walau sudah lama → tidak', bolehPeriksa(t0 + 10 * SELANG_PERIKSA_MS, t0, false), false);
 sama('fokus 30 detik kemudian → tidak', bolehPeriksa(t0 + 30_000, t0, true), false);
-sama('4 menit 59 detik → tidak', bolehPeriksa(t0 + SELANG_PERIKSA_MS - 1000, t0, true), false);
-sama('tepat 5 menit → periksa', bolehPeriksa(t0 + SELANG_PERIKSA_MS, t0, true), true);
-sama('selang = 5 menit', SELANG_PERIKSA_MS, 300_000);
+sama('59 detik → tidak', bolehPeriksa(t0 + SELANG_PERIKSA_MS - 1000, t0, true), false);
+sama('tepat 1 menit → periksa', bolehPeriksa(t0 + SELANG_PERIKSA_MS, t0, true), true);
+sama('selang = 1 menit', SELANG_PERIKSA_MS, 60_000);
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
 if (gagal > 0) process.exitCode = 1;
