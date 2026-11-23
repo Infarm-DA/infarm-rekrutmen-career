@@ -13,6 +13,7 @@ import {
   type DepartemenPilihan,
 } from '@/lib/departemen';
 import { Pilihan } from '@/app/hrd/_ui/Pilihan';
+import { fetchAtauGagal } from '@/lib/fetch-aman';
 
 /**
  * Dropdown departemen + tombol "Kelola" (Tahap H2, 23 Oktober 2026).
@@ -91,7 +92,7 @@ function KelolaDepartemen({
   async function panggil(init: RequestInit, url = '/api/hrd/departemen') {
     setBusy(true);
     setError(null);
-    const res = await fetch(url, { headers: { 'Content-Type': 'application/json' }, ...init });
+    const res = await fetchAtauGagal(url, { headers: { 'Content-Type': 'application/json' }, ...init });
     const json = (await res.json().catch(() => ({}))) as { message?: string };
     setBusy(false);
     if (!res.ok) {

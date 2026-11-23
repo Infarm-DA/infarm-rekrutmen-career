@@ -9,6 +9,7 @@ import { IsiManual } from './TambahManual';
 import { IsiGlints } from './ImporGlints';
 import type { LowonganPilihan } from './LamaranList';
 import { kelasTombol } from '../_ui/Tombol';
+import { fetchAtauGagal } from '@/lib/fetch-aman';
 
 /**
  * SATU jendela untuk ketiga cara lamaran masuk (29 Agustus 2026).
@@ -190,7 +191,7 @@ function IsiTarikEmail({ aktif }: { aktif: boolean }) {
         putaran += 1;
         setMaju({ putaran, ditarik: totalDitarik });
 
-        const res = await fetch('/api/hrd/lamaran/sync', { method: 'POST' });
+        const res = await fetchAtauGagal('/api/hrd/lamaran/sync', { method: 'POST' });
         const json = await res.json().catch(() => ({}));
 
         if (!res.ok) {

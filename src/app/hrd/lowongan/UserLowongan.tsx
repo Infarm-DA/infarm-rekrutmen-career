@@ -8,6 +8,7 @@ import { KELAS_ISIAN } from '../_ui/Isian';
 import { KELAS_TABEL } from '../_ui/Tabel';
 import { Rincian } from '../_ui/Rincian';
 import { BAGIAN_TERIMA, LABEL_HASIL_TES, LABEL_BAGIAN_PENDEK, sempitkanIzin, terimaHasilTes, type BagianHasil } from '@/lib/hasil-user';
+import { fetchAtauGagal } from '@/lib/fetch-aman';
 
 /**
  * Daftar user departemen pengguna ("user peminta") pada satu lowongan.
@@ -141,7 +142,7 @@ export function UserLowongan({
   async function kirim(body: unknown, tag: string) {
     setBusy(tag);
     setError(null);
-    const res = await fetch(`/api/hrd/lowongan/${lowonganId}`, {
+    const res = await fetchAtauGagal(`/api/hrd/lowongan/${lowonganId}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),

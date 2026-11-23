@@ -8,6 +8,7 @@ import KonfirmasiKirim from '../_ui/KonfirmasiKirim';
 import { sebabSuratGagal } from '@/lib/sebab-surat';
 import { kelasTombol } from '../_ui/Tombol';
 import { useTahanKeluar } from '../_ui/useTahanKeluar';
+import { fetchAtauGagal } from '@/lib/fetch-aman';
 
 /**
  * Daftar surat yang gagal terkirim, beserta tombol kirim ulang.
@@ -61,7 +62,7 @@ export default function SuratList({ baris }: { baris: BarisSurat[] }) {
     setSedang(id);
     setError(null);
 
-    const res = await fetch(`/api/hrd/surat/${id}`, { method: 'POST' });
+    const res = await fetchAtauGagal(`/api/hrd/surat/${id}`, { method: 'POST' });
     const json = await res.json().catch(() => ({}));
     setSedang(null);
 

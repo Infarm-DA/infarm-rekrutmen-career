@@ -15,6 +15,7 @@ import {
 import { PESAN_GAGAL_MEMUAT, PESAN_KONEKSI_PUTUS } from '@/lib/galat-klien';
 import { useTahanKeluar } from './useTahanKeluar';
 import { BulatanInisial, PilihMasaBerlaku, TanpaUser, TAUTAN_PENGATURAN_LOWONGAN } from './KirimHasilBersama';
+import { fetchAtauGagal } from '@/lib/fetch-aman';
 
 /**
  * Mengirim hasil tes untuk BEBERAPA KANDIDAT sekaligus (16 September 2026).
@@ -93,11 +94,11 @@ export default function KirimHasilMassal({
   useEffect(() => {
     let batal = false;
     void (async () => {
-      const res = await fetch('/api/hrd/hasil-massal', {
+      const res = await fetchAtauGagal('/api/hrd/hasil-massal', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ sessionIds }),
-      });
+      }, PESAN_KONEKSI_PUTUS);
       const json = (await res.json().catch(() => ({}))) as Partial<Ringkasan> & {
         message?: string;
       };

@@ -23,6 +23,7 @@ import { KELAS_ISIAN, KELAS_LABEL } from '../../_ui/Isian';
 import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 import { PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
 import { bolehTolakTawaran } from '@/lib/interview-aksi';
+import { fetchAtauGagal } from '@/lib/fetch-aman';
 
 /**
  * Tiga tahap setelah wawancara: hasil interview, penawaran kerja, masuk kerja.
@@ -129,7 +130,7 @@ export function TahapanPanel(p: TahapanProps) {
   async function kirim(tag: string, body: Record<string, unknown>) {
     setBusy(tag);
     setError(null);
-    const res = await fetch(`/api/hrd/sessions/${p.sessionId}`, {
+    const res = await fetchAtauGagal(`/api/hrd/sessions/${p.sessionId}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),

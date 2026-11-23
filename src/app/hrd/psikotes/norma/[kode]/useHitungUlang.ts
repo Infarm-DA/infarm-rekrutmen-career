@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTahanKeluar } from '../../../_ui/useTahanKeluar';
+import { fetchAtauGagal } from '@/lib/fetch-aman';
 
 /**
  * Menjalankan SATU jalan hitung ulang bertahap (per 10 hasil) sampai selesai,
@@ -31,7 +32,7 @@ export function useHitungUlang(kode: string) {
       // Batas putaran: `selesai` datang dari server; kalau suatu hari ia tidak
       // pernah datang, perulangan tanpa batas menghantam server terus-menerus.
       for (let putaran = 0; putaran < 2000 && !hentikan.current; putaran++) {
-        const res = await fetch('/api/hrd/psikotes/norma', {
+        const res = await fetchAtauGagal('/api/hrd/psikotes/norma', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ aksi: 'HITUNG_ULANG', kode, jalanId, setelahId }),

@@ -6,6 +6,7 @@ import { kelasTombol } from '../_ui/Tombol';
 import { useState } from 'react';
 import { KELAS_TABEL } from '../_ui/Tabel';
 import { Pilihan } from '@/app/hrd/_ui/Pilihan';
+import { fetchAtauGagal } from '@/lib/fetch-aman';
 
 /**
  * Impor lamaran dari CSV Glints.
@@ -159,7 +160,7 @@ export function IsiGlints() {
     setBusy(true);
     setError(null);
 
-    const res = await fetch('/api/hrd/lamaran/impor', {
+    const res = await fetchAtauGagal('/api/hrd/lamaran/impor', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ source: 'GLINTS', rows, mapping: map }),

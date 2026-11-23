@@ -102,6 +102,7 @@ import { pasangTautan } from '@/lib/naskah-undangan';
 import { isiTemplateKiriman, tulisGagalKirim } from '@/lib/template-kiriman';
 import { useSiap } from '@/app/_ui/useSiap';
 import type { NomorSama } from '@/lib/nomor-sama';
+import { fetchAtauGagal } from '@/lib/fetch-aman';
 
 export type LamaranItem = {
   id: string;
@@ -2288,7 +2289,7 @@ export default function LamaranList({
     setTinjauFor(screeningId);
     setTinjauBaris(null);
     setTinjauError(null);
-    const res = await fetch(`/api/hrd/screening/jawaban/${screeningId}`);
+    const res = await fetchAtauGagal(`/api/hrd/screening/jawaban/${screeningId}`);
     if (!res.ok) {
       const json = await res.json().catch(() => ({}));
       setTinjauError(json.message ?? 'Gagal membaca jawabannya.');
@@ -2337,7 +2338,7 @@ export default function LamaranList({
     setHasilSesi(null);
     setHasilKeputusan(null);
     setHasilError(null);
-    const res = await fetch(`/api/hrd/sessions/${sessionId}/hasil`);
+    const res = await fetchAtauGagal(`/api/hrd/sessions/${sessionId}/hasil`);
     if (!res.ok) {
       const json = await res.json().catch(() => ({}));
       setHasilError(json.message ?? 'Gagal membaca hasil testnya.');
@@ -2764,11 +2765,11 @@ export default function LamaranList({
     // POST, bukan GET: pembukaannya DICATAT (review_logs / catatan_pengaturan).
     // Link bisa dipakai mengerjakan tes atas nama orang lain, jadi pertanyaan
     // "siapa yang pernah membukanya" harus tetap bisa dijawab kemudian.
-    const res = await fetch(tautanId ? `/api/hrd/screening/tautan/${tautanId}` : `/api/hrd/sessions/${it.testSessionId}`, {
+    const res = await fetchAtauGagal(tautanId ? `/api/hrd/screening/tautan/${tautanId}` : `/api/hrd/sessions/${it.testSessionId}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'LIHAT_LINK' }),
-    });
+    }, PESAN_KONEKSI_PUTUS);
     const json = await res.json().catch(() => ({}));
     if (!res.ok) {
       setLinkError(json.message ?? 'Gagal membaca linknya.');
@@ -2890,7 +2891,7 @@ export default function LamaranList({
     setBusy(id);
     setError(null);
     setNotice(null);
-    const res = await fetch(`/api/hrd/lamaran/${id}`, {
+    const res = await fetchAtauGagal(`/api/hrd/lamaran/${id}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
@@ -3056,7 +3057,7 @@ export default function LamaranList({
       const orang = items.find((it) => it.id === id);
       const nama = orang?.applicantName ?? orang?.applicantEmail ?? id;
 
-      const res = await fetch('/api/hrd/screening/tautan', {
+      const res = await fetchAtauGagal('/api/hrd/screening/tautan', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ applicationId: id, validForDays: hari, kirimEmail: true, jenis }),
@@ -3132,7 +3133,7 @@ export default function LamaranList({
         continue;
       }
 
-      const res = await fetch(`/api/hrd/sessions/${orang.testSessionId}`, {
+      const res = await fetchAtauGagal(`/api/hrd/sessions/${orang.testSessionId}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

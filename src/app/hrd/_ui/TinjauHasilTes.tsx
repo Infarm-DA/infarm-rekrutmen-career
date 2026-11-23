@@ -26,7 +26,7 @@ import { SaklarSegmen } from './SaklarSegmen';
 import { BarisHitungUlang, useStatusHitungUlang } from './jawaban/bersama';
 import { TampilanJawaban, type SaringAwal } from './jawaban/TampilanJawaban';
 import { PESAN_GAGAL_MENYIMPAN, PESAN_KONEKSI_SIMPAN } from '@/lib/galat-klien';
-import { fetchAman } from '@/lib/fetch-aman';
+import { fetchAman, fetchAtauGagal } from '@/lib/fetch-aman';
 
 /**
  * Hasil seluruh psikotes satu kandidat beserta tombol keputusannya.
@@ -507,7 +507,7 @@ export default function TinjauHasilTes({
     setJawabanError(null);
 
     (async () => {
-      const res = await fetch(`/api/hrd/screening/jawaban/${id}`);
+      const res = await fetchAtauGagal(`/api/hrd/screening/jawaban/${id}`);
       // Jendelanya bisa sudah ditutup sebelum jawabannya sampai. Menulis state
       // komponen yang sudah hilang tidak menampilkan apa pun, cuma peringatan
       // di konsol yang menutupi hal lain.

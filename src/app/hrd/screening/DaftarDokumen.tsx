@@ -27,6 +27,7 @@ import { kotakIsian, labelIsian, waktuTampil } from './_ui';
 import NaskahManager, { type KeluargaNaskah } from './NaskahManager';
 import type { KeluargaForm, VersiForm } from './pustaka-dokumen';
 import { Pilihan } from '@/app/hrd/_ui/Pilihan';
+import { fetchAtauGagal } from '@/lib/fetch-aman';
 
 /**
  * Daftar dokumen per jenis — Prescreening · Tes teknis · Formulir data diri
@@ -167,7 +168,7 @@ export default function DaftarDokumen({
     setBusy(tag);
     setError(null);
     setKabar(null);
-    const res = await fetch(url, { headers: { 'Content-Type': 'application/json' }, ...init });
+    const res = await fetchAtauGagal(url, { headers: { 'Content-Type': 'application/json' }, ...init });
     const json = await res.json().catch(() => ({}));
     setBusy(null);
     if (!res.ok) {

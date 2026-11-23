@@ -11,6 +11,7 @@ import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 import Penegasan from '../../_ui/Penegasan';
 import { MIN_ALASAN_BUKA, periksaAlasanBuka, periksaGantiLink } from '@/lib/sesi-buka';
 import { PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
+import { fetchAtauGagal } from '@/lib/fetch-aman';
 
 /**
  * Kendali HRD atas sesi yang sudah dibuat.
@@ -79,7 +80,7 @@ export function SessionActions({
   async function send(body: Record<string, unknown>) {
     setBusy(true);
     setError(null);
-    const res = await fetch(`/api/hrd/sessions/${sessionId}`, {
+    const res = await fetchAtauGagal(`/api/hrd/sessions/${sessionId}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
@@ -386,7 +387,7 @@ export function ExtraTimeButton({
   async function submit() {
     setBusy(true);
     setError(null);
-    const res = await fetch(`/api/hrd/sessions/${sessionId}`, {
+    const res = await fetchAtauGagal(`/api/hrd/sessions/${sessionId}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'EXTRA_TIME', attemptId, minutes, alasan: alasan.trim() || undefined }),

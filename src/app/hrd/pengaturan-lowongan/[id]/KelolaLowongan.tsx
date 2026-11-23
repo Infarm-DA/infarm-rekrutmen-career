@@ -7,6 +7,7 @@ import type { RingkasGabung } from '@/lib/posisi';
 import { kelasTombol } from '../../_ui/Tombol';
 import { KELAS_ISIAN } from '../../_ui/Isian';
 import { Pilihan } from '@/app/hrd/_ui/Pilihan';
+import { fetchAtauGagal } from '@/lib/fetch-aman';
 
 /**
  * Buka/tutup, Gabungkan, dan Hapus SATU lowongan — di kepala Rincian lowongan
@@ -54,7 +55,7 @@ export default function KelolaLowongan({
     setBusy(tag);
     setError(null);
     setKabar(null);
-    const res = await fetch(`/api/hrd/lowongan/${id}`, { headers: { 'Content-Type': 'application/json' }, ...init });
+    const res = await fetchAtauGagal(`/api/hrd/lowongan/${id}`, { headers: { 'Content-Type': 'application/json' }, ...init });
     const json = await res.json().catch(() => ({}));
     setBusy(null);
     if (!res.ok) {

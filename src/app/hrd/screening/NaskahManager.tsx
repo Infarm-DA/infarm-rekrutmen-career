@@ -11,6 +11,7 @@ import Modal, { KakiModal, KepalaModal } from '../_ui/Modal';
 import { Panel, PanelHead, Pil } from '../_ui/Panel';
 import { kotakIsian, labelIsian, tombolKecil, tombolUtama, waktuTampil } from './_ui';
 import { kelasTombol } from '../_ui/Tombol';
+import { fetchAtauGagal } from '@/lib/fetch-aman';
 
 export type VersiNaskah = {
   id: string;
@@ -164,7 +165,7 @@ export default function NaskahManager({
     setBusy(tag);
     setError(null);
     setKabar(null);
-    const res = await fetch(url, { headers: { 'Content-Type': 'application/json' }, ...init });
+    const res = await fetchAtauGagal(url, { headers: { 'Content-Type': 'application/json' }, ...init });
     const json = await res.json().catch(() => ({}));
     setBusy(null);
     if (!res.ok) {

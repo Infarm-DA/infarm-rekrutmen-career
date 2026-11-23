@@ -2,7 +2,7 @@
 
 import { IsianTanggal } from '@/app/_ui/IsianTanggal';
 import { useEffect, useState } from 'react';
-import { PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
+import { PESAN_GAGAL_MENYIMPAN, PESAN_KONEKSI_PUTUS } from '@/lib/galat-klien';
 import { useRouter } from 'next/navigation';
 import { ALASAN_MIN, bacaRentangHitungUlang, periksaAlasan } from '@/lib/norma';
 import { bacaTinjauan } from '@/lib/tafsir';
@@ -13,6 +13,7 @@ import Modal from '../../../_ui/Modal';
 import { KELAS_ISIAN, KELAS_LABEL } from '../../../_ui/Isian';
 import { ProfilHasil, bacaDeskripsiKepribadian } from '../../../_ui/ProfilHasil';
 import { useHitungUlang } from './useHitungUlang';
+import { fetchAtauGagal } from '@/lib/fetch-aman';
 
 /**
  * Panel kanan halaman Norma & tafsir: pemeriksaan, alasan, penanda "ditinjau
@@ -109,7 +110,7 @@ export default function PenerapanPanel({
     setMembandingkan(true);
     setGalat(null);
     try {
-      const res = await fetch(endpoint, {
+      const res = await fetchAtauGagal(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -117,7 +118,7 @@ export default function PenerapanPanel({
           ...draf,
           ...(hitungUlang && rentang.ok ? { dari: tglDari, sampai: tglSampai } : {}),
         }),
-      });
+      }, PESAN_KONEKSI_PUTUS);
       const data = (await res.json().catch(() => ({}))) as PerbandinganDraf & { message?: string; masalah?: string[] };
       if (!res.ok) {
         setGalat({ pesan: data.message ?? 'Perbandingan gagal.', daftar: data.masalah ?? [] });
@@ -154,7 +155,7 @@ export default function PenerapanPanel({
     setGalat(null);
     setKabar(null);
     try {
-      const res = await fetch(endpoint, {
+      const res = await fetchAtauGagal(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -183,7 +184,7 @@ export default function PenerapanPanel({
       }
       // Jalannya dicatat DULU (siapa, kapan, versi asal → baru, rentang,
       // pilihan hasil terkirim), baru dijalankan bertahap.
-      const mulai = await fetch('/api/hrd/psikotes/norma', {
+      const mulai = await fetchAtauGagal('/api/hrd/psikotes/norma', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ aksi: 'MULAI_HITUNG_ULANG', kode, dari: tglDari, sampai: tglSampai, perbaruiTerkirim }),

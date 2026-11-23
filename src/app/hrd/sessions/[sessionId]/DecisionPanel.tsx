@@ -10,6 +10,7 @@ import Penegasan from '../../_ui/Penegasan';
 import { KELAS_ISIAN, KELAS_LABEL } from '../../_ui/Isian';
 import { PilihAlasanTidakLolos } from '../../_ui/PilihAlasanTidakLolos';
 import type { KodeAlasanTidakLolos } from '@/lib/alasan-tidak-lolos';
+import { fetchAtauGagal } from '@/lib/fetch-aman';
 
 /**
  * Keputusan rekrutmen setelah hasil test dibaca.
@@ -113,7 +114,7 @@ export function DecisionPanel({
     setError(null);
     setEmailStatus(null);
 
-    const res = await fetch(`/api/hrd/sessions/${sessionId}`, {
+    const res = await fetchAtauGagal(`/api/hrd/sessions/${sessionId}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

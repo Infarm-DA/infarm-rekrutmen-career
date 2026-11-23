@@ -12,6 +12,7 @@ import { kelasTombol } from '../_ui/Tombol';
 import { KELAS_ISIAN, KELAS_LABEL } from '../_ui/Isian';
 import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 import Penegasan from '../_ui/Penegasan';
+import { fetchAtauGagal } from '@/lib/fetch-aman';
 
 /**
  * Daftar akun HRD beserta tindakannya.
@@ -44,7 +45,7 @@ export default function UserManager({
     setBusyId(id);
     setError(null);
     setNotice(null);
-    const res = await fetch(`/api/hrd/users/${id}`, {
+    const res = await fetchAtauGagal(`/api/hrd/users/${id}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
@@ -288,7 +289,7 @@ function AddUserForm({
     setBusy(true);
     const form = new FormData(e.currentTarget);
 
-    const res = await fetch('/api/hrd/users', {
+    const res = await fetchAtauGagal('/api/hrd/users', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

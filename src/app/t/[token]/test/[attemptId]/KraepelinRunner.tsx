@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { PesanKoneksi, useKoneksiWaktu } from './KoneksiWaktu';
 import { bacaStatusWaktu } from '@/lib/waktu-sinkron';
+import { fetchAtauGagal } from '@/lib/fetch-aman';
 
 /**
  * Layar pengerjaan Kraepelin.
@@ -163,7 +164,7 @@ export default function KraepelinRunner({
     setFase('KIRIM');
     // Kolom terakhir harus benar-benar sampai sebelum tesnya ditutup.
     await antrean.current.catch(() => undefined);
-    const res = await fetch(`/api/candidate/${token}/attempt/${attemptId}/submit`, {
+    const res = await fetchAtauGagal(`/api/candidate/${token}/attempt/${attemptId}/submit`, {
       method: 'POST',
     });
     if (!res.ok && res.status !== 409) {

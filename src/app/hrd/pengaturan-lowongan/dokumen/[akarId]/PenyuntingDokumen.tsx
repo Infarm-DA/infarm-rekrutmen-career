@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { PESAN_GAGAL_MENYIMPAN, PESAN_KONEKSI_SIMPAN } from '@/lib/galat-klien';
-import { fetchAman } from '@/lib/fetch-aman';
+import { fetchAman, fetchAtauGagal } from '@/lib/fetch-aman';
 import { useRouter } from 'next/navigation';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import {
@@ -312,7 +312,7 @@ export default function PenyuntingDokumen({
   /** "Gandakan dokumen" (9i C3): salinan jadi dokumen baru berupa draf, lalu dibuka. */
   async function gandakanDokumen() {
     setError(null);
-    const res = await fetch('/api/hrd/screening/form', {
+    const res = await fetchAtauGagal('/api/hrd/screening/form', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'GANDAKAN', akarId: keluarga.akarId }),

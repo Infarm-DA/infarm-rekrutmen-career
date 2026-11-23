@@ -5,6 +5,7 @@ import { MIN_PASSWORD_LENGTH } from '@/lib/validation';
 import { kelasTombol } from '../_ui/Tombol';
 import { KELAS_ISIAN, KELAS_LABEL } from '../_ui/Isian';
 import { useSiap } from '@/app/_ui/useSiap';
+import { fetchAtauGagal } from '@/lib/fetch-aman';
 
 /** Ganti password sendiri. Password lama wajib diisi dan diperiksa di server. */
 export default function PasswordForm() {
@@ -31,7 +32,7 @@ export default function PasswordForm() {
 
     setBusy(true);
     setError(null);
-    const res = await fetch('/api/hrd/account/password', {
+    const res = await fetchAtauGagal('/api/hrd/account/password', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

@@ -19,6 +19,7 @@ import {
 import { BulatanInisial, PilihMasaBerlaku, TanpaUser, tanggalPendek, tautanLowongan } from './KirimHasilBersama';
 import { LABEL_BAGIAN, kelompokBagian, sebutanIzin, type BagianHasil } from '@/lib/hasil-user';
 import { PESAN_GAGAL_MEMUAT } from '@/lib/galat-klien';
+import { fetchAtauGagal } from '@/lib/fetch-aman';
 
 /**
  * Mengirim hasil tes satu kandidat ke user departemen pengguna.
@@ -218,7 +219,7 @@ export function PanelKirimUser({
     let batal = false;
     void (async () => {
       void muatKe;
-      const res = await fetch(`/api/hrd/sessions/${sessionId}/kirim-hasil`, { cache: 'no-store' });
+      const res = await fetchAtauGagal(`/api/hrd/sessions/${sessionId}/kirim-hasil`, { cache: 'no-store' });
       const json = (await res.json().catch(() => ({}))) as Partial<Isi> & { message?: string };
       if (batal) return;
       if (!res.ok) {
@@ -258,7 +259,7 @@ export function PanelKirimUser({
   async function kirim() {
     setBusy(true);
     setError(null);
-    const res = await fetch(`/api/hrd/sessions/${sessionId}/kirim-hasil`, {
+    const res = await fetchAtauGagal(`/api/hrd/sessions/${sessionId}/kirim-hasil`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

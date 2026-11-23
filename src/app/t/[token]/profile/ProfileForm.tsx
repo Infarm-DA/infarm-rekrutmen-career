@@ -8,6 +8,7 @@ import { KELAS_ISIAN_KANDIDAT } from '@/app/hrd/_ui/Isian';
 import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 import { PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
 import { useSiap } from '@/app/_ui/useSiap';
+import { fetchAtauGagal } from '@/lib/fetch-aman';
 
 /**
  * Formulir data diri kandidat.
@@ -88,7 +89,7 @@ export default function ProfileForm({
     }
 
     setSaving(true);
-    const res = await fetch(`/api/candidate/${token}/profile`, {
+    const res = await fetchAtauGagal(`/api/candidate/${token}/profile`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),

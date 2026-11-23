@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { bacaTinjauan } from '@/lib/tafsir';
 import { KELAS_ISIAN } from '../../../_ui/Isian';
 import { Tombol } from '../../../_ui/Tombol';
+import { fetchAtauGagal } from '@/lib/fetch-aman';
 
 /**
  * Menandai versi norma/tafsir yang SUDAH ada sebagai "ditinjau psikolog" —
@@ -39,7 +40,7 @@ export default function TandaiDitinjau({ jenis, versiId }: { jenis: 'NORMA' | 'T
         onClick={async () => {
           setSedang(true);
           setGalat(null);
-          const res = await fetch('/api/hrd/psikotes/tafsir', {
+          const res = await fetchAtauGagal('/api/hrd/psikotes/tafsir', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ aksi: 'TANDAI_DITINJAU', jenis, versiId, nama, tanggal: tgl }),

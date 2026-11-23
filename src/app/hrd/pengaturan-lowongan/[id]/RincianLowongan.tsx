@@ -31,6 +31,7 @@ import type { PilihanDokumen, PilihanTest } from '../../screening/pustaka-dokume
 import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 import { pesanKunciPaket } from '@/lib/kunci-paket';
 import { MIN_ALASAN_BUKA, periksaAlasanBuka } from '@/lib/sesi-buka';
+import { fetchAtauGagal } from '@/lib/fetch-aman';
 
 /** Satu lowongan seperti yang tersimpan sekarang. */
 export type LowonganRinci = {
@@ -331,7 +332,7 @@ export default function RincianLowongan({
 
     setBusy(true);
     async function kirim(body: unknown): Promise<string | null> {
-      const res = await fetch(`/api/hrd/lowongan/${lowongan.id}`, {
+      const res = await fetchAtauGagal(`/api/hrd/lowongan/${lowongan.id}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),

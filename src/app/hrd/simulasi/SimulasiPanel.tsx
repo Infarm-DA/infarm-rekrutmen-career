@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { kelasTombol } from '../_ui/Tombol';
 import Penegasan from '../_ui/Penegasan';
+import { fetchAtauGagal } from '@/lib/fetch-aman';
 
 type Mode = 'SAMA_PERSIS' | 'REKAM_VIDEO';
 
@@ -92,7 +93,7 @@ export default function SimulasiPanel({
     setBusy('mulai');
     setError(null);
 
-    const res = await fetch('/api/hrd/simulasi', {
+    const res = await fetchAtauGagal('/api/hrd/simulasi', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'MULAI', testCodes: dipilih, mode, isiFormulir }),
@@ -129,7 +130,7 @@ export default function SimulasiPanel({
     setBusy(id);
     setError(null);
 
-    const res = await fetch('/api/hrd/simulasi', {
+    const res = await fetchAtauGagal('/api/hrd/simulasi', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'HAPUS', sessionId: id }),

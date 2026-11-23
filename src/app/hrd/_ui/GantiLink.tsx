@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { MIN_ALASAN_BUKA, periksaGantiLink } from '@/lib/sesi-buka';
 import { kelasTombol } from './Tombol';
 import { KELAS_ISIAN, KELAS_LABEL } from './Isian';
+import { fetchAtauGagal } from '@/lib/fetch-aman';
 
 /**
  * "Ganti link" di Detail kandidat (9i butir 9, 31 Oktober 2026) — mematikan link
@@ -35,7 +36,7 @@ export function GantiLink({
   async function jalankan() {
     setSibuk(true);
     setGalat(null);
-    const res = await fetch(`/api/hrd/sessions/${sesiId}`, {
+    const res = await fetchAtauGagal(`/api/hrd/sessions/${sesiId}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'GANTI_LINK', alasan: alasan.trim() }),
