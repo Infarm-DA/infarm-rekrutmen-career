@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { AttemptStatus, ResultStatus } from '@prisma/client';
+import { AttemptStatus, ResultStatus, UserRole } from '@prisma/client';
 import { LABEL_ALASAN_TIDAK_LOLOS } from '@/lib/alasan-tidak-lolos';
 import { prisma } from '@/lib/prisma';
 import { requireHrd } from '@/lib/guards';
@@ -8,13 +8,15 @@ import { tabLamaranLabel } from '@/lib/labels';
 import { opsiLowongan } from '@/lib/lowongan-pilihan';
 import { statusLowongan } from '@/lib/lowongan';
 import { daftarDepartemen } from '@/lib/departemen-store';
-import { bacaRingkasanKandidat, riwayatLamaran, type Periode } from '@/lib/ringkasan-kandidat';
+import { awalPeriode, bacaRingkasanKandidat, riwayatLamaran, type Periode } from '@/lib/ringkasan-kandidat';
 import { selangLamaran, sesiTesTeknisSaja, tulisDurasi } from '@/lib/durasi-tahap';
 import KandidatTable, { type BarisKandidat } from './KandidatTable';
 import { PageHeader } from './_ui/StatTile';
 import { BagianHalaman, InfoHalaman, KartuAngka, KELAS_KARTU_HALAMAN } from './_ui/PolaHalaman';
 import { SaringKandidat } from './_kandidat/SaringKandidat';
 import { WaktuTahap } from './_kandidat/WaktuTahap';
+import { Pipeline } from './_kandidat/Pipeline';
+import { LamaProses } from './_kandidat/LamaProses';
 
 export const dynamic = 'force-dynamic';
 
@@ -34,11 +36,13 @@ const BATAS_DAFTAR = 100;
 export default async function HrdDashboardPage({
   searchParams,
 }: {
-  searchParams?: { periode?: string; posisi?: string; departemen?: string };
+  searchParams?: { periode?: string; posisi?: string; departemen?: string; tampil?: string; tahap?: string; cari?: string; kandidat?: string; uji?: string };
 }) {
-  await requireHrd();
+  // Dua tab (23 November 2026, keputusan pemilik — mockup D-02): Pipeline (bawaan) dan Laporan.
+  const laporan = searchParams?.tampil === 'laporan';
+  const pengguna = await requireHrd();
   const sekarang = new Date();
-  const periode: Periode = searchParams?.periode === '30' || searchParams?.periode === 'TAHUN' ? searchParams.periode : '90';
+  const periode: Periode = searchParams?.periode === '30' || searchParams?.periode === 'TAHUN' || searchParams?.periode === 'SEMUA' ? searchParams.periode : '90';
 
   const [semuaLowongan, departemen] = await Promise.all([
     prisma.position.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true, isActive: true, openAt: true, closeAt: true } }),
@@ -157,98 +161,89 @@ export default async function HrdDashboardPage({
     [positionId],
   );
 
-  return (
-    <div>
+  const whereLamaran = positionId ? { positionId } : departemenId ? { position: { departemenId } } : {};
+  const kepalaHalaman = (
+    <>
       <PageHeader
         judul="Kandidat"
-        keterangan="Pantauan seluruh proses rekrutmen. Halaman ini tidak mengubah apa pun."
+        keterangan="Pantau seluruh proses rekrutmen: posisi tiap kandidat, yang perlu ditinjau, dan riwayatnya. Halaman ini tidak mengubah apa pun."
+        aksi={
+          <nav aria-label="Tampilan" className="flex gap-1 rounded-[10px] border border-jendela-garis-kartu bg-white p-1">
+            {[
+              { kunci: 'pipeline', teks: 'Pipeline', aktif: !laporan },
+              { kunci: 'laporan', teks: 'Laporan', aktif: laporan },
+            ].map((x) => {
+              const q = new URLSearchParams();
+              if (positionId) q.set('posisi', positionId);
+              if (departemenId) q.set('departemen', departemenId);
+              if (x.kunci === 'laporan') {
+                q.set('tampil', 'laporan');
+                if (searchParams?.periode) q.set('periode', searchParams.periode);
+              }
+              const s = q.toString();
+              return (
+                <Link
+                  key={x.kunci}
+                  href={`/hrd${s ? `?${s}` : ''}`}
+                  aria-current={x.aktif ? 'page' : undefined}
+                  className={`rounded-lg px-3.5 py-1.5 text-isi font-semibold no-underline ${
+                    x.aktif ? 'bg-jendela-kartu-aktif text-brand-700' : 'text-jendela-abu hover:text-jendela-teks'
+                  }`}
+                >
+                  {x.teks}
+                </Link>
+              );
+            })}
+          </nav>
+        }
       />
-      <SaringKandidat lowongan={opsi.map((o) => ({ id: o.id, nama: o.nama }))} departemen={departemen.map((d) => ({ id: d.id, nama: d.nama }))} />
+      <SaringKandidat
+        lowongan={opsi.map((o) => ({ id: o.id, nama: o.nama }))}
+        departemen={departemen.map((d) => ({ id: d.id, nama: d.nama }))}
+        periode={laporan}
+      />
       {departemenId && (
         <p className="mt-2 text-meta text-tinta-redup">
-          Saringan departemen tidak ikut ke Progress rekrutmen. Kotak di bawah membuka tab tanpa saringan.
+          Saringan departemen tidak ikut ke Progress rekrutmen. Tautan ke sana membuka tab tanpa saringan.
         </p>
       )}
+    </>
+  );
 
-      {/* ---------------- Perlu tindakan ----------------
-          Pola halaman (contoh 23 November 2026): kartu yang punya kandidat lewat
-          batas di depan & bergaris jingga, kartu 0 redup di belakang. Angka,
-          tautan, dan aturan hitungnya tidak berubah. */}
-      <BagianHalaman
-        judul="Perlu tindakan"
-        inti="Tekan kotak untuk membuka tab yang sama di Progress rekrutmen."
-        kanan={
-          /* UX9 (20 November 2026): hitungannya SATU dengan angka di menu
-             Progress rekrutmen (`perlu-ditinjau.ts`). */
-          <span>
-            <span className="font-semibold tabular-nums text-jendela-teks">{t.ditinjau.total}</span> perlu ditinjau HRD
-            {(positionId || departemenId) && ' dengan saringan ini'}
-          </span>
-        }
-      >
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3">
-          {urutTindakan([
-            { href: q('BELUM_SCREENING'), judul: 'Inbox belum disaring', angka: t.inbox.jumlah,
-              sub: `tertua ${kalender(t.inbox.tertuaJam)}`, mendesak: t.inbox.lewat, mendesakTeks: 'lebih dari 3 hari kerja' },
-            { href: q('LOLOS_CV', 'SIAP_DITINJAU'), judul: 'Prescreening perlu ditinjau', angka: t.ditinjau.prescreening,
-              sub: 'jawaban lewat aplikasi sudah masuk' },
-            { href: q('LOLOS_CV', 'MENUNGGU_WA'), judul: 'Prescreening menunggu jawaban WA', angka: t.wa.jumlah,
-              mendesak: t.wa.lewat, mendesakTeks: 'diam lebih dari 3 hari kerja' },
-            { href: q('PSIKOTES', 'SIAP_DITINJAU'), judul: 'Psikotes perlu ditinjau', angka: t.psikotes.jumlah,
-              mendesak: t.psikotes.lewat, mendesakTeks: 'menunggu lebih dari 2 hari kerja',
-              sub: t.psikotes.belumMulaiLewat > 0 ? `${t.psikotes.belumMulaiLewat} belum mulai lebih dari 2 hari kerja` : undefined },
-            // Alur lama: hanya selama masih ada yang menunggu (angkanya ikut menu).
-            ...(t.ditinjau.tesTeknisLama > 0
-              ? [{ href: q('TES_TEKNIS'), judul: 'Tes teknis (alur lama) perlu ditinjau', angka: t.ditinjau.tesTeknisLama }]
-              : []),
-            { href: q('INTERVIEW', 'PERLU_KEPUTUSAN'), judul: 'Interview menunggu keputusan', angka: t.hasilInterview.jumlah,
-              mendesak: t.hasilInterview.lewat, mendesakTeks: 'lebih dari 2 hari kerja' },
-            { href: '/hrd/surat', judul: 'Surat belum terkirim', angka: t.surat, sub: 'email gagal berangkat' },
-            { href: '/hrd/pengaturan-lowongan?tab=lowongan', judul: 'Pengaturan belum lengkap', angka: t.pengaturan,
-              sub: 'lowongan tanpa template prescreening' },
-          ]).map((k) => (
-            <KartuAngka key={k.judul} {...k} />
-          ))}
-        </div>
-      </BagianHalaman>
+  if (!laporan) {
+    return (
+      <div>
+        {kepalaHalaman}
+        <Pipeline where={whereLamaran} ringkasan={ringkasan} sp={{ posisi: positionId ?? undefined, departemen: departemenId ?? undefined, tahap: searchParams?.tahap, cari: searchParams?.cari, kandidat: searchParams?.kandidat }} />
+      </div>
+    );
+  }
 
-      {/* ---------------- Posisi kandidat sekarang ----------------
-          Deret tahap ringkas berurutan (contoh 23 November 2026). */}
-      <BagianHalaman
-        judul="Posisi kandidat sekarang"
-        kanan={
-          <span>
-            <span className="font-semibold tabular-nums text-jendela-teks">{ringkasan.berjalan}</span> kandidat berjalan
-          </span>
-        }
-      >
-        <div className={`${KELAS_KARTU_HALAMAN} flex flex-wrap items-stretch px-2 py-2`}>
-          {/* Tab "Tes teknis (alur lama)" hanya ada selama masih ada isinya, di
-              Progress rekrutmen pun begitu, jadi kotak 0-nya tidak digambar. */}
-          {ringkasan.posisi
-            .filter((p) => !(p.tab === 'TES_TEKNIS' && p.jumlah === 0))
-            .map((p, i) => (
-              <div key={p.tab} className="flex min-w-[130px] flex-1 items-center">
-                {i > 0 && (
-                  <span aria-hidden className="px-1 text-jendela-samar">
-                    ›
-                  </span>
-                )}
-                <Link href={q(p.tab)} className="block flex-1 rounded-lg px-3 py-2.5 hover:bg-jendela-panel">
-                  <span className="block text-meta font-semibold text-jendela-abu">{tabLamaranLabel[p.tab].text}</span>
-                  <span className={`block text-[22px] font-bold leading-7 tabular-nums ${p.jumlah === 0 ? 'text-jendela-samar' : 'text-jendela-teks'}`}>
-                    {p.jumlah}
-                  </span>
-                  <span className="block text-meta text-jendela-samar">
-                    {p.tab === 'BERGABUNG' ? 'sepanjang waktu' : p.tertuaJam === null ? '—' : `tertua ${kalender(p.tertuaJam)}`}
-                  </span>
-                </Link>
-              </div>
-            ))}
-        </div>
-        <InfoHalaman>Angka sama dengan tab Progress rekrutmen. &ldquo;Tertua&rdquo; = kandidat yang paling lama menunggu di tahap itu sekarang.</InfoHalaman>
-      </BagianHalaman>
+  return (
+    <div>
+      {kepalaHalaman}
 
+      {/* Perlu tindakan & Posisi kandidat sekarang pindah ke tab Pipeline (kartu tahap). */}
+      <LamaProses
+        where={whereLamaran}
+        dari={awalPeriode(periode, sekarang)}
+        sertakanUji={searchParams?.uji === '1'}
+        admin={pengguna.role === UserRole.ADMIN}
+        alamat={(uji) => {
+          const q = new URLSearchParams({ tampil: 'laporan' });
+          if (searchParams?.periode) q.set('periode', searchParams.periode);
+          if (positionId) q.set('posisi', positionId);
+          if (departemenId) q.set('departemen', departemenId);
+          if (uji) q.set('uji', '1');
+          return `/hrd?${q.toString()}`;
+        }}
+        unduh={`/api/hrd/laporan/lama-proses?${new URLSearchParams({
+          periode,
+          ...(positionId ? { posisi: positionId } : {}),
+          ...(departemenId ? { departemen: departemenId } : {}),
+          ...(searchParams?.uji === '1' ? { uji: '1' } : {}),
+        }).toString()}`}
+      />
       {/* ---------------- Keluar dari proses ---------------- */}
       <BagianHalaman judul="Keluar dari proses">
       <div className={`${KELAS_KARTU_HALAMAN} px-6 py-5`}>

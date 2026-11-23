@@ -98,7 +98,8 @@ export function PageHeader({
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h1 className="m-0 flex flex-wrap items-center gap-2 font-judul text-judul font-bold text-tinta">
-            {judul}
+            {/* Judul halaman lebih tebal (Montserrat 900, permintaan pemilik 23 November 2026). */}
+            <span className="font-black">{judul}</span>
             {lencana && (
               <span className="rounded-full bg-brand-100 px-2 py-0.5 font-sans text-label font-semibold uppercase tracking-label text-brand-800">
                 {lencana}

@@ -25,10 +25,13 @@
 #
 # interview-ringkas: uji end-to-end rilis 1 + 2 di Preview (6 November 2026, keputusan pemilik).
 # Keluarkan lagi sesudah uji selesai.
+#
+# kandidat-dashboard-preview: halaman Kandidat (tab Pipeline & Laporan, Excel lama proses)
+# dilihat di Preview (23 November 2026, permintaan pemilik). Keluarkan lagi sesudah dilihat.
 
 cabang="${VERCEL_GIT_COMMIT_REF:-}"
 case "$cabang" in
-  ""|main|interview-ringkas) ;;
+  ""|main|interview-ringkas|kandidat-dashboard-preview) ;;
   *)
     echo "vercel-ignore: branch '$cabang' bukan main -> LEWATI"
     exit 0

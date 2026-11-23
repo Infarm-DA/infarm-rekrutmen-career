@@ -32,9 +32,11 @@ import { offerDeclineReasonLabel } from './labels';
 import { BATAS_DIAM, hariKerjaSejak, tahunTanpaLibur } from './kalender-kerja';
 import { ringkasWaktu, selangLamaran, sesiTesTeknisSaja, statistik, type BarisRiwayat, type RingkasTahap, type Statistik } from './durasi-tahap';
 
-export type Periode = '30' | '90' | 'TAHUN';
+/** 'SEMUA' = sejak awal pencatatan (23 November 2026, laporan lama proses). */
+export type Periode = '30' | '90' | 'TAHUN' | 'SEMUA';
 
 export function awalPeriode(p: Periode, sekarang: Date): Date {
+  if (p === 'SEMUA') return new Date(0);
   if (p === 'TAHUN') {
     const tahun = new Date(sekarang.getTime() + 7 * 3_600_000).getUTCFullYear();
     return new Date(`${tahun}-01-01T00:00:00.000+07:00`);
@@ -347,7 +349,8 @@ export async function bacaRingkasanKandidat(s: SaringKandidat, sekarang: Date = 
     dibukaSampaiBergabungPertama,
     dataUjiDisaring: dataUjiDisaring + ujiWaktu.size,
     emailTerusanHrd: emailHrd,
-    tahunTanpaLibur: tahunTanpaLibur(dari, sekarang),
+    // 'Semua periode' berawal 1970 — rentang libur dibatasi ke tahun lamaran pertama yang ada.
+    tahunTanpaLibur: tahunTanpaLibur(s.periode === 'SEMUA' ? ((await prisma.application.findFirst({ where, orderBy: { receivedAt: 'asc' }, select: { receivedAt: true } }))?.receivedAt ?? sekarang) : dari, sekarang),
   };
 }
 

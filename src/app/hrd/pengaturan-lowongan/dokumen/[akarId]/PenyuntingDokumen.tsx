@@ -438,7 +438,7 @@ export default function PenyuntingDokumen({
         </nav>
         <div className="mt-1 flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="m-0 font-judul text-judul font-bold text-tinta">Sunting {kata.ini}</h1>
+            <h1 className="m-0 font-judul text-judul font-black text-tinta">Sunting {kata.ini}</h1>
             <p className="mt-1 text-meta text-tinta-redup">
               {versiBerlaku !== null ? `Versi ${versiBerlaku}` : 'Belum pernah terbit'}
               {terakhir && ` · terakhir diubah ${terakhir.diubahOleh ?? '—'}, ${waktuTampil(terakhir.diubahPada)}`}

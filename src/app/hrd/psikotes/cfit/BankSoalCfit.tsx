@@ -136,7 +136,7 @@ export default function BankSoalCfit({
     <div className="flex flex-col gap-3.5">
       {/* Kepala: judul + lencana · saklar kunci · versi baru (dikunci) */}
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="m-0 font-judul text-judul font-bold text-tinta">{judul}</h1>
+        <h1 className="m-0 font-judul text-judul font-black text-tinta">{judul}</h1>
         <Lencana nada="hijau">{ringkas}</Lencana>
         <span className="flex-auto" />
         {bank === 'ASLI' && (

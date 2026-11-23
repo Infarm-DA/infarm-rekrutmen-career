@@ -12,9 +12,12 @@ import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 export function SaringKandidat({
   lowongan,
   departemen,
+  periode = true,
 }: {
   lowongan: { id: string; nama: string }[];
   departemen: { id: string; nama: string }[];
+  /** Tab Pipeline = keadaan sekarang, jadi tanpa pilihan periode (23 November 2026). */
+  periode?: boolean;
 }) {
   const router = useRouter();
   const sp = useSearchParams();
@@ -61,6 +64,7 @@ export function SaringKandidat({
           </Pilihan>
         </label>
       )}
+      {periode && (
       <label className="block">
         <span className={`block ${KELAS_LABEL}`}>Periode</span>
         <Pilihan
@@ -71,11 +75,15 @@ export function SaringKandidat({
           <option value="30">30 hari terakhir</option>
           <option value="90">90 hari terakhir</option>
           <option value="TAHUN">Tahun ini</option>
+          <option value="SEMUA">Semua periode</option>
         </Pilihan>
       </label>
-      {/* Periode hanya dipakai "Waktu per tahap" (M2b); bagian lain = keadaan sekarang.
+      )}
+      {/* Periode dipakai Keluar dari proses & Waktu per tahap; bagian lain = keadaan sekarang.
           Dikatakan supaya angka yang tidak berubah saat periode diganti tidak dikira galat. */}
-      <p className="m-0 pb-2 text-meta text-tinta-redup">Periode hanya berlaku untuk Waktu per tahap.</p>
+      {periode && (
+        <p className="m-0 pb-2 text-meta text-tinta-redup">Periode berlaku untuk Lama proses, Keluar dari proses, dan Waktu per tahap.</p>
+      )}
     </div>
   );
 }
