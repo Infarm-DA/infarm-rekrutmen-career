@@ -3897,39 +3897,8 @@ export default function LamaranList({
               </Pilihan>
             </label>
           )}
-          <label className="flex items-center gap-1.5 text-meta text-zinc-600">
-            Tampilkan
-            <Pilihan
-              value={barisMaks}
-              onChange={(e) => {
-                const n = Number(e.target.value) as 20 | 50 | 100;
-                setBarisMaks(n);
-                /**
-                 * Pilihan ini menentukan berapa baris yang DIAMBIL SERVER —
-                 * bukan cuma berapa yang digambar — dan sejak seluruh tab
-                 * mengambil per halaman, itu berlaku di SEMUA tab, bukan lagi
-                 * cuma dua tab kotak masuk.
-                 *
-                 * Selalu kembali ke halaman pertama: "halaman 7 dari 21"
-                 * berubah artinya begitu ukurannya diganti, dan mendarat di
-                 * tempat yang tidak diminta siapa pun.
-                 */
-                if (n !== ukuranHalaman) {
-                  pindah(alamatDengan({ ukuran: n, hal: 1 }));
-                }
-                // Centangan ikut dikosongkan — baris yang tercentang lalu
-                // terdorong keluar tampilan tetap ikut tindakan massal, dan itu
-                // cara paling mudah mengenai orang yang tidak sedang dilihat.
-                setPilih([]);
-              }}
-              className={`${KELAS_ISIAN} py-1.5`}
-            >
-              <option value={20}>20</option>
-              <option value={50}>50</option>
-              <option value={100}>100</option>
-            </Pilihan>
-            baris
-          </label>
+          {/* "Tampilkan … baris" pindah ke kaki tabel (23 November 2026): di sini
+              ujungnya terpotong begitu tombol antrean WhatsApp ikut tampil. */}
           </>
           )}
       </div>
@@ -4687,6 +4656,42 @@ export default function LamaranList({
             {jumlahDitampilkan !== jumlah(tab) ? `hasil saringan (${jumlah(tab)} di tab ini)` : 'di tab ini'}
           </span>
           <span className="flex-auto" />
+          {/* Pindah dari baris saringan (23 November 2026) — di sana ujungnya
+              terpotong saat tombol antrean WhatsApp ikut tampil. Letaknya di
+              sebelah penomoran halaman, tempat ukuran halaman biasa dicari. */}
+          <label className="flex items-center gap-1.5 text-meta text-zinc-600">
+            Tampilkan
+            <Pilihan
+              value={barisMaks}
+              onChange={(e) => {
+                const n = Number(e.target.value) as 20 | 50 | 100;
+                setBarisMaks(n);
+                /**
+                 * Pilihan ini menentukan berapa baris yang DIAMBIL SERVER —
+                 * bukan cuma berapa yang digambar — dan sejak seluruh tab
+                 * mengambil per halaman, itu berlaku di SEMUA tab, bukan lagi
+                 * cuma dua tab kotak masuk.
+                 *
+                 * Selalu kembali ke halaman pertama: "halaman 7 dari 21"
+                 * berubah artinya begitu ukurannya diganti, dan mendarat di
+                 * tempat yang tidak diminta siapa pun.
+                 */
+                if (n !== ukuranHalaman) {
+                  pindah(alamatDengan({ ukuran: n, hal: 1 }));
+                }
+                // Centangan ikut dikosongkan — baris yang tercentang lalu
+                // terdorong keluar tampilan tetap ikut tindakan massal, dan itu
+                // cara paling mudah mengenai orang yang tidak sedang dilihat.
+                setPilih([]);
+              }}
+              className={`${KELAS_ISIAN} py-1.5`}
+            >
+              <option value={20}>20</option>
+              <option value={50}>50</option>
+              <option value={100}>100</option>
+            </Pilihan>
+            baris
+          </label>
           {totalHalaman > 1 && (
             <div className="flex flex-wrap items-center gap-2.5">
               <TombolHalaman onMulai={() => setMemuat(true)}
