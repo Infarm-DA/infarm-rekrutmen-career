@@ -2367,7 +2367,7 @@ console.log('\nTombol yang dibuang dari tab Psikotes & Tes teknis (9h butir 2):'
   const th = readFileSync('src/app/hrd/_ui/TinjauHasilTes.tsx', 'utf8');
   const ll = readFileSync('src/app/hrd/lamaran/LamaranList.tsx', 'utf8');
   // 23 November 2026: tautannya di dalam tombol "Perhitungan" — tetap hanya untuk admin.
-  sesuai('Tinjau hasil: tautan Hitung ulang hanya kalau admin', th.includes('hrefHitungUlang={admin && tesAktif.resultId ?') && th.includes('Hitung ulang ↗'), true);
+  sesuai('Tinjau hasil: tautan Hitung ulang hanya kalau admin', th.includes('{admin && tesAktif.resultId && (') && th.includes('Hitung ulang ↗'), true);
   sesuai('Tinjau hasil: admin bawaan false', th.includes('admin = false,'), true);
   sesuai('Progress rekrutmen meneruskan peran dari guard', ll.includes('admin={adminSaya}'), true);
 }

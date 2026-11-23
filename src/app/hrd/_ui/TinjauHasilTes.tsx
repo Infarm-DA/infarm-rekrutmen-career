@@ -271,58 +271,53 @@ function waktuWib(iso: string | null): string {
  * samaran — "Tes 4" di sini cuma menebak urutan yang dilihat kandidat.
  */
 /**
- * Tombol "Perhitungan" di bilah bawah tab tes (23 November 2026, tampilan
- * bersih): tulisannya keadaan hitung ulang; isinya versi norma, kalimat hitung
- * ulang lengkap, dan tautan Hitung ulang untuk admin. Keadaan TIDAK COCOK
- * terbaca dari tombolnya sendiri (merah, bertulisan) tanpa perlu dibuka.
+ * Tombol kecil yang membuka KARTU MELAYANG putih (23 November 2026, tampilan
+ * bersih — ⓘ Rincian dan Perhitungan memakai gaya yang sama). Tanpa panah;
+ * ditekan lagi, Esc, atau klik di luar menutupnya.
  */
-function TombolPerhitungan({
-  status,
-  satuan,
-  versiNorma,
-  hrefHitungUlang,
+function KartuMelayang({
+  teks,
+  kelasTombol,
+  rata = 'kanan',
+  children,
 }: {
-  status: ReturnType<typeof useStatusHitungUlang> | null;
-  satuan: 'jawaban' | 'soal tersimpan';
-  versiNorma: string | null | undefined;
-  hrefHitungUlang: string | null;
+  teks: string;
+  kelasTombol: string;
+  rata?: 'kiri' | 'kanan';
+  children: React.ReactNode;
 }) {
   const [buka, setBuka] = useState(false);
-  if (!status && !versiNorma) return null;
-  const s = status && status.keadaan !== 'memuat' && status.keadaan !== 'galat' ? status.data.hitungUlang.status : null;
-  const [teks, kelas] =
-    status?.keadaan === 'memuat'
-      ? ['Menghitung ulang…', 'border-zinc-200 text-tinta-redup']
-      : s === 'TIDAK_COCOK'
-        ? ['⚠ Hitung ulang: TIDAK COCOK', 'border-rose-300 bg-rose-50 font-semibold text-rose-700']
-        : s === 'COCOK'
-          ? ['✓ Perhitungan cocok', 'border-brand-200 bg-white font-semibold text-brand-800']
-          : ['Perhitungan', 'border-zinc-200 bg-white text-zinc-700'];
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!buka) return;
+    const luar = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setBuka(false);
+    };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        setBuka(false);
+      }
+    };
+    document.addEventListener('mousedown', luar);
+    document.addEventListener('keydown', esc, true);
+    return () => {
+      document.removeEventListener('mousedown', luar);
+      document.removeEventListener('keydown', esc, true);
+    };
+  }, [buka]);
   return (
-    <span className="relative">
-      <button
-        type="button"
-        aria-expanded={buka}
-        onClick={() => setBuka((b) => !b)}
-        className={`rounded-full border px-3 py-1 text-meta ${kelas}`}
-      >
-        {teks} {buka ? '▴' : '▾'}
+    <span ref={ref} className="relative z-30 inline-flex">
+      <button type="button" aria-expanded={buka} onClick={() => setBuka((b) => !b)} className={`rounded-md px-1.5 py-0.5 font-medium ${kelasTombol}`}>
+        {teks}
       </button>
       {buka && (
-        <span className="absolute right-0 top-full z-20 mt-1.5 flex w-[26rem] flex-col gap-2 whitespace-normal rounded-xl border border-zinc-200 bg-white p-3.5 text-left text-isi text-tinta shadow-lg">
-          {versiNorma && <span>{versiNorma}</span>}
-          {status && <BarisHitungUlang status={status} satuan={satuan} />}
-          {hrefHitungUlang && (
-            <a
-              href={hrefHitungUlang}
-              target="_blank"
-              rel="noreferrer noopener"
-              title="Khusus admin. Pilih versi norma dan tulis alasannya di halaman hasil."
-              className="self-end font-medium text-brand-700 hover:text-brand-750"
-            >
-              Hitung ulang ↗
-            </a>
-          )}
+        <span
+          className={`absolute top-full mt-1.5 flex w-[26rem] max-w-[80vw] flex-col gap-2 whitespace-normal rounded-xl border border-zinc-200 bg-white p-3.5 text-left text-isi font-normal text-tinta shadow-lg ${
+            rata === 'kiri' ? 'left-0' : 'right-0'
+          }`}
+        >
+          {children}
         </span>
       )}
     </span>
@@ -707,8 +702,7 @@ export default function TinjauHasilTes({
    * "Jawaban" ditekan.
    */
   const [tampilan, setTampilan] = useState<'RINGKASAN' | 'JAWABAN'>('RINGKASAN');
-  /** Tampilan bersih (23 November 2026): ⓘ Rincian & kotak catatan dilipat. */
-  const [rincianBuka, setRincianBuka] = useState(false);
+  /** Tampilan bersih (23 November 2026): kotak catatan dilipat. */
   const [catatanBuka, setCatatanBuka] = useState(false);
   const [saringAwal, setSaringAwal] = useState<SaringAwal | undefined>(undefined);
   useEffect(() => {
@@ -779,34 +773,29 @@ export default function TinjauHasilTes({
               ) : (
                 <Lencana nada="netral">{hasil.masihMengerjakan ? 'Masih mengerjakan tes' : 'Menunggu keputusan HRD'}</Lencana>
               )}
-              <button
-                type="button"
-                aria-expanded={rincianBuka}
-                onClick={() => setRincianBuka((b) => !b)}
-                className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-isi font-medium text-brand-700 hover:bg-brand-100 hover:text-brand-750"
-              >
-                ⓘ Rincian {rincianBuka ? '▴' : '▾'}
-              </button>
+              {(hasil.email || hasil.labelPaket) && (
+                <KartuMelayang teks="ⓘ Rincian" kelasTombol="text-brand-700 hover:bg-brand-100" rata="kiri">
+                  {hasil.email && (
+                    <span className="break-all">
+                      <span className="block text-meta text-tinta-redup">Email</span>
+                      {hasil.email}
+                    </span>
+                  )}
+                  {hasil.labelPaket && (
+                    <span>
+                      <span className="block text-meta text-tinta-redup">Paket tes (tidak berubah walau paket lowongannya diubah)</span>
+                      {hasil.labelPaket}
+                    </span>
+                  )}
+                  {hasil.selesaiPada && (
+                    <span>
+                      <span className="block text-meta text-tinta-redup">Selesai</span>
+                      {waktuWib(hasil.selesaiPada)} WIB
+                    </span>
+                  )}
+                </KartuMelayang>
+              )}
             </div>
-            {rincianBuka && (
-              <div className="flex flex-wrap gap-x-5 gap-y-1 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-isi text-zinc-700">
-                {hasil.email && (
-                  <span className="break-all">
-                    <span className="text-meta text-tinta-redup">Email</span> {hasil.email}
-                  </span>
-                )}
-                {hasil.labelPaket && (
-                  <span title="Paket yang diterima kandidat ini. Tidak berubah walau paket lowongannya diubah.">
-                    <span className="text-meta text-tinta-redup">Paket</span> {hasil.labelPaket}
-                  </span>
-                )}
-                {hasil.selesaiPada && (
-                  <span>
-                    <span className="text-meta text-tinta-redup">Selesai</span> {waktuWib(hasil.selesaiPada)} WIB
-                  </span>
-                )}
-              </div>
-            )}
             {bacaSaja && hasil.catatanKeputusan && (
               <p className="text-meta text-zinc-600">Catatan keputusan: {hasil.catatanKeputusan}</p>
             )}
@@ -836,7 +825,7 @@ export default function TinjauHasilTes({
           dan di atas grafik DISC (`KALIMAT_IPSATIF`) — TETAP ada di jendela
           keputusan dan tetap menyebut pengecualian CFIT. */}
       {tesAktif && (tesAktif.resultId || tesAktif.versiNorma) && (
-        <div className="relative z-10 flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-b border-jendela-garis-bagian bg-jendela-latar px-7 py-2.5 text-meta text-jendela-abu">
+        <div className="relative z-10 flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-b border-jendela-garis-bagian bg-jendela-latar px-7 py-2 text-meta text-jendela-abu">
           <div>
             {tesAktif.resultId && (
               <SaklarSegmen
@@ -852,22 +841,52 @@ export default function TinjauHasilTes({
           </div>
           <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
             {tampilan === 'JAWABAN' && <span>Hanya untuk HRD. Jawaban mentah tidak ikut terkirim ke user.</span>}
-            {/* Satu tombol "Perhitungan" (23 November 2026, mockup papan 6–7):
-                norma, hitung ulang, dan tombol admin dilipat. TIDAK COCOK tetap
-                merah dan bertulisan di tombolnya — tidak pernah tersembunyi. */}
-            <TombolPerhitungan
-              status={tesAktif.resultId ? statusHitungUlang : null}
-              satuan={tesAktif.metodeScoring === 'KRAEPELIN_GRID_ACCURACY' ? 'soal tersimpan' : 'jawaban'}
-              versiNorma={tesAktif.versiNorma}
-              hrefHitungUlang={admin && tesAktif.resultId ? `/hrd/results/${tesAktif.resultId}` : null}
-            />
+            {/* Satu tombol "Perhitungan" berkartu melayang (23 November 2026, tanpa
+                panah). Tulisannya keadaan hitung ulang: TIDAK COCOK merah dan
+                bertulisan di tombolnya sendiri — tidak pernah tersembunyi. */}
+            {(() => {
+              const s =
+                tesAktif.resultId && statusHitungUlang.keadaan !== 'memuat' && statusHitungUlang.keadaan !== 'galat'
+                  ? statusHitungUlang.data.hitungUlang.status
+                  : null;
+              const [teks, kelas] =
+                tesAktif.resultId && statusHitungUlang.keadaan === 'memuat'
+                  ? ['Menghitung ulang…', 'border-zinc-200 text-tinta-redup']
+                  : s === 'TIDAK_COCOK'
+                    ? ['⚠ Hitung ulang: TIDAK COCOK', 'border-rose-300 bg-rose-50 font-semibold text-rose-700']
+                    : s === 'COCOK'
+                      ? ['✓ Perhitungan cocok', 'border-brand-200 bg-white font-semibold text-brand-800']
+                      : ['Perhitungan', 'border-zinc-200 bg-white text-zinc-700'];
+              return (
+                <KartuMelayang teks={teks} kelasTombol={`rounded-full border px-3 py-1 text-meta ${kelas}`}>
+                  {tesAktif.versiNorma && <span>{tesAktif.versiNorma}</span>}
+                  {tesAktif.resultId && (
+                    <BarisHitungUlang
+                      status={statusHitungUlang}
+                      satuan={tesAktif.metodeScoring === 'KRAEPELIN_GRID_ACCURACY' ? 'soal tersimpan' : 'jawaban'}
+                    />
+                  )}
+                  {admin && tesAktif.resultId && (
+                    <a
+                      href={`/hrd/results/${tesAktif.resultId}`}
+                      target="_blank"
+                      rel="noreferrer noopener"
+                      title="Khusus admin. Pilih versi norma dan tulis alasannya di halaman hasil."
+                      className="self-end font-medium text-brand-700 hover:text-brand-750"
+                    >
+                      Hitung ulang ↗
+                    </a>
+                  )}
+                </KartuMelayang>
+              );
+            })()}
           </div>
         </div>
       )}
       {lamaranId && <PeringatanDuaHrd lamaranIds={[lamaranId]} jendela="TINJAU_HASIL" className="mx-6 mt-3 shrink-0" />}
 
       {/* -------------------------------------------------- ISI YANG BERGULIR */}
-      <div className="min-h-0 flex-1 overflow-y-auto bg-jendela-latar px-7 py-5">
+      <div className="min-h-0 flex-1 overflow-y-auto bg-jendela-latar px-7 pb-5 pt-3">
         {tab === TAB_NILAI ? (
           <PanelPenilaian sesiId={hasil.sesiId} onDilihat={segarkan} />
         ) : tab === TAB_UJIAN && hasil.tesTeknisGabung === 'BELUM' ? (
