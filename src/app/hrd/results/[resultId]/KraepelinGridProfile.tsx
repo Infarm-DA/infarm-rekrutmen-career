@@ -293,14 +293,15 @@ export function KraepelinGridProfile({
         </div>
       )}
 
-      {/* "9 pola" ringkasan (bagian 4 dokumen HRD, M3b — K-A): HRD SAJA,
-          terlipat; pola kandidat ini ditandai lewat pencocok yang sama dengan
+      {/* "9 pola" ringkasan (bagian 4 dokumen HRD, M3b — K-A): HRD SAJA;
+          sejak 23 November 2026 SELALU TAMPIL, tanpa buka-tutup (keputusan
+          pemilik). Pola kandidat ini ditandai lewat pencocok yang sama dengan
           pemeriksa versi tafsir (`polaKraepelin`). */}
       {!untukUser && interpretasi && tafsir && Array.isArray(tafsir.ringkasanPola) && tafsir.ringkasanPola.length > 0 && (
-        <details className="mt-3">
-          <summary className="cursor-pointer text-meta text-tinta-redup">
+        <div className="mt-3">
+          <p className="m-0 text-meta font-semibold text-tinta-redup">
             Ringkasan {tafsir.ringkasanPola.length} pola Ketelitian × Kecepatan
-          </summary>
+          </p>
           {tafsir.pengantarPola && (
             <p className="mt-2 text-meta leading-relaxed text-zinc-700">{tafsir.pengantarPola}</p>
           )}
@@ -325,14 +326,15 @@ export function KraepelinGridProfile({
               );
             })}
           </ul>
-        </details>
+        </div>
       )}
 
       {/* Kolom-kolom antara pada lembar kerja HRD. Ditampilkan supaya hasil di
           layar bisa disandingkan baris demi baris dengan berkas Excel mereka —
-          tapi ketiganya TIDAK ikut menentukan nilai di aplikasi. */}
+          tapi ketiganya TIDAK ikut menentukan nilai di aplikasi. Selalu tampil
+          (23 November 2026, keputusan pemilik). */}
       <Lipat
-        tetap={untukUser}
+        tetap
         className="mt-3"
         kelasRingkas="cursor-pointer text-meta text-tinta-redup"
         ringkas="Angka pembanding lembar kerja (tidak menentukan nilai)"

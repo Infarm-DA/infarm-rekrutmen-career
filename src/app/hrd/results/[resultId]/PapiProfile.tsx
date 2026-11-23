@@ -303,17 +303,28 @@ function FactorCard({ factor: f, terbuka, tetap }: { factor: PapiFactor; terbuka
 
         {f.keterangan && <p className="text-isi leading-relaxed text-zinc-700">{f.keterangan}</p>}
 
-        {f.deskripsi.length > 0 && (
-          <div>
+        {/**
+         * TIGA KOLOM berjajar (23 November 2026, keputusan pemilik):
+         * Deskripsi hasil | Kalau skornya rendah | Kalau skornya tinggi — semua
+         * selalu tampil, menggantikan "rendah/tinggi keduanya terlipat" (M3).
+         * Tetap tidak ada yang ditandai "berlaku": PAPI tidak punya batas
+         * rendah/tinggi. Isinya tidak berubah. Di layar sempit bertumpuk.
+         */}
+        <div className="grid gap-3 lg:grid-cols-3">
+          <div className="rounded-lg border border-zinc-200 bg-white px-3.5 py-2.5">
             <p className={KELAS_LABEL}>Deskripsi hasil</p>
-            <ul className="mt-1 space-y-1 text-isi text-tinta">
-              {f.deskripsi.map((d, i) => (
-                <li key={i} className="flex gap-2">
-                  <span className="text-zinc-300">•</span>
-                  <span>{d}</span>
-                </li>
-              ))}
-            </ul>
+            {f.deskripsi.length > 0 ? (
+              <ul className="mt-1 space-y-1 text-isi text-tinta">
+                {f.deskripsi.map((d, i) => (
+                  <li key={i} className="flex gap-2">
+                    <span className="text-zinc-300">•</span>
+                    <span>{d}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-1 text-meta text-tinta-redup">Belum diisi.</p>
+            )}
             {f.deskripsiSumber === 'arti-skor' && (
               <p className="mt-1 text-meta text-amber-700">
                 Teks di atas diambil dari “arti skor {f.category === 'HIGH' ? 'tinggi' : 'rendah'}”
@@ -321,50 +332,31 @@ function FactorCard({ factor: f, terbuka, tetap }: { factor: PapiFactor; terbuka
               </p>
             )}
           </div>
-        )}
-
-        {/**
-         * Arti skor rendah & tinggi: KEDUANYA terlipat (keputusan HRD 23 Oktober
-         * 2026, M3) — tidak ada batas yang bisa memilih salah satunya, jadi
-         * tidak ada yang ditandai "berlaku". Isinya tidak berubah, hanya dilipat.
-         */}
-        <div className="space-y-2">
-          <Meaning title="Kalau skornya rendah" items={f.artiSkorRendah} tetap={tetap} />
-          <Meaning title="Kalau skornya tinggi" items={f.artiSkorTinggi} tetap={tetap} />
+          <Meaning title="Kalau skornya rendah" items={f.artiSkorRendah} />
+          <Meaning title="Kalau skornya tinggi" items={f.artiSkorTinggi} />
         </div>
       </div>
     </Lipat>
   );
 }
 
-function Meaning({ title, items, tetap }: { title: string; items: string[]; tetap: boolean }) {
+function Meaning({ title, items }: { title: string; items: string[] }) {
   return (
-    <Lipat
-      tetap={tetap}
-      className="group/m rounded-lg border border-zinc-200 bg-zinc-50"
-      kelasRingkas="flex cursor-pointer list-none items-center gap-2 px-3.5 py-2.5"
-      ringkas={
-        <>
-          <Panah grup="group-open/m:rotate-90" tetap={tetap} />
-          <span className={KELAS_LABEL}>{title}</span>
-        </>
-      }
-    >
-      <div className="px-3.5 pb-3">
-        {items.length === 0 ? (
-          <p className="text-meta text-tinta-redup">Belum diisi.</p>
-        ) : (
-          <ul className="space-y-1 text-isi text-zinc-700">
-            {items.map((s, i) => (
-              <li key={i} className="flex gap-2">
-                <span className="text-zinc-300">•</span>
-                <span>{s}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </Lipat>
+    <div className="rounded-lg border border-zinc-200 bg-zinc-50 px-3.5 py-2.5">
+      <p className={KELAS_LABEL}>{title}</p>
+      {items.length === 0 ? (
+        <p className="mt-1 text-meta text-tinta-redup">Belum diisi.</p>
+      ) : (
+        <ul className="mt-1 space-y-1 text-isi text-zinc-700">
+          {items.map((s, i) => (
+            <li key={i} className="flex gap-2">
+              <span className="text-zinc-300">•</span>
+              <span>{s}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 

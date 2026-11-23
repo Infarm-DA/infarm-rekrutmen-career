@@ -110,7 +110,8 @@ export function ProfilHasil({
         groups={(summary.groups ?? []) as PapiGroup[]}
         soalDijawab={Number(summary.soalDijawab ?? 0)}
         soalTotal={Number(summary.soalTotal ?? 0)}
-        semuaTerbuka={untukUser}
+        // Semua area & faktor terbuka tanpa buka-tutup, di HRD juga (23 November 2026, keputusan pemilik).
+        semuaTerbuka
         onPilihFaktor={untukUser ? undefined : onPilihFaktorPapi}
         catatanIpsatif={catatanIpsatif}
       />
@@ -214,7 +215,7 @@ export function ProfilHasil({
     return selves.length > 0 ? (
       <div className="space-y-2">
         {catatanIpsatif && <p className="text-meta text-tinta-redup">{catatanIpsatif}</p>}
-        <DiscProfileCards profiles={selves} tanpaProfil={untukUser ? DISC_TANPA_PROFIL_USER : undefined} tetap={untukUser} />
+        <DiscProfileCards profiles={selves} tanpaProfil={untukUser ? DISC_TANPA_PROFIL_USER : undefined} tetap />
       </div>
     ) : null;
   }

@@ -1024,9 +1024,11 @@ console.log('\n== Izin gabungan "Hasil tes" & tes teknis dibekukan (9i butir 8, 
   const disc = tanpaKomentar(readFileSync(`${D}/DiscProfile.tsx`, 'utf8'));
   const kr = tanpaKomentar(readFileSync(`${D}/KraepelinGridProfile.tsx`, 'utf8'));
   benar('T100: kartu PAPI & DISC tidak menulis <details> sendiri (lewat Lipat)', !papi.includes('<details') && !disc.includes('<details'));
-  benar('T100: <details> Kraepelin yang tersisa hanya bagian HRD (!untukUser)', (kr.match(/<details/g) ?? []).length === 1 && /!untukUser &&[^\n]*\n\s*<details/.test(kr));
+  // 23 November 2026 (keputusan pemilik): kartu hasil TANPA buka-tutup di HRD juga —
+  // PAPI, DISC, dan Kraepelin selalu terbuka; tidak ada <details> yang tersisa.
+  benar('T100: kartu Kraepelin tidak punya <details> lagi', (kr.match(/<details/g) ?? []).length === 0 && /<Lipat\s+tetap\s/.test(kr));
   const ph = readFileSync('src/app/hrd/_ui/ProfilHasil.tsx', 'utf8');
-  benar('T100: /u meneruskan "tetap" ke PAPI dan DISC', ph.includes('semuaTerbuka={untukUser}') && ph.includes('tetap={untukUser}'));
+  benar('T100: PAPI & DISC selalu terbuka (HRD dan /u)', /\n\s*semuaTerbuka\n/.test(ph) && ph.includes(' tetap />'));
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
