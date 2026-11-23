@@ -935,8 +935,14 @@ export default function TinjauHasilTes({
           <div className="space-y-3">
             {/* K05 (17 November 2026): laporan peramban kandidat — HRD saja, tidak ke /u. */}
             {/* T048: catatan koneksi terputus — skor tidak diubah, HRD saja. */}
+            {/* Kuning + kalimat utama tebal (23 November 2026, pemilik): kotak abu terbaca seperti
+                keterangan biasa dan terlewat. Kalimat "Skor tidak diubah." tetap biasa — itu
+                penjelasan, bukan temuan. */}
             {tesAktif.terputus && (
-              <p className="m-0 rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-meta text-zinc-700">{tesAktif.terputus}</p>
+              <p className="m-0 rounded-xl border border-amber-200 bg-amber-50 p-3 text-meta text-amber-900">
+                <span className="font-semibold">{tesAktif.terputus.replace(/\s*Skor tidak diubah\.$/, '')}</span>
+                {/Skor tidak diubah\.$/.test(tesAktif.terputus) ? ' Skor tidak diubah.' : null}
+              </p>
             )}
             {tesAktif.gambarGagal && (
               <p className="m-0 rounded-xl border border-amber-200 bg-amber-50 p-3 text-meta text-amber-900">{tesAktif.gambarGagal}</p>
