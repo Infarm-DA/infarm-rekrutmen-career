@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { tabLamaranLabel } from '@/lib/labels';
 import { MINIMAL_N, tulisDurasi, type RingkasTahap, type Statistik } from '@/lib/durasi-tahap';
 import { SaklarSegmen } from '../_ui/SaklarSegmen';
-import { KELAS_KARTU } from '../_ui/Kartu';
+import { BagianHalaman, InfoHalaman, KELAS_KARTU_HALAMAN } from '../_ui/PolaHalaman';
 
 /**
  * "Waktu per tahap" (M2b, mockup `Kandidat-Ringkasan`). Angkanya dihitung
@@ -12,24 +12,43 @@ import { KELAS_KARTU } from '../_ui/Kartu';
  * bisa dibuka. Warna NETRAL — waktu bukan penilaian (aturan M3): abu tua =
  * menunggu HRD, abu muda = menunggu kandidat atau jadwal; "*" = bercampur.
  */
-export function WaktuTahap({ waktu, kaki }: { waktu: RingkasTahap[]; kaki?: React.ReactNode }) {
+export function WaktuTahap({ waktu: semua, kaki }: { waktu: RingkasTahap[]; kaki?: React.ReactNode }) {
   const [ukur, setUkur] = useState<'median' | 'p90'>('median');
+  // Pola halaman 6 (contoh 23 November 2026): baris alur lama tanpa data disembunyikan.
+  const waktu = semua.filter((t) => !(t.tahap === 'TES_TEKNIS' && t.total.n === 0));
+  const adaCukup = waktu.some((t) => t.total.n >= MINIMAL_N);
   const nilai = (s: Statistik) => (ukur === 'median' ? s.median : s.p90);
   const maks = Math.max(1, ...waktu.map((t) => (nilai(t.hrd) ?? 0) + (nilai(t.kandidat) ?? 0)));
   const palingLama = waktu
     .filter((t) => t.total.median !== null)
     .reduce<RingkasTahap | null>((m, t) => (!m || (t.total.median ?? 0) > (m.total.median ?? 0) ? t : m), null);
 
-  return (
-    <section className={`${KELAS_KARTU} mt-5 p-5`}>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="m-0 text-meta font-medium text-tinta-redup">Waktu per tahap</h2>
-          <p className="mt-1 text-meta text-tinta-redup">
-            Kandidat yang sudah keluar dari tahap dalam periode ini. Waktu HRD dalam jam kerja (1 hari kerja = 9 jam),
-            waktu kandidat dalam jam kalender.
+  // Semua tahap belum cukup data → satu kalimat, bukan tabel penuh "Data belum cukup".
+  if (!adaCukup) {
+    const terkumpul = waktu.filter((t) => t.total.n > 0);
+    return (
+      <BagianHalaman judul="Waktu per tahap">
+        <div className={`${KELAS_KARTU_HALAMAN} px-6 py-5`}>
+          <p className="m-0 text-dasar text-jendela-teks">
+            Belum ada tahap dengan minimal {MINIMAL_N} kandidat dalam periode ini, jadi lamanya belum dihitung.
           </p>
+          <p className="m-0 mt-1 text-isi text-jendela-abu">
+            {terkumpul.length === 0
+              ? 'Belum ada kandidat yang selesai melewati satu tahap pun.'
+              : `Sudah terkumpul: ${terkumpul.map((t) => `${tabLamaranLabel[t.tahap].text} ${t.total.n}`).join(' · ')}.`}{' '}
+            Angkanya muncul sendiri begitu datanya cukup.
+          </p>
+          {kaki && <div className="mt-4 space-y-1 border-t border-jendela-garis-bagian pt-3 text-meta text-jendela-abu">{kaki}</div>}
         </div>
+      </BagianHalaman>
+    );
+  }
+
+  return (
+    <BagianHalaman
+      judul="Waktu per tahap"
+      inti="Kandidat yang sudah keluar dari tahap dalam periode ini."
+      kanan={
         <SaklarSegmen
           label="Ukuran"
           pilihan={[
@@ -39,8 +58,10 @@ export function WaktuTahap({ waktu, kaki }: { waktu: RingkasTahap[]; kaki?: Reac
           nilai={ukur}
           onPilih={setUkur}
         />
-      </div>
-      <div className="mt-2 flex flex-wrap gap-4 text-meta text-tinta-redup">
+      }
+    >
+    <div className={`${KELAS_KARTU_HALAMAN} px-6 py-5`}>
+      <div className="flex flex-wrap gap-4 text-meta text-jendela-abu">
         <span className="flex items-center gap-1.5">
           <span className="inline-block h-2.5 w-4 rounded-sm bg-zinc-700" /> Menunggu HRD
         </span>
@@ -52,7 +73,7 @@ export function WaktuTahap({ waktu, kaki }: { waktu: RingkasTahap[]; kaki?: Reac
 
       <div className="mt-3 overflow-x-auto">
         <table className="w-full min-w-[640px] text-isi">
-          <thead className="text-left text-label font-semibold uppercase tracking-kolom text-tinta-redup">
+          <thead className="text-left text-meta font-semibold text-jendela-abu">
             <tr>
               <th className="py-2 pr-3">Tahap</th>
               <th className="py-2 pr-3">{ukur === 'median' ? 'Median' : 'P90'} per bagian</th>
@@ -130,6 +151,8 @@ export function WaktuTahap({ waktu, kaki }: { waktu: RingkasTahap[]; kaki?: Reac
         </table>
       </div>
       {kaki && <div className="mt-3 space-y-1 border-t border-zinc-100 pt-3 text-meta text-tinta-redup">{kaki}</div>}
-    </section>
+    </div>
+      <InfoHalaman>Waktu HRD dalam jam kerja (1 hari kerja = 9 jam), waktu kandidat dalam jam kalender.</InfoHalaman>
+    </BagianHalaman>
   );
 }

@@ -254,7 +254,7 @@ export default function KandidatTable({
       <div className={`${KELAS_KARTU} flex max-h-[85vh] flex-col overflow-hidden lg:col-span-7`}>
         {!terpilih ? (
           <p className="px-5 py-24 text-center text-isi text-tinta-redup">
-            Pilih kandidat di sebelah kiri untuk melihat progresnya.
+            Pilih kandidat di daftar kiri. Di sini tampil tes yang ia kerjakan dan lama tiap tahap.
           </p>
         ) : (
           <div className="flex h-full flex-col overflow-y-auto">

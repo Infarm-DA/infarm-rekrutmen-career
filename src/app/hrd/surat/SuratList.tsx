@@ -102,10 +102,23 @@ export default function SuratList({ baris }: { baris: BarisSurat[] }) {
 
   return (
     <div className="mt-6 flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-zinc-100 bg-white shadow-kartu p-4">
-        <div className="flex items-baseline gap-2">
-          <span className="text-judul font-bold tabular-nums text-tinta">{sisa}</span>
-          <span className="text-isi text-tinta-redup">surat menunggu</span>
+      {/* Contoh pola halaman 23 November 2026: peringatan "link baru" disebut
+          SEKALI di sini (beserta jumlahnya), bukan kotak kuning di tiap kartu.
+          Tiap kartu tetap memberi tanda kecil di samping tombolnya, jadi
+          peringatannya masih terbaca SEBELUM tombol ditekan. */}
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-jendela-garis-kartu bg-white px-6 py-5">
+        <div className="min-w-0">
+          <div className="flex items-baseline gap-2">
+            <span className="text-[28px] font-bold leading-8 tabular-nums text-jendela-teks">{sisa}</span>
+            <span className="text-dasar text-jendela-abu">surat menunggu dikirim ulang</span>
+          </div>
+          {baris.some((b) => b.terbitkanLinkBaru && !hasil[b.id]) && (
+            <p className="m-0 mt-1 text-isi text-jendela-kurang">
+              <strong>{baris.filter((b) => b.terbitkanLinkBaru && !hasil[b.id]).length} di antaranya membuat link baru</strong>{' '}
+              saat dikirim ulang, dan link lamanya langsung mati. Jangan kirim ulang kalau kandidat sudah menerima linknya lewat
+              jalan lain.
+            </p>
+          )}
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-3">
           {antre && (
@@ -148,7 +161,7 @@ export default function SuratList({ baris }: { baris: BarisSurat[] }) {
             >
               <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
                 <div className="min-w-0 flex-1">
-                  <p className="font-semibold text-tinta">
+                  <p className="m-0 text-[15px] font-semibold leading-[22px] text-jendela-teks">
                     {b.nama ?? b.tujuan}
                     {b.posisi && (
                       <span className="ml-2 font-normal text-tinta-redup">· {b.posisi}</span>
@@ -165,6 +178,9 @@ export default function SuratList({ baris }: { baris: BarisSurat[] }) {
                 </div>
 
                 <div className="flex items-center gap-2">
+                  {b.terbitkanLinkBaru && !h && (
+                    <span className="text-meta font-semibold text-jendela-kurang">membuat link baru</span>
+                  )}
                   {b.testSessionId && (
                     <Link
                       href={`/hrd/sessions/${b.testSessionId}`}
@@ -196,7 +212,13 @@ export default function SuratList({ baris }: { baris: BarisSurat[] }) {
                   // terbaca, tidak disembunyikan sebagai "rincian teknis".
                   <>
                     <p className="font-semibold">{sebabSuratGagal(b.alasan, b.sebab).ringkas}</p>
-                    {b.alasan && <p className="mt-1">{b.alasan}</p>}
+                    {/* Contoh 23 Nov: daftar izin staging (4 baris alamat) dilipat. */}
+                    {b.alasan && (
+                      <details className="mt-1">
+                        <summary className="cursor-pointer text-tinta-redup">Kenapa ditahan</summary>
+                        <p className="mt-1">{b.alasan}</p>
+                      </details>
+                    )}
                   </>
                 ) : b.alasan ? (
                   // T004: kalimat Indonesia; galat SMTP aslinya tetap bisa dibaca.
@@ -216,12 +238,8 @@ export default function SuratList({ baris }: { baris: BarisSurat[] }) {
 
               {/* Peringatan ini muncul SEBELUM ditekan, bukan sesudah — sekali
                   link baru terbit, yang lama mati dan tidak bisa dikembalikan. */}
-              {b.terbitkanLinkBaru && !h && (
-                <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-meta text-amber-900">
-                  Kirim ulang membuat <strong>link baru</strong>, dan link lama langsung mati.
-                  Jangan tekan kalau kandidat sudah menerima linknya lewat jalan lain.
-                </p>
-              )}
+              {/* Kotak kuning "Kirim ulang membuat link baru…" di tiap kartu
+                  dipindah ke ringkasan atas + tanda di samping tombol (contoh 23 Nov). */}
 
               {h && (
                 <div

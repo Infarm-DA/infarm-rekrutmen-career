@@ -12,7 +12,7 @@ import { bacaRingkasanKandidat, riwayatLamaran, type Periode } from '@/lib/ringk
 import { selangLamaran, sesiTesTeknisSaja, tulisDurasi } from '@/lib/durasi-tahap';
 import KandidatTable, { type BarisKandidat } from './KandidatTable';
 import { PageHeader } from './_ui/StatTile';
-import { KELAS_KARTU } from './_ui/Kartu';
+import { BagianHalaman, InfoHalaman, KartuAngka, KELAS_KARTU_HALAMAN } from './_ui/PolaHalaman';
 import { SaringKandidat } from './_kandidat/SaringKandidat';
 import { WaktuTahap } from './_kandidat/WaktuTahap';
 
@@ -161,7 +161,7 @@ export default async function HrdDashboardPage({
     <div>
       <PageHeader
         judul="Kandidat"
-        keterangan="Pantauan seluruh proses: yang perlu ditindaklanjuti, posisi kandidat sekarang, dan berapa lama tiap tahap berjalan."
+        keterangan="Pantauan seluruh proses rekrutmen. Halaman ini tidak mengubah apa pun."
       />
       <SaringKandidat lowongan={opsi.map((o) => ({ id: o.id, nama: o.nama }))} departemen={departemen.map((d) => ({ id: d.id, nama: d.nama }))} />
       {departemenId && (
@@ -170,79 +170,113 @@ export default async function HrdDashboardPage({
         </p>
       )}
 
-      {/* ---------------- Perlu tindakan ---------------- */}
-      <section className="mt-5">
-        <h2 className="m-0 text-meta font-medium text-tinta-redup">Perlu tindakan</h2>
-        <p className="mt-1 text-meta text-tinta-redup">
-          Setiap kotak membuka tab Progress rekrutmen dengan saringan yang sama. Angkanya sama dengan chip di sana.
-        </p>
-        {/* UX9 (20 November 2026): jumlah yang menunggu dibaca/diputuskan HRD.
-            Hitungannya SATU dengan angka di menu Progress rekrutmen
-            (`perlu-ditinjau.ts`); menu selalu tanpa saringan, jadi angkanya
-            hanya sama selama halaman ini juga tanpa saringan. */}
-        <p className="mt-1 text-meta text-tinta">
-          <span className="font-semibold tabular-nums">{t.ditinjau.total}</span> perlu ditinjau HRD
-          {positionId || departemenId
-            ? ' dengan saringan ini (angka di menu Progress rekrutmen menghitung semua lowongan).'
-            : ', sama dengan angka di menu Progress rekrutmen.'}
-        </p>
-        <div className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3">
-          <KotakTindakan href={q('BELUM_SCREENING')} judul="Inbox belum disaring" angka={t.inbox.jumlah}
-            sub={`tertua ${kalender(t.inbox.tertuaJam)}`} amber={t.inbox.lewat} amberTeks="lebih dari 3 hari kerja" />
-          <KotakTindakan href={q('LOLOS_CV', 'SIAP_DITINJAU')} judul="Prescreening perlu ditinjau" angka={t.ditinjau.prescreening}
-            sub="jawaban lewat aplikasi sudah masuk" />
-          <KotakTindakan href={q('LOLOS_CV', 'MENUNGGU_WA')} judul="Prescreening menunggu jawaban WA" angka={t.wa.jumlah}
-            amber={t.wa.lewat} amberTeks="diam lebih dari 3 hari kerja" />
-          <KotakTindakan href={q('PSIKOTES', 'SIAP_DITINJAU')} judul="Psikotes perlu ditinjau" angka={t.psikotes.jumlah}
-            amber={t.psikotes.lewat} amberTeks="menunggu lebih dari 2 hari kerja"
-            sub={t.psikotes.belumMulaiLewat > 0 ? `${t.psikotes.belumMulaiLewat} belum mulai lebih dari 2 hari kerja` : undefined} />
-          {/* Alur lama: hanya selama masih ada yang menunggu (angkanya ikut menu). */}
-          {t.ditinjau.tesTeknisLama > 0 && (
-            <KotakTindakan href={q('TES_TEKNIS')} judul="Tes teknis (alur lama) perlu ditinjau"
-              angka={t.ditinjau.tesTeknisLama} />
-          )}
-          <KotakTindakan href={q('INTERVIEW', 'PERLU_KEPUTUSAN')} judul="Interview menunggu keputusan" angka={t.hasilInterview.jumlah}
-            amber={t.hasilInterview.lewat} amberTeks="lebih dari 2 hari kerja" />
-          <KotakTindakan href="/hrd/surat" judul="Surat belum terkirim" angka={t.surat} sub="email gagal berangkat" />
-          <KotakTindakan href="/hrd/pengaturan-lowongan?tab=lowongan" judul="Pengaturan belum lengkap" angka={t.pengaturan}
-            sub="lowongan tanpa template prescreening" />
-        </div>
-      </section>
-
-      {/* ---------------- Posisi kandidat sekarang ---------------- */}
-      <section className={`${KELAS_KARTU} mt-5 p-5`}>
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="m-0 text-meta font-medium text-tinta-redup">Posisi kandidat sekarang</h2>
-          <span className="text-meta text-tinta-redup">
-            <span className="tabular-nums">{ringkasan.berjalan}</span> berjalan · angka = tab Progress rekrutmen
+      {/* ---------------- Perlu tindakan ----------------
+          Pola halaman (contoh 23 November 2026): kartu yang punya kandidat lewat
+          batas di depan & bergaris jingga, kartu 0 redup di belakang. Angka,
+          tautan, dan aturan hitungnya tidak berubah. */}
+      <BagianHalaman
+        judul="Perlu tindakan"
+        inti="Tekan kotak untuk membuka tab yang sama di Progress rekrutmen."
+        kanan={
+          /* UX9 (20 November 2026): hitungannya SATU dengan angka di menu
+             Progress rekrutmen (`perlu-ditinjau.ts`). */
+          <span>
+            <span className="font-semibold tabular-nums text-jendela-teks">{t.ditinjau.total}</span> perlu ditinjau HRD
+            {(positionId || departemenId) && ' dengan saringan ini'}
           </span>
-        </div>
-        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-8">
-          {/* Tab "Tes teknis (alur lama)" hanya ada selama masih ada isinya, di
-              Progress rekrutmen pun begitu, jadi kotak 0-nya tidak digambar. */}
-          {ringkasan.posisi.filter((p) => !(p.tab === 'TES_TEKNIS' && p.jumlah === 0)).map((p) => (
-            <Link key={p.tab} href={q(p.tab)} className="rounded-lg border border-zinc-200 p-3 hover:bg-zinc-50">
-              <span className="block text-meta text-tinta-redup">{tabLamaranLabel[p.tab].text}</span>
-              <span className="block text-judul-modal font-bold tabular-nums text-tinta">{p.jumlah}</span>
-              <span className="block text-meta text-tinta-redup">
-                {p.tab === 'BERGABUNG' ? 'sepanjang waktu' : p.tertuaJam === null ? '—' : `tertua ${kalender(p.tertuaJam)}`}
-              </span>
-            </Link>
+        }
+      >
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3">
+          {urutTindakan([
+            { href: q('BELUM_SCREENING'), judul: 'Inbox belum disaring', angka: t.inbox.jumlah,
+              sub: `tertua ${kalender(t.inbox.tertuaJam)}`, mendesak: t.inbox.lewat, mendesakTeks: 'lebih dari 3 hari kerja' },
+            { href: q('LOLOS_CV', 'SIAP_DITINJAU'), judul: 'Prescreening perlu ditinjau', angka: t.ditinjau.prescreening,
+              sub: 'jawaban lewat aplikasi sudah masuk' },
+            { href: q('LOLOS_CV', 'MENUNGGU_WA'), judul: 'Prescreening menunggu jawaban WA', angka: t.wa.jumlah,
+              mendesak: t.wa.lewat, mendesakTeks: 'diam lebih dari 3 hari kerja' },
+            { href: q('PSIKOTES', 'SIAP_DITINJAU'), judul: 'Psikotes perlu ditinjau', angka: t.psikotes.jumlah,
+              mendesak: t.psikotes.lewat, mendesakTeks: 'menunggu lebih dari 2 hari kerja',
+              sub: t.psikotes.belumMulaiLewat > 0 ? `${t.psikotes.belumMulaiLewat} belum mulai lebih dari 2 hari kerja` : undefined },
+            // Alur lama: hanya selama masih ada yang menunggu (angkanya ikut menu).
+            ...(t.ditinjau.tesTeknisLama > 0
+              ? [{ href: q('TES_TEKNIS'), judul: 'Tes teknis (alur lama) perlu ditinjau', angka: t.ditinjau.tesTeknisLama }]
+              : []),
+            { href: q('INTERVIEW', 'PERLU_KEPUTUSAN'), judul: 'Interview menunggu keputusan', angka: t.hasilInterview.jumlah,
+              mendesak: t.hasilInterview.lewat, mendesakTeks: 'lebih dari 2 hari kerja' },
+            { href: '/hrd/surat', judul: 'Surat belum terkirim', angka: t.surat, sub: 'email gagal berangkat' },
+            { href: '/hrd/pengaturan-lowongan?tab=lowongan', judul: 'Pengaturan belum lengkap', angka: t.pengaturan,
+              sub: 'lowongan tanpa template prescreening' },
+          ]).map((k) => (
+            <KartuAngka key={k.judul} {...k} />
           ))}
         </div>
-        <p className="mt-2 text-meta text-tinta-redup">Baris bawah tiap kotak: kandidat yang paling lama menunggu di tahap itu sekarang.</p>
-      </section>
+      </BagianHalaman>
+
+      {/* ---------------- Posisi kandidat sekarang ----------------
+          Deret tahap ringkas berurutan (contoh 23 November 2026). */}
+      <BagianHalaman
+        judul="Posisi kandidat sekarang"
+        kanan={
+          <span>
+            <span className="font-semibold tabular-nums text-jendela-teks">{ringkasan.berjalan}</span> kandidat berjalan
+          </span>
+        }
+      >
+        <div className={`${KELAS_KARTU_HALAMAN} flex flex-wrap items-stretch px-2 py-2`}>
+          {/* Tab "Tes teknis (alur lama)" hanya ada selama masih ada isinya, di
+              Progress rekrutmen pun begitu, jadi kotak 0-nya tidak digambar. */}
+          {ringkasan.posisi
+            .filter((p) => !(p.tab === 'TES_TEKNIS' && p.jumlah === 0))
+            .map((p, i) => (
+              <div key={p.tab} className="flex min-w-[130px] flex-1 items-center">
+                {i > 0 && (
+                  <span aria-hidden className="px-1 text-jendela-samar">
+                    ›
+                  </span>
+                )}
+                <Link href={q(p.tab)} className="block flex-1 rounded-lg px-3 py-2.5 hover:bg-jendela-panel">
+                  <span className="block text-meta font-semibold text-jendela-abu">{tabLamaranLabel[p.tab].text}</span>
+                  <span className={`block text-[22px] font-bold leading-7 tabular-nums ${p.jumlah === 0 ? 'text-jendela-samar' : 'text-jendela-teks'}`}>
+                    {p.jumlah}
+                  </span>
+                  <span className="block text-meta text-jendela-samar">
+                    {p.tab === 'BERGABUNG' ? 'sepanjang waktu' : p.tertuaJam === null ? '—' : `tertua ${kalender(p.tertuaJam)}`}
+                  </span>
+                </Link>
+              </div>
+            ))}
+        </div>
+        <InfoHalaman>Angka sama dengan tab Progress rekrutmen. &ldquo;Tertua&rdquo; = kandidat yang paling lama menunggu di tahap itu sekarang.</InfoHalaman>
+      </BagianHalaman>
 
       {/* ---------------- Keluar dari proses ---------------- */}
-      <section className={`${KELAS_KARTU} mt-5 p-5`}>
-        <h2 className="m-0 text-meta font-medium text-tinta-redup">Keluar dari proses</h2>
-        <div className="mt-3 grid gap-4 md:grid-cols-3">
-          {ringkasan.keluar.map((k) => {
+      <BagianHalaman judul="Keluar dari proses">
+      <div className={`${KELAS_KARTU_HALAMAN} px-6 py-5`}>
+        {ringkasan.keluar.every((k) => k.total === 0) && (
+          <p className="m-0 text-isi text-jendela-abu">Belum ada kandidat yang keluar dalam periode ini.</p>
+        )}
+        {/* Kelompok bernilai 0 dirangkum satu baris, bukan kolom kosong "—". */}
+        {ringkasan.keluar.some((k) => k.total === 0) && ringkasan.keluar.some((k) => k.total > 0) && (
+          <p className="m-0 mb-3 text-isi text-jendela-samar">
+            {ringkasan.keluar.filter((k) => k.total === 0).map((k) => tabLamaranLabel[k.kelompok].text).join(' · ')}: 0
+          </p>
+        )}
+        {/* Kolom sebanyak kelompok yang berisi — satu kelompok tidak meninggalkan dua kolom kosong. */}
+        <div
+          className={`grid gap-6 ${
+            ringkasan.keluar.filter((k) => k.total > 0).length >= 3
+              ? 'md:grid-cols-3'
+              : ringkasan.keluar.filter((k) => k.total > 0).length === 2
+                ? 'md:grid-cols-2'
+                : 'max-w-xl'
+          }`}
+        >
+          {ringkasan.keluar.filter((k) => k.total > 0).map((k) => {
             const maks = Math.max(1, ...k.perTahap.map((x) => x.jumlah));
             return (
               <div key={k.kelompok}>
-                <p className="text-isi font-semibold text-tinta">
-                  {tabLamaranLabel[k.kelompok].text} <span className="tabular-nums text-tinta-redup">{k.total}</span>
+                <p className="m-0 flex items-baseline justify-between gap-2 text-dasar font-semibold text-jendela-teks">
+                  {tabLamaranLabel[k.kelompok].text} <span className="tabular-nums">{k.total}</span>
                 </p>
                 <ul className="mt-1.5 space-y-1">
                   {k.perTahap.length === 0 && <li className="text-meta text-tinta-redup">—</li>}
@@ -302,11 +336,12 @@ export default async function HrdDashboardPage({
             );
           })}
         </div>
-        <p className="mt-3 text-meta text-tinta-redup">
-          Penolakan sebelum 20 Oktober 2026 tidak mencatat tahapnya dan dihitung sebagai “tahap tidak tercatat”.
+      </div>
+        <InfoHalaman>
+          Penolakan sebelum 20 Oktober 2026 tidak mencatat tahapnya (&ldquo;tahap tidak tercatat&rdquo;).
           {ringkasan.dataUjiDisaring > 0 && ` Data uji/percobaan tidak ikut dihitung (${ringkasan.dataUjiDisaring}).`}
-        </p>
-      </section>
+        </InfoHalaman>
+      </BagianHalaman>
 
       <WaktuTahap
         waktu={ringkasan.waktu}
@@ -336,36 +371,37 @@ export default async function HrdDashboardPage({
         }
       />
 
-      <KandidatTable baris={baris} totalSesi={totalSesi} batasDaftar={BATAS_DAFTAR} />
+      {/* Contoh 23 November 2026: daftar diberi judul & kegunaan, dan DILIPAT.
+          Mencari & menindaklanjuti kandidat tempatnya Progress rekrutmen; daftar
+          ini hanya untuk membaca "perjalanan" satu orang (lama tiap tahap). */}
+      <BagianHalaman
+        judul="Perjalanan per kandidat"
+        inti="Lama tiap tahap yang sudah dilalui satu kandidat. Untuk mencari dan menindaklanjuti kandidat, pakai Progress rekrutmen."
+      >
+        <details className="group">
+          <summary className="inline-flex cursor-pointer list-none items-center gap-2 rounded-lg border border-jendela-garis-isian bg-white px-3.5 py-2 text-isi font-medium text-jendela-teks hover:bg-jendela-panel [&::-webkit-details-marker]:hidden">
+            <span aria-hidden className="transition group-open:rotate-90">›</span>
+            <span className="group-open:hidden">Tampilkan daftar ({Math.min(BATAS_DAFTAR, totalSesi)} kandidat terbaru)</span>
+            <span className="hidden group-open:inline">Sembunyikan daftar</span>
+          </summary>
+          <KandidatTable baris={baris} totalSesi={totalSesi} batasDaftar={BATAS_DAFTAR} />
+        </details>
+      </BagianHalaman>
     </div>
   );
 }
 
-function KotakTindakan({
-  href,
-  judul,
-  angka,
-  sub,
-  amber = 0,
-  amberTeks,
-}: {
-  href: string;
-  judul: string;
-  angka: number;
-  sub?: string;
-  amber?: number;
-  amberTeks?: string;
-}) {
-  return (
-    <Link href={href} className={`${KELAS_KARTU} block p-4 hover:bg-zinc-50`}>
-      <span className="block text-meta text-tinta-redup">{judul}</span>
-      <span className="block text-judul font-bold tabular-nums text-tinta">{angka}</span>
-      {amber > 0 && amberTeks && (
-        <span className="mt-0.5 block text-meta font-semibold text-amber-800">
-          {amber} {amberTeks}
-        </span>
-      )}
-      {sub && <span className="mt-0.5 block text-meta text-tinta-redup">{sub}</span>}
-    </Link>
-  );
+type Tindakan = { href: string; judul: string; angka: number; sub?: string; mendesak?: number; mendesakTeks?: string };
+
+/**
+ * Urutan kartu "Perlu tindakan" (pola halaman 4): yang punya kandidat lewat batas
+ * waktu di depan (terbanyak dulu), lalu yang berisi, lalu yang 0. Urutan aslinya
+ * dipertahankan di dalam tiap kelompok, supaya letak kartu tidak melompat-lompat.
+ */
+function urutTindakan(daftar: Tindakan[]): Tindakan[] {
+  const kelas = (k: Tindakan) => ((k.mendesak ?? 0) > 0 ? 0 : k.angka > 0 ? 1 : 2);
+  return daftar
+    .map((k, i) => ({ k, i }))
+    .sort((a, b) => kelas(a.k) - kelas(b.k) || (b.k.mendesak ?? 0) - (a.k.mendesak ?? 0) || a.i - b.i)
+    .map((x) => x.k);
 }
