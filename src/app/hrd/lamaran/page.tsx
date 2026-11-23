@@ -3,6 +3,8 @@ import { redirect } from 'next/navigation';
 import { prisma } from '@/lib/prisma';
 import { bacaLamaranLain, bacaLetakLamaran } from '@/lib/lamaran-ganda-baca';
 import { nomorSamaUntuk } from '@/lib/nomor-sama-db';
+import { bacaKataCari } from '@/lib/cari-lamaran';
+import { idLamaranCocok } from '@/lib/cari-lamaran-db';
 import { LENCANA_BERCHIP, lencanaPsikotesLamaran, type LencanaPsikotes } from '@/lib/lencana-tes';
 import { namaTidakHadirSesi, ringkasPenilaianSesi } from '@/lib/lembar-kandidat';
 import { bolehPindahOffering, bolehTandaiTidakHadir } from '@/lib/interview-aksi';
@@ -360,6 +362,8 @@ export default async function LamaranPage({
     hal?: string;
     urut?: string;
     posisi?: string;
+    /** Pencarian nama / email / nomor HP (F1, 23 November 2026). */
+    cari?: string;
     dibuka?: string;
     keadaan?: string;
     lencana?: string;
@@ -479,12 +483,24 @@ export default async function LamaranPage({
           (await prisma.position.findUnique({ where: { id: posisiDiminta }, select: { id: true } }))
         ? posisiDiminta
         : null;
-  const wherePosisi: { positionId?: string | null | { in: string[] } } =
+  const bagianPosisi: { positionId?: string | null | { in: string[] } } =
     saringPosisi === null
       ? {}
       : saringPosisi === POSISI_DITUTUP
         ? { positionId: { in: idDitutup } }
         : { positionId: saringPosisi === POSISI_BELUM_DIPETAKAN ? null : saringPosisi };
+  /**
+   * PENCARIAN (F1, 23 November 2026, permintaan pemilik) — `?cari=`, nama /
+   * email / nomor HP. Ikut jalur saringan Posisi (`wherePosisi` dipakai di
+   * keempat kueri penentu isi halaman), jadi angka SETIAP tab ikut menghitung
+   * hasil pencarian — HRD langsung melihat di tab mana orangnya — dan
+   * pemeriksaan diri (jumlah tab = total) tetap membandingkan hal yang sama.
+   */
+  const kataCari = bacaKataCari(searchParams?.cari);
+  const idCari = kataCari ? await idLamaranCocok(kataCari) : null;
+  const wherePosisi: Prisma.ApplicationWhereInput = idCari
+    ? { AND: [bagianPosisi, { id: { in: idCari } }] }
+    : bagianPosisi;
 
   /**
    * TAB YANG SEDANG DIBUKA — sekarang tinggal di alamat (11 September 2026).
@@ -1547,6 +1563,7 @@ export default async function LamaranPage({
           // Saringan posisi yang BERLAKU — sudah diperiksa server; id yang
           // tidak dikenal sampai di sini sebagai null.
           posisiDipilih={saringPosisi}
+          cariDipilih={kataCari?.teks ?? null}
           berjalanDitutup={berjalanDitutup}
           sesiTanpaLamaran={sesiTanpaLamaran}
           dibukaTerakhir={dibukaTerakhir}

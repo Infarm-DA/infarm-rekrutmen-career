@@ -35,6 +35,7 @@ import { readFileSync } from 'node:fs';
 import { tanggalWibJamSimpan } from '../src/lib/kalender';
 import { BATAS_GAGAL_EMAIL, BATAS_GAGAL_IP, ipKlien, loginDitahan, PESAN_LOGIN_DITAHAN } from '../src/lib/batas-login';
 import { catatanSunting, periksaSunting, ringkasPerubahan } from '../src/lib/lamaran-sunting';
+import { bacaKataCari } from '../src/lib/cari-lamaran';
 import { DAFTAR_ALASAN_MUNDUR, periksaAlasanMundur, teksAlasanMundur } from '../src/lib/alasan-mundur';
 import {
   LABEL_SUMBER,
@@ -587,6 +588,19 @@ console.log('\nAlasan Mengundurkan diri (keputusan 9h, 30 Oktober 2026):');
   benar('"Lainnya" dengan catatan sah', periksaAlasanMundur('LAINNYA', 'pindah kota') === null);
   sama('teks keluar_alasan = label + catatan', teksAlasanMundur('JADWAL', 'shift malam'), 'Jadwal tidak bisa diikuti — Catatan: shift malam');
   sama('kode tak dikenal tampil apa adanya', teksAlasanMundur('LAMA_DIBUANG'), 'LAMA_DIBUANG');
+}
+// F1 (23 November 2026): pencarian di Progress rekrutmen — nama, email, nomor HP.
+console.log('\nPencarian kandidat (F1)');
+{
+  sama('kurang dari 2 huruf: tidak mencari', bacaKataCari('b'), null);
+  sama('kosong: tidak mencari', bacaKataCari('   '), null);
+  sama('nama: pola potongan', bacaKataCari(' Budi  Santoso ')?.pola, '%Budi Santoso%');
+  sama('nama bukan pencarian nomor', bacaKataCari('Budi')?.angka, null);
+  sama('% dan _ di-escape, bukan pola', bacaKataCari('a_b%c')?.pola, '%a\\_b\\%c%');
+  sama('nomor 0813-2222 → 8132222', bacaKataCari('0813-2222')?.angka, '8132222');
+  sama('nomor +62 813 2222 → 8132222', bacaKataCari('+62 813 2222')?.angka, '8132222');
+  sama('nomor terlalu pendek (3 angka) tidak dicari sebagai nomor', bacaKataCari('081')?.angka, null);
+  sama('email tetap pencarian teks', bacaKataCari('budi@contoh')?.angka, null);
 }
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
 if (gagal > 0) process.exitCode = 1;

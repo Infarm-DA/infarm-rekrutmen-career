@@ -922,6 +922,7 @@ export default function LamaranList({
   halaman,
   urutKotak,
   posisiDipilih,
+  cariDipilih,
   berjalanDitutup,
   sesiTanpaLamaran,
   dibukaTerakhir,
@@ -1020,6 +1021,8 @@ export default function LamaranList({
    * angka tab dan isi halaman yang diterima layar ini SUDAH tersaring.
    */
   posisiDipilih: string | null;
+  /** Pencarian yang BERLAKU (F1) — dirapikan server; null = tidak mencari. */
+  cariDipilih: string | null;
   /**
    * Kandidat yang masih berjalan pada lowongan DITUTUP (M1) — angka butir
    * "Lowongan ditutup (N kandidat)" di ujung saringan posisi. Nol = butirnya
@@ -1384,6 +1387,19 @@ export default function LamaranList({
    * orang, cara baru tidak satu pun.
    */
   const jumlah = (k: TabLamaran) => jumlahTab[k];
+  /** F1: isi kotak cari (diketik), dan apakah sesudah mencari perlu lompat ke tab berisi hasil. */
+  const [teksCari, setTeksCari] = useState(cariDipilih ?? '');
+  useEffect(() => setTeksCari(cariDipilih ?? ''), [cariDipilih]);
+  const lompatKeHasil = useRef(false);
+  const totalHasilCari = TABS.reduce((n, t) => n + (jumlahTab[t] ?? 0), 0);
+  useEffect(() => {
+    if (!lompatKeHasil.current || !cariDipilih) return;
+    lompatKeHasil.current = false;
+    if ((jumlahTab[tab] ?? 0) > 0) return;
+    const tujuan = TABS.find((t) => (jumlahTab[t] ?? 0) > 0);
+    if (tujuan) pindah(alamatDengan({ tab: tujuan }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cariDipilih, jumlahTab, tab]);
 
   /**
    * PEMERIKSAAN DIRI: jumlah seluruh tab harus sama dengan jumlah lamaran.
@@ -1459,6 +1475,8 @@ export default function LamaranList({
     urut?: 'baru' | 'lama';
     /** `null` = hapus saringan (semua posisi). */
     posisi?: string | null;
+    /** Pencarian (F1). `null` = hapus; ikut terbawa saat pindah tab, seperti posisi. */
+    cari?: string | null;
     /** Urutan menurut CV dibuka, tab Lolos CV saja. `null` = urutan bawaan. */
     dibuka?: 'baru' | 'lama' | null;
     /** Chip keadaan (20 Oktober 2026). `null` = Semua. */
@@ -1477,6 +1495,8 @@ export default function LamaranList({
      */
     const posisiTujuan = ubah.posisi === undefined ? posisiDipilih : ubah.posisi;
     if (posisiTujuan) q.set('posisi', posisiTujuan);
+    const cariTujuan = ubah.cari === undefined ? cariDipilih : ubah.cari;
+    if (cariTujuan) q.set('cari', cariTujuan);
     /**
      * Berpindah tab SELALU kembali ke halaman satu.
      *
@@ -1503,7 +1523,7 @@ export default function LamaranList({
     const keadaanTujuan =
       ubah.keadaan !== undefined
         ? ubah.keadaan
-        : (ubah.tab && ubah.tab !== tab) || ubah.posisi !== undefined
+        : (ubah.tab && ubah.tab !== tab) || ubah.posisi !== undefined || ubah.cari !== undefined
           ? null
           : keadaanDipilih;
     // Tab Interview juga bersaringan keadaan (9j Tahap 4) — dulu terlewat di sini,
@@ -1516,7 +1536,7 @@ export default function LamaranList({
     const lencanaTujuan =
       ubah.lencana !== undefined
         ? ubah.lencana
-        : (ubah.tab && ubah.tab !== tab) || ubah.posisi !== undefined
+        : (ubah.tab && ubah.tab !== tab) || ubah.posisi !== undefined || ubah.cari !== undefined
           ? null
           : lencanaDipilih;
     if (lencanaTujuan && tabTujuan === 'PSIKOTES') q.set('lencana', lencanaTujuan);
@@ -1525,7 +1545,7 @@ export default function LamaranList({
     const alasanTujuan =
       ubah.alasan !== undefined
         ? ubah.alasan
-        : (ubah.tab && ubah.tab !== tab) || ubah.posisi !== undefined
+        : (ubah.tab && ubah.tab !== tab) || ubah.posisi !== undefined || ubah.cari !== undefined
           ? null
           : alasanDipilih;
     if (alasanTujuan && tabTujuan === 'TIDAK_LOLOS') q.set('alasan', alasanTujuan);
@@ -3632,6 +3652,52 @@ export default function LamaranList({
           digeser ke samping, tidak turun ke baris kedua — kalau turun, tabel di
           bawahnya bergeser setiap pindah tab. */}
       <div className="flex h-10 flex-nowrap items-center gap-2 overflow-x-auto overflow-y-hidden [&>*]:shrink-0">
+          {/* PENCARIAN (F1, 23 November 2026): nama, email, nomor HP — di SEMUA
+              tab. Server yang menyaring (alamat `?cari=`), jadi angka tiap tab
+              ikut berubah; sesudah mencari, halaman lompat ke tab pertama yang
+              berisi hasil kalau tab ini kosong. */}
+          <form
+            role="search"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const v = teksCari.trim();
+              setPilih([]);
+              lompatKeHasil.current = Boolean(v);
+              pindah(alamatDengan({ cari: v || null, hal: 1 }));
+            }}
+            className="flex items-center gap-1"
+          >
+            <input
+              type="search"
+              value={teksCari}
+              onChange={(e) => setTeksCari(e.target.value)}
+              placeholder="Cari nama, email, atau nomor HP"
+              aria-label="Cari kandidat (nama, email, atau nomor HP)"
+              maxLength={80}
+              className={`${KELAS_ISIAN} w-64 py-1.5 ${cariDipilih ? 'border-brand-600 bg-brand-100' : ''}`}
+            />
+            <button type="submit" className={kelasTombol('sekunder', 'kecil')}>
+              Cari
+            </button>
+            {cariDipilih && (
+              <button
+                type="button"
+                onClick={() => {
+                  setTeksCari('');
+                  setPilih([]);
+                  pindah(alamatDengan({ cari: null, hal: 1 }));
+                }}
+                className={kelasTombol('sekunder', 'kecil')}
+                aria-label="Hapus pencarian"
+              >
+                ✕
+              </button>
+            )}
+            {cariDipilih && totalHasilCari === 0 && (
+              <span className="text-meta font-medium text-amber-800">Tidak ditemukan di tab mana pun</span>
+            )}
+          </form>
+          <span aria-hidden className="h-6 w-px bg-zinc-200" />
           {/*
             SARINGAN POSISI (14 September 2026, permintaan HRD). Sejak mockup
             Oktober 2026 ia berdiri di baris ini, bukan di kepala kolom Posisi —
