@@ -291,7 +291,8 @@ export default function JendelaSesuaikanTes({
                   type="button"
                   // Tes yang sudah dimulai tetap ikut walau tidak ada di paket.
                   onClick={() => setPilih([...new Set([...kodePaket, ...data.terkunci])])}
-                  className="text-meta font-medium text-jendela-hijau underline-offset-2 hover:underline"
+                  // T14 (23 November 2026): tombol sungguhan, bukan tautan teks kecil yang tidak terlihat.
+                  className={kelasTombol('sekunder', 'kecil')}
                 >
                   Samakan dengan paket lowongan
                 </button>

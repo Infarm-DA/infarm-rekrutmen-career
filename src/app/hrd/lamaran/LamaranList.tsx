@@ -2434,12 +2434,9 @@ export default function LamaranList({
   const diTabIni = (b: ButirAntrean) => (b.tab ?? tab) === tab;
   const butirTab = antrean?.butir.filter(diTabIni) ?? [];
   const antreanTab: Antrean | null = antrean && butirTab.length > 0 ? { ...antrean, butir: butirTab } : null;
-  // T018: butir yang belum dibuka di tab LAIN, per tab.
-  const antreanTabLain = Object.entries(
-    (antrean?.butir ?? [])
-      .filter((b) => !diTabIni(b) && b.kirimanId && !b.dibukaPada && !b.alasan && b.tab)
-      .reduce<Record<string, number>>((n, b) => ({ ...n, [b.tab as string]: (n[b.tab as string] ?? 0) + 1 }), {}),
-  ) as [TabLamaran, number][];
+  // T13 (23 November 2026, keputusan pemilik): pengingat antrean tab LAIN (T018)
+  // dibuang — satu sub-tab hanya menampilkan antreannya sendiri. Tombolnya mirip
+  // tombol antrean tab ini tapi memindahkan halaman, dan itu membingungkan.
   const [antreanMemuat, setAntreanMemuat] = useState(false);
 
   /**
@@ -3745,6 +3742,27 @@ export default function LamaranList({
               }}
             />
           )}
+          {/* ANTREAN WHATSAPP tab ini, SEJAJAR saringan (T13, 23 November 2026,
+              keputusan pemilik) — dulu baris sendiri di bawah saringan, yang
+              mendorong tabel ke bawah. Hanya antrean tab ini; di layar sempit baris
+              saringan bergulir mendatar (flex-nowrap), tombolnya tidak terpotong. */}
+          {antreanTab && !antreanTerbuka && (
+            <>
+              <span aria-hidden className="h-6 w-px bg-zinc-200" />
+              <button
+                onClick={() => {
+                  // Dibaca ulang dari server setiap kali dibuka lagi (H7b) —
+                  // keadaan kandidat bisa berubah selama jendelanya tertutup.
+                  void muatAntrean();
+                  setAntreanTerbuka(true);
+                }}
+                className={kelasTombol('sekunder', 'kecil')}
+              >
+                Antrean WhatsApp: {antreanTab.butir.filter((b) => b.dibukaPada).length} dari{' '}
+                {antreanTab.butir.filter((b) => b.kirimanId && (b.dibukaPada || !b.alasan)).length} dibuka — lanjutkan
+              </button>
+            </>
+          )}
           {tampil.length > 0 && (
           <>
           {/**
@@ -3851,35 +3869,6 @@ export default function LamaranList({
           )}
       </div>
 
-      {/* ANTREAN WHATSAPP di baris sendiri (temuan 5.3, 18 November 2026): di
-          1366 px baris saringan di atas tidak memuat dua tautan antrean tab lain
-          + tombol antrean tab ini, dan tombol terakhir terpotong. Baris ini
-          boleh membungkus. Ada-tidaknya sama di semua tab (antrean tab lain
-          tampil di tab mana pun), jadi tabel tidak bergeser saat pindah tab. */}
-      {(antreanTabLain.length > 0 || (antreanTab && !antreanTerbuka)) && (
-        <div className="flex flex-wrap items-center gap-2">
-          {/* T018: antrean di tab lain tidak hilang dari pandangan — tautan ke tabnya. */}
-          {antreanTabLain.map(([t, n]) => (
-            <Link key={t} href={`/hrd/lamaran?tab=${t}&antrean=1`} className={kelasTombol('sekunder', 'kecil')}>
-              Buka antrean WhatsApp · {tabLamaranLabel[t]?.text ?? t} ({n})
-            </Link>
-          ))}
-          {antreanTab && !antreanTerbuka && (
-            <button
-              onClick={() => {
-                // Dibaca ulang dari server setiap kali dibuka lagi (H7b) —
-                // keadaan kandidat bisa berubah selama jendelanya tertutup.
-                void muatAntrean();
-                setAntreanTerbuka(true);
-              }}
-              className={kelasTombol('sekunder', 'kecil')}
-            >
-              Antrean WhatsApp tab ini: {antreanTab.butir.filter((b) => b.dibukaPada).length} dari{' '}
-              {antreanTab.butir.filter((b) => b.kirimanId && (b.dibukaPada || !b.alasan)).length} dibuka — lanjutkan
-            </button>
-          )}
-        </div>
-      )}
 
       {/**
        * Tingginya dibatasi ±20 baris lalu bergulir SENDIRI (permintaan HRD).
