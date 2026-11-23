@@ -23,6 +23,7 @@ import {
   tanggalWib,
 } from '../src/lib/template-wa';
 import { bacaTautanSow } from '../src/lib/sow';
+import { kunciNomor, petaNomorSama } from '../src/lib/nomor-sama';
 import { bacaKontakHrd, kontakMasihDummy, masalahKontakHrd } from '../src/lib/kontak-hrd';
 import {
   CONTOH_PRESCREENING_WA,
@@ -479,6 +480,28 @@ sama('nomor dummy dikenali', kontakMasihDummy({ whatsapp: '0812-3456-7890' }).le
 sama('nomor lain bukan dummy', kontakMasihDummy({ whatsapp: '0812-9999-0000' }).length, 0);
 // Peringatan rilis (BUKAN kegagalan): nomor dummy di berkas repo harus diganti sebelum rilis.
 for (const w of kontakMasihDummy()) console.log(`  !!   PERINGATAN RILIS: ${w}`);
+console.log('');
+
+// T05 (23 November 2026): "Nomor sama dengan …" — nomor dinormalkan bacaNomor(), orang yang sama tidak dihitung.
+console.log('Nomor sama (T05)');
+sama('08… = +62… = 62… setelah dinormalkan', [kunciNomor('0813-2222-0002'), kunciNomor('+62 813 2222 0002'), kunciNomor('6281322220002')], ['6281322220002', '6281322220002', '6281322220002']);
+sama('nomor tidak terbaca tidak dibandingkan', kunciNomor('021 555 1234'), null);
+{
+  const budi = { id: 'b', nama: 'Budi', email: 'budi@contoh.test', nomor: '0813-2222-0002' };
+  const dedi = { id: 'd', nama: 'Dedi', email: 'dedi@contoh.test', nomor: '+6281322220002' };
+  const budi2 = { id: 'b2', nama: 'Budi', email: ' BUDI@contoh.test ', nomor: '081322220002' };
+  const eka = { id: 'e', nama: 'Eka', email: null, nomor: '0813 2222 0002' };
+  const lain = { id: 'x', nama: 'Lain', email: 'x@contoh.test', nomor: '0812-0000-1111' };
+  const p = petaNomorSama([budi, dedi, lain], [budi, dedi, budi2, lain]);
+  sama('Budi bertanda: nomornya sama dengan Dedi', p.b?.teks, 'Nomor sama dengan Dedi');
+  sama('Dedi bertanda: Budi disebut SATU kali (dua lamaran, satu email)', p.d?.teks, 'Nomor sama dengan Budi');
+  sama('nomor lain tidak bertanda', p.x, undefined);
+  sama('orang yang sama (email sama, beda huruf besar & spasi) tidak dihitung', petaNomorSama([budi], [budi, budi2]).b, undefined);
+  sama('dirinya sendiri tidak dihitung', petaNomorSama([budi], [budi]).b, undefined);
+  sama('lebih dari satu orang: "dan N lainnya"', petaNomorSama([budi], [budi, dedi, eka]).b?.teks, 'Nomor sama dengan Dedi dan 1 lainnya');
+  sama('tanpa email dianggap orang lain', petaNomorSama([eka], [eka, budi]).e?.teks, 'Nomor sama dengan Budi');
+  sama('keterangan menyuruh memastikan nomor', p.b?.judul.endsWith('Pastikan nomornya benar sebelum mengirim WhatsApp.'), true);
+}
 console.log('');
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);

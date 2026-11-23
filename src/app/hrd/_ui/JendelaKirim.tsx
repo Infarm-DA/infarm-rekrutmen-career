@@ -5,6 +5,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import Modal from './Modal';
 import KonfirmasiKirim from './KonfirmasiKirim';
 import { Lencana } from './Lencana';
+import type { NomorSama } from '@/lib/nomor-sama';
 import UbahTesKirim, { type TesPilihan } from './UbahTesKirim';
 import { KELAS_ISIAN } from './Isian';
 import { KotakPeringatan } from './KotakPeringatan';
@@ -176,6 +177,15 @@ export function EmailPembeda({ nama, email, kembar }: { nama: string; email: str
   return <span className="text-meta font-normal text-jendela-abu">({email})</span>;
 }
 
+/** T05 (23 November 2026): nomor WhatsApp sama dengan lamaran aktif orang lain. Peringatan, tidak memblokir. */
+function LencanaNomorSama({ n }: { n: NomorSama }) {
+  return (
+    <Lencana nada="amber" title={n.judul}>
+      {n.teks}
+    </Lencana>
+  );
+}
+
 export type ButirAntrean = {
   kirimanId: string | null;
   lamaranId: string;
@@ -254,8 +264,11 @@ export default function JendelaKirim({
   onAntrean,
   ulang = false,
   cekNama = [],
+  nomorSama = {},
   ubahData,
 }: {
+  /** T05: penerima yang nomor WhatsApp-nya sama dengan lamaran aktif orang lain (lamaranId → tanda). */
+  nomorSama?: Record<string, NomorSama>;
   /** Penerima bertanda "cek nama" (26 Oktober 2026) — peringatan, tidak menghalangi. */
   cekNama?: { id: string; nama: string }[];
   /** Tautan "Ubah data" di peringatan cek nama. */
@@ -837,6 +850,7 @@ export default function JendelaKirim({
                 (k.nomorMentah?.trim() ? 'nomor tidak terbaca' : 'belum ada nomor'))}
             {lowonganDipakai.length > 1 || !k.positionId ? ` · ${k.posisi ?? 'belum dipetakan'}` : ''}
           </span>
+          {saluran === 'WHATSAPP' && nomorSama[k.id] && <LencanaNomorSama n={nomorSama[k.id]} />}
           {k.halangan && <Lencana nada="amber">dilewati — {k.halangan}</Lencana>}
           {/* Ubah tes (12 November 2026): tes psikotes kandidat ini saja, atau
               jadikan paket lowongan. Hanya link psikotes PERTAMA. */}
@@ -2067,7 +2081,10 @@ export function AntreanWa({
   onDibuka,
   memuat = false,
   emailButir,
+  nomorSamaButir,
 }: {
+  /** T05: tanda "Nomor sama" per lamaran. Opsional. */
+  nomorSamaButir?: (lamaranId: string) => NomorSama | null;
   /**
    * Antrean sedang dibaca ulang dari server (putaran 5) — "Siapkan pesan"
    * ditahan sampai selesai, supaya pesan yang disiapkan tidak tertimpa hasil
@@ -2227,6 +2244,10 @@ export function AntreanWa({
                   <span className="block font-semibold text-jendela-teks">
                     {b.nama} <EmailPembeda nama={b.nama} email={emailButir?.(b.lamaranId)} kembar={kembarAntrean} />
                   </span>
+                  {(() => {
+                    const n = nomorSamaButir?.(b.lamaranId);
+                    return n ? <span className="mt-0.5 block"><LencanaNomorSama n={n} /></span> : null;
+                  })()}
                   <span className="block text-meta text-jendela-abu">
                     {b.posisi ?? '—'}
                     {/* Psikotes & undangan interview bisa bercampur di satu antrean (9j). */}

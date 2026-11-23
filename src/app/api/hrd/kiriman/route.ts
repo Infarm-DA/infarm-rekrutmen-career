@@ -46,6 +46,7 @@ import {
 import { isiTemplateKiriman, periksaTemplateKiriman } from '@/lib/template-kiriman';
 import { denganRiwayatLowongan } from '@/lib/riwayat-tahap';
 import { catatInterviewDibuka, pesanInterviewWa } from '@/lib/antrean-interview';
+import { nomorSamaUntuk } from '@/lib/nomor-sama-db';
 import {
   bahanPesanWa,
   catatDisiapkanWa,
@@ -286,8 +287,11 @@ export async function POST(req: Request) {
       case 'KIRIM':
         return NextResponse.json({ ok: true, ...(await kirimSatu(body, user.id)) });
 
-      case 'ANTREAN':
-        return NextResponse.json({ ok: true, ...(await antreanTersimpan(user.id, body.kenal ?? [])) });
+      case 'ANTREAN': {
+        const a = await antreanTersimpan(user.id, body.kenal ?? []);
+        // T05: tanda "Nomor sama" untuk butir yang barisnya mungkin tidak sedang termuat di halaman.
+        return NextResponse.json({ ok: true, ...a, nomorSama: await nomorSamaUntuk(a.butir.map((b) => b.lamaranId)) });
+      }
 
       case 'STATUS_KIRIM': {
         // Penandaan tidak lolos bisa tanpa kabar sama sekali ("Tidak dikabari"),

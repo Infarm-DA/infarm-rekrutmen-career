@@ -101,6 +101,7 @@ import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 import { pasangTautan } from '@/lib/naskah-undangan';
 import { isiTemplateKiriman, tulisGagalKirim } from '@/lib/template-kiriman';
 import { useSiap } from '@/app/_ui/useSiap';
+import type { NomorSama } from '@/lib/nomor-sama';
 
 export type LamaranItem = {
   id: string;
@@ -182,6 +183,8 @@ export type LamaranItem = {
   golonganAlasan: SaringAlasan;
   /** HRD sudah menyimpan Ubah data — tanda "cek nama" padam (26 Oktober 2026). */
   namaDicek: boolean;
+  /** T05: nomor WhatsApp sama dengan lamaran aktif orang lain — peringatan, tidak memblokir. */
+  nomorSama: NomorSama | null;
   /**
    * Tab tujuan kalau prescreening-nya diputuskan "Lanjut" — untuk tulisan tombol
    * "Lanjut ke …" di jendela tinjauan. Dihitung server dengan aturan tab.
@@ -2416,6 +2419,8 @@ export default function LamaranList({
    * selesai (S1b).
    */
   const [antrean, setAntrean] = useState<Antrean | null>(null);
+  /** T05: tanda "Nomor sama" untuk butir antrean yang barisnya tidak ada di halaman ini. */
+  const [nomorSamaAntrean, setNomorSamaAntrean] = useState<Record<string, NomorSama>>({});
   const [antreanTerbuka, setAntreanTerbuka] = useState(false);
   const antreanRef = useRef<Antrean | null>(null);
   antreanRef.current = antrean;
@@ -2486,13 +2491,14 @@ export default function LamaranList({
       body: JSON.stringify({ action: 'ANTREAN', kenal }),
     })
       .then((r) => (r.ok ? r.json() : null))
-      .catch(() => null)) as { butir?: ButirAntreanTersimpan[]; dilewati?: { kirimanId: string; alasan: string }[] } | null;
+      .catch(() => null)) as { butir?: ButirAntreanTersimpan[]; dilewati?: { kirimanId: string; alasan: string }[]; nomorSama?: Record<string, NomorSama> } | null;
     if (!json) {
       // Server tidak terjangkau: yang di memori dipertahankan apa adanya, dan
       // setiap butir tetap diperiksa server saat "Siapkan pesan" ditekan.
       if (baru.length > 0) setAntrean((a) => ({ judul: 'Antrean WhatsApp', butir: [...(a?.butir ?? []), ...baru] }));
       return;
     }
+    if (json.nomorSama) setNomorSamaAntrean(json.nomorSama);
     const dariServer = new Map((json.butir ?? []).map((b) => [b.kirimanId, b]));
     const dilewati = new Map((json.dilewati ?? []).map((d) => [d.kirimanId, d.alasan]));
     const hasil: ButirAntrean[] = [];
@@ -2616,6 +2622,15 @@ export default function LamaranList({
     setKeluarFor(null);
     setRincianFor(id);
     setSunting(true);
+  }
+  /** T05: tanda "Nomor sama" per penerima jendela kirim — dari baris halaman ini. */
+  function nomorSamaUntukIds(ids: (string | null | undefined)[]): Record<string, NomorSama> {
+    const hasil: Record<string, NomorSama> = {};
+    for (const id of ids) {
+      const n = id ? items.find((i) => i.id === id)?.nomorSama : null;
+      if (id && n) hasil[id] = n;
+    }
+    return hasil;
   }
   function peringatanCekNama(ids: (string | null | undefined)[]) {
     const d = cekNamaUntuk(ids);
@@ -5674,6 +5689,7 @@ export default function LamaranList({
           jenis={kirimFor.jenis}
           lamaranIds={kirimFor.ids}
           cekNama={cekNamaUntuk(kirimFor.ids)}
+          nomorSama={nomorSamaUntukIds(kirimFor.ids)}
           ubahData={ubahDataDariKirim}
           ulang={kirimFor.ulang !== undefined}
           tutup={() => {
@@ -6025,6 +6041,7 @@ export default function LamaranList({
           antrean={antreanTab}
           // T026: email pembeda nama kembar — dari baris yang termuat di halaman ini.
           emailButir={(id) => items.find((i) => i.id === id)?.applicantEmail ?? null}
+          nomorSamaButir={(id) => items.find((i) => i.id === id)?.nomorSama ?? nomorSamaAntrean[id] ?? null}
           // Pembaru tetap untuk antrean UTUH — `AntreanWa` mengubah butir per
           // kunci, jadi butir tab lain tidak tersentuh.
           ubah={setAntrean}
@@ -7018,6 +7035,13 @@ function susunStatus(it: LamaranItem, beda: string[], kini: number, baruTerkirim
       kelas: 'bg-amber-100 text-amber-800',
       judul: `Data diri yang diisi kandidat: ${beda.join(' & ')} berbeda dari lamarannya`,
     });
+  }
+  // "Nomor sama dengan …" (T05, 23 November 2026): peringatan saja, tidak memblokir.
+  // Lencana TETAP baris 2, bukan penanda: teksnya memuat nama orang lain dan
+  // sebagai penanda selalu terlipat ke "+N" — yang justru membuatnya tak terbaca.
+  // Lencana tetap boleh mengalah ("…"), teks utuh + keterangan di tooltip.
+  if (it.nomorSama) {
+    tetap2.push({ kunci: 'nomorsama', teks: it.nomorSama.teks, kelas: 'bg-amber-100 text-amber-800', judul: it.nomorSama.judul });
   }
   // "Cek nama" (26 Oktober 2026): peringatan saja, padam setelah Edit disimpan.
   if (perluCekNama({ nama: it.applicantName, email: it.applicantEmail, namaDicek: it.namaDicek })) {

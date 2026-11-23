@@ -2,6 +2,7 @@ import { ApplicationStatus, JenisSurat, JenisTautan, Prisma, SessionStatus } fro
 import { redirect } from 'next/navigation';
 import { prisma } from '@/lib/prisma';
 import { bacaLamaranLain, bacaLetakLamaran } from '@/lib/lamaran-ganda-baca';
+import { nomorSamaUntuk } from '@/lib/nomor-sama-db';
 import { LENCANA_BERCHIP, lencanaPsikotesLamaran, type LencanaPsikotes } from '@/lib/lencana-tes';
 import { namaTidakHadirSesi, ringkasPenilaianSesi } from '@/lib/lembar-kandidat';
 import { bolehPindahOffering, bolehTandaiTidakHadir } from '@/lib/interview-aksi';
@@ -1023,7 +1024,12 @@ export default async function LamaranPage({
 
   // Lamaran lain dari email yang sama (13 November 2026) — hanya baris di
   // halaman ini, tapi kembarannya dicari di SELURUH tabel dan tab mana pun.
-  const lamaranLain = await bacaLamaranLain(applications, paketPer, sekarang);
+  // T05 (23 November 2026): nomor WhatsApp sama dengan lamaran AKTIF orang lain —
+  // sekali untuk seluruh baris halaman ini, pasangannya dicari di seluruh tabel.
+  const [lamaranLain, nomorSama] = await Promise.all([
+    bacaLamaranLain(applications, paketPer, sekarang),
+    nomorSamaUntuk(applications.map((a) => a.id), paketPer, sekarang),
+  ]);
   // Tab Interview (9j): siapa yang menandai tidak hadir — hanya tab ini yang menampilkannya.
   const namaTidakHadir = tab === 'INTERVIEW' ? await namaTidakHadirSesi(idSesi) : new Map<string, string>();
 
@@ -1141,6 +1147,7 @@ export default async function LamaranPage({
     alasanTidakLolos: a.alasanTidakLolos,
     golonganAlasan: golonganAlasan(a.alasanTidakLolos, a.testSession?.status),
     namaDicek: a.namaDicekPada !== null,
+    nomorSama: nomorSama[a.id] ?? null,
     tabSesudahLanjut,
     tabSesudahLolosTes,
     tidakLolos: pilihTidakLolos(dasarTolak),
