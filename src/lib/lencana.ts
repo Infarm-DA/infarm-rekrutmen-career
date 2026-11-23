@@ -9,7 +9,8 @@
  *   netral  menunggu / sedang berjalan ("Belum dikirim", "Mengerjakan")
  *   amber   perlu perhatian ("belum dipetakan", "terkirim · belum dibuka")
  *   merah   bermasalah / mati ("Kedaluwarsa · belum mulai")
- *   cokelat Cadangan — satu hal, satu warna, di lencana dan tombolnya
+ *   cokelat Cadangan — sejak 23 November 2026 ORANYE (amber-300, lebih pekat dari
+ *           lencana "amber" perhatian); satu hal, satu warna, di lencana dan tombolnya. Nama kuncinya tetap
  *   biru    menunggu KEPUTUSAN HRD ("Perlu keputusan", tab Interview)
  *   bata    tidak hadir interview
  *
@@ -20,7 +21,7 @@ export const KELAS_LENCANA = {
   netral: 'bg-zinc-100 text-zinc-600',
   amber: 'bg-amber-100 text-amber-800',
   merah: 'bg-rose-100 text-rose-700',
-  cokelat: 'bg-soil-100 text-soil-600',
+  cokelat: 'bg-amber-300 text-amber-950',
   // Mockup tab Interview (9j, keputusan pemilik 5 November 2026): "Perlu
   // keputusan" biru (satu-satunya biru — lihat warna.ts) dan "Tidak hadir" bata.
   biru: 'bg-biru-100 text-biru-800',

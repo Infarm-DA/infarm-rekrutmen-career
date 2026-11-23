@@ -50,7 +50,7 @@ import { KELAS_ISIAN } from './Isian';
 
 const hasilLabel: Record<'LANJUT' | 'CADANGAN' | 'TIDAK_LOLOS', { text: string; cls: string }> = {
   LANJUT: { text: 'Lanjut', cls: 'bg-brand-100 text-brand-800' },
-  CADANGAN: { text: 'Cadangan', cls: 'bg-soil-100 text-soil-600' },
+  CADANGAN: { text: 'Cadangan', cls: 'bg-amber-300 text-amber-950' },
   TIDAK_LOLOS: { text: 'Tidak lolos', cls: 'bg-zinc-100 text-zinc-600' },
 };
 

@@ -2366,7 +2366,8 @@ console.log('\nTombol yang dibuang dari tab Psikotes & Tes teknis (9h butir 2):'
 {
   const th = readFileSync('src/app/hrd/_ui/TinjauHasilTes.tsx', 'utf8');
   const ll = readFileSync('src/app/hrd/lamaran/LamaranList.tsx', 'utf8');
-  sesuai('Tinjau hasil: tautan Hitung ulang hanya kalau admin', th.includes('{admin && tesAktif.resultId && (') && th.includes('Hitung ulang ↗'), true);
+  // 23 November 2026: tautannya di dalam tombol "Perhitungan" — tetap hanya untuk admin.
+  sesuai('Tinjau hasil: tautan Hitung ulang hanya kalau admin', th.includes('hrefHitungUlang={admin && tesAktif.resultId ?') && th.includes('Hitung ulang ↗'), true);
   sesuai('Tinjau hasil: admin bawaan false', th.includes('admin = false,'), true);
   sesuai('Progress rekrutmen meneruskan peran dari guard', ll.includes('admin={adminSaya}'), true);
 }
@@ -2644,8 +2645,9 @@ console.log('\nTombol yang dibuang dari tab Psikotes & Tes teknis (9h butir 2):'
   const kerangka = ll.slice(ll.indexOf('{memuat ? ('), ll.indexOf(') : (', ll.indexOf('{memuat ? (')));
   sesuai('tabel pakem: baris kerangka "sedang memuat" memakai kolom yang sama', kerangka.includes('KOLOM_PAKEM.map((k) => (') && kerangka.includes('h-[78px]'), true);
   sesuai('tabel pakem: tinggi area tabel tetap + ruang scrollbar', ll.includes('h-[669px] overflow-auto [container-type:inline-size] [scrollbar-gutter:stable]'), true);
-  sesuai('tabel pakem: baris bilah 54px selalu ada', ll.includes('<div className="h-[54px]">'), true);
-  sesuai('tabel pakem: baris saringan satu baris setinggi tetap (tabel tidak turun)', ll.includes('flex h-10 flex-nowrap items-center gap-2 overflow-x-auto'), true);
+  // 23 November 2026 (keputusan pemilik): satu slot 54 px — bilah massal ATAU baris saringan.
+  sesuai('tabel pakem: slot 54px = bilah massal atau baris saringan', ll.includes('<div className="h-[54px]">') && ll.includes('{terpilih.length > 0 ? ('), true);
+  sesuai('tabel pakem: baris saringan satu baris setinggi tetap (tabel tidak turun)', ll.includes('flex h-[54px] flex-nowrap items-center gap-2 overflow-x-auto'), true);
   sesuai('tombol Offering dipendekkan ("Catat jawaban")', ll.includes("'Catat jawaban penawaran'"), false);
   sesuai('tombol utama baris memakai ukuran mockup', ll.includes("utama?.gambar(kelasTombol('utama', 'baris'))"), true);
   // Ikon catatan di samping nama (5 November 2026): di baris nama yang sama, tanpa baris tambahan.

@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Pil } from '../_ui/Panel';
 import { KELAS_LENCANA, type NadaLencana } from '@/lib/lencana';
-import { IconCatatan, IconGanda, IconUnduh } from '../_ui/Icons';
+import { IconCari, IconCatatan, IconGanda, IconUnduh } from '../_ui/Icons';
 import { lainBerjalan, ringkasGanda, type LamaranLain } from '@/lib/lamaran-ganda';
 import { JARAK, LEBAR_STATUS, lebarLencana, susunPenanda, type Penanda } from '@/lib/penanda-status';
 import JendelaJadwal, { type SasaranJadwal } from '../_ui/JendelaJadwal';
@@ -388,7 +388,7 @@ const statusLabel: Record<LamaranItem['status'], { text: string; cls: string }> 
   // (29 Agustus 2026). Mengganti nilai enum Postgres butuh migrasi dan memutus
   // baris lama yang sudah tercatat — dan tidak ada yang didapat dari itu.
   // Cokelat, satu warna dengan Cadangan di mana pun (mockup Oktober 2026).
-  ON_HOLD: { text: 'Cadangan', cls: 'bg-soil-100 text-soil-600' },
+  ON_HOLD: { text: 'Cadangan', cls: 'bg-amber-300 text-amber-950' },
   IGNORED: { text: 'Tidak lolos', cls: 'bg-zinc-100 text-zinc-600' },
   MENGUNDURKAN_DIRI: { text: 'Mengundurkan diri', cls: 'bg-zinc-100 text-zinc-600' },
 };
@@ -3221,6 +3221,7 @@ export default function LamaranList({
               kunci: k,
               pemisahSebelum: TERTUTUP.has(k) && (i === 0 || !TERTUTUP.has(daftar[i - 1])),
               teks: tabLamaranLabel[k].text,
+              judul: tabLamaranLabel[k].keterangan,
               href: alamatDengan({ tab: k }),
               jumlah: jumlah(k),
               menunggu: perluTinjau(k) > 0,
@@ -3279,12 +3280,141 @@ export default function LamaranList({
         </p>
       )}
 
-      {/* BARIS BILAH 54px yang SELALU ADA (tabel pakem 9j, keputusan pemilik
-          5 November 2026): tanpa centangan isinya satu kalimat tentang tab yang
-          sedang dibuka; begitu ada yang dicentang, bilah aksi massal mengisi
-          tempat yang SAMA — tabel di bawahnya tidak terdorong. */}
-      <div className="h-[54px]">
+
+      {error && (
+        <p className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-isi text-rose-700">
+          {error}
+        </p>
+      )}
+      {dilewati && (
+        <p className={`${KELAS_PERINGATAN} px-3.5 py-3 text-isi`} role="status">
+          {dilewati}
+        </p>
+      )}
+      {terputus && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-isi text-amber-900" role="alert">
+          <p>
+            <strong>
+              Pengiriman {terputus.catatan.sebutan} yang dimulai{' '}
+              {new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' }).format(
+                new Date(terputus.catatan.mulai),
+              )}{' '}
+              terputus di tengah.
+            </strong>{' '}
+            Menurut catatan server:
+          </p>
+          <p className="mt-1">
+            Sudah diproses: {terputus.sudah.length > 0 ? terputus.sudah.join(', ') : 'belum ada'}.
+          </p>
+          <p className="mt-0.5">
+            <strong>Belum</strong> (tetap “belum dikirim”):{' '}
+            {terputus.belum.length > 0 ? terputus.belum.map((k) => k.nama).join(', ') : 'tidak ada'}.
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {terputus.belum.length > 0 && terputus.catatan.jenis !== 'PENOLAKAN' && (
+              <button
+                type="button"
+                onClick={() => {
+                  const j = terputus.catatan.jenis as 'PRESCREENING' | 'PSIKOTES' | 'PRESCREENING_WA';
+                  setKirimFor({ jenis: j, ids: terputus.belum.map((k) => k.id) });
+                  hapusCatatanKirim();
+                  setTerputus(null);
+                }}
+                className={kelasTombol('utama', 'kecil')}
+              >
+                Kirim ke yang belum
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                hapusCatatanKirim();
+                setTerputus(null);
+              }}
+              className={kelasTombol('sekunder', 'kecil')}
+            >
+              Tutup catatan
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Sesudah lompatan dari keping lamaran ganda: jalan pulang ke tab asal.
+          `router.back()` mengembalikan halaman, saringan, dan urutannya persis —
+          semuanya ada di alamat sebelumnya. */}
+      {sorot && dariTab && (
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-isi text-amber-900">
+          <span>Menampilkan lamaran lain dari email yang sama — barisnya disorot.</span>
+          <button
+            type="button"
+            onClick={() => (window.history.length > 1 ? router.back() : router.push(`/hrd/lamaran?tab=${dariTab}`))}
+            className="font-medium text-brand-600 underline transition hover:text-brand-750"
+          >
+            ← Kembali ke {tabLamaranLabel[dariTab].text}
+          </button>
+        </p>
+      )}
+
+      {notice && (
+        <p className="rounded-xl border border-brand-200 bg-brand-25 px-3.5 py-3 text-isi text-brand-800">
+          {notice}
+        </p>
+      )}
+
+      {/**
+       * Daftar lamaran berbentuk TABEL (29 Agustus 2026).
+       *
+       * Sebelumnya tiap lamaran satu kartu setinggi ±140px: nama beserta
+       * lencananya di baris pertama, lalu delapan keterangan berlabel yang
+       * mengalir memanjang, lalu tombolnya. Bentuk itu terbaca enak untuk SATU
+       * orang — dan screening justru berarti membandingkan banyak orang
+       * berturut-turut. Pada kartu, tiap keterangan berhenti di tempat yang
+       * berbeda-beda tergantung panjang nama dan posisinya, jadi mata harus
+       * mencari kolomnya lagi di tiap baris.
+       *
+       * Yang TIDAK muat jadi kolom tidak dibuang, melainkan pindah ke baris
+       * rincian di bawah tiap baris: subjek email, siapa yang menarik, isi
+       * emailnya, dan tautan ke sumbernya.
+       *
+       * Bergulir mendatar di layar sempit (`overflow-x-auto`) — bukan
+       * membungkus. Kolom yang membungkus ke baris berikutnya berhenti jadi
+       * kolom, dan tabel yang setengah membungkus lebih sulit dibaca daripada
+       * kartu yang tidak pernah berpura-pura jadi tabel.
+       *
+       * **Tabelnya TETAP tergambar walau tabnya kosong** (29 Agustus 2026).
+       * Sebelumnya seluruh tabel diganti satu kalimat di tengah kotak putih,
+       * dan akibatnya tiap berpindah ke tab yang kosong, kepala kolomnya ikut
+       * hilang — lalu muncul lagi di tab berikutnya. Bilah tab yang isinya
+       * berganti-ganti bentuk membuat orang ragu apakah ia sedang melihat
+       * layar yang sama.
+       */}
+      {/**
+       * Pemilih jumlah baris (11 September 2026, permintaan HRD).
+       *
+       * Ditaruh DI ATAS tabel, bukan di bawahnya: yang memilih 100 melakukannya
+       * sebelum membaca, bukan sesudah menggulir sampai habis.
+       *
+       * Angkanya disebut apa adanya — "20 dari 198" — supaya batasnya tidak
+       * pernah terbaca sebagai "sudah semuanya". Itu kekeliruan yang persis sama
+       * dengan yang baru dibetulkan pada jendela pemuatan halaman.
+       */}
+      {/**
+       * BARIS SARINGAN di atas tabel (mockup Oktober 2026): Posisi, urutan, lalu
+       * jumlah baris di ujung kanan. Penghitung "baris x–y dari z" pindah ke
+       * kaki kartu tabel, tempat mockup menaruhnya.
+       */}
+      {/* SATU baris setinggi tetap (tabel pakem 9j): chip yang tidak muat
+          digeser ke samping, tidak turun ke baris kedua — kalau turun, tabel di
+          bawahnya bergeser setiap pindah tab. */}
+      {/* SATU slot 54 px (23 November 2026, keputusan pemilik — mockup papan 2–3):
+          tanpa centangan isinya baris saringan; begitu ada yang dicentang, bilah
+          massal menggantikannya di tempat yang SAMA, jadi tabel tidak bergeser.
+          Saringan memang mengosongkan centangan setiap kali diganti, jadi
+          menyembunyikannya selagi mencentang tidak mengambil apa pun. Kalimat
+          keterangan tab pindah ke tooltip nama sub-tab. 54 px juga memberi ruang
+          bilah gulir di layar sempit tanpa memotong kotak isian. */}
       {terpilih.length > 0 ? (
+      <div className="h-[54px]">
         <>
           {/* WhatsApp dan pembuatan link tes sengaja TIDAK ada di sini. Yang
               pertama harus satu per satu karena yang menekan kirim manusia; yang
@@ -3517,141 +3647,9 @@ export default function LamaranList({
 
           {/* Panel "Tidak lolos" massal lama DIGANTI jendela Tidak lolos berpilihan kabar (20 Oktober 2026). */}
         </>
-      ) : (
-        <div className="flex h-full items-center">
-          <p className="m-0 truncate text-isi text-zinc-700" title={tabLamaranLabel[tab].keterangan}>
-            {tabLamaranLabel[tab].keterangan}
-          </p>
-        </div>
-      )}
       </div>
-
-      {error && (
-        <p className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-isi text-rose-700">
-          {error}
-        </p>
-      )}
-      {dilewati && (
-        <p className={`${KELAS_PERINGATAN} px-3.5 py-3 text-isi`} role="status">
-          {dilewati}
-        </p>
-      )}
-      {terputus && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-isi text-amber-900" role="alert">
-          <p>
-            <strong>
-              Pengiriman {terputus.catatan.sebutan} yang dimulai{' '}
-              {new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' }).format(
-                new Date(terputus.catatan.mulai),
-              )}{' '}
-              terputus di tengah.
-            </strong>{' '}
-            Menurut catatan server:
-          </p>
-          <p className="mt-1">
-            Sudah diproses: {terputus.sudah.length > 0 ? terputus.sudah.join(', ') : 'belum ada'}.
-          </p>
-          <p className="mt-0.5">
-            <strong>Belum</strong> (tetap “belum dikirim”):{' '}
-            {terputus.belum.length > 0 ? terputus.belum.map((k) => k.nama).join(', ') : 'tidak ada'}.
-          </p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {terputus.belum.length > 0 && terputus.catatan.jenis !== 'PENOLAKAN' && (
-              <button
-                type="button"
-                onClick={() => {
-                  const j = terputus.catatan.jenis as 'PRESCREENING' | 'PSIKOTES' | 'PRESCREENING_WA';
-                  setKirimFor({ jenis: j, ids: terputus.belum.map((k) => k.id) });
-                  hapusCatatanKirim();
-                  setTerputus(null);
-                }}
-                className={kelasTombol('utama', 'kecil')}
-              >
-                Kirim ke yang belum
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                hapusCatatanKirim();
-                setTerputus(null);
-              }}
-              className={kelasTombol('sekunder', 'kecil')}
-            >
-              Tutup catatan
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Sesudah lompatan dari keping lamaran ganda: jalan pulang ke tab asal.
-          `router.back()` mengembalikan halaman, saringan, dan urutannya persis —
-          semuanya ada di alamat sebelumnya. */}
-      {sorot && dariTab && (
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-isi text-amber-900">
-          <span>Menampilkan lamaran lain dari email yang sama — barisnya disorot.</span>
-          <button
-            type="button"
-            onClick={() => (window.history.length > 1 ? router.back() : router.push(`/hrd/lamaran?tab=${dariTab}`))}
-            className="font-medium text-brand-600 underline transition hover:text-brand-750"
-          >
-            ← Kembali ke {tabLamaranLabel[dariTab].text}
-          </button>
-        </p>
-      )}
-
-      {notice && (
-        <p className="rounded-xl border border-brand-200 bg-brand-25 px-3.5 py-3 text-isi text-brand-800">
-          {notice}
-        </p>
-      )}
-
-      {/**
-       * Daftar lamaran berbentuk TABEL (29 Agustus 2026).
-       *
-       * Sebelumnya tiap lamaran satu kartu setinggi ±140px: nama beserta
-       * lencananya di baris pertama, lalu delapan keterangan berlabel yang
-       * mengalir memanjang, lalu tombolnya. Bentuk itu terbaca enak untuk SATU
-       * orang — dan screening justru berarti membandingkan banyak orang
-       * berturut-turut. Pada kartu, tiap keterangan berhenti di tempat yang
-       * berbeda-beda tergantung panjang nama dan posisinya, jadi mata harus
-       * mencari kolomnya lagi di tiap baris.
-       *
-       * Yang TIDAK muat jadi kolom tidak dibuang, melainkan pindah ke baris
-       * rincian di bawah tiap baris: subjek email, siapa yang menarik, isi
-       * emailnya, dan tautan ke sumbernya.
-       *
-       * Bergulir mendatar di layar sempit (`overflow-x-auto`) — bukan
-       * membungkus. Kolom yang membungkus ke baris berikutnya berhenti jadi
-       * kolom, dan tabel yang setengah membungkus lebih sulit dibaca daripada
-       * kartu yang tidak pernah berpura-pura jadi tabel.
-       *
-       * **Tabelnya TETAP tergambar walau tabnya kosong** (29 Agustus 2026).
-       * Sebelumnya seluruh tabel diganti satu kalimat di tengah kotak putih,
-       * dan akibatnya tiap berpindah ke tab yang kosong, kepala kolomnya ikut
-       * hilang — lalu muncul lagi di tab berikutnya. Bilah tab yang isinya
-       * berganti-ganti bentuk membuat orang ragu apakah ia sedang melihat
-       * layar yang sama.
-       */}
-      {/**
-       * Pemilih jumlah baris (11 September 2026, permintaan HRD).
-       *
-       * Ditaruh DI ATAS tabel, bukan di bawahnya: yang memilih 100 melakukannya
-       * sebelum membaca, bukan sesudah menggulir sampai habis.
-       *
-       * Angkanya disebut apa adanya — "20 dari 198" — supaya batasnya tidak
-       * pernah terbaca sebagai "sudah semuanya". Itu kekeliruan yang persis sama
-       * dengan yang baru dibetulkan pada jendela pemuatan halaman.
-       */}
-      {/**
-       * BARIS SARINGAN di atas tabel (mockup Oktober 2026): Posisi, urutan, lalu
-       * jumlah baris di ujung kanan. Penghitung "baris x–y dari z" pindah ke
-       * kaki kartu tabel, tempat mockup menaruhnya.
-       */}
-      {/* SATU baris setinggi tetap (tabel pakem 9j): chip yang tidak muat
-          digeser ke samping, tidak turun ke baris kedua — kalau turun, tabel di
-          bawahnya bergeser setiap pindah tab. */}
-      <div className="flex h-10 flex-nowrap items-center gap-2 overflow-x-auto overflow-y-hidden [&>*]:shrink-0">
+      ) : (
+      <div className="flex h-[54px] flex-nowrap items-center gap-2 overflow-x-auto overflow-y-hidden [&>*]:shrink-0">
           {/* PENCARIAN (F1, 23 November 2026): nama, email, nomor HP — di SEMUA
               tab. Server yang menyaring (alamat `?cari=`), jadi angka tiap tab
               ikut berubah; sesudah mencari, halaman lompat ke tab pertama yang
@@ -3667,18 +3665,19 @@ export default function LamaranList({
             }}
             className="flex items-center gap-1"
           >
-            <input
-              type="search"
-              value={teksCari}
-              onChange={(e) => setTeksCari(e.target.value)}
-              placeholder="Cari nama, email, atau nomor HP"
-              aria-label="Cari kandidat (nama, email, atau nomor HP)"
-              maxLength={80}
-              className={`${KELAS_ISIAN} w-64 py-1.5 ${cariDipilih ? 'border-brand-600 bg-brand-100' : ''}`}
-            />
-            <button type="submit" className={kelasTombol('sekunder', 'kecil')}>
-              Cari
-            </button>
+            <label className="relative flex items-center">
+              <IconCari className="pointer-events-none absolute left-2.5 h-4 w-4 text-zinc-400" />
+              <input
+                type="search"
+                value={teksCari}
+                onChange={(e) => setTeksCari(e.target.value)}
+                placeholder="Cari nama, email, HP"
+                aria-label="Cari kandidat (nama, email, atau nomor HP) — tekan Enter"
+                title="Tekan Enter untuk mencari di semua tab"
+                maxLength={80}
+                className={`${KELAS_ISIAN} w-52 py-1.5 pl-8 ${cariDipilih ? 'border-brand-600 bg-brand-100' : ''}`}
+              />
+            </label>
             {cariDipilih && (
               <button
                 type="button"
@@ -3824,7 +3823,7 @@ export default function LamaranList({
                 }}
                 className={kelasTombol('sekunder', 'kecil')}
               >
-                Antrean WhatsApp: {antreanTab.butir.filter((b) => b.dibukaPada).length} dari{' '}
+                Antrean WA: {antreanTab.butir.filter((b) => b.dibukaPada).length}/
                 {antreanTab.butir.filter((b) => b.kirimanId && (b.dibukaPada || !b.alasan)).length} dibuka — lanjutkan
               </button>
             </>
@@ -3934,6 +3933,7 @@ export default function LamaranList({
           </>
           )}
       </div>
+      )}
 
 
       {/**

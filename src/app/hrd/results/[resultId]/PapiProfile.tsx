@@ -207,7 +207,8 @@ export function PapiProfile({
                           <span className="underline-offset-2 group-hover/faktor:underline group-focus-visible/faktor:underline">
                             {f.name}
                           </span>
-                          <IconSaring className="h-3.5 w-3.5 shrink-0 text-zinc-400 group-hover/faktor:text-brand-600" />
+                          {/* Hanya saat disorot / difokus (23 November 2026, tampilan bersih). */}
+                          <IconSaring className="h-3.5 w-3.5 shrink-0 text-brand-600 opacity-0 transition-opacity group-hover/faktor:opacity-100 group-focus-visible/faktor:opacity-100" />
                         </button>
                       ) : (
                         <span className="text-zinc-700">{f.name}</span>

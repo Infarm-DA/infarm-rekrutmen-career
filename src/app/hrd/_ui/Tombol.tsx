@@ -11,8 +11,8 @@
  *   sekunder     putih bergaris
  *   bahaya       merah isi — keputusan yang mengirim surat penolakan, dsb.
  *   bahayaGaris  merah bergaris — tindakan merah yang bukan tujuan utama layar
- *   cadangan     cokelat isi — satu warna dengan lencana Cadangan
- *   cadanganGaris cokelat bergaris — Cadangkan yang bukan tindakan utama (kaki Tinjau hasil Interview, papan 4)
+ *   cadangan     oranye isi (amber-500, tulisan gelap) — satu warna dengan lencana Cadangan (23 November 2026)
+ *   cadanganGaris oranye bergaris — Cadangkan yang bukan tindakan utama (kaki Tinjau hasil Interview, papan 4)
  *
  * Tanpa 'use client' dan tanpa state: aman di server component.
  */
@@ -32,8 +32,8 @@ const VARIAN: Record<VarianTombol, string> = {
     'border-rose-600 bg-rose-600 text-white hover:border-rose-700 hover:bg-rose-700 hover:text-white',
   bahayaGaris: 'border-rose-200 bg-white text-rose-700 hover:bg-rose-50 hover:text-rose-700',
   cadangan:
-    'border-soil-600 bg-soil-600 text-white hover:border-soil-700 hover:bg-soil-700 hover:text-white',
-  cadanganGaris: 'border-soil-600/40 bg-white text-soil-700 hover:bg-soil-100 hover:text-soil-700',
+    'border-amber-500 bg-amber-500 text-amber-950 hover:border-amber-400 hover:bg-amber-400 hover:text-amber-950',
+  cadanganGaris: 'border-amber-400 bg-white text-amber-800 hover:bg-amber-50 hover:text-amber-800',
 };
 
 const UKURAN: Record<UkuranTombol, string> = {

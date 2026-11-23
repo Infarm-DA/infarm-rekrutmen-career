@@ -43,7 +43,7 @@ export function BilahTindakanMassal({
  * 14/600).
  *   putih    tindakan biasa — latar putih, tulisan arang
  *   utama    hijau terang
- *   cadangan bergaris cokelat, tulisan krem
+ *   cadangan bergaris oranye, tulisan kuning muda (23 November 2026)
  *   bahaya   bergaris merah, tulisan merah muda
  *   hantu    tanpa garis — "Batal pilih"
  */

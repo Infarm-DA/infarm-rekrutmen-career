@@ -118,8 +118,8 @@ export const BILAH = {
   latar: '#1d3a28',
   hijau: '#00a14b',
   hijauSentuh: '#008f42',
-  cadanganGaris: '#8b6a49',
-  cadanganTeks: '#f3d9b7',
+  cadanganGaris: '#fbbf24',
+  cadanganTeks: '#fde68a',
   bahayaGaris: '#9b3c4e',
   bahayaTeks: '#ffb8c4',
 } as const;

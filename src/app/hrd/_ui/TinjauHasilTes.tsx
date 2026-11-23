@@ -160,7 +160,7 @@ export type HasilSesi = {
 
 const keputusanLabel: Record<string, { text: string; cls: string }> = {
   INTERVIEW: { text: 'Lanjut interview', cls: 'bg-brand-100 text-brand-800' },
-  RESERVE: { text: 'Cadangan', cls: 'bg-soil-100 text-soil-600' },
+  RESERVE: { text: 'Cadangan', cls: 'bg-amber-300 text-amber-950' },
   REJECTED: { text: 'Tidak lolos', cls: 'bg-zinc-100 text-zinc-600' },
 };
 
@@ -270,6 +270,65 @@ function waktuWib(iso: string | null): string {
  * kandidat datang memakai samarannya. Kode yang belum didaftarkan tidak diberi
  * samaran — "Tes 4" di sini cuma menebak urutan yang dilihat kandidat.
  */
+/**
+ * Tombol "Perhitungan" di bilah bawah tab tes (23 November 2026, tampilan
+ * bersih): tulisannya keadaan hitung ulang; isinya versi norma, kalimat hitung
+ * ulang lengkap, dan tautan Hitung ulang untuk admin. Keadaan TIDAK COCOK
+ * terbaca dari tombolnya sendiri (merah, bertulisan) tanpa perlu dibuka.
+ */
+function TombolPerhitungan({
+  status,
+  satuan,
+  versiNorma,
+  hrefHitungUlang,
+}: {
+  status: ReturnType<typeof useStatusHitungUlang> | null;
+  satuan: 'jawaban' | 'soal tersimpan';
+  versiNorma: string | null | undefined;
+  hrefHitungUlang: string | null;
+}) {
+  const [buka, setBuka] = useState(false);
+  if (!status && !versiNorma) return null;
+  const s = status && status.keadaan !== 'memuat' && status.keadaan !== 'galat' ? status.data.hitungUlang.status : null;
+  const [teks, kelas] =
+    status?.keadaan === 'memuat'
+      ? ['Menghitung ulang…', 'border-zinc-200 text-tinta-redup']
+      : s === 'TIDAK_COCOK'
+        ? ['⚠ Hitung ulang: TIDAK COCOK', 'border-rose-300 bg-rose-50 font-semibold text-rose-700']
+        : s === 'COCOK'
+          ? ['✓ Perhitungan cocok', 'border-brand-200 bg-white font-semibold text-brand-800']
+          : ['Perhitungan', 'border-zinc-200 bg-white text-zinc-700'];
+  return (
+    <span className="relative">
+      <button
+        type="button"
+        aria-expanded={buka}
+        onClick={() => setBuka((b) => !b)}
+        className={`rounded-full border px-3 py-1 text-meta ${kelas}`}
+      >
+        {teks} {buka ? '▴' : '▾'}
+      </button>
+      {buka && (
+        <span className="absolute right-0 top-full z-20 mt-1.5 flex w-[26rem] flex-col gap-2 whitespace-normal rounded-xl border border-zinc-200 bg-white p-3.5 text-left text-isi text-tinta shadow-lg">
+          {versiNorma && <span>{versiNorma}</span>}
+          {status && <BarisHitungUlang status={status} satuan={satuan} />}
+          {hrefHitungUlang && (
+            <a
+              href={hrefHitungUlang}
+              target="_blank"
+              rel="noreferrer noopener"
+              title="Khusus admin. Pilih versi norma dan tulis alasannya di halaman hasil."
+              className="self-end font-medium text-brand-700 hover:text-brand-750"
+            >
+              Hitung ulang ↗
+            </a>
+          )}
+        </span>
+      )}
+    </span>
+  );
+}
+
 function samaranTab(kode: string, urutan: number): string | undefined {
   return punyaNamaKandidat(kode) ? namaUntukKandidat(kode, urutan) : undefined;
 }
@@ -513,7 +572,9 @@ export default function TinjauHasilTes({
     // Alasannya diperiksa SEBELUM penegasan muncul: jendela yang terbuka lalu
     // ditutup lagi oleh pesan kesalahan cuma menambah satu langkah.
     if (!alasanKode) {
-      setError('Alasan tidak lolos wajib dipilih.');
+      // Kotak alasan dilipat (tampilan bersih, 23 November 2026): dibuka sendiri di sini.
+      setCatatanBuka(true);
+      setError('Pilih alasan tidak lolos dulu.');
       return;
     }
     setTanyaTolak(true);
@@ -604,7 +665,9 @@ export default function TinjauHasilTes({
     ...hasil.tes.map((t, i) => ({
       kunci: t.attemptId,
       teks: t.nama,
-      samping: samaranTab(t.kode, i + 1),
+      // Samaran di TOOLTIP saja (23 November 2026, keputusan pemilik) — tab
+      // memakai nama asli; pertanyaan kandidat bernama samaran tetap bisa dicocokkan.
+      judul: samaranTab(t.kode, i + 1) ? `Di layar kandidat: ${samaranTab(t.kode, i + 1)}` : undefined,
       // Lencana menandai test yang perlu dibaca SEBELUM menekan tombol
       // keputusan — catatan engine, atau hasil yang belum bisa dibaca.
       lencana: lencanaTes(t),
@@ -644,6 +707,9 @@ export default function TinjauHasilTes({
    * "Jawaban" ditekan.
    */
   const [tampilan, setTampilan] = useState<'RINGKASAN' | 'JAWABAN'>('RINGKASAN');
+  /** Tampilan bersih (23 November 2026): ⓘ Rincian & kotak catatan dilipat. */
+  const [rincianBuka, setRincianBuka] = useState(false);
+  const [catatanBuka, setCatatanBuka] = useState(false);
   const [saringAwal, setSaringAwal] = useState<SaringAwal | undefined>(undefined);
   useEffect(() => {
     setTampilan('RINGKASAN');
@@ -669,71 +735,78 @@ export default function TinjauHasilTes({
       {/* Pola tampilan 20 November 2026 (pola 2): judul pendek = jenis
           jendelanya, nama · lowongan di baris kecil di bawahnya. Label kapital
           kecil di atas judul dibuang. */}
+      {/* Kepala BERSIH (23 November 2026, keputusan pemilik — mockup papan 6):
+          jenis jendela kecil di atas, NAMA sebagai judul, lalu satu baris
+          lowongan · selesai · keputusan. Email & paket tes dilipat di ⓘ Rincian;
+          lencana yang menuntut perhatian (belum dipetakan, tes disusun khusus)
+          tetap terlihat di baris itu. */}
       <KepalaModal
-        judul={interview ? 'Hasil kandidat' : 'Hasil psikotes'}
+        judulKecil={interview ? 'Hasil kandidat' : 'Hasil psikotes'}
+        judul={hasil.nama}
         tutup={tutup}
         aksi={
-          // Kolom kanan (M3c, mengikuti mockup): tombol kirim, lalu keadaan
-          // keputusannya satu baris — lencana · tanggal · nama. "Hanya dibaca
-          // di tahap ini" jadi tooltip lencananya.
-          <div className="flex flex-col items-end gap-2">
-            <button
-              type="button"
-              onClick={() => setKirimTerbuka(true)}
-              className={tombolJendela('sekunder')}
-            >
-              Kirim hasil ke user
-            </button>
-            {hasil.keputusan && keputusanLabel[hasil.keputusan] ? (
-              <div className="flex items-center gap-1.5 whitespace-nowrap text-meta text-tinta-redup">
-                <span
-                  title={
-                    bacaSaja
-                      ? 'Sudah diputuskan. Di tahap ini hanya bisa dibaca.'
-                      : 'Diputuskan'
-                  }
-                >
-                  <Pil {...keputusanLabel[hasil.keputusan]} />
-                </span>
-                <span>
-                  {waktuWib(hasil.diputuskanPada)}
-                  {hasil.diputuskanOleh && ` · ${hasil.diputuskanOleh}`}
-                </span>
-              </div>
-            ) : (
-              <Lencana nada="netral">{hasil.masihMengerjakan ? 'Masih mengerjakan tes' : 'Menunggu keputusan HRD'}</Lencana>
-            )}
-          </div>
+          <button
+            type="button"
+            onClick={() => setKirimTerbuka(true)}
+            className={tombolJendela('sekunder')}
+          >
+            Kirim hasil ke user
+          </button>
         }
         keterangan={
           <div className="space-y-1.5">
-            <p className="m-0 text-isi text-tinta">
-              <span className="font-semibold">{hasil.nama}</span>
-              <span className="text-tinta-redup"> · {hasil.posisi ?? 'lowongan belum tercatat'}</span>
-              {hasil.posisi && hasil.posisiDipetakan === false && (
-                <Lencana nada="amber" className="ml-1.5">
-                  belum dipetakan
-                </Lencana>
-              )}
-            </p>
-            <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-isi text-zinc-700">
-              {hasil.labelPaket && (
-                <span title="Paket yang diterima kandidat ini. Tidak berubah walau paket lowongannya diubah.">
-                  <span className="text-meta text-tinta-redup">Paket</span> {hasil.labelPaket}
-                </span>
-              )}
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-isi text-zinc-700">
+              <span>
+                {hasil.posisi ?? 'lowongan belum tercatat'}
+                {hasil.selesaiPada && <span className="text-tinta-redup"> · selesai {waktuWib(hasil.selesaiPada)}</span>}
+              </span>
+              {hasil.posisi && hasil.posisiDipetakan === false && <Lencana nada="amber">belum dipetakan</Lencana>}
               {hasil.tesKhusus && (
                 <Lencana nada="amber" title="Berbeda dari paket lowongannya. Diubah lewat Ubah tes.">
-                  Tes disusun khusus untuk kandidat ini
+                  Tes disusun khusus
                 </Lencana>
               )}
-              {hasil.email && <span className="break-all">{hasil.email}</span>}
-              {hasil.selesaiPada && (
-                <span>
-                  <span className="text-meta text-tinta-redup">Selesai</span> {waktuWib(hasil.selesaiPada)}
+              {hasil.keputusan && keputusanLabel[hasil.keputusan] ? (
+                <span className="flex items-center gap-1.5 whitespace-nowrap text-meta text-tinta-redup">
+                  <span title={bacaSaja ? 'Sudah diputuskan. Di tahap ini hanya bisa dibaca.' : 'Diputuskan'}>
+                    <Pil {...keputusanLabel[hasil.keputusan]} />
+                  </span>
+                  <span>
+                    {waktuWib(hasil.diputuskanPada)}
+                    {hasil.diputuskanOleh && ` · ${hasil.diputuskanOleh}`}
+                  </span>
                 </span>
+              ) : (
+                <Lencana nada="netral">{hasil.masihMengerjakan ? 'Masih mengerjakan tes' : 'Menunggu keputusan HRD'}</Lencana>
               )}
+              <button
+                type="button"
+                aria-expanded={rincianBuka}
+                onClick={() => setRincianBuka((b) => !b)}
+                className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-isi font-medium text-brand-700 hover:bg-brand-100 hover:text-brand-750"
+              >
+                ⓘ Rincian {rincianBuka ? '▴' : '▾'}
+              </button>
             </div>
+            {rincianBuka && (
+              <div className="flex flex-wrap gap-x-5 gap-y-1 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-isi text-zinc-700">
+                {hasil.email && (
+                  <span className="break-all">
+                    <span className="text-meta text-tinta-redup">Email</span> {hasil.email}
+                  </span>
+                )}
+                {hasil.labelPaket && (
+                  <span title="Paket yang diterima kandidat ini. Tidak berubah walau paket lowongannya diubah.">
+                    <span className="text-meta text-tinta-redup">Paket</span> {hasil.labelPaket}
+                  </span>
+                )}
+                {hasil.selesaiPada && (
+                  <span>
+                    <span className="text-meta text-tinta-redup">Selesai</span> {waktuWib(hasil.selesaiPada)} WIB
+                  </span>
+                )}
+              </div>
+            )}
             {bacaSaja && hasil.catatanKeputusan && (
               <p className="text-meta text-zinc-600">Catatan keputusan: {hasil.catatanKeputusan}</p>
             )}
@@ -763,7 +836,7 @@ export default function TinjauHasilTes({
           dan di atas grafik DISC (`KALIMAT_IPSATIF`) — TETAP ada di jendela
           keputusan dan tetap menyebut pengecualian CFIT. */}
       {tesAktif && (tesAktif.resultId || tesAktif.versiNorma) && (
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-b border-jendela-garis-bagian bg-jendela-latar px-7 py-2.5 text-meta text-jendela-abu">
+        <div className="relative z-10 flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-b border-jendela-garis-bagian bg-jendela-latar px-7 py-2.5 text-meta text-jendela-abu">
           <div>
             {tesAktif.resultId && (
               <SaklarSegmen
@@ -779,25 +852,15 @@ export default function TinjauHasilTes({
           </div>
           <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
             {tampilan === 'JAWABAN' && <span>Hanya untuk HRD. Jawaban mentah tidak ikut terkirim ke user.</span>}
-            {tesAktif.versiNorma && <span>{tesAktif.versiNorma}</span>}
-            {tesAktif.resultId && (
-              <BarisHitungUlang
-                ringkas
-                status={statusHitungUlang}
-                satuan={tesAktif.metodeScoring === 'KRAEPELIN_GRID_ACCURACY' ? 'soal tersimpan' : 'jawaban'}
-              />
-            )}
-            {admin && tesAktif.resultId && (
-              <a
-                href={`/hrd/results/${tesAktif.resultId}`}
-                target="_blank"
-                rel="noreferrer noopener"
-                title="Khusus admin. Pilih versi norma dan tulis alasannya di halaman hasil."
-                className="font-medium text-brand-700 hover:text-brand-750"
-              >
-                Hitung ulang ↗
-              </a>
-            )}
+            {/* Satu tombol "Perhitungan" (23 November 2026, mockup papan 6–7):
+                norma, hitung ulang, dan tombol admin dilipat. TIDAK COCOK tetap
+                merah dan bertulisan di tombolnya — tidak pernah tersembunyi. */}
+            <TombolPerhitungan
+              status={tesAktif.resultId ? statusHitungUlang : null}
+              satuan={tesAktif.metodeScoring === 'KRAEPELIN_GRID_ACCURACY' ? 'soal tersimpan' : 'jawaban'}
+              versiNorma={tesAktif.versiNorma}
+              hrefHitungUlang={admin && tesAktif.resultId ? `/hrd/results/${tesAktif.resultId}` : null}
+            />
           </div>
         </div>
       )}
@@ -902,10 +965,15 @@ export default function TinjauHasilTes({
                 <ProfilHasil
                   tes={tesAktif}
                   onPilihFaktorPapi={tesAktif.resultId ? (kode) => bukaJawaban({ papiFaktor: kode }) : undefined}
-                  catatanIpsatif={tesAktif.bolehDibandingkan ? undefined : KALIMAT_IPSATIF}
                   peringatanTampil={tesAktif.peringatan.some((w) => w.includes('PINDAH'))}
                   tanpaKakiNorma
                 />
+                {/* Kalimat ipsatif TETAP di jendela keputusan (aturan M3), sejak
+                    23 November 2026 sebagai catatan kecil di bawah kartu, bukan di
+                    atasnya — tetap menyebut pengecualian IQ CFIT. */}
+                {!tesAktif.bolehDibandingkan && ['PAPI_KOSTICK', 'BELBIN', 'DISC'].includes(tesAktif.jenis) && (
+                  <p className="m-0 text-meta text-tinta-redup">{KALIMAT_IPSATIF}</p>
+                )}
                 {bacaDeskripsiKepribadian(tesAktif.summary) && (
                   <section className="rounded-xl border border-zinc-200 bg-white p-4">
                     <h3 className={judulKecil}>Deskripsi kepribadian</h3>
@@ -989,7 +1057,11 @@ export default function TinjauHasilTes({
             baris isian lebih sedikit = area hasil tes di atasnya lebih tinggi.
             Label & jarak kotaknya sama dengan PilihAlasanTidakLolos supaya
             kedua kotak sejajar; di layar sempit keduanya kembali bertumpuk. */}
-        <div className={`grid gap-x-4 gap-y-2.5 ${tidakLolos ? '' : 'md:grid-cols-2'}`}>
+        {/* Tampilan bersih (23 November 2026): kotak catatan (dan alasan, di
+            jalur tanpa jendela Tidak lolos) DILIPAT jadi "+ Tambah catatan"
+            selama kosong. Menekan Tidak lolos tanpa alasan membukanya sendiri. */}
+        {(catatanBuka || catatan || alasanKode) && (
+        <div className={`mb-2.5 grid gap-x-4 gap-y-2.5 ${tidakLolos ? '' : 'md:grid-cols-2'}`}>
           <div>
             <label className="block text-meta text-jendela-abu" htmlFor="catatan-hasil">
               Catatan{' '}
@@ -1008,19 +1080,30 @@ export default function TinjauHasilTes({
           </div>
           {!tidakLolos && <PilihAlasanTidakLolos id="alasan-hasil" nilai={alasanKode} ubah={setAlasanKode} />}
         </div>
+        )}
 
-        <div className="mt-2.5 flex flex-wrap items-center gap-2.5">
-          <p className="min-w-[18rem] flex-1 text-meta text-jendela-abu">
-            “Pindahkan” memindahkan kandidat ke tab <strong>{tujuanTampil}</strong>, tidak
-            mengirim apa pun.{' '}
-            {tidakLolos
-              ? 'Tidak lolos mengirim kabar sesuai saluran yang dipilih.'
-              : 'Tidak lolos mengirim surat penolakan ke alamat emailnya.'}
-          </p>
+        <div className="flex flex-wrap items-center gap-2.5">
+          {/* Kalimat penjelas pindah ke tooltip tombolnya; yang tersisa cuma ajakan menulis catatan. */}
+          <div className="min-w-[10rem] flex-1">
+            {!(catatanBuka || catatan || alasanKode) && (
+              <button
+                type="button"
+                onClick={() => setCatatanBuka(true)}
+                className="text-isi font-medium text-brand-700 hover:text-brand-750"
+              >
+                {tidakLolos ? '+ Tambah catatan' : '+ Catatan / alasan tidak lolos'}
+              </button>
+            )}
+          </div>
           <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={() => mintaPutuskan('REJECTED')}
               disabled={sibuk || (keputusan !== undefined && !keputusan.tolak.boleh)}
+              title={
+                tidakLolos
+                  ? 'Membuka jendela Tidak lolos: alasan dan cara mengabari kandidat.'
+                  : 'Mengirim surat penolakan ke alamat emailnya (ada penegasan dulu). Alasan wajib dipilih.'
+              }
               className={tombolJendela('bahaya')}
             >
               Tidak lolos
@@ -1035,7 +1118,11 @@ export default function TinjauHasilTes({
             <button
               onClick={() => void putuskan('INTERVIEW')}
               disabled={sibuk || (jalurLolos !== null && !jalurLolos.boleh) || (keputusan !== undefined && !keputusan.pindah.boleh)}
-              title={jalurLolos && !jalurLolos.boleh ? jalurLolos.sebab : undefined}
+              title={
+                jalurLolos && !jalurLolos.boleh
+                  ? jalurLolos.sebab
+                  : `Hanya memindahkan kandidat ke tab ${tujuanTampil}, tidak mengirim apa pun.`
+              }
               className={tombolJendela('utama')}
             >
               Pindahkan ke {tujuanTampil}

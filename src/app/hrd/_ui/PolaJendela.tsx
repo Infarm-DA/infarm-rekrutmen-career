@@ -232,7 +232,7 @@ export function Kaki({ children }: { children: React.ReactNode }) {
  * Tombol pop-up (mockup): tinggi 40, padding 0 18px, sudut 8, 14/500.
  * utama = hijau mockup #17703c; sekunder = putih bergaris #cfd6d2;
  * bahaya = merah #b42318 (tindakan menolak); bahayaGaris = tulisan merah bergaris;
- * cadangan = cokelat tanah (satu warna dengan lencana Cadangan — tetap token soil).
+ * cadangan = oranye (amber-500, tulisan gelap; sejak 23 November 2026 — satu warna dengan lencana Cadangan).
  */
 export type VarianTombolJendela = 'utama' | 'sekunder' | 'bahaya' | 'bahayaGaris' | 'cadangan' | 'cadanganGaris';
 const VARIAN_JENDELA: Record<VarianTombolJendela, string> = {
@@ -241,8 +241,8 @@ const VARIAN_JENDELA: Record<VarianTombolJendela, string> = {
   sekunder: 'border-jendela-garis-isian bg-white text-jendela-teks hover:bg-jendela-latar hover:text-jendela-teks',
   bahaya: 'border-jendela-merah bg-jendela-merah text-white hover:brightness-95 hover:text-white',
   bahayaGaris: 'border-jendela-garis-isian bg-white text-jendela-merah hover:bg-jendela-latar hover:text-jendela-merah',
-  cadangan: 'border-soil-600 bg-soil-600 text-white hover:border-soil-700 hover:bg-soil-700 hover:text-white',
-  cadanganGaris: 'border-jendela-garis-isian bg-white text-soil-700 hover:bg-soil-100 hover:text-soil-700',
+  cadangan: 'border-amber-500 bg-amber-500 text-amber-950 hover:border-amber-400 hover:bg-amber-400 hover:text-amber-950',
+  cadanganGaris: 'border-amber-400 bg-white text-amber-800 hover:bg-amber-50 hover:text-amber-800',
 };
 export function tombolJendela(varian: VarianTombolJendela = 'sekunder', tambahan = ''): string {
   return `inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border px-[18px] text-dasar font-medium no-underline transition disabled:cursor-not-allowed disabled:opacity-45 ${VARIAN_JENDELA[varian]} ${tambahan}`.trim();

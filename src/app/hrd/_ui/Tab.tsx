@@ -58,6 +58,11 @@ export type ButirTab<K extends string> = {
    * `Psikotes-TinjauHasil`). Pertanyaan kandidat datang memakai samarannya.
    */
   samping?: string;
+  /**
+   * Tooltip tab (23 November 2026): nama samaran tes di Tinjau hasil, dan
+   * kalimat keterangan sub-tab Progress rekrutmen — dulu tertulis di layar.
+   */
+  judul?: string;
   /** Lencana kecil di sebelah judul — "SoW tidak disetujui", misalnya. */
   lencana?: { teks: string; nada: 'amber' | 'abu' | 'hijau' };
   /**
@@ -175,6 +180,7 @@ export function BilahTab<K extends string>({
           'aria-selected': dipilih,
           onClick: () => onPilih(b.kunci),
           className: gaya,
+          title: b.judul,
         };
 
         const tab = b.href ? (

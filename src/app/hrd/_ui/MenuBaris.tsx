@@ -70,7 +70,7 @@ export function kelasButirMenu(nada: 'biasa' | 'bahaya' | 'cadangan' = 'biasa'):
     nada === 'bahaya'
       ? 'text-rose-700 hover:bg-rose-50 hover:text-rose-700'
       : nada === 'cadangan'
-        ? 'text-soil-600 hover:bg-soil-100 hover:text-soil-700'
+        ? 'text-amber-800 hover:bg-amber-50 hover:text-amber-800'
         : 'text-tinta hover:bg-zinc-100 hover:text-tinta';
   return `block w-full rounded-lg px-3 py-2 text-left text-dasar font-normal transition disabled:cursor-not-allowed disabled:opacity-45 ${warna}`;
 }

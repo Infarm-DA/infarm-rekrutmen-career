@@ -54,7 +54,7 @@ export const resultStatusLabel: Record<ResultStatus, { text: string; cls: string
  */
 export const hiringDecisionLabel: Record<HiringDecision, { text: string; cls: string }> = {
   INTERVIEW: { text: 'Lanjut interview', cls: 'bg-brand-100 text-brand-800' },
-  RESERVE: { text: 'Cadangan', cls: 'bg-soil-100 text-soil-600' },
+  RESERVE: { text: 'Cadangan', cls: 'bg-amber-300 text-amber-950' },
   REJECTED: { text: 'Tidak lolos test', cls: 'bg-zinc-100 text-zinc-600' },
 };
 
@@ -115,7 +115,7 @@ export const tahapLabel: Record<Tahap, { text: string; cls: string; urut: number
   BELUM_MULAI: { text: 'Belum mengerjakan', cls: 'bg-zinc-100 text-zinc-600', urut: 1 },
   TEST_BERJALAN: { text: 'Sedang test', cls: 'bg-amber-100 text-amber-800', urut: 2 },
   TEST_SELESAI: { text: 'Test selesai', cls: 'bg-brand-100 text-brand-800', urut: 3 },
-  CADANGAN: { text: 'Cadangan', cls: 'bg-soil-100 text-soil-600', urut: 4 },
+  CADANGAN: { text: 'Cadangan', cls: 'bg-amber-300 text-amber-950', urut: 4 },
   INTERVIEW: { text: 'Tahap interview', cls: 'bg-brand-100 text-brand-800', urut: 5 },
   INTERVIEW_ULANG: { text: 'Interview lanjutan', cls: 'bg-brand-100 text-brand-800', urut: 6 },
   PENAWARAN: { text: 'Tahap penawaran', cls: 'bg-brand-100 text-brand-800', urut: 7 },
