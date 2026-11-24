@@ -279,12 +279,18 @@ test.describe.serial('Sesi akhir', () => {
   });
 
   // ------------------------------------------------------------------ M2b
-  test('M2b. halaman Kandidat menampilkan Perlu tindakan, Posisi, Keluar, Waktu per tahap', async ({ admin }) => {
+  // 24 November 2026: halaman Kandidat jadi dua tab — Pipeline (Alur rekrutmen; "Perlu tindakan"
+  // & "Posisi" dilebur ke kartu tahap) dan Laporan (Lama proses per kandidat, Keluar dari proses).
+  // "Waktu per tahap" & "Perjalanan per kandidat" dibuang.
+  test('M2b. halaman Kandidat: tab Pipeline & Laporan', async ({ admin }) => {
     const html = bersih(await (await admin.api.get('/hrd')).text());
-    for (const t of ['Perlu tindakan', 'Posisi kandidat sekarang', 'Keluar dari proses', 'Waktu per tahap']) {
+    for (const t of ['Alur rekrutmen', 'perlu ditinjau HRD', 'Pipeline', 'Laporan']) {
       expect(html, t).toContain(t);
     }
     expect(html).not.toContain('Kandidat hired');
+    const laporan = bersih(await (await admin.api.get('/hrd?tampil=laporan')).text());
+    for (const t of ['Lama proses per kandidat', 'Keluar dari proses']) expect(laporan, t).toContain(t);
+    for (const t of ['Waktu per tahap', 'Perjalanan per kandidat']) expect(laporan, t).not.toContain(t);
     // Angka Posisi = fungsi hitung tab Progress rekrutmen (ringkasTabCorong + kotak masuk).
     const r = await bacaRingkasanKandidat({ periode: '90', positionId: null, departemenId: null });
     const corong = ringkasTabCorong(await bacaCorongRingkas({}), new Map((await ringkasSemuaLowongan()).map((l) => [l.id, l.memakai])), new Date());

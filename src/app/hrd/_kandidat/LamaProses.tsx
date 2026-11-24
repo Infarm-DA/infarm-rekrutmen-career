@@ -100,7 +100,18 @@ export async function LamaProses({
           // Tanpa gulir ke samping (permintaan pemilik 23 November 2026): teks digabung per kolom —
           // lowongan di bawah nama, sumber di bawah tanggal, status + alasan + jam riwayat satu kolom.
           // Berkas Excel tetap memuat setiap kolom terpisah.
-          <table className="w-full border-collapse">
+          <table className="w-full table-fixed border-collapse">
+            {/* Lebar kolom tetap (24 November 2026): tanpa ini kolom Kandidat mengambil sisa ruang
+                dan angka menit terdorong jauh ke kanan. */}
+            <colgroup>
+              <col className="w-[24%]" />
+              <col className="w-[9%]" />
+              {JUDUL_TAHAP_LAPORAN.map((k) => (
+                <col key={k} className="w-[7%]" />
+              ))}
+              <col className="w-[7%]" />
+              <col className="w-[25%]" />
+            </colgroup>
             <thead>
               <tr>
                 <th className={th}>Kandidat</th>

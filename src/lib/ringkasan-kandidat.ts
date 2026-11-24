@@ -44,7 +44,8 @@ export function awalPeriode(p: Periode, sekarang: Date): Date {
   return new Date(sekarang.getTime() - Number(p) * 86_400_000);
 }
 
-export type SaringKandidat = { periode: Periode; positionId: string | null; departemenId: string | null };
+/** `sertakanUji` (24 November 2026): Keluar dari proses ikut tombol "Sertakan data uji" tab Laporan. */
+export type SaringKandidat = { periode: Periode; positionId: string | null; departemenId: string | null; sertakanUji?: boolean };
 
 export type RingkasanKandidat = {
   perluTindakan: {
@@ -195,7 +196,7 @@ export async function bacaRingkasanKandidat(s: SaringKandidat, sekarang: Date = 
   const alasanHitung = new Map<SaringAlasan, number>();
   const mundurHitung = { MENOLAK_TAWARAN: new Map<string | null, number>(), MUNDUR: new Map<string | null, number>() };
   for (const r of keluarRows) {
-    if (dataUji({ nama: r.applicantName, email: r.applicantEmail, lowongan: r.position?.name ?? null })) {
+    if (!s.sertakanUji && dataUji({ nama: r.applicantName, email: r.applicantEmail, lowongan: r.position?.name ?? null })) {
       dataUjiDisaring++;
       continue;
     }

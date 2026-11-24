@@ -79,10 +79,10 @@ export function SaringKandidat({
         </Pilihan>
       </label>
       )}
-      {/* Periode dipakai Keluar dari proses & Waktu per tahap; bagian lain = keadaan sekarang.
+      {/* Periode dipakai Lama proses per kandidat; Keluar dari proses = semua waktu.
           Dikatakan supaya angka yang tidak berubah saat periode diganti tidak dikira galat. */}
       {periode && (
-        <p className="m-0 pb-2 text-meta text-tinta-redup">Periode berlaku untuk Lama proses, Keluar dari proses, dan Waktu per tahap.</p>
+        <p className="m-0 pb-2 text-meta text-tinta-redup">Periode berlaku untuk Lama proses per kandidat.</p>
       )}
     </div>
   );

@@ -7,6 +7,7 @@ import { sebutanLowongan } from './lowongan';
 import { tabLamaranLabel } from './labels';
 import { LABEL_SUMBER, type SumberLamaran } from './sumber-lamaran';
 import { LABEL_ALASAN_TIDAK_LOLOS } from './alasan-tidak-lolos';
+import { alasanMundur } from './alasan-mundur';
 import type { TabLamaran } from './tahap';
 import { buatXlsx, type SelXlsx } from './xlsx-sederhana';
 
@@ -117,7 +118,7 @@ export async function bacaLamaProses(opsi: {
       total: akhir ? Math.max(0, Math.round((akhir.getTime() - a.receivedAt.getTime()) / MENIT)) : null,
       tahapSekarang,
       keluarDi: hasil === 'Keluar' && a.tahapKeluar ? (tabLamaranLabel[a.tahapKeluar as TabLamaran]?.text ?? a.tahapKeluar) : '',
-      alasan: hasil === 'Keluar' ? (a.alasanTidakLolos ? LABEL_ALASAN_TIDAK_LOLOS[a.alasanTidakLolos] : (a.alasanMundur ?? '')) : '',
+      alasan: hasil === 'Keluar' ? (a.alasanTidakLolos ? LABEL_ALASAN_TIDAK_LOLOS[a.alasanTidakLolos] : (alasanMundur(a.alasanMundur)?.label ?? a.alasanMundur ?? '')) : '',
       hasil,
       jam: rw.length === 0 ? 'Tidak ada riwayat' : a.riwayat.length > 0 ? 'Perkiraan' : 'Tercatat',
       uji,
