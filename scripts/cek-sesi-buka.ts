@@ -945,7 +945,10 @@ void ujiAntreanSimpan().then(ujiAntreanUrut).then(ujiKirimSesudahAntrean).then((
   benar('psikotes terakhir selesai TIDAK menutup sesi gabung yang tes teknisnya belum dijawab', cs.includes('if (remaining === 0 && !menungguTesTeknis) {'));
   benar('status sesi dihitung ulang dengan sesiSelesai() (aktifkan / perpanjang / buka kembali)', ss.includes('if (sesiSelesai({ gabung: session.alur === ALUR_GABUNG, attempts, tesTeknis: tt })) {'));
   sama('masa berlaku tes teknis ikut sesi di 4 tempat (perpanjang +N, buka kembali, Perpanjang link, undangan terkirim)', (ss.match(/await samakanMasaTesTeknis\((db|tx), /g) ?? []).length, 4);
-  sama('tes teknis belum dijawab dibaca sebagai pengerjaan yang belum selesai (3 pemeriksa buka kembali)', (ss.match(/pengerjaanGabung\(/g) ?? []).length, 3);
+  // 4 = 3 pemeriksa buka kembali + `tesTerbukaSesi()` (daftar "akan terbuka /
+  // tetap tertutup" di jendela Kirim tes teknis, 24 November 2026 — aturan yang sama).
+  sama('tes teknis belum dijawab dibaca sebagai pengerjaan yang belum selesai (pemeriksa buka kembali & jendela kirim tes teknis)', (ss.match(/pengerjaanGabung\(/g) ?? []).length, 4);
+  benar('jendela Kirim tes teknis memakai aturan Perpanjang link (periksaBukaKembali + pengerjaanGabung)', /export async function tesTerbukaSesi[\s\S]*?periksaBukaKembali\(\{[\s\S]*?pengerjaanGabung\(/.test(ss));
   const sesuai = ss.slice(ss.indexOf('export async function sesuaikanTesDenganLowongan('), ss.indexOf('\nexport ', ss.indexOf('export async function sesuaikanTesDenganLowongan(') + 10));
   benar('Sesuaikan tes tidak menyentuh tes teknis (9i butir 10)', sesuai.length > 0 && !sesuai.includes('screeningSubmission'));
   benar('simulasi tidak pernah alur gabung', ss.includes('alur: input.simulasi ? null : (input.alur ?? null),'));

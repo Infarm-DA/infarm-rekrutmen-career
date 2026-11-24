@@ -15,10 +15,10 @@ import { terbitkanTautan } from '@/lib/screening-link';
 import { ScreeningError } from '@/lib/screening-store';
 import { kirimTautanScreening, kirimUndanganTest } from '@/lib/mailer';
 import { rebuildCandidateLink } from '@/lib/candidate-token';
-import { sesiTinggalTesTeknis } from '@/lib/undangan-tes-teknis';
+import { sesiBisaDikirimiTesTeknis } from '@/lib/undangan-tes-teknis';
 import { catatKirim } from '@/lib/pengiriman';
 import { AksiLamaranError, terbitkanLinkTes } from '@/lib/lamaran-aksi';
-import { tandaiLinkBaruSampai } from '@/lib/sessions';
+import { tandaiLinkBaruSampai, tesTerbukaSesi } from '@/lib/sessions';
 import { bacaTabSatuLamaran } from '@/lib/hitung-tab';
 import { bolehKirimPsikotes } from '@/lib/tahap';
 import { emailKandidat, nomorKandidat } from '@/lib/profil-kandidat';
@@ -457,6 +457,9 @@ async function siapkan(
       posisi,
       positionId: l.positionId,
       halangan,
+      // Tes teknis di link lama (24 November 2026): tes mana yang terbuka bagi
+      // kandidat — aturan yang sama dengan Perpanjang link.
+      ...(jenis === 'UJIAN' && l.testSessionId ? { tesTerbuka: await tesTerbukaSesi(l.testSessionId) } : {}),
     });
   }
 
@@ -588,7 +591,7 @@ async function halanganTesTeknisSesi(sesiId: string | null): Promise<string | nu
   const s = await prisma.testSession.findUnique({ where: { id: sesiId }, select: { status: true, expiresAt: true } });
   if (!s) return 'Sesinya tidak ditemukan.';
   if (s.status === 'CANCELLED') return 'Sesinya dibatalkan. Aktifkan dulu.';
-  if (!(await sesiTinggalTesTeknis(sesiId))) return 'Kandidat ini tidak sedang menunggu tes teknis di link tesnya.';
+  if (!(await sesiBisaDikirimiTesTeknis(sesiId))) return 'Kandidat ini tidak sedang menunggu tes teknis di link tesnya.';
   if (s.status === 'EXPIRED' || s.expiresAt.getTime() <= Date.now()) {
     return 'Masa berlaku linknya sudah lewat. Perpanjang linknya dulu.';
   }
@@ -831,11 +834,15 @@ async function kirimSatu(
       const email =
         (await jatahEmailHabis(nama ?? tujuan)) ??
         (await kirimUndanganTest({ ke: tujuan, nama, link, posisi, teks: terisi.teks, perihal, isiTes }));
+      // `testSessionId` WAJIB ikut (24 November 2026): baris ini menimpa baris
+      // undangan sesi yang sama (kunci = jenis + sesi), dan kirim ulang di "Surat
+      // belum terkirim" mencari sesinya lewat kolom itu. Dulu kolomnya terhapus.
       await catatKirim({
         jenis: JenisSurat.UNDANGAN_TEST,
         sasaranId: sesi.id,
         tujuan,
         hasil: email,
+        testSessionId: sesi.id,
         applicationId: l.id,
       });
       await catatKiriman({

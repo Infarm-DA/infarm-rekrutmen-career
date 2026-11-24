@@ -764,15 +764,15 @@ export function naskahBawaan(t: {
         isi: naskahPenolakan({ nama: '{{nama}}' }),
       };
     case 'UJIAN':
-      // Tautan tes teknis (27 Oktober 2026): isi awalnya PERSIS naskah yang
-      // selama ini dipakai tab Tes teknis (naskah prescreening tanpa SoW), jadi
-      // bunyinya tidak berubah sampai HRD menyuntingnya.
+      // Tes teknis (24 November 2026, keputusan pemilik): naskah TERSENDIRI yang
+      // menyebut tes teknis. Sebelumnya isi awalnya naskah prescreening tanpa SoW
+      // (perihal "Formulir prescreening Infarm"), dan kandidat alur lama yang tes
+      // teknisnya ditambahkan ke link lamanya menerima surat tentang "pertanyaan
+      // singkat". Naskah prescreening sendiri TIDAK diubah — masih dipakai
+      // prescreening (`kirimTautanScreening()`, `naskahScreeningWa()`).
       return t.saluran === 'WHATSAPP'
-        ? { perihal: null, isi: naskahScreeningWa({ ...penanda, berlakuSampai: '{{tenggat}}', adaNaskah: false }) }
-        : {
-            perihal: 'Formulir prescreening Infarm', // T036 + temuan 5.2: pasangan isinya (prescreening tanpa SoW)
-            isi: naskahScreeningEmail({ ...penanda, berlakuSampai: '{{tenggat}}', adaNaskah: false }),
-          };
+        ? { perihal: null, isi: NASKAH_TES_TEKNIS_WA }
+        : { perihal: PERIHAL_TES_TEKNIS, isi: NASKAH_TES_TEKNIS_EMAIL };
     case 'PRESCREENING_WA':
       // Hanya CONTOH AWAL di kotak template — bukan template umum. Pada mode
       // WhatsApp, lowongan tanpa template sendiri tidak bisa dikirimi
@@ -788,6 +788,51 @@ export function naskahBawaan(t: {
       return { perihal: perihal('Undangan Interview — Infarm'), isi: NASKAH_UNDANGAN_INTERVIEW_EMAIL };
   }
 }
+
+/**
+ * Naskah bawaan "Tes teknis" (24 November 2026, bunyi dari pemilik). Dipakai
+ * selama HRD belum menyimpan template "Tes teknis" sendiri di Template pesan.
+ * Penandanya hanya yang sah untuk UJIAN: {{nama}} {{posisi}} {{link}} {{tenggat}}.
+ * `{{tenggat}}` = tanggal batas sesi (bukan "24 jam" — itu aturan undangan
+ * psikotes, karena psikotes berbatas waktu; tes teknis tidak).
+ */
+export const PERIHAL_TES_TEKNIS = 'Undangan tes teknis — {{posisi}} Infarm';
+
+export const NASKAH_TES_TEKNIS_EMAIL = [
+  'Yth. {{nama}},',
+  '',
+  'Terima kasih telah menyelesaikan tahap sebelumnya untuk posisi {{posisi}} di Infarm. Kami mengundang Bapak/Ibu mengikuti tahap berikutnya, yaitu tes teknis.',
+  '',
+  'Silakan kerjakan tes teknis pada link berikut:',
+  '',
+  '{{link}}',
+  '',
+  'Link berlaku sampai {{tenggat}} WIB. Tes teknis tidak dibatasi waktu pengerjaan, tetapi harus dikirim sebelum batas tersebut. Tes yang sudah selesai sebelumnya tidak perlu dikerjakan ulang.',
+  '',
+  'Setelah jawaban Bapak/Ibu masuk, tim kami akan meninjaunya dan mengabari langkah selanjutnya lewat email ini.',
+  '',
+  'Link ini khusus untuk Bapak/Ibu, mohon tidak dibagikan. Apabila link tidak dapat dibuka, silakan balas email ini.',
+  '',
+  'Hormat kami,',
+  'Tim Rekrutmen Infarm',
+].join('\n');
+
+/** Versi WhatsApp: ringkas, isi yang sama (nama, posisi, link, batas, tes sebelumnya tidak diulang). */
+export const NASKAH_TES_TEKNIS_WA = [
+  'Halo {{nama}},',
+  '',
+  'Terima kasih telah menyelesaikan tahap sebelumnya untuk posisi {{posisi}} di Infarm. Tahap berikutnya adalah tes teknis.',
+  '',
+  'Silakan kerjakan lewat link berikut:',
+  '{{link}}',
+  '',
+  'Link berlaku sampai {{tenggat}} WIB. Tes teknis tidak dibatasi waktu, tetapi harus dikirim sebelum batas tersebut. Tes yang sudah selesai tidak perlu dikerjakan ulang.',
+  '',
+  'Link ini khusus untuk Anda, mohon tidak dibagikan.',
+  '',
+  'Terima kasih,',
+  'Tim Rekrutmen Infarm',
+].join('\n');
 
 /**
  * Pembuka bawaan email undangan interview — rincian jadwal (tabel), formulir,

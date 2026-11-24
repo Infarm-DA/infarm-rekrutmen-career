@@ -15,7 +15,7 @@
  */
 import { JenisTautan, StatusScreening } from '@prisma/client';
 import { prisma } from './prisma';
-import { tinggalTesTeknis } from './alur-gabung';
+import { bolehKirimTesTeknisLama, tinggalTesTeknis } from './alur-gabung';
 import { teksEmailTerakhir, templateUntuk } from './kiriman';
 import { isiTemplateKiriman } from './template-kiriman';
 
@@ -23,8 +23,19 @@ import { isiTemplateKiriman } from './template-kiriman';
 export const fmtTenggatTesTeknis = (d: Date) =>
   new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeZone: 'Asia/Jakarta' }).format(d);
 
-/** Sesi ini tinggal menunggu tes teknis (psikotes selesai semua)? */
+/** Sesi ini tinggal menunggu tes teknis (psikotes selesai semua)? Penentu BUNYI kirim ulang. */
 export async function sesiTinggalTesTeknis(sesiId: string): Promise<boolean> {
+  const s = await bacaSesiTesTeknis(sesiId);
+  return s !== null && tinggalTesTeknis(s);
+}
+
+/** Jendela "Kirim tes teknis" boleh dipakai untuk sesi ini? Lihat `bolehKirimTesTeknisLama()`. */
+export async function sesiBisaDikirimiTesTeknis(sesiId: string): Promise<boolean> {
+  const s = await bacaSesiTesTeknis(sesiId);
+  return s !== null && bolehKirimTesTeknisLama(s);
+}
+
+async function bacaSesiTesTeknis(sesiId: string) {
   const s = await prisma.testSession.findUnique({
     where: { id: sesiId },
     select: {
@@ -38,13 +49,13 @@ export async function sesiTinggalTesTeknis(sesiId: string): Promise<boolean> {
       },
     },
   });
-  if (!s) return false;
+  if (!s) return null;
   const tt = s.tesTeknis[0];
-  return tinggalTesTeknis({
+  return {
     alur: s.alur,
     attempts: s.attempts,
     tesTeknis: tt ? { dijawab: tt.status !== StatusScreening.MENUNGGU } : null,
-  });
+  };
 }
 
 /**

@@ -338,7 +338,7 @@ async function TabUmum({ jenis }: { jenis: 'PSIKOTES' | 'PENOLAKAN' | 'UJIAN' })
           jenis === 'PSIKOTES'
             ? 'Satu template untuk link psikotes dan tes teknis. {{isi_tes}} terisi menurut paket lowongan kandidat. Dipakai juga untuk "Kirim link tes teknis" dan Kirim ulang.'
             : jenis === 'UJIAN'
-              ? 'Hanya untuk link tes teknis alur lama (tab "Tes teknis (alur lama)"). Kandidat alur baru menerima tes teknis lewat template Undangan psikotes & tes teknis.'
+              ? 'Untuk kandidat alur lama yang tes teknisnya ditambahkan ke link lamanya ("Tambahkan tes teknis ke link" di tab "Tes teknis (alur lama)", atau Batalkan cadangan), termasuk Kirim ulang undangan mereka. Kandidat alur baru menerima tes teknis lewat template Undangan psikotes & tes teknis.'
               : 'Satu bunyi untuk tahap mana pun. Template per tahap belum tersedia.'
         }
       />

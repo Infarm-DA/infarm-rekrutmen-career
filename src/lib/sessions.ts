@@ -282,6 +282,36 @@ function pengerjaanGabung<T extends { nama: string; status: AttemptStatus }>(
   return [...pengerjaan, { nama: 'Tes teknis', status: AttemptStatus.NOT_STARTED }];
 }
 
+/**
+ * Tes mana yang terbuka & tetap tertutup bagi kandidat di link sesinya — aturan
+ * yang SAMA dengan Perpanjang link (periksaBukaKembali + pengerjaanGabung).
+ * Dipakai jendela "Kirim tes teknis" (keputusan pemilik 24 November 2026): kalau
+ * ada psikotes yang belum pernah dimulai, HRD perlu tahu tes itu ikut terbuka.
+ * null = sesi tidak ada / tidak ada yang terbuka.
+ */
+export async function tesTerbukaSesi(
+  sessionId: string,
+): Promise<{ akanTerbuka: string[]; tetapTertutup: string[] } | null> {
+  const s = await prisma.testSession.findUnique({
+    where: { id: sessionId },
+    select: {
+      status: true,
+      alur: true,
+      attempts: { orderBy: { sequence: 'asc' }, select: { status: true, testDefinition: { select: { name: true } } } },
+      tesTeknis: { where: { jenis: 'UJIAN' }, orderBy: { createdAt: 'desc' }, take: 1, select: { status: true } },
+    },
+  });
+  if (!s) return null;
+  const p = periksaBukaKembali({
+    status: s.status,
+    pengerjaan: pengerjaanGabung(
+      s.attempts.map((a) => ({ nama: a.testDefinition.name, status: a.status })),
+      s,
+    ),
+  });
+  return p.bisa ? { akanTerbuka: p.akanTerbuka, tetapTertutup: p.tetapTertutup } : null;
+}
+
 /** Satu masa berlaku (9i butir 3): tautan tes teknis yang belum dijawab ikut tanggal sesinya. */
 async function samakanMasaTesTeknis(db: Prisma.TransactionClient, sessionId: string, expiresAt: Date) {
   await db.screeningSubmission.updateMany({

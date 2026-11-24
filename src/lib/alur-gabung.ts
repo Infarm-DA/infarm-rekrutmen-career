@@ -142,6 +142,28 @@ export function tinggalTesTeknis(d: {
   );
 }
 
+/**
+ * Boleh-tidaknya jendela "Kirim tes teknis" (link /t/ lama + template "Tes
+ * teknis") dipakai untuk sesi ini — LEBIH LONGGAR dari `tinggalTesTeknis()`:
+ * cukup sesi gabung yang SUDAH punya psikotes selesai (kandidat alur lama yang
+ * ditarik) dan tes teknisnya belum dijawab. Psikotes yang belum pernah dimulai
+ * boleh masih ada; jendelanya menyebutnya ("akan terbuka: …", aturan Perpanjang
+ * link), jadi HRD tahu dan bisa menyunting pesannya (Putaran 2, 24 November 2026).
+ * Bunyi "Kirim ulang undangan" tetap mengikuti `tinggalTesTeknis()`.
+ */
+export function bolehKirimTesTeknisLama(d: {
+  alur: string | null;
+  attempts: readonly { status: AttemptStatus }[];
+  tesTeknis: { dijawab: boolean } | null;
+}): boolean {
+  return (
+    d.alur === ALUR_GABUNG &&
+    d.attempts.some((a) => isAttemptFinished(a.status)) &&
+    d.tesTeknis !== null &&
+    !d.tesTeknis.dijawab
+  );
+}
+
 /** Pesan kunci keputusan sesi gabung (9i butir 17). */
 export const PESAN_TES_TEKNIS_BELUM = 'Tes teknis belum dikerjakan.';
 

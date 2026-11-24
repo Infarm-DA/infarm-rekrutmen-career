@@ -91,6 +91,11 @@ export type KandidatKirim = {
    * {{isi_tes}} memakai nilai yang sama dengan pesan sungguhan.
    */
   sesiUlang?: { berlakuSampai: string; isiTes: PenandaTes } | null;
+  /**
+   * Tes teknis di link lama (jenis UJIAN, 24 November 2026): tes yang terbuka &
+   * tetap tertutup bagi kandidat — aturan yang sama dengan Perpanjang link.
+   */
+  tesTerbuka?: { akanTerbuka: string[]; tetapTertutup: string[] } | null;
 };
 
 export type TemplateKirim = { perihal: string | null; isi: string; sumber: 'LOWONGAN' | 'UMUM' | 'BAWAAN' };
@@ -1556,6 +1561,16 @@ export default function JendelaKirim({
               {jenis === 'UJIAN' && (
                 <li>Tidak ada link baru: kandidat membuka link tes yang sama. Tes psikotes yang sudah selesai tidak diulang.</li>
               )}
+              {/* Sama dengan Perpanjang link: psikotes yang belum pernah dimulai ikut terbuka. */}
+              {jenis === 'UJIAN' &&
+                siap.map((k) =>
+                  k.tesTerbuka ? (
+                    <li key={`terbuka-${k.id}`}>
+                      {siap.length > 1 ? `${k.nama}: ` : ''}akan terbuka: {k.tesTerbuka.akanTerbuka.join(', ')}
+                      {k.tesTerbuka.tetapTertutup.length > 0 ? `; tetap tertutup: ${k.tesTerbuka.tetapTertutup.join(', ')}` : ''}.
+                    </li>
+                  ) : null,
+                )}
             </YangAkanTerjadi>
           </>
         )}

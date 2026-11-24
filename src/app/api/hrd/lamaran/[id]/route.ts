@@ -51,7 +51,7 @@ import { bersihkanCadanganSesi } from '@/lib/jejak-keluar';
 import { tarikKeAlurGabung } from '@/lib/screening-link';
 import { bolehTambahTesTeknis } from '@/lib/alur-gabung';
 import { isAttemptFinished } from '@/lib/attempt-status';
-import { sesiTinggalTesTeknis } from '@/lib/undangan-tes-teknis';
+import { sesiBisaDikirimiTesTeknis } from '@/lib/undangan-tes-teknis';
 import { PESAN_MUNDUR_DI_OFFERING, mundurLewatTolakTawaran } from '@/lib/interview-aksi';
 
 export const dynamic = 'force-dynamic';
@@ -803,7 +803,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
           // teknis (keputusan pemilik 24 November 2026).
           return NextResponse.json({
             ok: true,
-            kirimTesTeknis: ditarik && lamaran.testSessionId ? await sesiTinggalTesTeknis(lamaran.testSessionId) : false,
+            kirimTesTeknis: ditarik && lamaran.testSessionId ? await sesiBisaDikirimiTesTeknis(lamaran.testSessionId) : false,
           });
         }
         if (lamaran.status !== ApplicationStatus.ON_HOLD) {
@@ -865,7 +865,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         return NextResponse.json({
           ok: true,
           kirimTesTeknis:
-            ditarikUmum && lamaran.testSessionId ? await sesiTinggalTesTeknis(lamaran.testSessionId) : false,
+            ditarikUmum && lamaran.testSessionId ? await sesiBisaDikirimiTesTeknis(lamaran.testSessionId) : false,
         });
       }
 

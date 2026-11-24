@@ -53,7 +53,7 @@ import { tabLamaranLabel } from '../src/lib/labels';
 import { bolehHapusTidakHadir, bolehHasilInterview, bolehPindahOffering, bolehTandaiTidakHadir, bolehTolakTawaran, mundurLewatTolakTawaran, type DasarAksiInterview } from '../src/lib/interview-aksi';
 import { isiKolomKhusus, JUDUL_KHUSUS, KOLOM_PAKEM, LEBAR_DASAR, TINGGI_BARIS, TINGGI_BILAH, type BahanKolomKhusus } from '../src/lib/kerangka-tabel';
 import { dasarTidakLolos } from '../src/lib/hitung-tab';
-import { bolehTambahTesTeknis, tinggalTesTeknis } from '../src/lib/alur-gabung';
+import { bolehKirimTesTeknisLama, bolehTambahTesTeknis, tinggalTesTeknis } from '../src/lib/alur-gabung';
 import { readFileSync } from 'node:fs';
 import {
   bolehBatalMundur,
@@ -2540,12 +2540,25 @@ console.log('\nTombol yang dibuang dari tab Psikotes & Tes teknis (9h butir 2):'
   const krTT = readFileSync('src/app/api/hrd/kiriman/route.ts', 'utf8');
   const cabangTT = krTT.slice(krTT.indexOf("if (b.jenis === 'UJIAN') {"), krTT.indexOf("if (b.jenis === 'PRESCREENING') {"));
   sesuai('Kirim tes teknis: catatan surat menyimpan sesinya (kirim ulang di Surat belum terkirim bisa menemukannya)', /catatKirim\(\{[^}]*testSessionId: sesi\.id/.test(cabangTT), true);
+  // Kirim link baru (sesudah Sesuaikan tes) punya bug yang sama sampai 24 November
+  // 2026 — kini SETIAP catatan surat undangan di route kiriman wajib menyimpan sesinya.
+  const catatUndangan = krTT.split('jenis: JenisSurat.UNDANGAN_TEST,').slice(1).map((s) => s.slice(0, s.indexOf('});')));
+  sesuai('Semua catatan surat undangan di route kiriman menyimpan sesinya (tes teknis & Kirim link baru)', catatUndangan.length >= 2 && catatUndangan.every((s) => s.includes('testSessionId:')), true);
+  const jk = readFileSync('src/app/hrd/_ui/JendelaKirim.tsx', 'utf8');
+  sesuai('Jendela Kirim tes teknis menyebut tes yang akan terbuka & tetap tertutup (aturan Perpanjang link)', jk.includes('akan terbuka: {k.tesTerbuka.akanTerbuka.join') && jk.includes('tetap tertutup: ') && krTT.includes('tesTerbuka: await tesTerbukaSesi(l.testSessionId)'), true);
   const SEL = [{ status: 'SUBMITTED' as const }];
   sesuai('Undangan tes teknis: gabung, psikotes selesai, tes teknis belum → template tes teknis', tinggalTesTeknis({ alur: 'GABUNG', attempts: SEL, tesTeknis: { dijawab: false } }), true);
   sesuai('Undangan tes teknis: psikotes belum selesai → undangan psikotes', tinggalTesTeknis({ alur: 'GABUNG', attempts: [{ status: 'IN_PROGRESS' as const }], tesTeknis: { dijawab: false } }), false);
   sesuai('Undangan tes teknis: sesi lama (alur kosong) → undangan psikotes', tinggalTesTeknis({ alur: null, attempts: SEL, tesTeknis: { dijawab: false } }), false);
   sesuai('Undangan tes teknis: lowongan tes teknis saja (tanpa psikotes) → tetap template gabungan', tinggalTesTeknis({ alur: 'GABUNG', attempts: [], tesTeknis: { dijawab: false } }), false);
   sesuai('Undangan tes teknis: tes teknis sudah dijawab → tidak', tinggalTesTeknis({ alur: 'GABUNG', attempts: SEL, tesTeknis: { dijawab: true } }), false);
+  // Jendela Kirim tes teknis (Putaran 2): psikotes yang belum dimulai BOLEH masih ada — jendela menyebutnya.
+  const SEBAGIAN = [{ status: 'SUBMITTED' as const }, { status: 'NOT_STARTED' as const }];
+  sesuai('Jendela kirim tes teknis: psikotes sebagian selesai (sisanya belum dimulai) → boleh', bolehKirimTesTeknisLama({ alur: 'GABUNG', attempts: SEBAGIAN, tesTeknis: { dijawab: false } }), true);
+  sesuai('Jendela kirim tes teknis: … tapi bunyi kirim ulang tetap undangan psikotes', tinggalTesTeknis({ alur: 'GABUNG', attempts: SEBAGIAN, tesTeknis: { dijawab: false } }), false);
+  sesuai('Jendela kirim tes teknis: belum ada psikotes selesai → tidak', bolehKirimTesTeknisLama({ alur: 'GABUNG', attempts: [{ status: 'NOT_STARTED' as const }], tesTeknis: { dijawab: false } }), false);
+  sesuai('Jendela kirim tes teknis: sesi lama (alur kosong) → tidak', bolehKirimTesTeknisLama({ alur: null, attempts: SEL, tesTeknis: { dijawab: false } }), false);
+  sesuai('Jendela kirim tes teknis: tes teknis sudah dijawab → tidak', bolehKirimTesTeknisLama({ alur: 'GABUNG', attempts: SEL, tesTeknis: { dijawab: true } }), false);
   const kr = readFileSync('src/app/api/hrd/kiriman/route.ts', 'utf8');
   sesuai('Kirim tes teknis: link /t/ lama disusun ulang, tidak ada link baru', kr.slice(kr.indexOf("if (b.jenis === 'UJIAN') {"), kr.indexOf("if (b.jenis === 'PRESCREENING') {")).includes('rebuildCandidateLink(sesi.tokenId)') && !kr.slice(kr.indexOf("if (b.jenis === 'UJIAN') {"), kr.indexOf("if (b.jenis === 'PRESCREENING') {")).includes('terbitkan'), true);
   const sr = readFileSync('src/app/api/hrd/sessions/[sessionId]/route.ts', 'utf8');

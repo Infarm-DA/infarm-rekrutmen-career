@@ -23,7 +23,7 @@ import {
   periksaPerihalUndangan,
   PERIHAL_UNDANGAN_TES,
 } from '../src/lib/naskah-undangan';
-import { naskahScreeningWa, naskahTesWa } from '../src/lib/whatsapp';
+import { naskahTesWa } from '../src/lib/whatsapp';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -56,6 +56,8 @@ import {
   aturanWaktuUntuk,
   penandaTes,
   penandaUntuk,
+  NASKAH_TES_TEKNIS_EMAIL,
+  NASKAH_TES_TEKNIS_WA,
 } from '../src/lib/template-kiriman';
 
 /** Penolakan naskah undangan psikotes yang disunting — `null` = boleh (Tahap H3). */
@@ -702,18 +704,25 @@ console.log('\nTemplate Tes teknis (27 Oktober 2026)');
       [],
     );
   }
-  // Isi awal = naskah yang selama ini dipakai tab Tes teknis (prescreening
-  // tanpa SoW), jadi bunyinya tidak berubah sampai HRD menyuntingnya.
+  // Isi awal = naskah TES TEKNIS tersendiri (24 November 2026, keputusan
+  // pemilik) — dulu naskah prescreening tanpa SoW ("Formulir prescreening").
+  const ttWa = naskahBawaan({ jenis: 'UJIAN', saluran: 'WHATSAPP' });
+  const ttEmail = naskahBawaan({ jenis: 'UJIAN', saluran: 'EMAIL' });
+  sama('isi awal email = naskah tes teknis', ttEmail.isi, NASKAH_TES_TEKNIS_EMAIL);
+  sama('perihal awal email = undangan tes teknis', ttEmail.perihal, 'Undangan tes teknis — {{posisi}} Infarm');
+  sama('isi awal WA = naskah tes teknis', ttWa.isi, NASKAH_TES_TEKNIS_WA);
+  for (const [s, isi] of [['EMAIL', ttEmail.isi], ['WHATSAPP', ttWa.isi]] as const) {
+    sama(`naskah tes teknis ${s} menyebut tes teknis, link, tenggat, dan tes sebelumnya tidak diulang`,
+      /tes teknis/.test(isi) && isi.includes('{{link}}') && isi.includes('{{tenggat}}') && /tidak perlu dikerjakan ulang/.test(isi), true);
+    sama(`naskah tes teknis ${s} tidak berbunyi prescreening / psikotes`, /prescreening|pertanyaan singkat|psikotes/i.test(isi), false);
+  }
+  // Naskah PRESCREENING tidak ikut berubah — masih dipakai prescreening.
   sama(
-    'isi awal WA = naskah lama tab Tes teknis',
-    naskahBawaan({ jenis: 'UJIAN', saluran: 'WHATSAPP' }).isi,
-    naskahScreeningWa({ nama: '{{nama}}', posisi: '{{posisi}}', tautan: '{{link}}', berlakuSampai: '{{tenggat}}', adaNaskah: false }),
+    'naskah prescreening (tanpa SoW) tetap berbunyi formulir',
+    /pertanyaan singkat/.test(naskahScreeningEmail({ nama: '{{nama}}', posisi: '{{posisi}}', tautan: '{{link}}', berlakuSampai: '{{tenggat}}', adaNaskah: false })),
+    true,
   );
-  sama(
-    'isi awal email = naskah lama tab Tes teknis',
-    naskahBawaan({ jenis: 'UJIAN', saluran: 'EMAIL' }).isi,
-    naskahScreeningEmail({ nama: '{{nama}}', posisi: '{{posisi}}', tautan: '{{link}}', berlakuSampai: '{{tenggat}}', adaNaskah: false }),
-  );
+  sama('naskah bawaan PRESCREENING email tidak berubah', naskahBawaan({ jenis: 'PRESCREENING', saluran: 'EMAIL', adaSow: false }).perihal, 'Formulir prescreening Infarm');
   sama(
     'tes teknis tanpa {{link}} ditolak',
     periksaTolak({ jenis: 'UJIAN', saluran: 'WHATSAPP', perihal: null, isi: 'Halo {{nama}}' }).length > 0,
