@@ -24,14 +24,12 @@
 # Ref kosong (deploy lewat CLI, bukan Git) tetap BUILD.
 #
 # interview-ringkas: uji end-to-end rilis 1 + 2 di Preview (6 November 2026, keputusan pemilik).
-# Keluarkan lagi sesudah uji selesai.
-#
-# kandidat-dashboard-preview: halaman Kandidat (tab Pipeline & Laporan, Excel lama proses)
-# dilihat di Preview (23 November 2026, permintaan pemilik). Keluarkan lagi sesudah dilihat.
+# Keluarkan lagi sesudah uji selesai — langkah tersendiri SEBELUM merge ke main
+# (rencana hari rilis). kandidat-dashboard-preview sudah dikeluarkan (24 November 2026).
 
 cabang="${VERCEL_GIT_COMMIT_REF:-}"
 case "$cabang" in
-  ""|main|interview-ringkas|kandidat-dashboard-preview) ;;
+  ""|main|interview-ringkas) ;;
   *)
     echo "vercel-ignore: branch '$cabang' bukan main -> LEWATI"
     exit 0
