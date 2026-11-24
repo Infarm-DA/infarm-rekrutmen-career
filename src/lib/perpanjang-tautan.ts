@@ -5,6 +5,8 @@ import { denganRiwayat } from './riwayat-tahap';
 import { rebuildScreeningLink } from './screening-token';
 import { periksaAlasanPerpanjang, periksaTenggatBaru } from './sesi-buka';
 import { periksaBukaTautan, sebutanTautan } from './tautan-buka';
+import { bacaTabSatuLamaran } from './hitung-tab';
+import { tidakLolosKarenaTautanTeknisLewat } from './tahap';
 
 export class PerpanjangTautanError extends Error {
   constructor(
@@ -130,7 +132,33 @@ export async function perpanjangTautan(args: {
   if (tautan.applicationId) {
     // Riwayat tahap (M2a): dicatat kalau tab/keadaan berubah (Kedaluwarsa →
     // Menunggu kandidat). Memajukan tenggat yang masih hidup tidak meninggalkan baris.
-    await denganRiwayat({ lamaranId: tautan.applicationId }, async (tx, riwayat) => {
+    const lamaranId = tautan.applicationId;
+    await denganRiwayat({ lamaranId }, async (tx, riwayat) => {
+      // Tes teknis LAMA (P3a, 24 November 2026): hanya dari tab Tes teknis (alur
+      // lama), ATAU dari Tidak lolos kalau satu-satunya sebabnya tautan ini
+      // kedaluwarsa. Tidak lolos karena keputusan HRD tetap final (T011).
+      if (tautan.jenis === JenisTautan.UJIAN) {
+        const tab = riwayat.sebelum.get(lamaranId)?.tab ?? null;
+        if (tab !== 'TES_TEKNIS') {
+          const terbaru = await tx.screeningSubmission.findFirst({
+            where: { applicationId: lamaranId, jenis: JenisTautan.UJIAN },
+            orderBy: { createdAt: 'desc' },
+            select: { id: true },
+          });
+          const posisi = await bacaTabSatuLamaran(lamaranId, sekarang, tx);
+          const boleh =
+            tab === 'TIDAK_LOLOS' &&
+            terbaru?.id === tautan.id &&
+            posisi !== null &&
+            tidakLolosKarenaTautanTeknisLewat(posisi.lamaran, sekarang);
+          if (!boleh) {
+            throw new PerpanjangTautanError(
+              'Tautan tes teknis ini tidak bisa diperpanjang dari tahap kandidat sekarang. Kandidat yang dinyatakan tidak lolos tetap tidak lolos.',
+              409,
+            );
+          }
+        }
+      }
       await tulis(tx);
       await riwayat.catat({ keadaan: 'diperpanjang', olehId: args.olehId, hanyaJikaBerubah: true });
     });

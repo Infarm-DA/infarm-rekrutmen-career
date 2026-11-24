@@ -23,6 +23,9 @@ import {
   tahapMenungguHrd,
   tahapRekrutmen,
   tahapSudahSelesai,
+  punyaTautanTeknisLama,
+  tidakLolosKarenaTautanTeknisLewat,
+  PESAN_TAUTAN_TEKNIS_LAMA,
   type ScreeningUntukTahap,
   type SesiUntukTahap,
   keadaanBaris,
@@ -2741,6 +2744,71 @@ console.log('\nKolom Status: tidak ada penanda yang hilang diam-diam:');
   // Yang perkiraannya melewati batas tapi lebar SEBENARNYA muat (diukur): lencana
   // utama boleh mengalah "…", jadi perkiraan yang kelebihan tidak memotong apa pun.
   sesuai('lencana "Psikotes selesai, tes teknis belum" muat (212,3px nyata)', 212.3 <= LEBAR_STATUS, true);
+}
+
+// --- Perbaikan B untuk rilis 27 November 2026 (P1–P4, 24 November 2026) ---
+{
+  console.log('\nPerbaikan B: P1 link kedua, P2 Perpanjang kembar, P3a tautan teknis lewat, P4 bunyi penegasan');
+  const LEWAT = { status: 'MENUNGGU' as const, expiresAt: new Date('2026-08-01T00:00:00Z'), hasilTinjauan: null };
+  const HIDUP = { ...LEWAT, expiresAt: new Date('2099-01-01T00:00:00Z') };
+  const DIJAWAB = { ...HIDUP, status: 'SETUJU' as const };
+
+  // P1 — aturan murni.
+  sesuai('P1: tanpa sesi, tanpa tautan → boleh dikirimi link', punyaTautanTeknisLama({ adaSesi: false, ujian: null }), false);
+  sesuai('P1: tanpa sesi, tautan menunggu → TIDAK', punyaTautanTeknisLama({ adaSesi: false, ujian: HIDUP }), true);
+  sesuai('P1: tanpa sesi, tautan sudah dijawab → TIDAK', punyaTautanTeknisLama({ adaSesi: false, ujian: DIJAWAB }), true);
+  sesuai('P1: tanpa sesi, tautan kedaluwarsa → TIDAK (diperpanjang, bukan link baru)', punyaTautanTeknisLama({ adaSesi: false, ujian: LEWAT }), true);
+  sesuai('P1: tautan sudah diputuskan Lanjut → TIDAK', punyaTautanTeknisLama({ adaSesi: false, ujian: { ...DIJAWAB, hasilTinjauan: 'LANJUT' } }), true);
+  sesuai('P1: tautan diputuskan Tidak lolos → bukan urusan aturan ini', punyaTautanTeknisLama({ adaSesi: false, ujian: { ...DIJAWAB, hasilTinjauan: 'TIDAK_LOLOS' } }), false);
+  sesuai('P1: punya sesi → bukan urusan aturan ini (link tes sudah ada)', punyaTautanTeknisLama({ adaSesi: true, ujian: HIDUP }), false);
+  // P1 — tiga tempat memakai aturan yang sama.
+  const ll = readFileSync('src/app/hrd/lamaran/LamaranList.tsx', 'utf8');
+  const aksi = readFileSync('src/lib/lamaran-aksi.ts', 'utf8');
+  const kiriman = readFileSync('src/app/api/hrd/kiriman/route.ts', 'utf8');
+  const blokKirim = ll.slice(ll.indexOf("bolehDiTab('KIRIM_TES') &&"), ll.indexOf("tambah('KIRIM_TES'"));
+  sesuai('P1 layar: tombol per baris "Kirim link" mensyaratkan !tautanTeknisLama', blokKirim.includes('!it.tautanTeknisLama'), true);
+  const blokMassal = ll.slice(ll.indexOf("MASSAL_TAB[tab].includes('KIRIM_TES')"), ll.indexOf('Kirim link psikotes…'));
+  sesuai('P1 layar: massal "Kirim link" melewati yang memegang tautan lama', blokMassal.includes('!i.tautanTeknisLama'), true);
+  sesuai('P1 server: terbitkanLinkTes menolak dengan pesan tautan lama', aksi.includes('punyaTautanTeknisLama({ adaSesi: false, ujian: ujianLama })') && aksi.includes('PESAN_TAUTAN_TEKNIS_LAMA, 409'), true);
+  sesuai('P1 server: jendela kirim (SIAPKAN) menyebut halangan yang sama', kiriman.includes('halangan = PESAN_TAUTAN_TEKNIS_LAMA'), true);
+  sesuai('P1: kalimat penolakan sesuai keputusan', PESAN_TAUTAN_TEKNIS_LAMA, 'Tes teknisnya sudah dikirim lewat tautan lama. Tinjau atau perpanjang tautan itu.');
+
+  // P2 — Perpanjang SESI tidak di tab Tes teknis; tautan /s bertulisan sendiri.
+  const blokSesi = ll.slice(ll.indexOf("bolehDiTab('PERPANJANG') &&"), ll.indexOf("sasaran: { jenis: 'SESI'"));
+  sesuai('P2: Perpanjang link SESI tidak ditawarkan di tab Tes teknis (alur lama)', blokSesi.includes("it.tab !== 'TES_TEKNIS'"), true);
+  const blokTautan = ll.slice(ll.indexOf("tambah('PERPANJANG_TAUTAN_TEKNIS'"), ll.lastIndexOf('Perpanjang tautan tes teknis') + 40);
+  sesuai('P2: butir tautan /s berkunci & bertulisan sendiri ("Perpanjang tautan tes teknis")', blokTautan.includes("sebutan: 'tautan tes teknis'") && blokTautan.includes('Perpanjang tautan tes teknis'), true);
+  sesuai('P2: tidak ada lagi dua butir berkunci PERPANJANG yang sama', (ll.match(/tambah\('PERPANJANG',/g) ?? []).length, 1);
+
+  // P3a — hanya yang jatuh ke Tidak lolos karena tanggal, bukan karena keputusan.
+  const tanpaSesi = (u: LamaranUntukTab['ujian'], over: Partial<LamaranUntukTab> = {}) =>
+    lam({ status: 'LOLOS_CV', ujian: u, paket: paket({ prescreening: false, tes: false, ujian: true }), ...over });
+  const sesiLama: SesiUntukTahap = { ...sesiBelumMulai, status: 'COMPLETED', hiringDecision: 'INTERVIEW', attempts: [{ status: 'SUBMITTED' }], ujianSaatLolos: true };
+  const lamaSesi = (u: LamaranUntukTab['ujian'], sesi: SesiUntukTahap = sesiLama) => lam({ status: 'LINKED', adaUjian: true, ujian: u, sesi });
+  periksaTab('P3a: tanpa sesi, tautan teknis lewat → Tidak lolos (aturan tab TIDAK diubah)', tanpaSesi(LEWAT), 'TIDAK_LOLOS');
+  sesuai('P3a: tanpa sesi, tautan lewat → boleh diperpanjang', tidakLolosKarenaTautanTeknisLewat(tanpaSesi(LEWAT), SEKARANG_S), true);
+  periksaTab('P3a: sesudah diperpanjang (tautan hidup) → kembali ke Tes teknis (alur lama)', tanpaSesi(HIDUP), 'TES_TEKNIS');
+  sesuai('P3a: sesi lama lolos psikotes, tautan lewat → boleh', tidakLolosKarenaTautanTeknisLewat(lamaSesi(LEWAT), SEKARANG_S), true);
+  periksaTab('P3a: sesi lama, tautan hidup → Tes teknis (alur lama)', lamaSesi(HIDUP), 'TES_TEKNIS');
+  sesuai('P3a: lamaran ditandai Tidak lolos oleh HRD (IGNORED) → TIDAK', tidakLolosKarenaTautanTeknisLewat(tanpaSesi(LEWAT, { status: 'IGNORED' }), SEKARANG_S), false);
+  sesuai('P3a: keputusan sesi Tidak lolos (REJECTED) → TIDAK', tidakLolosKarenaTautanTeknisLewat(lamaSesi(LEWAT, { ...sesiLama, hiringDecision: 'REJECTED' }), SEKARANG_S), false);
+  sesuai('P3a: tautan diputuskan Tidak lolos → TIDAK', tidakLolosKarenaTautanTeknisLewat(tanpaSesi({ ...LEWAT, hasilTinjauan: 'TIDAK_LOLOS' }), SEKARANG_S), false);
+  sesuai('P3a: tautan sudah dijawab → TIDAK (ditinjau, bukan diperpanjang)', tidakLolosKarenaTautanTeknisLewat(tanpaSesi({ ...DIJAWAB, expiresAt: LEWAT.expiresAt }), SEKARANG_S), false);
+  sesuai('P3a: tautan masih hidup → TIDAK (bukan di Tidak lolos)', tidakLolosKarenaTautanTeknisLewat(tanpaSesi(HIDUP), SEKARANG_S), false);
+  sesuai('P3a: sesi alur gabung → TIDAK', tidakLolosKarenaTautanTeknisLewat(lamaSesi(LEWAT, { ...sesiLama, alur: 'GABUNG' }), SEKARANG_S), false);
+  sesuai('P3a: tanpa tautan → TIDAK', tidakLolosKarenaTautanTeknisLewat(tanpaSesi(null), SEKARANG_S), false);
+  const tahapSrc = readFileSync('src/lib/tahap.ts', 'utf8');
+  const tt = tahapSrc.slice(tahapSrc.indexOf('function tabTeknis('), tahapSrc.indexOf('\n}\n', tahapSrc.indexOf('function tabTeknis(')));
+  sesuai('P3a: tabTeknis() tidak diubah — tautan lewat tetap Tidak lolos', tt.includes("if (u.expiresAt.getTime() <= sekarang.getTime()) return 'TIDAK_LOLOS';"), true);
+  const perpanjang = readFileSync('src/lib/perpanjang-tautan.ts', 'utf8');
+  sesuai('P3a server: perpanjang tautan tes teknis memeriksa tab & sebab (bukan cuma tombol)', perpanjang.includes("tab === 'TIDAK_LOLOS'") && perpanjang.includes('tidakLolosKarenaTautanTeknisLewat(posisi.lamaran, sekarang)'), true);
+  const blokP3a = ll.slice(ll.indexOf('it.perpanjangTeknisLama)'), ll.lastIndexOf('Perpanjang tautan tes teknis'));
+  sesuai('P3a layar: butir Perpanjang tautan tes teknis juga untuk perpanjangTeknisLama', blokP3a.length > 0, true);
+
+  // P4 — penegasan Kirim ulang undangan mengikuti bunyi server.
+  sesuai('P4: penegasan Kirim ulang undangan menyebut "undangan tes teknis" kalau tinggal tes teknis', ll.includes("jenisSurat: it.tinggalTesTeknis ? 'undangan tes teknis' : 'undangan psikotes'"), true);
+  const halaman = readFileSync('src/app/hrd/lamaran/page.tsx', 'utf8');
+  sesuai('P4: tinggalTesTeknis baris dihitung server dengan tinggalTesTeknis() (aturan bunyi surat)', halaman.includes('tinggalTesTeknis: untukTab.sesi') && halaman.includes('? tinggalTesTeknis({'), true);
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);

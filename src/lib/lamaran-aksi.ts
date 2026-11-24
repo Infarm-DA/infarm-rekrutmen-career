@@ -28,7 +28,7 @@ import { cocokkanPosisi, paketLowongan, tesBisaDikirim } from '@/lib/posisi';
 import { periksaTesKhusus, samaIsiTes, urutkanTesKhusus } from '@/lib/sesi-buka';
 import { sebutanPosisi, tolakTesMati } from '@/lib/lowongan';
 import { paketTahapLowongan } from '@/lib/screening-paket';
-import { bolehKirimPsikotes, type TabLamaran } from '@/lib/tahap';
+import { bolehKirimPsikotes, PESAN_TAUTAN_TEKNIS_LAMA, punyaTautanTeknisLama, type TabLamaran } from '@/lib/tahap';
 import { bacaTabSatuLamaran } from '@/lib/hitung-tab';
 import { halanganLolosCv } from '@/lib/masuk-tahap';
 import { denganRiwayat } from '@/lib/riwayat-tahap';
@@ -235,6 +235,17 @@ export async function terbitkanLinkTes(args: {
       'Lamaran ini sudah punya link tes. Muat ulang halaman, lalu pakai Salin link di menu ⋯.',
       409,
     );
+  }
+
+  // P1 (24 November 2026): tautan tes teknis LAMA (`/s/`) sudah di tangan kandidat —
+  // link tes di sini akan membuat tes teknis kedua. Berlaku juga untuk Input lamaran.
+  const ujianLama = await prisma.screeningSubmission.findFirst({
+    where: { applicationId: lamaran.id, jenis: JenisTautan.UJIAN },
+    orderBy: { createdAt: 'desc' },
+    select: { hasilTinjauan: true },
+  });
+  if (punyaTautanTeknisLama({ adaSesi: false, ujian: ujianLama })) {
+    throw new AksiLamaranError(PESAN_TAUTAN_TEKNIS_LAMA, 409);
   }
 
   /**

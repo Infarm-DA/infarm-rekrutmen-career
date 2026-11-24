@@ -65,6 +65,7 @@ import {
   TAB_BERCHIP,
   TAB_BOLEH_PUTUSKAN,
   TAB_TERTUTUP,
+  PESAN_TAUTAN_TEKNIS_LAMA,
   type KeadaanBaris,
   type KeadaanInterview,
   type PaketTahap,
@@ -206,6 +207,12 @@ export type LamaranItem = {
   tidakLolos: PilihanTidakLolos;
   /** Boleh ikut "Tidak lolos" massal — hanya yang belum punya hasil untuk ditinjau. */
   tidakLolosMassal: boolean;
+  /** P1: tanpa sesi tes, sudah memegang tautan tes teknis lama (`/s`) — tidak ditawari link tes. */
+  tautanTeknisLama: boolean;
+  /** P3a: di Tidak lolos HANYA karena tautan tes teknis lama kedaluwarsa — boleh diperpanjang. */
+  perpanjangTeknisLama: boolean;
+  /** P4: sesi gabung yang tinggal tes teknis — "Kirim ulang undangan" berbunyi undangan tes teknis. */
+  tinggalTesTeknis: boolean;
   /** Tab tempat dicadangkan lewat jalur umum (21 Oktober 2026), atau null. */
   tahapCadangan: TabLamaran | null;
   cadanganAlasan: string | null;
@@ -1798,6 +1805,10 @@ export default function LamaranList({
     if (
       it.testSessionId &&
       bolehDiTab('PERPANJANG') &&
+      // P2 (24 November 2026): di tab Tes teknis (alur lama) psikotesnya sudah
+      // diputuskan — Perpanjang SESI cuma ditolak "hubungi administrator" atau
+      // membuka psikotes yang tidak diminta. Yang diperpanjang di sana tautan tes teknis.
+      it.tab !== 'TES_TEKNIS' &&
       (it.keadaan === 'MENUNGGU_KANDIDAT' || it.keadaan === 'SURAT_TERTAHAN' || it.keadaan === 'KEDALUWARSA' || it.keadaan === 'LINK_BARU_BELUM_DIKIRIM')
     ) {
       tambah('PERPANJANG', it.keadaan === 'KEDALUWARSA', (kelas) => (
@@ -1844,10 +1855,17 @@ export default function LamaranList({
         </button>
       ));
     }
-    // Tes teknis (alur lama): tautan ujian yang belum dijawab.
-    if (it.tab === 'TES_TEKNIS' && it.ujian && it.ujian.status === 'MENUNGGU' && bolehDiTab('PERPANJANG')) {
+    // Tes teknis (alur lama): tautan ujian yang belum dijawab. P3a (24 November
+    // 2026): juga di Tidak lolos, untuk kandidat yang jatuh ke sana HANYA karena
+    // tautannya kedaluwarsa (`perpanjangTeknisLama`, aturan yang sama dengan server).
+    // Tulisannya "Perpanjang tautan tes teknis" (P2), beda dari Perpanjang link sesi.
+    if (
+      it.ujian &&
+      it.ujian.status === 'MENUNGGU' &&
+      ((it.tab === 'TES_TEKNIS' && bolehDiTab('PERPANJANG')) || it.perpanjangTeknisLama)
+    ) {
       const u = it.ujian;
-      tambah('PERPANJANG', it.keadaan === 'KEDALUWARSA', (kelas) => (
+      tambah('PERPANJANG_TAUTAN_TEKNIS', it.keadaan === 'KEDALUWARSA' || it.perpanjangTeknisLama, (kelas) => (
         <button
           onClick={() =>
             setPerpanjangFor({
@@ -1858,7 +1876,7 @@ export default function LamaranList({
           }
           className={kelas}
         >
-          Perpanjang link
+          Perpanjang tautan tes teknis
         </button>
       ));
     }
@@ -1948,7 +1966,9 @@ export default function LamaranList({
           onClick={() =>
             setTanyaKirim({
               judul: 'Kirim ulang undangan tes?',
-              jenisSurat: 'undangan psikotes',
+              // P4 (24 November 2026): bunyi suratnya dipilih server dengan
+              // `tinggalTesTeknis()` — penegasannya menyebut surat yang SAMA.
+              jenisSurat: it.tinggalTesTeknis ? 'undangan tes teknis' : 'undangan psikotes',
               penerima: [penerimaDari(it)],
               catatan: (
                 <>
@@ -2116,7 +2136,15 @@ export default function LamaranList({
     // tombol utama berdampingan membuat orang menekan yang mana saja.
     /* "Kirim link psikotes" — di tab PSIKOTES sejak 20 Oktober 2026 (tombol
        kirim di tab tujuan). Tindakan utama untuk yang belum dikirimi link. */
-    if (bolehDiTab('KIRIM_TES') && !it.testSessionId && it.status !== 'LINKED' && !baruTerkirim.has(it.id)) {
+    // P1 (24 November 2026): yang sudah memegang tautan tes teknis lama (`/s`)
+    // tidak ditawari link tes — ditunggu, ditinjau, atau diperpanjang. Server ikut menolak.
+    if (
+      bolehDiTab('KIRIM_TES') &&
+      !it.testSessionId &&
+      !it.tautanTeknisLama &&
+      it.status !== 'LINKED' &&
+      !baruTerkirim.has(it.id)
+    ) {
       tambah('KIRIM_TES', true, (kelas) => (
         <button
           onClick={() => setKirimFor({ jenis: 'PSIKOTES', ids: [it.id] })}
@@ -3522,7 +3550,21 @@ export default function LamaranList({
 
                 {MASSAL_TAB[tab].includes('KIRIM_TES') && (
                   <button
-                    onClick={() => setKirimFor({ jenis: 'PSIKOTES', ids: terpilih.map((i) => i.id) })}
+                    onClick={() => {
+                      // P1 (24 November 2026): yang memegang tautan tes teknis lama
+                      // DILEWATI beserta namanya — server ikut menolaknya.
+                      const jalan = terpilih.filter((i) => !i.tautanTeknisLama);
+                      const lewat = terpilih
+                        .filter((i) => i.tautanTeknisLama)
+                        .map((i) => i.applicantName ?? i.applicantEmail);
+                      if (jalan.length === 0) {
+                        setError(`${PESAN_TAUTAN_TEKNIS_LAMA} (${lewat.join(', ')})`);
+                        return;
+                      }
+                      setError(null);
+                      if (lewat.length > 0) setNotice(`Dilewati, sudah memegang tautan tes teknis lama: ${lewat.join(', ')}.`);
+                      setKirimFor({ jenis: 'PSIKOTES', ids: jalan.map((i) => i.id) });
+                    }}
                     className={kelasTombolBilah('utama')}
                   >
                     Kirim link psikotes…

@@ -23,10 +23,13 @@ import {
   KEADAAN_BERCHIP_INTERVIEW,
   TAB_BERCHIP,
   bacaTabTersimpan,
+  punyaTautanTeknisLama,
+  tidakLolosKarenaTautanTeknisLewat,
   type KeadaanBaris,
   type LamaranUntukTab,
   type TabLamaran,
 } from '@/lib/tahap';
+import { tinggalTesTeknis } from '@/lib/alur-gabung';
 import {
   bacaCorongRingkas,
   dasarTidakLolos,
@@ -1168,6 +1171,17 @@ export default async function LamaranPage({
     tabSesudahLolosTes,
     tidakLolos: pilihTidakLolos(dasarTolak),
     tidakLolosMassal: bolehTidakLolosMassal(dasarTolak),
+    // P1 / P3a / P4 (24 November 2026) — dihitung di sini dengan aturan yang sama
+    // dengan server, supaya tombol yang tampil tidak ditolak tanpa sebab yang terbaca.
+    tautanTeknisLama: punyaTautanTeknisLama({ adaSesi: untukTab.sesi !== null, ujian: untukTab.ujian }),
+    perpanjangTeknisLama: tab === 'TIDAK_LOLOS' && tidakLolosKarenaTautanTeknisLewat(untukTab, sekarang),
+    tinggalTesTeknis: untukTab.sesi
+      ? tinggalTesTeknis({
+          alur: untukTab.sesi.alur,
+          attempts: untukTab.sesi.attempts,
+          tesTeknis: untukTab.ujian ? { dijawab: untukTab.ujian.status !== 'MENUNGGU' } : null,
+        })
+      : false,
     // Mode KANDIDAT, bukan mode lowongan: jejak pengirimannya menang (K3, 22 Oktober 2026).
     modePrescreening: modePrescreeningKandidat(untukTab),
     pindahPsikotes: bolehPindahPsikotes(dasarTolak),

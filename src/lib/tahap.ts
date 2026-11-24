@@ -1284,3 +1284,39 @@ function keadaanDasar(lamaran: LamaranUntukTab, sekarang: Date): KeadaanBaris {
     }
   }
 }
+
+/**
+ * P1 (24 November 2026, rilis 27 November): kandidat TANPA sesi tes yang sudah
+ * memegang tautan tes teknis LAMA (`/s/`, bertoken — tautan tes teknis alur
+ * gabung selalu menempel pada sesi). Link tes (gabung) untuknya membuat tes
+ * teknis KEDUA, sementara tautan lamanya tetap hidup — atau meminta tes teknis
+ * diulang kalau sudah dijawab. Yang benar: ditunggu, ditinjau, atau diperpanjang.
+ * Satu-satunya yang dikecualikan: tautan yang sudah diputuskan Tidak lolos.
+ * Dipakai tombol per baris, jendela kirim (SIAPKAN), dan `terbitkanLinkTes()`.
+ */
+export function punyaTautanTeknisLama(d: {
+  adaSesi: boolean;
+  ujian: Pick<ScreeningUntukTahap, 'hasilTinjauan'> | null;
+}): boolean {
+  return !d.adaSesi && d.ujian !== null && d.ujian.hasilTinjauan !== 'TIDAK_LOLOS';
+}
+
+export const PESAN_TAUTAN_TEKNIS_LAMA = 'Tes teknisnya sudah dikirim lewat tautan lama. Tinjau atau perpanjang tautan itu.';
+
+/**
+ * P3a (24 November 2026): kandidat di tab Tidak lolos HANYA karena tautan tes
+ * teknis lamanya (`/s/`) kedaluwarsa tanpa dijawab — bukan karena keputusan HRD
+ * (T011: Tidak lolos dari HRD tetap final). `tabTeknis()` sengaja TIDAK diubah;
+ * pertanyaannya dijawab dengan aturan tab yang sama: tautan yang sama, kalau
+ * masa berlakunya belum lewat, menaruh kandidat di tab Tes teknis (alur lama)?
+ * Kalau ya, satu-satunya sebab ia di Tidak lolos adalah tanggal itu, dan
+ * memperpanjangnya mengembalikan dia ke sana. Dipakai layar DAN server.
+ */
+export function tidakLolosKarenaTautanTeknisLewat(lamaran: LamaranUntukTab, sekarang: Date): boolean {
+  const u = lamaran.ujian;
+  if (!u || u.lewatWa || u.status !== 'MENUNGGU' || u.hasilTinjauan !== null) return false;
+  if (u.expiresAt.getTime() > sekarang.getTime()) return false;
+  if (tahapLamaran(lamaran, sekarang) !== 'TIDAK_LOLOS') return false;
+  const hidup: LamaranUntukTab = { ...lamaran, ujian: { ...u, expiresAt: new Date(sekarang.getTime() + 24 * 60 * 60 * 1000) } };
+  return tahapLamaran(hidup, sekarang) === 'TES_TEKNIS';
+}

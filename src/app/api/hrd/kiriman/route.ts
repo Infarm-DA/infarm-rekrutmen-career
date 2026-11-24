@@ -20,7 +20,7 @@ import { catatKirim } from '@/lib/pengiriman';
 import { AksiLamaranError, terbitkanLinkTes } from '@/lib/lamaran-aksi';
 import { tandaiLinkBaruSampai, tesTerbukaSesi } from '@/lib/sessions';
 import { bacaTabSatuLamaran } from '@/lib/hitung-tab';
-import { bolehKirimPsikotes } from '@/lib/tahap';
+import { bolehKirimPsikotes, PESAN_TAUTAN_TEKNIS_LAMA, punyaTautanTeknisLama } from '@/lib/tahap';
 import { emailKandidat, nomorKandidat } from '@/lib/profil-kandidat';
 import {
   antreanTersimpan,
@@ -432,7 +432,10 @@ async function siapkan(
         halangan = 'Belum terhubung ke lowongan, jadi paket tesnya belum bisa ditentukan. Pilih lowongannya lewat “Ubah data & posisi” di menu ⋯.';
       } else {
         const t = await bacaTabSatuLamaran(l.id);
-        if (t && !bolehKirimPsikotes(t.lamaran)) {
+        if (t && punyaTautanTeknisLama({ adaSesi: false, ujian: t.lamaran.ujian })) {
+          // P1 (24 November 2026): tautan tes teknis lama sudah di tangan kandidat.
+          halangan = PESAN_TAUTAN_TEKNIS_LAMA;
+        } else if (t && !bolehKirimPsikotes(t.lamaran)) {
           // SoW bukan syarat (sejak 20 Oktober 2026) — kalimatnya tidak boleh
           // menyiratkan sebaliknya (T2.8, 22 Oktober 2026).
           halangan = 'Keputusan prescreening-nya belum dicatat "Lanjut". Catat dulu di tab Lolos CV.';
