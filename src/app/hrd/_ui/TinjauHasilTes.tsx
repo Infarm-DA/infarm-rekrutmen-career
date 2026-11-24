@@ -346,7 +346,16 @@ export default function TinjauHasilTes({
   tahap = null,
   admin = false,
   interview = null,
+  tambahTesTeknis,
 }: {
+  /**
+   * Sesi lama di lowongan bertes teknis (24 November 2026 sore,
+   * `bolehTambahTesTeknisDiPsikotes()`): tombol "Pindahkan ke Tes teknis" DIGANTI
+   * "Tambahkan tes teknis ke link". Pemanggilnya menjalankan aksinya, menutup
+   * jendela ini, dan membuka jendela Kirim tes teknis. Mengembalikan pesan galat,
+   * atau null kalau berhasil.
+   */
+  tambahTesTeknis?: () => Promise<string | null>;
   /** Kandidat di tab Interview: kaki keputusan interview (9j Tahap 7) menggantikan bilah keputusan tes. */
   interview?: AksiInterviewTinjau | null;
   /**
@@ -1140,27 +1149,46 @@ export default function TinjauHasilTes({
             >
               Cadangkan
             </button>
-            <button
-              onClick={() => void putuskan('INTERVIEW')}
-              disabled={sibuk || (jalurLolos !== null && !jalurLolos.boleh) || (keputusan !== undefined && !keputusan.pindah.boleh)}
-              title={
-                jalurLolos && !jalurLolos.boleh
-                  ? jalurLolos.sebab
-                  : `Hanya memindahkan kandidat ke tab ${tujuanTampil}, tidak mengirim apa pun.`
-              }
-              className={tombolJendela('utama')}
-            >
-              Pindahkan ke {tujuanTampil}
-            </button>
+            {tambahTesTeknis ? (
+              <button
+                onClick={() => {
+                  setError(null);
+                  setSibuk(true);
+                  void tambahTesTeknis().then((galat) => {
+                    setSibuk(false);
+                    if (galat) setError(galat);
+                  });
+                }}
+                disabled={sibuk}
+                title="Tes teknis ditambahkan ke link tes yang sama. Kandidat tetap di tab ini, lalu jendela Kirim tes teknis terbuka."
+                className={tombolJendela('utama')}
+              >
+                Tambahkan tes teknis ke link
+              </button>
+            ) : (
+              <button
+                onClick={() => void putuskan('INTERVIEW')}
+                disabled={sibuk || (jalurLolos !== null && !jalurLolos.boleh) || (keputusan !== undefined && !keputusan.pindah.boleh)}
+                title={
+                  jalurLolos && !jalurLolos.boleh
+                    ? jalurLolos.sebab
+                    : `Hanya memindahkan kandidat ke tab ${tujuanTampil}, tidak mengirim apa pun.`
+                }
+                className={tombolJendela('utama')}
+              >
+                Pindahkan ke {tujuanTampil}
+              </button>
+            )}
           </div>
         </div>
         {/* Sebab "Lolos" mati ditulis, bukan cuma tooltip — tooltip tidak ada di layar sentuh. */}
         {(() => {
           // Satu kalimat sebab untuk tombol yang mati (9g): sedang mengerjakan,
-          // belum ada tes selesai, atau jawaban tes teknis belum masuk.
+          // belum ada tes selesai, atau jawaban tes teknis belum masuk. Kalau tombol
+          // Tambahkan tes teknis yang tampil, sebab "Pindahkan" tidak relevan.
           const sebab =
             (jalurLolos && !jalurLolos.boleh ? jalurLolos.sebab : null) ??
-            (keputusan && !keputusan.pindah.boleh ? keputusan.pindah.sebab : null) ??
+            (keputusan && !keputusan.pindah.boleh && !tambahTesTeknis ? keputusan.pindah.sebab : null) ??
             (keputusan && !keputusan.tolak.boleh ? keputusan.tolak.sebab : null);
           return sebab ? <p className="mt-2 text-meta text-jendela-amber-teks">{sebab}</p> : null;
         })()}

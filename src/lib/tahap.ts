@@ -7,6 +7,7 @@ import {
   SessionStatus,
 } from '@prisma/client';
 
+import { isAttemptFinished } from './attempt-status';
 /**
  * Posisi satu kandidat di corong rekrutmen.
  *
@@ -1320,3 +1321,31 @@ export function tidakLolosKarenaTautanTeknisLewat(lamaran: LamaranUntukTab, seka
   const hidup: LamaranUntukTab = { ...lamaran, ujian: { ...u, expiresAt: new Date(sekarang.getTime() + 24 * 60 * 60 * 1000) } };
   return tahapLamaran(hidup, sekarang) === 'TES_TEKNIS';
 }
+
+/**
+ * "Tambahkan tes teknis ke link" LANGSUNG DI TAB PSIKOTES (24 November 2026 sore,
+ * permintaan pemilik "jangan ribet"). Kandidat sesi LAMA (bukan gabung) yang,
+ * kalau diloloskan sekarang, akan jatuh ke tab "Tes teknis (alur lama)" — artinya
+ * lowongannya memakai tes teknis. Daripada dipindah ke sana lalu ditarik kembali
+ * lewat tombol yang sama, tes teknisnya ditambahkan ke link lama dari sini dan
+ * kandidatnya tetap di tab Psikotes & Tes teknis.
+ *
+ * Syarat: tab Psikotes, sesi lama, belum punya tautan tes teknis apa pun, sesi
+ * tidak dibatalkan, belum diputuskan, tidak ada psikotes yang sedang dikerjakan,
+ * dan minimal satu psikotes selesai. Link yang sudah kedaluwarsa BOLEH
+ * (`tarikKeAlurGabung()` memperpanjangnya 7 hari). Tujuan "kalau diloloskan"
+ * dihitung dengan `tahapLamaran()` apa adanya — aturan tab tidak disalin.
+ * Dipakai baris, Tinjau hasil, aksi massal (lewat `keputusanHasilTes()`), dan
+ * route TAMBAH_TES_TEKNIS / DECIDE.
+ */
+export function bolehTambahTesTeknisDiPsikotes(lamaran: LamaranUntukTab, tab: TabLamaran, sekarang: Date): boolean {
+  const s = lamaran.sesi;
+  if (tab !== 'PSIKOTES' || !s || s.alur === 'GABUNG' || lamaran.ujian !== null) return false;
+  if (s.status === SessionStatus.CANCELLED || s.hiringDecision !== null) return false;
+  if (s.attempts.some((a) => a.status === AttemptStatus.IN_PROGRESS)) return false;
+  if (!s.attempts.some((a) => isAttemptFinished(a.status))) return false;
+  return tahapLamaran({ ...lamaran, sesi: { ...s, hiringDecision: HiringDecision.INTERVIEW } }, sekarang) === 'TES_TEKNIS';
+}
+
+export const PESAN_PAKAI_TAMBAH_TES_TEKNIS =
+  'Lowongan ini memakai tes teknis. Pakai “Tambahkan tes teknis ke link”, kandidat tetap di tab ini.';

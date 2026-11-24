@@ -25,6 +25,7 @@ import {
   bacaTabTersimpan,
   punyaTautanTeknisLama,
   tidakLolosKarenaTautanTeknisLewat,
+  bolehTambahTesTeknisDiPsikotes,
   type KeadaanBaris,
   type LamaranUntukTab,
   type TabLamaran,
@@ -1119,6 +1120,9 @@ export default async function LamaranPage({
       untukTab.sesi && untukTab.sesi.attempts.length > 0
         ? tahapLamaran({ ...untukTab, sesi: { ...untukTab.sesi, hiringDecision: 'INTERVIEW' } }, sekarang)
         : null;
+    // Sesi lama di lowongan bertes teknis: tes teknisnya ditambahkan ke link dari tab
+    // Psikotes, tanpa memindahkan kandidat (24 November 2026 sore).
+    const tambahTesTeknisPsikotes = bolehTambahTesTeknisDiPsikotes(untukTab, tab, sekarang);
     const tabSesudahLolosTes =
       tujuanLolosTes === 'TES_TEKNIS' || tujuanLolosTes === 'INTERVIEW' ? tujuanLolosTes : null;
 
@@ -1187,7 +1191,9 @@ export default async function LamaranPage({
     pindahPsikotes: bolehPindahPsikotes(dasarTolak),
     // Pindahkan ke Interview & Cadangkan atas hasil tes (9g) — aturan yang sama
     // dengan route DECIDE.
-    keputusanTes: keputusanHasilTes(dasarTolak),
+    keputusanTes: keputusanHasilTes(dasarTolak, { tambahTesTeknis: tambahTesTeknisPsikotes }),
+    // "Tambahkan tes teknis ke link" langsung di tab Psikotes (24 November 2026 sore).
+    tambahTesTeknisPsikotes,
     tahapCadangan: (a.tahapCadangan as TabLamaran | null) ?? null,
     cadanganAlasan: a.cadanganAlasan,
     diamSejak: diamSejak?.toISOString() ?? null,

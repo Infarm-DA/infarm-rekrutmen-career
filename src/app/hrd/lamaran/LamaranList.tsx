@@ -213,6 +213,9 @@ export type LamaranItem = {
   perpanjangTeknisLama: boolean;
   /** P4: sesi gabung yang tinggal tes teknis — "Kirim ulang undangan" berbunyi undangan tes teknis. */
   tinggalTesTeknis: boolean;
+  /** Sesi lama di lowongan bertes teknis, tab Psikotes: "Tambahkan tes teknis ke link" menggantikan
+   *  "Pindahkan ke Tes teknis" (`bolehTambahTesTeknisDiPsikotes()`, 24 November 2026 sore). */
+  tambahTesTeknisPsikotes: boolean;
   /** Tab tempat dicadangkan lewat jalur umum (21 Oktober 2026), atau null. */
   tahapCadangan: TabLamaran | null;
   cadanganAlasan: string | null;
@@ -726,6 +729,8 @@ const TINDAKAN_TAB: Record<TabLamaran, readonly Tindakan[]> = {
     'LIHAT_LINK',
     'KIRIM_ULANG',
     'SESUAIKAN_TES',
+    // Sesi lama di lowongan bertes teknis (24 November 2026 sore) — `tambahTesTeknisPsikotes`.
+    'TAMBAH_TES_TEKNIS',
   ],
   /**
    * Tab TES TEKNIS — TOMBOL KIRIM & TINJAUNYA MENYUSUL di langkah 2 & 3.
@@ -1830,15 +1835,21 @@ export default function LamaranList({
        2026, keputusan pemilik): tautan /s/ tes teknis tidak bisa diterbitkan lagi,
        jadi tes teknisnya ditambahkan ke link /t/ lama (psikotes tidak diulang),
        lalu jendela kirim tes teknis terbuka. Aturannya sama dengan server. */
+    /* Tab Psikotes (24 November 2026 sore): sesi lama di lowongan bertes teknis —
+       tombol yang sama, kandidat TIDAK dipindah ke tab Tes teknis (alur lama).
+       Tombol utamanya tetap "Tinjau hasil" (hasil dibaca dulu); tombol ini juga ada
+       di dalam Tinjau hasil, menggantikan "Pindahkan ke Tes teknis". */
     if (
       bolehDiTab('TAMBAH_TES_TEKNIS') &&
-      bolehTambahTesTeknis({
-        tab: it.tab,
-        adaSesi: Boolean(it.testSessionId),
-        alurGabung: it.alurGabung,
-        adaTautanUjian: it.ujian !== null,
-        tesSelesai: it.tesSelesai,
-      }).boleh
+      (it.tab === 'PSIKOTES'
+        ? it.tambahTesTeknisPsikotes
+        : bolehTambahTesTeknis({
+            tab: it.tab,
+            adaSesi: Boolean(it.testSessionId),
+            alurGabung: it.alurGabung,
+            adaTautanUjian: it.ujian !== null,
+            tesSelesai: it.tesSelesai,
+          }).boleh)
     ) {
       tambah('TAMBAH_TES_TEKNIS', true, (kelas) => (
         <button
@@ -2402,6 +2413,8 @@ export default function LamaranList({
   const [hasilKeputusan, setHasilKeputusan] = useState<{
     tes: { pindah: BolehKeputusan; cadangkan: BolehKeputusan };
     tidakLolos: PilihanTidakLolos;
+    /** Segar dari server: "Tambahkan tes teknis ke link" menggantikan Pindahkan. */
+    tambahTesTeknis?: boolean;
   } | null>(null);
 
   async function bukaHasil(sessionId: string, dariTab: TabLamaran, keNilai = false) {
@@ -5473,6 +5486,27 @@ export default function LamaranList({
                 return {
                   ...(hasilKeputusan?.tes ?? it.keputusanTes),
                   tolak: tl.boleh ? ({ boleh: true } as const) : ({ boleh: false, sebab: tl.sebab } as const),
+                };
+              })()}
+              // Sesi lama di lowongan bertes teknis (24 November 2026 sore): "Tambahkan tes
+              // teknis ke link" menggantikan "Pindahkan ke Tes teknis". Kandidat tetap di tab
+              // Psikotes; jendela Kirim tes teknis terbuka sesudahnya. Server memeriksa ulang.
+              tambahTesTeknis={(() => {
+                const it = items.find((i) => i.testSessionId === hasilFor);
+                if (!it || it.tab !== 'PSIKOTES') return undefined;
+                if (!(hasilKeputusan ? Boolean(hasilKeputusan.tambahTesTeknis) : it.tambahTesTeknisPsikotes)) return undefined;
+                return async () => {
+                  const res = await fetchAtauGagal(`/api/hrd/lamaran/${it.id}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'TAMBAH_TES_TEKNIS' }),
+                  });
+                  const json = await res.json().catch(() => ({}));
+                  if (!res.ok) return (json.message as string | undefined) ?? PESAN_GAGAL_TINDAKAN;
+                  setHasilFor(null);
+                  router.refresh();
+                  setKirimFor({ jenis: 'UJIAN', ids: [it.id], tesTeknis: { nama: it.applicantName ?? it.applicantEmail } });
+                  return null;
                 };
               })()}
               penolakanMenyala={penolakanMenyala}

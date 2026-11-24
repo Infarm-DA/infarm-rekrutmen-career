@@ -33,7 +33,7 @@ import { MASA_FORMULIR_HARI, periksaTempat } from '@/lib/jadwal-massal';
 import { alamatLainTerkirim, emailKandidat } from '@/lib/profil-kandidat';
 import { denganRiwayat } from '@/lib/riwayat-tahap';
 import { aturJejakKeputusan } from '@/lib/jejak-keluar';
-import { pesanKeputusanTerkunci, TAB_BOLEH_PUTUSKAN } from '@/lib/tahap';
+import { bolehTambahTesTeknisDiPsikotes, pesanKeputusanTerkunci, TAB_BOLEH_PUTUSKAN } from '@/lib/tahap';
 import { tabLamaranLabel } from '@/lib/labels';
 import { KODE_ALASAN_TIDAK_LOLOS, teksAlasanTidakLolos } from '@/lib/alasan-tidak-lolos';
 import { keputusanHasilTes, PESAN_LOLOS_TES_TEKNIS, pilihTidakLolos } from '@/lib/tidak-lolos';
@@ -922,7 +922,9 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
                 if (!p.boleh) throw new SessionActionError(p.sebab);
                 continue;
               }
-              const k = keputusanHasilTes(dasar);
+              const k = keputusanHasilTes(dasar, {
+                tambahTesTeknis: bolehTambahTesTeknisDiPsikotes(pos.lamaran, pos.tab, new Date()),
+              });
               const b = body.decision === 'INTERVIEW' ? k.pindah : k.cadangkan;
               if (!b.boleh) throw new SessionActionError(b.sebab);
             }

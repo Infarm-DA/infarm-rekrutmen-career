@@ -11,6 +11,7 @@ import { sebutanPosisi } from '@/lib/lowongan';
 import { PESAN_SESI_HABIS } from '@/lib/galat-klien';
 import { bacaCatatanPerangkat } from '@/lib/perangkat-ganda-simpan';
 import { bacaTabSatuLamaran, dasarTidakLolos } from '@/lib/hitung-tab';
+import { bolehTambahTesTeknisDiPsikotes } from '@/lib/tahap';
 import { keputusanHasilTes, pilihTidakLolos } from '@/lib/tidak-lolos';
 
 export const dynamic = 'force-dynamic';
@@ -237,7 +238,9 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
         .then((p) => {
           if (!p) return null;
           const dasar = dasarTidakLolos(p.lamaran, p.tab, p.keadaan, sesi.candidate !== null);
-          return { tes: keputusanHasilTes(dasar), tidakLolos: pilihTidakLolos(dasar) };
+          // "Tambahkan tes teknis ke link" di tab Psikotes (24 November 2026 sore).
+          const tambahTesTeknis = bolehTambahTesTeknisDiPsikotes(p.lamaran, p.tab, new Date());
+          return { tes: keputusanHasilTes(dasar, { tambahTesTeknis }), tidakLolos: pilihTidakLolos(dasar), tambahTesTeknis };
         })
         .catch(() => null)
     : null;

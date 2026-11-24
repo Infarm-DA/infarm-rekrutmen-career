@@ -31,7 +31,7 @@ import { penolakanAktif } from '@/lib/env';
 import { isiTemplateKiriman, periksaTemplateKiriman } from '@/lib/template-kiriman';
 import { sebutanPosisi } from '@/lib/lowongan';
 import { bacaNomor } from '@/lib/whatsapp';
-import { TAB_PERJALANAN } from '@/lib/tahap';
+import { bolehTambahTesTeknisDiPsikotes, TAB_PERJALANAN } from '@/lib/tahap';
 import { tabLamaranLabel } from '@/lib/labels';
 import { catatanSunting, periksaSunting, ringkasPerubahan } from '@/lib/lamaran-sunting';
 import { bacaWaktuWib, tanggalWibJamSimpan } from '@/lib/kalender';
@@ -891,14 +891,29 @@ export async function POST(req: Request, { params }: { params: { id: string } })
           const adaUjian = await tx.screeningSubmission.count({
             where: { applicationId: lamaran.id, jenis: JenisTautan.UJIAN },
           });
-          const boleh = bolehTambahTesTeknis({
-            tab: posisi?.tab ?? '',
-            adaSesi: Boolean(s),
-            alurGabung: s?.alur === 'GABUNG',
-            adaTautanUjian: adaUjian > 0,
-            tesSelesai: s ? s.attempts.filter((a) => isAttemptFinished(a.status)).length : 0,
-          });
-          if (!boleh.boleh) throw new AksiLamaranError(boleh.sebab, 409);
+          if (posisi?.tab === 'PSIKOTES') {
+            // Langsung dari tab Psikotes (24 November 2026 sore): sesi lama di lowongan
+            // bertes teknis, belum diputuskan, tidak ada psikotes yang sedang dikerjakan.
+            // Kandidat tetap di tab Psikotes sesudahnya. Dibaca di bawah kunci baris.
+            const pos = await bacaTabSatuLamaran(lamaran.id, new Date(), tx);
+            if (!pos || adaUjian > 0 || !bolehTambahTesTeknisDiPsikotes(pos.lamaran, pos.tab, new Date())) {
+              throw new AksiLamaranError(
+                'Tes teknis tidak bisa ditambahkan untuk kandidat ini sekarang: link tesnya sudah ikut tes teknis, ' +
+                  'masih ada psikotes yang sedang dikerjakan, belum ada psikotes yang selesai, sudah diputuskan, ' +
+                  'atau lowongannya tanpa tes teknis.',
+                409,
+              );
+            }
+          } else {
+            const boleh = bolehTambahTesTeknis({
+              tab: posisi?.tab ?? '',
+              adaSesi: Boolean(s),
+              alurGabung: s?.alur === 'GABUNG',
+              adaTautanUjian: adaUjian > 0,
+              tesSelesai: s ? s.attempts.filter((a) => isAttemptFinished(a.status)).length : 0,
+            });
+            if (!boleh.boleh) throw new AksiLamaranError(boleh.sebab, 409);
+          }
           const t = await tarikKeAlurGabung(tx, {
             lamaranId: lamaran.id,
             olehId: user.id,

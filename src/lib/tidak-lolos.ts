@@ -13,7 +13,7 @@
  * tombol yang tampil di layar ditolak server — atau lebih buruk, server
  * menerima yang layar sembunyikan. Diuji `npm run cek:tahap`.
  */
-import type { KeadaanBaris, TabLamaran } from './tahap';
+import { PESAN_PAKAI_TAMBAH_TES_TEKNIS, type KeadaanBaris, type TabLamaran } from './tahap';
 import { PESAN_TES_TEKNIS_BELUM } from './alur-gabung';
 
 /** Jalan yang ditempuh "Tidak lolos" untuk satu kandidat. */
@@ -321,7 +321,22 @@ export function bolehBatalMundur(tahapKeluar: string | null): { boleh: true } | 
  */
 export type BolehKeputusan = { boleh: true } | { boleh: false; sebab: string };
 
-export function keputusanHasilTes(d: DasarTidakLolos): { pindah: BolehKeputusan; cadangkan: BolehKeputusan } {
+export function keputusanHasilTes(
+  d: DasarTidakLolos,
+  opsi: { tambahTesTeknis?: boolean } = {},
+): { pindah: BolehKeputusan; cadangkan: BolehKeputusan } {
+  const k = keputusanHasilTesDasar(d);
+  // Kandidat sesi lama yang lowongannya memakai tes teknis (24 November 2026 sore,
+  // `bolehTambahTesTeknisDiPsikotes()`): "Pindahkan ke Tes teknis" tidak ditawarkan
+  // lagi — gantinya "Tambahkan tes teknis ke link", kandidat tetap di tab Psikotes.
+  // Cadangkan tidak berubah.
+  if (opsi.tambahTesTeknis && k.pindah.boleh) {
+    return { ...k, pindah: { boleh: false, sebab: PESAN_PAKAI_TAMBAH_TES_TEKNIS } };
+  }
+  return k;
+}
+
+function keputusanHasilTesDasar(d: DasarTidakLolos): { pindah: BolehKeputusan; cadangkan: BolehKeputusan } {
   const tolak = (sebab: string): BolehKeputusan => ({ boleh: false, sebab });
   if (d.tab === 'TES_TEKNIS') {
     const j = jalurLolosTes({ tab: d.tab, ujianDijawab: d.ujianDijawab });

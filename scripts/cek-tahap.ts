@@ -26,6 +26,8 @@ import {
   punyaTautanTeknisLama,
   tidakLolosKarenaTautanTeknisLewat,
   PESAN_TAUTAN_TEKNIS_LAMA,
+  bolehTambahTesTeknisDiPsikotes,
+  PESAN_PAKAI_TAMBAH_TES_TEKNIS,
   type ScreeningUntukTahap,
   type SesiUntukTahap,
   keadaanBaris,
@@ -1962,7 +1964,7 @@ console.log('\nTidak lolos di tab mana pun:');
     sesuai('putuskan: Tes teknis → cadangkan boleh', keputusanHasilTes(dasar({ tab: 'TES_TEKNIS', adaSesi: true })).cadangkan.boleh, true);
     // Satu aturan untuk tombol, massal, dan server: route DECIDE memanggilnya.
     const rDecide = readFileSync('src/app/api/hrd/sessions/[sessionId]/route.ts', 'utf8');
-    sesuai('route DECIDE memakai keputusanHasilTes()', rDecide.includes('keputusanHasilTes(dasar)'), true);
+    sesuai('route DECIDE memakai keputusanHasilTes()', rDecide.includes('keputusanHasilTes(dasar, {'), true);
     sesuai('route DECIDE REJECTED memakai pilihTidakLolos()', rDecide.includes('const p = pilihTidakLolos(dasar);'), true);
   }
   // 9j butir 3 (jawaban benturan 10): Interview kini boleh Tidak lolos massal.
@@ -2809,6 +2811,77 @@ console.log('\nKolom Status: tidak ada penanda yang hilang diam-diam:');
   sesuai('P4: penegasan Kirim ulang undangan menyebut "undangan tes teknis" kalau tinggal tes teknis', ll.includes("jenisSurat: it.tinggalTesTeknis ? 'undangan tes teknis' : 'undangan psikotes'"), true);
   const halaman = readFileSync('src/app/hrd/lamaran/page.tsx', 'utf8');
   sesuai('P4: tinggalTesTeknis baris dihitung server dengan tinggalTesTeknis() (aturan bunyi surat)', halaman.includes('tinggalTesTeknis: untukTab.sesi') && halaman.includes('? tinggalTesTeknis({'), true);
+}
+
+// --- "Tambahkan tes teknis ke link" langsung di tab Psikotes (24 November 2026 sore) ---
+{
+  console.log('\nTambahkan tes teknis ke link di tab Psikotes & Tes teknis (sesi lama, lowongan bertes teknis)');
+  const LALU = new Date('2026-08-01T00:00:00Z');
+  const sesiA5: SesiUntukTahap = { ...sesiBelumMulai, status: 'COMPLETED', attempts: [{ status: 'SUBMITTED' }, { status: 'SUBMITTED' }] };
+  const sesiA6: SesiUntukTahap = { ...sesiBelumMulai, status: 'EXPIRED', expiresAt: LALU, attempts: [{ status: 'SUBMITTED' }, { status: 'NOT_STARTED' }] };
+  const pakai = (sesi: SesiUntukTahap, ujianLowongan = true, over: Partial<LamaranUntukTab> = {}) =>
+    lam({ status: 'LINKED', sesi, paket: paket({ prescreening: false, tes: true, ujian: ujianLowongan }), ...over });
+  const boleh = (l: LamaranUntukTab) => bolehTambahTesTeknisDiPsikotes(l, tahapLamaran(l, SEKARANG_S), SEKARANG_S);
+
+  periksaTab('A5u: sesi lama, psikotes selesai, belum diputuskan → tab Psikotes', pakai(sesiA5), 'PSIKOTES');
+  sesuai('A5u: tombol Tambahkan tes teknis muncul', boleh(pakai(sesiA5)), true);
+  periksaTab('A6u: sesi lama kedaluwarsa, ≥1 psikotes selesai → tab Psikotes', pakai(sesiA6), 'PSIKOTES');
+  sesuai('A6u: tombol Tambahkan tes teknis muncul (diperpanjang 7 hari oleh penarik)', boleh(pakai(sesiA6)), true);
+  sesuai('Psikotes sedang dikerjakan (IN_PROGRESS) → TIDAK', boleh(pakai({ ...sesiA5, status: 'IN_PROGRESS', attempts: [{ status: 'SUBMITTED' }, { status: 'IN_PROGRESS' }] })), false);
+  sesuai('Belum ada psikotes selesai → TIDAK', boleh(pakai({ ...sesiA6, attempts: [{ status: 'NOT_STARTED' }] })), false);
+  sesuai('Sudah diputuskan (INTERVIEW → tab Tes teknis alur lama) → TIDAK di tab Psikotes', bolehTambahTesTeknisDiPsikotes(pakai({ ...sesiA5, hiringDecision: 'INTERVIEW' }), 'PSIKOTES', SEKARANG_S), false);
+  sesuai('Sesi dibatalkan → TIDAK', bolehTambahTesTeknisDiPsikotes(pakai({ ...sesiA5, status: 'CANCELLED' }), 'PSIKOTES', SEKARANG_S), false);
+  sesuai('Sesi gabung → TIDAK (tes teknis sudah ikut link)', boleh(pakai({ ...sesiA5, alur: 'GABUNG' })), false);
+  sesuai('Sudah punya tautan tes teknis → TIDAK', bolehTambahTesTeknisDiPsikotes(pakai(sesiA5, true, { ujian: { status: 'MENUNGGU', expiresAt: new Date('2099-01-01T00:00:00Z'), hasilTinjauan: null } }), 'PSIKOTES', SEKARANG_S), false);
+  periksaTab('Regresi: lowongan psikotes saja → tab Psikotes', pakai(sesiA5, false), 'PSIKOTES');
+  sesuai('Regresi: lowongan psikotes saja → TANPA tombol tes teknis', boleh(pakai(sesiA5, false)), false);
+  sesuai('Bukan tab Psikotes → TIDAK', bolehTambahTesTeknisDiPsikotes(pakai(sesiA5), 'TES_TEKNIS', SEKARANG_S), false);
+
+  // "Pindahkan ke Tes teknis" tidak ditawarkan lagi untuk kandidat ini (baris/Tinjau hasil/massal/DECIDE).
+  const lA5 = pakai(sesiA5);
+  const dA5 = dasarTidakLolos(lA5, 'PSIKOTES', keadaanBaris(lA5, SEKARANG_S), true);
+  sesuai('Tanpa opsi: Pindahkan boleh (aturan lama tidak berubah)', keputusanHasilTes(dA5).pindah.boleh, true);
+  const kA5 = keputusanHasilTes(dA5, { tambahTesTeknis: true });
+  sesuai('Dengan opsi: Pindahkan TIDAK, sebabnya menunjuk tombol Tambahkan', !kA5.pindah.boleh && kA5.pindah.sebab === PESAN_PAKAI_TAMBAH_TES_TEKNIS, true);
+  sesuai('Dengan opsi: Cadangkan tetap boleh', kA5.cadangkan.boleh, true);
+  const lPs = pakai(sesiA5, false);
+  sesuai('Regresi psikotes saja: Pindahkan ke Interview tetap boleh', keputusanHasilTes(dasarTidakLolos(lPs, 'PSIKOTES', keadaanBaris(lPs, SEKARANG_S), true), { tambahTesTeknis: boleh(lPs) }).pindah.boleh, true);
+
+  // Sesudah ditekan: tarikKeAlurGabung() menjadikan sesinya gabung + tes teknis di link yang sama.
+  const sesudah = pakai(
+    { ...sesiA5, status: 'IN_PROGRESS', alur: 'GABUNG', expiresAt: new Date('2099-01-01T00:00:00Z') },
+    true,
+    { ujian: { status: 'MENUNGGU', expiresAt: new Date('2099-01-01T00:00:00Z'), hasilTinjauan: null } },
+  );
+  periksaTab('Sesudah Tambahkan: kandidat TETAP di tab Psikotes & Tes teknis', sesudah, 'PSIKOTES');
+  sesuai('Sesudah Tambahkan: keadaan Menunggu kandidat', keadaanBaris(sesudah, SEKARANG_S), 'MENUNGGU_KANDIDAT');
+  sesuai('Sesudah Tambahkan: tombol tidak muncul lagi', boleh(sesudah), false);
+  const dijawab = pakai(
+    { ...sesiA5, status: 'COMPLETED', alur: 'GABUNG', expiresAt: new Date('2099-01-01T00:00:00Z') },
+    true,
+    { ujian: { status: 'SETUJU', expiresAt: new Date('2099-01-01T00:00:00Z'), hasilTinjauan: null } },
+  );
+  periksaTab('Sesudah kandidat menjawab: tetap di tab Psikotes & Tes teknis', dijawab, 'PSIKOTES');
+  sesuai('Sesudah kandidat menjawab: Pindahkan ke Interview boleh', keputusanHasilTes(dasarTidakLolos(dijawab, 'PSIKOTES', keadaanBaris(dijawab, SEKARANG_S), true), { tambahTesTeknis: boleh(dijawab) }).pindah.boleh, true);
+  periksaTab('Sesudah Pindahkan ke Interview → tab Interview', { ...dijawab, sesi: { ...dijawab.sesi!, hiringDecision: 'INTERVIEW' } }, 'INTERVIEW');
+
+  // Tempat-tempat yang memakai aturan ini.
+  const llT = readFileSync('src/app/hrd/lamaran/LamaranList.tsx', 'utf8');
+  const tinjau = readFileSync('src/app/hrd/_ui/TinjauHasilTes.tsx', 'utf8');
+  const hal = readFileSync('src/app/hrd/lamaran/page.tsx', 'utf8');
+  const rLam = readFileSync('src/app/api/hrd/lamaran/[id]/route.ts', 'utf8');
+  const rSesi = readFileSync('src/app/api/hrd/sessions/[sessionId]/route.ts', 'utf8');
+  const rHasil = readFileSync('src/app/api/hrd/sessions/[sessionId]/hasil/route.ts', 'utf8');
+  const blokPs = llT.slice(llT.indexOf('  PSIKOTES: [\n'), llT.indexOf('  ],', llT.indexOf('  PSIKOTES: [\n')));
+  sesuai('Layar: tab Psikotes punya tindakan TAMBAH_TES_TEKNIS', blokPs.includes("'TAMBAH_TES_TEKNIS'"), true);
+  sesuai('Layar: baris tab Psikotes memakai tambahTesTeknisPsikotes', llT.includes("it.tab === 'PSIKOTES'\n        ? it.tambahTesTeknisPsikotes"), true);
+  sesuai('Layar: Tinjau hasil mengganti Pindahkan dengan Tambahkan tes teknis ke link', tinjau.includes('{tambahTesTeknis ? (') && tinjau.includes('Tambahkan tes teknis ke link'), true);
+  sesuai('Layar: Tinjau hasil diberi tambahTesTeknis dari aturan segar server', llT.includes('hasilKeputusan.tambahTesTeknis'), true);
+  sesuai('Halaman: keputusanTes memakai opsi tambahTesTeknis (massal ikut melewati)', hal.includes('keputusanHasilTes(dasarTolak, { tambahTesTeknis: tambahTesTeknisPsikotes })'), true);
+  sesuai('Server DECIDE: Pindahkan ditolak untuk kandidat ini', rSesi.includes('tambahTesTeknis: bolehTambahTesTeknisDiPsikotes(pos.lamaran, pos.tab, new Date())'), true);
+  sesuai('Server hasil: aturan segar ikut menyebut tambahTesTeknis', rHasil.includes('keputusanHasilTes(dasar, { tambahTesTeknis })'), true);
+  sesuai('Server TAMBAH_TES_TEKNIS: tab Psikotes diperiksa di bawah kunci baris', rLam.includes("if (posisi?.tab === 'PSIKOTES') {") && rLam.includes('bolehTambahTesTeknisDiPsikotes(pos.lamaran, pos.tab, new Date())'), true);
+  sesuai('Server TAMBAH_TES_TEKNIS: penarik yang sama (tetap 3 pemanggil)', (rLam.match(/await tarikKeAlurGabung\(tx, /g) ?? []).length, 3);
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
