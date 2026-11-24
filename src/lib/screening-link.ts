@@ -515,11 +515,33 @@ export async function buatTesTeknisSesi(
  *    selesai → siap diputuskan; tes teknis belum → sesi terbuka lagi.
  *
  * Sesi yang sudah GABUNG, atau tanpa sesi sama sekali, tidak disentuh.
+ *
+ * Dipakai juga tombol "Tambahkan tes teknis ke link" (kandidat alur lama di tab
+ * Tes teknis, keputusan pemilik 24 November 2026) — `pembuka` mengganti awal
+ * catatan review log, karena di sana tidak ada cadangan yang dibatalkan.
+ *
+ * Masa berlaku (keputusan pemilik 24 November 2026): kalau tes teknis BARU
+ * ditambahkan dan sisa masa berlaku sesi kurang dari `MASA_TES_TEKNIS_LAMA_HARI`
+ * (atau sudah lewat), sesinya diperpanjang sampai sekian hari dari sekarang.
+ * Attempt tidak disentuh: tes yang sudah selesai tetap tertutup.
  */
+export const MASA_TES_TEKNIS_LAMA_HARI = 7;
+
+export type HasilTarikGabung =
+  | { ditarik: false }
+  | {
+      ditarik: true;
+      sesiId: string;
+      /** null = lowongannya tanpa form tes teknis yang terbit. */
+      tesTeknis: { dijawab: boolean } | null;
+      expiresAt: Date;
+      diperpanjang: boolean;
+    };
+
 export async function tarikKeAlurGabung(
   tx: Prisma.TransactionClient,
-  d: { lamaranId: string; olehId: string },
-): Promise<{ ditarik: boolean }> {
+  d: { lamaranId: string; olehId: string; pembuka?: string },
+): Promise<HasilTarikGabung> {
   const lamaran = await tx.application.findUnique({
     where: { id: d.lamaranId },
     select: { id: true, applicantName: true, applicantEmail: true, phone: true, positionId: true, testSessionId: true },
@@ -540,6 +562,8 @@ export async function tarikKeAlurGabung(
     select: { id: true, status: true, expiresAt: true },
   });
   let tesTeknis: { dijawab: boolean } | null = null;
+  let expiresAt = sesi.expiresAt;
+  let diperpanjang = false;
   if (lama && lama.status !== StatusScreening.MENUNGGU) {
     await tx.screeningSubmission.update({ where: { id: lama.id }, data: { testSessionId: sesi.id } });
     tesTeknis = { dijawab: true };
@@ -547,21 +571,33 @@ export async function tarikKeAlurGabung(
     if (lama && lama.expiresAt.getTime() > Date.now()) {
       await tx.screeningSubmission.update({ where: { id: lama.id }, data: { expiresAt: new Date() } });
     }
+    // Perpanjang dulu (kalau perlu), supaya tes teknis yang dibuat langsung
+    // memakai masa berlaku barunya. Hanya kalau lowongannya memang punya tes teknis.
+    const adaUjian = pisahPaket((await paketScreening(sesi.positionId ?? lamaran.positionId)).forms).ujian.length > 0;
+    const minimal = Date.now() + MASA_TES_TEKNIS_LAMA_HARI * HARI;
+    if (adaUjian && sesi.status !== SessionStatus.CANCELLED && sesi.expiresAt.getTime() < minimal) {
+      expiresAt = new Date(minimal);
+      diperpanjang = true;
+    }
     const baru = await buatTesTeknisSesi(tx, {
       testSessionId: sesi.id,
       applicationId: lamaran.id,
       positionId: sesi.positionId ?? lamaran.positionId,
-      expiresAt: sesi.expiresAt,
+      expiresAt,
       nama: lamaran.applicantName,
       email: lamaran.applicantEmail,
       telepon: lamaran.phone,
       olehId: d.olehId,
     });
     if (baru) tesTeknis = { dijawab: false };
+    else {
+      expiresAt = sesi.expiresAt;
+      diperpanjang = false;
+    }
   }
 
   const selesai = sesiSelesai({ gabung: true, attempts: sesi.attempts, tesTeknis });
-  const lewat = sesi.status === SessionStatus.EXPIRED || sesi.expiresAt.getTime() <= Date.now();
+  const lewat = expiresAt.getTime() <= Date.now() || (sesi.status === SessionStatus.EXPIRED && !diperpanjang);
   const status =
     sesi.status === SessionStatus.CANCELLED
       ? SessionStatus.CANCELLED
@@ -585,20 +621,23 @@ export async function tarikKeAlurGabung(
       decidedById: null,
       decidedAt: null,
       ujianSaatLolos: null,
+      ...(diperpanjang ? { expiresAt } : {}),
     },
   });
+  const fmtBatas = new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Asia/Jakarta' });
   await tx.reviewLog.create({
     data: {
       testSessionId: sesi.id,
       reviewerId: d.olehId,
       action: 'COMMENT',
       note:
-        'Cadangan dibatalkan, dilanjutkan dengan psikotes + tes teknis dalam satu link. ' +
+        (d.pembuka ?? 'Cadangan dibatalkan, dilanjutkan dengan psikotes + tes teknis dalam satu link. ') +
         (sesi.hiringDecision ? `Keputusan lama "${sesi.hiringDecision}" dikosongkan, diputuskan bersama tes teknis. ` : '') +
-        (tesTeknis === null ? 'Lowongannya tanpa tes teknis.' : tesTeknis.dijawab ? 'Tes teknis lama yang sudah dijawab dikaitkan.' : 'Tes teknis ditambahkan ke link yang sama.'),
+        (tesTeknis === null ? 'Lowongannya tanpa tes teknis.' : tesTeknis.dijawab ? 'Tes teknis lama yang sudah dijawab dikaitkan.' : 'Tes teknis ditambahkan ke link yang sama.') +
+        (diperpanjang ? ` Masa berlaku link diperpanjang sampai ${fmtBatas.format(expiresAt)} WIB.` : ''),
     },
   });
-  return { ditarik: true };
+  return { ditarik: true, sesiId: sesi.id, tesTeknis, expiresAt, diperpanjang };
 }
 
 // ============================================================

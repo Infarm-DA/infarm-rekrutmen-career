@@ -15,6 +15,7 @@ import { terbitkanTautan } from '@/lib/screening-link';
 import { ScreeningError } from '@/lib/screening-store';
 import { kirimTautanScreening, kirimUndanganTest } from '@/lib/mailer';
 import { rebuildCandidateLink } from '@/lib/candidate-token';
+import { sesiTinggalTesTeknis } from '@/lib/undangan-tes-teknis';
 import { catatKirim } from '@/lib/pengiriman';
 import { AksiLamaranError, terbitkanLinkTes } from '@/lib/lamaran-aksi';
 import { tandaiLinkBaruSampai } from '@/lib/sessions';
@@ -84,7 +85,9 @@ export const maxDuration = 60;
  * tidak ada satu permintaan yang melewati batas umur function.
  */
 
-const JENIS = z.enum(['PRESCREENING', 'PSIKOTES', 'PENOLAKAN', 'PRESCREENING_WA']);
+// UJIAN (24 November 2026): undangan TES TEKNIS untuk sesi gabung yang psikotesnya
+// sudah selesai — link /t/ lama, template "Tes teknis". Lihat `undangan-tes-teknis.ts`.
+const JENIS = z.enum(['PRESCREENING', 'PSIKOTES', 'PENOLAKAN', 'PRESCREENING_WA', 'UJIAN']);
 const SALURAN = z.enum(['EMAIL', 'WHATSAPP']);
 
 const schema = z.discriminatedUnion('action', [
@@ -136,7 +139,7 @@ const schema = z.discriminatedUnion('action', [
   }),
   z.object({
     action: z.literal('KIRIM'),
-    jenis: z.enum(['PRESCREENING', 'PSIKOTES', 'PRESCREENING_WA']),
+    jenis: z.enum(['PRESCREENING', 'PSIKOTES', 'PRESCREENING_WA', 'UJIAN']),
     lamaranId: z.string().min(1).max(60),
     saluran: SALURAN,
     validForDays: z.number().int().min(1).max(90).default(7),
@@ -385,7 +388,7 @@ async function bacaLamaran(id: string) {
  * halangan kalau ada. Per lowongan: isi tautannya dan template email & WA.
  */
 async function siapkan(
-  jenis: 'PRESCREENING' | 'PSIKOTES' | 'PENOLAKAN' | 'PRESCREENING_WA',
+  jenis: 'PRESCREENING' | 'PSIKOTES' | 'PENOLAKAN' | 'PRESCREENING_WA' | 'UJIAN',
   tahap: string | null,
   ids: string[],
   ulang = false,
@@ -412,6 +415,9 @@ async function siapkan(
     }
     if (jenis === 'PRESCREENING_WA') {
       halangan = l.positionId ? await halanganKirimWa(l.id) : 'Belum terhubung ke lowongan. Pilih lowongannya lewat “Ubah data & posisi” di menu ⋯.';
+    }
+    if (jenis === 'UJIAN') {
+      halangan = await halanganTesTeknisSesi(l.testSessionId);
     }
     if (jenis === 'PSIKOTES' && ulang) {
       halangan = await halanganLinkBaru(l.testSessionId);
@@ -573,6 +579,23 @@ async function halanganLinkBaru(sesiId: string | null): Promise<string | null> {
 }
 
 /**
+ * Kenapa undangan TES TEKNIS ke link /t/ lama tidak bisa dikirim (null = bisa) —
+ * keputusan pemilik 24 November 2026. Hanya untuk sesi gabung yang psikotesnya
+ * sudah selesai dan tes teknisnya belum dijawab; link yang mati tidak dikirim.
+ */
+async function halanganTesTeknisSesi(sesiId: string | null): Promise<string | null> {
+  if (!sesiId) return 'Belum punya link tes.';
+  const s = await prisma.testSession.findUnique({ where: { id: sesiId }, select: { status: true, expiresAt: true } });
+  if (!s) return 'Sesinya tidak ditemukan.';
+  if (s.status === 'CANCELLED') return 'Sesinya dibatalkan. Aktifkan dulu.';
+  if (!(await sesiTinggalTesTeknis(sesiId))) return 'Kandidat ini tidak sedang menunggu tes teknis di link tesnya.';
+  if (s.status === 'EXPIRED' || s.expiresAt.getTime() <= Date.now()) {
+    return 'Masa berlaku linknya sudah lewat. Perpanjang linknya dulu.';
+  }
+  return null;
+}
+
+/**
  * Mengirim ke SATU kandidat: terbitkan tautannya, lalu email atau siapkan WA.
  *
  * Template diperiksa SEBELUM tautannya terbit. Kalau sesudahnya, tautan yang
@@ -581,7 +604,7 @@ async function halanganLinkBaru(sesiId: string | null): Promise<string | null> {
  */
 async function kirimSatu(
   b: {
-    jenis: 'PRESCREENING' | 'PSIKOTES' | 'PRESCREENING_WA';
+    jenis: 'PRESCREENING' | 'PSIKOTES' | 'PRESCREENING_WA' | 'UJIAN';
     lamaranId: string;
     saluran: 'EMAIL' | 'WHATSAPP';
     validForDays: number;
@@ -641,6 +664,71 @@ async function kirimSatu(
     // disimpan, jadi suntingan sekali pakai cuma bisa tinggal di layar. Butirnya
     // tetap diperiksa ulang lewat TAUTAN_WA sebelum WhatsApp dibuka.
     return { wa: { kirimanId, e164: pesan.e164, tampil: pesan.tampil, teksLokal: pesan.teks, judul: pesan.judul } };
+  }
+
+  // ---- TES TEKNIS di link /t/ LAMA (keputusan pemilik 24 November 2026) ----
+  // Untuk kandidat alur lama yang tes teknisnya ditambahkan ke link sesinya
+  // (`tarikKeAlurGabung()`). Tidak ada yang diterbitkan: link disusun ulang dari
+  // token yang BERLAKU. Bunyinya template "Tes teknis" (UJIAN) — `{{tenggat}}` =
+  // masa berlaku sesi. Surat dicatat sebagai UNDANGAN_TEST milik sesi (pola yang
+  // sama dengan "Kirim ulang undangan"); kirimannya berjenis UJIAN.
+  if (b.jenis === 'UJIAN') {
+    const h = await halanganTesTeknisSesi(l.testSessionId);
+    if (h || !l.testSessionId) throw new KirimanError(h ?? 'Belum punya link tes.');
+    const sesi = await prisma.testSession.findUniqueOrThrow({
+      where: { id: l.testSessionId },
+      select: { id: true, tokenId: true, expiresAt: true },
+    });
+    const data = { nama, posisi, tenggat: fmtTenggat(sesi.expiresAt) };
+    const terisi = isiTemplateKiriman(b.isi, data);
+    const perihal = b.perihal ? isiTemplateKiriman(b.perihal, data).teks : null;
+    if (b.saluran === 'EMAIL') {
+      const link = rebuildCandidateLink(sesi.tokenId);
+      const tujuan = (l.testSession ? emailKandidat(l.testSession) : null) ?? l.applicantEmail;
+      const email =
+        (await jatahEmailHabis(nama ?? tujuan)) ??
+        (await kirimUndanganTest({ ke: tujuan, nama, link, posisi, teks: terisi.teks, perihal, isiTes: await isiTesSesi(sesi.id) }));
+      // `testSessionId` WAJIB ikut: baris surat ini menimpa baris undangan yang
+      // sudah ada (kunci = jenis + sesi), dan kirim ulang di "Surat belum terkirim"
+      // mencari sesinya lewat kolom itu.
+      await catatKirim({
+        jenis: JenisSurat.UNDANGAN_TEST,
+        sasaranId: sesi.id,
+        tujuan,
+        hasil: email,
+        testSessionId: sesi.id,
+        applicationId: l.id,
+      });
+      await catatKiriman({
+        applicationId: l.id,
+        jenis: 'UJIAN',
+        saluran: 'EMAIL',
+        tujuan,
+        perihal,
+        isi: terisi.teks,
+        status: statusDariHasil(email),
+        olehId,
+        testSessionId: sesi.id,
+        sidikLink: await sidikSaatIni({ testSessionId: sesi.id }),
+      });
+      return { email, tujuan };
+    }
+    const kirimanId = await catatKiriman({
+      applicationId: l.id,
+      jenis: 'UJIAN',
+      saluran: 'WHATSAPP',
+      // Tab tempat butirnya disiapkan — `tabAntrean()` menampilkannya di sana.
+      tahap: 'PSIKOTES',
+      tujuan: nomor.ok ? nomor.e164 : null,
+      perihal: null,
+      isi: terisi.teks,
+      status: StatusKiriman.DISIAPKAN_WA,
+      ...catatVersi,
+      olehId,
+      testSessionId: sesi.id,
+      sidikLink: await sidikSaatIni({ testSessionId: sesi.id }),
+    });
+    return { wa: { kirimanId, e164: nomor.ok ? nomor.e164 : '', tampil: nomor.ok ? nomor.tampil : '' } };
   }
 
   if (b.jenis === 'PRESCREENING') {

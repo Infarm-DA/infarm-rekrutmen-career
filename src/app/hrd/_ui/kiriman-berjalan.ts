@@ -240,6 +240,7 @@ export function alamatAntrean(jenis: JenisCatatanKirim): string {
 export function tempatUlang(jenis: JenisCatatanKirim): string {
   if (jenis === 'PRESCREENING' || jenis === 'PRESCREENING_WA') return 'Kirim ulang dari tab Lolos CV di Progress rekrutmen.';
   if (jenis === 'PSIKOTES') return 'Kirim ulang dari tab Psikotes di Progress rekrutmen.';
+  if (jenis === 'UJIAN') return 'Kirim ulang lewat "Kirim ulang undangan" di tab Psikotes & Tes teknis.';
   return 'Ulangi Tidak lolos dari tab asalnya di Progress rekrutmen.';
 }
 

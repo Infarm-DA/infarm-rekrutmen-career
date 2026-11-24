@@ -709,8 +709,10 @@ const TAB_BUTIR: Record<JenisKirimanDb, TabLamaran> = {
   PENOLAKAN: 'TIDAK_LOLOS',
   // WhatsApp undangan interview masuk antrean sejak 5 November 2026 (9j).
   UNDANGAN_INTERVIEW: 'INTERVIEW',
-  // Tautan ujian dikirim dari panel tab Tes teknis, tidak lewat antrean — pengisi tipe.
-  UJIAN: 'TES_TEKNIS',
+  // Tes teknis yang ditambahkan ke link /t/ lama (keputusan pemilik 24 November
+  // 2026): kandidatnya sudah ditarik ke alur gabung, jadi ada di tab Psikotes &
+  // Tes teknis. Tautan `/s/` tes teknis tidak pernah lewat antrean.
+  UJIAN: 'PSIKOTES',
 };
 
 type Kelayakan =
@@ -859,6 +861,22 @@ function nilaiButir(b: BarisAntrean, olehId: string, sekarang: Date, bahan: Baha
     }
     if (b.sidikLink && b.sidikLink !== sidikLink(sesi.tokenHash)) {
       return { ok: false, alasan: 'Link tesnya sudah diganti. Pakai butir link baru di antrean.' };
+    }
+    return { ok: true, tokenId: sesi.tokenId, sesiId: b.testSessionId };
+  }
+
+  // Tes teknis di link /t/ lama (keputusan pemilik 24 November 2026): link
+  // sesinya harus masih hidup dan belum diganti. Status sesi tidak dibatasi
+  // PENDING seperti psikotes — kandidatnya memang sudah pernah membuka link ini.
+  if (b.jenis === JenisKirimanDb.UJIAN) {
+    if (!b.testSessionId) return { ok: false, alasan: 'Butir ini tidak menunjuk link tes mana pun.' };
+    const sesi = bahan.sesi;
+    if (!sesi) return { ok: false, alasan: 'Sesi tesnya sudah tidak ada.' };
+    if (sesi.status === SessionStatus.CANCELLED) return { ok: false, alasan: 'Sesi tesnya dibatalkan.' };
+    if (sesi.status === SessionStatus.COMPLETED) return { ok: false, alasan: 'Tes teknisnya sudah dikerjakan.' };
+    if (sesi.expiresAt <= sekarang) return { ok: false, alasan: 'Link tesnya sudah kedaluwarsa. Perpanjang linknya dulu.' };
+    if (b.sidikLink && b.sidikLink !== sidikLink(sesi.tokenHash)) {
+      return { ok: false, alasan: 'Link tesnya sudah diganti sesudah butir ini disiapkan.' };
     }
     return { ok: true, tokenId: sesi.tokenId, sesiId: b.testSessionId };
   }
@@ -1042,7 +1060,9 @@ export async function tautanAntrean(
   if (!layak.tokenId) return { e164: nomor.e164, tampil: nomor.tampil, teks: b.isi };
 
   const link =
-    b.jenis === JenisKirimanDb.PSIKOTES ? rebuildCandidateLink(layak.tokenId) : rebuildScreeningLink(layak.tokenId);
+    b.jenis === JenisKirimanDb.PSIKOTES || b.jenis === JenisKirimanDb.UJIAN
+      ? rebuildCandidateLink(layak.tokenId)
+      : rebuildScreeningLink(layak.tokenId);
   if (layak.sesiId) {
     await prisma.reviewLog.create({
       data: {

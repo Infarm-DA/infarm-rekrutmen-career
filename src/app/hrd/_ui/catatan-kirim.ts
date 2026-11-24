@@ -16,7 +16,7 @@
  * privat, kebijakan perangkat), dan itu tidak boleh menggagalkan pengirimannya.
  */
 
-export type JenisCatatanKirim = 'PRESCREENING' | 'PSIKOTES' | 'PRESCREENING_WA' | 'PENOLAKAN';
+export type JenisCatatanKirim = 'PRESCREENING' | 'PSIKOTES' | 'PRESCREENING_WA' | 'PENOLAKAN' | 'UJIAN';
 
 export type CatatanKirim = {
   jenis: JenisCatatanKirim;

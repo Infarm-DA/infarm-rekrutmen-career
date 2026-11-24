@@ -97,6 +97,51 @@ export function keteranganTesTeknis(): string {
   return 'Satu tes lagi: Tes teknis. Selesaikan sebelum masa berlaku link habis.';
 }
 
+/**
+ * "Tambahkan tes teknis ke link" (keputusan pemilik 24 November 2026) — untuk
+ * kandidat ALUR LAMA yang sudah lolos psikotes di tab "Tes teknis (alur lama)"
+ * tetapi belum pernah dikirimi tautan tes teknis. Tautan `/s/` tes teknis tidak
+ * bisa diterbitkan lagi (9i Tahap 6), jadi satu-satunya jalan: tes teknis
+ * ditambahkan ke link `/t/` lamanya (`tarikKeAlurGabung()`), psikotes tidak
+ * diulang. Dipakai tombol DAN route — tombol yang muncul tidak boleh ditolak
+ * server dengan alasan yang tidak disebut layar.
+ */
+export function bolehTambahTesTeknis(d: {
+  tab: string;
+  adaSesi: boolean;
+  alurGabung: boolean;
+  adaTautanUjian: boolean;
+  tesSelesai: number;
+}): { boleh: true } | { boleh: false; sebab: string } {
+  if (d.tab !== 'TES_TEKNIS') return { boleh: false, sebab: 'Hanya untuk kandidat di tab Tes teknis (alur lama).' };
+  if (!d.adaSesi) return { boleh: false, sebab: 'Kandidat ini belum punya link tes.' };
+  if (d.alurGabung) return { boleh: false, sebab: 'Tes teknis kandidat ini sudah ikut link tesnya.' };
+  if (d.adaTautanUjian) return { boleh: false, sebab: 'Kandidat ini sudah pernah dikirimi tautan tes teknis.' };
+  if (d.tesSelesai === 0) return { boleh: false, sebab: 'Belum ada tes psikotes yang selesai.' };
+  return { boleh: true };
+}
+
+/**
+ * Sesi gabung yang tinggal menunggu TES TEKNIS: psikotesnya ada dan sudah selesai
+ * semua, tes teknisnya belum dijawab. Undangan untuk sesi seperti ini memakai
+ * template "Tes teknis", bukan undangan psikotes (keputusan pemilik 24 November
+ * 2026) — psikotesnya tidak perlu dikerjakan lagi, dan kalimat "waktunya berjalan
+ * sejak Anda menekan Mulai" tidak berlaku untuk tes teknis.
+ */
+export function tinggalTesTeknis(d: {
+  alur: string | null;
+  attempts: readonly { status: AttemptStatus }[];
+  tesTeknis: { dijawab: boolean } | null;
+}): boolean {
+  return (
+    d.alur === ALUR_GABUNG &&
+    d.attempts.length > 0 &&
+    psikotesSelesaiSemua(d.attempts) &&
+    d.tesTeknis !== null &&
+    !d.tesTeknis.dijawab
+  );
+}
+
 /** Pesan kunci keputusan sesi gabung (9i butir 17). */
 export const PESAN_TES_TEKNIS_BELUM = 'Tes teknis belum dikerjakan.';
 

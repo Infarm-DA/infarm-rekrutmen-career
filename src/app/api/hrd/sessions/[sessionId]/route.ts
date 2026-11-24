@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { isiTesSesi } from '@/lib/isi-tes-db';
+import { naskahEmailTesTeknis, sesiTinggalTesTeknis } from '@/lib/undangan-tes-teknis';
 import { galatKlien, PESAN_GALAT_SERVER, PESAN_SESI_HABIS, PESAN_GAGAL_MENYIMPAN, pesanIsian } from '@/lib/galat-klien';
 import { HiringDecision, JenisSurat, ReviewAction } from '@prisma/client';
 import { z } from 'zod';
@@ -686,7 +687,8 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
             prisma.kirimanKandidat.findMany({
               where: {
                 testSessionId: params.sessionId,
-                jenis: 'PSIKOTES',
+                // UJIAN: undangan tes teknis ke link yang SAMA (24 November 2026).
+                jenis: { in: ['PSIKOTES', 'UJIAN'] },
                 saluran: 'EMAIL',
                 status: 'TERKIRIM',
                 OR: [{ sidikLink: sidikKini }, { sidikLink: null }],
@@ -724,17 +726,33 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
          * suntingan HRD di Template pesan tidak pernah sampai ke surat ulang.
          * `{{link}}` tetap di teksnya; `kirimUndanganTest()` yang memasangnya.
          */
-        const dulu = sesi.applications[0]
-          ? await teksEmailTerakhir({
-              applicationId: sesi.applications[0].id,
-              jenis: 'PSIKOTES',
-              testSessionId: params.sessionId,
-            })
-          : null;
+        /**
+         * Sesi gabung yang tinggal TES TEKNIS (psikotes selesai semua, keputusan
+         * pemilik 24 November 2026): bunyinya template "Tes teknis", bukan
+         * undangan psikotes — psikotesnya tidak dikerjakan lagi. Satu sumber
+         * dengan jendela kirim: `naskahEmailTesTeknis()`.
+         */
+        const tesTeknisSaja = await sesiTinggalTesTeknis(params.sessionId);
+        const dulu =
+          sesi.applications[0] && !tesTeknisSaja
+            ? await teksEmailTerakhir({
+                applicationId: sesi.applications[0].id,
+                jenis: 'PSIKOTES',
+                testSessionId: params.sessionId,
+              })
+            : null;
         // Template gabungan (Tahap 8): isi link dari yang BENAR-BENAR ada di sesi ini.
         const isiTesUlang = await isiTesSesi(params.sessionId);
         let naskahUlang: { perihal: string; isi: string };
-        if (dulu) {
+        if (tesTeknisSaja) {
+          naskahUlang = await naskahEmailTesTeknis({
+            applicationId: sesi.applications[0]?.id ?? null,
+            sesiId: params.sessionId,
+            nama: namaUlang,
+            posisi: posisiUlang,
+            tenggat: sesi.expiresAt,
+          });
+        } else if (dulu) {
           naskahUlang = dulu;
         } else {
           const t = await templateUntuk({ jenis: 'PSIKOTES', saluran: 'EMAIL', tahap: null, positionId: null });

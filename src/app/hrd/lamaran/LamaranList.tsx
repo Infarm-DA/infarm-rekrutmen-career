@@ -76,6 +76,7 @@ import { JendelaKerja, sebutanPesan } from '../_ui/JendelaKerja';
 import { Bagian, KELAS_ISI_BERBAGIAN, KELAS_ISIAN_JENDELA, SebabMati, YangAkanTerjadi, tombolJendela, tombolJendelaKecil } from '../_ui/PolaJendela';
 import { kanalKirim, LABEL_LENCANA, LENCANA_BERCHIP, lencanaPsikotes, lencanaTautan, type LencanaPsikotes } from '@/lib/lencana-tes';
 import { tabLamaranLabel } from '@/lib/labels';
+import { bolehTambahTesTeknis } from '@/lib/alur-gabung';
 import { BilahTab } from '../_ui/Tab';
 import { bacaNomor, naskahScreeningWa, tautanWa } from '@/lib/whatsapp';
 import {
@@ -538,7 +539,8 @@ type Tindakan =
   | 'SESUAIKAN_TES'
   | 'RELINK'
   | 'KIRIM_ULANG_INTERVIEW'
-  | 'TANDA_TIDAK_HADIR';
+  | 'TANDA_TIDAK_HADIR'
+  | 'TAMBAH_TES_TEKNIS';
 // Cadangan · Mengundurkan diri · Tidak lolos TIDAK lagi diatur per tab di
 // sini (21 Oktober 2026): ketiganya ada di SETIAP tab, dipilih `tidakLolos`
 // per baris — lihat kelompok keputusan di `tindakanBaris()`.
@@ -739,7 +741,9 @@ const TINDAKAN_TAB: Record<TabLamaran, readonly Tindakan[]> = {
   // "Pindahkan ke Interview" sudah di Tinjau hasil (Tahap 0 & 3).
   // Alur gabung (9i Tahap 6): tautan tes teknis tidak dikirim terpisah lagi —
   // kandidat lowongan tes teknis saja dikirimi LINK (sesi GABUNG) dari sini.
-  TES_TEKNIS: ['KIRIM_TES', 'PERPANJANG', 'TINJAU_HASIL'],
+  // "Tambahkan tes teknis ke link" (24 November 2026): kandidat alur lama yang
+  // lolos psikotes tapi belum dikirimi tautan tes teknis — bolehTambahTesTeknis().
+  TES_TEKNIS: ['KIRIM_TES', 'TAMBAH_TES_TEKNIS', 'PERPANJANG', 'TINJAU_HASIL'],
   /**
    * Tab INTERVIEW punya SATU tombol pengiriman, bukan dua (29 Agustus 2026).
    *
@@ -1811,6 +1815,35 @@ export default function LamaranList({
         </button>
       ));
     }
+    /* Tes teknis (alur lama), belum pernah dikirimi tautan tes teknis (24 November
+       2026, keputusan pemilik): tautan /s/ tes teknis tidak bisa diterbitkan lagi,
+       jadi tes teknisnya ditambahkan ke link /t/ lama (psikotes tidak diulang),
+       lalu jendela kirim tes teknis terbuka. Aturannya sama dengan server. */
+    if (
+      bolehDiTab('TAMBAH_TES_TEKNIS') &&
+      bolehTambahTesTeknis({
+        tab: it.tab,
+        adaSesi: Boolean(it.testSessionId),
+        alurGabung: it.alurGabung,
+        adaTautanUjian: it.ujian !== null,
+        tesSelesai: it.tesSelesai,
+      }).boleh
+    ) {
+      tambah('TAMBAH_TES_TEKNIS', true, (kelas) => (
+        <button
+          onClick={() =>
+            void act(it.id, { action: 'TAMBAH_TES_TEKNIS' }).then((j) => {
+              if (!j) return;
+              setKirimFor({ jenis: 'UJIAN', ids: [it.id], tesTeknis: { nama: it.applicantName ?? it.applicantEmail } });
+            })
+          }
+          disabled={sedang}
+          className={kelas}
+        >
+          Tambahkan tes teknis ke link
+        </button>
+      ));
+    }
     // Tes teknis (alur lama): tautan ujian yang belum dijawab.
     if (it.tab === 'TES_TEKNIS' && it.ujian && it.ujian.status === 'MENUNGGU' && bolehDiTab('PERPANJANG')) {
       const u = it.ujian;
@@ -2141,7 +2174,19 @@ export default function LamaranList({
         'BATAL_CADANGAN',
         false,
         (kelas) => (
-          <button onClick={() => act(it.id, { action: 'BATAL_CADANGAN' })} disabled={sedang} className={kelas}>
+          <button
+            onClick={() =>
+              void act(it.id, { action: 'BATAL_CADANGAN' }).then((j) => {
+                // Cadangan dari tahap tes ditarik ke alur gabung dan tinggal tes
+                // teknis (24 November 2026): jendela kirim tes teknis terbuka.
+                if (j?.kirimTesTeknis) {
+                  setKirimFor({ jenis: 'UJIAN', ids: [it.id], tesTeknis: { nama: it.applicantName ?? it.applicantEmail } });
+                }
+              })
+            }
+            disabled={sedang}
+            className={kelas}
+          >
             Batalkan cadangan
           </button>
         ),
@@ -2371,10 +2416,12 @@ export default function LamaranList({
   const [tanyaCadangan, setTanyaCadangan] = useState<{ id: string; nama: string }[] | null>(null);
   /** Jendela kirim prescreening / link psikotes (20 Oktober 2026). */
   const [kirimFor, setKirimFor] = useState<{
-    jenis: 'PRESCREENING' | 'PSIKOTES' | 'PRESCREENING_WA';
+    jenis: 'PRESCREENING' | 'PSIKOTES' | 'PRESCREENING_WA' | 'UJIAN';
     ids: string[];
     /** Link psikotes BARU untuk sesi yang sudah ada — sesudah "Sesuaikan tes". */
     ulang?: { nama: string };
+    /** Tes teknis barusan ditambahkan ke link lama (24 November 2026). */
+    tesTeknis?: { nama: string };
   } | null>(null);
   /** Penegasan "Buat link baru…" di menu ⋯ tab Psikotes (putaran 3). */
   const [relinkFor, setRelinkFor] = useState<LamaranItem | null>(null);
@@ -5756,6 +5803,13 @@ export default function LamaranList({
           tutup={() => {
             // Jendela link baru ditutup tanpa mengirim: kandidatnya memegang
             // link yang sudah mati — dikatakan, tidak didiamkan.
+            if (kirimFor.tesTeknis) {
+              setError(null);
+              setNotice(
+                `Tes teknis sudah ditambahkan ke link ${kirimFor.tesTeknis.nama}, tapi undangannya belum dikirim. ` +
+                  'Kirim lewat "Kirim ulang undangan" di tab Psikotes & Tes teknis, atau Salin link.',
+              );
+            }
             if (kirimFor.ulang) {
               setNotice(null);
               setError(

@@ -49,6 +49,9 @@ import { emailKandidat } from '@/lib/profil-kandidat';
 import { denganRiwayat, pesanSudahDiputuskan, RiwayatGagalError, type Tx } from '@/lib/riwayat-tahap';
 import { bersihkanCadanganSesi } from '@/lib/jejak-keluar';
 import { tarikKeAlurGabung } from '@/lib/screening-link';
+import { bolehTambahTesTeknis } from '@/lib/alur-gabung';
+import { isAttemptFinished } from '@/lib/attempt-status';
+import { sesiTinggalTesTeknis } from '@/lib/undangan-tes-teknis';
 import { PESAN_MUNDUR_DI_OFFERING, mundurLewatTolakTawaran } from '@/lib/interview-aksi';
 
 export const dynamic = 'force-dynamic';
@@ -159,6 +162,13 @@ const bodySchema = z.discriminatedUnion('action', [
    */
   z.object({ action: z.literal('CADANGAN'), dariTab: DARI_TAB, alasan: z.string().max(2000).optional() }),
   z.object({ action: z.literal('BATAL_CADANGAN') }),
+  /**
+   * "Tambahkan tes teknis ke link" (keputusan pemilik 24 November 2026): kandidat
+   * ALUR LAMA di tab Tes teknis yang belum pernah dikirimi tautan tes teknis — tes
+   * teknis ditambahkan ke link /t/ lamanya (`tarikKeAlurGabung()`), tanpa lewat
+   * Cadangan. Tidak mengirim apa pun; layar membuka jendela kirim sesudahnya.
+   */
+  z.object({ action: z.literal('TAMBAH_TES_TEKNIS') }),
   /**
    * Membetulkan data yang salah ketik (7 September 2026, permintaan HRD).
    *
@@ -783,12 +793,18 @@ export async function POST(req: Request, { params }: { params: { id: string } })
           if (posisiTab?.tab !== 'CADANGAN') {
             return NextResponse.json({ message: 'Lamaran ini tidak sedang cadangan.' }, { status: 409 });
           }
-          await denganRiwayat({ lamaranId: lamaran.id }, async (tx, riwayat) => {
-            await tarikKeAlurGabung(tx, { lamaranId: lamaran.id, olehId: user.id });
+          const ditarik = await denganRiwayat({ lamaranId: lamaran.id }, async (tx, riwayat) => {
+            const t = await tarikKeAlurGabung(tx, { lamaranId: lamaran.id, olehId: user.id });
             await bersihkanCadanganSesi(tx, [lamaran.id]);
             await riwayat.catat({ keadaan: 'batal_cadangan', olehId: user.id });
+            return t.ditarik;
           });
-          return NextResponse.json({ ok: true });
+          // Tes teknis baru ada di link lama: layar membuka jendela kirim tes
+          // teknis (keputusan pemilik 24 November 2026).
+          return NextResponse.json({
+            ok: true,
+            kirimTesTeknis: ditarik && lamaran.testSessionId ? await sesiTinggalTesTeknis(lamaran.testSessionId) : false,
+          });
         }
         if (lamaran.status !== ApplicationStatus.ON_HOLD) {
           const posisiTab = await bacaTabSatuLamaran(lamaran.id);
@@ -825,7 +841,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         }
         // ON_HOLD lama ("Pertimbangkan", tanpa status sebelumnya) kembali ke
         // NEW — sama dengan "Batalkan pertimbangkan" yang sudah ada.
-        await denganRiwayat({ lamaranId: lamaran.id }, async (tx, riwayat) => {
+        const ditarikUmum = await denganRiwayat({ lamaranId: lamaran.id }, async (tx, riwayat) => {
           await tx.application.update({
             where: { id: lamaran.id },
             data: {
@@ -839,12 +855,69 @@ export async function POST(req: Request, { params }: { params: { id: string } })
             },
           });
           // Dicadangkan dari tahap tes (9i butir 6): sesi lama lanjut dengan alur gabung.
+          let t = false;
           if (lamaran.tahapCadangan === 'PSIKOTES' || lamaran.tahapCadangan === 'TES_TEKNIS') {
-            await tarikKeAlurGabung(tx, { lamaranId: lamaran.id, olehId: user.id });
+            t = (await tarikKeAlurGabung(tx, { lamaranId: lamaran.id, olehId: user.id })).ditarik;
           }
           await riwayat.catat({ keadaan: 'batal_cadangan', olehId: user.id });
+          return t;
         });
-        return NextResponse.json({ ok: true });
+        return NextResponse.json({
+          ok: true,
+          kirimTesTeknis:
+            ditarikUmum && lamaran.testSessionId ? await sesiTinggalTesTeknis(lamaran.testSessionId) : false,
+        });
+      }
+
+      case 'TAMBAH_TES_TEKNIS': {
+        /**
+         * Kandidat ALUR LAMA (sesi tanpa `alur`) yang sudah lolos psikotes di tab
+         * "Tes teknis (alur lama)" tetapi belum pernah dikirimi tautan tes teknis.
+         * Tautan `/s/` tes teknis tidak bisa diterbitkan lagi (9i Tahap 6), jadi tes
+         * teknisnya ditambahkan ke link /t/ lama. Tanpa Cadangan, tanpa jejak
+         * cadangan (keputusan pemilik 24 November 2026). Aturan tombolnya
+         * `bolehTambahTesTeknis()` — dibaca ulang di sini, di bawah kunci baris.
+         */
+        if (!lamaran.testSessionId) {
+          return NextResponse.json({ message: 'Kandidat ini belum punya link tes.' }, { status: 409 });
+        }
+        const sesiId = lamaran.testSessionId;
+        const tarik = await denganRiwayat({ lamaranId: lamaran.id }, async (tx, riwayat) => {
+          const posisi = riwayat.sebelum.get(lamaran.id);
+          const s = await tx.testSession.findUnique({
+            where: { id: sesiId },
+            select: { alur: true, attempts: { select: { status: true } } },
+          });
+          const adaUjian = await tx.screeningSubmission.count({
+            where: { applicationId: lamaran.id, jenis: JenisTautan.UJIAN },
+          });
+          const boleh = bolehTambahTesTeknis({
+            tab: posisi?.tab ?? '',
+            adaSesi: Boolean(s),
+            alurGabung: s?.alur === 'GABUNG',
+            adaTautanUjian: adaUjian > 0,
+            tesSelesai: s ? s.attempts.filter((a) => isAttemptFinished(a.status)).length : 0,
+          });
+          if (!boleh.boleh) throw new AksiLamaranError(boleh.sebab, 409);
+          const t = await tarikKeAlurGabung(tx, {
+            lamaranId: lamaran.id,
+            olehId: user.id,
+            pembuka: 'Tes teknis ditambahkan ke link tes lama (kandidat alur lama yang sudah lolos psikotes). ',
+          });
+          if (!t.ditarik || !t.tesTeknis || t.tesTeknis.dijawab) {
+            throw new AksiLamaranError(
+              'Lowongan kandidat ini belum punya form tes teknis yang terbit. Pasang dulu di Rincian lowongan.',
+              409,
+            );
+          }
+          await riwayat.catat({ keadaan: 'link_terbit', olehId: user.id, testSessionId: sesiId });
+          return t;
+        });
+        return NextResponse.json({
+          ok: true,
+          berlakuSampai: tarik.ditarik ? tarik.expiresAt : null,
+          diperpanjang: tarik.ditarik ? tarik.diperpanjang : false,
+        });
       }
 
       case 'MUNDUR': {

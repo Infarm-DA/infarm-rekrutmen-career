@@ -237,11 +237,13 @@ type DataKirim = {
   admin?: boolean;
 };
 
-const JUDUL: Record<'PRESCREENING' | 'PSIKOTES' | 'PRESCREENING_WA', string> = {
+const JUDUL: Record<'PRESCREENING' | 'PSIKOTES' | 'PRESCREENING_WA' | 'UJIAN', string> = {
   PRESCREENING: 'Kirim prescreening',
   PSIKOTES: 'Kirim link psikotes',
   // Saluran WhatsApp disebut di baris kecil di bawah judul (pola 2), bukan di judul.
   PRESCREENING_WA: 'Kirim prescreening',
+  // Tes teknis di link /t/ lama (24 November 2026): link yang sama, template "Tes teknis".
+  UJIAN: 'Kirim tes teknis',
 };
 
 
@@ -277,7 +279,7 @@ export default function JendelaKirim({
    * `PRESCREENING` = lewat aplikasi (tautan /s/), `PRESCREENING_WA` = lewat
    * WhatsApp (teks bebas, WhatsApp saja, tanpa tautan apa pun).
    */
-  jenis: 'PRESCREENING' | 'PSIKOTES' | 'PRESCREENING_WA';
+  jenis: 'PRESCREENING' | 'PSIKOTES' | 'PRESCREENING_WA' | 'UJIAN';
   lamaranIds: string[];
   tutup: () => void;
   /** Dipanggil sesudah pengiriman email; pemanggil menyegarkan halaman. */
@@ -560,7 +562,7 @@ export default function JendelaKirim({
       setSibuk(null);
       return;
     }
-    const sebutan = jenis === 'PRESCREENING' ? 'prescreening' : 'link psikotes';
+    const sebutan = jenis === 'PRESCREENING' ? 'prescreening' : jenis === 'UJIAN' ? 'undangan tes teknis' : 'link psikotes';
     // Satu permintaan per kandidat, disimpan di peramban supaya bisa dilanjutkan
     // setelah muat ulang (B1, 12 November 2026). Lihat `kiriman-berjalan.ts`.
     const butirKirim: ButirKirim[] = [];
@@ -768,7 +770,12 @@ export default function JendelaKirim({
           ? `Lebih dari ${BATAS_EMAIL_SEKALI} email sekaligus.`
           : null;
 
-  const sebutanSurat = jenis === 'PSIKOTES' ? 'undangan psikotes berisi link tes' : 'link prescreening';
+  const sebutanSurat =
+    jenis === 'PSIKOTES'
+      ? 'undangan psikotes berisi link tes'
+      : jenis === 'UJIAN'
+        ? 'undangan tes teknis berisi link tes yang sama'
+        : 'link prescreening';
   let nomorBagian = 0;
   const nomor = () => ++nomorBagian;
 
@@ -936,7 +943,7 @@ export default function JendelaKirim({
   const konfirmasi = tanya && data && (
     <KonfirmasiKirim
       judul="Kirim email sekarang?"
-      jenisSurat={jenis === 'PRESCREENING' ? 'link prescreening' : 'undangan psikotes'}
+      jenisSurat={jenis === 'PRESCREENING' ? 'link prescreening' : jenis === 'UJIAN' ? 'undangan tes teknis' : 'undangan psikotes'}
       penerima={siap.map((k) => ({ nama: k.nama, email: k.email || null }))}
       catatan={<>Satu email per kandidat, dikirim berurutan. Yang gagal disebut namanya.</>}
       labelLanjut={labelKirimEmail}
@@ -1492,7 +1499,8 @@ export default function JendelaKirim({
                   ket="Anda membuka dan mengirim sendiri. Tidak ada catatan terkirim."
                 />
               </div>
-              {!lewatWa && !ulang && (
+              {/* Tes teknis di link lama: masa berlakunya milik sesi (sudah diatur saat ditambahkan). */}
+              {!lewatWa && !ulang && jenis !== 'UJIAN' && (
                 <label className="mt-4 flex flex-wrap items-center gap-2 text-isi text-jendela-teks">
                   <span className="font-medium">Berlaku</span>
                   <input
@@ -1532,7 +1540,9 @@ export default function JendelaKirim({
                   <li>
                     {lewatWa
                       ? `Antrean WhatsApp terbuka untuk ${siap.length - tanpaNomor.length} kandidat.`
-                      : `Link dibuat sekarang untuk ${siap.length} kandidat, lalu antrean WhatsApp terbuka.`}
+                      : jenis === 'UJIAN'
+                        ? `Antrean WhatsApp terbuka untuk ${siap.length - tanpaNomor.length} kandidat, dengan link tes yang sama.`
+                        : `Link dibuat sekarang untuk ${siap.length} kandidat, lalu antrean WhatsApp terbuka.`}
                   </li>
                   <li>Anda membuka WhatsApp dan menekan Kirim sendiri, satu per satu. Aplikasi hanya mencatat jam dibukanya.</li>
                   {tanpaNomor.length > 0 && (
@@ -1543,6 +1553,9 @@ export default function JendelaKirim({
               )}
               {terhalang.length > 0 && <li>{terhalang.length} kandidat dilewati dan tidak dikirimi apa pun.</li>}
               {ulang && <li>Link baru berlaku sampai tanggal yang sama dengan link lama.</li>}
+              {jenis === 'UJIAN' && (
+                <li>Tidak ada link baru: kandidat membuka link tes yang sama. Tes psikotes yang sudah selesai tidak diulang.</li>
+              )}
             </YangAkanTerjadi>
           </>
         )}
@@ -1740,7 +1753,9 @@ export function PesanPerLowongan({
           <p className="text-meta text-jendela-abu">
             {jenis === 'PSIKOTES'
               ? 'Undangan psikotes'
-              : jenis === 'PRESCREENING' || jenis === 'PRESCREENING_WA'
+              : jenis === 'UJIAN'
+                ? 'Undangan tes teknis'
+                : jenis === 'PRESCREENING' || jenis === 'PRESCREENING_WA'
                 ? 'Prescreening'
                 : 'Penolakan'}
             {saluran === 'WHATSAPP' ? ' WA' : ''} — {l.nama} ({sumber})
@@ -1835,7 +1850,7 @@ export function PesanPerLowongan({
             <p className="m-0">
               Penanda diisi per kandidat saat dikirim: {'{{nama}}'}, {'{{posisi}}'}
               {jenis !== 'PENOLAKAN' && <>, {'{{link}}'}</>}
-              {jenis === 'PRESCREENING' && <>, {'{{tenggat}}'}</>}.
+              {(jenis === 'PRESCREENING' || jenis === 'UJIAN') && <>, {'{{tenggat}}'}</>}.
             </p>
           )}
         </div>

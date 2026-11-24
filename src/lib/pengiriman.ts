@@ -16,6 +16,7 @@ import {
 import { reissueSessionLink, tandaiLinkBaruSampai, tandaiUndanganTerkirim } from './sessions';
 import { tautanUntukKirimUlang } from './screening-link';
 import { catatKiriman, jatahEmailHabis, statusDariHasil, teksEmailTerakhir } from './kiriman';
+import { naskahEmailTesTeknis, sesiTinggalTesTeknis } from './undangan-tes-teknis';
 import { naskahUndanganTesEmail, PENANDA_LINK, PERIHAL_UNDANGAN_TES } from './naskah-undangan';
 import { naskahPenolakan } from './template-kiriman';
 import { emailKandidat, tujuanKirimUlang } from './profil-kandidat';
@@ -277,11 +278,23 @@ export async function kirimUlang(deliveryId: string, olehId: string | null = nul
       // Dibiarkan naik: keduanya berarti undangan ini memang tidak boleh dikirim.
       const terbit = await reissueSessionLink(sesi.id, olehId);
 
+      // Sesi gabung yang tinggal TES TEKNIS (24 November 2026): bunyinya template
+      // "Tes teknis", sama dengan jendela kirim dan "Kirim ulang undangan".
+      const tesTeknisSaja = await sesiTinggalTesTeknis(sesi.id);
+      const naskahTT = tesTeknisSaja
+        ? await naskahEmailTesTeknis({
+            applicationId: lamaran?.id ?? null,
+            sesiId: sesi.id,
+            nama: sesi.candidate?.fullName ?? lamaran?.applicantName ?? null,
+            posisi: sebutanPosisi(sesi.position, lamaran?.positionApplied).teks,
+            tenggat: terbit.expiresAt,
+          })
+        : null;
       // Teks yang dulu DITINJAU HRD di jendela kirim (20 Oktober 2026), kalau
       // tercatat — surat ulang tidak boleh berbunyi lain dari yang disetujui.
-      const dulu = lamaran
-        ? await teksEmailTerakhir({ applicationId: lamaran.id, jenis: 'PSIKOTES', testSessionId: sesi.id })
-        : null;
+      const dulu =
+        naskahTT ??
+        (lamaran ? await teksEmailTerakhir({ applicationId: lamaran.id, jenis: 'PSIKOTES', testSessionId: sesi.id }) : null);
       const hasil = await kirimUndanganTest({
         ke,
         nama: sesi.candidate?.fullName ?? null,

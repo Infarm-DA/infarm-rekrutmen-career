@@ -22,7 +22,9 @@ export function tabAntrean(jenis: JenisKiriman, tahap: string | null | undefined
     case 'PSIKOTES':
       return 'PSIKOTES';
     case 'UJIAN':
-      return 'TES_TEKNIS';
+      // Tes teknis di link /t/ lama (24 November 2026) disiapkan di tab Psikotes &
+      // Tes teknis — `tahap` mencatatnya. Tanpa catatan: tab Tes teknis lama.
+      return bacaTabTersimpan(tahap) ?? 'TES_TEKNIS';
     case 'UNDANGAN_INTERVIEW':
       return 'INTERVIEW';
     case 'PENOLAKAN':
