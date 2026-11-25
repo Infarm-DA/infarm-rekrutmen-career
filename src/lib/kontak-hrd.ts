@@ -5,11 +5,12 @@ import { bacaNomor } from './whatsapp';
  * Kontak tim rekrutmen yang tampil di halaman link mati — /t, /u, /s (T044,
  * keputusan pemilik 16 November 2026).
  *
- * BERKAS, bukan pengaturan di database: diisi lewat commit, dan
- * `npm run cek:whatsapp` GAGAL ("kontak HRD belum diisi") selama berkasnya
- * kosong, supaya rilis tertahan. Halaman yang membacanya TIDAK menampilkan
- * kalimat kontak sama sekali selama kosong — tidak ada teks pengganti seperti
- * "[nomor]" yang bisa sampai ke kandidat.
+ * Sejak 25 November 2026 sumbernya DUA, dan database menang: isian admin di
+ * Pengguna → Kontak tim rekrutmen (`kontak-hrd-simpan.ts`, tanpa migrasi —
+ * baris `catatan_pengaturan` jenis KONTAK_HRD), lalu berkas ini sebagai
+ * cadangan selama admin belum pernah menyimpan. `npm run cek:whatsapp` tetap
+ * GAGAL kalau berkas cadangannya kosong. Kontak yang kosong tidak pernah diganti
+ * teks pengganti seperti "[nomor]": yang tampil `KALIMAT_TANPA_KONTAK`.
  *
  * Murni (impor JSON statis, tanpa env, tanpa database). Nomor dibaca
  * `bacaNomor()` yang sama dengan tombol WhatsApp; yang tidak terbaca dianggap
@@ -31,15 +32,61 @@ export function bacaKontakHrd(isi: { email?: unknown; whatsapp?: unknown } = dat
   };
 }
 
-/** Masalah isi berkas — dipakai `cek:whatsapp`. Kosong = lengkap. */
+/**
+ * Masalah isi berkas — dipakai `cek:whatsapp`. Kosong = lengkap.
+ *
+ * Sejak 25 November 2026 berkas ini CADANGAN: yang berlaku isian admin di
+ * Pengguna → Kontak tim rekrutmen (`catatan_pengaturan` jenis KONTAK_HRD,
+ * `kontak-hrd-simpan.ts`). Yang diwajibkan cuma email; nomor WhatsApp tidak
+ * ditampilkan ke kandidat selama `TAMPILKAN_WHATSAPP` mati, jadi tidak diwajibkan.
+ */
 export function masalahKontakHrd(isi: { email?: unknown; whatsapp?: unknown } = data): string[] {
   const k = bacaKontakHrd(isi);
-  const salah: string[] = [];
   if (!k.email && !k.whatsapp) return ['kontak HRD belum diisi'];
+  const salah: string[] = [];
   if (!k.email) salah.push('email kontak HRD belum diisi atau tidak terbaca');
-  if (!k.whatsapp) salah.push('nomor WhatsApp kontak HRD belum diisi atau tidak terbaca');
+  if (TAMPILKAN_WHATSAPP && !k.whatsapp) salah.push('nomor WhatsApp kontak HRD belum diisi atau tidak terbaca');
   return salah;
 }
+
+/**
+ * Kontak untuk kandidat SEMENTARA EMAIL SAJA (keputusan pemilik 25 November
+ * 2026). Nomor WhatsApp tetap dibaca dari berkas tapi tidak ditampilkan; begitu
+ * ini dinyalakan, nomor contoh di `KONTAK_DUMMY` tetap tidak pernah tampil.
+ */
+export const TAMPILKAN_WHATSAPP: boolean = false;
+
+/** Kalimat netral saat kontak kosong / tidak terbaca — tanpa alamat atau nomor apa pun. */
+export const KALIMAT_TANPA_KONTAK = 'Silakan balas email undangan Anda untuk menghubungi tim rekrutmen.';
+
+const BATAS_EMAIL = 254;
+
+/**
+ * Yang BOLEH tampil di halaman link mati (/t, /s, /u). Satu aturan untuk halaman
+ * kandidat dan contoh tampilan di kartu admin: email yang terbaca; nomor hanya
+ * kalau `TAMPILKAN_WHATSAPP` menyala, terbaca, dan bukan nomor contoh.
+ */
+export function kontakUntukKandidat(isi: { email?: unknown; whatsapp?: unknown }): KontakHrd {
+  const k = bacaKontakHrd(isi);
+  const dummy = kontakMasihDummy(isi).length > 0;
+  return { email: k.email, whatsapp: TAMPILKAN_WHATSAPP && !dummy ? k.whatsapp : null };
+}
+
+/**
+ * Isian email admin (layar DAN server). Kosong = kontak dikosongkan (kandidat
+ * membaca kalimat netral). Hanya spasi di tepi yang dibuang; alamat yang tidak
+ * terbaca DITOLAK, bukan dibetulkan.
+ */
+export function periksaEmailKontak(teks: string): { ok: true; email: string | null } | { ok: false; alasan: string } {
+  const t = teks.trim();
+  if (!t) return { ok: true, email: null };
+  if (t.length > BATAS_EMAIL) return { ok: false, alasan: 'Alamat email terlalu panjang.' };
+  if (!POLA_EMAIL.test(t)) return { ok: false, alasan: 'Alamat email tidak terbaca. Contoh: rekrutmen@infarm.co.id' };
+  return { ok: true, email: t };
+}
+
+/** Isi berkas cadangan apa adanya (untuk pembaca server yang jatuh ke berkas). */
+export const KONTAK_BERKAS: { email?: unknown; whatsapp?: unknown } = data;
 
 /**
  * Nomor/alamat yang diketahui DUMMY (uji Preview, keputusan pemilik 20 November

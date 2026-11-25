@@ -1,32 +1,18 @@
-import { bacaKontakHrd } from '@/lib/kontak-hrd';
+import { bacaKontakBerlaku } from '@/lib/kontak-hrd-simpan';
+import { BarisKontak } from './BarisKontak';
 
 /**
- * Baris kontak tim rekrutmen di halaman link mati (T044). Tidak menggambar apa
- * pun selama `prisma/data/kontak-hrd.json` kosong. Nomor WhatsApp bisa diketuk
- * (membuka WhatsApp tanpa naskah). Server component — tidak menambah JavaScript.
+ * Baris kontak tim rekrutmen di halaman link mati /t, /s, /u (T044). Sumbernya
+ * isian admin (Pengguna → Kontak tim rekrutmen), cadangannya berkas
+ * `prisma/data/kontak-hrd.json` — `bacaKontakBerlaku()`, yang tidak pernah melempar.
+ * Kontak kosong → kalimat netral tanpa alamat/nomor (25 November 2026).
+ * Server component — tidak menambah JavaScript.
  */
-export function KontakHrd({ className = '' }: { className?: string }) {
-  const k = bacaKontakHrd();
-  if (!k.email && !k.whatsapp) return null;
-  return (
-    <p className={`text-zinc-600 ${className}`}>
-      {k.email && (
-        <>
-          Email:{' '}
-          <a href={`mailto:${k.email}`} className="font-medium text-brand-800 underline">
-            {k.email}
-          </a>
-        </>
-      )}
-      {k.email && k.whatsapp && ' · '}
-      {k.whatsapp && (
-        <>
-          WhatsApp:{' '}
-          <a href={k.whatsapp.tautan} target="_blank" rel="noopener noreferrer" className="font-medium text-brand-800 underline">
-            {k.whatsapp.tampil}
-          </a>
-        </>
-      )}
-    </p>
-  );
+export async function KontakHrd({ className = '', tanpaKueri = false }: { className?: string; tanpaKueri?: boolean }) {
+  // tanpaKueri: cabang tautan yang tanda tangannya salah di /u — tautan karangan tidak
+  // boleh memicu satu kueri pun. Kalimat di cabang itu sudah menyuruh membuka dari
+  // email, jadi tidak ada yang digambar (kalimat netral di sana terbaca dobel).
+  if (tanpaKueri) return null;
+  const { kandidat } = await bacaKontakBerlaku();
+  return <BarisKontak kontak={kandidat} className={className} />;
 }

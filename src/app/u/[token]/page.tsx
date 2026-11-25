@@ -110,7 +110,7 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
       <Pesan judul="Link tidak dikenali">
         Alamatnya mungkin terpotong saat disalin. Coba buka langsung dari email yang Anda terima,
         atau hubungi tim rekrutmen Infarm.
-        <KontakHrd className="mt-2" />
+        <KontakHrd className="mt-2" tanpaKueri />
       </Pesan>
     );
   }

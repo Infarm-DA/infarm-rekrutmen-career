@@ -72,7 +72,13 @@ export type JenisCatatan =
    * `attempt:<id>`, sekali per attempt. KETERANGAN untuk HRD saja — skor tidak
    * berubah, tidak pernah ke /u.
    */
-  | 'CADANGAN_PERANGKAT_DITOLAK';
+  | 'CADANGAN_PERANGKAT_DITOLAK'
+  /**
+   * Kontak tim rekrutmen di halaman link mati (25 November 2026, tanpa migrasi).
+   * Sasaran `kontak-hrd`; `sesudah: { email }` baris TERBARU = yang berlaku
+   * (`kontak-hrd-simpan.ts`). Admin saja.
+   */
+  | 'KONTAK_HRD';
 
 export async function catatPengaturan(
   tx: Prisma.TransactionClient,

@@ -24,7 +24,16 @@ import {
 } from '../src/lib/template-wa';
 import { bacaTautanSow } from '../src/lib/sow';
 import { kunciNomor, petaNomorSama } from '../src/lib/nomor-sama';
-import { bacaKontakHrd, kontakMasihDummy, masalahKontakHrd } from '../src/lib/kontak-hrd';
+import {
+  KALIMAT_TANPA_KONTAK,
+  KONTAK_BERKAS,
+  TAMPILKAN_WHATSAPP,
+  bacaKontakHrd,
+  kontakMasihDummy,
+  kontakUntukKandidat,
+  masalahKontakHrd,
+  periksaEmailKontak,
+} from '../src/lib/kontak-hrd';
 import {
   CONTOH_PRESCREENING_WA,
   PENANDA_UNDANGAN_INTERVIEW,
@@ -473,13 +482,24 @@ sama('kosong: tidak ada kalimat kontak', bacaKontakHrd({ email: '', whatsapp: ''
 sama('kosong: satu masalah "kontak HRD belum diisi"', masalahKontakHrd({ email: '', whatsapp: '' }), ['kontak HRD belum diisi']);
 sama('terisi: nomor jadi tautan wa.me', bacaKontakHrd({ email: 'hrd@contoh.test', whatsapp: '0812-3456-7890' }).whatsapp?.tautan, 'https://wa.me/6281234567890');
 sama('nomor tidak terbaca dianggap tidak ada', bacaKontakHrd({ email: 'hrd@contoh.test', whatsapp: '021 555 1234' }).whatsapp, null);
-// Penahan rilis: berkas di repo HARUS terisi. Gagal di sini = rilis tertahan (keputusan pemilik).
+// Penahan rilis: berkas CADANGAN di repo HARUS punya email (25 Nov: yang berlaku isian admin
+// di Pengguna → Kontak tim rekrutmen; berkas dipakai selama admin belum pernah menyimpan).
 const kontak = masalahKontakHrd();
-sama(kontak.length > 0 ? kontak.join('; ') : 'kontak HRD sudah diisi', kontak, []);
+sama(kontak.length > 0 ? kontak.join('; ') : 'kontak HRD (berkas cadangan) sudah diisi', kontak, []);
 sama('nomor dummy dikenali', kontakMasihDummy({ whatsapp: '0812-3456-7890' }).length, 1);
 sama('nomor lain bukan dummy', kontakMasihDummy({ whatsapp: '0812-9999-0000' }).length, 0);
-// Peringatan rilis (BUKAN kegagalan): nomor dummy di berkas repo harus diganti sebelum rilis.
-for (const w of kontakMasihDummy()) console.log(`  !!   PERINGATAN RILIS: ${w}`);
+// 25 Nov 2026: sementara EMAIL SAJA ke kandidat; nomor contoh TIDAK PERNAH tampil.
+sama('sementara email saja: WhatsApp tidak ditampilkan', TAMPILKAN_WHATSAPP, false);
+sama('nomor contoh tidak pernah tampil ke kandidat', kontakUntukKandidat({ email: 'hrd@contoh.test', whatsapp: '0812-3456-7890' }), { email: 'hrd@contoh.test', whatsapp: null });
+sama('berkas repo: yang tampil ke kandidat tanpa nomor', kontakUntukKandidat(KONTAK_BERKAS).whatsapp, null);
+sama('kosong → kalimat netral tanpa alamat/nomor', /@|\d/.test(KALIMAT_TANPA_KONTAK), false);
+sama('isian admin: kosong = dikosongkan', periksaEmailKontak('  '), { ok: true, email: null });
+sama('isian admin: spasi tepi dibuang', periksaEmailKontak(' rekrutmen@infarm.co.id '), { ok: true, email: 'rekrutmen@infarm.co.id' });
+sama('isian admin: tidak terbaca ditolak', periksaEmailKontak('rekrutmen infarm.co.id').ok, false);
+sama('isian admin: dua alamat ditolak', periksaEmailKontak('a@infarm.co.id, b@infarm.co.id').ok, false);
+// Nomor contoh di berkas hanya PERINGATAN kalau WhatsApp memang ditampilkan.
+if (TAMPILKAN_WHATSAPP) for (const w of kontakMasihDummy()) console.log(`  !!   PERINGATAN RILIS: ${w}`);
+else if (kontakMasihDummy().length > 0) console.log('  info nomor contoh di berkas cadangan tidak ditampilkan (sementara email saja)');
 console.log('');
 
 // T05 (23 November 2026): "Nomor sama dengan …" — nomor dinormalkan bacaNomor(), orang yang sama tidak dihitung.
