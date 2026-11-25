@@ -58,7 +58,7 @@ import { tabLamaranLabel } from '../src/lib/labels';
 import { bolehHapusTidakHadir, bolehHasilInterview, bolehPindahOffering, bolehTandaiTidakHadir, bolehTolakTawaran, mundurLewatTolakTawaran, type DasarAksiInterview } from '../src/lib/interview-aksi';
 import { isiKolomKhusus, JUDUL_KHUSUS, KOLOM_PAKEM, LEBAR_DASAR, TINGGI_BARIS, TINGGI_BILAH, type BahanKolomKhusus } from '../src/lib/kerangka-tabel';
 import { dasarTidakLolos } from '../src/lib/hitung-tab';
-import { bolehKirimTesTeknisLama, bolehTambahTesTeknis, tinggalTesTeknis } from '../src/lib/alur-gabung';
+import { bolehKirimTesTeknisLama, bolehTambahTesTeknis, bunyiUndanganTesTeknis, tinggalTesTeknis } from '../src/lib/alur-gabung';
 import { readFileSync } from 'node:fs';
 import {
   bolehBatalMundur,
@@ -2567,7 +2567,7 @@ console.log('\nTombol yang dibuang dari tab Psikotes & Tes teknis (9h butir 2):'
   const kr = readFileSync('src/app/api/hrd/kiriman/route.ts', 'utf8');
   sesuai('Kirim tes teknis: link /t/ lama disusun ulang, tidak ada link baru', kr.slice(kr.indexOf("if (b.jenis === 'UJIAN') {"), kr.indexOf("if (b.jenis === 'PRESCREENING') {")).includes('rebuildCandidateLink(sesi.tokenId)') && !kr.slice(kr.indexOf("if (b.jenis === 'UJIAN') {"), kr.indexOf("if (b.jenis === 'PRESCREENING') {")).includes('terbitkan'), true);
   const sr = readFileSync('src/app/api/hrd/sessions/[sessionId]/route.ts', 'utf8');
-  sesuai('Kirim ulang undangan: sesi tinggal tes teknis memakai template tes teknis', sr.includes('naskahEmailTesTeknis({') && sr.includes('sesiTinggalTesTeknis(params.sessionId)'), true);
+  sesuai('Kirim ulang undangan: bunyi tes teknis (undangan terakhir / tinggal tes teknis) memakai template tes teknis', sr.includes('naskahEmailTesTeknis({') && sr.includes('kirimUlangBerbunyiTesTeknis(params.sessionId)'), true);
   sesuai('Surat belum terkirim: undangan sesi tinggal tes teknis memakai template tes teknis', readFileSync('src/lib/pengiriman.ts', 'utf8').includes('naskahEmailTesTeknis({'), true);
   sesuai('Batalkan cadangan umum hanya menarik yang dicadangkan dari Psikotes / Tes teknis', rl.includes("if (lamaran.tahapCadangan === 'PSIKOTES' || lamaran.tahapCadangan === 'TES_TEKNIS') {"), true);
 }
@@ -2810,7 +2810,7 @@ console.log('\nKolom Status: tidak ada penanda yang hilang diam-diam:');
   // P4 — penegasan Kirim ulang undangan mengikuti bunyi server.
   sesuai('P4: penegasan Kirim ulang undangan menyebut "undangan tes teknis" kalau tinggal tes teknis', ll.includes("jenisSurat: it.tinggalTesTeknis ? 'undangan tes teknis' : 'undangan psikotes'"), true);
   const halaman = readFileSync('src/app/hrd/lamaran/page.tsx', 'utf8');
-  sesuai('P4: tinggalTesTeknis baris dihitung server dengan tinggalTesTeknis() (aturan bunyi surat)', halaman.includes('tinggalTesTeknis: untukTab.sesi') && halaman.includes('? tinggalTesTeknis({'), true);
+  sesuai('P4: tinggalTesTeknis baris dihitung server dengan tinggalTesTeknis() (aturan bunyi surat)', halaman.includes('tinggalTesTeknis: untukTab.sesi') && halaman.includes('? bunyiUndanganTesTeknis({') && halaman.includes('tinggal: tinggalTesTeknis({'), true);
 }
 
 // --- "Tambahkan tes teknis ke link" langsung di tab Psikotes (24 November 2026 sore) ---
@@ -2882,6 +2882,32 @@ console.log('\nKolom Status: tidak ada penanda yang hilang diam-diam:');
   sesuai('Server hasil: aturan segar ikut menyebut tambahTesTeknis', rHasil.includes('keputusanHasilTes(dasar, { tambahTesTeknis })'), true);
   sesuai('Server TAMBAH_TES_TEKNIS: tab Psikotes diperiksa di bawah kunci baris', rLam.includes("if (posisi?.tab === 'PSIKOTES') {") && rLam.includes('bolehTambahTesTeknisDiPsikotes(pos.lamaran, pos.tab, new Date())'), true);
   sesuai('Server TAMBAH_TES_TEKNIS: penarik yang sama (tetap 3 pemanggil)', (rLam.match(/await tarikKeAlurGabung\(tx, /g) ?? []).length, 3);
+}
+
+// --- Bunyi kirim ulang = undangan TERAKHIR (25 November 2026, temuan A6u pilihan b) ---
+{
+  console.log('\nBunyi "Kirim ulang undangan" mengikuti undangan terakhir; halaman sesi tanpa "Lanjut interview"');
+  sesuai('Undangan terakhir tes teknis → bunyi tes teknis, walau psikotes belum selesai semua (A6u)', bunyiUndanganTesTeknis({ undanganTerakhir: 'UJIAN', tinggal: false }), true);
+  sesuai('Undangan terakhir psikotes → bunyi psikotes, walau tinggal tes teknis', bunyiUndanganTesTeknis({ undanganTerakhir: 'PSIKOTES', tinggal: true }), false);
+  sesuai('Belum ada undangan tercatat, tinggal tes teknis → bunyi tes teknis', bunyiUndanganTesTeknis({ undanganTerakhir: null, tinggal: true }), true);
+  sesuai('Belum ada undangan tercatat, psikotes belum selesai → bunyi psikotes', bunyiUndanganTesTeknis({ undanganTerakhir: null, tinggal: false }), false);
+
+  const ut = readFileSync('src/lib/undangan-tes-teknis.ts', 'utf8');
+  const rS = readFileSync('src/app/api/hrd/sessions/[sessionId]/route.ts', 'utf8');
+  const kir = readFileSync('src/lib/pengiriman.ts', 'utf8');
+  const hal = readFileSync('src/app/hrd/lamaran/page.tsx', 'utf8');
+  const blokUt = ut.slice(ut.indexOf('export async function undanganTerakhirSesi('), ut.indexOf('export async function kirimUlangBerbunyiTesTeknis('));
+  sesuai('Server: undangan terakhir = PSIKOTES/UJIAN, terkirim/gagal/dimatikan/WA dibuka (antrean WA belum dibuka tidak dihitung)', blokUt.includes('StatusKiriman.TERKIRIM, StatusKiriman.GAGAL, StatusKiriman.DIMATIKAN, StatusKiriman.DIBUKA_WA') && !blokUt.includes('DISIAPKAN_WA,') && blokUt.includes("orderBy: { pada: 'desc' }"), true);
+  sesuai('Server: aturan bunyi = bunyiUndanganTesTeknis()', ut.includes('return bunyiUndanganTesTeknis({ undanganTerakhir, tinggal });'), true);
+  sesuai('Kirim ulang undangan (route sesi) memakai aturan bunyi baru', rS.includes('await kirimUlangBerbunyiTesTeknis(params.sessionId)') && !rS.includes('sesiTinggalTesTeknis('), true);
+  sesuai('Surat belum terkirim (pengiriman.ts) memakai aturan bunyi baru', kir.includes('await kirimUlangBerbunyiTesTeknis(sesi.id)') && !kir.includes('sesiTinggalTesTeknis('), true);
+  sesuai('Layar: penegasan memakai aturan yang sama, saringan status sama dengan server', hal.includes('? bunyiUndanganTesTeknis({') && hal.includes("status: { in: ['TERKIRIM', 'GAGAL', 'DIMATIKAN', 'DIBUKA_WA'] }"), true);
+
+  const dp = readFileSync('src/app/hrd/sessions/[sessionId]/DecisionPanel.tsx', 'utf8');
+  const hs = readFileSync('src/app/hrd/sessions/[sessionId]/page.tsx', 'utf8');
+  sesuai('Halaman sesi: "Lanjut interview" disembunyikan untuk kandidat Tambahkan tes teknis', dp.includes("PILIHAN.filter((p) => !(tambahTesTeknis && p.key === 'INTERVIEW'))"), true);
+  sesuai('Halaman sesi: kalimat petunjuk persis', dp.includes('Tambahkan tes teknis lewat Tinjau hasil di Progress rekrutmen.'), true);
+  sesuai('Halaman sesi: aturan = bolehTambahTesTeknisDiPsikotes() (sama dengan server DECIDE)', hs.includes('tambahTesTeknis={posisiTab ? bolehTambahTesTeknisDiPsikotes(posisiTab.lamaran, posisiTab.tab, new Date()) : false}'), true);
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);

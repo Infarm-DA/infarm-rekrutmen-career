@@ -11,7 +11,7 @@ import {
   tahapLabel,
 } from '@/lib/labels';
 import { tulisTanggal } from '@/lib/pipeline';
-import { pesanKeputusanTerkunci, TAB_BOLEH_PUTUSKAN, tahapRekrutmen, type TabLamaran } from '@/lib/tahap';
+import { bolehTambahTesTeknisDiPsikotes, pesanKeputusanTerkunci, TAB_BOLEH_PUTUSKAN, tahapRekrutmen, type TabLamaran } from '@/lib/tahap';
 import { KELAS_LENCANA, type NadaLencana } from '@/lib/lencana';
 import { bacaTabSatuLamaran } from '@/lib/hitung-tab';
 import { tabLamaranLabel } from '@/lib/labels';
@@ -190,6 +190,7 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
               penolakanMenyala={statusPengiriman().penolakanMenyala}
               terkunci={keputusanTerkunci}
               tahap={posisiTab?.tab ?? null}
+              tambahTesTeknis={posisiTab ? bolehTambahTesTeknisDiPsikotes(posisiTab.lamaran, posisiTab.tab, new Date()) : false}
             />
           </div>
 

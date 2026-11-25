@@ -59,7 +59,15 @@ export function DecisionPanel({
   penolakanMenyala,
   terkunci = null,
   tahap = null,
+  tambahTesTeknis = false,
 }: {
+  /**
+   * Kandidat yang mendapat "Tambahkan tes teknis ke link" di Progress rekrutmen
+   * (`bolehTambahTesTeknisDiPsikotes()`, 25 November 2026): pilihan "Lanjut
+   * interview" DISEMBUNYIKAN — server menolaknya, dan tombol yang tampil lalu
+   * ditolak tidak boleh ada. Gantinya satu kalimat petunjuk.
+   */
+  tambahTesTeknis?: boolean;
   sessionId: string;
   decision: HiringDecision | null;
   note: string | null;
@@ -218,7 +226,12 @@ export function DecisionPanel({
         <div className="mt-4">
           <fieldset className="space-y-2">
             <legend className="sr-only">Pilih keputusan</legend>
-            {PILIHAN.map((p) => (
+            {tambahTesTeknis && (
+              <p className="m-0 text-meta text-tinta-redup">
+                Tambahkan tes teknis lewat Tinjau hasil di Progress rekrutmen.
+              </p>
+            )}
+            {PILIHAN.filter((p) => !(tambahTesTeknis && p.key === 'INTERVIEW')).map((p) => (
               <label
                 key={p.key}
                 className={`flex cursor-pointer gap-3 rounded-lg border p-3 transition ${

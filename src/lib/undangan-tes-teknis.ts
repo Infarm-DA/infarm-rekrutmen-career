@@ -13,9 +13,9 @@
  * undangan" (route sesi), dan kirim ulang di "Surat belum terkirim" — supaya
  * ketiganya tidak berbunyi berbeda untuk orang yang sama.
  */
-import { JenisTautan, StatusScreening } from '@prisma/client';
+import { JenisKiriman, JenisTautan, StatusKiriman, StatusScreening } from '@prisma/client';
 import { prisma } from './prisma';
-import { bolehKirimTesTeknisLama, tinggalTesTeknis } from './alur-gabung';
+import { bolehKirimTesTeknisLama, bunyiUndanganTesTeknis, tinggalTesTeknis } from './alur-gabung';
 import { teksEmailTerakhir, templateUntuk } from './kiriman';
 import { isiTemplateKiriman } from './template-kiriman';
 
@@ -27,6 +27,34 @@ export const fmtTenggatTesTeknis = (d: Date) =>
 export async function sesiTinggalTesTeknis(sesiId: string): Promise<boolean> {
   const s = await bacaSesiTesTeknis(sesiId);
   return s !== null && tinggalTesTeknis(s);
+}
+
+/**
+ * Jenis surat undangan TERAKHIR yang dikirim untuk sesi ini (kiriman_kandidat),
+ * atau null kalau belum ada yang tercatat. Yang dihitung: email (terkirim, gagal,
+ * atau dimatikan lewat env) dan WhatsApp yang SUDAH DIBUKA HRD. Antrean WhatsApp
+ * yang belum dibuka (DISIAPKAN_WA) belum sampai ke siapa pun, jadi tidak dihitung.
+ */
+export async function undanganTerakhirSesi(sesiId: string): Promise<'PSIKOTES' | 'UJIAN' | null> {
+  const b = await prisma.kirimanKandidat.findFirst({
+    where: {
+      testSessionId: sesiId,
+      jenis: { in: [JenisKiriman.PSIKOTES, JenisKiriman.UJIAN] },
+      status: { in: [StatusKiriman.TERKIRIM, StatusKiriman.GAGAL, StatusKiriman.DIMATIKAN, StatusKiriman.DIBUKA_WA] },
+    },
+    orderBy: { pada: 'desc' },
+    select: { jenis: true },
+  });
+  return b ? (b.jenis === JenisKiriman.UJIAN ? 'UJIAN' : 'PSIKOTES') : null;
+}
+
+/**
+ * Bunyi kirim ulang untuk sesi ini (25 November 2026): undangan tes teknis atau
+ * tidak — `bunyiUndanganTesTeknis()`, aturan yang sama dengan penegasan di layar.
+ */
+export async function kirimUlangBerbunyiTesTeknis(sesiId: string): Promise<boolean> {
+  const [undanganTerakhir, tinggal] = await Promise.all([undanganTerakhirSesi(sesiId), sesiTinggalTesTeknis(sesiId)]);
+  return bunyiUndanganTesTeknis({ undanganTerakhir, tinggal });
 }
 
 /** Jendela "Kirim tes teknis" boleh dipakai untuk sesi ini? Lihat `bolehKirimTesTeknisLama()`. */

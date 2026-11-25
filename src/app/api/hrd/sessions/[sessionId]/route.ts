@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { isiTesSesi } from '@/lib/isi-tes-db';
-import { naskahEmailTesTeknis, sesiTinggalTesTeknis } from '@/lib/undangan-tes-teknis';
+import { kirimUlangBerbunyiTesTeknis, naskahEmailTesTeknis } from '@/lib/undangan-tes-teknis';
 import { galatKlien, PESAN_GALAT_SERVER, PESAN_SESI_HABIS, PESAN_GAGAL_MENYIMPAN, pesanIsian } from '@/lib/galat-klien';
 import { HiringDecision, JenisSurat, ReviewAction } from '@prisma/client';
 import { z } from 'zod';
@@ -732,7 +732,7 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
          * undangan psikotes — psikotesnya tidak dikerjakan lagi. Satu sumber
          * dengan jendela kirim: `naskahEmailTesTeknis()`.
          */
-        const tesTeknisSaja = await sesiTinggalTesTeknis(params.sessionId);
+        const tesTeknisSaja = await kirimUlangBerbunyiTesTeknis(params.sessionId);
         const dulu =
           sesi.applications[0] && !tesTeknisSaja
             ? await teksEmailTerakhir({

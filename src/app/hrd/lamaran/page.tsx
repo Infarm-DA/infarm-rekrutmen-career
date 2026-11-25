@@ -30,7 +30,7 @@ import {
   type LamaranUntukTab,
   type TabLamaran,
 } from '@/lib/tahap';
-import { tinggalTesTeknis } from '@/lib/alur-gabung';
+import { bunyiUndanganTesTeknis, tinggalTesTeknis } from '@/lib/alur-gabung';
 import {
   bacaCorongRingkas,
   dasarTidakLolos,
@@ -936,6 +936,28 @@ export default async function LamaranPage({
    */
   const suratTerkirim = new Set(suratUndangan.filter((m) => m.status === 'TERKIRIM').map((m) => m.testSessionId ?? ''));
   const suratGagal = new Set(suratUndangan.filter((m) => m.status === 'GAGAL').map((m) => m.testSessionId ?? ''));
+  /**
+   * Jenis undangan TERAKHIR per sesi (25 November 2026, temuan A6u) — bahan bunyi
+   * penegasan "Kirim ulang undangan". Saringannya SAMA dengan `undanganTerakhirSesi()`
+   * di server; yang pertama per sesi (terbaru) yang dipakai.
+   */
+  const undanganTerakhir = new Map<string, 'PSIKOTES' | 'UJIAN'>();
+  if (idSesi.length > 0) {
+    const baris = await prisma.kirimanKandidat.findMany({
+      where: {
+        testSessionId: { in: idSesi },
+        jenis: { in: ['PSIKOTES', 'UJIAN'] },
+        status: { in: ['TERKIRIM', 'GAGAL', 'DIMATIKAN', 'DIBUKA_WA'] },
+      },
+      orderBy: { pada: 'desc' },
+      select: { testSessionId: true, jenis: true },
+    });
+    for (const b of baris) {
+      if (b.testSessionId && !undanganTerakhir.has(b.testSessionId)) {
+        undanganTerakhir.set(b.testSessionId, b.jenis === 'UJIAN' ? 'UJIAN' : 'PSIKOTES');
+      }
+    }
+  }
 
   /**
    * Baris mana yang datang dari KOTAK MASUK — dipakai membetulkan angka tab.
@@ -1179,11 +1201,16 @@ export default async function LamaranPage({
     // dengan server, supaya tombol yang tampil tidak ditolak tanpa sebab yang terbaca.
     tautanTeknisLama: punyaTautanTeknisLama({ adaSesi: untukTab.sesi !== null, ujian: untukTab.ujian }),
     perpanjangTeknisLama: tab === 'TIDAK_LOLOS' && tidakLolosKarenaTautanTeknisLewat(untukTab, sekarang),
+    // Bunyi "Kirim ulang undangan" (25 November 2026): undangan TERAKHIR sesi ini
+    // menang, baru `tinggalTesTeknis()` — `bunyiUndanganTesTeknis()`, sama dengan server.
     tinggalTesTeknis: untukTab.sesi
-      ? tinggalTesTeknis({
-          alur: untukTab.sesi.alur,
-          attempts: untukTab.sesi.attempts,
-          tesTeknis: untukTab.ujian ? { dijawab: untukTab.ujian.status !== 'MENUNGGU' } : null,
+      ? bunyiUndanganTesTeknis({
+          undanganTerakhir: (a.testSessionId && undanganTerakhir.get(a.testSessionId)) || null,
+          tinggal: tinggalTesTeknis({
+            alur: untukTab.sesi.alur,
+            attempts: untukTab.sesi.attempts,
+            tesTeknis: untukTab.ujian ? { dijawab: untukTab.ujian.status !== 'MENUNGGU' } : null,
+          }),
         })
       : false,
     // Mode KANDIDAT, bukan mode lowongan: jejak pengirimannya menang (K3, 22 Oktober 2026).

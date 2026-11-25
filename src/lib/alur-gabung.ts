@@ -143,6 +143,19 @@ export function tinggalTesTeknis(d: {
 }
 
 /**
+ * BUNYI "Kirim ulang undangan" & kirim ulang di "Surat belum terkirim" (keputusan
+ * pemilik 25 November 2026, temuan A6u): mengikuti surat undangan TERAKHIR yang
+ * dikirim untuk sesi itu — undangan tes teknis kalau itu yang terakhir, undangan
+ * psikotes kalau itu yang terakhir. Baru kalau belum pernah ada undangan yang
+ * tercatat, jatuh ke `tinggalTesTeknis()`. Kandidat menerima ulang bunyi yang
+ * sama dengan yang terakhir ia terima. `true` = undangan tes teknis.
+ * Dipakai server (route sesi, `pengiriman.ts`) DAN penegasan di layar.
+ */
+export function bunyiUndanganTesTeknis(d: { undanganTerakhir: 'PSIKOTES' | 'UJIAN' | null; tinggal: boolean }): boolean {
+  return d.undanganTerakhir !== null ? d.undanganTerakhir === 'UJIAN' : d.tinggal;
+}
+
+/**
  * Boleh-tidaknya jendela "Kirim tes teknis" (link /t/ lama + template "Tes
  * teknis") dipakai untuk sesi ini — LEBIH LONGGAR dari `tinggalTesTeknis()`:
  * cukup sesi gabung yang SUDAH punya psikotes selesai (kandidat alur lama yang

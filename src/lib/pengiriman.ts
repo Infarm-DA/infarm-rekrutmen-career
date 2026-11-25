@@ -16,7 +16,7 @@ import {
 import { reissueSessionLink, tandaiLinkBaruSampai, tandaiUndanganTerkirim } from './sessions';
 import { tautanUntukKirimUlang } from './screening-link';
 import { catatKiriman, jatahEmailHabis, statusDariHasil, teksEmailTerakhir } from './kiriman';
-import { naskahEmailTesTeknis, sesiTinggalTesTeknis } from './undangan-tes-teknis';
+import { kirimUlangBerbunyiTesTeknis, naskahEmailTesTeknis } from './undangan-tes-teknis';
 import { naskahUndanganTesEmail, PENANDA_LINK, PERIHAL_UNDANGAN_TES } from './naskah-undangan';
 import { naskahPenolakan } from './template-kiriman';
 import { emailKandidat, tujuanKirimUlang } from './profil-kandidat';
@@ -280,7 +280,7 @@ export async function kirimUlang(deliveryId: string, olehId: string | null = nul
 
       // Sesi gabung yang tinggal TES TEKNIS (24 November 2026): bunyinya template
       // "Tes teknis", sama dengan jendela kirim dan "Kirim ulang undangan".
-      const tesTeknisSaja = await sesiTinggalTesTeknis(sesi.id);
+      const tesTeknisSaja = await kirimUlangBerbunyiTesTeknis(sesi.id);
       const naskahTT = tesTeknisSaja
         ? await naskahEmailTesTeknis({
             applicationId: lamaran?.id ?? null,
