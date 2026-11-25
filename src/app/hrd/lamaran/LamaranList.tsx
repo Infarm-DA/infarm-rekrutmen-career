@@ -77,7 +77,7 @@ import { JendelaKerja, sebutanPesan } from '../_ui/JendelaKerja';
 import { Bagian, KELAS_ISI_BERBAGIAN, KELAS_ISIAN_JENDELA, SebabMati, YangAkanTerjadi, tombolJendela, tombolJendelaKecil } from '../_ui/PolaJendela';
 import { kanalKirim, LABEL_LENCANA, LENCANA_BERCHIP, lencanaPsikotes, lencanaTautan, type LencanaPsikotes } from '@/lib/lencana-tes';
 import { tabLamaranLabel } from '@/lib/labels';
-import { bolehTambahTesTeknis } from '@/lib/alur-gabung';
+import { bolehTambahTesTeknis, tesTeknisLamaMenungguKeputusan } from '@/lib/alur-gabung';
 import { BilahTab } from '../_ui/Tab';
 import { bacaNomor, naskahScreeningWa, tautanWa } from '@/lib/whatsapp';
 import {
@@ -1745,9 +1745,18 @@ export default function LamaranList({
       // T063: link kedaluwarsa tanpa satu tes pun selesai — tidak ada hasil untuk
       // ditinjau; tombol utamanya "Perpanjang link".
       const kedaluwarsaKosong = it.keadaan === 'KEDALUWARSA' && it.tesSelesai === 0;
-      tambah('TINJAU_HASIL', it.tab === 'PSIKOTES' && it.keadaan !== 'LINK_BARU_BELUM_DIKIRIM' && !kedaluwarsaKosong, (kelas) => (
+      // B5 (25 November 2026): tes teknis LAMA sudah dijawab dan menunggu
+      // keputusan — ini tindakan utamanya, bukan "hasil sebelumnya". Jendelanya
+      // terbuka di tab Tes teknis (TinjauHasilTes, tahap TES_TEKNIS + ujianId).
+      const tesTeknisLama = tesTeknisLamaMenungguKeputusan({
+        tab: it.tab,
+        ujianStatus: it.ujian?.status ?? null,
+        alurGabung: it.alurGabung,
+      });
+      const utamaHasil = (it.tab === 'PSIKOTES' && it.keadaan !== 'LINK_BARU_BELUM_DIKIRIM' && !kedaluwarsaKosong) || tesTeknisLama;
+      tambah('TINJAU_HASIL', utamaHasil, (kelas) => (
         <button onClick={() => bukaHasil(it.testSessionId!, it.tab, false)} className={kelas}>
-          {it.tab === 'PSIKOTES' ? 'Tinjau hasil' : 'Tinjau hasil sebelumnya'}
+          {it.tab === 'PSIKOTES' || tesTeknisLama ? 'Tinjau hasil' : 'Tinjau hasil sebelumnya'}
         </button>
       ));
     }

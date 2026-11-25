@@ -122,6 +122,25 @@ export function bolehTambahTesTeknis(d: {
 }
 
 /**
+ * Kandidat ALUR LAMA yang tes teknis `/s/`-nya SUDAH DIJAWAB dan menunggu
+ * keputusan di tab "Tes teknis (alur lama)" (keputusan pemilik 25 November
+ * 2026, temuan B5). Keputusan sesi yang tersimpan ("lanjut interview") milik
+ * PSIKOTES lama, bukan tes teknis — kandidat di tab ini pasti belum diputuskan
+ * atas tes teknisnya (yang sudah diputuskan pindah tab). Karena itu barisnya
+ * dapat tombol utama "Tinjau hasil", dan jendelanya tidak menampilkan lencana
+ * "Lanjut interview" maupun "Keputusan sudah tercatat". Satu aturan untuk baris
+ * (`LamaranList`) dan jendela (`TinjauHasilTes`).
+ */
+export function tesTeknisLamaMenungguKeputusan(d: {
+  tab: string | null;
+  /** Status tautan tes teknis bertoken LAMA; null = tidak ada. */
+  ujianStatus: 'MENUNGGU' | 'SETUJU' | 'TIDAK_BERSEDIA' | null;
+  alurGabung: boolean;
+}): boolean {
+  return d.tab === 'TES_TEKNIS' && !d.alurGabung && (d.ujianStatus === 'SETUJU' || d.ujianStatus === 'TIDAK_BERSEDIA');
+}
+
+/**
  * Sesi gabung yang tinggal menunggu TES TEKNIS: psikotesnya ada dan sudah selesai
  * semua, tes teknisnya belum dijawab. Undangan untuk sesi seperti ini memakai
  * template "Tes teknis", bukan undangan psikotes (keputusan pemilik 24 November

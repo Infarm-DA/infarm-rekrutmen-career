@@ -15,6 +15,7 @@ import { PanelKirimUser } from './KirimHasilUser';
 import { JendelaKonfirmasiTidakLolos } from './JendelaKeluar';
 import type { TabLamaran } from '@/lib/tahap';
 import { jalurLolosTes, type BolehKeputusan } from '@/lib/tidak-lolos';
+import { tesTeknisLamaMenungguKeputusan } from '@/lib/alur-gabung';
 import Penegasan from './Penegasan';
 import type { BarisJawaban } from '@/lib/screening-tampil';
 import { kelasTombol } from './Tombol';
@@ -557,6 +558,18 @@ export default function TinjauHasilTes({
    * dengan kedua route). Tanpa tab (sesi tanpa lamaran) = keputusan sesi seperti dulu.
    */
   const jalurLolos = tahap ? jalurLolosTes({ tab: tahap, ujianDijawab: Boolean(hasil.ujianId) }) : null;
+  /**
+   * B5 (25 November 2026): tes teknis LAMA sudah dijawab, menunggu keputusan di
+   * tab Tes teknis. Keputusan sesi yang tersimpan milik psikotes lama — lencana
+   * "Lanjut interview" dan "Keputusan sudah tercatat" di sini terbaca seolah tes
+   * teknisnya sudah diputuskan, jadi keduanya tidak ditampilkan. `ujianId` hanya
+   * terisi untuk jawaban yang sudah masuk (`jawabanTerakhir()` di route hasil).
+   */
+  const tesTeknisLama = tesTeknisLamaMenungguKeputusan({
+    tab: tahap ?? null,
+    ujianStatus: hasil.ujianId ? 'SETUJU' : null,
+    alurGabung: Boolean(hasil.tesTeknisGabung),
+  });
   /** Tes teknis yang diloloskan selalu menuju Interview. */
   const tujuanTampil =
     jalurLolos?.boleh && jalurLolos.jalur === 'JAWABAN_UJIAN' ? 'Interview' : (tujuanLolos ?? 'Interview');
@@ -744,7 +757,7 @@ export default function TinjauHasilTes({
           lencana yang menuntut perhatian (belum dipetakan, tes disusun khusus)
           tetap terlihat di baris itu. */}
       <KepalaModal
-        judulKecil={interview ? 'Hasil kandidat' : 'Hasil psikotes'}
+        judulKecil={interview ? 'Hasil kandidat' : tesTeknisLama ? 'Hasil tes teknis & psikotes' : 'Hasil psikotes'}
         judul={hasil.nama}
         tutup={tutup}
         aksi={
@@ -769,7 +782,7 @@ export default function TinjauHasilTes({
                   Tes disusun khusus
                 </Lencana>
               )}
-              {hasil.keputusan && keputusanLabel[hasil.keputusan] ? (
+              {hasil.keputusan && keputusanLabel[hasil.keputusan] && !tesTeknisLama ? (
                 <span className="flex items-center gap-1.5 whitespace-nowrap text-meta text-tinta-redup">
                   <span title={bacaSaja ? 'Sudah diputuskan. Di tahap ini hanya bisa dibaca.' : 'Diputuskan'}>
                     <Pil {...keputusanLabel[hasil.keputusan]} />
@@ -1081,7 +1094,7 @@ export default function TinjauHasilTes({
           </p>
         )}
 
-        {hasil.keputusan && (
+        {hasil.keputusan && !tesTeknisLama && (
           <p className="mb-2 text-meta text-jendela-abu">
             Keputusan sudah tercatat. Menekan tombol lain akan menggantinya.
           </p>

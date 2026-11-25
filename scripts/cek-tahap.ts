@@ -58,7 +58,7 @@ import { tabLamaranLabel } from '../src/lib/labels';
 import { bolehHapusTidakHadir, bolehHasilInterview, bolehPindahOffering, bolehTandaiTidakHadir, bolehTolakTawaran, mundurLewatTolakTawaran, type DasarAksiInterview } from '../src/lib/interview-aksi';
 import { isiKolomKhusus, JUDUL_KHUSUS, KOLOM_PAKEM, LEBAR_DASAR, TINGGI_BARIS, TINGGI_BILAH, type BahanKolomKhusus } from '../src/lib/kerangka-tabel';
 import { dasarTidakLolos } from '../src/lib/hitung-tab';
-import { bolehKirimTesTeknisLama, bolehTambahTesTeknis, bunyiUndanganTesTeknis, tinggalTesTeknis, undanganSesudahTesTeknis } from '../src/lib/alur-gabung';
+import { bolehKirimTesTeknisLama, bolehTambahTesTeknis, bunyiUndanganTesTeknis, tesTeknisLamaMenungguKeputusan, tinggalTesTeknis, undanganSesudahTesTeknis } from '../src/lib/alur-gabung';
 import { readFileSync } from 'node:fs';
 import {
   bolehBatalMundur,
@@ -2542,6 +2542,19 @@ console.log('\nTombol yang dibuang dari tab Psikotes & Tes teknis (9h butir 2):'
   sesuai('Tambahkan tes teknis: sesi sudah gabung → tidak', bolehTambahTesTeknis({ ...dasarTT, alurGabung: true }).boleh, false);
   sesuai('Tambahkan tes teknis: bukan tab Tes teknis → tidak', bolehTambahTesTeknis({ ...dasarTT, tab: 'PSIKOTES' }).boleh, false);
   sesuai('Tambahkan tes teknis: tanpa tes selesai → tidak', bolehTambahTesTeknis({ ...dasarTT, tesSelesai: 0 }).boleh, false);
+  // B5 (25 November 2026): tes teknis lama sudah dijawab, menunggu keputusan.
+  const dasarB5 = { tab: 'TES_TEKNIS', ujianStatus: 'SETUJU' as const, alurGabung: false };
+  sesuai('B5: tes teknis lama dijawab di tab Tes teknis → menunggu keputusan', tesTeknisLamaMenungguKeputusan(dasarB5), true);
+  sesuai('B5: dijawab tanpa menyetujui SoW (TIDAK_BERSEDIA) → tetap menunggu keputusan', tesTeknisLamaMenungguKeputusan({ ...dasarB5, ujianStatus: 'TIDAK_BERSEDIA' }), true);
+  sesuai('B5: tautan belum dijawab → tidak', tesTeknisLamaMenungguKeputusan({ ...dasarB5, ujianStatus: 'MENUNGGU' }), false);
+  sesuai('B5: tanpa tautan tes teknis (B2) → tidak', tesTeknisLamaMenungguKeputusan({ ...dasarB5, ujianStatus: null }), false);
+  sesuai('B5: sesi gabung → tidak', tesTeknisLamaMenungguKeputusan({ ...dasarB5, alurGabung: true }), false);
+  sesuai('B5: tab lain → tidak', tesTeknisLamaMenungguKeputusan({ ...dasarB5, tab: 'INTERVIEW' }), false);
+  const thB5 = readFileSync('src/app/hrd/_ui/TinjauHasilTes.tsx', 'utf8');
+  sesuai('B5: baris & jendela memakai aturan yang sama', llx.includes('tesTeknisLamaMenungguKeputusan({') && thB5.includes('tesTeknisLamaMenungguKeputusan({'), true);
+  sesuai('B5: baris mendapat tombol utama "Tinjau hasil"', llx.includes("|| tesTeknisLama;") && llx.includes("it.tab === 'PSIKOTES' || tesTeknisLama ? 'Tinjau hasil'"), true);
+  sesuai('B5: jendela menyembunyikan lencana keputusan lama & "Keputusan sudah tercatat"', thB5.includes('keputusanLabel[hasil.keputusan] && !tesTeknisLama') && thB5.includes('hasil.keputusan && !tesTeknisLama &&'), true);
+  sesuai('B5: judul jendela tidak "Hasil psikotes" saja', thB5.includes("tesTeknisLama ? 'Hasil tes teknis & psikotes'"), true);
   const krTT = readFileSync('src/app/api/hrd/kiriman/route.ts', 'utf8');
   const cabangTT = krTT.slice(krTT.indexOf("if (b.jenis === 'UJIAN') {"), krTT.indexOf("if (b.jenis === 'PRESCREENING') {"));
   sesuai('Kirim tes teknis: catatan surat menyimpan sesinya (kirim ulang di Surat belum terkirim bisa menemukannya)', /catatKirim\(\{[^}]*testSessionId: sesi\.id/.test(cabangTT), true);
