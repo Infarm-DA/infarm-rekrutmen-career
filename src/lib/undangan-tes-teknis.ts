@@ -15,7 +15,7 @@
  */
 import { JenisKiriman, JenisTautan, StatusKiriman, StatusScreening } from '@prisma/client';
 import { prisma } from './prisma';
-import { bolehKirimTesTeknisLama, bunyiUndanganTesTeknis, tinggalTesTeknis } from './alur-gabung';
+import { bolehKirimTesTeknisLama, bunyiUndanganTesTeknis, tinggalTesTeknis, undanganSesudahTesTeknis } from './alur-gabung';
 import { teksEmailTerakhir, templateUntuk } from './kiriman';
 import { isiTemplateKiriman } from './template-kiriman';
 
@@ -34,18 +34,31 @@ export async function sesiTinggalTesTeknis(sesiId: string): Promise<boolean> {
  * atau null kalau belum ada yang tercatat. Yang dihitung: email (terkirim, gagal,
  * atau dimatikan lewat env) dan WhatsApp yang SUDAH DIBUKA HRD. Antrean WhatsApp
  * yang belum dibuka (DISIAPKAN_WA) belum sampai ke siapa pun, jadi tidak dihitung.
+ * Hanya surat SESUDAH tes teknis ditambahkan ke sesi (`undanganSesudahTesTeknis()`,
+ * penyesuaian pemilik 25 November 2026) — batasnya waktu baris tes teknis sesi itu dibuat.
  */
 export async function undanganTerakhirSesi(sesiId: string): Promise<'PSIKOTES' | 'UJIAN' | null> {
-  const b = await prisma.kirimanKandidat.findFirst({
-    where: {
-      testSessionId: sesiId,
-      jenis: { in: [JenisKiriman.PSIKOTES, JenisKiriman.UJIAN] },
-      status: { in: [StatusKiriman.TERKIRIM, StatusKiriman.GAGAL, StatusKiriman.DIMATIKAN, StatusKiriman.DIBUKA_WA] },
-    },
-    orderBy: { pada: 'desc' },
-    select: { jenis: true },
-  });
-  return b ? (b.jenis === JenisKiriman.UJIAN ? 'UJIAN' : 'PSIKOTES') : null;
+  const [tt, baris] = await Promise.all([
+    prisma.screeningSubmission.findFirst({
+      where: { testSessionId: sesiId, jenis: JenisTautan.UJIAN },
+      orderBy: { createdAt: 'desc' },
+      select: { createdAt: true },
+    }),
+    prisma.kirimanKandidat.findMany({
+      where: {
+        testSessionId: sesiId,
+        jenis: { in: [JenisKiriman.PSIKOTES, JenisKiriman.UJIAN] },
+        status: { in: [StatusKiriman.TERKIRIM, StatusKiriman.GAGAL, StatusKiriman.DIMATIKAN, StatusKiriman.DIBUKA_WA] },
+      },
+      orderBy: { pada: 'desc' },
+      take: 50,
+      select: { jenis: true, pada: true },
+    }),
+  ]);
+  return undanganSesudahTesTeknis(
+    baris.map((b) => ({ jenis: b.jenis === JenisKiriman.UJIAN ? ('UJIAN' as const) : ('PSIKOTES' as const), pada: b.pada })),
+    tt?.createdAt ?? null,
+  );
 }
 
 /**

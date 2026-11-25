@@ -145,14 +145,35 @@ export function tinggalTesTeknis(d: {
 /**
  * BUNYI "Kirim ulang undangan" & kirim ulang di "Surat belum terkirim" (keputusan
  * pemilik 25 November 2026, temuan A6u): mengikuti surat undangan TERAKHIR yang
- * dikirim untuk sesi itu — undangan tes teknis kalau itu yang terakhir, undangan
- * psikotes kalau itu yang terakhir. Baru kalau belum pernah ada undangan yang
- * tercatat, jatuh ke `tinggalTesTeknis()`. Kandidat menerima ulang bunyi yang
- * sama dengan yang terakhir ia terima. `true` = undangan tes teknis.
+ * dikirim untuk sesi itu SESUDAH tes teknis ditambahkan ke sesinya
+ * (`undanganSesudahTesTeknis()`) — undangan tes teknis kalau itu yang terakhir,
+ * undangan psikotes kalau itu yang terakhir. Kalau belum ada surat sesudah itu,
+ * jatuh ke `tinggalTesTeknis()`: psikotes selesai semua → undangan tes teknis,
+ * masih ada psikotes → undangan psikotes. `true` = undangan tes teknis.
  * Dipakai server (route sesi, `pengiriman.ts`) DAN penegasan di layar.
  */
 export function bunyiUndanganTesTeknis(d: { undanganTerakhir: 'PSIKOTES' | 'UJIAN' | null; tinggal: boolean }): boolean {
   return d.undanganTerakhir !== null ? d.undanganTerakhir === 'UJIAN' : d.tinggal;
+}
+
+/**
+ * Undangan terakhir yang dihitung untuk `bunyiUndanganTesTeknis()`: hanya surat
+ * yang dikirim SESUDAH tes teknis ditambahkan ke sesi (`tesTeknisSejak` = waktu
+ * baris tes teknis sesi itu dibuat — `tarikKeAlurGabung()` atau saat link gabung
+ * terbit). Undangan psikotes dari sebelum itu tidak dihitung: ia tidak pernah
+ * menyebut tes teknis. Sesi tanpa tes teknis → null. `undangan` boleh tak urut.
+ */
+export function undanganSesudahTesTeknis(
+  undangan: readonly { jenis: 'PSIKOTES' | 'UJIAN'; pada: Date }[],
+  tesTeknisSejak: Date | null,
+): 'PSIKOTES' | 'UJIAN' | null {
+  if (!tesTeknisSejak) return null;
+  let pilih: { jenis: 'PSIKOTES' | 'UJIAN'; pada: Date } | null = null;
+  for (const u of undangan) {
+    if (u.pada.getTime() < tesTeknisSejak.getTime()) continue;
+    if (!pilih || u.pada.getTime() > pilih.pada.getTime()) pilih = u;
+  }
+  return pilih ? pilih.jenis : null;
 }
 
 /**

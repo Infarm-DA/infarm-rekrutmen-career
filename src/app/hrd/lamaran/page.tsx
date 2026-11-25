@@ -30,7 +30,7 @@ import {
   type LamaranUntukTab,
   type TabLamaran,
 } from '@/lib/tahap';
-import { bunyiUndanganTesTeknis, tinggalTesTeknis } from '@/lib/alur-gabung';
+import { bunyiUndanganTesTeknis, tinggalTesTeknis, undanganSesudahTesTeknis } from '@/lib/alur-gabung';
 import {
   bacaCorongRingkas,
   dasarTidakLolos,
@@ -939,23 +939,38 @@ export default async function LamaranPage({
   /**
    * Jenis undangan TERAKHIR per sesi (25 November 2026, temuan A6u) — bahan bunyi
    * penegasan "Kirim ulang undangan". Saringannya SAMA dengan `undanganTerakhirSesi()`
-   * di server; yang pertama per sesi (terbaru) yang dipakai.
+   * di server, termasuk batasnya: hanya surat SESUDAH tes teknis ditambahkan ke sesi
+   * (`undanganSesudahTesTeknis()`, waktu baris tes teknis sesi itu dibuat).
    */
   const undanganTerakhir = new Map<string, 'PSIKOTES' | 'UJIAN'>();
   if (idSesi.length > 0) {
-    const baris = await prisma.kirimanKandidat.findMany({
-      where: {
-        testSessionId: { in: idSesi },
-        jenis: { in: ['PSIKOTES', 'UJIAN'] },
-        status: { in: ['TERKIRIM', 'GAGAL', 'DIMATIKAN', 'DIBUKA_WA'] },
-      },
-      orderBy: { pada: 'desc' },
-      select: { testSessionId: true, jenis: true },
-    });
+    const [baris, tesTeknisSesi] = await Promise.all([
+      prisma.kirimanKandidat.findMany({
+        where: {
+          testSessionId: { in: idSesi },
+          jenis: { in: ['PSIKOTES', 'UJIAN'] },
+          status: { in: ['TERKIRIM', 'GAGAL', 'DIMATIKAN', 'DIBUKA_WA'] },
+        },
+        select: { testSessionId: true, jenis: true, pada: true },
+      }),
+      prisma.screeningSubmission.findMany({
+        where: { testSessionId: { in: idSesi }, jenis: 'UJIAN' },
+        orderBy: { createdAt: 'desc' },
+        select: { testSessionId: true, createdAt: true },
+      }),
+    ]);
+    const sejak = new Map<string, Date>();
+    for (const t of tesTeknisSesi) if (t.testSessionId && !sejak.has(t.testSessionId)) sejak.set(t.testSessionId, t.createdAt);
+    const perSesi = new Map<string, { jenis: 'PSIKOTES' | 'UJIAN'; pada: Date }[]>();
     for (const b of baris) {
-      if (b.testSessionId && !undanganTerakhir.has(b.testSessionId)) {
-        undanganTerakhir.set(b.testSessionId, b.jenis === 'UJIAN' ? 'UJIAN' : 'PSIKOTES');
-      }
+      if (!b.testSessionId) continue;
+      const daftar = perSesi.get(b.testSessionId) ?? [];
+      daftar.push({ jenis: b.jenis === 'UJIAN' ? 'UJIAN' : 'PSIKOTES', pada: b.pada });
+      perSesi.set(b.testSessionId, daftar);
+    }
+    for (const [sesiId, daftar] of perSesi) {
+      const j = undanganSesudahTesTeknis(daftar, sejak.get(sesiId) ?? null);
+      if (j) undanganTerakhir.set(sesiId, j);
     }
   }
 

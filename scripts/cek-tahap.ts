@@ -58,7 +58,7 @@ import { tabLamaranLabel } from '../src/lib/labels';
 import { bolehHapusTidakHadir, bolehHasilInterview, bolehPindahOffering, bolehTandaiTidakHadir, bolehTolakTawaran, mundurLewatTolakTawaran, type DasarAksiInterview } from '../src/lib/interview-aksi';
 import { isiKolomKhusus, JUDUL_KHUSUS, KOLOM_PAKEM, LEBAR_DASAR, TINGGI_BARIS, TINGGI_BILAH, type BahanKolomKhusus } from '../src/lib/kerangka-tabel';
 import { dasarTidakLolos } from '../src/lib/hitung-tab';
-import { bolehKirimTesTeknisLama, bolehTambahTesTeknis, bunyiUndanganTesTeknis, tinggalTesTeknis } from '../src/lib/alur-gabung';
+import { bolehKirimTesTeknisLama, bolehTambahTesTeknis, bunyiUndanganTesTeknis, tinggalTesTeknis, undanganSesudahTesTeknis } from '../src/lib/alur-gabung';
 import { readFileSync } from 'node:fs';
 import {
   bolehBatalMundur,
@@ -2891,6 +2891,25 @@ console.log('\nKolom Status: tidak ada penanda yang hilang diam-diam:');
   sesuai('Undangan terakhir psikotes → bunyi psikotes, walau tinggal tes teknis', bunyiUndanganTesTeknis({ undanganTerakhir: 'PSIKOTES', tinggal: true }), false);
   sesuai('Belum ada undangan tercatat, tinggal tes teknis → bunyi tes teknis', bunyiUndanganTesTeknis({ undanganTerakhir: null, tinggal: true }), true);
   sesuai('Belum ada undangan tercatat, psikotes belum selesai → bunyi psikotes', bunyiUndanganTesTeknis({ undanganTerakhir: null, tinggal: false }), false);
+
+  // Penyesuaian 25 Nov: hanya surat SESUDAH tes teknis ditambahkan ke sesi.
+  const TAMBAH = new Date('2026-11-25T02:00:00Z');
+  const SEBELUM = new Date('2026-11-20T02:00:00Z');
+  const SESUDAH = new Date('2026-11-25T02:05:00Z');
+  const psikotesLama = [{ jenis: 'PSIKOTES' as const, pada: SEBELUM }];
+  sesuai('Undangan psikotes SEBELUM tes teknis ditambahkan tidak dihitung', undanganSesudahTesTeknis(psikotesLama, TAMBAH), null);
+  sesuai('A5u semua psikotes selesai, jendela ditutup tanpa kirim → undangan tes teknis', bunyiUndanganTesTeknis({ undanganTerakhir: undanganSesudahTesTeknis(psikotesLama, TAMBAH), tinggal: true }), true);
+  sesuai('A6B masih ada psikotes, jendela ditutup tanpa kirim → undangan psikotes', bunyiUndanganTesTeknis({ undanganTerakhir: undanganSesudahTesTeknis(psikotesLama, TAMBAH), tinggal: false }), false);
+  sesuai('A6u sudah dikirimi tes teknis sesudahnya → undangan tes teknis', bunyiUndanganTesTeknis({ undanganTerakhir: undanganSesudahTesTeknis([...psikotesLama, { jenis: 'UJIAN', pada: SESUDAH }], TAMBAH), tinggal: false }), true);
+  sesuai('Undangan psikotes SESUDAH tes teknis ditambahkan tetap dihitung', undanganSesudahTesTeknis([{ jenis: 'UJIAN', pada: SESUDAH }, { jenis: 'PSIKOTES', pada: new Date('2026-11-25T03:00:00Z') }], TAMBAH), 'PSIKOTES');
+  sesuai('Urutan masukan tidak berpengaruh (yang terbaru menang)', undanganSesudahTesTeknis([{ jenis: 'PSIKOTES', pada: new Date('2026-11-25T03:00:00Z') }, { jenis: 'UJIAN', pada: SESUDAH }], TAMBAH), 'PSIKOTES');
+  sesuai('Sesi tanpa tes teknis → tidak ada undangan yang dihitung', undanganSesudahTesTeknis([{ jenis: 'UJIAN', pada: SESUDAH }], null), null);
+  {
+    const utS = readFileSync('src/lib/undangan-tes-teknis.ts', 'utf8');
+    const halS = readFileSync('src/app/hrd/lamaran/page.tsx', 'utf8');
+    sesuai('Server: batas = waktu baris tes teknis sesi (screening_submissions UJIAN createdAt)', utS.includes('return undanganSesudahTesTeknis(') && utS.includes('tt?.createdAt ?? null'), true);
+    sesuai('Layar: batas yang sama (undanganSesudahTesTeknis + createdAt tes teknis per sesi)', halS.includes('undanganSesudahTesTeknis(daftar, sejak.get(sesiId) ?? null)') && halS.includes("where: { testSessionId: { in: idSesi }, jenis: 'UJIAN' }"), true);
+  }
 
   const ut = readFileSync('src/lib/undangan-tes-teknis.ts', 'utf8');
   const rS = readFileSync('src/app/api/hrd/sessions/[sessionId]/route.ts', 'utf8');
