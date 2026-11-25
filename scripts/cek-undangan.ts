@@ -712,8 +712,12 @@ console.log('\nTemplate Tes teknis (27 Oktober 2026)');
   sama('perihal awal email = undangan tes teknis', ttEmail.perihal, 'Undangan tes teknis — {{posisi}} Infarm');
   sama('isi awal WA = naskah tes teknis', ttWa.isi, NASKAH_TES_TEKNIS_WA);
   for (const [s, isi] of [['EMAIL', ttEmail.isi], ['WHATSAPP', ttWa.isi]] as const) {
-    sama(`naskah tes teknis ${s} menyebut tes teknis, link, tenggat, dan tes sebelumnya tidak diulang`,
-      /tes teknis/.test(isi) && isi.includes('{{link}}') && isi.includes('{{tenggat}}') && /tidak perlu dikerjakan ulang/.test(isi), true);
+    sama(`naskah tes teknis ${s} menyebut tes teknis, link, "24 jam", dan tes sebelumnya tidak diulang`,
+      /tes teknis/.test(isi) && isi.includes('{{link}}') && /dalam 24 jam/.test(isi) && /tidak perlu dikerjakan ulang/.test(isi), true);
+    // 25 November 2026 (keputusan pemilik): tanpa tanggal batas — sama dengan
+    // aturan undangan psikotes 20 November.
+    sama(`naskah tes teknis ${s} tanpa {{tenggat}} dan tanpa "berlaku sampai"`,
+      isi.includes('{{tenggat}}') || /berlaku sampai/i.test(isi), false);
     sama(`naskah tes teknis ${s} tidak berbunyi prescreening / psikotes`, /prescreening|pertanyaan singkat|psikotes/i.test(isi), false);
   }
   // Naskah PRESCREENING tidak ikut berubah — masih dipakai prescreening.

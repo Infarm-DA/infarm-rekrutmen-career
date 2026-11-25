@@ -792,9 +792,10 @@ export function naskahBawaan(t: {
 /**
  * Naskah bawaan "Tes teknis" (24 November 2026, bunyi dari pemilik). Dipakai
  * selama HRD belum menyimpan template "Tes teknis" sendiri di Template pesan.
- * Penandanya hanya yang sah untuk UJIAN: {{nama}} {{posisi}} {{link}} {{tenggat}}.
- * `{{tenggat}}` = tanggal batas sesi (bukan "24 jam" — itu aturan undangan
- * psikotes, karena psikotes berbatas waktu; tes teknis tidak).
+ * Penanda yang dipakai: {{nama}} {{posisi}} {{link}}.
+ * Tanpa {{tenggat}} sejak 25 November 2026 (keputusan pemilik): tenggatnya
+ * ditulis "24 jam", sama dengan aturan undangan psikotes 20 November. Tanggal
+ * batas sesungguhnya lebih panjang dan tidak disebut ke kandidat.
  */
 export const PERIHAL_TES_TEKNIS = 'Undangan tes teknis — {{posisi}} Infarm';
 
@@ -807,7 +808,7 @@ export const NASKAH_TES_TEKNIS_EMAIL = [
   '',
   '{{link}}',
   '',
-  'Link berlaku sampai {{tenggat}} WIB. Tes teknis tidak dibatasi waktu pengerjaan, tetapi harus dikirim sebelum batas tersebut. Tes yang sudah selesai sebelumnya tidak perlu dikerjakan ulang.',
+  'Mohon kerjakan dan kirim jawaban tes teknis dalam 24 jam. Tes yang sudah selesai sebelumnya tidak perlu dikerjakan ulang.',
   '',
   'Setelah jawaban Bapak/Ibu masuk, tim kami akan meninjaunya dan mengabari langkah selanjutnya lewat email ini.',
   '',
@@ -817,7 +818,7 @@ export const NASKAH_TES_TEKNIS_EMAIL = [
   'Tim Rekrutmen Infarm',
 ].join('\n');
 
-/** Versi WhatsApp: ringkas, isi yang sama (nama, posisi, link, batas, tes sebelumnya tidak diulang). */
+/** Versi WhatsApp: ringkas, isi yang sama (nama, posisi, link, "24 jam", tes sebelumnya tidak diulang). */
 export const NASKAH_TES_TEKNIS_WA = [
   'Halo {{nama}},',
   '',
@@ -826,7 +827,7 @@ export const NASKAH_TES_TEKNIS_WA = [
   'Silakan kerjakan lewat link berikut:',
   '{{link}}',
   '',
-  'Link berlaku sampai {{tenggat}} WIB. Tes teknis tidak dibatasi waktu, tetapi harus dikirim sebelum batas tersebut. Tes yang sudah selesai tidak perlu dikerjakan ulang.',
+  'Mohon kerjakan dan kirim jawaban tes teknis dalam 24 jam. Tes yang sudah selesai tidak perlu dikerjakan ulang.',
   '',
   'Link ini khusus untuk Anda, mohon tidak dibagikan.',
   '',
