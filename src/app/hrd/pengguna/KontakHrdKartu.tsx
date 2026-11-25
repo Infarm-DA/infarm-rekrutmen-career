@@ -77,7 +77,9 @@ export function KontakHrdKartu({
         <p className="m-0 mt-2 text-meta text-jendela-abu">
           {sumber === 'ADMIN'
             ? `Terakhir diubah ${diubah ?? '—'}.`
-            : 'Belum pernah diisi di sini — yang tampil sekarang alamat cadangan dari berkas aplikasi.'}{' '}
+            : emailAwal
+              ? 'Belum pernah diisi di sini — yang tampil sekarang alamat cadangan dari berkas aplikasi.'
+              : 'Belum pernah diisi — kandidat sekarang membaca kalimat netral tanpa alamat.'}{' '}
           Kosongkan lalu Simpan untuk menyembunyikan alamat.
         </p>
         <div className="mt-3 flex items-center gap-3">

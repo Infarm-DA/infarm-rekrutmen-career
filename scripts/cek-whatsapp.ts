@@ -479,13 +479,16 @@ console.log('');
 // T044: kontak HRD di halaman link mati (/t, /u, /s) — dari prisma/data/kontak-hrd.json.
 console.log('Kontak HRD (T044)');
 sama('kosong: tidak ada kalimat kontak', bacaKontakHrd({ email: '', whatsapp: '' }), { email: null, whatsapp: null });
-sama('kosong: satu masalah "kontak HRD belum diisi"', masalahKontakHrd({ email: '', whatsapp: '' }), ['kontak HRD belum diisi']);
+sama('berkas cadangan kosong itu sah (kalimat netral)', masalahKontakHrd({ email: '', whatsapp: '' }), []);
+sama('berkas cadangan diisi tapi tidak terbaca = masalah', masalahKontakHrd({ email: 'hrd infarm.co.id' }).length, 1);
+sama('kosong → kandidat tanpa alamat & nomor (kalimat netral)', kontakUntukKandidat({ email: '', whatsapp: '0812-3456-7890' }), { email: null, whatsapp: null });
 sama('terisi: nomor jadi tautan wa.me', bacaKontakHrd({ email: 'hrd@contoh.test', whatsapp: '0812-3456-7890' }).whatsapp?.tautan, 'https://wa.me/6281234567890');
 sama('nomor tidak terbaca dianggap tidak ada', bacaKontakHrd({ email: 'hrd@contoh.test', whatsapp: '021 555 1234' }).whatsapp, null);
-// Penahan rilis: berkas CADANGAN di repo HARUS punya email (25 Nov: yang berlaku isian admin
-// di Pengguna → Kontak tim rekrutmen; berkas dipakai selama admin belum pernah menyimpan).
+// Berkas CADANGAN di repo boleh kosong (25 Nov, sebelum rilis: alamat uji tidak boleh tampil);
+// yang berlaku isian admin di Pengguna → Kontak tim rekrutmen. Isi yang ada harus terbaca.
 const kontak = masalahKontakHrd();
-sama(kontak.length > 0 ? kontak.join('; ') : 'kontak HRD (berkas cadangan) sudah diisi', kontak, []);
+sama(kontak.length > 0 ? kontak.join('; ') : 'berkas cadangan kontak HRD kosong atau terbaca', kontak, []);
+sama('berkas repo: tidak ada alamat yang tampil ke kandidat', kontakUntukKandidat(KONTAK_BERKAS), { email: null, whatsapp: null });
 sama('nomor dummy dikenali', kontakMasihDummy({ whatsapp: '0812-3456-7890' }).length, 1);
 sama('nomor lain bukan dummy', kontakMasihDummy({ whatsapp: '0812-9999-0000' }).length, 0);
 // 25 Nov 2026: sementara EMAIL SAJA ke kandidat; nomor contoh TIDAK PERNAH tampil.

@@ -1,5 +1,5 @@
 {
-  "email": "infarmdataanalyst@gmail.com",
-  "whatsapp": "081234567890",
-  "catatan": "DUMMY untuk uji Preview (keputusan pemilik 20 November 2026). Nomor WhatsApp 081234567890 BUKAN nomor asli dan WAJIB diganti sebelum rilis; npm run cek:whatsapp menampilkan PERINGATAN RILIS selama nomor ini masih dipakai."
+  "email": "",
+  "whatsapp": "",
+  "catatan": "CADANGAN, sengaja KOSONG (keputusan pemilik 25 November 2026, sebelum rilis 27 Nov: alamat uji tidak boleh tampil ke kandidat). Kontak yang berlaku diisi admin di Pengguna → Kontak tim rekrutmen. Selama keduanya kosong, halaman link mati menampilkan kalimat netral tanpa alamat atau nomor."
 }

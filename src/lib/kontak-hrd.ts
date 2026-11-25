@@ -33,19 +33,21 @@ export function bacaKontakHrd(isi: { email?: unknown; whatsapp?: unknown } = dat
 }
 
 /**
- * Masalah isi berkas — dipakai `cek:whatsapp`. Kosong = lengkap.
+ * Masalah isi berkas — dipakai `cek:whatsapp`. Kosong = tidak ada masalah.
  *
  * Sejak 25 November 2026 berkas ini CADANGAN: yang berlaku isian admin di
  * Pengguna → Kontak tim rekrutmen (`catatan_pengaturan` jenis KONTAK_HRD,
- * `kontak-hrd-simpan.ts`). Yang diwajibkan cuma email; nomor WhatsApp tidak
- * ditampilkan ke kandidat selama `TAMPILKAN_WHATSAPP` mati, jadi tidak diwajibkan.
+ * `kontak-hrd-simpan.ts`). Berkas KOSONG itu sah (keputusan pemilik, sebelum
+ * rilis 27 Nov: alamat uji tidak boleh tampil) — kandidat lalu membaca
+ * `KALIMAT_TANPA_KONTAK`. Yang ditolak hanya isian yang ADA tapi tidak terbaca:
+ * itu salah ketik, dan diam-diam disembunyikan.
  */
 export function masalahKontakHrd(isi: { email?: unknown; whatsapp?: unknown } = data): string[] {
   const k = bacaKontakHrd(isi);
-  if (!k.email && !k.whatsapp) return ['kontak HRD belum diisi'];
+  const terisi = (v: unknown) => typeof v === 'string' && v.trim() !== '';
   const salah: string[] = [];
-  if (!k.email) salah.push('email kontak HRD belum diisi atau tidak terbaca');
-  if (TAMPILKAN_WHATSAPP && !k.whatsapp) salah.push('nomor WhatsApp kontak HRD belum diisi atau tidak terbaca');
+  if (terisi(isi.email) && !k.email) salah.push('email kontak HRD di berkas cadangan tidak terbaca');
+  if (TAMPILKAN_WHATSAPP && terisi(isi.whatsapp) && !k.whatsapp) salah.push('nomor WhatsApp kontak HRD di berkas cadangan tidak terbaca');
   return salah;
 }
 
