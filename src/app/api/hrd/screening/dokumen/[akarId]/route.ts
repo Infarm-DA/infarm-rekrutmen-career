@@ -38,6 +38,8 @@ const pertanyaan = z.object({
     })
     .nullish(),
   subBagian: z.boolean().optional(),
+  // Petunjuk tampilan (26 Nov 2026) — bentuknya disaring bacaTata() saat disimpan.
+  tata: z.record(z.unknown()).nullish(),
 });
 
 const schema = z.object({
@@ -78,6 +80,7 @@ export async function POST(req: Request, { params }: { params: { akarId: string 
           maksBaris: p.maksBaris ?? null,
           syarat: p.syarat ?? null,
           subBagian: p.subBagian ?? false,
+          tata: p.tata ?? null,
         })),
       },
       dariVersiId: b.dariVersiId,

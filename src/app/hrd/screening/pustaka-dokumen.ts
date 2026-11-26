@@ -9,6 +9,7 @@ import {
 } from '@/lib/screening-store';
 import type { JenisFormPilihan, PeranForm, PertanyaanDraf } from '@/lib/screening';
 import { bacaSyarat } from '@/lib/syarat-tampil';
+import { bacaTata } from '@/lib/tata-isian';
 import { sebutanLowongan, statusLowongan } from '@/lib/lowongan';
 import { lowonganDitutup } from '@/lib/lowongan-pilihan';
 import type { KeluargaNaskah, VersiNaskah } from './NaskahManager';
@@ -268,6 +269,7 @@ export async function susunPustakaDokumen() {
         maksBaris: p.maksBaris,
         syarat: bacaSyarat(p.syarat),
         subBagian: p.subBagian,
+        tata: bacaTata(p.tata),
       })),
     });
     petaForm.set(kunci, daftar);

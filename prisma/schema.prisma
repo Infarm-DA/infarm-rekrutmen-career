@@ -1107,6 +1107,11 @@ model ScreeningQuestion {
   /// langkah, perilaku semua judul lama. Hanya formulir data diri.
   subBagian Boolean @default(false) @map("sub_bagian")
 
+  /// Petunjuk TAMPILAN (26 Nov 2026) — lebar, kotak pengelompok, label pendek,
+  /// tombol/pilihan/centang, ringkasan Periksa ulang, penanda sensitif, dsb.
+  /// Hanya formulir data diri. Dibaca `src/lib/tata-isian.ts`; NULL = bawaan.
+  tata Json?
+
   @@unique([formId, sequence])
   @@index([formId, sequence])
   @@map("screening_questions")

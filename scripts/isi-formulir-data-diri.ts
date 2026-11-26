@@ -97,6 +97,20 @@ async function utama() {
   console.log('✓ Lolos periksaFormTerbit().');
 
   const { prisma } = await import('../src/lib/prisma');
+  const { bacaTata } = await import('../src/lib/tata-isian');
+  const { bacaSyarat } = await import('../src/lib/syarat-tampil');
+  // Idempoten atas SELURUH isi yang ditulis berkas ini — bukan cuma label & bentuk:
+  // tata letak, syarat tampil, wajib, petunjuk, pilihan, kelompok berulang.
+  const urutKunci = (v: unknown): unknown =>
+    Array.isArray(v) ? v.map(urutKunci) : v && typeof v === 'object'
+      ? Object.fromEntries(Object.keys(v as object).sort().map((k) => [k, urutKunci((v as Record<string, unknown>)[k])]))
+      : v;
+  const sidikBaris = (p: { label: string; bentuk: string; wajib: boolean; hint?: string | null; pilihan: string[]; subBagian?: boolean | null; berulang?: boolean | null; maksBaris?: number | null; syarat?: unknown; tata?: unknown }) =>
+    JSON.stringify(urutKunci({
+      label: p.label, bentuk: p.bentuk, wajib: p.wajib, hint: p.hint ?? null, pilihan: p.pilihan,
+      subBagian: p.subBagian ?? false, berulang: p.berulang ?? false, maksBaris: p.berulang ? (p.maksBaris ?? null) : null,
+      syarat: bacaSyarat(p.syarat ?? null), tata: bacaTata(p.tata ?? null),
+    }));
   const store = await import('../src/lib/screening-store');
 
   const pengubah = nilaiArg('--oleh');
@@ -115,7 +129,7 @@ async function utama() {
   const berlaku = ada
     ? await prisma.screeningForm.findFirst({
         where: { OR: [{ id: ada.id }, { akarId: ada.id }], isActive: true, publishedAt: { not: null } },
-        select: { id: true, version: true, pertanyaan: { orderBy: { sequence: 'asc' }, select: { label: true, bentuk: true } } },
+        select: { id: true, version: true, pertanyaan: { orderBy: { sequence: 'asc' }, select: { label: true, bentuk: true, wajib: true, hint: true, pilihan: true, subBagian: true, berulang: true, maksBaris: true, syarat: true, tata: true } } },
       })
     : null;
   const draf = ada
@@ -127,7 +141,7 @@ async function utama() {
     const sama =
       berlaku !== null &&
       berlaku.pertanyaan.length === pertanyaan.length &&
-      berlaku.pertanyaan.every((p, i) => p.label === pertanyaan[i].label && p.bentuk === pertanyaan[i].bentuk);
+      berlaku.pertanyaan.every((p, i) => sidikBaris(p) === sidikBaris(pertanyaan[i]));
     console.log(
       `Dokumen sudah ada (${ada.id}), versi berlaku: ${berlaku?.version ?? 'belum ada'} — isi ${sama ? 'SAMA dengan berkas' : 'BERBEDA dari berkas'}.`,
     );

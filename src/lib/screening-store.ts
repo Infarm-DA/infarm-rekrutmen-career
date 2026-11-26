@@ -5,6 +5,13 @@ import { lowonganTerkunciDokumen } from './kunci-paket-db';
 import { catatPengaturan } from './catatan-pengaturan';
 import { denganRiwayatLowongan } from './riwayat-tahap';
 import { bacaSyarat } from './syarat-tampil';
+import { bacaTata } from './tata-isian';
+
+/** Tata (tersimpan atau dari draf) → nilai kolom JSON; kosong = NULL database. */
+function jsonTata(v: unknown): Prisma.InputJsonValue | typeof Prisma.DbNull {
+  const t = bacaTata(v);
+  return t ? (t as unknown as Prisma.InputJsonValue) : Prisma.DbNull;
+}
 
 /** Syarat (tersimpan atau dari draf) → nilai kolom JSON; kosong = NULL database. */
 function jsonSyarat(v: unknown): Prisma.InputJsonValue | typeof Prisma.DbNull {
@@ -631,6 +638,7 @@ const isiForm = {
       maksBaris: true,
       syarat: true,
       subBagian: true,
+      tata: true,
     },
   },
 } satisfies Prisma.ScreeningFormSelect;
@@ -752,6 +760,7 @@ export async function buatDrafForm(akarId: string, olehId: string) {
           // Syarat menunjuk NOMOR URUT, dan nomor urutnya ikut tersalin apa adanya.
           syarat: jsonSyarat(p.syarat),
           subBagian: p.subBagian ?? false,
+          tata: jsonTata(p.tata),
         })),
       },
     },
@@ -807,6 +816,7 @@ export async function gandakanForm(akarId: string, olehId: string) {
           // Syarat menunjuk NOMOR URUT, dan nomor urutnya ikut tersalin apa adanya.
           syarat: jsonSyarat(p.syarat),
           subBagian: p.subBagian ?? false,
+          tata: jsonTata(p.tata),
         })),
       },
     },
@@ -881,6 +891,7 @@ export async function simpanDrafForm(
             maksBaris: p.maksBaris ?? null,
             syarat: jsonSyarat(p.syarat ?? null),
             subBagian: p.subBagian ?? false,
+            tata: jsonTata(p.tata ?? null),
           })),
         },
       },
@@ -1058,6 +1069,7 @@ export async function terbitkanForm(id: string, berlakukan: boolean, olehId?: st
       maksBaris: p.maksBaris ?? null,
       syarat: bacaSyarat(p.syarat),
       subBagian: p.subBagian ?? false,
+      tata: bacaTata(p.tata),
     })),
   });
 
@@ -1200,6 +1212,7 @@ export async function simpanDokumen(
         maksBaris: p.maksBaris ?? null,
         syarat: jsonSyarat(p.syarat ?? null),
         subBagian: p.subBagian ?? false,
+        tata: jsonTata(p.tata ?? null),
       }));
 
       let id: string;

@@ -1,7 +1,6 @@
 'use client';
 
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { LogoKandidat } from '@/app/_ui/LogoKandidat';
 import { useSiap } from '@/app/_ui/useSiap';
 import {
   adalahJudul,
@@ -23,44 +22,49 @@ import {
   type PilihanLowongan,
 } from '@/lib/screening';
 import { tampilBaris, tampilDatar } from '@/lib/syarat-tampil';
+import {
+  isiBarisRingkas,
+  labelTampil,
+  rentangKolom,
+  teksMunculKarena,
+  type KunciBaku,
+  type Lebar,
+} from '@/lib/tata-isian';
+import { bacaNomor } from '@/lib/whatsapp';
 import { kelasTombol } from '@/app/hrd/_ui/Tombol';
 import { KELAS_ISIAN_KANDIDAT } from '@/app/hrd/_ui/Isian';
 import type { FormBagian, Pertanyaan } from './FormScreeningKandidat';
 
 /**
  * Formulir data diri lengkap sebagaimana dilihat kandidat (26 November 2026),
- * mengikuti mockup F-01…F-09 (`formulir-data-diri-2026-11-26/mockup`).
+ * PERSIS mockup F-01…F-09 (`formulir-data-diri-2026-11-26/mockup`).
  *
- * Dipakai DUA tempat, dan memang harus satu komponen: halaman kandidat `/s/`
- * (link jenis FORM) dan "Coba isi seperti kandidat" di penyunting HRD
- * (`alamat` kosong = simulasi, tanpa satu permintaan pun ke server). Prescreening
- * & tes teknis tetap memakai `FormScreeningKandidat`.
+ * Tata letaknya dari DATA (`tata` tiap pertanyaan — `src/lib/tata-isian.ts`):
+ * lebar ½/⅓, kotak pengelompok, label pendek, tombol/kotak pilihan/centang,
+ * ringkasan Periksa ulang. HRD bisa menyuntingnya; formulir lama (tata kosong)
+ * tampil dengan bawaan.
  *
- * Aturan tidak ditulis ulang di sini: tampil/sembunyi = `syarat-tampil.ts`,
- * pemeriksaan = `periksaIsianKandidat()` (sama dengan server), langkah =
- * `langkahForm()` (sub-bagian tidak memulai langkah baru).
+ * Dipakai halaman `/s/` (link FORM) DAN "Coba isi seperti kandidat" (`alamat`
+ * kosong = simulasi). Aturan tidak ditulis ulang di sini: tampil/sembunyi =
+ * `syarat-tampil.ts`, pemeriksaan = `periksaIsianKandidat()`, langkah = `langkahForm()`.
  */
 
 export type Paksa = 'hp' | 'laptop';
+type Mode = 'otomatis' | 'hp' | 'laptop';
 
 type Props = {
-  /** Alamat kirim/simpan. Kosong = simulasi "Coba isi" (tidak ada yang terkirim). */
   alamat: string | null;
   forms: FormBagian[];
   isianBaku: { kunci: string; label: string }[];
   pilihan: PilihanLowongan;
   awal: { nama: string; email: string; jabatan: string; posisi: string; telepon?: string };
-  /** Nama, email, WA sudah diisi kandidat di formulir tes — tidak ditanya ulang (T043). */
+  /** Tetap diterima untuk pemanggil lama; isian baku SELALU tampil terisi (keputusan 26 Nov 2026). */
   sudahDiisiPertama?: boolean;
   sementara?: { isian: IsianKandidat; langkah: number } | null;
-  /** Nilai awal dari formulir tes (`isiDariFormulirTes`), bertanda "dari formulir tes". */
   dariTes?: Record<string, NilaiJawaban>;
   berlakuSampai?: string | null;
-  /** Jadwal interview untuk halaman Terima kasih, sudah ditulis WIB. */
   jadwal?: string | null;
-  /** Coba isi: paksa tampilan HP/laptop (bingkai perangkat, bukan lebar jendela). */
   paksa?: Paksa;
-  /** Coba isi: dipanggil saat "Kirim formulir" (isian sudah lolos pemeriksaan). */
   saatSimulasiKirim?: (isian: IsianKandidat) => void;
 };
 
@@ -68,39 +72,46 @@ const kotak = `${KELAS_ISIAN_KANDIDAT} w-full`;
 const kotakSalah = '!border-rose-500 !ring-2 !ring-rose-200';
 const JEDA_SIMPAN_MS = 20_000;
 
-/** Bentuk yang cukup selebar setengah kartu di laptop. */
-function pendek(p: Pertanyaan): boolean {
-  if (p.bentuk === 'PILIHAN_SATU') return !pakaiSegmen(p) || p.pilihan.join('').length <= 24;
-  return ['TEKS_SINGKAT', 'ANGKA', 'TANGGAL', 'BULAN_TAHUN', 'EMAIL', 'TELEPON', 'RUPIAH', 'TAUTAN'].includes(p.bentuk);
-}
-/** Pilihan pendek (≤ 4) jadi tombol berjajar; selebihnya kotak pilihan. */
-function pakaiSegmen(p: Pertanyaan): boolean {
-  return p.bentuk === 'PILIHAN_SATU' && p.pilihan.length <= 4;
-}
-/** "Saudara kandung" → "Saudara": nama tiap baris kelompok berulang. */
-function namaBaris(judul: string): string {
-  const kata = judul.trim().split(/\s+/)[0] ?? 'Baris';
-  return kata || 'Baris';
-}
 const kosong = (n: NilaiJawaban | undefined) =>
   n === null || n === undefined || (Array.isArray(n) ? n.length === 0 : n.trim() === '');
-
-/** Nilai untuk ringkasan & ringkasan baris — tulisan yang dibaca orang. */
-function tulisNilai(p: Pertanyaan, n: NilaiJawaban | undefined): string {
-  return tulisNilaiJawaban(p.bentuk, n);
-}
+const tulisNilai = (p: Pertanyaan, n: NilaiJawaban | undefined) => tulisNilaiJawaban(p.bentuk, n);
 
 function jamSekarang(): string {
   return new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' });
 }
 
+/** Lebar bawaan bila tata kosong (formulir lama). */
+function lebarBawaan(p: Pertanyaan): Lebar {
+  return ['TEKS_SINGKAT', 'ANGKA', 'TANGGAL', 'BULAN_TAHUN', 'EMAIL', 'TELEPON', 'RUPIAH', 'TAUTAN'].includes(p.bentuk) ||
+    (p.bentuk === 'PILIHAN_SATU' && p.pilihan.length > 4)
+    ? 'setengah'
+    : 'penuh';
+}
+
+/** Tombol atau kotak pilihan: tata dulu; tanpa tata, ≤ 4 pilihan = tombol (perilaku lama). */
+function pakaiTombol(p: Pertanyaan): boolean {
+  if (p.tata?.tampil === 'tombol') return true;
+  if (p.tata?.tampil === 'pilihan') return false;
+  return p.pilihan.length <= 4;
+}
+
+// Kelas grid enam kolom — ditulis lengkap supaya Tailwind membuatnya.
+const SPAN: Record<Mode, Record<number, string>> = {
+  otomatis: { 6: 'col-span-6', 3: 'col-span-6 sm:col-span-3', 2: 'col-span-6 sm:col-span-2' },
+  hp: { 6: 'col-span-6', 3: 'col-span-6', 2: 'col-span-6' },
+  laptop: { 6: 'col-span-6', 3: 'col-span-3', 2: 'col-span-2' },
+};
+
+type Unit = { jenis: 'isian'; p: Pertanyaan; ikut?: Pertanyaan; centang?: Pertanyaan } | { jenis: 'baku'; kunci: KunciBaku };
+
+/** Centang Ya/Tidak (mis. "Masih bekerja di sini") yang menyembunyikan isian TEPAT sesudahnya. */
+const adalahCentang = (p: Pertanyaan) => p.bentuk === 'YA_TIDAK' && p.tata?.tampil === 'centang';
+
 export default function FormDataDiri({
   alamat,
   forms,
-  isianBaku,
-  pilihan,
+  pilihan: _pilihan,
   awal,
-  sudahDiisiPertama = false,
   sementara = null,
   dariTes = {},
   berlakuSampai = null,
@@ -108,9 +119,35 @@ export default function FormDataDiri({
   paksa,
   saatSimulasiKirim,
 }: Props) {
+  void _pilihan;
   const siap = useSiap();
+  const mode: Mode = paksa ?? 'otomatis';
   const R = (otomatis: string, hp: string, laptop: string) => (paksa === 'hp' ? hp : paksa === 'laptop' ? laptop : otomatis);
-  const grid2 = R('grid gap-x-3 sm:grid-cols-2', 'grid', 'grid grid-cols-2 gap-x-3');
+
+  const semua = useMemo(() => forms.flatMap((f) => f.pertanyaan), [forms]);
+  const perId = useMemo(() => new Map(semua.map((p) => [p.id, p])), [semua]);
+  const perLabel = useMemo(() => {
+    const m = new Map<string, Pertanyaan>();
+    // Isian lebih dulu, baru judul: sub-judul "Pendidikan terakhir" tidak boleh menutupi isiannya.
+    for (const p of semua) if (p.bentuk !== 'JUDUL_BAGIAN' && !m.has(p.label)) m.set(p.label, p);
+    for (const p of semua) if (!m.has(p.label)) m.set(p.label, p);
+    return m;
+  }, [semua]);
+  const nomorPer = useMemo(() => {
+    const n = nomorPertanyaan(semua);
+    return new Map(semua.map((p, i) => [p.id, n[i]]));
+  }, [semua]);
+  const kelompok = useMemo(() => kelompokBerulang(semua), [semua]);
+  const anggotaKelompok = useMemo(() => new Set([...kelompok.values()].flatMap((k) => k.anggota)), [kelompok]);
+
+  /** Nilai bawaan (`tata.bawaan`) isian datar — mis. "Sama seperti alamat KTP" tercentang. */
+  const bawaan = useMemo(
+    () =>
+      Object.fromEntries(
+        semua.filter((p) => p.tata?.bawaan !== undefined && !anggotaKelompok.has(p.id)).map((p) => [p.id, p.tata!.bawaan as string]),
+      ),
+    [semua, anggotaKelompok],
+  );
 
   const s0 = sementara?.isian;
   const [nama, setNama] = useState(s0?.nama ?? awal.nama);
@@ -120,8 +157,8 @@ export default function FormDataDiri({
   const posisi = awal.posisi;
   const [jawaban, setJawaban] = useState<Record<string, NilaiJawaban>>(() =>
     s0
-      ? Object.fromEntries(s0.jawaban.filter((j) => j.baris === undefined).map((j) => [j.questionId, j.nilai]))
-      : { ...dariTes },
+      ? { ...bawaan, ...Object.fromEntries(s0.jawaban.filter((j) => j.baris === undefined).map((j) => [j.questionId, j.nilai])) }
+      : { ...bawaan, ...dariTes },
   );
   const [baris, setBaris] = useState<Record<string, Record<string, NilaiJawaban>[]>>(() =>
     Object.fromEntries(
@@ -130,7 +167,6 @@ export default function FormDataDiri({
         .map((j) => [j.questionId, (j.baris ?? []).map((b) => Object.fromEntries(b.map((x) => [x.questionId, x.nilai])))]),
     ),
   );
-  /** Baris kelompok yang sedang terbuka (yang lain diringkas kalau lengkap). */
   const [terbuka, setTerbuka] = useState<Record<string, number>>({});
   const [masalah, setMasalah] = useState<MasalahIsian[]>([]);
   const [kabar, setKabar] = useState<string | null>(null);
@@ -138,43 +174,28 @@ export default function FormDataDiri({
   const [selesai, setSelesai] = useState<string | null>(null);
   const [simpan, setSimpan] = useState<{ jam: string; gagal: boolean } | null>(null);
 
-  const semua = useMemo(() => forms.flatMap((f) => f.pertanyaan), [forms]);
-  const perId = useMemo(() => new Map(semua.map((p) => [p.id, p])), [semua]);
-  const nomorPer = useMemo(() => {
-    const n = nomorPertanyaan(semua);
-    return new Map(semua.map((p, i) => [p.id, n[i]]));
-  }, [semua]);
-  const kelompok = useMemo(() => kelompokBerulang(semua), [semua]);
-  const anggotaKelompok = useMemo(() => new Set([...kelompok.values()].flatMap((k) => k.anggota)), [kelompok]);
-
-  /**
-   * Langkah: `langkahForm()` per form. Langkah pertama yang kosong (form dibuka
-   * judul) DIGABUNG ke langkah berikutnya, supaya isian baku tampil di langkah
-   * "Data pribadi" — bukan langkah "Identitas" tersendiri (mockup F-01).
-   */
+  /** Langkah: `langkahForm()`; langkah pertama yang kosong digabung ke berikutnya (mockup F-01). */
   const langkah = useMemo(() => {
-    const hasil: { judul: string; isi: Pertanyaan[] }[] = [];
+    const hasil: { judul: string; judulP: Pertanyaan | null; isi: Pertanyaan[] }[] = [];
     forms.forEach((f, fi) => {
       for (const l of langkahForm(f.pertanyaan)) {
         const isi = f.pertanyaan.slice(l.dari, l.sampai);
         const pertama = fi === 0 && l.dari === 0;
         if (isi.length === 0 && !pertama) continue;
-        hasil.push({ judul: l.judul ?? f.judul, isi });
+        const judulP = isi[0] && adalahJudul(isi[0].bentuk) && !isi[0].subBagian ? isi[0] : null;
+        hasil.push({ judul: l.judul ?? f.judul, judulP, isi });
       }
     });
     if (hasil.length > 1 && hasil[0].isi.length === 0) hasil.shift();
-    return hasil.length ? hasil : [{ judul: 'Data diri', isi: [] }];
+    return hasil.length ? hasil : [{ judul: 'Data diri', judulP: null, isi: [] }];
   }, [forms]);
   const nLangkah = langkah.length;
-  const PERIKSA = nLangkah; // indeks halaman Periksa ulang
-
+  const PERIKSA = nLangkah;
   const [ke, setKe] = useState(() => Math.min(Math.max(sementara?.langkah ?? 0, 0), PERIKSA));
   const [dikunjungi, setDikunjungi] = useState(() => Math.min(Math.max(sementara?.langkah ?? 0, 0), PERIKSA));
 
   const isian: IsianKandidat = useMemo(() => {
-    const datar = semua
-      .filter((p) => !anggotaKelompok.has(p.id) && !kelompok.has(p.id))
-      .map((p) => ({ questionId: p.id, nilai: jawaban[p.id] ?? null }));
+    const datar = semua.filter((p) => !anggotaKelompok.has(p.id) && !kelompok.has(p.id)).map((p) => ({ questionId: p.id, nilai: jawaban[p.id] ?? null }));
     const berbaris = [...kelompok].map(([judulId, k]) => ({
       questionId: judulId,
       nilai: null,
@@ -197,18 +218,16 @@ export default function FormDataDiri({
       syarat: p.syarat ?? null,
       subBagian: p.subBagian ?? false,
       hint: p.hint ?? null,
+      tata: p.tata ?? null,
     }));
-
   const semuaMasalah = () => periksaIsianKandidat(terbit(), isian, { jabatan: [], posisi: [] }, { telepon: true });
-  /** Nomor pertanyaan per langkah — saringan masalah satu langkah. */
-  const nomorLangkah = (i: number) =>
-    new Set(langkah[i].isi.map((p) => nomorPer.get(p.id) ?? null).filter((n): n is number => n !== null));
+  const nomorLangkah = (i: number) => new Set(langkah[i].isi.map((p) => nomorPer.get(p.id) ?? null).filter((n): n is number => n !== null));
   const masalahLangkah = (i: number, daftar: MasalahIsian[]) => {
     const n = nomorLangkah(i);
     return daftar.filter((m) => (m.kunci !== null ? i === 0 : m.nomor !== null && n.has(m.nomor)));
   };
 
-  // ---- simpan sementara: pindah langkah + otomatis 20 detik setelah ketikan terakhir ----
+  // ---- simpan sementara: tiap pindah langkah + otomatis 20 detik setelah ketikan terakhir ----
   async function simpanSementara(langkahKe: number) {
     if (!alamat) {
       setSimpan({ jam: jamSekarang(), gagal: false });
@@ -268,27 +287,14 @@ export default function FormDataDiri({
     setSibuk(true);
     setKabar(null);
     try {
-      const res = await fetch(alamat, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ aksi: 'SETUJU', ...isian }),
-      });
+      const res = await fetch(alamat, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ aksi: 'SETUJU', ...isian }) });
       const out = await res.json().catch(() => null);
       if (!res.ok) {
         setMasalah(out?.masalah ?? []);
         setKabar(out?.message ?? 'Formulir belum terkirim. Tekan tombolnya sekali lagi.');
         return;
       }
-      setSelesai(
-        new Date().toLocaleString('id-ID', {
-          day: 'numeric',
-          month: 'long',
-          year: 'numeric',
-          hour: '2-digit',
-          minute: '2-digit',
-          timeZone: 'Asia/Jakarta',
-        }),
-      );
+      setSelesai(new Date().toLocaleString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }));
     } catch {
       setKabar('Sambungan terputus, formulir belum terkirim. Periksa internet Bapak/Ibu, lalu coba lagi.');
     } finally {
@@ -299,7 +305,13 @@ export default function FormDataDiri({
   // ---- pesan galat ----
   const pesanDatar = (p: Pertanyaan) => {
     const n = nomorPer.get(p.id) ?? null;
-    return masalah.find((m) => m.kunci === null && m.nomor === n && !/^Baris \d+: /.test(m.pesan))?.pesan ?? null;
+    const pesan = masalah.find((m) => m.kunci === null && m.nomor === n && !/^Baris \d+: /.test(m.pesan))?.pesan ?? null;
+    // Mockup F-06: isian "jika Ya" yang kosong → `<label>, atau ubah jawaban menjadi "Tidak".`
+    const pm = p.syarat ? semua.find((q) => q.id === p.syarat!.pemicuId) : undefined;
+    if (pesan === 'Belum dijawab.' && pm?.bentuk === 'YA_TIDAK' && pm.tata?.tampil !== 'centang' && p.syarat?.cara === 'SAMA' && p.syarat.nilai.join() === 'YA') {
+      return `${labelTampil(p)}, atau ubah jawaban menjadi "Tidak".`;
+    }
+    return pesan;
   };
   const pesanBaris = (p: Pertanyaan, b: number) => {
     const n = nomorPer.get(p.id) ?? null;
@@ -307,40 +319,59 @@ export default function FormDataDiri({
     const m = masalah.find((x) => x.kunci === null && x.nomor === n && x.pesan.startsWith(awalan));
     return m ? m.pesan.slice(awalan.length) : null;
   };
-  const pesanBaku = (kunci: string) => masalah.find((m) => m.kunci === kunci)?.pesan ?? null;
-  const labelBaku = (kunci: string, bawaan: string) => isianBaku.find((i) => i.kunci === kunci)?.label ?? bawaan;
-
-  /** Nama isian yang bermasalah — kotak ringkasan galat di bawah langkah. */
+  const pesanBaku = (k: string) => masalah.find((m) => m.kunci === k)?.pesan ?? null;
   const namaBermasalah = useMemo(() => {
-    const daftar: string[] = [];
+    const d: string[] = [];
     for (const m of masalah) {
       let nm: string | null = null;
-      if (m.kunci === 'nama') nm = labelBaku('nama', 'Nama lengkap');
-      else if (m.kunci === 'email') nm = labelBaku('email', 'Alamat email');
-      else if (m.kunci === 'telepon') nm = labelBaku('telepon', 'Nomor WhatsApp');
+      if (m.kunci === 'nama' || m.kunci === 'email' || m.kunci === 'telepon') nm = LABEL_BAKU[m.kunci];
       else if (m.nomor !== null) {
         const p = semua.find((q) => nomorPer.get(q.id) === m.nomor);
-        nm = p ? p.label : null;
+        nm = p ? labelTampil(p) : null;
       }
-      if (nm && !daftar.includes(nm)) daftar.push(nm);
+      if (nm && !d.includes(nm)) d.push(nm);
     }
-    return daftar;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    return d;
   }, [masalah, semua, nomorPer]);
 
-  const ubah = (id: string, nilai: NilaiJawaban) => setJawaban((x) => ({ ...x, [id]: nilai }));
+  const ubah = (id: string, nilai: NilaiJawaban) => {
+    setJawaban((x) => ({ ...x, [id]: nilai }));
+    // Galat isian ini hilang begitu diubah; diperiksa lagi saat Lanjut.
+    const n = nomorPer.get(id);
+    if (n !== undefined && n !== null) setMasalah((m) => (m.some((x) => x.kunci === null && x.nomor === n) ? m.filter((x) => !(x.kunci === null && x.nomor === n)) : m));
+  };
+  const tagTes = (p: Pertanyaan, n: NilaiJawaban | undefined) =>
+    p.tata?.dariTes && p.id in dariTes && !kosong(dariTes[p.id]) && n === dariTes[p.id] ? 'dari formulir tes' : null;
+
+  /** Nilai bertoken dari jawaban datar (ringkasan centang & Periksa ulang). */
+  function ambilDatar(tok: string): string | null {
+    if (tok.startsWith('#')) {
+      const k = tok.slice(1);
+      if (k === 'nama') return nama;
+      if (k === 'email') return email;
+      if (k === 'telepon') {
+        const n = bacaNomor(telepon);
+        return n.ok ? n.tampil : telepon;
+      }
+      return null;
+    }
+    const p = perLabel.get(tok);
+    if (!p || !tampil.has(p.id)) return null;
+    const n = jawaban[p.id];
+    return kosong(n) ? null : tulisNilai(p, n);
+  }
 
   // ================= tampilan =================
 
   if (selesai) {
-    const jk = semua.find((p) => p.label.trim().toLowerCase() === 'jenis kelamin');
+    const jk = semua.find((p) => p.tata?.dariTes === 'gender');
     const nilaiJk = jk ? jawaban[jk.id] : null;
     const sapaan = nilaiJk === 'Perempuan' ? 'Ibu' : nilaiJk === 'Laki-laki' ? 'Bapak' : 'Bapak/Ibu';
-    const panggil = semua.find((p) => p.label.trim().toLowerCase() === 'nama panggilan');
+    const panggil = semua.find((p) => p.tata?.bakuSebelum?.includes('nama'));
     const namaSapa = (panggil && typeof jawaban[panggil.id] === 'string' && (jawaban[panggil.id] as string).trim()) || nama;
     return (
       <main className="mx-auto flex min-h-screen max-w-[560px] items-center p-4 sm:p-6">
-        <div className="w-full rounded-xl border border-zinc-100 bg-white p-6 text-center shadow-kartu sm:p-9">
+        <div className="w-full rounded-xl border border-zinc-100 bg-white px-6 py-9 text-center shadow-kartu">
           <div className="mx-auto mb-3.5 grid h-14 w-14 place-items-center rounded-full bg-brand-100 text-[28px] font-bold text-brand-600">✓</div>
           <h1 className="text-[20px] font-bold text-tinta">
             Terima kasih, {sapaan} {namaSapa}
@@ -350,83 +381,109 @@ export default function FormDataDiri({
           </p>
           {jadwal && (
             <div className="mt-[18px] rounded-[10px] border border-zinc-200 p-3.5 text-left">
-              <p className="text-label font-semibold uppercase tracking-label text-soil">Jadwal interview</p>
-              <p className="mt-2 text-dasar text-tinta">{jadwal}</p>
+              <p className="mb-2.5 text-label font-semibold uppercase tracking-label text-soil">Jadwal interview</p>
+              <p className="text-dasar text-tinta">{jadwal}</p>
               <p className="mt-1 text-meta text-tinta-redup">Rincian lokasi ada di email/WhatsApp undangan.</p>
             </div>
           )}
           <p className="mt-3.5 text-meta text-tinta-redup">
-            Jawaban tidak bisa diubah lagi lewat link ini. Bila ada data yang keliru, mohon sampaikan saat interview atau
-            balas pesan undangan.
+            Jawaban tidak bisa diubah lagi lewat link ini. Bila ada data yang keliru, mohon sampaikan saat interview atau balas pesan undangan.
           </p>
         </div>
       </main>
     );
   }
 
-  const isiLangkah = ke < PERIKSA ? langkah[ke] : null;
   const pct = (Math.min(ke + 1, nLangkah) / nLangkah) * 100;
 
-  /** Satu isian (bukan judul) di luar kelompok. */
-  const isianDatar = (p: Pertanyaan) => (
-    <Isian
-      key={p.id}
-      p={p}
-      nilai={jawaban[p.id] ?? null}
-      ubah={(n) => ubah(p.id, n)}
-      salah={pesanDatar(p)}
-      tag={p.id in dariTes && !kosong(dariTes[p.id]) && jawaban[p.id] === dariTes[p.id] ? 'dari formulir tes' : null}
-      R={R}
-    />
-  );
-
-  /** Susun isian datar jadi blok: "Jika …" (garis hijau) + pasangan pendek di laptop. */
-  const susun = (daftar: Pertanyaan[], gambar: (p: Pertanyaan) => React.ReactNode) => {
-    const blok: { pemicu: string | null; isi: Pertanyaan[] }[] = [];
-    for (const p of daftar) {
-      const pm = p.syarat?.pemicuId ?? null;
-      const akhir = blok[blok.length - 1];
-      if (akhir && akhir.pemicu === pm) akhir.isi.push(p);
-      else blok.push({ pemicu: pm, isi: [p] });
+  const gambarUnit = (u: Unit) => {
+    if (u.jenis === 'baku') {
+      const k = u.kunci;
+      const nilai = k === 'nama' ? nama : k === 'email' ? email : telepon;
+      const set = k === 'nama' ? setNama : k === 'email' ? setEmail : setTelepon;
+      const salah = pesanBaku(k);
+      const n = k === 'telepon' ? bacaNomor(telepon) : null;
+      return (
+        <Kolom label={LABEL_BAKU[k]} wajib tag="dari lamaran" salah={salah} bawah={n?.ok ? `Terbaca: ${n.tampil}` : null}>
+          <input
+            value={nilai}
+            onChange={(e) => set(e.target.value)}
+            inputMode={k === 'email' ? 'email' : k === 'telepon' ? 'tel' : undefined}
+            autoComplete={k === 'nama' ? 'name' : k === 'email' ? 'email' : 'tel'}
+            className={`${kotak} ${salah ? kotakSalah : ''}`}
+          />
+        </Kolom>
+      );
     }
-    return blok.map((b, i) => {
-      const baris: Pertanyaan[][] = [];
-      for (const p of b.isi) {
-        const akhir = baris[baris.length - 1];
-        if (pendek(p) && akhir && akhir.length === 1 && pendek(akhir[0])) akhir.push(p);
-        else baris.push([p]);
-      }
-      const isi = baris.map((r, j) =>
-        r.length === 2 ? (
-          <div key={j} className={grid2}>
-            {r.map(gambar)}
-          </div>
-        ) : (
-          <Fragment key={j}>{gambar(r[0])}</Fragment>
-        ),
-      );
-      return b.pemicu ? (
-        <div key={i} className="mb-3.5 border-l-[3px] border-brand-300 pl-3">
-          {isi}
-        </div>
-      ) : (
-        <Fragment key={i}>{isi}</Fragment>
-      );
-    });
+    const p = u.p;
+    return (
+      <Isian
+        p={p}
+        ikut={u.ikut}
+        nilai={jawaban[p.id] ?? null}
+        nilaiIkut={u.ikut ? (jawaban[u.ikut.id] ?? null) : null}
+        ubah={(n) => ubah(p.id, n)}
+        ubahIkut={u.ikut ? (n) => ubah(u.ikut!.id, n) : undefined}
+        salah={pesanDatar(p) ?? (u.ikut ? pesanDatar(u.ikut) : null)}
+        tag={tagTes(p, jawaban[p.id])}
+        R={R}
+        ringkasCentang={(rc) => isiBarisRingkas({ label: '', pisah: rc.pisah ?? ', ', bagian: rc.bagian }, ambilDatar)}
+      />
+    );
   };
 
-  /** Isi satu langkah: judul langkah (keterangannya saja), sub-bagian, kelompok, isian. */
-  const gambarLangkah = (isi: Pertanyaan[]) => {
+  /** Daftar pertanyaan (tampil) → unit; isian `sebaris` menempel ke unit sebelumnya. */
+  const keUnit = (daftar: Pertanyaan[], denganBaku: boolean): Unit[] => {
+    const u: Unit[] = [];
+    for (const p of daftar) {
+      if (denganBaku) for (const k of p.tata?.bakuSebelum ?? []) u.push({ jenis: 'baku', kunci: k });
+      const akhir = u[u.length - 1];
+      if (p.tata?.sebaris && akhir && akhir.jenis === 'isian' && !akhir.ikut) akhir.ikut = p;
+      else u.push({ jenis: 'isian', p });
+      if (denganBaku) for (const k of p.tata?.bakuSesudah ?? []) u.push({ jenis: 'baku', kunci: k });
+    }
+    return u;
+  };
+
+  /** Isi satu langkah. */
+  const gambarLangkah = (isi: Pertanyaan[], pertama: boolean) => {
     const keluar: React.ReactNode[] = [];
+    const bakuDiatur = pertama && semua.some((p) => p.tata?.bakuSebelum?.length || p.tata?.bakuSesudah?.length);
     let tunda: Pertanyaan[] = [];
+    let n = 0;
     const lepas = () => {
-      if (tunda.length) keluar.push(<Fragment key={`d${keluar.length}`}>{susun(tunda, isianDatar)}</Fragment>);
+      if (tunda.length) {
+        const kunci = `d${n++}`;
+        keluar.push(
+          <Fragment key={kunci}>
+            <Bungkus units={keUnit(tunda, bakuDiatur)} mode={mode} gambar={gambarUnit} />
+          </Fragment>,
+        );
+      }
       tunda = [];
     };
-    for (let i = 0; i < isi.length; i++) {
-      const p = isi[i];
-      if (anggotaKelompok.has(p.id)) continue;
-      if (!tampil.has(p.id)) continue;
+    if (pertama) {
+      keluar.push(
+        <Fragment key="baku">
+          <h2 className="mt-[22px] text-[15px] font-bold text-tinta">Posisi & identitas</h2>
+          <p className="mb-3 mt-0.5 text-meta text-tinta-redup">Sebagian sudah terisi dari lamaran Bapak/Ibu. Mohon periksa dan perbaiki bila keliru.</p>
+          {posisi && (
+            <Kolom label="Posisi yang dilamar" wajib tag="terkunci" bawah="Ditetapkan tim rekrutmen. Bila keliru, mohon hubungi kami sebelum mengisi.">
+              <input value={[jabatan, posisi].filter(Boolean).join(' ')} readOnly className={`${kotak} bg-zinc-50 text-zinc-700`} />
+            </Kolom>
+          )}
+          {!bakuDiatur && (
+            <Bungkus
+              units={(['nama', 'email', 'telepon'] as KunciBaku[]).map((k) => ({ jenis: 'baku' as const, kunci: k }))}
+              mode={mode}
+              gambar={gambarUnit}
+            />
+          )}
+        </Fragment>,
+      );
+    }
+    for (const p of isi) {
+      if (anggotaKelompok.has(p.id) || !tampil.has(p.id)) continue;
       if (adalahJudul(p.bentuk)) {
         lepas();
         if (!p.subBagian) {
@@ -434,31 +491,51 @@ export default function FormDataDiri({
           continue;
         }
         const k = kelompok.get(p.id);
-        const tagSyarat = p.syarat ? `muncul karena ${(perId.get(p.syarat.pemicuId)?.label ?? '').toLowerCase()}: ${tulisNilai(perId.get(p.syarat.pemicuId)!, jawaban[p.syarat.pemicuId])}` : null;
+        const gaya = p.tata?.gayaJudul ?? 'judul';
+        const pemicu = p.syarat ? perId.get(p.syarat.pemicuId) : undefined;
+        const tag = p.syarat && pemicu && gaya === 'judul' ? teksMunculKarena(p, pemicu, tulisNilai(pemicu, jawaban[pemicu.id])) : null;
+        const isiBaris = k ? (baris[p.id] ?? []) : [];
         keluar.push(
-          <section key={p.id} className="mt-[22px]">
-            <h2 className="flex flex-wrap items-center gap-2 text-[15px] font-bold text-tinta">
-              {p.label}
-              {tagSyarat && <Tag>{tagSyarat}</Tag>}
-            </h2>
-            {p.hint && <p className="mb-3 mt-0.5 text-meta text-tinta-redup">{p.hint}</p>}
-            {!p.hint && <div className="mb-3" />}
+          <section key={p.id} className={gaya === 'judul' ? 'mt-[22px]' : ''}>
+            {gaya === 'judul' && (
+              <>
+                <h2 className="flex flex-wrap items-center gap-2 text-[15px] font-bold text-tinta">
+                  {labelTampil(p)}
+                  {tag && <Tag>{tag}</Tag>}
+                </h2>
+                {p.hint ? <p className="mb-3 mt-0.5 text-meta text-tinta-redup">{p.hint}</p> : <div className="mb-3" />}
+              </>
+            )}
+            {gaya === 'label' && (
+              <>
+                <span className="mb-1 block text-meta font-medium text-zinc-600">
+                  {labelTampil(p)}
+                  {k && (
+                    <span className="font-normal text-zinc-400">
+                      {' '}
+                      — {isiBaris.length} dari maks. {k.maks}
+                    </span>
+                  )}
+                </span>
+                {p.hint && <p className="mb-2 mt-0 text-meta text-tinta-redup">{p.hint}</p>}
+              </>
+            )}
             {k && (
               <Kelompok
                 judul={p}
                 k={k}
                 perId={perId}
-                isi={baris[p.id] ?? []}
+                isi={isiBaris}
                 setIsi={(rows) => setBaris((x) => ({ ...x, [p.id]: rows }))}
                 terbuka={terbuka[p.id]}
-                setTerbuka={(n) => setTerbuka((x) => ({ ...x, [p.id]: n }))}
+                setTerbuka={(nb) => setTerbuka((x) => ({ ...x, [p.id]: nb }))}
                 tampil={tampil}
                 pesanBaris={pesanBaris}
                 pesanKelompok={() => {
                   const nomor = nomorPer.get(k.anggota[0]) ?? null;
                   return masalah.find((m) => m.kunci === null && m.nomor === nomor && !/^Baris \d+: /.test(m.pesan))?.pesan ?? null;
                 }}
-                susun={susun}
+                mode={mode}
                 R={R}
               />
             )}
@@ -475,14 +552,23 @@ export default function FormDataDiri({
   const masalahPeriksa = ke === PERIKSA ? semuaMasalah() : [];
 
   return (
-    <main className={R('mx-auto w-full max-w-[960px] p-3 sm:p-6 lg:grid lg:grid-cols-[220px_minmax(0,1fr)] lg:items-start lg:gap-6', 'w-full p-3', 'mx-auto grid w-full max-w-[960px] grid-cols-[220px_minmax(0,1fr)] items-start gap-6 p-6')}>
-      {/* Daftar langkah — laptop saja. Langkah yang sudah dikunjungi bisa diklik. */}
-      <aside className={R('hidden lg:sticky lg:top-6 lg:block', 'hidden', 'sticky top-6 block') + ' rounded-xl border border-zinc-100 bg-white p-4 shadow-kartu'}>
-        <LogoKandidat />
-        <ol className="mt-3.5 space-y-0.5">
+    <main
+      className={R(
+        'mx-auto w-full max-w-[960px] p-3 sm:p-6 lg:grid lg:grid-cols-[220px_minmax(0,1fr)] lg:items-start lg:gap-6',
+        'w-full p-3',
+        'mx-auto grid w-full max-w-[960px] grid-cols-[220px_minmax(0,1fr)] items-start gap-6 p-6',
+      )}
+    >
+      {/* Daftar langkah — laptop saja, menempel di atas (sticky). Yang sudah dikunjungi bisa diklik. */}
+      <aside className={`${R('hidden lg:sticky lg:top-6 lg:block lg:self-start', 'hidden', 'sticky top-6 block self-start')} rounded-xl border border-zinc-100 bg-white p-4 shadow-kartu`}>
+        <div className="font-[Montserrat,sans-serif] text-[18px] font-extrabold leading-tight text-brand-600">
+          infarm
+          <small className="block text-[10px] font-semibold tracking-label text-soil">REKRUTMEN</small>
+        </div>
+        <ol className="mt-3.5">
           {[...langkah.map((l) => l.judul), 'Periksa ulang'].map((j, i) => {
-            const lewat = i < ke;
             const kini = i === ke;
+            const sudah = i < ke || i < dikunjungi;
             const bisa = i <= dikunjungi && !kini && siap;
             return (
               <li key={i}>
@@ -490,16 +576,14 @@ export default function FormDataDiri({
                   type="button"
                   disabled={!bisa}
                   onClick={() => pindah(i)}
-                  className={`flex w-full items-center gap-2 rounded-lg p-1.5 text-left text-isi ${
-                    kini ? 'bg-brand-100 font-semibold text-brand-800' : lewat || i <= dikunjungi ? 'text-tinta hover:bg-zinc-50' : 'text-tinta-redup'
-                  }`}
+                  className={`flex w-full items-center gap-2 rounded-lg p-1.5 text-left text-isi ${kini ? 'bg-brand-100 font-semibold text-brand-800' : sudah ? 'text-tinta hover:bg-zinc-50' : 'text-tinta-redup'}`}
                 >
                   <span
                     className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border text-[11px] ${
-                      kini ? 'border-brand-600 bg-brand-600 text-white' : lewat || (i < dikunjungi) ? 'border-brand-200 bg-brand-100 text-brand-800' : 'border-zinc-300'
+                      kini ? 'border-brand-600 bg-brand-600 text-white' : sudah ? 'border-brand-200 bg-brand-100 text-brand-800' : 'border-zinc-300'
                     }`}
                   >
-                    {i === nLangkah ? '✓' : lewat || i < dikunjungi ? '✓' : i + 1}
+                    {i === nLangkah || (sudah && !kini) ? '✓' : i + 1}
                   </span>
                   {j}
                 </button>
@@ -520,59 +604,19 @@ export default function FormDataDiri({
 
       <div className={`rounded-xl border border-zinc-100 bg-white shadow-kartu ${R('p-4 sm:p-6', 'p-4', 'p-6')}`}>
         <h1 className="text-judul-modal font-bold text-tinta">Formulir data diri lengkap</h1>
-        <p className="mt-1 text-dasar text-tinta-redup">
-          Mohon diisi sebelum interview berlangsung. Bapak/Ibu boleh berhenti dan melanjutkan kapan saja lewat link yang
-          sama.
-        </p>
+        <p className="mt-1 text-dasar text-tinta-redup">Mohon diisi sebelum interview berlangsung. Bapak/Ibu boleh berhenti dan melanjutkan kapan saja lewat link yang sama.</p>
         <div className="mt-3.5 flex flex-wrap justify-between gap-2 text-label font-semibold uppercase tracking-label text-soil">
           <span>{ke < PERIKSA ? `Langkah ${ke + 1} dari ${nLangkah} · ${langkah[ke].judul}` : 'Periksa ulang sebelum dikirim'}</span>
-          {simpan && (
-            <span className={`font-medium normal-case tracking-normal ${simpan.gagal ? 'text-rose-700' : 'text-brand-800'}`}>
-              {simpan.gagal ? `Belum tersimpan · ${simpan.jam} — periksa internet` : `✓ Tersimpan otomatis · ${simpan.jam}`}
-            </span>
-          )}
+          <span className={`font-medium normal-case tracking-normal ${simpan?.gagal ? 'text-rose-700' : 'text-brand-800'}`}>
+            {simpan?.gagal ? `Belum tersimpan · ${simpan.jam} — periksa internet` : `✓ Tersimpan otomatis${simpan ? ` · ${simpan.jam}` : ''}`}
+          </span>
         </div>
         <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-zinc-100" aria-hidden>
           <div className="h-full rounded-full bg-brand-600" style={{ width: `${pct}%` }} />
         </div>
 
         <fieldset disabled={!siap || sibuk} className="min-w-0">
-          {isiLangkah && (
-            <>
-              {ke === 0 && (
-                <section className="mt-[22px]">
-                  <h2 className="text-[15px] font-bold text-tinta">Posisi & identitas</h2>
-                  <p className="mb-3 mt-0.5 text-meta text-tinta-redup">
-                    Sebagian sudah terisi dari lamaran Bapak/Ibu. Mohon periksa dan perbaiki bila keliru.
-                  </p>
-                  {posisi && (
-                    <Kolom label="Posisi yang dilamar" wajib tag="terkunci" keteranganBawah="Ditetapkan tim rekrutmen. Bila keliru, mohon hubungi kami sebelum mengisi.">
-                      <input value={[jabatan, posisi].filter(Boolean).join(' ')} readOnly className={`${kotak} bg-zinc-50 text-zinc-700`} />
-                    </Kolom>
-                  )}
-                  {sudahDiisiPertama ? (
-                    <p className="mb-3.5 text-dasar text-zinc-700">Nama, email, dan nomor WhatsApp sudah Bapak/Ibu isi sebelumnya.</p>
-                  ) : (
-                    <>
-                      <div className={grid2}>
-                        <Kolom label={labelBaku('nama', 'Nama lengkap (sesuai KTP)')} wajib tag="dari lamaran" salah={pesanBaku('nama')}>
-                          <input value={nama} onChange={(e) => setNama(e.target.value)} autoComplete="name" className={`${kotak} ${pesanBaku('nama') ? kotakSalah : ''}`} />
-                        </Kolom>
-                        <Kolom label={labelBaku('email', 'Alamat email')} wajib tag="dari lamaran" salah={pesanBaku('email')}>
-                          <input value={email} onChange={(e) => setEmail(e.target.value)} inputMode="email" autoComplete="email" className={`${kotak} ${pesanBaku('email') ? kotakSalah : ''}`} />
-                        </Kolom>
-                      </div>
-                      <Kolom label={labelBaku('telepon', 'No. HP / WhatsApp')} wajib tag="dari lamaran" salah={pesanBaku('telepon')}>
-                        <input value={telepon} onChange={(e) => setTelepon(e.target.value)} inputMode="tel" autoComplete="tel" placeholder="08…" className={`${kotak} ${pesanBaku('telepon') ? kotakSalah : ''}`} />
-                      </Kolom>
-                    </>
-                  )}
-                </section>
-              )}
-              {gambarLangkah(isiLangkah.isi)}
-              {isiLangkah.isi.length === 0 && ke > 0 && <p className="mt-4 text-meta text-tinta-redup">(belum ada isi)</p>}
-            </>
-          )}
+          {ke < PERIKSA && gambarLangkah(langkah[ke].isi, ke === 0)}
 
           {ke === PERIKSA && (
             <PeriksaUlang
@@ -584,7 +628,15 @@ export default function FormDataDiri({
               tampil={tampil}
               kelompok={kelompok}
               anggotaKelompok={anggotaKelompok}
-              baku={{ nama, email, telepon, sudahDiisiPertama }}
+              perId={perId}
+              perLabel={perLabel}
+              ambilDatar={ambilDatar}
+              namaMasalah={(daftar) =>
+                daftar
+                  .map((m) => semua.find((q) => nomorPer.get(q.id) === m.nomor))
+                  .filter((p): p is Pertanyaan => Boolean(p))
+                  .map((p) => labelTampil(p).toLowerCase())
+              }
               ubahKe={pindah}
               R={R}
             />
@@ -596,17 +648,10 @@ export default function FormDataDiri({
               {namaBermasalah.length > 5 ? `, dan ${namaBermasalah.length - 5} lainnya` : ''}. Isian lain sudah tersimpan.
             </div>
           )}
-          {kabar && kabar !== 'LANGKAH' && (
-            <div className="mt-3.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-isi text-rose-800">{kabar}</div>
-          )}
+          {kabar && kabar !== 'LANGKAH' && <div className="mt-3.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-isi text-rose-800">{kabar}</div>}
 
           <div className={`mt-[22px] border-t border-zinc-100 pt-4 ${R('flex flex-col-reverse gap-2 sm:flex-row sm:justify-between', 'flex flex-col-reverse gap-2', 'flex flex-row justify-between gap-2')}`}>
-            <button
-              type="button"
-              onClick={() => pindah(ke - 1)}
-              disabled={ke === 0}
-              className={kelasTombol('sekunder', 'besar', `text-dasar ${R('w-full sm:w-auto', 'w-full', '')}`)}
-            >
+            <button type="button" onClick={() => pindah(ke - 1)} disabled={ke === 0} className={kelasTombol('sekunder', 'besar', `text-dasar ${R('w-full sm:w-auto', 'w-full', '')}`)}>
               Kembali
             </button>
             {ke < PERIKSA ? (
@@ -636,44 +681,92 @@ export default function FormDataDiri({
 
 type FnR = (otomatis: string, hp: string, laptop: string) => string;
 
+const LABEL_BAKU: Record<KunciBaku, string> = {
+  nama: 'Nama lengkap (sesuai KTP)',
+  email: 'Alamat email',
+  telepon: 'No. HP / WhatsApp',
+};
+
 function Tag({ children }: { children: React.ReactNode }) {
-  return (
-    <span className="inline-block rounded-full bg-brand-100 px-2 py-px text-[11px] font-semibold normal-case tracking-normal text-brand-800">
-      {children}
-    </span>
-  );
+  return <span className="inline-block rounded-full bg-brand-100 px-2 py-px text-[11px] font-semibold normal-case tracking-normal text-brand-800">{children}</span>;
+}
+function TagAbu({ children }: { children: React.ReactNode }) {
+  return <span className="inline-block rounded-full bg-zinc-100 px-2 py-px text-[11px] font-semibold normal-case tracking-normal text-zinc-600">{children}</span>;
 }
 
-function Kolom({
-  label,
-  wajib,
-  tag,
-  salah,
-  keteranganBawah,
-  children,
-}: {
-  label: string;
-  wajib: boolean;
-  tag?: string | null;
-  salah?: string | null;
-  keteranganBawah?: string | null;
-  children: React.ReactNode;
-}) {
+/** Baris enam kolom; isian dari unit. */
+function Grid({ units, mode, gambar }: { units: Unit[]; mode: Mode; gambar: (u: Unit) => React.ReactNode }) {
   return (
-    <div className="mb-3.5 min-w-0">
-      <span className="mb-1 block text-meta font-medium text-zinc-600">
-        {label}
-        {wajib ? <span className="ml-0.5 text-rose-600"> *</span> : <span className="font-normal text-zinc-400"> (opsional)</span>}
-        {tag && <span className="ml-1 rounded-md bg-soil-100 px-1.5 py-px text-[11px] font-medium text-soil-700">{tag}</span>}
-      </span>
-      {children}
-      {salah && <span className="mt-1 block text-meta text-rose-700">⚠ {salah}</span>}
-      {keteranganBawah && !salah && <span className="mt-1 block text-meta text-tinta-redup">{keteranganBawah}</span>}
+    <div className="grid grid-cols-6 gap-x-3">
+      {units.map((u, i) => {
+        const lebar = u.jenis === 'baku' ? 3 : rentangKolom(u.p.tata, lebarBawaan(u.p));
+        return (
+          <div key={i} className={`min-w-0 ${SPAN[mode][lebar]}`}>
+            {gambar(u)}
+          </div>
+        );
+      })}
     </div>
   );
 }
 
-/** Tombol pilihan berjajar (Ya/Tidak, pilihan pendek). */
+/** Kotak pengelompok (`tata.kotak`) dan blok "jika" (syarat sama) — sisanya grid biasa. */
+function Bungkus({ units, mode, gambar, dalamBaris = false }: { units: Unit[]; mode: Mode; gambar: (u: Unit) => React.ReactNode; dalamBaris?: boolean }) {
+  const keluar: React.ReactNode[] = [];
+  const kotakDari = (u: Unit) => (u.jenis === 'isian' ? u.p.tata?.kotak : undefined);
+  const pemicuDari = (u: Unit) => (u.jenis === 'isian' && !dalamBaris ? (u.p.syarat?.pemicuId ?? null) : null);
+  // Isian yang pemicunya centang tempelan tidak diberi garis "jika" (mockup F-05).
+  const tempelan = new Set(units.map((x) => (x.jenis === 'isian' ? x.centang?.id : undefined)).filter(Boolean));
+  const pemicuBaris = (u: Unit) => (u.jenis === 'isian' && dalamBaris && u.p.syarat && !tempelan.has(u.p.syarat.pemicuId) ? u.p.syarat.pemicuId : null);
+  let i = 0;
+  while (i < units.length) {
+    const u = units[i];
+    const kt = kotakDari(u);
+    const pm = pemicuDari(u) ?? pemicuBaris(u);
+    let j = i + 1;
+    if (kt) {
+      while (j < units.length && kotakDari(units[j]) === kt) j++;
+      const t = (u as { p: Pertanyaan }).p.tata;
+      keluar.push(
+        <div key={i} className={`mb-3 rounded-[10px] border p-3.5 ${t?.kotakMuncul ? 'border-brand-200 bg-brand-25' : 'border-zinc-200 bg-white'}`}>
+          <h3 className="mb-2.5 flex items-center justify-between gap-2 text-label font-semibold uppercase tracking-label text-soil">
+            {kt}
+            {t?.kotakCatatan && <TagAbu>{t.kotakCatatan}</TagAbu>}
+          </h3>
+          <Grid units={units.slice(i, j)} mode={mode} gambar={gambar} />
+        </div>,
+      );
+    } else if (pm) {
+      while (j < units.length && !kotakDari(units[j]) && (pemicuDari(units[j]) ?? pemicuBaris(units[j])) === pm) j++;
+      keluar.push(
+        <div key={i} className="border-l-[3px] border-brand-300 pl-3">
+          <Grid units={units.slice(i, j)} mode={mode} gambar={gambar} />
+        </div>,
+      );
+    } else {
+      while (j < units.length && !kotakDari(units[j]) && !(pemicuDari(units[j]) ?? pemicuBaris(units[j]))) j++;
+      keluar.push(<Grid key={i} units={units.slice(i, j)} mode={mode} gambar={gambar} />);
+    }
+    i = j;
+  }
+  return <>{keluar}</>;
+}
+
+function Kolom({ label, wajib, tag, salah, bawah, children }: { label: string; wajib: boolean; tag?: string | null; salah?: string | null; bawah?: string | null; children: React.ReactNode }) {
+  return (
+    <div className="mb-3.5 min-w-0">
+      <span className="mb-1 block text-meta font-medium text-zinc-600">
+        {label}
+        {wajib ? <span className="text-rose-600"> *</span> : <span className="font-normal text-zinc-400"> (opsional)</span>}
+        {tag && <span className="ml-1 rounded-md bg-soil-100 px-1.5 py-px text-[11px] font-medium text-soil-700">{tag}</span>}
+      </span>
+      {children}
+      {salah && <span className="mt-1 block text-meta text-rose-700">⚠ {salah}</span>}
+      {bawah && <span className="mt-1 block text-meta text-tinta-redup">{bawah}</span>}
+    </div>
+  );
+}
+
 function Segmen({ pilihan, nilai, pilih, banyak = false }: { pilihan: { v: string; t: string }[]; nilai: NilaiJawaban; pilih: (v: string) => void; banyak?: boolean }) {
   const aktif = (v: string) => (Array.isArray(nilai) ? nilai.includes(v) : nilai === v);
   return (
@@ -685,9 +778,7 @@ function Segmen({ pilihan, nilai, pilih, banyak = false }: { pilihan: { v: strin
           role={banyak ? 'checkbox' : 'radio'}
           aria-checked={aktif(x.v)}
           onClick={() => pilih(x.v)}
-          className={`rounded-lg border px-3 py-[7px] text-isi ${
-            aktif(x.v) ? 'border-brand-600 bg-brand-100 font-semibold text-brand-800' : 'border-zinc-300 bg-white text-tinta'
-          }`}
+          className={`rounded-lg border px-3 py-[7px] text-isi ${aktif(x.v) ? 'border-brand-600 bg-brand-100 font-semibold text-brand-800' : 'border-zinc-300 bg-white text-tinta'}`}
         >
           {x.t}
         </button>
@@ -696,38 +787,79 @@ function Segmen({ pilihan, nilai, pilih, banyak = false }: { pilihan: { v: strin
   );
 }
 
-function Isian({
-  p,
-  nilai,
-  ubah,
-  salah,
-  tag,
-  R,
-  dalamBaris = false,
-}: {
+type PropsIsian = {
   p: Pertanyaan;
+  ikut?: Pertanyaan;
   nilai: NilaiJawaban;
+  nilaiIkut?: NilaiJawaban;
   ubah: (n: NilaiJawaban) => void;
+  ubahIkut?: (n: NilaiJawaban) => void;
   salah: string | null;
   tag?: string | null;
   R: FnR;
   dalamBaris?: boolean;
-}) {
+  ringkasCentang?: (rc: { bagian: string[]; pisah?: string }) => string | null;
+  /** Centang pemicu yang ditempel di bawah isian ini. */
+  centang?: { p: Pertanyaan; nilai: NilaiJawaban; ubah: (n: NilaiJawaban) => void };
+};
+
+function Isian({ p, ikut, nilai, nilaiIkut, ubah, ubahIkut, salah, tag, R, dalamBaris = false, ringkasCentang, centang }: PropsIsian) {
   const teks = typeof nilai === 'string' ? nilai : '';
   const merah = salah ? kotakSalah : '';
+  const t = p.tata;
+  const label = labelTampil(p);
+
+  // Centang untuk Ya/Tidak (mis. "Sama seperti alamat KTP", "Saya belum pernah bekerja").
+  if (p.bentuk === 'YA_TIDAK' && t?.tampil === 'centang') {
+    const ya = t.nilaiCentang ?? 'YA';
+    const lepas = t.nilaiLepas ?? (ya === 'YA' ? 'TIDAK' : 'YA');
+    const dicentang = teks === ya;
+    const ganti = (c: boolean) => ubah(c ? ya : lepas);
+    if (dalamBaris) {
+      return (
+        <label className="-mt-2 mb-3.5 flex items-center gap-1.5 text-meta text-tinta-redup">
+          <input type="checkbox" checked={dicentang} onChange={(e) => ganti(e.target.checked)} className="h-[13px] w-[13px] accent-brand-600" />
+          {t.teksCentang ?? label}
+        </label>
+      );
+    }
+    const rc = t.ringkasCentang;
+    const ringkas = dicentang && rc ? (ringkasCentang?.(rc) ?? null) : null;
+    return (
+      <div className="mb-3">
+        <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-zinc-200 bg-white px-3 py-2.5">
+          <input type="checkbox" checked={dicentang} onChange={(e) => ganti(e.target.checked)} className="mt-0.5 h-[18px] w-[18px] shrink-0 accent-brand-600" />
+          <span className="text-dasar text-tinta">
+            {rc ? <b>{t.teksCentang ?? label}</b> : (t.teksCentang ?? label)}
+            {p.hint && <span className="mt-0.5 block text-meta text-tinta-redup">{p.hint}</span>}
+          </span>
+        </label>
+        {dicentang && rc && (
+          <div className="mt-2.5 rounded-[10px] border border-brand-200 bg-brand-25 p-3.5">
+            <h3 className="mb-2.5 flex items-center justify-between gap-2 text-label font-semibold uppercase tracking-label text-soil">
+              {rc.judul}
+              {rc.tag && <Tag>{rc.tag}</Tag>}
+            </h3>
+            <p className="text-isi text-tinta">{ringkas ?? '—'}</p>
+          </div>
+        )}
+        {dicentang && rc?.keterangan && <p className="mt-1 text-meta text-tinta-redup">{rc.keterangan}</p>}
+        {salah && <span className="mt-1 block text-meta text-rose-700">⚠ {salah}</span>}
+      </div>
+    );
+  }
 
   // Ya/Tidak di luar kartu berulang: satu baris, pertanyaan di kiri (mockup F-06/F-08).
-  if (p.bentuk === 'YA_TIDAK' && !dalamBaris) {
+  if (p.bentuk === 'YA_TIDAK' && !dalamBaris && t?.tampil !== 'tombol') {
     return (
       <div className="border-t border-zinc-100 py-3">
         <div className={R('flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between', 'flex flex-col gap-2', 'flex flex-row items-center justify-between gap-3.5')}>
           <p className="text-dasar text-tinta">
-            {p.label}
+            {label}
             {p.wajib && <span className="text-rose-600"> *</span>}
           </p>
           <Segmen pilihan={[{ v: 'YA', t: 'Ya' }, { v: 'TIDAK', t: 'Tidak' }]} nilai={nilai} pilih={(v) => ubah(v)} />
         </div>
-        {p.hint && <span className="mt-1 block text-meta text-tinta-redup">{p.hint}</span>}
         {salah && <span className="mt-1 block text-meta text-rose-700">⚠ {salah}</span>}
       </div>
     );
@@ -737,7 +869,7 @@ function Isian({
     const ok = teks === NILAI_SETUJU;
     return (
       <div className="mb-3.5">
-        <label className={`flex cursor-pointer items-start gap-2 rounded-lg border px-3 py-2.5 ${ok ? 'border-brand-200 bg-brand-25' : 'border-zinc-200 bg-white'}`}>
+        <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-brand-200 bg-brand-25 px-3 py-2.5">
           <input type="checkbox" checked={ok} onChange={(e) => ubah(e.target.checked ? NILAI_SETUJU : '')} className="mt-0.5 h-[18px] w-[18px] shrink-0 accent-brand-600" />
           <span className="text-isi text-tinta">
             {p.label} <span className="text-rose-600">*</span>
@@ -748,14 +880,18 @@ function Isian({
     );
   }
 
+  const isiKotak = (q: Pertanyaan, v: string, set: (n: NilaiJawaban) => void) => (
+    <input value={v} onChange={(e) => set(e.target.value)} placeholder={q.tata?.contoh} inputMode={q.bentuk === 'ANGKA' ? 'numeric' : undefined} className={`${kotak} ${merah}`} />
+  );
+
   let kontrol: React.ReactNode;
-  let bawah: React.ReactNode = null;
+  let bawahRp: string | null = null;
   switch (p.bentuk) {
     case 'TEKS_PANJANG':
-      kontrol = <TeksPanjang nilai={teks} ubah={ubah} kelas={`${kotak} ${merah}`} />;
+      kontrol = <TeksPanjang nilai={teks} ubah={ubah} kelas={`${kotak} ${merah}`} contoh={t?.contoh} />;
       break;
     case 'PILIHAN_SATU':
-      kontrol = pakaiSegmen(p) ? (
+      kontrol = pakaiTombol(p) ? (
         <Segmen pilihan={p.pilihan.map((x) => ({ v: x, t: x }))} nilai={nilai} pilih={(v) => ubah(v)} />
       ) : (
         <select value={teks} onChange={(e) => ubah(e.target.value)} className={`${kotak} ${merah}`}>
@@ -770,14 +906,7 @@ function Isian({
       break;
     case 'PILIHAN_BANYAK': {
       const terpilih = Array.isArray(nilai) ? nilai : [];
-      kontrol = (
-        <Segmen
-          banyak
-          pilihan={p.pilihan.map((x) => ({ v: x, t: x }))}
-          nilai={terpilih}
-          pilih={(v) => ubah(terpilih.includes(v) ? terpilih.filter((y) => y !== v) : [...terpilih, v])}
-        />
-      );
+      kontrol = <Segmen banyak pilihan={p.pilihan.map((x) => ({ v: x, t: x }))} nilai={terpilih} pilih={(v) => ubah(terpilih.includes(v) ? terpilih.filter((y) => y !== v) : [...terpilih, v])} />;
       break;
     }
     case 'YA_TIDAK':
@@ -797,7 +926,7 @@ function Isian({
           <IsianRibuan nilai={teks} ubah={ubah} kelas={`${kotak} ${merah}`} />
         </div>
       );
-      if (teks.trim() !== '' && a !== null) bawah = <span className="mt-1 block text-meta font-semibold text-brand-800">Terbaca: {tulisRupiahFormulir(a)}</span>;
+      if (teks.trim() !== '' && a !== null) bawahRp = `Terbaca: ${tulisRupiahFormulir(a)}`;
       break;
     }
     case 'RENTANG_RUPIAH': {
@@ -817,32 +946,57 @@ function Isian({
           </div>
         </div>
       );
-      if (r) bawah = <span className="mt-1 block text-meta font-semibold text-brand-800">Terbaca: {tulisRupiahFormulir(r.dari)} – {tulisRupiahFormulir(r.sampai)}</span>;
+      if (r) bawahRp = `Terbaca: ${tulisRupiahFormulir(r.dari)} – ${tulisRupiahFormulir(r.sampai)}`;
       break;
     }
+    case 'ANGKA':
+      kontrol = t?.tampil === 'tahun' ? <IsianTahun nilai={teks} ubah={ubah} kelas={`${kotak} ${merah}`} /> : isiKotak(p, teks, ubah);
+      break;
     case 'EMAIL':
-      kontrol = <input value={teks} onChange={(e) => ubah(e.target.value)} inputMode="email" className={`${kotak} ${merah}`} />;
+      kontrol = <input value={teks} onChange={(e) => ubah(e.target.value)} inputMode="email" placeholder={t?.contoh} className={`${kotak} ${merah}`} />;
       break;
     case 'TELEPON':
-      kontrol = <input value={teks} onChange={(e) => ubah(e.target.value)} inputMode="tel" placeholder="08…" className={`${kotak} ${merah}`} />;
-      break;
-    case 'ANGKA':
-      kontrol = <input value={teks} onChange={(e) => ubah(e.target.value)} inputMode="numeric" className={`${kotak} ${merah}`} />;
+      kontrol = <input value={teks} onChange={(e) => ubah(e.target.value)} inputMode="tel" placeholder={t?.contoh ?? '08…'} className={`${kotak} ${merah}`} />;
       break;
     default:
-      kontrol = <input value={teks} onChange={(e) => ubah(e.target.value)} className={`${kotak} ${merah}`} />;
+      kontrol = isiKotak(p, teks, ubah);
   }
+
+  // "Anak ke- [ ] dari [ ] bersaudara" — isian berikutnya menempel di baris yang sama.
+  if (ikut && ubahIkut) {
+    const ti = typeof nilaiIkut === 'string' ? nilaiIkut : '';
+    kontrol = (
+      <div className="flex items-center gap-2">
+        {ikut.tata?.sebaris?.sebelum && <span className="shrink-0 text-dasar">{ikut.tata.sebaris.sebelum}</span>}
+        {kontrol}
+        {ikut.tata?.sebaris?.antara && <span className="shrink-0 text-dasar">{ikut.tata.sebaris.antara}</span>}
+        {isiKotak(ikut, ti, ubahIkut)}
+        {ikut.tata?.sebaris?.sesudah && <span className="shrink-0 text-dasar">{ikut.tata.sebaris.sesudah}</span>}
+      </div>
+    );
+  }
+
   return (
-    <Kolom label={p.label} wajib={p.wajib} tag={tag} salah={salah} keteranganBawah={null}>
+    <Kolom label={label} wajib={p.wajib} tag={tag} salah={salah}>
       {kontrol}
-      {bawah}
+      {centang && (
+        <label className="mt-1.5 flex items-center gap-1.5 text-meta text-tinta-redup">
+          <input
+            type="checkbox"
+            checked={centang.nilai === (centang.p.tata?.nilaiCentang ?? 'YA')}
+            onChange={(e) => centang.ubah(e.target.checked ? (centang.p.tata?.nilaiCentang ?? 'YA') : (centang.p.tata?.nilaiLepas ?? 'TIDAK'))}
+            className="h-[13px] w-[13px] accent-brand-600"
+          />
+          {centang.p.tata?.teksCentang ?? labelTampil(centang.p)}
+        </label>
+      )}
+      {bawahRp && <span className="mt-1 block text-meta font-semibold text-brand-800">{bawahRp}</span>}
       {p.hint && <span className="mt-1 block text-meta text-tinta-redup">{p.hint}</span>}
     </Kolom>
   );
 }
 
-/** Kotak teks panjang yang tumbuh mengikuti isinya. */
-function TeksPanjang({ nilai, ubah, kelas }: { nilai: string; ubah: (n: NilaiJawaban) => void; kelas: string }) {
+function TeksPanjang({ nilai, ubah, kelas, contoh }: { nilai: string; ubah: (n: NilaiJawaban) => void; kelas: string; contoh?: string }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => {
     const el = ref.current;
@@ -850,35 +1004,30 @@ function TeksPanjang({ nilai, ubah, kelas }: { nilai: string; ubah: (n: NilaiJaw
     el.style.height = 'auto';
     el.style.height = `${Math.max(70, el.scrollHeight + 2)}px`;
   }, [nilai]);
-  return <textarea ref={ref} value={nilai} onChange={(e) => ubah(e.target.value)} rows={3} className={`${kelas} block resize-none`} />;
+  return <textarea ref={ref} value={nilai} placeholder={contoh} onChange={(e) => ubah(e.target.value)} rows={3} className={`${kelas} block resize-none`} />;
 }
 
-/**
- * Angka rupiah dengan titik ribuan SELAGI diketik. Yang disimpan angka bulat
- * tanpa titik; letak kursor dipulihkan menurut jumlah angka di kirinya, jadi
- * membetulkan satu angka di tengah tidak melempar kursor ke ujung.
- */
+/** Rupiah dengan titik ribuan SELAGI diketik; yang disimpan angka bulat. Kursor dipulihkan. */
 function IsianRibuan({ nilai, ubah, kelas, label }: { nilai: string; ubah: (n: NilaiJawaban) => void; kelas: string; label?: string }) {
   const ref = useRef<HTMLInputElement>(null);
   const kursor = useRef<number | null>(null);
-  const digit = nilai.replace(/\D/g, '');
-  const tampil = titikRibuan(digit);
+  const tampilan = titikRibuan(nilai.replace(/\D/g, ''));
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el || kursor.current === null || document.activeElement !== el) return;
     let n = kursor.current;
     let pos = 0;
-    while (pos < tampil.length && n > 0) {
-      if (/\d/.test(tampil[pos])) n--;
+    while (pos < tampilan.length && n > 0) {
+      if (/\d/.test(tampilan[pos])) n--;
       pos++;
     }
     el.setSelectionRange(pos, pos);
     kursor.current = null;
-  }, [tampil]);
+  }, [tampilan]);
   return (
     <input
       ref={ref}
-      value={tampil}
+      value={tampilan}
       aria-label={label}
       onChange={(e) => {
         const kiri = e.target.value.slice(0, e.target.selectionStart ?? e.target.value.length);
@@ -891,7 +1040,6 @@ function IsianRibuan({ nilai, ubah, kelas, label }: { nilai: string; ubah: (n: N
   );
 }
 
-/** Tanggal sebagai tiga kotak pilihan — tanggal, bulan, tahun (mockup F-01). */
 function IsianTanggalTiga({ nilai, ubah, kelas }: { nilai: string; ubah: (n: NilaiJawaban) => void; kelas: string }) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(nilai);
   const [y, setY] = useState(m?.[1] ?? '');
@@ -903,9 +1051,8 @@ function IsianTanggalTiga({ nilai, ubah, kelas }: { nilai: string; ubah: (n: Nil
     setD(nd);
     ubah(ny && nb && nd ? `${ny}-${nb}-${nd}` : '');
   };
-  const tahunKini = new Date().getFullYear();
   const tahun: number[] = [];
-  for (let t = tahunKini; t >= 1940; t--) tahun.push(t);
+  for (let t = new Date().getFullYear(); t >= 1940; t--) tahun.push(t);
   return (
     <div className="grid grid-cols-[70px_1fr_90px] gap-1.5">
       <select aria-label="Tanggal" value={d} onChange={(e) => tulis(y, b, e.target.value)} className={kelas}>
@@ -938,9 +1085,8 @@ function IsianTanggalTiga({ nilai, ubah, kelas }: { nilai: string; ubah: (n: Nil
 
 function IsianBulanTahun({ nilai, ubah, kelas }: { nilai: string; ubah: (n: NilaiJawaban) => void; kelas: string }) {
   const [tahun = '', bulan = ''] = nilai.split('-');
-  const sekarang = new Date().getFullYear();
   const daftar: number[] = [];
-  for (let t = Math.min(sekarang + 5, TAHUN_BULAN_TAHUN.sampai); t >= TAHUN_BULAN_TAHUN.dari; t--) daftar.push(t);
+  for (let t = Math.min(new Date().getFullYear() + 5, TAHUN_BULAN_TAHUN.sampai); t >= TAHUN_BULAN_TAHUN.dari; t--) daftar.push(t);
   const tulis = (t: string, b: string) => ubah(t === '' && b === '' ? '' : `${t}-${b}`);
   return (
     <div className="grid grid-cols-[1fr_90px] gap-1.5">
@@ -964,7 +1110,22 @@ function IsianBulanTahun({ nilai, ubah, kelas }: { nilai: string; ubah: (n: Nila
   );
 }
 
-/** Kelompok berulang: satu kartu per baris, yang lengkap diringkas, "+ Tambah …". */
+/** Angka tahun sebagai kotak pilihan (mockup F-04: Tahun masuk / lulus). */
+function IsianTahun({ nilai, ubah, kelas }: { nilai: string; ubah: (n: NilaiJawaban) => void; kelas: string }) {
+  const daftar: number[] = [];
+  for (let t = new Date().getFullYear() + 5; t >= 1960; t--) daftar.push(t);
+  return (
+    <select value={nilai} onChange={(e) => ubah(e.target.value)} className={kelas}>
+      <option value="">— pilih —</option>
+      {daftar.map((t) => (
+        <option key={t} value={String(t)}>
+          {t}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 function Kelompok({
   judul,
   k,
@@ -976,7 +1137,7 @@ function Kelompok({
   tampil,
   pesanBaris,
   pesanKelompok,
-  susun,
+  mode,
   R,
 }: {
   judul: Pertanyaan;
@@ -989,49 +1150,54 @@ function Kelompok({
   tampil: Set<string>;
   pesanBaris: (p: Pertanyaan, b: number) => string | null;
   pesanKelompok: () => string | null;
-  susun: (daftar: Pertanyaan[], gambar: (p: Pertanyaan) => React.ReactNode) => React.ReactNode;
+  mode: Mode;
   R: FnR;
 }) {
   const anggota = k.anggota.map((id) => perId.get(id)).filter((p): p is Pertanyaan => Boolean(p));
   const adaWajib = anggota.some((p) => p.wajib);
-  // Kelompok yang punya isian wajib mulai dengan satu kartu terbuka; yang opsional mulai kosong (mis. anak).
-  const rows = isi.length ? isi : adaWajib ? [{}] : [];
-  const kata = namaBaris(judul.label);
+  const barisBaru = () => Object.fromEntries(anggota.filter((p) => p.tata?.bawaan !== undefined).map((p) => [p.id, p.tata!.bawaan as string]));
+  const t = judul.tata;
+  const rows = isi.length ? isi : adaWajib || t?.barisAwal ? [barisBaru()] : [];
+  const kata = t?.namaBaris ?? (judul.label.trim().split(/\s+/)[0] || 'Baris');
   const buka = terbuka ?? rows.length - 1;
   const lengkap = (r: Record<string, NilaiJawaban>) => {
     const vis = tampilBaris(anggota, new Map(Object.entries(r)), tampil);
-    const terisi = anggota.some((p) => !kosong(r[p.id]));
+    const terisi = anggota.some((p) => !kosong(r[p.id]) && p.tata?.bawaan === undefined);
     return terisi && anggota.every((p) => !vis.has(p.id) || !p.wajib || !kosong(r[p.id]));
   };
   const tulis = (b: number, id: string, n: NilaiJawaban) => setIsi(rows.map((r, i) => (i === b ? { ...r, [id]: n } : r)));
   const pk = pesanKelompok();
+  const teksTambah = t?.teksTambah ?? 'sisa';
 
   return (
-    <div>
-      <p className="mb-1 text-meta font-medium text-zinc-600">
-        <span className="font-normal text-zinc-400">
-          {rows.length} dari maks. {k.maks}
-        </span>
-      </p>
+    <div className="mb-1">
       {rows.map((r, b) => {
-        const adaGalat = anggota.some((p) => pesanBaris(p, b));
-        const ringkas = b !== buka && lengkap(r) && !adaGalat;
         const vis = tampilBaris(anggota, new Map(Object.entries(r)), tampil);
-        const judulBaris = `${kata} ${b + 1}`;
-        if (ringkas) {
-          const isiRingkas = anggota
-            .filter((p) => vis.has(p.id) && !kosong(r[p.id]) && p.bentuk !== 'TEKS_PANJANG' && p.bentuk !== 'YA_TIDAK')
-            .slice(0, 3)
-            .map((p) => tulisNilai(p, r[p.id]));
+        const adaGalat = anggota.some((p) => pesanBaris(p, b));
+        const judulBaris = `${kata} ${b + 1}${b === 0 && t?.catatanBaris1 ? ` · ${t.catatanBaris1}` : ''}`;
+        if (b !== buka && lengkap(r) && !adaGalat) {
+          const ambil = (tok: string) => {
+            const q = anggota.find((x) => x.label === tok);
+            if (!q || !vis.has(q.id) || kosong(r[q.id])) return null;
+            return tulisNilai(q, r[q.id]);
+          };
+          const ringkas = t?.ringkasBaris
+            ? isiBarisRingkas(t.ringkasBaris, ambil)
+            : anggota
+                .filter((q) => vis.has(q.id) && !kosong(r[q.id]) && q.bentuk !== 'TEKS_PANJANG' && q.bentuk !== 'YA_TIDAK')
+                .slice(0, 3)
+                .map((q) => tulisNilai(q, r[q.id]))
+                .join(' · ');
+          const [utama, ...sisa] = (ringkas ?? '').split(' · ');
           return (
             <div key={b} className="mb-3 rounded-[10px] border border-zinc-200 bg-white p-3.5">
-              <div className="mb-2 flex items-center justify-between gap-2 text-label font-semibold uppercase tracking-label text-soil">
-                {judulBaris} <Tag>lengkap</Tag>
-              </div>
+              <h3 className="mb-2.5 flex items-center justify-between gap-2 text-label font-semibold uppercase tracking-label text-soil">
+                {`${kata} ${b + 1}`} <Tag>lengkap</Tag>
+              </h3>
               <div className="flex flex-wrap justify-between gap-2 text-isi">
                 <span>
-                  <b>{isiRingkas[0] ?? ''}</b>
-                  {isiRingkas.slice(1).map((x) => ` · ${x}`)}
+                  <b>{utama}</b>
+                  {sisa.map((x) => ` · ${x}`)}
                 </span>
                 <button type="button" onClick={() => setTerbuka(b)} className="font-semibold text-brand-600 hover:text-brand-750">
                   Buka
@@ -1040,10 +1206,44 @@ function Kelompok({
             </div>
           );
         }
+        const units: Unit[] = [];
+        for (const p of anggota) {
+          if (!vis.has(p.id)) continue;
+          const akhir = units[units.length - 1];
+          if (p.tata?.sebaris && akhir && akhir.jenis === 'isian' && !akhir.ikut) akhir.ikut = p;
+          else units.push({ jenis: 'isian', p });
+        }
+        // Mockup F-05: centang pemicu digambar DI BAWAH isian yang disembunyikannya
+        // ("Berhenti bekerja" + "Masih bekerja di sini"); data tetap pemicu-dulu.
+        for (let i = 0; i < units.length - 1; i++) {
+          const u = units[i], n = units[i + 1];
+          if (u.jenis === 'isian' && n.jenis === 'isian' && adalahCentang(u.p) && !u.ikut && n.p.syarat?.pemicuId === u.p.id) {
+            n.centang = u.p;
+            units.splice(i, 1);
+          }
+        }
+        const gambar = (u: Unit) =>
+          u.jenis !== 'isian' ? null : (
+            <Isian
+              p={u.p}
+              ikut={u.ikut}
+              nilai={r[u.p.id] ?? null}
+              nilaiIkut={u.ikut ? (r[u.ikut.id] ?? null) : null}
+              ubah={(n) => tulis(b, u.p.id, n)}
+              ubahIkut={u.ikut ? (n) => tulis(b, u.ikut!.id, n) : undefined}
+              salah={pesanBaris(u.p, b)}
+              R={R}
+              dalamBaris
+              centang={u.centang ? { p: u.centang, nilai: r[u.centang.id] ?? null, ubah: (n) => tulis(b, u.centang!.id, n) } : undefined}
+            />
+          );
         return (
           <div key={b} className="mb-3 rounded-[10px] border border-zinc-200 bg-white p-3.5">
-            <div className="mb-2.5 flex items-center justify-between gap-2 text-label font-semibold uppercase tracking-label text-soil">
-              {judulBaris}
+            <h3 className="mb-2.5 flex items-center justify-between gap-2 text-label font-semibold uppercase tracking-label text-soil">
+              <span className="flex items-center gap-2">
+                {judulBaris}
+                {t?.tagBaris && <TagAbu>{t.tagBaris}</TagAbu>}
+              </span>
               {(rows.length > 1 || !adaWajib) && (
                 <button
                   type="button"
@@ -1056,13 +1256,8 @@ function Kelompok({
                   Hapus
                 </button>
               )}
-            </div>
-            {susun(
-              anggota.filter((p) => vis.has(p.id)),
-              (p) => (
-                <Isian key={p.id} p={p} nilai={r[p.id] ?? null} ubah={(n) => tulis(b, p.id, n)} salah={pesanBaris(p, b)} R={R} dalamBaris />
-              ),
-            )}
+            </h3>
+            <Bungkus units={units} mode={mode} gambar={gambar} dalamBaris />
           </div>
         );
       })}
@@ -1071,21 +1266,23 @@ function Kelompok({
         type="button"
         disabled={rows.length >= k.maks}
         onClick={() => {
-          setIsi([...rows, {}]);
+          setIsi([...rows, barisBaru()]);
           setTerbuka(rows.length);
         }}
         className="rounded-lg border border-dashed border-brand-300 bg-white px-3 py-2 text-isi font-semibold text-brand-800 disabled:opacity-40"
       >
-        + Tambah {kata.toLowerCase()}
-      </button>{' '}
-      <span className="text-meta text-tinta-redup">
-        {rows.length >= k.maks ? `sudah maksimal ${k.maks}` : `bisa ${k.maks - rows.length} lagi`}
-      </span>
+        + Tambah {(t?.kataTambah ?? kata).toLowerCase()}
+      </button>
+      {teksTambah !== 'tidak' && (
+        <span className="ml-1.5 text-meta text-tinta-redup">
+          {teksTambah === 'maks' ? `maks. ${k.maks}` : rows.length >= k.maks ? `sudah maksimal ${k.maks}` : `bisa ${k.maks - rows.length} lagi`}
+        </span>
+      )}
     </div>
   );
 }
 
-/** Halaman Periksa ulang: ringkasan pendek per langkah + Ubah. */
+/** Halaman Periksa ulang: ringkasan per langkah (`tata.ringkas` judul langkah) + Ubah. */
 function PeriksaUlang({
   langkah,
   masalah,
@@ -1095,11 +1292,14 @@ function PeriksaUlang({
   tampil,
   kelompok,
   anggotaKelompok,
-  baku,
+  perId,
+  perLabel,
+  ambilDatar,
+  namaMasalah,
   ubahKe,
   R,
 }: {
-  langkah: { judul: string; isi: Pertanyaan[] }[];
+  langkah: { judul: string; judulP: Pertanyaan | null; isi: Pertanyaan[] }[];
   masalah: MasalahIsian[];
   masalahLangkah: (i: number, daftar: MasalahIsian[]) => MasalahIsian[];
   jawaban: Record<string, NilaiJawaban>;
@@ -1107,12 +1307,14 @@ function PeriksaUlang({
   tampil: Set<string>;
   kelompok: Map<string, { maks: number; anggota: string[] }>;
   anggotaKelompok: Set<string>;
-  baku: { nama: string; email: string; telepon: string; sudahDiisiPertama: boolean };
+  perId: Map<string, Pertanyaan>;
+  perLabel: Map<string, Pertanyaan>;
+  ambilDatar: (tok: string) => string | null;
+  namaMasalah: (daftar: MasalahIsian[]) => string[];
   ubahKe: (i: number) => void;
   R: FnR;
 }) {
-  const belum = langkah.map((_, i) => masalahLangkah(i, masalah).length);
-  const adaBelum = belum.some((n) => n > 0);
+  const belum = langkah.map((_, i) => masalahLangkah(i, masalah));
   return (
     <section className="mt-[22px]">
       <h2 className="text-[15px] font-bold text-tinta">Periksa ulang sebelum dikirim</h2>
@@ -1121,28 +1323,43 @@ function PeriksaUlang({
       </p>
       {langkah.map((l, i) => {
         const datar = l.isi.filter((p) => tampil.has(p.id) && !adalahJudul(p.bentuk) && !anggotaKelompok.has(p.id));
-        const terjawab = datar.filter((p) => !kosong(jawaban[p.id]));
-        const baris1: [string, string][] = [];
-        if (i === 0 && !baku.sudahDiisiPertama) {
-          baris1.push(['Nama', baku.nama || '—'], ['HP / email', [baku.telepon, baku.email].filter(Boolean).join(' · ') || '—']);
-        }
-        for (const p of terjawab.filter((p) => p.bentuk !== 'TEKS_PANJANG').slice(0, i === 0 ? 3 : 4)) {
-          baris1.push([p.label, tulisNilai(p, jawaban[p.id])]);
-        }
-        for (const p of l.isi) {
-          const k = kelompok.get(p.id);
-          if (k && tampil.has(p.id)) baris1.push([p.label, `${(baris[p.id] ?? []).length} diisi`]);
-        }
-        if (datar.length > 0) baris1.push(['Terjawab', `${terjawab.length} dari ${datar.length} isian`]);
+        const yt = datar.filter((p) => p.bentuk === 'YA_TIDAK' && p.tata?.tampil !== 'centang');
+        const ambil = (tok: string): string | null => {
+          if (tok === 'ya') return String(yt.filter((p) => jawaban[p.id] === 'YA').length);
+          if (tok === 'yt') return String(yt.length);
+          if (tok === 'terjawab') return String(datar.filter((p) => !kosong(jawaban[p.id])).length);
+          if (tok === 'total') return String(datar.length);
+          if (tok.startsWith('n:')) {
+            const j = perLabel.get(tok.slice(2));
+            if (!j || !tampil.has(j.id)) return null;
+            const n = (baris[j.id] ?? []).length;
+            return n ? String(n) : null;
+          }
+          if (tok.startsWith('r1:')) {
+            const [, g, m] = tok.split(':');
+            const j = perLabel.get(g);
+            if (!j || !tampil.has(j.id)) return null;
+            const r = (baris[j.id] ?? [])[0];
+            const q = (kelompok.get(j.id)?.anggota ?? []).map((id) => perId.get(id)).find((x) => x?.label === m);
+            if (!r || !q || kosong(r[q.id])) return null;
+            return tulisNilaiJawaban(q.bentuk, r[q.id]);
+          }
+          return ambilDatar(tok);
+        };
+        const ringkas = l.judulP?.tata?.ringkas;
+        const rows: [string, string][] = ringkas
+          ? ringkas.map((b) => [b.label, isiBarisRingkas(b, ambil) ?? '—'] as [string, string])
+          : datar
+              .filter((p) => !kosong(jawaban[p.id]) && p.bentuk !== 'TEKS_PANJANG')
+              .slice(0, 4)
+              .map((p) => [labelTampil(p), tulisNilaiJawaban(p.bentuk, jawaban[p.id])] as [string, string]);
         return (
           <div key={i} className="mb-2.5 rounded-[10px] border border-zinc-200">
             <div className="flex items-center justify-between gap-2 rounded-t-[10px] border-b border-zinc-100 bg-zinc-50 px-3.5 py-2.5">
               <b className="text-isi">
                 {i + 1}. {l.judul}{' '}
-                {belum[i] > 0 && (
-                  <span className="ml-1 rounded-full bg-amber-100 px-2 py-px text-[11px] font-semibold text-amber-800">
-                    {belum[i]} isian belum lengkap
-                  </span>
+                {belum[i].length > 0 && (
+                  <span className="ml-1 rounded-full bg-amber-100 px-2 py-px text-[11px] font-semibold text-amber-800">{belum[i].length} isian belum lengkap</span>
                 )}
               </b>
               <button type="button" onClick={() => ubahKe(i)} className="text-isi font-semibold text-brand-600 hover:text-brand-750">
@@ -1150,7 +1367,7 @@ function PeriksaUlang({
               </button>
             </div>
             <dl className={`m-0 px-3.5 py-2.5 text-isi ${R('grid gap-1 sm:grid-cols-[170px_1fr] sm:gap-x-3', 'grid gap-1', 'grid grid-cols-[170px_1fr] gap-x-3 gap-y-1')}`}>
-              {baris1.map(([a, b], j) => (
+              {rows.map(([a, b], j) => (
                 <Fragment key={j}>
                   <dt className="text-tinta-redup">{a}</dt>
                   <dd className="m-0 min-w-0 break-words">{b}</dd>
@@ -1160,17 +1377,14 @@ function PeriksaUlang({
           </div>
         );
       })}
-      {adaBelum && (
-        <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-isi text-amber-900">
-          Masih ada isian wajib yang kosong atau belum benar di{' '}
-          {belum
-            .map((n, i) => (n > 0 ? `langkah ${i + 1} (${langkah[i].judul})` : null))
-            .filter(Boolean)
-            .join(', ')}
-          . Tekan <b>Ubah</b> pada bagian itu untuk melengkapinya.
-        </div>
+      {belum.map((daftar, i) =>
+        daftar.length > 0 ? (
+          <div key={i} className="mb-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-isi text-amber-900">
+            Langkah {i + 1} masih ada {daftar.length} isian wajib yang kosong ({namaMasalah(daftar).join(', ')}). Tekan <b>Ubah</b> pada {langkah[i].judul} untuk
+            melengkapinya.
+          </div>
+        ) : null,
       )}
     </section>
   );
 }
-

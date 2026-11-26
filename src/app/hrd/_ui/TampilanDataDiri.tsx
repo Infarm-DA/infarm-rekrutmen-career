@@ -33,8 +33,8 @@ import { KELAS_ISIAN } from './Isian';
 type P = BarisJawaban['pertanyaan'][number];
 type Baris = { label: string; nilai: string; sensitif: boolean; ya: boolean; sub?: boolean };
 
-/** Isian yang ditandai "sensitif" (tetap terlihat penuh oleh HRD). */
-const POLA_SENSITIF = /\b(ktp|nik|rekening|penyakit|operasi|kesehatan|gaji)\b/i;
+/** Isian bertanda "sensitif" (`tata.sensitif`) — tetap terlihat penuh oleh HRD. */
+const sensitif = (p: { tata?: { sensitif?: boolean } | null }) => p.tata?.sensitif === true;
 
 function bacaNilai(jawaban: unknown[], id: string): NilaiJawaban {
   for (const j of jawaban) {
@@ -92,7 +92,11 @@ export default function TampilanDataDiri({
 
   /** Langkah — pemotong yang sama dengan halaman kandidat; langkah pertama kosong digabung. */
   const langkah = useMemo(() => {
-    const l = langkahForm(semua).map((x) => ({ judul: x.judul, isi: semua.slice(x.dari, x.sampai) }));
+    const l = langkahForm(semua).map((x) => {
+      const isi = semua.slice(x.dari, x.sampai);
+      const judulP = isi[0] && adalahJudul(isi[0].bentuk) && !isi[0].subBagian ? isi[0] : null;
+      return { judul: x.judul, judulP, isi };
+    });
     if (l.length > 1 && l[0].isi.length === 0) l.shift();
     return l.map((x, i) => ({ ...x, judul: x.judul ?? (i === 0 ? 'Identitas' : 'Bagian') }));
   }, [semua]);
@@ -102,7 +106,8 @@ export default function TampilanDataDiri({
     () =>
       langkah.map((l) => {
         const daftar: Baris[] = [];
-        const latar = /latar belakang/i.test(l.judul);
+        // "Ya" ditandai amber hanya di langkah yang judulnya bertanda `tata.tandaiYa` (data, bukan tebakan judul).
+        const latar = Boolean(l.judulP?.tata?.tandaiYa);
         let jumlahYa = 0;
         let jumlahBaris = 0;
         // Pertanyaan "jika ya" yang digabung ke baris pemicu Ya/Tidak-nya.
@@ -133,7 +138,7 @@ export default function TampilanDataDiri({
               daftar.push({
                 label: `${kata} ${i + 1}`,
                 nilai: bagian.join(' · ') || '—',
-                sensitif: ang.some((q) => POLA_SENSITIF.test(q.label) && vis.has(q.id) && !kosong(r.get(q.id))),
+                sensitif: ang.some((q) => sensitif(q) && vis.has(q.id) && !kosong(r.get(q.id))),
                 ya: false,
               });
             });
@@ -142,7 +147,7 @@ export default function TampilanDataDiri({
           if (digabung.has(p.id)) continue;
           const n = datarNilai.get(p.id) ?? null;
           if (kosong(n)) {
-            if (p.wajib) daftar.push({ label: p.label, nilai: '— kosong', sensitif: POLA_SENSITIF.test(p.label), ya: false });
+            if (p.wajib) daftar.push({ label: p.label, nilai: '— kosong', sensitif: sensitif(p), ya: false });
             continue;
           }
           let nilai = tulis(p, n);
@@ -159,7 +164,7 @@ export default function TampilanDataDiri({
             if (ya) jumlahYa += 1;
           }
           if (p.bentuk === 'PERSETUJUAN' && b.dijawabPada) nilai = `${nilai} ${waktuWib(b.dijawabPada)}`;
-          daftar.push({ label: p.label, nilai, sensitif: POLA_SENSITIF.test(p.label), ya });
+          daftar.push({ label: p.label, nilai, sensitif: sensitif(p), ya });
         }
         const terisi = daftar.filter((x) => !x.sub && !x.nilai.startsWith('—')).length;
         return {

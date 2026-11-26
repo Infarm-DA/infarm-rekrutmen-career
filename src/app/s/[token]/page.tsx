@@ -5,6 +5,7 @@ import { bacaSementara } from '@/lib/isian-sementara';
 import FormScreeningKandidat from './FormScreeningKandidat';
 import FormDataDiri from './FormDataDiri';
 import { syaratPerId } from '@/lib/syarat-tampil';
+import { bacaTata } from '@/lib/tata-isian';
 import { isiDariFormulirTes } from '@/lib/isi-dari-tes';
 import { jadwalUntukKandidat } from '@/lib/jadwal-kandidat';
 import PemberitahuanVersi from '@/app/_ui/PemberitahuanVersi';
@@ -150,6 +151,7 @@ export default async function HalamanScreening({ params }: { params: { token: st
           maksBaris: p.maksBaris,
           syarat: syarat.get(p.id) ?? null,
           subBagian: p.subBagian,
+          tata: bacaTata(p.tata),
         })),
       };
     });
@@ -167,7 +169,11 @@ export default async function HalamanScreening({ params }: { params: { token: st
           sudahDiisiPertama={pertama !== null}
           sementara={sementara}
           dariTes={isiDariFormulirTes(formsDd.flatMap((f) => f.pertanyaan), pertama)}
-          berlakuSampai={tanggalPanjang(tautan.expiresAt)}
+          berlakuSampai={
+            tautan.expiresAt
+              .toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Jakarta' })
+              .replace(':', '.') + ' WIB'
+          }
           jadwal={jadwalUntukKandidat(sesiDataDiri?.interviewAt ?? null)}
         />
       </>

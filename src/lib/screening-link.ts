@@ -15,6 +15,7 @@ import { sesiSelesai } from './alur-gabung';
 import { paketScreening, pisahPaket } from './screening-paket';
 import { KUERI_LOWONGAN_DIBUKA } from './lowongan-pilihan';
 import { bersihkanTersembunyi, syaratPerId } from './syarat-tampil';
+import { bacaTata } from './tata-isian';
 import {
   buildScreeningLink,
   issueScreeningToken,
@@ -159,9 +160,10 @@ const isiTautan = {
               tautanBahan: true,
               berulang: true,
               maksBaris: true,
-              // "Tampil hanya jika…" & sub-bagian (26 Nov 2026) — memang untuk kandidat.
+              // "Tampil hanya jika…", sub-bagian, tata tampilan (26 Nov 2026) — memang untuk kandidat.
               syarat: true,
               subBagian: true,
+              tata: true,
             },
           },
         },
@@ -193,6 +195,7 @@ export function pertanyaanTautan(tautan: {
         syarat?: unknown;
         subBagian?: boolean;
         hint?: string | null;
+        tata?: unknown;
       }[];
     };
   }[];
@@ -213,6 +216,7 @@ export function pertanyaanTautan(tautan: {
       syarat: syarat.get(p.id) ?? null,
       subBagian: p.subBagian ?? false,
       hint: p.hint ?? null,
+      tata: bacaTata(p.tata),
     }));
   });
 }
@@ -1169,6 +1173,7 @@ const isiJawaban = {
               syarat: true,
               subBagian: true,
               hint: true,
+              tata: true,
               // Daftar pilihan (21 Oktober 2026): jendela tinjauan menggambar
               // SEMUA opsi beserta jawaban kandidat dan kuncinya, bukan cuma
               // jawabannya — "salah" tanpa melihat pilihan lainnya tidak bisa

@@ -25,6 +25,7 @@ import {
   type SyaratTampil,
   type SyaratTersimpan,
 } from './syarat-tampil';
+import { bacaTata, type Tata } from './tata-isian';
 
 // ============================================================
 // ISIAN YANG SELALU ADA
@@ -643,6 +644,8 @@ export type PertanyaanDraf = {
   syarat?: SyaratTersimpan | null;
   /** Judul bagian yang tidak memulai langkah baru (26 Nov 2026). */
   subBagian?: boolean;
+  /** Petunjuk tampilan (26 Nov 2026) — hanya formulir data diri. Lihat `tata-isian.ts`. */
+  tata?: Tata | null;
 };
 
 /** Bawaan & batas jumlah baris kelompok berulang (K-J). */
@@ -1171,6 +1174,8 @@ export function rapikanDraf(form: FormDraf): FormDraf {
             }
           : null,
       subBagian: form.peran === 'FORM' && adalahJudul(p.bentuk) && p.subBagian === true,
+      // Petunjuk tampilan hanya milik formulir data diri; yang rusak = kosong.
+      tata: form.peran === 'FORM' ? bacaTata(p.tata) : null,
     })),
   };
 }
@@ -1262,8 +1267,10 @@ export type PertanyaanTerbit = {
   syarat?: SyaratTampil | null;
   /** Judul bagian yang tidak memulai langkah baru. */
   subBagian?: boolean;
-  /** Keterangan — dibaca `minta16Angka()` (Nomor KTP). */
+  /** Keterangan pertanyaan. */
   hint?: string | null;
+  /** Petunjuk tampilan & pemeriksaan khusus (mis. KTP 16 angka). */
+  tata?: Tata | null;
 };
 
 /**
@@ -1544,12 +1551,12 @@ export function periksaIsianKandidat(
 }
 
 /**
- * Isian Nomor KTP (26 Nov 2026): teks singkat yang KETERANGANNYA menyebut
- * "16 angka". Dipicu keterangan, bukan bunyi pertanyaan — formulir lama yang
- * kebetulan menanyakan "Nomor KTP" tanpa keterangan itu tidak berubah perilakunya.
+ * Isian Nomor KTP (26 Nov 2026): teks singkat bertanda `tata.format = 'ktp'` —
+ * DATA, bukan tebakan dari bunyi atau keterangan pertanyaan. Formulir lama
+ * (tanpa tata) tidak berubah perilakunya.
  */
-export function minta16Angka(p: { bentuk: BentukJawaban; hint?: string | null }): boolean {
-  return p.bentuk === 'TEKS_SINGKAT' && /\b16 angka\b/i.test(p.hint ?? '');
+export function minta16Angka(p: { bentuk: BentukJawaban; tata?: Tata | null }): boolean {
+  return p.bentuk === 'TEKS_SINGKAT' && p.tata?.format === 'ktp';
 }
 
 /** Aturan satu jawaban satu pertanyaan — dipakai pertanyaan biasa DAN tiap baris kelompok berulang. */

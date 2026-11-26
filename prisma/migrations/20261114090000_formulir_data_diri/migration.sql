@@ -16,3 +16,8 @@ ALTER TYPE "BentukJawaban" ADD VALUE IF NOT EXISTS 'PERSETUJUAN';
 
 ALTER TABLE "screening_questions" ADD COLUMN IF NOT EXISTS "syarat" JSONB;
 ALTER TABLE "screening_questions" ADD COLUMN IF NOT EXISTS "sub_bagian" BOOLEAN NOT NULL DEFAULT false;
+
+-- `screening_questions.tata` (JSON, boleh kosong) — petunjuk TAMPILAN satu isian formulir
+-- data diri (lebar, kotak pengelompok, label pendek, bentuk tombol/pilihan/centang, ringkasan
+-- Periksa ulang, dsb.). Dibaca `src/lib/tata-isian.ts`. NULL = tampilan bawaan.
+ALTER TABLE "screening_questions" ADD COLUMN IF NOT EXISTS "tata" JSONB;

@@ -9,6 +9,7 @@ import {
 } from './screening';
 import { bacaNomor } from './whatsapp';
 import { syaratPerId, type SyaratTampil } from './syarat-tampil';
+import { bacaTata, type Tata } from './tata-isian';
 
 /**
  * Bentuk satu jawaban screening SEBAGAIMANA DIBACA LAYAR, beserta cara
@@ -133,6 +134,8 @@ export type BarisJawaban = {
     subBagian: boolean;
     /** Keterangan pertanyaan — dibaca tampilan formulir data diri. */
     hint: string | null;
+    /** Petunjuk tampilan (label pendek, sensitif, tandai "Ya"). */
+    tata: Tata | null;
   }[];
   jawaban: unknown[];
   dibuatPada: string;
@@ -212,6 +215,7 @@ export type BarisMentah = {
         syarat?: unknown;
         subBagian?: boolean;
         hint?: string | null;
+        tata?: unknown;
       }[];
     };
   }[];
@@ -348,6 +352,7 @@ export function susunBarisJawaban(b: BarisMentah, sekarang: Date): BarisJawaban 
         syarat: x.syarat,
         subBagian: x.p.subBagian ?? false,
         hint: x.p.hint ?? null,
+        tata: bacaTata(x.p.tata),
       }));
     })(),
     // JSONB — bentuknya diperiksa di layar, bukan dipercaya.

@@ -41,6 +41,7 @@ const pertanyaan = z.object({
     })
     .nullish(),
   subBagian: z.boolean().optional(),
+  tata: z.record(z.unknown()).nullish(),
 });
 
 const schema = z.discriminatedUnion('action', [
@@ -93,6 +94,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
             maksBaris: p.maksBaris ?? null,
             syarat: p.syarat ?? null,
             subBagian: p.subBagian ?? false,
+            tata: p.tata ?? null,
           })),
           ...(body.petunjuk !== undefined ? { petunjuk: body.petunjuk } : {}),
         }, user.id);

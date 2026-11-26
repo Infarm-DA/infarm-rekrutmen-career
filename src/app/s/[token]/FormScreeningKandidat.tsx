@@ -31,6 +31,7 @@ import { kelasTombol } from '@/app/hrd/_ui/Tombol';
 import { KELAS_ISIAN_KANDIDAT } from '@/app/hrd/_ui/Isian';
 import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 import type { SyaratTampil } from '@/lib/syarat-tampil';
+import type { Tata } from '@/lib/tata-isian';
 
 /**
  * Form screening sebagaimana dilihat kandidat.
@@ -63,6 +64,8 @@ export type Pertanyaan = {
   syarat?: SyaratTampil | null;
   /** Judul yang tidak memulai langkah baru (26 Nov 2026). */
   subBagian?: boolean;
+  /** Petunjuk tampilan formulir data diri (26 Nov 2026). */
+  tata?: Tata | null;
 };
 
 /** Satu bagian pertanyaan. Satu tautan bisa memuat beberapa. */

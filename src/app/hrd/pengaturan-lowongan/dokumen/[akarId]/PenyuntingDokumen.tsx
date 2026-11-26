@@ -440,6 +440,7 @@ export default function PenyuntingDokumen({
       // Syarat memakai id layar pemicunya — id yang sama dengan `id` di sini.
       syarat: p.syarat && p.pemicuId ? { pemicuId: p.pemicuId, cara: p.syarat.cara, nilai: p.syarat.nilai } : null,
       subBagian: p.subBagian ?? false,
+      tata: p.tata ?? null,
     })),
   };
   // Formulir data diri: langkah dipotong `langkahForm()` — pemotong yang sama
@@ -1052,6 +1053,79 @@ type PemicuPilihan = { id: string; nomor: number | null; label: string; nilai: s
 const tulisNilai = (x: string) => (x === 'YA' ? 'Ya' : x === 'TIDAK' ? 'Tidak' : x);
 
 /**
+ * Tata letak satu isian di halaman kandidat (26 Nov 2026) — lebar, label pendek,
+ * kotak pengelompok, bentuk tampil. Bagian tata lain (ringkasan, centang) ikut
+ * tersimpan apa adanya walau tidak disunting di sini.
+ */
+function KotakTata({ p, ubah, judul }: { p: Baris; ubah: (b: Partial<Baris>) => void; judul: boolean }) {
+  const t = p.tata ?? {};
+  const set = (bagian: Partial<NonNullable<Baris['tata']>>) => {
+    const baru = { ...t, ...bagian };
+    for (const k of Object.keys(baru) as (keyof typeof baru)[]) if (baru[k] === '' || baru[k] === undefined) delete baru[k];
+    ubah({ tata: Object.keys(baru).length ? baru : null });
+  };
+  return (
+    <details className="rounded-lg border border-zinc-200 bg-white p-2.5 text-isi">
+      <summary className="cursor-pointer text-meta font-medium text-zinc-600">Tata letak di halaman kandidat</summary>
+      <div className="mt-2 grid gap-2 sm:grid-cols-2">
+        {judul ? (
+          <>
+            <label className="block">
+              <span className="text-meta text-tinta-redup">Gaya judul</span>
+              <Pilihan value={t.gayaJudul ?? 'judul'} onChange={(e) => set({ gayaJudul: e.target.value === 'judul' ? undefined : (e.target.value as 'label' | 'kosong') })} className={`${KELAS_ISIAN} mt-1 w-full`}>
+                <option value="judul">Judul bagian</option>
+                <option value="label">Label kecil</option>
+                <option value="kosong">Tidak digambar</option>
+              </Pilihan>
+            </label>
+            {p.syarat && (
+              <label className="block">
+                <span className="text-meta text-tinta-redup">Tanda &quot;muncul karena…&quot; ({'{nilai}'} = jawaban)</span>
+                <input value={t.labelSyarat ?? ''} onChange={(e) => set({ labelSyarat: e.target.value })} placeholder="muncul karena status: {nilai}" className={`${KELAS_ISIAN} mt-1 w-full`} />
+              </label>
+            )}
+          </>
+        ) : (
+          <>
+            <label className="block">
+              <span className="text-meta text-tinta-redup">Lebar</span>
+              <Pilihan value={t.lebar ?? ''} onChange={(e) => set({ lebar: (e.target.value || undefined) as 'penuh' | 'setengah' | 'sepertiga' | undefined })} className={`${KELAS_ISIAN} mt-1 w-full`}>
+                <option value="">Otomatis</option>
+                <option value="penuh">Penuh</option>
+                <option value="setengah">½ baris</option>
+                <option value="sepertiga">⅓ baris</option>
+              </Pilihan>
+            </label>
+            <label className="block">
+              <span className="text-meta text-tinta-redup">Bentuk tampil</span>
+              <Pilihan value={t.tampil ?? ''} onChange={(e) => set({ tampil: (e.target.value || undefined) as 'tombol' | 'pilihan' | 'centang' | 'tahun' | undefined })} className={`${KELAS_ISIAN} mt-1 w-full`}>
+                <option value="">Otomatis</option>
+                <option value="tombol">Tombol</option>
+                <option value="pilihan">Kotak pilihan</option>
+                <option value="centang">Centang (Ya/Tidak)</option>
+                <option value="tahun">Pilihan tahun (angka)</option>
+              </Pilihan>
+            </label>
+            <label className="block">
+              <span className="text-meta text-tinta-redup">Label pendek (dibaca kandidat)</span>
+              <input value={t.labelPendek ?? ''} onChange={(e) => set({ labelPendek: e.target.value })} className={`${KELAS_ISIAN} mt-1 w-full`} />
+            </label>
+            <label className="block">
+              <span className="text-meta text-tinta-redup">Kotak pengelompok (judul)</span>
+              <input value={t.kotak ?? ''} onChange={(e) => set({ kotak: e.target.value })} placeholder="mis. Kontak 1" className={`${KELAS_ISIAN} mt-1 w-full`} />
+            </label>
+            <label className="flex items-center gap-2 text-meta text-zinc-700">
+              <input type="checkbox" checked={t.sensitif === true} onChange={(e) => set({ sensitif: e.target.checked || undefined })} />
+              Tandai &quot;sensitif&quot; di layar HRD
+            </label>
+          </>
+        )}
+      </div>
+    </details>
+  );
+}
+
+/**
  * "Tampil hanya jika…" (26 Nov 2026) — formulir data diri saja. Pilih
  * pertanyaan pemicu (Ya/Tidak atau pilihan, letaknya sebelum baris ini), cara
  * (dijawab / dijawab selain), lalu jawabannya. Aturan terbitnya `periksaSyaratDraf()`.
@@ -1235,8 +1309,9 @@ function KartuJudul({
         </div>
       )}
       {peran === 'FORM' && p.subBagian && (aktif || p.syarat) && (
-        <div className="mt-2">
+        <div className="mt-2 space-y-2">
           <KotakSyarat p={p} pemicu={pemicuTersedia} ubah={ubah} judul />
+          <KotakTata p={p} ubah={ubah} judul />
         </div>
       )}
       {aktif && (
@@ -1483,6 +1558,7 @@ function KartuPertanyaan({
       </label>
 
       {peran === 'FORM' && <KotakSyarat p={p} pemicu={pemicuTersedia} ubah={ubah} judul={false} />}
+      {peran === 'FORM' && <KotakTata p={p} ubah={ubah} judul={false} />}
 
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-3">
         <label className="flex items-center gap-2 text-isi text-zinc-700">

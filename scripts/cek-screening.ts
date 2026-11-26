@@ -9,6 +9,7 @@
  * itu orang yang sedang dinilai sudah kehilangan kepercayaan pada prosesnya.
  */
 
+import { bacaTata, isiBarisRingkas, isiTemplat, rentangKolom, teksMunculKarena, type Tata } from '../src/lib/tata-isian';
 import { bacaPilihanJawaban, ringkasJawaban, tautanAman } from '../src/lib/screening-tampil';
 import { readFileSync } from 'node:fs';
 import { bacaSyarat, bersihkanTersembunyi, cocokSyarat, syaratPerId, tampilDatar } from '../src/lib/syarat-tampil';
@@ -1554,12 +1555,24 @@ console.log('\nM1 — bulan & tahun, tautan bahan, petunjuk:');
   sama('PERSETUJUAN selalu wajib (rapikanDraf)', rapikanDraf(form({ pertanyaan: [tanya({ bentuk: 'PERSETUJUAN', wajib: false })] })).pertanyaan[0].wajib, true);
   sama('PERSETUJUAN di prescreening ditolak saat terbit', pesanTerbit(form({ peran: 'PRESCREENING', jenisId: null, pertanyaan: [tanya({ bentuk: 'PERSETUJUAN' })] })).length, 1);
 
-  // Nomor KTP 16 angka — hanya kalau keterangannya menyebut "16 angka".
-  const ktp = (hint: string | null, v: string) =>
-    periksaIsianKandidat([per({ id: 'k', label: 'Nomor KTP (NIK)', bentuk: 'TEKS_SINGKAT', hint })], isi({ jawaban: [{ questionId: 'k', nilai: v }] }), PIL0).map((m) => m.pesan);
-  sama('KTP 11 angka ditolak beserta jumlahnya', ktp('16 angka sesuai KTP.', '3578 0212 039'), ['Nomor KTP terdiri dari 16 angka. Yang terisi baru 11 angka — mohon periksa kembali.']);
-  sama('KTP 16 angka (berspasi) diterima', ktp('16 angka sesuai KTP.', '3578 0212 0399 0001'), []);
-  sama('pertanyaan "Nomor KTP" LAMA tanpa keterangan tidak berubah perilakunya', ktp(null, '123'), []);
+  // Nomor KTP 16 angka — hanya kalau tata letaknya bertanda format KTP (data, bukan bunyi).
+  const ktp = (tata: Tata | null, v: string) =>
+    periksaIsianKandidat([per({ id: 'k', label: 'Nomor KTP (NIK)', bentuk: 'TEKS_SINGKAT', tata })], isi({ jawaban: [{ questionId: 'k', nilai: v }] }), PIL0).map((m) => m.pesan);
+  sama('KTP 11 angka ditolak beserta jumlahnya', ktp({ format: 'ktp' }, '3578 0212 039'), ['Nomor KTP terdiri dari 16 angka. Yang terisi baru 11 angka — mohon periksa kembali.']);
+  sama('KTP 16 angka (berspasi) diterima', ktp({ format: 'ktp' }, '3578 0212 0399 0001'), []);
+  sama('pertanyaan "Nomor KTP" LAMA tanpa tata tidak berubah perilakunya', ktp(null, '123'), []);
+
+  // Tata letak (26 Nov 2026) — kolom `tata`.
+  sama('bacaTata membuang kunci asing & nilai rusak', bacaTata({ lebar: 'setengah', tampil: 'x', asing: 1, kotak: 'Kontak 1', sensitif: 'ya' }), { lebar: 'setengah', kotak: 'Kontak 1' });
+  sama('bacaTata: kosong → null', [bacaTata(null), bacaTata({}), bacaTata([1])], [null, null, null]);
+  sama('rentangKolom: penuh 6 · ½ 3 · ⅓ 2 · bawaan', [rentangKolom({ lebar: 'penuh' }, 'setengah'), rentangKolom({ lebar: 'setengah' }, 'penuh'), rentangKolom({ lebar: 'sepertiga' }, 'penuh'), rentangKolom(null, 'setengah')], [6, 3, 2, 3]);
+  sama('muncul karena: dari labelSyarat', teksMunculKarena({ tata: { labelSyarat: 'muncul karena status: {nilai}' } }, { label: 'Status pernikahan' }, 'Menikah'), 'muncul karena status: Menikah');
+  sama('muncul karena: dibuat dari label pendek pemicu, tanpa "?"', teksMunculKarena({ tata: null }, { label: 'Apakah pernah bekerja?', tata: { labelPendek: 'Pernah bekerja?' } }, 'Ya'), 'muncul karena pernah bekerja: Ya');
+  const ambilUji = (t: string) => ({ A: 'Budi', B: 'Teman', K: '' } as Record<string, string>)[t] ?? null;
+  sama('isiTemplat: token & |kecil', isiTemplat('{A} ({B|kecil})', ambilUji), 'Budi (teman)');
+  sama('isiTemplat: satu token kosong → bagian dilewati', isiTemplat('{A} {K}', ambilUji), null);
+  sama('isiBarisRingkas: bagian kosong dibuang, semua kosong → teks kosong', [isiBarisRingkas({ label: 'x', bagian: ['{A}', '{K}', '{B}'], pisah: ', ' }, ambilUji), isiBarisRingkas({ label: 'x', bagian: ['{K}'], kosong: 'Belum pernah bekerja' }, ambilUji)], ['Budi, Teman', 'Belum pernah bekerja']);
+  sama('rapikanDraf membuang tata di luar formulir data diri', rapikanDraf(form({ peran: 'UJIAN', jenisId: null, pertanyaan: [tanya({ bentuk: 'TEKS_PANJANG', tata: { lebar: 'setengah' } })] })).pertanyaan[0].tata, null);
 
   // Rupiah ",00" hanya formulir.
   sama('tulisRupiahFormulir → "Rp 15.000.000,00"', tulisRupiahFormulir(15000000), 'Rp 15.000.000,00');
@@ -1569,13 +1582,13 @@ console.log('\nM1 — bulan & tahun, tautan bahan, petunjuk:');
   // Isi dari formulir tes.
   const dt = { birthDate: new Date('1999-03-14T00:00:00Z'), gender: 'FEMALE' as const, lastEducation: 'S1/D4', major: 'Manajemen' };
   const soalDt = [
-    { id: 'a', label: 'Tanggal lahir', bentuk: 'TANGGAL', pilihan: [] },
-    { id: 'b', label: 'Jenis kelamin', bentuk: 'PILIHAN_SATU', pilihan: ['Laki-laki', 'Perempuan'] },
-    { id: 'c', label: 'Pendidikan terakhir', bentuk: 'PILIHAN_SATU', pilihan: ['SMA/SMK', 'S1/D4', 'Lainnya'] },
-    { id: 'd', label: 'Jurusan', bentuk: 'TEKS_SINGKAT', pilihan: [] },
+    { id: 'a', label: 'Tanggal lahir', bentuk: 'TANGGAL', pilihan: [], tata: { dariTes: 'birthDate' as const } },
+    { id: 'b', label: 'Jenis kelamin', bentuk: 'PILIHAN_SATU', pilihan: ['Laki-laki', 'Perempuan'], tata: { dariTes: 'gender' as const } },
+    { id: 'c', label: 'Pendidikan terakhir', bentuk: 'PILIHAN_SATU', pilihan: ['SMA/SMK', 'S1/D4', 'Lainnya'], tata: { dariTes: 'lastEducation' as const } },
+    { id: 'd', label: 'Jurusan', bentuk: 'TEKS_SINGKAT', pilihan: [], tata: { dariTes: 'major' as const } },
     { id: 'e', label: 'Jenis kelamin', bentuk: 'PILIHAN_SATU', pilihan: ['Laki-laki', 'Perempuan'] },
   ];
-  sama('isi dari formulir tes: empat isian, hanya kecocokan pertama', isiDariFormulirTes(soalDt, dt), { a: '1999-03-14', b: 'Perempuan', c: 'S1/D4', d: 'Manajemen' });
+  sama('isi dari formulir tes: dipilih dari tata.dariTes, bukan bunyi label', isiDariFormulirTes(soalDt, dt), { a: '1999-03-14', b: 'Perempuan', c: 'S1/D4', d: 'Manajemen' });
   sama('isi dari formulir tes: tanpa data → kosong', isiDariFormulirTes(soalDt, null), {});
   sama('isi dari formulir tes: pendidikan di luar pilihan tidak ditebak', isiDariFormulirTes(soalDt, { ...dt, lastEducation: 'Pesantren' }).c, undefined);
 
@@ -1601,7 +1614,15 @@ console.log('\nM1 — bulan & tahun, tautan bahan, petunjuk:');
     return isiDd.slice(a + 1, a + 14);
   })();
   sama('skrip isi: 13 pertanyaan terbuka, 5 wajib di "Tentang Anda" (+ alasan ekspektasi = 6)', [tentang.length, tentang.filter((p) => p.wajib).length, isiDd.find((p) => p.label === 'Alasan ekspektasi gaji tersebut')?.wajib], [13, 5, true]);
-  sama('skrip isi: rekening BCA opsional dengan keterangan pemilik', isiDd.filter((p) => p.label === 'Nomor rekening BCA').map((p) => [p.wajib, p.hint]), [[false, 'Boleh dikosongkan — akan kami minta bila Bapak/Ibu diterima.']]);
+  sama('skrip isi: rekening BCA opsional dengan keterangan mockup', isiDd.filter((p) => p.label === 'Nomor rekening BCA').map((p) => [p.wajib, p.hint, p.tata?.contoh]), [[false, 'Boleh dikosongkan sekarang — hanya diperlukan bila Bapak/Ibu diterima bekerja.', 'mis. 1234567890']]);
+  sama('skrip isi: lolos bacaTata utuh (tidak ada kunci tata yang terbuang)', isiDd.every((p) => { const u = (v: unknown): unknown => Array.isArray(v) ? v.map(u) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, u((v as Record<string, unknown>)[k])])) : v; return JSON.stringify(u(bacaTata(p.tata ?? null))) === JSON.stringify(u(p.tata ?? null)); }), true);
+  sama('skrip isi: status pernikahan = kotak pilihan (keputusan pemilik)', isiDd.find((p) => p.label === 'Status pernikahan')?.tata?.tampil, 'pilihan');
+  sama('skrip isi: domisili = centang "Sama seperti alamat KTP", tercentang', (() => { const t = isiDd.find((p) => p.tata?.teksCentang === 'Sama seperti alamat KTP')?.tata; return [t?.tampil, t?.bawaan, t?.nilaiCentang]; })(), ['centang', 'YA', 'YA']);
+  sama('skrip isi: kotak Kontak 1 & 2 masing-masing tiga isian ⅓', ['Kontak 1', 'Kontak 2'].map((k) => isiDd.filter((p) => p.tata?.kotak === k && p.tata?.lebar === 'sepertiga').length), [3, 3]);
+  sama('skrip isi: "muncul karena status: {nilai}" pada Pasangan & anak', isiDd.find((p) => p.label === 'Pasangan & anak')?.tata?.labelSyarat, 'muncul karena status: {nilai}');
+  sama('skrip isi: isian terisi dari formulir tes ditandai lewat data', isiDd.filter((p) => p.tata?.dariTes).map((p) => p.tata?.dariTes), ['birthDate', 'gender', 'lastEducation', 'major']);
+  const isianDd = isiDd.filter((p) => p.bentuk !== 'JUDUL_BAGIAN');
+  sama('skrip isi: label isian tersimpan unik (rujukan ringkasan memakai label)', new Set(isianDd.map((p) => p.label)).size, isianDd.length);
   sama('skrip isi: ekspektasi gaji = rentang rupiah', isiDd.find((p) => p.label === 'Ekspektasi gaji per bulan')?.bentuk, 'RENTANG_RUPIAH');
 
   // Jalur kode.

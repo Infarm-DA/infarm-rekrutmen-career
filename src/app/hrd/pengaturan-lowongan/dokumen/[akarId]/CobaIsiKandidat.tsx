@@ -430,6 +430,7 @@ function Ringkasan({
       syarat: perId.get(p.id)?.syarat ?? null,
       subBagian: perId.get(p.id)?.subBagian ?? false,
       hint: perId.get(p.id)?.hint ?? null,
+      tata: perId.get(p.id)?.tata ?? null,
     })),
   };
 

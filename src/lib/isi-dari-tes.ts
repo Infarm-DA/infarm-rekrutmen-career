@@ -2,10 +2,9 @@
  * Isian formulir data diri yang terisi dari formulir data TES (`Candidate`) —
  * keputusan pemilik 26 November 2026. Murni, diuji `cek:screening`.
  *
- * - Hanya empat isian: tanggal lahir, jenis kelamin, pendidikan terakhir,
- *   jurusan — dicocokkan dari BUNYI pertanyaannya (huruf besar-kecil & spasi
- *   diabaikan). HRD yang mengganti bunyinya mematikan pengisian otomatisnya,
- *   tidak lebih: kandidat tetap bisa mengisi sendiri.
+ * - Isian dipilih dari DATA: `tata.dariTes` (birthDate · gender · lastEducation ·
+ *   major), bukan dari bunyi pertanyaan — HRD boleh mengganti bunyinya tanpa
+ *   mematikan pengisian otomatisnya.
  * - Hanya kalau datanya ada dan cocok dengan bentuk/pilihan isiannya. Yang tidak
  *   cocok dibiarkan kosong, tidak ditebak.
  * - Kandidat boleh mengoreksinya; koreksinya tersimpan sebagai jawaban formulir
@@ -13,6 +12,7 @@
  */
 
 import type { NilaiJawaban } from './screening';
+import type { Tata } from './tata-isian';
 
 export type DataTes = {
   birthDate: Date | string | null;
@@ -21,17 +21,9 @@ export type DataTes = {
   major: string | null;
 };
 
-type PertanyaanIsi = { id: string; label: string; bentuk: string; pilihan: string[] };
+type PertanyaanIsi = { id: string; bentuk: string; pilihan: string[]; tata?: Tata | null };
 
 const rapi = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
-
-/** Bunyi pertanyaan → kolom data tes. */
-export const LABEL_DARI_TES = {
-  'tanggal lahir': 'birthDate',
-  'jenis kelamin': 'gender',
-  'pendidikan terakhir': 'lastEducation',
-  jurusan: 'major',
-} as const;
 
 function isoTanggal(v: Date | string): string | null {
   const d = typeof v === 'string' ? new Date(v) : v;
@@ -43,13 +35,9 @@ function isoTanggal(v: Date | string): string | null {
 export function isiDariFormulirTes(pertanyaan: PertanyaanIsi[], data: DataTes | null): Record<string, NilaiJawaban> {
   const hasil: Record<string, NilaiJawaban> = {};
   if (!data) return hasil;
-  // Hanya pertanyaan PERTAMA per kolom: "Jenis kelamin" saudara kandung di
-  // langkah keluarga bukan jenis kelamin kandidat.
-  const sudah = new Set<string>();
   for (const p of pertanyaan) {
-    const kolom = LABEL_DARI_TES[rapi(p.label) as keyof typeof LABEL_DARI_TES];
-    if (!kolom || sudah.has(kolom)) continue;
-    sudah.add(kolom);
+    const kolom = p.tata?.dariTes;
+    if (!kolom) continue;
     if (kolom === 'birthDate' && data.birthDate && p.bentuk === 'TANGGAL') {
       const t = isoTanggal(data.birthDate);
       if (t) hasil[p.id] = t;
