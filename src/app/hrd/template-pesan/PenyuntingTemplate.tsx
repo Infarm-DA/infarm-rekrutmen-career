@@ -19,6 +19,7 @@ import {
   periksaTemplateKiriman,
   pratinjauTemplate,
   sebutanVersi,
+  TAUTAN_CONTOH_PRATINJAU,
   type DataKiriman,
   type SaluranKiriman,
 } from '@/lib/template-kiriman';
@@ -239,7 +240,9 @@ export default function PenyuntingTemplate({
           mulai: new Date(contohJadwal.mulai),
           lokasi: contohJadwal.lokasi,
           catatan: null,
-          tautanForm: null,
+          // Blok formulir IKUT ditampilkan (26 November 2026): pratinjau harus sama
+          // dengan yang sampai ke kandidat, dan surat sungguhan hampir selalu memuatnya.
+          tautanForm: TAUTAN_CONTOH_PRATINJAU,
           formSampai: null,
           perubahan: false,
           // Pratinjau = persis yang diketik; tanpa {{rincian}} tidak ada yang ditempel.
@@ -856,7 +859,7 @@ export default function PenyuntingTemplate({
                   ? 'Jadwalnya contoh. Saat dikirim, tanggal, jam, dan tempat diambil dari jadwal kandidat.'
                   : jenis === 'UNDANGAN_INTERVIEW'
                   ? /\{\{\s*rincian\s*\}\}/.test(isian.isi)
-                    ? 'Jadwal dan link formulir disisipkan di tempat {{rincian}}. Jadwal di sini hanya contoh.'
+                    ? 'Jadwal dan link formulir disisipkan di tempat {{rincian}}. Jadwalnya contoh; link formulir tidak ikut kalau kandidat sudah mengisinya.'
                     : 'Tanpa {{rincian}}, surat ini tidak memuat jadwal. Sisipkan penandanya di tempat jadwal seharusnya muncul.'
                   : jenis === 'PSIKOTES'
                     ? `{{isi_tes}} terisi "${penandaContoh?.isi_tes ?? ''}"; {{aturan_waktu}} ${penandaContoh?.aturan_waktu ? 'terisi kalimat batas waktu psikotes' : 'kosong, barisnya hilang (tes teknis tidak dihitung waktunya)'}. Saat dikirim, keduanya mengikuti lowongan (atau isi link) kandidat. Link kandidat baru dibuat saat dikirim.`

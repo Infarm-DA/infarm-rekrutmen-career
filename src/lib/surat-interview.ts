@@ -88,18 +88,15 @@ export function suratUndanganInterview(a: {
   ];
   const form = a.tautanForm
     ? [
-        'Sebelum hari interview, mohon Bapak/Ibu melengkapi formulir data diri lengkap di link berikut:',
+        'Mohon Bapak/Ibu melengkapi formulir data diri lengkap di link berikut:',
         '',
         a.tautanForm,
         '',
-        ...(a.formSampai
-          ? [
-              `Mohon diisi paling lambat ${new Intl.DateTimeFormat('id-ID', {
-                dateStyle: 'long',
-                timeZone: 'Asia/Jakarta',
-              }).format(a.formSampai)}.`,
-            ]
-          : []),
+        // Batasnya "sebelum interview berlangsung", bukan tanggal kedaluwarsa link
+        // (keputusan HRD 26 November 2026) — pola tenggat undangan psikotes: kalimat
+        // boleh lebih PENDEK dari masa berlaku link (14 hari), tidak pernah lebih
+        // panjang. `formSampai` tetap diterima tapi tidak ditulis lagi.
+        'Mohon diisi sebelum interview berlangsung.',
         'Link tersebut hanya berlaku untuk Bapak/Ibu, mohon tidak diteruskan kepada orang lain.',
         '',
       ]
