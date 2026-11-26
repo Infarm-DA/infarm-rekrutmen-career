@@ -59,7 +59,7 @@ export function masalahKontakHrd(isi: { email?: unknown; whatsapp?: unknown } = 
 export const TAMPILKAN_WHATSAPP: boolean = false;
 
 /** Kalimat netral saat kontak kosong / tidak terbaca — tanpa alamat atau nomor apa pun. */
-export const KALIMAT_TANPA_KONTAK = 'Silakan balas email undangan Anda untuk menghubungi tim rekrutmen.';
+export const KALIMAT_TANPA_KONTAK = 'Silakan balas email atau WhatsApp undangan Anda untuk menghubungi tim rekrutmen.';
 
 const BATAS_EMAIL = 254;
 
