@@ -137,7 +137,7 @@ export type RincianPipeline = {
   lampiran: { id: string; nama: string }[];
   tes: { selesai: number; total: number } | null;
   /** Terbaru dulu. `olehHrd` saja — nama HRD tidak ditampilkan (aturan riwayat tahap). */
-  riwayat: { keadaan: string; tujuan: string | null; pada: string; olehHrd: boolean }[];
+  riwayat: { keadaan: string; asal: string | null; tujuan: string | null; pada: string; olehHrd: boolean }[];
 };
 
 export async function bacaRincianPipeline(id: string, sekarang = new Date()): Promise<RincianPipeline | null> {
@@ -148,7 +148,7 @@ export async function bacaRincianPipeline(id: string, sekarang = new Date()): Pr
       position: { select: { name: true, jabatan: true, posisi: true } },
       attachments: { select: { id: true, filename: true } },
       testSession: { select: { attempts: { select: { status: true } } } },
-      riwayat: { orderBy: { terjadiPada: 'desc' }, select: { keadaan: true, tahapTujuan: true, terjadiPada: true, olehId: true } },
+      riwayat: { orderBy: { terjadiPada: 'desc' }, select: { keadaan: true, tahapAsal: true, tahapTujuan: true, terjadiPada: true, olehId: true } },
     },
   });
   if (!a) return null;
@@ -162,6 +162,6 @@ export async function bacaRincianPipeline(id: string, sekarang = new Date()): Pr
     tes: attempts.length
       ? { selesai: attempts.filter((x) => x.status !== 'NOT_STARTED' && x.status !== 'IN_PROGRESS').length, total: attempts.length }
       : null,
-    riwayat: a.riwayat.map((r) => ({ keadaan: r.keadaan, tujuan: r.tahapTujuan, pada: r.terjadiPada.toISOString(), olehHrd: r.olehId !== null })),
+    riwayat: a.riwayat.map((r) => ({ keadaan: r.keadaan, asal: r.tahapAsal, tujuan: r.tahapTujuan, pada: r.terjadiPada.toISOString(), olehHrd: r.olehId !== null })),
   };
 }

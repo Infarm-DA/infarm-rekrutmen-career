@@ -97,6 +97,29 @@ const LABEL_RIWAYAT: Record<string, string> = {
   tidak_hadir_dihapus: 'Tanda tidak hadir dihapus',
 };
 
+/**
+ * "Link dikirim" saja tidak menyebut link APA (permintaan pemilik 26 November 2026).
+ * Riwayat tidak menyimpan jenis link, tapi tahap asal → tujuan sudah membedakannya,
+ * sesuai penulis `link_terbit` (dicocokkan ke data staging, 26 Nov):
+ *  - Lolos CV → Lolos CV       : tautan prescreening lewat aplikasi (`terbitkanTautan`)
+ *  - Tes teknis → Tes teknis   : tautan tes teknis alur lama `/s/`
+ *  - Tes teknis → Psikotes     : "Tambahkan tes teknis ke link" (route lamaran)
+ *  - … → Psikotes (selain itu) : link tes psikotes (`terbitkanLinkTes`, juga Input lamaran)
+ *  - … → Interview             : formulir data diri (hanya tercatat kalau memindahkan tab)
+ * Pasangan lain jatuh ke label umum — tidak ditebak.
+ */
+function labelRiwayat(x: { keadaan: string; asal: string | null; tujuan: string | null }): string {
+  if (x.keadaan === 'link_terbit') {
+    if (x.tujuan === 'LOLOS_CV') return 'Link prescreening dikirim ke kandidat';
+    if (x.tujuan === 'TES_TEKNIS') return 'Link tes teknis dikirim ke kandidat';
+    if (x.tujuan === 'PSIKOTES') {
+      return x.asal === 'TES_TEKNIS' ? 'Tes teknis ditambahkan ke link tes kandidat' : 'Link tes psikotes dikirim ke kandidat';
+    }
+    if (x.tujuan === 'INTERVIEW') return 'Link formulir data diri dikirim ke kandidat';
+  }
+  return LABEL_RIWAYAT[x.keadaan] ?? x.keadaan.replace(/_/g, ' ');
+}
+
 const wib = (iso: string, tahun = false) =>
   new Date(iso).toLocaleString('id-ID', {
     day: 'numeric', month: 'short', ...(tahun ? { year: 'numeric' } : {}), hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta',
@@ -414,7 +437,7 @@ function Rincian({ r }: { r: NonNullable<Awaited<ReturnType<typeof bacaRincianPi
                 />
                 <div className="min-w-0 flex-1">
                   <div className="flex justify-between gap-3">
-                    <span className="font-semibold text-jendela-teks">{LABEL_RIWAYAT[x.keadaan] ?? x.keadaan.replace(/_/g, ' ')}</span>
+                    <span className="font-semibold text-jendela-teks">{labelRiwayat(x)}</span>
                     <span className="shrink-0 text-meta tabular-nums text-jendela-abu">{wib(x.pada)}</span>
                   </div>
                   <span className="mt-1 inline-block rounded-md bg-zinc-100 px-2 py-0.5 text-label font-semibold text-zinc-600">
