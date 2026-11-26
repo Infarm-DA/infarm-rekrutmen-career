@@ -445,6 +445,9 @@ export default function PenyuntingDokumen({
   // Formulir data diri: langkah dipotong `langkahForm()` — pemotong yang sama
   // dengan halaman kandidat (langkah pertama = isian baku + sebelum judul).
   const langkahP = peran === 'FORM' ? langkahForm(semuaPratinjau.pertanyaan) : [{ judul: null, dari: 0, sampai: semuaPratinjau.pertanyaan.length }];
+  // Sama dengan halaman kandidat (FormDataDiri): langkah pertama yang kosong digabung
+  // ke langkah berikutnya — isian baku tampil di langkah "Data pribadi".
+  if (peran === 'FORM' && langkahP.length > 1 && langkahP[0].sampai === langkahP[0].dari) langkahP.shift();
   const lp = Math.min(langkahPratinjau, langkahP.length - 1);
   const bagianPratinjau = {
     ...semuaPratinjau,

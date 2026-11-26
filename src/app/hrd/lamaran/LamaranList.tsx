@@ -5056,14 +5056,18 @@ export default function LamaranList({
                     );
                     // Sudah diisi → satu klik membuka jawabannya (26 Nov 2026):
                     // jendela Tinjau hasil langsung di tab Formulir data diri.
+                    // Tanpa sesi (link formulir dikirim sebelum jadwal ada): jendela
+                    // Tinjau jawaban, dengan tampilan formulir yang sama.
                     const sesi = rincianLamaran.testSessionId;
-                    if (rincianLamaran.screening.status !== 'SETUJU' || !sesi) return pil;
+                    const tautanId = rincianLamaran.screening.id;
+                    if (rincianLamaran.screening.status !== 'SETUJU') return pil;
                     return (
                       <button
                         type="button"
                         onClick={() => {
                           setRincianFor(null);
-                          void bukaHasil(sesi, rincianLamaran.tab, false, true);
+                          if (sesi) void bukaHasil(sesi, rincianLamaran.tab, false, true);
+                          else void bukaTinjauan(tautanId);
                         }}
                         title="Buka jawaban formulir data diri"
                         className="inline-flex items-center gap-1.5 rounded-md hover:opacity-80"

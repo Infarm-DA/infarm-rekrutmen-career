@@ -15,6 +15,7 @@ import IsiJawabanScreening, {
   PeringatanPosisi,
   saringBagian,
 } from './IsiJawabanScreening';
+import TampilanDataDiri from './TampilanDataDiri';
 import { type BarisJawaban } from '@/lib/screening-tampil';
 import { PESAN_GAGAL_MENYIMPAN, PESAN_KONEKSI_SIMPAN } from '@/lib/galat-klien';
 import { fetchAman } from '@/lib/fetch-aman';
@@ -204,7 +205,13 @@ export default function TinjauJawaban({
         cuma "tidak ada ujian" mempersempit yang memang dibaca, tanpa menambah
         keterangan yang tidak sudah disebut di daftar keterangan tautannya.
       */}
-      {adaUjian ? (
+      {b.jenis === 'FORM' && b.berjawaban ? (
+        // Formulir data diri (26 Nov 2026): tampilan yang SAMA dengan tab
+        // "Formulir data diri" di Tinjau hasil — per bagian, dilipat, daftar isi.
+        <div className="min-h-0 flex-1 overflow-y-auto px-7 py-5">
+          <TampilanDataDiri baris={b} />
+        </div>
+      ) : adaUjian ? (
         <div className="grid min-h-0 flex-1 grid-cols-1 divide-y divide-zinc-200 overflow-hidden lg:grid-cols-2 lg:divide-x lg:divide-y-0">
           <div className="min-h-0 overflow-y-auto px-7 py-5">
             <IsiJawabanScreening baris={b} bagian="FORM" />
