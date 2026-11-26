@@ -282,8 +282,22 @@ export default function Modal({
                 ? 'max-w-6xl'
                 : 'max-w-3xl'
         } ${
-          tinggiTetap ? 'flex max-h-[calc(100vh-2rem)] flex-col sm:max-h-[calc(100vh-4rem)]' : ''
-        } ${penuh ? 'h-[calc(100vh-2rem)] sm:h-[calc(100vh-4rem)]' : ''}`}
+          // Jarak atas = jarak bawah (26 Nov 2026, permintaan pemilik): batas
+          // tingginya = layar dikurangi DUA KALI jarak tepi lapisannya. Jendela
+          // lebar berjarak tepi tipis (p-2 / sm:p-4) — dulu batasnya tetap
+          // 100vh − 4rem, jadi jarak bawahnya tiga kali jarak atas.
+          tinggiTetap
+            ? lebar && lebar !== 'kecil'
+              ? 'my-auto flex max-h-[calc(100vh-1rem)] flex-col sm:max-h-[calc(100vh-2rem)]'
+              : 'my-auto flex max-h-[calc(100vh-2rem)] flex-col sm:max-h-[calc(100vh-4rem)]'
+            : ''
+        } ${
+          penuh
+            ? lebar && lebar !== 'kecil'
+              ? 'h-[calc(100vh-1rem)] sm:h-[calc(100vh-2rem)]'
+              : 'h-[calc(100vh-2rem)] sm:h-[calc(100vh-4rem)]'
+            : ''
+        }`}
       >
         <IdJudulModal.Provider value={idJudul}>
           {judul === undefined ? (

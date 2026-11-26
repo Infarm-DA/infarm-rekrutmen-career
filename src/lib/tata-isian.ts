@@ -18,7 +18,17 @@ export type KolomTes = 'birthDate' | 'gender' | 'lastEducation' | 'major';
 export type KunciBaku = 'nama' | 'email' | 'telepon';
 
 /** Satu baris ringkasan Periksa ulang: bagian-bagian bertoken, dipisah `pisah`. */
-export type BarisRingkas = { label: string; pisah?: string; bagian: string[]; kosong?: string; sensitif?: boolean };
+export type BarisRingkas = {
+  label: string;
+  pisah?: string;
+  bagian: string[];
+  kosong?: string;
+  sensitif?: boolean;
+  /** HRD: baris ini SUB-JUDUL ("Orang tua") — `bagian` diabaikan. */
+  sub?: boolean;
+  /** HRD: tempatkan kartu kelompok berulang berkode ini DI SINI; nol baris → `kosong` (kalau ada). */
+  kelompok?: string;
+};
 /** Rangkaian bertoken tanpa label (kepala bagian HRD, judul kartu). */
 export type Rangkai = { pisah?: string; bagian: string[]; kosong?: string };
 
@@ -87,6 +97,8 @@ export type Tata = {
   hrdBaris?: BarisRingkas[];
   /** HRD: bagian ini terbuka sejak awal. */
   hrdTerbuka?: boolean;
+  /** HRD (judul langkah tanpa hrdBaris): sub-judul di dalam langkah tidak digambar. */
+  hrdTanpaSub?: boolean;
   /** Kelompok tanpa isian wajib tetap menampilkan satu baris kosong sejak awal. */
   barisAwal?: boolean;
   /** Kata pada tombol tambah ("bahasa" → "+ Tambah bahasa"); bawaan = nama baris. */
@@ -111,8 +123,10 @@ function barisRingkas(v: unknown): BarisRingkas | undefined {
   const o = v as Record<string, unknown>;
   const label = teks(o.label, 80);
   const bagian = Array.isArray(o.bagian) ? o.bagian.filter((x): x is string => typeof x === 'string').slice(0, 10) : [];
-  if (!label || bagian.length === 0) return undefined;
-  return { label, pisah: typeof o.pisah === 'string' ? o.pisah.slice(0, 10) : undefined, bagian, kosong: teks(o.kosong, 120), sensitif: o.sensitif === true ? true : undefined };
+  const sub = o.sub === true ? true : undefined;
+  const kelompok = typeof o.kelompok === 'string' && POLA_KODE.test(o.kelompok) ? o.kelompok : undefined;
+  if (!label || (bagian.length === 0 && !sub && !kelompok)) return undefined;
+  return { label, pisah: typeof o.pisah === 'string' ? o.pisah.slice(0, 10) : undefined, bagian, kosong: teks(o.kosong, 120), sensitif: o.sensitif === true ? true : undefined, sub, kelompok };
 }
 function rangkai(v: unknown): Rangkai | undefined {
   if (!v || typeof v !== 'object') return undefined;
@@ -138,7 +152,7 @@ export function bacaTata(json: unknown): Tata | null {
     if (v) t[k] = v;
   }
   if (typeof o.kode === 'string' && POLA_KODE.test(o.kode)) t.kode = o.kode;
-  for (const k of ['kotakMuncul', 'sensitif', 'tandaiYa', 'barisAwal', 'bolehKosong', 'hrdTerbuka'] as const) if (o[k] === true) t[k] = true;
+  for (const k of ['kotakMuncul', 'sensitif', 'tandaiYa', 'barisAwal', 'bolehKosong', 'hrdTerbuka', 'hrdTanpaSub'] as const) if (o[k] === true) t[k] = true;
   const bs = daftarBaku(o.bakuSebelum);
   if (bs?.length) t.bakuSebelum = bs;
   const bd = daftarBaku(o.bakuSesudah);

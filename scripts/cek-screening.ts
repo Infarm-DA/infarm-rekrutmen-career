@@ -1763,7 +1763,12 @@ console.log('\nM1 — bulan & tahun, tautan bahan, petunjuk:');
   sama('server: sidik ditulis saat Kirim, dari titik waktu yang SAMA dengan agreedAt', tl3.includes('jawabanSidik,') && tl3.includes('agreedAt: dikirimPada,'), true);
   const rj = readFileSync('src/app/api/hrd/screening/jawaban/[id]/route.ts', 'utf8');
   sama('route HRD: sidik dihitung ulang dari baris tersimpan', rj.includes('keutuhanJawaban(') && rj.includes('getApiHrdUser()'), true);
-  sama('layar HRD: "✓ Jawaban utuh sejak dikirim" & peringatan merah', tdd.includes('Jawaban utuh sejak dikirim') && tdd.includes('Sidik jawaban TIDAK COCOK'), true);
+  sama('layar HRD: "✓ Jawaban utuh" & peringatan merah', tdd.includes('✓ Jawaban utuh') && tdd.includes('Sidik jawaban TIDAK COCOK'), true);
+  // Mockup M-01 (26 Nov 2026): semua bagian terbuka — tidak ada <details> lipat, tidak ada "Buka semua".
+  sama('layar HRD (M-01): semua bagian terbuka, tanpa lipatan & tanpa "Buka semua"', !tdd.includes('<details') && !tdd.includes('Buka semua'), true);
+  sama('layar HRD (M-01): isian opsional kosong ditulis "tidak diisi"', tdd.includes("const KOSONG_OPSIONAL = 'tidak diisi';"), true);
+  const kelSalah = isiDd.flatMap((p) => (p.tata?.hrdBaris ?? []).filter((x) => x.kelompok && !isiDd.some((q) => q.tata?.kode === x.kelompok && q.berulang)).map((x) => x.kelompok));
+  sama('skrip isi: setiap "kelompok" di hrdBaris merujuk kelompok berulang yang ada', kelSalah, []);
 
   // ---- 3f. Hak lihat ----
   sama('/u TETAP tidak memuat formulir data diri (putaran akhir)', !/FormDataDiri|TampilanDataDiri|jenis: 'FORM'/.test(readFileSync('src/app/u/[token]/page.tsx', 'utf8')), true);

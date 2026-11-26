@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   adalahJudul,
   kelompokBerulang,
@@ -11,7 +11,7 @@ import {
 } from '@/lib/screening';
 import { tampilBaris, tampilDatar } from '@/lib/syarat-tampil';
 import { waktuWib, type BarisJawaban } from '@/lib/screening-tampil';
-import { isiBarisRingkas, isiRangkai } from '@/lib/tata-isian';
+import { isiBarisRingkas, isiRangkai, type BarisRingkas } from '@/lib/tata-isian';
 import { pembacaBaris, pembacaRingkas } from '@/lib/ringkas-jawaban';
 import { bacaNomor } from '@/lib/whatsapp';
 import { KoreksiNama, KoreksiNomor } from './IsiJawabanScreening';
@@ -19,15 +19,15 @@ import { kelasTombol } from './Tombol';
 import { KELAS_ISIAN } from './Isian';
 
 /**
- * Formulir data diri sebagaimana dibaca HRD (26 November 2026, mockup F-10):
- * per langkah, bisa dilipat, daftar isi + cari di kiri, BARIS GABUNGAN
- * ("Tinggi / berat", "Status · agama · gol. darah"), ringkasan kecil di kepala
- * tiap bagian, kartu pekerjaan berjudul "PEKERJAAN 1 — PT … (FEB 2022 – OKT 2026)",
- * "Ya" di Latar belakang ditandai amber, isian sensitif berlabel.
+ * Formulir data diri sebagaimana dibaca HRD (mockup M-01, 26 November 2026):
+ * SEMUA bagian terbuka (tidak dilipat), satu kolom bacaan, label rapat; bilah
+ * alat menempel di atas berisi "✓ Jawaban utuh", Cari, Cetak / PDF, dan deret
+ * chip bagian (klik = lompat). Latar belakang ditampilkan lengkap ("Ya" amber),
+ * isian opsional yang kosong ditulis "tidak diisi".
  *
- * Susunannya DATA (`tata.hrdBaris`, `hrdRingkas`, `hrdJudulBaris`, `hrdTerbuka`,
- * `labelHrd`), dirujuk lewat KODE TETAP isian — bukan bunyi label. Bagian tanpa
- * `hrdBaris` menampilkan isiannya satu per satu (formulir lama tetap terbaca).
+ * Susunannya DATA (`tata.hrdBaris`, `hrdJudulBaris`, `labelHrd`, `hrdTanpaSub`),
+ * dirujuk lewat KODE TETAP isian — bukan bunyi label. Bagian tanpa `hrdBaris`
+ * menampilkan seluruh isiannya satu per satu (formulir lain tetap terbaca).
  *
  * Yang tampil hanya isian yang memang ditanyakan ke kandidat itu ("tampil hanya
  * jika…", aturan yang SAMA dengan halaman kandidat). Hanya layar HRD; /u tidak
@@ -36,10 +36,10 @@ import { KELAS_ISIAN } from './Isian';
 
 type P = BarisJawaban['pertanyaan'][number];
 type Entri =
-  | { jenis: 'baris'; label: string; nilai: string; sensitif: boolean; ya: boolean }
-  | { jenis: 'sub'; label: string }
-  | { jenis: 'kartu'; label: string };
+  | { jenis: 'baris'; label: string; nilai: string; sensitif: boolean; ya: boolean; redup: boolean }
+  | { jenis: 'sub'; label: string };
 
+const KOSONG_OPSIONAL = 'tidak diisi';
 const sensitif = (p: { tata?: { sensitif?: boolean } | null }) => p.tata?.sensitif === true;
 const labelHrd = (p: P) => p.tata?.labelHrd ?? p.label;
 
@@ -94,6 +94,7 @@ export default function TampilanDataDiri({
   const kelompok = useMemo(() => kelompokBerulang(semua), [semua]);
   const anggota = useMemo(() => new Set([...kelompok.values()].flatMap((k) => k.anggota)), [kelompok]);
   const perId = useMemo(() => new Map(semua.map((p) => [p.id, p])), [semua]);
+  const perKode = useMemo(() => new Map(semua.filter((p) => p.tata?.kode).map((p) => [p.tata!.kode!, p])), [semua]);
   const datarNilai = useMemo(() => new Map(semua.map((p) => [p.id, bacaNilai(b.jawaban, p.id)])), [semua, b.jawaban]);
   const tampil = useMemo(() => tampilDatar(semua, datarNilai), [semua, datarNilai]);
 
@@ -134,7 +135,6 @@ export default function TampilanDataDiri({
         const datar = l.isi.filter((p) => tampil.has(p.id) && !adalahJudul(p.bentuk) && !anggota.has(p.id));
         const yt = datar.filter((p) => p.bentuk === 'YA_TIDAK' && p.tata?.tampil !== 'centang');
         const jumlahYa = latar ? yt.filter((p) => datarNilai.get(p.id) === 'YA').length : 0;
-        let jumlahBaris = 0;
         const ambil = (tok: string) => {
           if (tok === 'ya') return String(yt.filter((p) => datarNilai.get(p.id) === 'YA').length);
           if (tok === 'yt') return String(yt.length);
@@ -142,26 +142,77 @@ export default function TampilanDataDiri({
           if (tok === 'total') return String(datar.length);
           return ambilUmum(tok);
         };
+        const sudahDitempatkan = new Set<string>();
+
+        /** Kartu satu kelompok berulang: tiap baris jadi satu baris bacaan, atau sub-judul + baris (hrdBaris kelompok). */
+        const tempatkanKelompok = (judul: P, kosongTeks?: string, labelKosong?: string) => {
+          const k = kelompok.get(judul.id);
+          if (!k) return;
+          sudahDitempatkan.add(judul.id);
+          // Tersembunyi syarat (mis. "Saya belum pernah bekerja") = nol baris: teks kosongnya tetap ditulis.
+          const rows = tampil.has(judul.id) ? bacaBaris(b.jawaban, judul.id) : [];
+          if (rows.length === 0) {
+            if (kosongTeks) daftar.push({ jenis: 'baris', label: labelKosong ?? judul.label, nilai: kosongTeks, sensitif: false, ya: false, redup: true });
+            return;
+          }
+          const ang = k.anggota.map((id) => perId.get(id)).filter((x): x is P => Boolean(x));
+          const t = judul.tata;
+          const kata = t?.namaBaris ?? judul.label.trim().split(/\s+/)[0] ?? 'Baris';
+          rows.forEach((r, i) => {
+            const vis = tampilBaris(ang, r, tampil);
+            const ambilB = pembacaBaris(ang, r, vis, ambil);
+            const nama = `${kata} ${i + 1}`;
+            if (t?.hrdBaris || t?.hrdJudulBaris) {
+              const judulK = t.hrdJudulBaris ? isiRangkai(t.hrdJudulBaris, ambilB) : null;
+              daftar.push({ jenis: 'sub', label: judulK ? `${nama} — ${judulK}` : nama });
+              for (const rr of t.hrdBaris ?? []) {
+                const nilai = isiBarisRingkas(rr, ambilB);
+                if (nilai === null) continue;
+                daftar.push({ jenis: 'baris', label: rr.label, nilai, sensitif: rr.sensitif === true, ya: false, redup: nilai === rr.kosong });
+              }
+            } else {
+              const bagian = ang
+                .filter((q) => vis.has(q.id) && !kosong(r.get(q.id)))
+                .map((q) => (q.bentuk === 'YA_TIDAK' ? `${labelHrd(q).replace(/\?$/, '')}: ${tulis(q, r.get(q.id))}` : tulis(q, r.get(q.id))));
+              daftar.push({
+                jenis: 'baris',
+                label: nama,
+                nilai: bagian.join(' · ') || '—',
+                sensitif: ang.some((q) => sensitif(q) && vis.has(q.id) && !kosong(r.get(q.id))),
+                ya: false,
+                redup: false,
+              });
+            }
+          });
+        };
 
         // ---- isian datar ----
         if (tj?.hrdBaris) {
-          for (const r of tj.hrdBaris) {
+          for (const r of tj.hrdBaris as BarisRingkas[]) {
+            if (r.sub) {
+              daftar.push({ jenis: 'sub', label: r.label });
+              continue;
+            }
+            if (r.kelompok) {
+              const j = perKode.get(r.kelompok);
+              if (j) tempatkanKelompok(j, r.kosong, r.label);
+              continue;
+            }
             const nilai = isiBarisRingkas(r, ambil);
             if (nilai === null) continue;
-            daftar.push({ jenis: 'baris', label: r.label, nilai, sensitif: r.sensitif === true, ya: false });
+            daftar.push({ jenis: 'baris', label: r.label, nilai, sensitif: r.sensitif === true, ya: false, redup: nilai === r.kosong });
           }
         } else {
           const digabung = new Set<string>();
-          const tidakLain: P[] = [];
           for (const p of l.isi) {
             if (anggota.has(p.id) || !tampil.has(p.id) || digabung.has(p.id)) continue;
             if (adalahJudul(p.bentuk)) {
-              if (p.subBagian && !kelompok.has(p.id) && p.tata?.gayaJudul !== 'kosong' && !latar) daftar.push({ jenis: 'sub', label: p.label });
+              if (p.subBagian && !kelompok.has(p.id) && p.tata?.gayaJudul !== 'kosong' && !tj?.hrdTanpaSub) daftar.push({ jenis: 'sub', label: p.label });
               continue;
             }
             const n = datarNilai.get(p.id) ?? null;
             if (kosong(n)) {
-              if (p.wajib) daftar.push({ jenis: 'baris', label: labelHrd(p), nilai: '— kosong', sensitif: sensitif(p), ya: false });
+              daftar.push({ jenis: 'baris', label: labelHrd(p), nilai: p.wajib ? '— kosong' : KOSONG_OPSIONAL, sensitif: sensitif(p), ya: false, redup: true });
               continue;
             }
             let nilai = tulis(p, n);
@@ -175,80 +226,29 @@ export default function TampilanDataDiri({
               });
               if (tambahan.length) nilai = `${nilai} — ${tambahan.join(' · ')}`;
               ya = latar && n === 'YA';
-              // Latar belakang (mockup F-10): "Ya" & isian sensitif satu per satu, sisanya "N pertanyaan lain".
-              if (latar && !ya && !sensitif(p) && p.tata?.tampil !== 'centang') {
-                tidakLain.push(p);
-                continue;
-              }
             }
-            if (p.bentuk === 'PERSETUJUAN' && b.dijawabPada) nilai = `${nilai} ${waktuWib(b.dijawabPada)}`;
-            daftar.push({ jenis: 'baris', label: labelHrd(p), nilai, sensitif: sensitif(p), ya });
-          }
-          if (tidakLain.length) {
-            const semuaTidak = tidakLain.every((p) => datarNilai.get(p.id) === 'TIDAK');
-            daftar.push({
-              jenis: 'baris',
-              label: `${tidakLain.length} pertanyaan lain`,
-              nilai: semuaTidak ? 'Tidak' : tidakLain.map((p) => `${labelHrd(p)}: ${tulis(p, datarNilai.get(p.id))}`).join(' · '),
-              sensitif: false,
-              ya: false,
-            });
+            if (p.bentuk === 'PERSETUJUAN' && b.dijawabPada) nilai = `✓ Disetujui ${waktuWib(b.dijawabPada)}`;
+            daftar.push({ jenis: 'baris', label: labelHrd(p), nilai, sensitif: sensitif(p), ya, redup: false });
           }
         }
 
-        // ---- kelompok berulang: satu kartu per baris ----
-        for (const p of l.isi) {
-          const k = kelompok.get(p.id);
-          if (!k || !tampil.has(p.id)) continue;
-          const rows = bacaBaris(b.jawaban, p.id);
-          jumlahBaris += rows.length;
-          if (rows.length === 0) continue;
-          const ang = k.anggota.map((id) => perId.get(id)).filter((x): x is P => Boolean(x));
-          const t = p.tata;
-          const kata = t?.namaBaris ?? p.label.trim().split(/\s+/)[0] ?? 'Baris';
-          rows.forEach((r, i) => {
-            const vis = tampilBaris(ang, r, tampil);
-            const ambilB = pembacaBaris(ang, r, vis, ambil);
-            const nama = `${kata} ${i + 1}`;
-            if (t?.hrdBaris || t?.hrdJudulBaris) {
-              const judulK = t.hrdJudulBaris ? isiRangkai(t.hrdJudulBaris, ambilB) : null;
-              daftar.push({ jenis: 'kartu', label: judulK ? `${nama} — ${judulK}` : nama });
-              for (const rr of t.hrdBaris ?? []) {
-                const nilai = isiBarisRingkas(rr, ambilB);
-                if (nilai === null) continue;
-                daftar.push({ jenis: 'baris', label: rr.label, nilai, sensitif: rr.sensitif === true, ya: false });
-              }
-            } else {
-              const bagian = ang
-                .filter((q) => vis.has(q.id) && !kosong(r.get(q.id)))
-                .map((q) => (q.bentuk === 'YA_TIDAK' ? `${labelHrd(q).replace(/\?$/, '')}: ${tulis(q, r.get(q.id))}` : tulis(q, r.get(q.id))));
-              daftar.push({
-                jenis: 'baris',
-                label: nama,
-                nilai: bagian.join(' · ') || '—',
-                sensitif: ang.some((q) => sensitif(q) && vis.has(q.id) && !kosong(r.get(q.id))),
-                ya: false,
-              });
-            }
-          });
-        }
+        // ---- kelompok berulang yang belum ditempatkan hrdBaris ----
+        for (const p of l.isi) if (kelompok.has(p.id) && !sudahDitempatkan.has(p.id)) tempatkanKelompok(p);
 
-        const terisi = datar.filter((p) => !kosong(datarNilai.get(p.id))).length;
-        const ringkas = tj?.hrdRingkas ? (isiRangkai(tj.hrdRingkas, ambil) ?? '') : jumlahYa ? '' : `${terisi} isian`;
-        return { daftar, jumlahYa, jumlahBaris, ringkas };
+        return { daftar, jumlahYa };
       }),
-    [langkah, anggota, tampil, kelompok, perId, b.jawaban, b.dijawabPada, datarNilai, ambilUmum],
+    [langkah, anggota, tampil, kelompok, perId, perKode, b.jawaban, b.dijawabPada, datarNilai, ambilUmum],
   );
 
-  const bawaanBuka = (i: number) => {
-    const tj = langkah[i].judulP?.tata;
-    if (tj && 'hrdTerbuka' in tj) return tj.hrdTerbuka === true;
-    return i === 0 || /pekerjaan|latar belakang/i.test(langkah[i].judul);
-  };
-  const [buka, setBuka] = useState<boolean[]>(() => langkah.map((_, i) => bawaanBuka(i)));
   const [cari, setCari] = useState('');
+  const [aktif, setAktif] = useState(0);
   const q = cari.trim().toLowerCase();
-  const semuaTerbuka = buka.every(Boolean);
+  const akar = useRef<HTMLDivElement>(null);
+
+  function lompat(i: number) {
+    setAktif(i);
+    akar.current?.querySelector(`#dd-${b.id}-${i}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 
   function cetak() {
     const w = window.open('', '_blank');
@@ -257,17 +257,17 @@ export default function TampilanDataDiri({
     const isi = langkah
       .map(
         (l, i) =>
-          `<h2>${i + 1}. ${esc(l.judul)}${isiLangkah[i].ringkas ? ` <span class="r">${esc(isiLangkah[i].ringkas)}</span>` : ''}</h2><table>${isiLangkah[i].daftar
+          `<h2>${i + 1}. ${esc(l.judul)}</h2><table>${isiLangkah[i].daftar
             .map((x) =>
               x.jenis === 'baris'
-                ? `<tr><td class="l">${esc(x.label)}${x.sensitif ? ' <span class="s">sensitif</span>' : ''}</td><td${x.ya ? ' class="y"' : ''}>${esc(x.nilai)}</td></tr>`
+                ? `<tr><td class="l">${esc(x.label)}${x.sensitif ? ' <span class="s">sensitif</span>' : ''}</td><td class="${x.ya ? 'y' : x.redup ? 'r' : ''}">${esc(x.nilai)}</td></tr>`
                 : `<tr><th colspan="2" class="sub">${esc(x.label)}</th></tr>`,
             )
             .join('')}</table>`,
       )
       .join('');
     w.document.write(
-      `<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Formulir data diri — ${esc(b.diisi.nama ?? '')}</title><style>body{font-family:system-ui,sans-serif;font-size:12px;color:#1a1a1a;margin:24px}h1{font-size:18px;margin:0}p.k{color:#6b7280;margin:2px 0 14px}h2{font-size:13px;margin:16px 0 6px;color:#00652d}h2 .r{font-weight:400;font-size:11px;color:#6b7280}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #e4e4e7;padding:4px 6px;text-align:left;vertical-align:top}td.l{color:#6b7280;width:240px}td.y{color:#92400e;font-weight:600}.s{font-size:10px;background:#efe7e2;color:#6b4e3d;border-radius:4px;padding:0 4px}th.sub{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#6b4e3d;padding-top:8px}</style></head><body><h1>Formulir data diri — ${esc(b.diisi.nama ?? '')}</h1><p class="k">Rahasia · dikirim ${esc(waktuWib(b.dijawabPada))}${b.keutuhan === 'UTUH' ? ' · ✓ jawaban utuh sejak dikirim' : b.keutuhan === 'BERUBAH' ? ' · ⚠ SIDIK JAWABAN TIDAK COCOK' : ''}</p>${isi}</body></html>`,
+      `<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Formulir data diri — ${esc(b.diisi.nama ?? '')}</title><style>body{font-family:system-ui,sans-serif;font-size:12px;color:#1a1a1a;margin:24px}h1{font-size:18px;margin:0}p.k{color:#6b7280;margin:2px 0 14px}h2{font-size:13px;margin:16px 0 6px;color:#00652d}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #e4e4e7;padding:4px 6px;text-align:left;vertical-align:top}td.l{color:#6b7280;width:220px}td.y{color:#92400e;font-weight:600}td.r{color:#a1a1aa}.s{font-size:10px;background:#efe7e2;color:#6b4e3d;border-radius:4px;padding:0 4px}th.sub{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#6b4e3d;padding-top:8px}</style></head><body><h1>Formulir data diri — ${esc(b.diisi.nama ?? '')}</h1><p class="k">Rahasia · dikirim ${esc(waktuWib(b.dijawabPada))}${b.keutuhan === 'UTUH' ? ' · ✓ jawaban utuh sejak dikirim' : b.keutuhan === 'BERUBAH' ? ' · ⚠ SIDIK JAWABAN TIDAK COCOK' : ''}</p>${isi}</body></html>`,
     );
     w.document.close();
     w.focus();
@@ -275,115 +275,93 @@ export default function TampilanDataDiri({
   }
 
   return (
-    <div className="space-y-3">
+    <div ref={akar}>
       <KoreksiNomor baris={b} pakaiNomor={pakaiNomor} />
       <KoreksiNama baris={b} pakaiNama={pakaiNama} />
       {b.keutuhan === 'BERUBAH' && (
-        <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-isi font-semibold text-rose-800" role="alert">
+        <p className="mb-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-isi font-semibold text-rose-800" role="alert">
           ⚠ Sidik jawaban TIDAK COCOK — isi jawaban di database berubah sesudah dikirim kandidat. Jangan dipakai sebelum diperiksa admin.
         </p>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-meta text-tinta-redup">
-          {b.keutuhan === 'UTUH' ? (
-            <span className="font-semibold text-brand-700">✓ Jawaban utuh sejak dikirim {waktuWib(b.dijawabPada)}</span>
-          ) : (
-            <>Formulir dikirim {waktuWib(b.dijawabPada)}</>
-          )}{' '}
-          · hanya untuk HRD, tidak ikut ke Lembar kandidat user.
-        </p>
-        <div className="flex gap-2">
-          <button type="button" onClick={() => setBuka(langkah.map(() => !semuaTerbuka))} className={kelasTombol('sekunder', 'kecil')}>
-            {semuaTerbuka ? 'Tutup semua' : 'Buka semua'}
-          </button>
-          <button type="button" onClick={cetak} className={kelasTombol('sekunder', 'kecil')}>
-            Cetak / PDF
-          </button>
-        </div>
-      </div>
 
-      <div className="grid gap-4 lg:grid-cols-[240px_minmax(0,1fr)]">
-        <nav className="h-fit rounded-[10px] border border-zinc-100 bg-white p-3 text-isi lg:sticky lg:top-0" aria-label="Daftar isi formulir">
-          <input value={cari} onChange={(e) => setCari(e.target.value)} placeholder="Cari di jawaban…" className={`${KELAS_ISIAN} mb-2 w-full`} />
+      {/* Bilah alat menempel (mockup M-01): status · cari · cetak, lalu chip bagian. */}
+      <div className="sticky top-0 z-10 -mx-1 border-b border-zinc-100 bg-white px-1 pb-2.5 pt-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="text-isi">
+            {b.keutuhan === 'UTUH' ? (
+              <span className="font-semibold text-brand-700">✓ Jawaban utuh</span>
+            ) : (
+              <span className="font-semibold text-tinta">Formulir data diri</span>
+            )}
+            <span className="text-tinta-redup"> · dikirim {waktuWib(b.dijawabPada)}</span>
+          </p>
+          <div className="ml-auto flex w-full gap-2 sm:w-auto">
+            <input value={cari} onChange={(e) => setCari(e.target.value)} placeholder="Cari di jawaban…" className={`${KELAS_ISIAN} w-full sm:w-56`} />
+            <button type="button" onClick={cetak} className={kelasTombol('sekunder', 'kecil')}>
+              Cetak / PDF
+            </button>
+          </div>
+        </div>
+        <nav className="mt-2 flex flex-wrap gap-1.5" aria-label="Bagian formulir">
           {langkah.map((l, i) => (
-            <a
+            <button
               key={i}
-              href={`#dd-${b.id}-${i}`}
-              onClick={() => setBuka((x) => x.map((v, j) => (j === i ? true : v)))}
-              className={`flex items-center justify-between gap-2 rounded-md px-1.5 py-1 ${buka[i] ? 'bg-brand-50 font-medium text-brand-800' : 'text-zinc-600'} hover:bg-brand-50`}
+              type="button"
+              onClick={() => lompat(i)}
+              className={`rounded-full border px-2.5 py-0.5 text-meta ${aktif === i ? 'border-brand-200 bg-brand-25 font-semibold text-brand-800' : 'border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300'}`}
             >
-              <span>
-                {i + 1} {l.judul}
-              </span>
-              {isiLangkah[i].jumlahYa > 0 ? (
-                <span className="rounded-full bg-amber-100 px-1.5 text-[11px] font-semibold text-amber-800" title='Dijawab "Ya"'>
-                  {isiLangkah[i].jumlahYa}
-                </span>
-              ) : isiLangkah[i].jumlahBaris > 0 ? (
-                <span className="text-meta text-tinta-redup">{isiLangkah[i].jumlahBaris}</span>
-              ) : null}
-            </a>
+              {l.judul}
+              {isiLangkah[i].jumlahYa > 0 && (
+                <span className="ml-1 rounded-full bg-amber-100 px-1.5 text-[11px] font-bold text-amber-800">{isiLangkah[i].jumlahYa} Ya</span>
+              )}
+            </button>
           ))}
         </nav>
+      </div>
 
-        <div>
-          {langkah.map((l, i) => {
-            const daftar = q ? isiLangkah[i].daftar.filter((x) => x.jenis === 'baris' && (x.label + ' ' + x.nilai).toLowerCase().includes(q)) : isiLangkah[i].daftar;
-            if (q && daftar.length === 0) return null;
-            return (
-              <details
-                key={i}
-                id={`dd-${b.id}-${i}`}
-                open={q ? true : buka[i]}
-                onToggle={(e) => {
-                  const t = (e.currentTarget as HTMLDetailsElement).open;
-                  if (!q) setBuka((x) => x.map((v, j) => (j === i ? t : v)));
-                }}
-                className="mb-2.5 rounded-[10px] border border-zinc-200 bg-white"
-              >
-                <summary className="flex cursor-pointer list-none items-center gap-2.5 px-3.5 py-2.5 font-semibold text-tinta">
-                  {i + 1}. {l.judul}
-                  {isiLangkah[i].jumlahYa > 0 && (
-                    <span className="rounded-full bg-amber-100 px-2 py-px text-[11px] font-semibold text-amber-800">
-                      {isiLangkah[i].jumlahYa} dijawab &quot;Ya&quot;
-                    </span>
-                  )}
-                  <span className="ml-auto text-meta font-normal text-tinta-redup">{isiLangkah[i].ringkas}</span>
-                </summary>
-                <dl className="m-0 grid gap-x-4 gap-y-1.5 px-3.5 pb-3.5 pt-1 text-isi sm:grid-cols-[minmax(150px,38%)_1fr]">
-                  {daftar.length === 0 && <dd className="col-span-full m-0 text-tinta-redup">Tidak ada isian yang dijawab di bagian ini.</dd>}
-                  {daftar.map((x, j) =>
-                    x.jenis !== 'baris' ? (
-                      <div
-                        key={j}
-                        className={`col-span-full mt-2 border-t border-zinc-100 pt-2 text-label font-semibold uppercase tracking-label ${x.jenis === 'kartu' ? 'text-soil-700' : 'text-soil'}`}
-                      >
+      <div className="mx-auto max-w-[920px]">
+        {langkah.map((l, i) => {
+          const daftar = q ? isiLangkah[i].daftar.filter((x) => x.jenis === 'baris' && (x.label + ' ' + x.nilai).toLowerCase().includes(q)) : isiLangkah[i].daftar;
+          if (q && daftar.length === 0) return null;
+          return (
+            <section key={i} id={`dd-${b.id}-${i}`} className="scroll-mt-28 border-b border-zinc-100 pb-2 pt-5 last:border-b-0">
+              <h3 className="mb-2 flex items-center gap-2 text-[15px] font-bold text-tinta">
+                <span className="grid h-[22px] w-[22px] place-items-center rounded-full bg-brand-25 font-sans text-meta text-brand-800">{i + 1}</span>
+                {l.judul}
+                {isiLangkah[i].jumlahYa > 0 && (
+                  <span className="rounded-full bg-amber-100 px-2 py-px text-[11px] font-semibold text-amber-800">{isiLangkah[i].jumlahYa} dijawab Ya</span>
+                )}
+              </h3>
+              <dl className="m-0 grid text-isi sm:grid-cols-[210px_1fr]">
+                {daftar.length === 0 && <dd className="col-span-full m-0 py-2 text-tinta-redup">Tidak ada isian di bagian ini.</dd>}
+                {daftar.map((x, j) =>
+                  x.jenis === 'sub' ? (
+                    <div key={j} className="col-span-full pb-1 pt-3.5 text-label font-bold uppercase tracking-label text-soil">
+                      {x.label}
+                    </div>
+                  ) : (
+                    <div key={j} className="contents">
+                      <dt className="border-t border-zinc-50 pr-4 pt-2 text-tinta-redup sm:py-[7px]">
                         {x.label}
-                      </div>
-                    ) : (
-                      <div key={j} className="contents">
-                        <dt className="text-tinta-redup">
-                          {x.label}
-                          {x.sensitif && <span className="ml-1.5 rounded-md bg-soil-100 px-1.5 py-px text-[11px] font-medium text-soil-700">sensitif</span>}
-                        </dt>
-                        <dd className={`m-0 min-w-0 break-words ${x.nilai.startsWith('—') ? 'text-tinta-redup' : 'text-tinta'}`}>
-                          {x.ya ? (
-                            <>
-                              <span className="font-semibold text-amber-800">Ya</span>
-                              {x.nilai.slice(2)}
-                            </>
-                          ) : (
-                            x.nilai
-                          )}
-                        </dd>
-                      </div>
-                    ),
-                  )}
-                </dl>
-              </details>
-            );
-          })}
-        </div>
+                        {x.sensitif && <span className="ml-1.5 rounded bg-soil-100 px-1.5 py-px align-[1px] text-[10.5px] font-medium text-soil-700">sensitif</span>}
+                      </dt>
+                      <dd className={`m-0 min-w-0 break-words pb-2 sm:border-t sm:border-zinc-50 sm:py-[7px] ${x.redup ? 'text-zinc-400' : 'text-tinta'}`}>
+                        {x.ya ? (
+                          <>
+                            <span className="font-bold text-amber-800">Ya</span>
+                            {x.nilai.slice(2)}
+                          </>
+                        ) : (
+                          x.nilai
+                        )}
+                      </dd>
+                    </div>
+                  ),
+                )}
+              </dl>
+            </section>
+          );
+        })}
       </div>
     </div>
   );
