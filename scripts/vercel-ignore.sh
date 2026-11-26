@@ -26,10 +26,14 @@
 # interview-ringkas sempat di-build untuk uji Preview rilis 1 + 2 (6-26 November
 # 2026), lalu dikeluarkan lagi 26 November 2026 (P8 rencana hari rilis), sebelum
 # merge ke main. kandidat-dashboard-preview sudah dikeluarkan 24 November 2026.
+#
+# interview-ringkas DIBUKA LAGI 26 November 2026 (izin pemilik) sebagai branch
+# PREVIEW tetap. Alur: localhost -> Preview (interview-ringkas) -> Production
+# (main); push ke salah satunya hanya atas permintaan pemilik.
 
 cabang="${VERCEL_GIT_COMMIT_REF:-}"
 case "$cabang" in
-  ""|main) ;;
+  ""|main|interview-ringkas) ;;
   *)
     echo "vercel-ignore: branch '$cabang' bukan main -> LEWATI"
     exit 0
