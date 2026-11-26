@@ -22,7 +22,9 @@ import type { BarisRingkas, Rangkai, Tata } from '../src/lib/tata-isian';
 export const JUDUL_FORMULIR = 'Formulir Data Diri Kandidat';
 /** Judul lama dokumen yang SAMA — dikenali skrip supaya tidak membuat dokumen kedua (diganti 26 Nov 2026). */
 export const JUDUL_LAMA = ['Formulir Data Diri Lengkap'];
-export const NAMA_JENIS = 'Data diri lengkap';
+export const NAMA_JENIS = 'Data Diri Kandidat';
+/** Nama lama jenis yang SAMA — diganti namanya, bukan dibuatkan jenis kedua (26 Nov 2026). */
+export const NAMA_JENIS_LAMA = ['Data diri lengkap'];
 
 /** Teks pernyataan — persis kalimat pemilik. */
 export const PERNYATAAN =

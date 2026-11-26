@@ -79,7 +79,7 @@ async function siapkanSasaran() {
 
 async function utama() {
   await siapkanSasaran();
-  const { isiFormulirDataDiri, JUDUL_FORMULIR, JUDUL_LAMA, NAMA_JENIS } = await import('./_formulir-data-diri-isi');
+  const { isiFormulirDataDiri, JUDUL_FORMULIR, JUDUL_LAMA, NAMA_JENIS, NAMA_JENIS_LAMA } = await import('./_formulir-data-diri-isi');
   const { periksaFormTerbit, slugJenisForm, adalahJudul, nomorPertanyaan } = await import('../src/lib/screening');
 
   const pertanyaan = isiFormulirDataDiri();
@@ -121,7 +121,14 @@ async function utama() {
   });
   if (!oleh) berhenti(pengubah ? `Akun HRD ${pengubah} tidak ditemukan.` : 'Tidak ada akun ADMIN aktif — sebutkan --oleh <email>.');
 
-  const jenis = await prisma.jenisFormScreening.findFirst({ where: { slug: slugJenisForm(NAMA_JENIS) }, select: { id: true } });
+  // Jenis dicari lewat nama baru ATAU nama lama: yang lama diganti namanya (baris yang sama),
+  // supaya form tetap di jenisnya dan tidak muncul jenis kedua.
+  const jenis = await prisma.jenisFormScreening.findFirst({
+    where: { slug: { in: [NAMA_JENIS, ...NAMA_JENIS_LAMA].map(slugJenisForm) } },
+    orderBy: { createdAt: 'asc' },
+    select: { id: true, nama: true },
+  });
+  const gantiNamaJenis = jenis !== null && jenis.nama !== NAMA_JENIS;
   const ada = await prisma.screeningForm.findFirst({
     // Judul lama ikut dikenali: dokumen yang sama diberi versi baru berjudul baru, bukan dokumen kedua.
     where: { judul: { in: [JUDUL_FORMULIR, ...JUDUL_LAMA] }, peran: 'FORM', akarId: null, arsipPada: null },
@@ -137,18 +144,20 @@ async function utama() {
     ? await prisma.screeningForm.findFirst({ where: { OR: [{ id: ada.id }, { akarId: ada.id }], publishedAt: null }, select: { updatedAt: true } })
     : null;
 
-  console.log(`Jenis "${NAMA_JENIS}": ${jenis ? 'sudah ada' : 'akan dibuat'}.`);
+  console.log(`Jenis "${NAMA_JENIS}": ${!jenis ? 'akan dibuat' : gantiNamaJenis ? `ada sebagai "${jenis.nama}" — akan diganti namanya` : 'sudah ada'}.`);
+  let isiSama = false;
   if (ada) {
     const sama =
       berlaku !== null &&
       berlaku.judul === JUDUL_FORMULIR &&
       berlaku.pertanyaan.length === pertanyaan.length &&
       berlaku.pertanyaan.every((p, i) => sidikBaris(p) === sidikBaris(pertanyaan[i]));
+    isiSama = sama;
     console.log(
       `Dokumen sudah ada (${ada.id}), versi berlaku: ${berlaku?.version ?? 'belum ada'} — isi ${sama ? 'SAMA dengan berkas' : 'BERBEDA dari berkas'}.`,
     );
-    if (sama || !perbarui) {
-      console.log(sama ? 'Tidak ada yang perlu ditulis.' : 'Tidak ditulis. Pakai --perbarui untuk menerbitkan versi baru dari berkas.');
+    if ((sama && !gantiNamaJenis) || !perbarui) {
+      console.log(sama && !gantiNamaJenis ? 'Tidak ada yang perlu ditulis.' : 'Tidak ditulis. Pakai --perbarui untuk menerbitkan versi baru dari berkas.');
       await prisma.$disconnect();
       return;
     }
@@ -163,7 +172,16 @@ async function utama() {
     return;
   }
 
-  const jenisId = jenis?.id ?? (await store.buatJenisForm(NAMA_JENIS, 'Formulir data diri lengkap untuk kandidat interview.')).id;
+  if (jenis && gantiNamaJenis) {
+    await prisma.jenisFormScreening.update({ where: { id: jenis.id }, data: { nama: NAMA_JENIS, slug: slugJenisForm(NAMA_JENIS) } });
+    console.log(`✓ Jenis "${jenis.nama}" diganti namanya jadi "${NAMA_JENIS}".`);
+  }
+  if (isiSama) {
+    console.log('Isi formulir sudah sama dengan berkas — tidak ada versi baru.');
+    await prisma.$disconnect();
+    return;
+  }
+  const jenisId = jenis?.id ?? (await store.buatJenisForm(NAMA_JENIS, 'Formulir Data Diri Kandidat untuk kandidat interview.')).id;
   const akar = ada ?? (await store.buatForm(oleh.id, { jenisId, judul: JUDUL_FORMULIR, peran: 'FORM' }));
   const drafSekarang = ada ? draf : await prisma.screeningForm.findUnique({ where: { id: akar.id }, select: { updatedAt: true } });
   const hasil = await store.simpanDokumen(akar.id, oleh.id, {
