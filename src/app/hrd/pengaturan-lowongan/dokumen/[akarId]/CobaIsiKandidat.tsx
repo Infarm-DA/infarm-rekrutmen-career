@@ -13,6 +13,7 @@ import {
   type PeranForm,
 } from '@/lib/screening';
 import { susunBarisJawaban, type BarisMentah } from '@/lib/screening-tampil';
+import { BATAS_FORMULIR_LENGKAP, JUDUL_FORMULIR_LENGKAP } from '@/lib/profil-kandidat';
 import { IsiBagian, type FormBagian, type Pertanyaan } from '@/app/s/[token]/FormScreeningKandidat';
 import { KartuIsianBaku, KartuJawaban } from '../../../_ui/IsiJawabanScreening';
 import { KELAS_ISIAN } from '../../../_ui/Isian';
@@ -222,10 +223,18 @@ export default function CobaIsiKandidat({
               <div className="mx-auto max-w-2xl p-4 sm:p-6">
                 <div className="space-y-5 rounded-xl border border-zinc-100 bg-white p-5 shadow-kartu">
                   <div>
-                    <h1 className="text-judul-modal font-bold text-tinta">{TANPA_NASKAH.judul}</h1>
+                    {/* Judul & batas = halaman kandidat asli (FormScreeningKandidat): formulir
+                        data diri berjudul sendiri dan berbatas "sebelum interview". */}
+                    <h1 className="text-judul-modal font-bold text-tinta">{dataDiri ? JUDUL_FORMULIR_LENGKAP : TANPA_NASKAH.judul}</h1>
                     <p className="mt-1 text-dasar text-tinta-redup">
-                      Isi paling lambat <strong>(tanggal batas link)</strong>. Sesudah itu link ini tidak bisa dibuka
-                      lagi.
+                      {dataDiri ? (
+                        BATAS_FORMULIR_LENGKAP
+                      ) : (
+                        <>
+                          Isi paling lambat <strong>(tanggal batas link)</strong>. Sesudah itu link ini tidak bisa dibuka
+                          lagi.
+                        </>
+                      )}
                     </p>
                     {langkah.length > 1 && (
                       <>

@@ -46,6 +46,12 @@
 
 export const JUDUL_FORMULIR_SINGKAT = 'Formulir data diri singkat';
 export const JUDUL_FORMULIR_LENGKAP = 'Formulir data diri lengkap';
+/**
+ * Batas mengisi formulir data diri lengkap di halaman kandidat (26 November 2026,
+ * keputusan HRD) — bunyinya sama dengan email undangan interview. Link tetap hidup
+ * 14 hari; kalimat ini sengaja lebih pendek, tidak pernah lebih panjang.
+ */
+export const BATAS_FORMULIR_LENGKAP = 'Isi sebelum interview berlangsung.';
 
 export const ISIAN_PROFIL = {
   fullName: 'Nama lengkap',

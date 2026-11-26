@@ -25,7 +25,7 @@ import {
   TANPA_NASKAH,
 } from '@/lib/screening';
 import { PESAN_KONEKSI_PUTUS } from '@/lib/galat-klien';
-import { JUDUL_FORMULIR_LENGKAP } from '@/lib/profil-kandidat';
+import { BATAS_FORMULIR_LENGKAP, JUDUL_FORMULIR_LENGKAP } from '@/lib/profil-kandidat';
 import { NaskahTampil } from '@/app/_ui/NaskahTampil';
 import { kelasTombol } from '@/app/hrd/_ui/Tombol';
 import { KELAS_ISIAN_KANDIDAT } from '@/app/hrd/_ui/Isian';
@@ -457,7 +457,9 @@ export default function FormScreeningKandidat({
               sudah lewat bagi orang yang baru diundang interview. */}
           <h1 className="text-judul-modal font-bold text-tinta">{tesTeknis || tesTeknisLama ? 'Tes teknis' : dataDiri ? JUDUL_DATA_DIRI : TANPA_NASKAH.judul}</h1>
           <p className="mt-1 text-dasar text-tinta-redup">
-            {berlakuSampai ? (
+            {dataDiri ? (
+              BATAS_FORMULIR_LENGKAP
+            ) : berlakuSampai ? (
               <>
                 Isi paling lambat <strong>{berlakuSampai}</strong>. Sesudah itu link ini tidak bisa
                 dibuka lagi.
