@@ -15,6 +15,9 @@ import {
 import { susunBarisJawaban, type BarisMentah } from '@/lib/screening-tampil';
 import { BATAS_FORMULIR_LENGKAP, JUDUL_FORMULIR_LENGKAP } from '@/lib/profil-kandidat';
 import { IsiBagian, type FormBagian, type Pertanyaan } from '@/app/s/[token]/FormScreeningKandidat';
+import FormDataDiri from '@/app/s/[token]/FormDataDiri';
+import TampilanDataDiri from '@/app/hrd/_ui/TampilanDataDiri';
+import { bersihkanTersembunyi } from '@/lib/syarat-tampil';
 import { KartuIsianBaku, KartuJawaban } from '../../../_ui/IsiJawabanScreening';
 import { KELAS_ISIAN } from '../../../_ui/Isian';
 import Modal from '../../../_ui/Modal';
@@ -81,6 +84,8 @@ export default function CobaIsiKandidat({
   const [masalah, setMasalah] = useState<MasalahIsian[]>([]);
   const [kabar, setKabar] = useState<string | null>(null);
   const [terkirim, setTerkirim] = useState<IsianKandidat | null>(null);
+  /** Kunci pemasangan ulang FormDataDiri — "Ulangi dari awal" mengosongkan isinya. */
+  const [putaran, setPutaran] = useState(0);
 
   const bagian: FormBagian = {
     judul: judul || '(belum diberi judul)',
@@ -167,6 +172,7 @@ export default function CobaIsiKandidat({
     setMasalah([]);
     setKabar(null);
     setTerkirim(null);
+    setPutaran((n) => n + 1);
   }
 
   return (
@@ -219,6 +225,23 @@ export default function CobaIsiKandidat({
           >
             {terkirim ? (
               <Ringkasan peran={peran} judul={bagian.judul} pertanyaan={pertanyaan} isian={terkirim} kembali={() => setTerkirim(null)} ulang={ulang} />
+            ) : dataDiri ? (
+              // Formulir data diri: komponen yang SAMA dengan halaman kandidat
+              // (26 Nov 2026), tanpa alamat = tidak ada yang tersimpan atau dikirim.
+              <FormDataDiri
+                key={`${putaran}-${ukuran}`}
+                alamat={null}
+                paksa={ukuran === 'PONSEL' ? 'hp' : 'laptop'}
+                forms={[bagian]}
+                isianBaku={isianBaku}
+                pilihan={TANPA_PILIHAN}
+                awal={{ nama: 'Kandidat Contoh', email: 'kandidat.contoh@contoh.test', telepon: '081234567890', jabatan: '', posisi: '(posisi lowongan)' }}
+                berlakuSampai="(tanggal batas link)"
+                jadwal="(jadwal interview kandidat)"
+                saatSimulasiKirim={(x) =>
+                  setTerkirim(rapikanIsianKandidat({ ...x, jawaban: bersihkanTersembunyi(pertanyaan, x.jawaban) }))
+                }
+              />
             ) : (
               <div className="mx-auto max-w-2xl p-4 sm:p-6">
                 <div className="space-y-5 rounded-xl border border-zinc-100 bg-white p-5 shadow-kartu">
@@ -397,15 +420,32 @@ function Ringkasan({
       },
     ],
   };
-  const b = susunBarisJawaban(mentah, sekarang);
+  const b0 = susunBarisJawaban(mentah, sekarang);
+  // Syarat di sini sudah berupa id layar (bukan nomor urut tersimpan) — dipasang langsung.
+  const perId = new Map(pertanyaan.map((p) => [p.id, p]));
+  const b = {
+    ...b0,
+    pertanyaan: b0.pertanyaan.map((p) => ({
+      ...p,
+      syarat: perId.get(p.id)?.syarat ?? null,
+      subBagian: perId.get(p.id)?.subBagian ?? false,
+      hint: perId.get(p.id)?.hint ?? null,
+    })),
+  };
 
   return (
     <div className="space-y-3 p-4 sm:p-6">
       <p className="text-meta text-tinta-redup">
         <strong>Simulasi selesai</strong>, tidak ada yang terkirim. Begini jawabannya terbaca di jendela Tinjau.
       </p>
-      <KartuIsianBaku baris={b} />
-      <KartuJawaban baris={b} pertanyaan={b.pertanyaan} />
+      {peran === 'FORM' ? (
+        <TampilanDataDiri baris={b} />
+      ) : (
+        <>
+          <KartuIsianBaku baris={b} />
+          <KartuJawaban baris={b} pertanyaan={b.pertanyaan} />
+        </>
+      )}
       <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-between">
         <button type="button" onClick={kembali} className={kelasTombol('sekunder', 'sedang')}>
           Kembali ke langkah terakhir

@@ -653,6 +653,8 @@ function tampilkanNilai(bentuk: BarisJawaban['pertanyaan'][number]['bentuk'], ni
   if (bentuk === 'YA_TIDAK') return nilai === 'YA' ? 'Ya' : nilai === 'TIDAK' ? 'Tidak' : nilai;
   // "2024-03" → "Maret 2024"; yang tidak terbaca tampil apa adanya.
   if (bentuk === 'BULAN_TAHUN') return tulisBulanTahun(nilai);
+  // Pernyataan wajib-centang (26 Nov 2026).
+  if (bentuk === 'PERSETUJUAN') return nilai === 'SETUJU' ? '✓ disetujui' : nilai;
   return nilai;
 }
 

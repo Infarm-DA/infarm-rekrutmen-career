@@ -8,6 +8,7 @@ import {
   type PeranForm,
 } from './screening';
 import { bacaNomor } from './whatsapp';
+import { syaratPerId, type SyaratTampil } from './syarat-tampil';
 
 /**
  * Bentuk satu jawaban screening SEBAGAIMANA DIBACA LAYAR, beserta cara
@@ -126,6 +127,12 @@ export type BarisJawaban = {
      * "pertanyaan 3 belum dijawab" menunjuk dua kotak sekaligus.
      */
     ujian: boolean;
+    /** "Tampil hanya jika…" (26 Nov 2026) — pemicunya sudah berupa id. */
+    syarat: SyaratTampil | null;
+    /** Judul yang tidak memulai langkah baru (26 Nov 2026). */
+    subBagian: boolean;
+    /** Keterangan pertanyaan — dibaca tampilan formulir data diri. */
+    hint: string | null;
   }[];
   jawaban: unknown[];
   dibuatPada: string;
@@ -201,6 +208,10 @@ export type BarisMentah = {
         tautanBahan?: string | null;
         berulang?: boolean;
         maksBaris?: number | null;
+        sequence?: number;
+        syarat?: unknown;
+        subBagian?: boolean;
+        hint?: string | null;
       }[];
     };
   }[];
@@ -301,14 +312,19 @@ export function susunBarisJawaban(b: BarisMentah, sekarang: Date): BarisJawaban 
     // layar kandidat dan server, supaya nomor yang dibaca HRD di sini adalah
     // nomor yang dilihat orang yang mengisinya. Judul bagian dilewati.
     pertanyaan: (() => {
-      const datar = b.forms.flatMap((f) =>
-        f.form.pertanyaan.map((p) => ({
+      const datar = b.forms.flatMap((f) => {
+        // Syarat menunjuk nomor urut DI FORM-nya — diselesaikan jadi id per form.
+        const syarat = syaratPerId(
+          f.form.pertanyaan.map((p, i) => ({ id: p.id, sequence: p.sequence ?? i + 1, syarat: p.syarat })),
+        );
+        return f.form.pertanyaan.map((p) => ({
           p,
           judul: f.form.judul,
           versi: f.form.version,
           peran: f.form.peran,
-        })),
-      );
+          syarat: syarat.get(p.id) ?? null,
+        }));
+      });
       const nomor = nomorPertanyaan(datar.map((x) => x.p));
       const kelompok = kelompokBerulang(datar.map((x) => x.p));
       const kelompokPer = new Map<string, string>();
@@ -329,6 +345,9 @@ export function susunBarisJawaban(b: BarisMentah, sekarang: Date): BarisJawaban 
         kelompok: kelompokPer.get(x.p.id) ?? null,
         benar: nilai?.perSoal.get(x.p.id) ?? null,
         ujian: x.peran === 'UJIAN',
+        syarat: x.syarat,
+        subBagian: x.p.subBagian ?? false,
+        hint: x.p.hint ?? null,
       }));
     })(),
     // JSONB — bentuknya diperiksa di layar, bukan dipercaya.

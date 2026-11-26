@@ -465,6 +465,12 @@ enum BentukJawaban {
   /// untuk hal yang orangnya cuma ingat bulannya menghasilkan angka karangan.
   /// Ditaruh di ekor daftar — alasan yang sama dengan `TAUTAN`.
   BULAN_TAHUN
+
+  /// Centang pernyataan yang WAJIB dicentang (26 Nov 2026) — mis. "Data yang saya
+  /// berikan … sebenar-benarnya". Labelnya = teks pernyataan dari HRD; jawaban
+  /// tersimpan "SETUJU". Hanya formulir data diri. Ya/Tidak tidak cukup: "Tidak"
+  /// tetap jawaban sah, sedangkan pernyataan ini hanya punya satu jawaban.
+  PERSETUJUAN
 }
 
 /// Jenis satu form screening — TABEL, bukan enum (24 Agustus 2026).
@@ -1087,6 +1093,19 @@ model ScreeningQuestion {
   /// banyak `maksBaris` (bawaan 5). Dipaksa false/null di tempat lain.
   berulang  Boolean @default(false)
   maksBaris Int?    @map("maks_baris")
+
+  /// "Tampil hanya jika…" (26 Nov 2026) — hanya formulir data diri. Bentuk
+  /// `{ pemicu, cara, nilai }`: `pemicu` = NOMOR URUT (`sequence`) pertanyaan
+  /// pemicu di form yang sama, sengaja bukan id — versi baru disalin dengan id
+  /// baru, nomor urutnya ikut. Dibaca `src/lib/syarat-tampil.ts`. NULL = selalu
+  /// tampil (seluruh pertanyaan lama). Pada judul bagian: menyembunyikan seluruh
+  /// isinya sampai judul berikutnya.
+  syarat Json?
+
+  /// Judul bagian yang TIDAK memulai langkah baru (26 Nov 2026) — anak judul di
+  /// dalam satu langkah ("Saudara kandung" di langkah Keluarga). FALSE = memulai
+  /// langkah, perilaku semua judul lama. Hanya formulir data diri.
+  subBagian Boolean @default(false) @map("sub_bagian")
 
   @@unique([formId, sequence])
   @@index([formId, sequence])

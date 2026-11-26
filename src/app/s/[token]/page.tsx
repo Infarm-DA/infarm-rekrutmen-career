@@ -3,6 +3,10 @@ import { bukaTautan, catatAkses, pesanTolak, pilihanLowongan, tautanFormulirData
 import { isianBakuUntuk } from '@/lib/screening';
 import { bacaSementara } from '@/lib/isian-sementara';
 import FormScreeningKandidat from './FormScreeningKandidat';
+import FormDataDiri from './FormDataDiri';
+import { syaratPerId } from '@/lib/syarat-tampil';
+import { isiDariFormulirTes } from '@/lib/isi-dari-tes';
+import { jadwalUntukKandidat } from '@/lib/jadwal-kandidat';
 import PemberitahuanVersi from '@/app/_ui/PemberitahuanVersi';
 import { prisma } from '@/lib/prisma';
 import { KontakHrd } from '@/app/_ui/KontakHrd';
@@ -92,20 +96,83 @@ export default async function HalamanScreening({ params }: { params: { token: st
    * WhatsApp-nya. Nilainya diambil dari isian itu dan tetap terkirim bersama
    * jawaban (server memeriksanya seperti biasa).
    */
-  const pertama = dataDiri
+  const sesiDataDiri = dataDiri
     ? (
         await prisma.screeningSubmission.findUnique({
           where: { id: tautan.id },
-          select: { application: { select: { testSession: { select: { candidate: { select: { fullName: true, email: true, phone: true } } } } } } },
+          select: {
+            application: {
+              select: {
+                testSession: {
+                  select: {
+                    interviewAt: true,
+                    candidate: {
+                      // Formulir data diri lengkap (26 Nov 2026): empat isian terisi
+                      // dari formulir tes. Hanya DIBACA — Candidate tidak ditimpa.
+                      select: { fullName: true, email: true, phone: true, birthDate: true, gender: true, lastEducation: true, major: true },
+                    },
+                  },
+                },
+              },
+            },
+          },
         })
-      )?.application?.testSession?.candidate ?? null
+      )?.application?.testSession ?? null
     : null;
+  const pertama = sesiDataDiri?.candidate ?? null;
   if (pertama) {
     awal.nama = pertama.fullName;
     awal.email = pertama.email;
     if (pertama.phone) awal.telepon = pertama.phone;
   }
   const sementara = dataDiri ? bacaSementara(tautan.isianSementara, tautan.langkahTerakhir) : null;
+
+  if (dataDiri) {
+    // Formulir data diri lengkap (26 Nov 2026): berlangkah + daftar langkah,
+    // "tampil hanya jika…", periksa ulang. Syarat menunjuk nomor urut DI FORM-nya.
+    const formsDd = tautan.forms.map((f) => {
+      const syarat = syaratPerId(f.form.pertanyaan);
+      return {
+        judul: f.form.judul,
+        versi: f.form.version,
+        ujian: false,
+        petunjuk: null,
+        bernomor: false,
+        pertanyaan: f.form.pertanyaan.map((p) => ({
+          id: p.id,
+          label: p.label,
+          bentuk: p.bentuk,
+          hint: p.hint,
+          pilihan: p.pilihan,
+          wajib: p.wajib,
+          tautanBahan: null,
+          berulang: p.berulang,
+          maksBaris: p.maksBaris,
+          syarat: syarat.get(p.id) ?? null,
+          subBagian: p.subBagian,
+        })),
+      };
+    });
+    return (
+      <>
+        <div className="mx-auto max-w-[960px] px-3 sm:px-6">
+          <PemberitahuanVersi jenis="formulir" className="mt-6" />
+        </div>
+        <FormDataDiri
+          alamat={`/api/screening/${params.token}`}
+          forms={formsDd}
+          isianBaku={isianBakuUntuk('FORM').map((i) => ({ kunci: i.kunci, label: i.label }))}
+          pilihan={pilihan}
+          awal={awal}
+          sudahDiisiPertama={pertama !== null}
+          sementara={sementara}
+          dariTes={isiDariFormulirTes(formsDd.flatMap((f) => f.pertanyaan), pertama)}
+          berlakuSampai={tanggalPanjang(tautan.expiresAt)}
+          jadwal={jadwalUntukKandidat(sesiDataDiri?.interviewAt ?? null)}
+        />
+      </>
+    );
+  }
 
   return (
     <>

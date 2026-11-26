@@ -16,6 +16,15 @@
 // diterima di layar lain.
 import { bacaNomor } from './whatsapp';
 import { alamatEmailAman } from './alamat-email';
+import {
+  bersihkanTersembunyi,
+  bisaJadiPemicu,
+  NILAI_YA_TIDAK,
+  tampilBaris,
+  tampilDatar,
+  type SyaratTampil,
+  type SyaratTersimpan,
+} from './syarat-tampil';
 
 // ============================================================
 // ISIAN YANG SELALU ADA
@@ -100,7 +109,8 @@ export type BentukJawaban =
   | 'EMAIL'
   | 'TELEPON'
   | 'JUDUL_BAGIAN'
-  | 'BULAN_TAHUN';
+  | 'BULAN_TAHUN'
+  | 'PERSETUJUAN';
 
 export const LABEL_BENTUK: Record<BentukJawaban, string> = {
   TEKS_SINGKAT: 'Teks singkat',
@@ -117,6 +127,7 @@ export const LABEL_BENTUK: Record<BentukJawaban, string> = {
   TELEPON: 'Nomor HP / WhatsApp',
   JUDUL_BAGIAN: 'Judul bagian (bukan pertanyaan)',
   BULAN_TAHUN: 'Bulan & tahun',
+  PERSETUJUAN: 'Pernyataan (wajib dicentang)',
 };
 
 /** Keterangan yang muncul di layar HRD saat bentuknya dipilih. */
@@ -133,6 +144,8 @@ export const KETERANGAN_BENTUK: Partial<Record<BentukJawaban, string>> = {
     'Kandidat menempelkan satu alamat, mis. link Drive atau GitHub. Bukan unggah berkas.',
   BULAN_TAHUN:
     'Dua kotak pilihan, bulan dan tahun, tanpa tanggal. Untuk hal yang cuma diingat bulannya, mis. mulai dan selesai bekerja.',
+  PERSETUJUAN:
+    'Satu kotak centang. Tulis teks pernyataannya di kotak pertanyaan; kandidat tidak bisa mengirim formulir sebelum mencentangnya. Hanya formulir data diri.',
 };
 
 export const SEMUA_BENTUK = Object.keys(LABEL_BENTUK) as BentukJawaban[];
@@ -187,8 +200,13 @@ export const SEBUTAN_PERAN: Record<PeranForm, string> = {
 
 /** Bentuk yang ditawarkan penyusun, menurut peran formnya. */
 export function bentukTersedia(peran: PeranForm): BentukJawaban[] {
-  return peran === 'UJIAN' ? BENTUK_UJIAN : SEMUA_BENTUK;
+  if (peran === 'UJIAN') return BENTUK_UJIAN;
+  // Pernyataan wajib-centang hanya milik formulir data diri (26 Nov 2026).
+  return peran === 'FORM' ? SEMUA_BENTUK : SEMUA_BENTUK.filter((b) => b !== 'PERSETUJUAN');
 }
+
+/** Nilai tersimpan jawaban PERSETUJUAN yang dicentang. */
+export const NILAI_SETUJU = 'SETUJU';
 
 /**
  * Bentuk yang ditawarkan LEBIH DULU di penyunting halaman penuh (M1, 23 Okt
@@ -430,6 +448,54 @@ export function tulisRupiah(nilai: number): string {
 }
 
 /**
+ * Rupiah lengkap dengan ",00" — HANYA formulir data diri (26 Nov 2026,
+ * keputusan pemilik). `tulisRupiah()` sengaja tidak diubah: anggaran lowongan
+ * dan layar lain memakainya.
+ */
+export function tulisRupiahFormulir(nilai: number): string {
+  return tulisRupiah(nilai) + ',00';
+}
+
+/**
+ * Satu jawaban sebagaimana dibaca orang — ringkasan "Periksa ulang" kandidat
+ * DAN tampilan formulir data diri di layar HRD (26 Nov 2026). Satu penulis,
+ * supaya yang dibaca HRD sama dengan yang diperiksa kandidat sebelum mengirim.
+ */
+export function tulisNilaiJawaban(bentuk: BentukJawaban, n: NilaiJawaban | undefined): string {
+  if (n === null || n === undefined) return '—';
+  if (Array.isArray(n)) return n.length ? n.join(', ') : '—';
+  const t = n.trim();
+  if (t === '') return '—';
+  switch (bentuk) {
+    case 'YA_TIDAK':
+      return t === 'YA' ? 'Ya' : t === 'TIDAK' ? 'Tidak' : t;
+    case 'PERSETUJUAN':
+      return t === NILAI_SETUJU ? '✓ disetujui' : t;
+    case 'TANGGAL': {
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t);
+      return m ? `${Number(m[3])} ${NAMA_BULAN[Number(m[2]) - 1]} ${m[1]}` : t;
+    }
+    case 'BULAN_TAHUN':
+      return tulisBulanTahun(t);
+    case 'RUPIAH': {
+      const a = bacaRupiah(t);
+      return a === null ? t : tulisRupiahFormulir(a);
+    }
+    case 'RENTANG_RUPIAH': {
+      const r = bacaRentangRupiah(t);
+      return r ? `${tulisRupiahFormulir(r.dari)} – ${tulisRupiahFormulir(r.sampai)}` : t;
+    }
+    default:
+      return t;
+  }
+}
+
+/** Angka bulat → titik ribuan tanpa "Rp" ("15000000" → "15.000.000"); bukan angka = apa adanya. */
+export function titikRibuan(digit: string): string {
+  return /^\d+$/.test(digit) ? Number(digit).toLocaleString('id-ID') : digit;
+}
+
+/**
  * Membaca rentang rupiah `"<terendah>-<tertinggi>"`.
  *
  * Pemisahnya tanda hubung, dan itu tidak ambigu karena kedua sisinya hanya
@@ -570,6 +636,13 @@ export type PertanyaanDraf = {
    */
   berulang?: boolean;
   maksBaris?: number | null;
+  /**
+   * "Tampil hanya jika…" (26 Nov 2026) — hanya formulir data diri. `pemicu` =
+   * nomor urut (mulai 1) pertanyaan pemicu di form ini. Tidak disebut = selalu tampil.
+   */
+  syarat?: SyaratTersimpan | null;
+  /** Judul bagian yang tidak memulai langkah baru (26 Nov 2026). */
+  subBagian?: boolean;
 };
 
 /** Bawaan & batas jumlah baris kelompok berulang (K-J). */
@@ -822,6 +895,22 @@ export function periksaFormTerbit(form: FormDraf): Masalah[] {
       }
     }
 
+    // Formulir data diri lengkap (26 Nov 2026): pernyataan, sub-bagian, dan
+    // "tampil hanya jika…" — ketiganya hanya formulir data diri.
+    if (p.bentuk === 'PERSETUJUAN' && form.peran !== 'FORM') {
+      masalah.push({ pertanyaan: nomor, pesan: 'Pernyataan wajib-centang hanya untuk formulir data diri.' });
+    }
+    if (p.subBagian && (!adalahJudul(p.bentuk) || form.peran !== 'FORM')) {
+      masalah.push({ pertanyaan: nomor, pesan: 'Hanya judul bagian formulir data diri yang bisa dijadikan sub-bagian.' });
+    }
+    const masalahSyarat = periksaSyaratDraf(form, i);
+    if (masalahSyarat) {
+      masalah.push({
+        pertanyaan: nomor,
+        pesan: adalahJudul(p.bentuk) ? `Bagian "${label || '(tanpa judul)'}": ${masalahSyarat}` : masalahSyarat,
+      });
+    }
+
     // Judul bagian diperiksa sendiri: yang berlaku untuknya cuma "ada
     // tulisannya". Judul yang berulang justru wajar — "Riwayat pekerjaan A"
     // dan "B" memang bersaudara, dan pada form panjang judul yang sama bisa
@@ -913,6 +1002,55 @@ export function periksaFormTerbit(form: FormDraf): Masalah[] {
 }
 
 /**
+ * Nilai yang boleh dipakai syarat untuk satu pemicu — Ya/Tidak menyimpan "YA"/"TIDAK".
+ */
+export function nilaiPemicu(p: { bentuk: BentukJawaban; pilihan: string[] }): string[] {
+  return p.bentuk === 'YA_TIDAK' ? [...NILAI_YA_TIDAK] : p.pilihan.map((x) => x.trim()).filter((x) => x !== '');
+}
+
+/** Id judul kelompok berulang tiap baris DRAF (indeks), null kalau di luar kelompok. */
+export function kelompokDraf(daftar: { bentuk: BentukJawaban; berulang?: boolean }[]): (number | null)[] {
+  let aktif: number | null = null;
+  return daftar.map((p, i) => {
+    if (adalahJudul(p.bentuk)) {
+      aktif = p.berulang ? i : null;
+      return null;
+    }
+    return aktif;
+  });
+}
+
+/**
+ * Masalah syarat satu baris draf (indeks `i`), atau null. Satu aturan untuk
+ * penyunting (kotak "Tampil hanya jika…") dan penerbitan.
+ */
+export function periksaSyaratDraf(form: FormDraf, i: number): string | null {
+  const p = form.pertanyaan[i];
+  const s = p?.syarat;
+  if (!s) return null;
+  if (form.peran !== 'FORM') return '"Tampil hanya jika" hanya untuk formulir data diri.';
+  if (adalahJudul(p.bentuk) && !p.subBagian) {
+    return '"Tampil hanya jika" pada judul hanya bisa untuk sub-bagian (judul yang tidak memulai langkah baru).';
+  }
+  const ip = s.pemicu - 1;
+  if (!Number.isInteger(s.pemicu) || ip < 0 || ip >= i) {
+    return '"Tampil hanya jika" harus menunjuk pertanyaan yang letaknya SEBELUM pertanyaan ini.';
+  }
+  const pemicu = form.pertanyaan[ip];
+  if (!bisaJadiPemicu(pemicu.bentuk)) return 'Pemicu "tampil hanya jika" harus pertanyaan Ya/Tidak atau pilihan.';
+  const nilai = (s.nilai ?? []).map((x) => x.trim()).filter((x) => x !== '');
+  if (nilai.length === 0) return '"Tampil hanya jika" belum memilih jawaban pemicunya.';
+  const sah = nilaiPemicu(pemicu);
+  const asing = nilai.filter((x) => !sah.includes(x));
+  if (asing.length > 0) return `Jawaban pemicu "${asing.join('", "')}" tidak ada di pilihan pertanyaan pemicunya.`;
+  const grup = kelompokDraf(form.pertanyaan);
+  if (grup[ip] !== null && grup[ip] !== grup[i]) {
+    return 'Pemicu di dalam bagian berulang hanya bisa dipakai pertanyaan di bagian berulang yang sama.';
+  }
+  return null;
+}
+
+/**
  * Hasil pilihan ganda satu kiriman — "benar X dari Y" (20 Oktober 2026).
  *
  * **Hanya bacaan untuk HRD. Tidak pernah dipakai menggugurkan siapa pun**, dan
@@ -1001,7 +1139,9 @@ export function rapikanDraf(form: FormDraf): FormDraf {
       // sekadar disembunyikan tombolnya di layar. Judul bertanda wajib yang
       // lolos ke database tidak memunculkan error; ia cuma membuat form itu
       // tidak bisa dikirim siapa pun, dan yang menemukannya kandidat.
-      wajib: adalahJudul(p.bentuk) ? false : p.wajib,
+      // Pernyataan wajib-centang selalu wajib — pernyataan yang boleh dilewati
+      // tidak menyatakan apa pun.
+      wajib: adalahJudul(p.bentuk) ? false : p.bentuk === 'PERSETUJUAN' ? true : p.wajib,
       // Tautan bahan: dilengkapi awalannya kalau terbaca, dibiarkan apa adanya
       // kalau tidak — supaya pemeriksa penerbitan yang menyebutnya, bukan
       // hilang diam-diam saat draf disimpan.
@@ -1019,6 +1159,18 @@ export function rapikanDraf(form: FormDraf): FormDraf {
           maksBaris: boleh ? (p.maksBaris ?? MAKS_BARIS_BAWAAN) : null,
         };
       })(),
+      // "Tampil hanya jika…" & sub-bagian (26 Nov 2026) — hanya formulir data
+      // diri. Syarat yang setengah jadi DIBIARKAN (pemeriksa terbit yang
+      // menyebutnya), kecuali di peran lain: di sana tidak ada tempat menampilkannya.
+      syarat:
+        form.peran === 'FORM' && p.syarat
+          ? {
+              pemicu: p.syarat.pemicu,
+              cara: p.syarat.cara === 'TIDAK_SAMA' ? 'TIDAK_SAMA' : 'SAMA',
+              nilai: [...new Set((p.syarat.nilai ?? []).map((x) => x.trim()).filter((x) => x !== ''))],
+            }
+          : null,
+      subBagian: form.peran === 'FORM' && adalahJudul(p.bentuk) && p.subBagian === true,
     })),
   };
 }
@@ -1054,14 +1206,16 @@ export function kelompokBerulang(
  * setiap JUDUL_BAGIAN. Pertanyaan sebelum judul pertama ikut langkah pertama
  * bersama isian baku ("Identitas"). Indeks menunjuk daftar pertanyaan rata.
  */
-export function langkahForm(daftar: { bentuk: BentukJawaban; label: string }[]): {
+export function langkahForm(daftar: { bentuk: BentukJawaban; label: string; subBagian?: boolean }[]): {
   judul: string | null;
   dari: number;
   sampai: number;
 }[] {
   const langkah: { judul: string | null; dari: number; sampai: number }[] = [{ judul: null, dari: 0, sampai: 0 }];
   daftar.forEach((p, i) => {
-    if (adalahJudul(p.bentuk)) {
+    // Sub-bagian (26 Nov 2026) tetap di langkah yang sama — judul lama selalu
+    // `subBagian` false, jadi langkah formulir lama tidak berubah.
+    if (adalahJudul(p.bentuk) && !p.subBagian) {
       langkah[langkah.length - 1].sampai = i;
       langkah.push({ judul: p.label.trim() || null, dari: i, sampai: i });
     }
@@ -1104,6 +1258,12 @@ export type PertanyaanTerbit = {
   /** Kelompok berulang (K-J) — hanya pada judul bagian formulir data diri. */
   berulang?: boolean;
   maksBaris?: number | null;
+  /** "Tampil hanya jika…" — pemicunya sudah berupa id (`syaratPerId`). */
+  syarat?: SyaratTampil | null;
+  /** Judul bagian yang tidak memulai langkah baru. */
+  subBagian?: boolean;
+  /** Keterangan — dibaca `minta16Angka()` (Nomor KTP). */
+  hint?: string | null;
 };
 
 /**
@@ -1229,12 +1389,21 @@ export function bacaTautan(teks: string): string | null {
 
 export function periksaIsianKandidat(
   pertanyaan: PertanyaanTerbit[],
-  isian: IsianKandidat,
+  isianMentah: IsianKandidat,
   pilihan: PilihanLowongan,
   /** Formulir data diri: nomor WhatsApp wajib & diperiksa (K-K). */
   opsi: { telepon?: boolean } = {},
 ): MasalahIsian[] {
   const masalah: MasalahIsian[] = [];
+
+  // "Tampil hanya jika…" (26 Nov 2026): jawaban pertanyaan yang tersembunyi
+  // dibuang lebih dulu, dan yang tersembunyi tidak diperiksa sama sekali (tidak
+  // wajib). Form tanpa syarat: tidak ada yang berubah.
+  const isian: IsianKandidat = { ...isianMentah, jawaban: bersihkanTersembunyi(pertanyaan, isianMentah.jawaban) };
+  const tampil = tampilDatar(
+    pertanyaan,
+    new Map(isian.jawaban.filter((j) => j.baris === undefined).map((j) => [j.questionId, j.nilai])),
+  );
 
   if (opsi.telepon) {
     const t = (isian.telepon ?? '').trim();
@@ -1325,6 +1494,7 @@ export function periksaIsianKandidat(
 
   // Kelompok berulang: tiap baris diperiksa dengan aturan pertanyaan biasa.
   for (const [judulId, k] of kelompok) {
+    if (!tampil.has(judulId)) continue;
     const baris = barisPer.get(judulId) ?? [];
     const anggota = k.anggota.map((id) => pertanyaan[indeksPer.get(id)!]);
     const nomorPertama = nomorPer.get(k.anggota[0]) ?? null;
@@ -1341,7 +1511,9 @@ export function periksaIsianKandidat(
           masalah.push({ kunci: null, nomor: nomorPertama, pesan: `Baris ${b + 1}: ada jawaban di luar bagian ini.` });
         }
       }
+      const terlihat = tampilBaris(anggota, per, tampil);
       for (const p of anggota) {
+        if (!terlihat.has(p.id)) continue;
         periksaSatuJawaban(p, per.get(p.id) ?? null, (pesan) =>
           masalah.push({ kunci: null, nomor: nomorPer.get(p.id) ?? null, pesan: `Baris ${b + 1}: ${pesan}` }),
         );
@@ -1354,6 +1526,7 @@ export function periksaIsianKandidat(
     const nilai = jawabanPer.get(p.id) ?? null;
     const tulis = (pesan: string) => masalah.push({ kunci: null, nomor, pesan });
     if (dalamKelompok.has(p.id)) return;
+    if (!tampil.has(p.id)) return;
 
     // Judul bagian tidak punya kotak isian di layar, jadi jawaban untuknya
     // hanya bisa datang dari panggilan langsung ke API. `wajib` diabaikan di
@@ -1370,11 +1543,20 @@ export function periksaIsianKandidat(
   return masalah;
 }
 
+/**
+ * Isian Nomor KTP (26 Nov 2026): teks singkat yang KETERANGANNYA menyebut
+ * "16 angka". Dipicu keterangan, bukan bunyi pertanyaan — formulir lama yang
+ * kebetulan menanyakan "Nomor KTP" tanpa keterangan itu tidak berubah perilakunya.
+ */
+export function minta16Angka(p: { bentuk: BentukJawaban; hint?: string | null }): boolean {
+  return p.bentuk === 'TEKS_SINGKAT' && /\b16 angka\b/i.test(p.hint ?? '');
+}
+
 /** Aturan satu jawaban satu pertanyaan — dipakai pertanyaan biasa DAN tiap baris kelompok berulang. */
 function periksaSatuJawaban(p: PertanyaanTerbit, nilai: NilaiJawaban, tulis: (pesan: string) => void): void {
   {
     if (kosong(nilai)) {
-      if (p.wajib) tulis('Belum dijawab.');
+      if (p.wajib) tulis(p.bentuk === 'PERSETUJUAN' ? 'Mohon centang pernyataan ini.' : 'Belum dijawab.');
       return;
     }
     // Sudah dipastikan tidak kosong di atas; ditegaskan supaya pemeriksa tipe
@@ -1404,6 +1586,13 @@ function periksaSatuJawaban(p: PertanyaanTerbit, nilai: NilaiJawaban, tulis: (pe
     switch (p.bentuk) {
       case 'TEKS_SINGKAT':
         if (teks.length > BATAS_TEKS_SINGKAT) tulis('Jawabannya terlalu panjang.');
+        else if (minta16Angka(p)) {
+          const angka = teks.replace(/[\s.-]/g, '');
+          if (!/^\d+$/.test(angka)) tulis('Nomor KTP hanya berisi angka.');
+          else if (angka.length !== 16) {
+            tulis(`Nomor KTP terdiri dari 16 angka. Yang terisi baru ${angka.length} angka — mohon periksa kembali.`);
+          }
+        }
         break;
       case 'TEKS_PANJANG':
         if (teks.length > BATAS_TEKS_PANJANG) tulis('Jawabannya terlalu panjang.');
@@ -1419,6 +1608,9 @@ function periksaSatuJawaban(p: PertanyaanTerbit, nilai: NilaiJawaban, tulis: (pe
         break;
       case 'YA_TIDAK':
         if (teks !== 'YA' && teks !== 'TIDAK') tulis('Jawabannya harus Ya atau Tidak.');
+        break;
+      case 'PERSETUJUAN':
+        if (teks !== NILAI_SETUJU) tulis('Mohon centang pernyataan ini.');
         break;
       case 'PILIHAN_SATU':
         if (!p.pilihan.includes(teks)) tulis('Pilihan tidak dikenal: ' + teks + '.');

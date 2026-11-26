@@ -2401,6 +2401,8 @@ export default function LamaranList({
   const [hasilFor, setHasilFor] = useState<string | null>(null);
   /** Lembar Kandidat: jendela Tinjau hasil dibuka langsung di tab Penilaian interview. */
   const [hasilKeNilai, setHasilKeNilai] = useState(false);
+  /** Dibuka dari Detail kandidat → langsung di tab Formulir data diri (26 Nov 2026). */
+  const [hasilKeForm, setHasilKeForm] = useState(false);
   const [hasilSesi, setHasilSesi] = useState<HasilSesi | null>(null);
   const [hasilError, setHasilError] = useState<string | null>(null);
   /**
@@ -2426,10 +2428,11 @@ export default function LamaranList({
     tambahTesTeknis?: boolean;
   } | null>(null);
 
-  async function bukaHasil(sessionId: string, dariTab: TabLamaran, keNilai = false) {
+  async function bukaHasil(sessionId: string, dariTab: TabLamaran, keNilai = false, keForm = false) {
     setHasilFor(sessionId);
     setHasilTab(dariTab);
     setHasilKeNilai(keNilai);
+    setHasilKeForm(keForm);
     setHasilSesi(null);
     setHasilKeputusan(null);
     setHasilError(null);
@@ -5034,20 +5037,42 @@ export default function LamaranList({
               {rincianLamaran.screening && (
                 // T059: baris ini membaca tautan FORM (formulir data diri), bukan screening WA.
                 <Baris label="Formulir data diri">
-                  <Pil
-                    {...keadaanLabel[
-                      keadaanScreening(
-                        {
-                          status: rincianLamaran.screening.status,
-                          expiresAt: new Date(rincianLamaran.screening.expiresAt),
-                          firstAccessAt: rincianLamaran.screening.firstAccessAt
-                            ? new Date(rincianLamaran.screening.firstAccessAt)
-                            : null,
-                        },
-                        new Date(),
-                      )
-                    ]}
-                  />
+                  {(() => {
+                    const pil = (
+                      <Pil
+                        {...keadaanLabel[
+                          keadaanScreening(
+                            {
+                              status: rincianLamaran.screening.status,
+                              expiresAt: new Date(rincianLamaran.screening.expiresAt),
+                              firstAccessAt: rincianLamaran.screening.firstAccessAt
+                                ? new Date(rincianLamaran.screening.firstAccessAt)
+                                : null,
+                            },
+                            new Date(),
+                          )
+                        ]}
+                      />
+                    );
+                    // Sudah diisi → satu klik membuka jawabannya (26 Nov 2026):
+                    // jendela Tinjau hasil langsung di tab Formulir data diri.
+                    const sesi = rincianLamaran.testSessionId;
+                    if (rincianLamaran.screening.status !== 'SETUJU' || !sesi) return pil;
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRincianFor(null);
+                          void bukaHasil(sesi, rincianLamaran.tab, false, true);
+                        }}
+                        title="Buka jawaban formulir data diri"
+                        className="inline-flex items-center gap-1.5 rounded-md hover:opacity-80"
+                      >
+                        {pil}
+                        <span className="text-isi font-medium text-brand-700 underline-offset-2 hover:underline">Lihat jawaban →</span>
+                      </button>
+                    );
+                  })()}
                 </Baris>
               )}
 
@@ -5431,6 +5456,7 @@ export default function LamaranList({
               admin={adminSaya}
               penilai={items.find((i) => i.testSessionId === hasilFor)?.penilaian ?? null}
               keNilai={hasilKeNilai}
+              keForm={hasilKeForm}
               segarkan={() => router.refresh()}
               lamaranId={items.find((i) => i.testSessionId === hasilFor)?.id}
               // K-K: nomor yang dikoreksi kandidat dipakai lewat jalur Sunting

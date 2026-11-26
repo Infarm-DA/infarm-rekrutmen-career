@@ -29,6 +29,15 @@ const pertanyaan = z.object({
   // Kelompok berulang (M1b, K-J) — batasnya diperiksa periksaFormTerbit().
   berulang: z.boolean().optional(),
   maksBaris: z.number().int().min(0).max(999).nullish(),
+  // "Tampil hanya jika…" & sub-bagian (26 Nov 2026) — aturannya di periksaFormTerbit().
+  syarat: z
+    .object({
+      pemicu: z.number().int().min(1).max(999),
+      cara: z.enum(['SAMA', 'TIDAK_SAMA']),
+      nilai: z.array(z.string().max(200)).max(30),
+    })
+    .nullish(),
+  subBagian: z.boolean().optional(),
 });
 
 const schema = z.object({
@@ -67,6 +76,8 @@ export async function POST(req: Request, { params }: { params: { akarId: string 
           tautanBahan: p.tautanBahan ?? null,
           berulang: p.berulang ?? false,
           maksBaris: p.maksBaris ?? null,
+          syarat: p.syarat ?? null,
+          subBagian: p.subBagian ?? false,
         })),
       },
       dariVersiId: b.dariVersiId,

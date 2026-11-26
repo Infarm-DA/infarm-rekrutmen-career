@@ -30,6 +30,7 @@ import { NaskahTampil } from '@/app/_ui/NaskahTampil';
 import { kelasTombol } from '@/app/hrd/_ui/Tombol';
 import { KELAS_ISIAN_KANDIDAT } from '@/app/hrd/_ui/Isian';
 import { Pilihan } from '@/app/hrd/_ui/Pilihan';
+import type { SyaratTampil } from '@/lib/syarat-tampil';
 
 /**
  * Form screening sebagaimana dilihat kandidat.
@@ -58,6 +59,10 @@ export type Pertanyaan = {
   /** Kelompok berulang (M1b, K-J) — hanya pada judul bagian formulir data diri. */
   berulang?: boolean;
   maksBaris?: number | null;
+  /** "Tampil hanya jika…" (26 Nov 2026) — pemicunya berupa id. Hanya formulir data diri. */
+  syarat?: SyaratTampil | null;
+  /** Judul yang tidak memulai langkah baru (26 Nov 2026). */
+  subBagian?: boolean;
 };
 
 /** Satu bagian pertanyaan. Satu tautan bisa memuat beberapa. */
@@ -1107,6 +1112,14 @@ function Isian({
       );
     case 'BULAN_TAHUN':
       return <IsianBulanTahun nilai={teks} ubah={ubah} />;
+    case 'PERSETUJUAN':
+      // Pratinjau penyunting saja — halaman kandidat formulir data diri memakai FormDataDiri.
+      return (
+        <label className="mt-1 flex items-start gap-2 text-dasar text-zinc-700">
+          <input type="checkbox" checked={teks === 'SETUJU'} onChange={(e) => ubah(e.target.checked ? 'SETUJU' : '')} className="mt-0.5 h-4 w-4" />
+          Saya menyetujui pernyataan di atas.
+        </label>
+      );
     case 'RUPIAH':
       return <IsianRupiah nilai={teks} ubah={ubah} />;
     case 'RENTANG_RUPIAH':

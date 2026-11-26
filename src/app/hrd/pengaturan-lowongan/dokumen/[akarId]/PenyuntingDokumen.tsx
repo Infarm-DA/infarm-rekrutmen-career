@@ -19,6 +19,8 @@ import {
   nomorPertanyaan,
   periksaFormTerbit,
   pilihanKunci,
+  kelompokDraf,
+  nilaiPemicu,
   sebutanBentuk,
   teksPertanyaanWa,
   type BentukJawaban,
@@ -27,6 +29,7 @@ import {
   type PeranForm,
   type PertanyaanDraf,
 } from '@/lib/screening';
+import { bisaJadiPemicu } from '@/lib/syarat-tampil';
 import { IsiBagian } from '@/app/s/[token]/FormScreeningKandidat';
 import CobaIsiKandidat from './CobaIsiKandidat';
 import { KELAS_KARTU } from '../../../_ui/Kartu';
@@ -68,7 +71,12 @@ import { kalimatIsianFormulirPertama } from '@/lib/profil-kandidat';
  * yang terlihat di kotak isian.
  */
 
-type Baris = PertanyaanDraf & { _id: string };
+/**
+ * Baris di layar. Syarat "tampil hanya jika…" menunjuk pemicunya lewat `pemicuId`
+ * (id layar), bukan nomor urut — supaya menggeser baris tidak memindahkan syarat
+ * ke pertanyaan lain. Nomor urutnya disusun ulang saat dikirim (`polos`).
+ */
+type Baris = PertanyaanDraf & { _id: string; pemicuId?: string | null };
 
 type Isi = {
   judul: string;
@@ -89,17 +97,20 @@ let urutan = 0;
 const idBaru = () => `b${Date.now().toString(36)}${(urutan++).toString(36)}`;
 
 function isiDari(v: VersiForm | null): Isi {
+  const baris: Baris[] = (v?.pertanyaan ?? []).map((p) => ({
+    ...p,
+    pilihan: [...p.pilihan],
+    kunci: [...p.kunci],
+    tautanBahan: p.tautanBahan ?? null,
+    _id: idBaru(),
+  }));
+  // Nomor urut pemicu → id layar.
+  for (const b of baris) b.pemicuId = b.syarat ? (baris[b.syarat.pemicu - 1]?._id ?? null) : null;
   return {
     judul: v?.judul ?? '',
     jenisId: v?.jenisId ?? null,
     petunjuk: v?.petunjuk ?? '',
-    pertanyaan: (v?.pertanyaan ?? []).map((p) => ({
-      ...p,
-      pilihan: [...p.pilihan],
-      kunci: [...p.kunci],
-      tautanBahan: p.tautanBahan ?? null,
-      _id: idBaru(),
-    })),
+    pertanyaan: baris,
   };
 }
 
@@ -109,9 +120,15 @@ function polos(isi: Isi) {
     judul: isi.judul,
     jenisId: isi.jenisId,
     petunjuk: isi.petunjuk,
-    pertanyaan: isi.pertanyaan.map(({ _id, ...p }) => {
+    pertanyaan: isi.pertanyaan.map(({ _id, pemicuId, ...p }) => {
       void _id;
-      return p;
+      // Id layar pemicu → nomor urut saat ini. Pemicu yang sudah dihapus = syarat dilepas.
+      const ke = pemicuId ? isi.pertanyaan.findIndex((q) => q._id === pemicuId) : -1;
+      return {
+        ...p,
+        syarat: p.syarat && ke >= 0 ? { ...p.syarat, pemicu: ke + 1 } : null,
+        subBagian: p.subBagian ?? false,
+      };
     }),
   };
 }
@@ -221,7 +238,19 @@ export default function PenyuntingDokumen({
   function ubah(bagian: Partial<Isi>) {
     setIsi((x) => ({ ...x, ...bagian }));
   }
-  function ubahBaris(id: string, bagian: Partial<PertanyaanDraf>) {
+  /**
+   * Pertanyaan yang boleh jadi pemicu baris ke-`i`: Ya/Tidak atau pilihan, letaknya
+   * sebelum `i`; pemicu di dalam bagian berulang hanya untuk bagian yang sama.
+   */
+  function pemicuSebelum(i: number): PemicuPilihan[] {
+    const grup = kelompokDraf(isi.pertanyaan);
+    return isi.pertanyaan.slice(0, i).flatMap((q, j) =>
+      bisaJadiPemicu(q.bentuk) && (grup[j] === null || grup[j] === grup[i])
+        ? [{ id: q._id, nomor: nomor[j], label: q.label || '(pertanyaan belum ditulis)', nilai: nilaiPemicu(q) }]
+        : [],
+    );
+  }
+  function ubahBaris(id: string, bagian: Partial<Baris>) {
     setIsi((x) => ({ ...x, pertanyaan: x.pertanyaan.map((p) => (p._id === id ? { ...p, ...bagian } : p)) }));
   }
   function tambah(bentuk: BentukJawaban) {
@@ -408,6 +437,9 @@ export default function PenyuntingDokumen({
       tautanBahan: p.tautanBahan ?? null,
       berulang: p.berulang ?? false,
       maksBaris: p.maksBaris ?? null,
+      // Syarat memakai id layar pemicunya — id yang sama dengan `id` di sini.
+      syarat: p.syarat && p.pemicuId ? { pemicuId: p.pemicuId, cara: p.syarat.cara, nilai: p.syarat.nilai } : null,
+      subBagian: p.subBagian ?? false,
     })),
   };
   // Formulir data diri: langkah dipotong `langkahForm()` — pemotong yang sama
@@ -789,6 +821,7 @@ export default function PenyuntingDokumen({
                 key={p._id}
                 p={p}
                 peran={peran}
+                pemicuTersedia={pemicuSebelum(i)}
                 aktif={buka === p._id}
                 buka={() => setBuka(p._id)}
                 ubah={(b) => ubahBaris(p._id, b)}
@@ -803,6 +836,7 @@ export default function PenyuntingDokumen({
                 p={p}
                 nomor={nomor[i]}
                 peran={peran}
+                pemicuTersedia={pemicuSebelum(i)}
                 tersedia={tersedia}
                 aktif={buka === p._id}
                 buka={() => setBuka(buka === p._id ? null : p._id)}
@@ -1009,6 +1043,93 @@ type AksiKartu = {
   hapus: () => void;
 };
 
+/** Satu pertanyaan yang boleh jadi pemicu "tampil hanya jika…". */
+type PemicuPilihan = { id: string; nomor: number | null; label: string; nilai: string[] };
+
+const tulisNilai = (x: string) => (x === 'YA' ? 'Ya' : x === 'TIDAK' ? 'Tidak' : x);
+
+/**
+ * "Tampil hanya jika…" (26 Nov 2026) — formulir data diri saja. Pilih
+ * pertanyaan pemicu (Ya/Tidak atau pilihan, letaknya sebelum baris ini), cara
+ * (dijawab / dijawab selain), lalu jawabannya. Aturan terbitnya `periksaSyaratDraf()`.
+ */
+function KotakSyarat({
+  p,
+  pemicu,
+  ubah,
+  judul,
+}: {
+  p: Baris;
+  pemicu: PemicuPilihan[];
+  ubah: (b: Partial<Baris>) => void;
+  judul: boolean;
+}) {
+  const aktif = Boolean(p.syarat);
+  const sasaran = pemicu.find((x) => x.id === p.pemicuId) ?? null;
+  const pasang = (id: string) => {
+    const q = pemicu.find((x) => x.id === id);
+    if (!q) return;
+    ubah({ pemicuId: id, syarat: { pemicu: 1, cara: 'SAMA', nilai: q.nilai.slice(0, 1) } });
+  };
+  const s = p.syarat;
+  return (
+    <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-2.5 text-isi">
+      <label className="flex items-center gap-2">
+        <input
+          type="checkbox"
+          checked={aktif}
+          disabled={!aktif && pemicu.length === 0}
+          onChange={(e) => (e.target.checked && pemicu[0] ? pasang(pemicu[0].id) : ubah({ syarat: null, pemicuId: null }))}
+          className="h-4 w-4"
+        />
+        {judul ? 'Tampilkan bagian ini hanya jika…' : 'Tampil hanya jika…'}
+        {!aktif && pemicu.length === 0 && (
+          <span className="text-meta text-tinta-redup">(belum ada pertanyaan Ya/Tidak atau pilihan sebelum baris ini)</span>
+        )}
+      </label>
+      {s && (
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <Pilihan
+            value={sasaran?.id ?? ''}
+            onChange={(e) => pasang(e.target.value)}
+            aria-label="Pertanyaan pemicu"
+            className={`${KELAS_ISIAN} min-w-0 max-w-xs`}
+          >
+            {!sasaran && <option value="">— pilih pertanyaan —</option>}
+            {pemicu.map((q) => (
+              <option key={q.id} value={q.id}>
+                {q.nomor ? `${q.nomor}. ` : ''}
+                {q.label.slice(0, 60)}
+              </option>
+            ))}
+          </Pilihan>
+          <Pilihan
+            value={s.cara}
+            onChange={(e) => ubah({ syarat: { ...s, cara: e.target.value === 'TIDAK_SAMA' ? 'TIDAK_SAMA' : 'SAMA' } })}
+            aria-label="Cara"
+            className={`${KELAS_ISIAN} w-auto`}
+          >
+            <option value="SAMA">dijawab</option>
+            <option value="TIDAK_SAMA">dijawab selain</option>
+          </Pilihan>
+          {sasaran?.nilai.map((x) => (
+            <label key={x} className="flex items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2 py-1">
+              <input
+                type="checkbox"
+                checked={s.nilai.includes(x)}
+                onChange={(e) =>
+                  ubah({ syarat: { ...s, nilai: e.target.checked ? [...s.nilai, x] : s.nilai.filter((y) => y !== x) } })
+                }
+              />
+              {tulisNilai(x)}
+            </label>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function TombolKartu({ naik, turun, gandakan, hapus, labelHapus }: AksiKartu & { labelHapus: string }) {
   const k = 'rounded-md px-2 py-1 text-meta text-zinc-600 hover:bg-zinc-100';
   return (
@@ -1041,13 +1162,15 @@ function KartuJudul({
   aktif,
   buka,
   ubah,
+  pemicuTersedia,
   ...aksi
 }: AksiKartu & {
   p: Baris;
   peran: PeranForm;
   aktif: boolean;
   buka: () => void;
-  ubah: (b: Partial<PertanyaanDraf>) => void;
+  ubah: (b: Partial<Baris>) => void;
+  pemicuTersedia: PemicuPilihan[];
 }) {
   return (
     <div
@@ -1082,6 +1205,15 @@ function KartuJudul({
             />
             Boleh berulang (kandidat menambah baris)
           </label>
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={p.subBagian ?? false}
+              onChange={(e) => ubah(e.target.checked ? { subBagian: true } : { subBagian: false, syarat: null, pemicuId: null })}
+              className="h-4 w-4"
+            />
+            Sub-bagian (tetap di langkah sebelumnya)
+          </label>
           {p.berulang && (
             <label className="flex items-center gap-2">
               maksimal
@@ -1097,6 +1229,11 @@ function KartuJudul({
               baris
             </label>
           )}
+        </div>
+      )}
+      {peran === 'FORM' && p.subBagian && (aktif || p.syarat) && (
+        <div className="mt-2">
+          <KotakSyarat p={p} pemicu={pemicuTersedia} ubah={ubah} judul />
         </div>
       )}
       {aktif && (
@@ -1122,6 +1259,7 @@ function KartuPertanyaan({
   aktif,
   buka,
   ubah,
+  pemicuTersedia,
   ...aksi
 }: AksiKartu & {
   p: Baris;
@@ -1130,7 +1268,8 @@ function KartuPertanyaan({
   tersedia: BentukJawaban[];
   aktif: boolean;
   buka: () => void;
-  ubah: (b: Partial<PertanyaanDraf>) => void;
+  ubah: (b: Partial<Baris>) => void;
+  pemicuTersedia: PemicuPilihan[];
 }) {
   const utama = BENTUK_UTAMA[peran];
   // Bentuk lama yang sudah dipakai dokumen ini tetap tampil apa adanya — pilihan
@@ -1150,6 +1289,7 @@ function KartuPertanyaan({
           {nomor}
         </span>
         <span className="min-w-0 flex-1 truncate text-isi text-tinta">{p.label || '(pertanyaan belum ditulis)'}</span>
+        {p.syarat && <Lencana nada="cokelat">bersyarat</Lencana>}
         <Lencana>{sebutanBentuk(peran, p.bentuk, true)}</Lencana>
       </button>
     );
@@ -1338,6 +1478,8 @@ function KartuPertanyaan({
           className={`${KELAS_ISIAN} mt-1 w-full`}
         />
       </label>
+
+      {peran === 'FORM' && <KotakSyarat p={p} pemicu={pemicuTersedia} ubah={ubah} judul={false} />}
 
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-3">
         <label className="flex items-center gap-2 text-isi text-zinc-700">

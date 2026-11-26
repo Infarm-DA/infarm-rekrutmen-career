@@ -14,6 +14,7 @@ import { TRANSAKSI_RIWAYAT } from './riwayat-aturan';
 import { sesiSelesai } from './alur-gabung';
 import { paketScreening, pisahPaket } from './screening-paket';
 import { KUERI_LOWONGAN_DIBUKA } from './lowongan-pilihan';
+import { bersihkanTersembunyi, syaratPerId } from './syarat-tampil';
 import {
   buildScreeningLink,
   issueScreeningToken,
@@ -158,6 +159,9 @@ const isiTautan = {
               tautanBahan: true,
               berulang: true,
               maksBaris: true,
+              // "Tampil hanya jika…" & sub-bagian (26 Nov 2026) — memang untuk kandidat.
+              syarat: true,
+              subBagian: true,
             },
           },
         },
@@ -185,12 +189,20 @@ export function pertanyaanTautan(tautan: {
         wajib: boolean;
         berulang?: boolean;
         maksBaris?: number | null;
+        sequence?: number;
+        syarat?: unknown;
+        subBagian?: boolean;
+        hint?: string | null;
       }[];
     };
   }[];
 }) {
-  return tautan.forms.flatMap((f) =>
-    f.form.pertanyaan.map((p) => ({
+  return tautan.forms.flatMap((f) => {
+    // Syarat menunjuk nomor urut DI FORM INI — diselesaikan jadi id per form.
+    const syarat = syaratPerId(
+      f.form.pertanyaan.map((p, i) => ({ id: p.id, sequence: p.sequence ?? i + 1, syarat: p.syarat })),
+    );
+    return f.form.pertanyaan.map((p) => ({
       id: p.id,
       label: p.label,
       bentuk: p.bentuk,
@@ -198,8 +210,11 @@ export function pertanyaanTautan(tautan: {
       wajib: p.wajib,
       berulang: p.berulang ?? false,
       maksBaris: p.maksBaris ?? null,
-    })),
-  );
+      syarat: syarat.get(p.id) ?? null,
+      subBagian: p.subBagian ?? false,
+      hint: p.hint ?? null,
+    }));
+  });
 }
 
 /** Formulir data diri (K-I, K-K): berlangkah, ber-WhatsApp, boleh disimpan sementara. */
@@ -797,10 +812,13 @@ export async function simpanPersetujuan(
 
   const { tautan } = buka;
   const dataDiri = tautanFormulirDataDiri(tautan);
-  const bersih = kunciLowonganDataDiri(tautan.position, rapikanIsianKandidat(isian), dataDiri);
+  const pertanyaan = pertanyaanTautan(tautan);
+  const rapi = kunciLowonganDataDiri(tautan.position, rapikanIsianKandidat(isian), dataDiri);
+  // Jawaban pertanyaan yang tersembunyi ("tampil hanya jika…") tidak disimpan.
+  const bersih = { ...rapi, jawaban: bersihkanTersembunyi(pertanyaan, rapi.jawaban) };
   const pilihan = await pilihanLowongan();
 
-  const masalah = periksaIsianKandidat(pertanyaanTautan(tautan), bersih, pilihan, { telepon: dataDiri });
+  const masalah = periksaIsianKandidat(pertanyaan, bersih, pilihan, { telepon: dataDiri });
 
   if (masalah.length > 0) {
     throw new JawabanError('Ada isian yang belum benar.', masalah);
@@ -1148,6 +1166,9 @@ const isiJawaban = {
               tautanBahan: true,
               berulang: true,
               maksBaris: true,
+              syarat: true,
+              subBagian: true,
+              hint: true,
               // Daftar pilihan (21 Oktober 2026): jendela tinjauan menggambar
               // SEMUA opsi beserta jawaban kandidat dan kuncinya, bukan cuma
               // jawabannya — "salah" tanpa melihat pilihan lainnya tidak bisa

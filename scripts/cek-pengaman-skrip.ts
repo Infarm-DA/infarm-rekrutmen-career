@@ -59,6 +59,10 @@ function harusDitolak(judul: string, berkas: string, argumen: string[]) {
 
 console.log('Skrip penulis ke PRODUKSI (palsu) harus ditolak sebelum menyambung:');
 harusDitolak('import:belbin --periksa (tidak mendukung --periksa)', 'prisma/import-belbin.ts', ['--periksa']);
+harusDitolak('isi:formulir-data-diri tanpa --target', 'scripts/isi-formulir-data-diri.ts', ['--jalankan']);
+harusDitolak('isi:formulir-data-diri --target produksi tanpa --saya-pemilik-setuju', 'scripts/isi-formulir-data-diri.ts', ['--target', 'produksi', '--jalankan']);
+harusDitolak('isi:formulir-data-diri --target produksi --saya-pemilik-setuju tanpa --produksi', 'scripts/isi-formulir-data-diri.ts', ['--target', 'produksi', '--saya-pemilik-setuju', '--jalankan']);
+harusDitolak('isi:formulir-data-diri --target lokal ke database PRODUKSI', 'scripts/isi-formulir-data-diri.ts', ['--target', 'lokal', '--jalankan']);
 harusDitolak('sisakan:kandidat --hapus --periksa', 'scripts/sisakan-kandidat.ts', ['--nama', 'X', '--hapus', '--periksa']);
 harusDitolak('hapus:tidak-lolos --hapus (tanpa --produksi)', 'scripts/hapus-tidak-lolos.ts', ['--hapus']);
 harusDitolak('hapus:tidak-lolos --hapus --produksi=<ref salah>', 'scripts/hapus-tidak-lolos.ts', ['--hapus', '--produksi=bukan-ref']);

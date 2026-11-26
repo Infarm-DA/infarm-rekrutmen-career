@@ -11,6 +11,7 @@ import PanelPenilaian from './PanelPenilaian';
 import { KALIMAT_IPSATIF, ProfilHasil, bacaDeskripsiKepribadian } from './ProfilHasil';
 import type { IsiTafsir } from '@/lib/tafsir';
 import IsiJawabanScreening from './IsiJawabanScreening';
+import TampilanDataDiri from './TampilanDataDiri';
 import { PanelKirimUser } from './KirimHasilUser';
 import { JendelaKonfirmasiTidakLolos } from './JendelaKeluar';
 import type { TabLamaran } from '@/lib/tahap';
@@ -341,6 +342,7 @@ export default function TinjauHasilTes({
   pakaiNama,
   penilai = null,
   keNilai = false,
+  keForm = false,
   segarkan,
   penolakanMenyala = true,
   keputusan,
@@ -386,6 +388,8 @@ export default function TinjauHasilTes({
   penilai?: { isi: number; total: number; berubah: number } | null;
   /** Buka langsung di tab Penilaian interview (dari tab Interview / Hasil interview). */
   keNilai?: boolean;
+  /** Dibuka dari Detail kandidat: langsung di tab Formulir data diri (26 Nov 2026). */
+  keForm?: boolean;
   /** Menyegarkan daftar sesudah "Tandai sudah dilihat". */
   segarkan?: () => void;
   /** "Pakai nama dari formulir" (26 Oktober 2026) — membuka Ubah data. */
@@ -450,7 +454,9 @@ export default function TinjauHasilTes({
   // Penilaian SELALU ada (walau belum ada penilai) dan jadi tab pertama.
   const adaPenilai = (penilai?.total ?? 0) > 0 || interview !== null;
   const [tab, setTab] = useState<string>(
-    (keNilai || interview) && adaPenilai
+    keForm && hasil.screeningId
+      ? TAB_FORM
+      : (keNilai || interview) && adaPenilai
       ? TAB_NILAI
       : tahap === 'TES_TEKNIS' && hasil.ujianId && !hasil.tesTeknisGabung
         ? TAB_UJIAN
@@ -675,7 +681,7 @@ export default function TinjauHasilTes({
           },
         ]
       : []),
-    ...(hasil.screeningId ? [{ kunci: TAB_FORM, teks: 'Hasil form' }] : []),
+    ...(hasil.screeningId ? [{ kunci: TAB_FORM, teks: 'Formulir data diri' }] : []),
     // Sesi lama: tab tes teknis di depan (seperti dulu). Alur gabung: di BELAKANG tab
     // psikotes — urutan pengerjaannya — dan selalu ada, juga saat belum dijawab.
     ...(hasil.ujianId && !hasil.tesTeknisGabung ? [{ kunci: TAB_UJIAN, teks: 'Tes teknis' }] : []),
@@ -757,7 +763,9 @@ export default function TinjauHasilTes({
           lencana yang menuntut perhatian (belum dipetakan, tes disusun khusus)
           tetap terlihat di baris itu. */}
       <KepalaModal
-        judulKecil={interview ? 'Hasil kandidat' : tesTeknisLama ? 'Hasil tes teknis & psikotes' : 'Hasil psikotes'}
+        judulKecil={
+          interview || tab === TAB_FORM ? 'Hasil kandidat' : tesTeknisLama ? 'Hasil tes teknis & psikotes' : 'Hasil psikotes'
+        }
         judul={hasil.nama}
         tutup={tutup}
         aksi={
@@ -927,12 +935,18 @@ export default function TinjauHasilTes({
             // `bagian` tetap disaring walau barisnya sudah jenis yang benar:
             // baris LAMA (sebelum tautannya dipecah) memuat form dan ujian
             // sekaligus, dan tanpa saringan keduanya tertumpuk di satu tab.
-            <IsiJawabanScreening
-              baris={jawaban[tab]}
-              bagian={tab === TAB_UJIAN ? 'UJIAN' : tab === TAB_PRE ? 'SEMUA' : 'FORM'}
-              pakaiNomor={pakaiNomor}
-              pakaiNama={pakaiNama}
-            />
+            tab === TAB_FORM && jawaban[tab].jenis === 'FORM' ? (
+              // Formulir data diri (26 Nov 2026): per bagian, bisa dilipat,
+              // daftar isi + cari, "Ya" di Latar belakang ditandai.
+              <TampilanDataDiri baris={jawaban[tab]} pakaiNomor={pakaiNomor} pakaiNama={pakaiNama} />
+            ) : (
+              <IsiJawabanScreening
+                baris={jawaban[tab]}
+                bagian={tab === TAB_UJIAN ? 'UJIAN' : tab === TAB_PRE ? 'SEMUA' : 'FORM'}
+                pakaiNomor={pakaiNomor}
+                pakaiNama={pakaiNama}
+              />
+            )
           ) : memuat === tab ? (
             <p className="py-8 text-center text-isi text-tinta-redup">Membaca jawabannya…</p>
           ) : (

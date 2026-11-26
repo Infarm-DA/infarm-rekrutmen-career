@@ -4,6 +4,13 @@ import { judulSalinan, periksaUbahDokumen, type DaruratPaket } from './kunci-pak
 import { lowonganTerkunciDokumen } from './kunci-paket-db';
 import { catatPengaturan } from './catatan-pengaturan';
 import { denganRiwayatLowongan } from './riwayat-tahap';
+import { bacaSyarat } from './syarat-tampil';
+
+/** Syarat (tersimpan atau dari draf) → nilai kolom JSON; kosong = NULL database. */
+function jsonSyarat(v: unknown): Prisma.InputJsonValue | typeof Prisma.DbNull {
+  const s = bacaSyarat(v);
+  return s ? (s as unknown as Prisma.InputJsonValue) : Prisma.DbNull;
+}
 import {
   periksaFormTerbit,
   periksaNaskahTerbit,
@@ -622,6 +629,8 @@ const isiForm = {
       tautanBahan: true,
       berulang: true,
       maksBaris: true,
+      syarat: true,
+      subBagian: true,
     },
   },
 } satisfies Prisma.ScreeningFormSelect;
@@ -740,6 +749,9 @@ export async function buatDrafForm(akarId: string, olehId: string) {
           tautanBahan: p.tautanBahan,
           berulang: p.berulang ?? false,
           maksBaris: p.maksBaris ?? null,
+          // Syarat menunjuk NOMOR URUT, dan nomor urutnya ikut tersalin apa adanya.
+          syarat: jsonSyarat(p.syarat),
+          subBagian: p.subBagian ?? false,
         })),
       },
     },
@@ -792,6 +804,9 @@ export async function gandakanForm(akarId: string, olehId: string) {
           tautanBahan: p.tautanBahan,
           berulang: p.berulang ?? false,
           maksBaris: p.maksBaris ?? null,
+          // Syarat menunjuk NOMOR URUT, dan nomor urutnya ikut tersalin apa adanya.
+          syarat: jsonSyarat(p.syarat),
+          subBagian: p.subBagian ?? false,
         })),
       },
     },
@@ -864,6 +879,8 @@ export async function simpanDrafForm(
             tautanBahan: p.tautanBahan,
             berulang: p.berulang ?? false,
             maksBaris: p.maksBaris ?? null,
+            syarat: jsonSyarat(p.syarat ?? null),
+            subBagian: p.subBagian ?? false,
           })),
         },
       },
@@ -1039,6 +1056,8 @@ export async function terbitkanForm(id: string, berlakukan: boolean, olehId?: st
       tautanBahan: p.tautanBahan,
       berulang: p.berulang ?? false,
       maksBaris: p.maksBaris ?? null,
+      syarat: bacaSyarat(p.syarat),
+      subBagian: p.subBagian ?? false,
     })),
   });
 
@@ -1179,6 +1198,8 @@ export async function simpanDokumen(
         tautanBahan: p.tautanBahan ?? null,
         berulang: p.berulang ?? false,
         maksBaris: p.maksBaris ?? null,
+        syarat: jsonSyarat(p.syarat ?? null),
+        subBagian: p.subBagian ?? false,
       }));
 
       let id: string;

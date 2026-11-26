@@ -11,6 +11,9 @@
 
 import { bacaPilihanJawaban, ringkasJawaban, tautanAman } from '../src/lib/screening-tampil';
 import { readFileSync } from 'node:fs';
+import { bacaSyarat, bersihkanTersembunyi, cocokSyarat, syaratPerId, tampilDatar } from '../src/lib/syarat-tampil';
+import { isiDariFormulirTes } from '../src/lib/isi-dari-tes';
+import { isiFormulirDataDiri, JUDUL_FORMULIR, PERNYATAAN } from './_formulir-data-diri-isi';
 import { judulSalinan, periksaUbahDokumen, pesanKunciDokumen } from '../src/lib/kunci-paket';
 import {
   ISIAN_BAKU,
@@ -28,6 +31,8 @@ import {
   nilaiPilihanGanda,
   teksPertanyaanWa,
   rapikanNaskah,
+  tulisRupiahFormulir,
+  titikRibuan,
   type FormDraf,
   type NaskahDraf,
   type PertanyaanDraf,
@@ -306,7 +311,9 @@ console.log('\nBentuk jawaban:');
 //
 // Empat belas sejak Bulan & tahun (M1, 23 Okt 2026) — ketiga tempat itu sudah
 // menanganinya: IsianBulanTahun, case 'BULAN_TAHUN', dan tampilkanNilai().
-sama('ada empat belas bentuk', SEMUA_BENTUK.length, 14);
+// 15 sejak PERSETUJUAN (26 Nov 2026) — penampilnya diperiksa di FormDataDiri.tsx,
+// FormScreeningKandidat.tsx (pratinjau), periksaIsianKandidat(), IsiJawabanScreening.tsx.
+sama('ada lima belas bentuk', SEMUA_BENTUK.length, 15);
 sama(
   'semua bentuk punya nama untuk dibaca orang',
   SEMUA_BENTUK.every((b) => (LABEL_BENTUK[b] ?? '') !== ''),
@@ -932,7 +939,11 @@ sama(
 sama('bentukTersedia(UJIAN) sama dengan BENTUK_UJIAN', bentukTersedia('UJIAN'), BENTUK_UJIAN);
 sama('bentukTersedia(FORM) sama dengan SEMUA_BENTUK', bentukTersedia('FORM'), SEMUA_BENTUK);
 // Prescreening adalah tes awal — pilihan ganda justru bentuk utamanya.
-sama('bentukTersedia(PRESCREENING) sama dengan SEMUA_BENTUK', bentukTersedia('PRESCREENING'), SEMUA_BENTUK);
+sama(
+  'bentukTersedia(PRESCREENING) = SEMUA_BENTUK tanpa PERSETUJUAN',
+  bentukTersedia('PRESCREENING'),
+  SEMUA_BENTUK.filter((b) => b !== 'PERSETUJUAN'),
+);
 
 // Jenis pada ujian selalu dibuang saat disimpan — jenis yang menempel pada
 // ujian akan tampil sebagai lencana di tab yang sama sekali tidak menampilkan
@@ -1193,7 +1204,7 @@ console.log('\nIsi {{pertanyaan}} untuk prescreening WhatsApp (20 Oktober 2026, 
 // ============================================================
 console.log('\nM1 — bulan & tahun, tautan bahan, petunjuk:');
 {
-  sama('BULAN_TAHUN ada di ekor daftar bentuk', SEMUA_BENTUK[SEMUA_BENTUK.length - 1], 'BULAN_TAHUN');
+  sama('BULAN_TAHUN tepat sebelum PERSETUJUAN di ekor daftar bentuk', SEMUA_BENTUK.slice(-2), ['BULAN_TAHUN', 'PERSETUJUAN']);
   sama('"2024-03" sah', bulanTahunSah('2024-03'), true);
   sama('bulan 13 ditolak', bulanTahunSah('2024-13'), false);
   sama('separuh ("2024-") ditolak', bulanTahunSah('2024-'), false);
@@ -1406,6 +1417,202 @@ console.log('\nM1 — bulan & tahun, tautan bahan, petunjuk:');
   sama('pilihan jenjang/posisi = lowongan sesi sendiri (lowongan ditutup tidak menghalangi)', tk.includes('jabatan: baku.jabatan ? [baku.jabatan] : []'), true);
   sama('skema isian SATU untuk /s/ dan tes teknis', readFileSync('src/app/api/screening/[token]/route.ts', 'utf8').includes("from '@/lib/isian-kandidat-skema'") && rt.includes("from '@/lib/isian-kandidat-skema'"), true);
 }
+// ============================================================
+// FORMULIR DATA DIRI LENGKAP (26 November 2026)
+// ============================================================
+{
+  console.log('\nFormulir data diri lengkap — "tampil hanya jika…", sub-bagian, pernyataan:');
+  const PIL0: PilihanLowongan = { jabatan: [], posisi: [] };
+  const pemicu = (o: Partial<PertanyaanTerbit> = {}) => per({ id: 'p', label: 'Pernah bekerja?', bentuk: 'YA_TIDAK', ...o });
+  const syaratYa = { pemicuId: 'p', cara: 'SAMA' as const, nilai: ['YA'] };
+  const target = (wajib: boolean) => per({ id: 't', label: 'Jika ya, di mana?', bentuk: 'TEKS_SINGKAT', wajib, syarat: syaratYa });
+  const jw = (pv: string, tv: string | null) => isi({ jawaban: [{ questionId: 'p', nilai: pv }, { questionId: 't', nilai: tv }] });
+  const salahT = (wajib: boolean, pv: string, tv: string | null) =>
+    periksaIsianKandidat([pemicu(), target(wajib)], jw(pv, tv), PIL0).filter((m) => m.nomor === 2).map((m) => m.pesan);
+
+  // Matriks tampil/tersembunyi × wajib/opsional.
+  sama('TAMPIL + wajib + kosong → "Belum dijawab."', salahT(true, 'YA', ''), ['Belum dijawab.']);
+  sama('TAMPIL + opsional + kosong → tidak ada masalah', salahT(false, 'YA', ''), []);
+  sama('TERSEMBUNYI + wajib + kosong → tidak ada masalah (tidak wajib)', salahT(true, 'TIDAK', ''), []);
+  sama('TERSEMBUNYI + opsional + kosong → tidak ada masalah', salahT(false, 'TIDAK', ''), []);
+  sama('TERSEMBUNYI + terisi → tidak ada masalah', salahT(true, 'TIDAK', 'PT Lama'), []);
+  sama(
+    'jawaban yang tersembunyi DIBUANG sebelum disimpan',
+    bersihkanTersembunyi([pemicu(), target(true)], jw('TIDAK', 'PT Lama').jawaban).map((j) => j.questionId),
+    ['p'],
+  );
+  sama(
+    'jawaban yang tampil TETAP',
+    bersihkanTersembunyi([pemicu(), target(true)], jw('YA', 'PT Lama').jawaban).map((j) => j.questionId),
+    ['p', 't'],
+  );
+  sama('pemicu belum dijawab → tersembunyi', [...tampilDatar([pemicu(), target(true)], new Map())], ['p']);
+  sama(
+    'berantai: pemicu tersembunyi ikut menyembunyikan turunannya',
+    [
+      ...tampilDatar(
+        [pemicu(), per({ id: 'q', bentuk: 'YA_TIDAK', syarat: syaratYa }), per({ id: 'r', syarat: { pemicuId: 'q', cara: 'SAMA', nilai: ['YA'] } })],
+        new Map([['p', 'TIDAK'], ['q', 'YA']]),
+      ),
+    ],
+    ['p'],
+  );
+  sama('cara TIDAK_SAMA: tampil kalau jawabannya selain nilai', cocokSyarat({ pemicuId: 'x', cara: 'TIDAK_SAMA', nilai: ['Belum menikah'] }, 'Menikah'), true);
+  sama('cara TIDAK_SAMA: belum dijawab tetap tersembunyi', cocokSyarat({ pemicuId: 'x', cara: 'TIDAK_SAMA', nilai: ['Belum menikah'] }, null), false);
+  sama('PILIHAN_BANYAK: cukup salah satu nilai yang cocok', cocokSyarat({ pemicuId: 'x', cara: 'SAMA', nilai: ['B'] }, ['A', 'B']), true);
+
+  // Berulang: syarat di dalam baris, dan kelompok yang tersembunyi.
+  const g = per({ id: 'g', label: 'Pekerjaan', bentuk: 'JUDUL_BAGIAN', wajib: false, berulang: true, maksBaris: 3, subBagian: true });
+  const m1 = per({ id: 'm1', label: 'Memiliki bawahan?', bentuk: 'YA_TIDAK' });
+  const m2 = (wajib: boolean) => per({ id: 'm2', label: 'Jumlah bawahan', bentuk: 'ANGKA', wajib, syarat: { pemicuId: 'm1', cara: 'SAMA', nilai: ['YA'] } });
+  const baris = (rows: Record<string, string>[]) =>
+    isi({ jawaban: [{ questionId: 'g', nilai: null, baris: rows.map((r) => Object.entries(r).map(([questionId, nilai]) => ({ questionId, nilai }))) }] });
+  const salahG = (wajib: boolean, rows: Record<string, string>[], ekstra: PertanyaanTerbit[] = [], jEkstra: IsianKandidat['jawaban'] = []) => {
+    const x = baris(rows);
+    return periksaIsianKandidat([...ekstra, g, m1, m2(wajib)], { ...x, jawaban: [...jEkstra, ...x.jawaban] }, PIL0).map((m) => m.pesan);
+  };
+  sama('BERULANG + tampil + wajib + kosong → "Baris 1: Belum dijawab."', salahG(true, [{ m1: 'YA' }]), ['Baris 1: Belum dijawab.']);
+  sama('BERULANG + tampil + opsional + kosong → tidak ada masalah', salahG(false, [{ m1: 'YA' }]), []);
+  sama('BERULANG + tersembunyi + wajib → tidak ada masalah', salahG(true, [{ m1: 'TIDAK' }]), []);
+  sama('BERULANG + baris 2 dinilai sendiri', salahG(true, [{ m1: 'TIDAK' }, { m1: 'YA', m2: '' }]), ['Baris 2: Belum dijawab.']);
+  const kerja = per({ id: 'k', label: 'Pernah bekerja?', bentuk: 'YA_TIDAK' });
+  const gBersyarat = { ...g, syarat: { pemicuId: 'k', cara: 'SAMA' as const, nilai: ['YA'] } };
+  sama(
+    'KELOMPOK tersembunyi: tidak menuntut "Isi minimal satu baris"',
+    periksaIsianKandidat([kerja, gBersyarat, m1, m2(true)], isi({ jawaban: [{ questionId: 'k', nilai: 'TIDAK' }] }), PIL0).map((m) => m.pesan),
+    [],
+  );
+  sama(
+    'KELOMPOK tampil: tetap menuntut satu baris',
+    periksaIsianKandidat([kerja, gBersyarat, m1, m2(true)], isi({ jawaban: [{ questionId: 'k', nilai: 'YA' }] }), PIL0).map((m) => m.pesan),
+    ['Isi minimal satu baris.'],
+  );
+  sama(
+    'KELOMPOK tersembunyi: barisnya dibuang saat disimpan',
+    bersihkanTersembunyi(
+      [kerja, gBersyarat, m1, m2(true)],
+      [{ questionId: 'k', nilai: 'TIDAK' }, ...baris([{ m1: 'YA', m2: '3' }]).jawaban],
+    ).map((j) => j.questionId),
+    ['k'],
+  );
+  sama(
+    'BARIS: isian tersembunyi di dalam baris dibuang',
+    JSON.stringify(bersihkanTersembunyi([g, m1, m2(true)], baris([{ m1: 'TIDAK', m2: '3' }]).jawaban)),
+    JSON.stringify([{ questionId: 'g', nilai: null, baris: [[{ questionId: 'm1', nilai: 'TIDAK' }]] }]),
+  );
+
+  // Formulir LAMA (tanpa syarat) tidak berubah perilakunya.
+  sama('form tanpa syarat: bersihkanTersembunyi mengembalikan daftar yang SAMA', (() => { const j = isi().jawaban; return bersihkanTersembunyi([per()], j) === j; })(), true);
+  sama('form tanpa syarat: wajib kosong tetap ditolak', periksaIsianKandidat([per()], isi({ jawaban: [] }), PIL0).map((m) => m.pesan), ['Belum dijawab.']);
+  sama(
+    'langkahForm: judul lama (tanpa subBagian) tetap memulai langkah',
+    langkahForm([tanya({ bentuk: 'JUDUL_BAGIAN', label: 'A' }), tanya(), tanya({ bentuk: 'JUDUL_BAGIAN', label: 'B' }), tanya()]).length,
+    3,
+  );
+  sama(
+    'langkahForm: sub-bagian TIDAK memulai langkah',
+    langkahForm([tanya({ bentuk: 'JUDUL_BAGIAN', label: 'A' }), tanya(), tanya({ bentuk: 'JUDUL_BAGIAN', label: 'B', subBagian: true }), tanya()]).length,
+    2,
+  );
+
+  // Aturan penerbitan syarat.
+  const yt = (o: Partial<PertanyaanDraf> = {}) => tanya({ label: 'Pernah bekerja?', bentuk: 'YA_TIDAK', ...o });
+  const pesanTerbit = (f: FormDraf) => periksaFormTerbit(f).map((m) => m.pesan);
+  sama('syarat sah (pemicu Ya/Tidak sebelumnya) → terbit', pesanTerbit(form({ pertanyaan: [yt(), tanya({ syarat: { pemicu: 1, cara: 'SAMA', nilai: ['YA'] } })] })), []);
+  sama('syarat menunjuk pertanyaan SESUDAHNYA → ditolak', pesanTerbit(form({ pertanyaan: [tanya({ syarat: { pemicu: 2, cara: 'SAMA', nilai: ['YA'] } }), yt()] })).length, 1);
+  sama('pemicu bukan pilihan/Ya-Tidak → ditolak', pesanTerbit(form({ pertanyaan: [tanya({ label: 'A' }), tanya({ label: 'B', syarat: { pemicu: 1, cara: 'SAMA', nilai: ['YA'] } })] })).length, 1);
+  sama('nilai di luar pilihan pemicu → ditolak', pesanTerbit(form({ pertanyaan: [yt(), tanya({ syarat: { pemicu: 1, cara: 'SAMA', nilai: ['MUNGKIN'] } })] })).length, 1);
+  sama(
+    'syarat pada judul YANG memulai langkah → ditolak',
+    pesanTerbit(form({ pertanyaan: [yt(), tanya({ bentuk: 'JUDUL_BAGIAN', label: 'X', wajib: false, syarat: { pemicu: 1, cara: 'SAMA', nilai: ['YA'] } }), tanya()] })).length,
+    1,
+  );
+  sama(
+    'pemicu di dalam bagian berulang untuk pertanyaan di LUAR bagian itu → ditolak',
+    pesanTerbit(
+      form({
+        pertanyaan: [
+          tanya({ bentuk: 'JUDUL_BAGIAN', label: 'G', wajib: false, berulang: true, maksBaris: 3, subBagian: true }),
+          yt(),
+          tanya({ bentuk: 'JUDUL_BAGIAN', label: 'H', wajib: false, subBagian: true }),
+          tanya({ syarat: { pemicu: 2, cara: 'SAMA', nilai: ['YA'] } }),
+        ],
+      }),
+    ).length,
+    1,
+  );
+  sama('syarat di PRESCREENING ditolak', pesanTerbit(form({ peran: 'PRESCREENING', jenisId: null, pertanyaan: [yt(), tanya({ syarat: { pemicu: 1, cara: 'SAMA', nilai: ['YA'] } })] })).length, 1);
+  sama('rapikanDraf membuang syarat & sub-bagian di luar formulir data diri', (() => { const r = rapikanDraf(form({ peran: 'UJIAN', jenisId: null, pertanyaan: [yt(), tanya({ bentuk: 'TEKS_PANJANG', syarat: { pemicu: 1, cara: 'SAMA', nilai: ['YA'] } })] })); return [r.pertanyaan[1].syarat, r.pertanyaan[1].subBagian]; })(), [null, false]);
+  sama('syaratPerId: nomor urut → id', [...syaratPerId([{ id: 'a', sequence: 1, syarat: null }, { id: 'b', sequence: 2, syarat: { pemicu: 1, cara: 'SAMA', nilai: ['YA'] } }])], [['b', { pemicuId: 'a', cara: 'SAMA', nilai: ['YA'] }]]);
+  sama('syaratPerId: pemicu yang tidak ada → tanpa syarat', syaratPerId([{ id: 'b', sequence: 2, syarat: { pemicu: 9, cara: 'SAMA', nilai: ['YA'] } }]).size, 0);
+  sama('bacaSyarat menolak bentuk asing', [bacaSyarat({ pemicu: 0, cara: 'SAMA', nilai: ['YA'] }), bacaSyarat({ pemicu: 1, cara: 'X', nilai: ['YA'] }), bacaSyarat({ pemicu: 1, cara: 'SAMA', nilai: [] })], [null, null, null]);
+
+  // Pernyataan wajib-centang.
+  const pernyataan = (wajib: boolean) => per({ id: 's', label: 'Data saya benar.', bentuk: 'PERSETUJUAN', wajib });
+  sama('PERSETUJUAN kosong → "Mohon centang pernyataan ini."', periksaIsianKandidat([pernyataan(true)], isi({ jawaban: [] }), PIL0).map((m) => m.pesan), ['Mohon centang pernyataan ini.']);
+  sama('PERSETUJUAN dicentang → lolos', periksaIsianKandidat([pernyataan(true)], isi({ jawaban: [{ questionId: 's', nilai: 'SETUJU' }] }), PIL0).length, 0);
+  sama('PERSETUJUAN selalu wajib (rapikanDraf)', rapikanDraf(form({ pertanyaan: [tanya({ bentuk: 'PERSETUJUAN', wajib: false })] })).pertanyaan[0].wajib, true);
+  sama('PERSETUJUAN di prescreening ditolak saat terbit', pesanTerbit(form({ peran: 'PRESCREENING', jenisId: null, pertanyaan: [tanya({ bentuk: 'PERSETUJUAN' })] })).length, 1);
+
+  // Nomor KTP 16 angka — hanya kalau keterangannya menyebut "16 angka".
+  const ktp = (hint: string | null, v: string) =>
+    periksaIsianKandidat([per({ id: 'k', label: 'Nomor KTP (NIK)', bentuk: 'TEKS_SINGKAT', hint })], isi({ jawaban: [{ questionId: 'k', nilai: v }] }), PIL0).map((m) => m.pesan);
+  sama('KTP 11 angka ditolak beserta jumlahnya', ktp('16 angka sesuai KTP.', '3578 0212 039'), ['Nomor KTP terdiri dari 16 angka. Yang terisi baru 11 angka — mohon periksa kembali.']);
+  sama('KTP 16 angka (berspasi) diterima', ktp('16 angka sesuai KTP.', '3578 0212 0399 0001'), []);
+  sama('pertanyaan "Nomor KTP" LAMA tanpa keterangan tidak berubah perilakunya', ktp(null, '123'), []);
+
+  // Rupiah ",00" hanya formulir.
+  sama('tulisRupiahFormulir → "Rp 15.000.000,00"', tulisRupiahFormulir(15000000), 'Rp 15.000.000,00');
+  sama('tulisRupiah (anggaran lowongan) TIDAK berubah', tulisRupiah(15000000), 'Rp 15.000.000');
+  sama('titikRibuan', titikRibuan('15000000'), '15.000.000');
+
+  // Isi dari formulir tes.
+  const dt = { birthDate: new Date('1999-03-14T00:00:00Z'), gender: 'FEMALE' as const, lastEducation: 'S1/D4', major: 'Manajemen' };
+  const soalDt = [
+    { id: 'a', label: 'Tanggal lahir', bentuk: 'TANGGAL', pilihan: [] },
+    { id: 'b', label: 'Jenis kelamin', bentuk: 'PILIHAN_SATU', pilihan: ['Laki-laki', 'Perempuan'] },
+    { id: 'c', label: 'Pendidikan terakhir', bentuk: 'PILIHAN_SATU', pilihan: ['SMA/SMK', 'S1/D4', 'Lainnya'] },
+    { id: 'd', label: 'Jurusan', bentuk: 'TEKS_SINGKAT', pilihan: [] },
+    { id: 'e', label: 'Jenis kelamin', bentuk: 'PILIHAN_SATU', pilihan: ['Laki-laki', 'Perempuan'] },
+  ];
+  sama('isi dari formulir tes: empat isian, hanya kecocokan pertama', isiDariFormulirTes(soalDt, dt), { a: '1999-03-14', b: 'Perempuan', c: 'S1/D4', d: 'Manajemen' });
+  sama('isi dari formulir tes: tanpa data → kosong', isiDariFormulirTes(soalDt, null), {});
+  sama('isi dari formulir tes: pendidikan di luar pilihan tidak ditebak', isiDariFormulirTes(soalDt, { ...dt, lastEducation: 'Pesantren' }).c, undefined);
+
+  // Isi formulir yang ditulis skrip.
+  const isiDd = isiFormulirDataDiri();
+  const fDd: FormDraf = { judul: JUDUL_FORMULIR, jenisId: 'x', peran: 'FORM', petunjuk: null, pertanyaan: isiDd };
+  sama('skrip isi: lolos periksaFormTerbit()', periksaFormTerbit(fDd).map((m) => m.pesan), []);
+  sama('skrip isi: 8 langkah', langkahForm(isiDd).filter((l) => l.sampai > l.dari).length, 8);
+  sama(
+    'skrip isi: judul langkah',
+    isiDd.filter((p) => p.bentuk === 'JUDUL_BAGIAN' && !p.subBagian).map((p) => p.label),
+    ['Data pribadi', 'Alamat', 'Kontak darurat & keluarga', 'Pendidikan & pelatihan', 'Riwayat pekerjaan', 'Latar belakang', 'Tentang Anda', 'Kesediaan & pernyataan'],
+  );
+  sama('skrip isi: tidak menulis ulang isian baku (Nama lengkap / Email / Posisi)', isiDd.filter((p) => /^(nama lengkap|alamat email|posisi yang dilamar|no\. hp)/i.test(p.label)).length, 0);
+  sama('skrip isi: pernyataan PERSIS kalimat pemilik & wajib', isiDd.filter((p) => p.bentuk === 'PERSETUJUAN').map((p) => [p.label, p.wajib]), [[PERNYATAAN, true]]);
+  sama(
+    'skrip isi: batas berulang pekerjaan 3 · saudara 5 · anak 3 · pelatihan 4',
+    Object.fromEntries(isiDd.filter((p) => p.berulang).map((p) => [p.label, p.maksBaris])),
+    { 'Saudara kandung': 5, 'Anak kandung': 3, 'Pelatihan / training': 4, 'Bahasa asing yang dikuasai': 5, Pekerjaan: 3 },
+  );
+  const tentang = (() => {
+    const a = isiDd.findIndex((p) => p.label === 'Tentang Anda' && p.subBagian);
+    return isiDd.slice(a + 1, a + 14);
+  })();
+  sama('skrip isi: 13 pertanyaan terbuka, 5 wajib di "Tentang Anda" (+ alasan ekspektasi = 6)', [tentang.length, tentang.filter((p) => p.wajib).length, isiDd.find((p) => p.label === 'Alasan ekspektasi gaji tersebut')?.wajib], [13, 5, true]);
+  sama('skrip isi: rekening BCA opsional dengan keterangan pemilik', isiDd.filter((p) => p.label === 'Nomor rekening BCA').map((p) => [p.wajib, p.hint]), [[false, 'Boleh dikosongkan — akan kami minta bila Bapak/Ibu diterima.']]);
+  sama('skrip isi: ekspektasi gaji = rentang rupiah', isiDd.find((p) => p.label === 'Ekspektasi gaji per bulan')?.bentuk, 'RENTANG_RUPIAH');
+
+  // Jalur kode.
+  const tl2 = readFileSync('src/lib/screening-link.ts', 'utf8');
+  sama('server: jawaban tersembunyi dibuang sebelum disimpan', tl2.includes('jawaban: bersihkanTersembunyi(pertanyaan, rapi.jawaban)'), true);
+  const uPage = readFileSync('src/app/u/[token]/page.tsx', 'utf8');
+  sama('/u TETAP tidak memuat formulir data diri', !/FormDataDiri|TampilanDataDiri|jenis: 'FORM'/.test(uPage), true);
+  const skrip = readFileSync('scripts/isi-formulir-data-diri.ts', 'utf8');
+  sama('skrip isi tidak menyentuh pemasangan lowongan', !/positionScreeningForm|position_screening_forms|simpanPaketScreening/.test(skrip), true);
+}
+
 console.log('');
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
 if (gagal > 0) process.exitCode = 1;

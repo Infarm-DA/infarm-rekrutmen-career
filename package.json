@@ -57,6 +57,7 @@
     "cek:durasi": "tsx scripts/cek-durasi.ts",
     "cek:lowongan": "tsx scripts/cek-lowongan.ts",
     "cek:screening": "tsx scripts/cek-screening.ts",
+    "isi:formulir-data-diri": "tsx scripts/isi-formulir-data-diri.ts",
     "cek:whatsapp": "tsx scripts/cek-whatsapp.ts",
     "cek:naskah": "tsx scripts/cek-naskah.ts",
     "verify:disc": "tsx scripts/verify-disc-scoring.ts",
