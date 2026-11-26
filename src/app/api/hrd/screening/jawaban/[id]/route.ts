@@ -6,6 +6,8 @@ import { getApiHrdUser } from '@/lib/guards';
 import { ScreeningError } from '@/lib/screening-store';
 import { jawabanSatu, tinjauJawaban } from '@/lib/screening-link';
 import { susunBarisJawaban } from '@/lib/screening-tampil';
+import { prisma } from '@/lib/prisma';
+import { keutuhanJawaban } from '@/lib/sidik-jawaban';
 
 export const dynamic = 'force-dynamic';
 
@@ -61,7 +63,22 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
       { status: 404 },
     );
   }
-  return NextResponse.json({ ok: true, baris: susunBarisJawaban({ ...baris, jenis: baris.jenis }, new Date()) });
+  // Sidik dihitung ulang dari baris TERSIMPAN (3e): "jawaban utuh sejak dikirim".
+  const s = await prisma.screeningSubmission.findUnique({
+    where: { id: params.id },
+    select: {
+      jawaban: true,
+      namaDiisi: true,
+      emailDiisi: true,
+      jabatanDiisi: true,
+      posisiDiisi: true,
+      teleponDiisi: true,
+      agreedAt: true,
+      jawabanSidik: true,
+    },
+  });
+  const keutuhan = s ? keutuhanJawaban({ ...s, dikirimPada: s.agreedAt }) : null;
+  return NextResponse.json({ ok: true, baris: { ...susunBarisJawaban({ ...baris, jenis: baris.jenis }, new Date()), keutuhan } });
 }
 
 export async function POST(req: Request, { params }: { params: { id: string } }) {

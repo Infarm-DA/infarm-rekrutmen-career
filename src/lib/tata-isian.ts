@@ -18,9 +18,23 @@ export type KolomTes = 'birthDate' | 'gender' | 'lastEducation' | 'major';
 export type KunciBaku = 'nama' | 'email' | 'telepon';
 
 /** Satu baris ringkasan Periksa ulang: bagian-bagian bertoken, dipisah `pisah`. */
-export type BarisRingkas = { label: string; pisah?: string; bagian: string[]; kosong?: string };
+export type BarisRingkas = { label: string; pisah?: string; bagian: string[]; kosong?: string; sensitif?: boolean };
+/** Rangkaian bertoken tanpa label (kepala bagian HRD, judul kartu). */
+export type Rangkai = { pisah?: string; bagian: string[]; kosong?: string };
+
+/** Kode tetap isian: huruf kecil, angka, garis bawah; diawali huruf. */
+export const POLA_KODE = /^[a-z][a-z0-9_]{0,47}$/;
 
 export type Tata = {
+  /**
+   * KODE TETAP (26 Nov 2026, putaran akhir): diisi skrip, unik per formulir,
+   * TIDAK berubah walau HRD mengganti bunyi label. Ringkasan Periksa ulang,
+   * ringkasan HRD, dan rujukan antarisian memakai kode ini, bukan label.
+   * Penyunting menampilkannya terkunci.
+   */
+  kode?: string;
+  /** Label singkat di layar HRD (mis. "Sedang seleksi di perusahaan lain"). */
+  labelHrd?: string;
   // ---- isian ----
   lebar?: Lebar;
   /** Judul kotak pengelompok; isian berurutan dengan judul sama = satu kotak. */
@@ -63,6 +77,16 @@ export type Tata = {
   namaBaris?: string;
   /** Tambahan nama baris pertama ("paling akhir"). */
   catatanBaris1?: string;
+  /** Kelompok berulang boleh NOL baris walau isiannya wajib (Saudara, Anak, Pelatihan): mulai 0 kartu. */
+  bolehKosong?: boolean;
+  /** HRD: judul kartu tiap baris ("PT … (Feb 2022 – Okt 2026)"). */
+  hrdJudulBaris?: Rangkai;
+  /** HRD (judul langkah): ringkasan kecil di kepala bagian yang terlipat. */
+  hrdRingkas?: Rangkai;
+  /** HRD: baris gabungan ("Tinggi / berat"). Kosong = semua isian satu per satu. */
+  hrdBaris?: BarisRingkas[];
+  /** HRD: bagian ini terbuka sejak awal. */
+  hrdTerbuka?: boolean;
   /** Kelompok tanpa isian wajib tetap menampilkan satu baris kosong sejak awal. */
   barisAwal?: boolean;
   /** Kata pada tombol tambah ("bahasa" → "+ Tambah bahasa"); bawaan = nama baris. */
@@ -88,7 +112,14 @@ function barisRingkas(v: unknown): BarisRingkas | undefined {
   const label = teks(o.label, 80);
   const bagian = Array.isArray(o.bagian) ? o.bagian.filter((x): x is string => typeof x === 'string').slice(0, 10) : [];
   if (!label || bagian.length === 0) return undefined;
-  return { label, pisah: typeof o.pisah === 'string' ? o.pisah.slice(0, 10) : undefined, bagian, kosong: teks(o.kosong, 120) };
+  return { label, pisah: typeof o.pisah === 'string' ? o.pisah.slice(0, 10) : undefined, bagian, kosong: teks(o.kosong, 120), sensitif: o.sensitif === true ? true : undefined };
+}
+function rangkai(v: unknown): Rangkai | undefined {
+  if (!v || typeof v !== 'object') return undefined;
+  const o = v as Record<string, unknown>;
+  const bagian = Array.isArray(o.bagian) ? o.bagian.filter((x): x is string => typeof x === 'string').slice(0, 10) : [];
+  if (bagian.length === 0) return undefined;
+  return { bagian, pisah: typeof o.pisah === 'string' ? o.pisah.slice(0, 10) : undefined, kosong: teks(o.kosong, 120) };
 }
 
 /** JSON tersimpan → Tata yang sah. Kunci asing dibuang; yang rusak = kosong. */
@@ -102,11 +133,12 @@ export function bacaTata(json: unknown): Tata | null {
   if (o.format === 'ktp') t.format = 'ktp';
   if (o.gayaJudul === 'judul' || o.gayaJudul === 'label' || o.gayaJudul === 'kosong') t.gayaJudul = o.gayaJudul;
   if (o.teksTambah === 'maks' || o.teksTambah === 'sisa' || o.teksTambah === 'tidak') t.teksTambah = o.teksTambah;
-  for (const k of ['kotak', 'kotakCatatan', 'labelPendek', 'teksCentang', 'nilaiCentang', 'nilaiLepas', 'bawaan', 'contoh', 'labelSyarat', 'namaBaris', 'catatanBaris1', 'tagBaris', 'kataTambah'] as const) {
+  for (const k of ['kotak', 'kotakCatatan', 'labelPendek', 'teksCentang', 'nilaiCentang', 'nilaiLepas', 'bawaan', 'contoh', 'labelSyarat', 'namaBaris', 'catatanBaris1', 'tagBaris', 'kataTambah', 'labelHrd'] as const) {
     const v = teks(o[k]);
     if (v) t[k] = v;
   }
-  for (const k of ['kotakMuncul', 'sensitif', 'tandaiYa', 'barisAwal'] as const) if (o[k] === true) t[k] = true;
+  if (typeof o.kode === 'string' && POLA_KODE.test(o.kode)) t.kode = o.kode;
+  for (const k of ['kotakMuncul', 'sensitif', 'tandaiYa', 'barisAwal', 'bolehKosong', 'hrdTerbuka'] as const) if (o[k] === true) t[k] = true;
   const bs = daftarBaku(o.bakuSebelum);
   if (bs?.length) t.bakuSebelum = bs;
   const bd = daftarBaku(o.bakuSesudah);
@@ -121,6 +153,14 @@ export function bacaTata(json: unknown): Tata | null {
     const bagian = Array.isArray(r.bagian) ? r.bagian.filter((x): x is string => typeof x === 'string').slice(0, 10) : [];
     if (judul && bagian.length)
       t.ringkasCentang = { judul, bagian, pisah: typeof r.pisah === 'string' ? r.pisah.slice(0, 10) : undefined, tag: teks(r.tag, 60), keterangan: teks(r.keterangan, 300) };
+  }
+  const jb = rangkai(o.hrdJudulBaris);
+  if (jb) t.hrdJudulBaris = jb;
+  const hr = rangkai(o.hrdRingkas);
+  if (hr) t.hrdRingkas = hr;
+  if (Array.isArray(o.hrdBaris)) {
+    const hb = o.hrdBaris.map(barisRingkas).filter((x): x is BarisRingkas => Boolean(x)).slice(0, 30);
+    if (hb.length) t.hrdBaris = hb;
   }
   const rb = barisRingkas(o.ringkasBaris);
   if (rb) t.ringkasBaris = rb;
@@ -178,7 +218,10 @@ export function isiTemplat(templat: string, ambil: (token: string) => string | n
       kosong = true;
       return '';
     }
-    return saring === 'kecil' ? v.toLowerCase() : v;
+    if (saring === 'kecil') return v.toLowerCase();
+    // "Februari 2022" → "Feb 2022" (judul kartu pekerjaan, mockup F-10).
+    if (saring === 'pendek') return v.replace(/\b(Jan|Feb|Mar|Apr|Mei|Jun|Jul|Agu|Sep|Okt|Nov|Des)[a-z]*/g, '$1');
+    return v;
   });
   return kosong ? null : hasil;
 }
@@ -188,4 +231,28 @@ export function isiBarisRingkas(b: BarisRingkas, ambil: (token: string) => strin
   const bagian = b.bagian.map((x) => isiTemplat(x, ambil)).filter((x): x is string => x !== null && x.trim() !== '');
   if (bagian.length === 0) return b.kosong ?? null;
   return bagian.join(b.pisah ?? ' · ');
+}
+
+/** Rangkaian tanpa label: bagian lengkap dijahit; semua kosong → `kosong` atau null. */
+export function isiRangkai(r: Rangkai, ambil: (token: string) => string | null): string | null {
+  return isiBarisRingkas({ label: '', pisah: r.pisah, bagian: r.bagian, kosong: r.kosong }, ambil);
+}
+
+/** Kode tetap yang dipakai lebih dari sekali dalam satu formulir — tiap kode harus unik. */
+export function kodeGanda(daftar: { tata?: Tata | null }[]): string[] {
+  const lihat = new Set<string>();
+  const ganda = new Set<string>();
+  for (const p of daftar) {
+    const k = p.tata?.kode;
+    if (!k) continue;
+    if (lihat.has(k)) ganda.add(k);
+    lihat.add(k);
+  }
+  return [...ganda];
+}
+
+/** Kode yang ada di versi berlaku tetapi hilang dari draf — rujukan ringkasannya akan kosong. */
+export function kodeHilang(berlaku: { tata?: Tata | null }[], draf: { tata?: Tata | null }[]): string[] {
+  const ada = new Set(draf.map((p) => p.tata?.kode).filter(Boolean));
+  return berlaku.map((p) => p.tata?.kode).filter((k): k is string => Boolean(k) && !ada.has(k));
 }

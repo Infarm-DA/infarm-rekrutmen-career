@@ -15,6 +15,7 @@ import { sesiSelesai } from './alur-gabung';
 import { paketScreening, pisahPaket } from './screening-paket';
 import { KUERI_LOWONGAN_DIBUKA } from './lowongan-pilihan';
 import { bersihkanTersembunyi, syaratPerId } from './syarat-tampil';
+import { sidikJawaban } from './sidik-jawaban';
 import { bacaTata } from './tata-isian';
 import {
   buildScreeningLink,
@@ -835,21 +836,34 @@ export async function simpanPersetujuan(
   // jejak.
   // `expiresAt` ikut di syarat yang sama (21 Oktober 2026): tautan yang mati di
   // antara pemeriksaan di atas dan baris ini tidak boleh masih menerima jawaban.
+  // Satu titik waktu untuk agreedAt DAN sidiknya — sidik dihitung ulang dari baris tersimpan.
+  const dikirimPada = new Date();
+  const teleponDiisi = dataDiri ? (bersih.telepon ?? null) : null;
+  const jawabanSidik = sidikJawaban({
+    jawaban: bersih.jawaban,
+    namaDiisi: bersih.nama,
+    emailDiisi: bersih.email,
+    jabatanDiisi: bersih.jabatan || null,
+    posisiDiisi: bersih.posisi || null,
+    teleponDiisi,
+    dikirimPada,
+  });
   const hasil = await tulisJawabanKandidat(tautan.id, (tx) =>
     tx.screeningSubmission.updateMany({
       where: { id: tautan.id, status: StatusScreening.MENUNGGU, expiresAt: { gt: new Date() } },
       data: {
         status: StatusScreening.SETUJU,
+        jawabanSidik,
         namaDiisi: bersih.nama,
         emailDiisi: bersih.email,
         jabatanDiisi: bersih.jabatan || null,
         posisiDiisi: bersih.posisi || null,
         // K-K: nomor yang DIKONFIRMASI kandidat — data lamaran tidak berubah.
-        teleponDiisi: dataDiri ? (bersih.telepon ?? null) : null,
+        teleponDiisi,
         jawaban: bersih.jawaban,
         // Salinan sementara tidak diperlukan lagi sesudah jawaban masuk.
         isianSementara: Prisma.DbNull,
-        agreedAt: new Date(),
+        agreedAt: dikirimPada,
         agreedIp: jejak.ip?.slice(0, 100) ?? null,
         agreedUserAgent: jejak.userAgent?.slice(0, 300) ?? null,
         // Null kalau tautannya tanpa naskah — tidak ada dokumen yang bisa disidik,

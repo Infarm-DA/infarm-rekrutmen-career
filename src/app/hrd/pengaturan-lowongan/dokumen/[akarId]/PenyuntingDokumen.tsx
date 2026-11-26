@@ -30,6 +30,7 @@ import {
   type PertanyaanDraf,
 } from '@/lib/screening';
 import { bisaJadiPemicu } from '@/lib/syarat-tampil';
+import { kodeHilang } from '@/lib/tata-isian';
 import { IsiBagian } from '@/app/s/[token]/FormScreeningKandidat';
 import CobaIsiKandidat from './CobaIsiKandidat';
 import { KELAS_KARTU } from '../../../_ui/Kartu';
@@ -233,6 +234,13 @@ export default function PenyuntingDokumen({
 
   const nomor = useMemo(() => nomorPertanyaan(isi.pertanyaan), [isi.pertanyaan]);
   const masalah = useMemo(() => periksaFormTerbit({ ...polos(isi), peran }), [isi, peran]);
+  // Isian berkode yang ada di versi berlaku tetapi dihapus dari draf: ringkasan
+  // Periksa ulang/HRD yang merujuknya akan kosong. Peringatan, bukan penolakan.
+  const kodeDihapus = useMemo(
+    () => (berlakuAwal ? kodeHilang(isiDari(berlakuAwal).pertanyaan, isi.pertanyaan) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [isi.pertanyaan],
+  );
   const tersedia = bentukTersedia(peran);
 
   function ubah(bagian: Partial<Isi>) {
@@ -293,7 +301,8 @@ export default function PenyuntingDokumen({
       const [a, z] = rentang(x.pertanyaan, i);
       const salinan = x.pertanyaan
         .slice(a, z)
-        .map((p) => ({ ...p, pilihan: [...p.pilihan], kunci: [...p.kunci], _id: idBaru() }));
+        // Kode tetap TIDAK ikut digandakan — kode unik per formulir; salinan adalah isian baru.
+        .map((p) => ({ ...p, pilihan: [...p.pilihan], kunci: [...p.kunci], tata: tanpaKode(p.tata), _id: idBaru() }));
       return { ...x, pertanyaan: [...x.pertanyaan.slice(0, z), ...salinan, ...x.pertanyaan.slice(z)] };
     });
   }
@@ -654,6 +663,15 @@ export default function PenyuntingDokumen({
         </div>
       )}
       {kabar && <p className="rounded-xl border border-brand-200 bg-brand-50 p-3 text-isi text-brand-800">{kabar}</p>}
+      {kodeDihapus.length > 0 && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
+          <p className="font-semibold">Peringatan sebelum terbit — {kodeDihapus.length} isian berkode dihapus:</p>
+          <p className="mt-1">
+            {kodeDihapus.map((k) => <code key={k} className="mr-1.5 rounded bg-white px-1">{k}</code>)}
+          </p>
+          <p className="mt-1 text-meta">Ringkasan Periksa ulang kandidat dan ringkasan di layar HRD yang memakai kode ini akan kosong. Jawaban lama tidak berubah.</p>
+        </div>
+      )}
       {tampilMasalah && masalah.length > 0 && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
           <p className="font-semibold">Belum bisa disimpan sebagai versi baru — {masalah.length} hal perlu dibetulkan:</p>
@@ -1057,6 +1075,13 @@ const tulisNilai = (x: string) => (x === 'YA' ? 'Ya' : x === 'TIDAK' ? 'Tidak' :
  * kotak pengelompok, bentuk tampil. Bagian tata lain (ringkasan, centang) ikut
  * tersimpan apa adanya walau tidak disunting di sini.
  */
+function tanpaKode(t: Baris['tata']): Baris['tata'] {
+  if (!t?.kode) return t ?? null;
+  const { kode: _k, ...sisa } = t;
+  void _k;
+  return Object.keys(sisa).length ? sisa : null;
+}
+
 function KotakTata({ p, ubah, judul }: { p: Baris; ubah: (b: Partial<Baris>) => void; judul: boolean }) {
   const t = p.tata ?? {};
   const set = (bagian: Partial<NonNullable<Baris['tata']>>) => {
@@ -1068,6 +1093,12 @@ function KotakTata({ p, ubah, judul }: { p: Baris; ubah: (b: Partial<Baris>) => 
     <details className="rounded-lg border border-zinc-200 bg-white p-2.5 text-isi">
       <summary className="cursor-pointer text-meta font-medium text-zinc-600">Tata letak di halaman kandidat</summary>
       <div className="mt-2 grid gap-2 sm:grid-cols-2">
+        {t.kode && (
+          <label className="block sm:col-span-2">
+            <span className="text-meta text-tinta-redup">Kode tetap (terkunci — dipakai ringkasan, tidak ikut berubah walau bunyinya diganti)</span>
+            <input value={t.kode} readOnly disabled className={`${KELAS_ISIAN} mt-1 w-full bg-zinc-50 font-mono`} />
+          </label>
+        )}
         {judul ? (
           <>
             <label className="block">

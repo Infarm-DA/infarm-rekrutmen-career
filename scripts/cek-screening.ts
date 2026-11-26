@@ -9,9 +9,11 @@
  * itu orang yang sedang dinilai sudah kehilangan kepercayaan pada prosesnya.
  */
 
-import { bacaTata, isiBarisRingkas, isiTemplat, rentangKolom, teksMunculKarena, type Tata } from '../src/lib/tata-isian';
+import { bacaTata, isiBarisRingkas, isiTemplat, kodeGanda, kodeHilang, POLA_KODE, rentangKolom, teksMunculKarena, type Tata } from '../src/lib/tata-isian';
+import { pembacaRingkas } from '../src/lib/ringkas-jawaban';
+import { keutuhanJawaban, sidikJawaban } from '../src/lib/sidik-jawaban';
 import { bacaPilihanJawaban, ringkasJawaban, tautanAman } from '../src/lib/screening-tampil';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { bacaSyarat, bersihkanTersembunyi, cocokSyarat, syaratPerId, tampilDatar } from '../src/lib/syarat-tampil';
 import { isiDariFormulirTes } from '../src/lib/isi-dari-tes';
 import { isiFormulirDataDiri, JUDUL_FORMULIR, PERNYATAAN } from './_formulir-data-diri-isi';
@@ -1632,6 +1634,141 @@ console.log('\nM1 — bulan & tahun, tautan bahan, petunjuk:');
   sama('/u TETAP tidak memuat formulir data diri', !/FormDataDiri|TampilanDataDiri|jenis: 'FORM'/.test(uPage), true);
   const skrip = readFileSync('scripts/isi-formulir-data-diri.ts', 'utf8');
   sama('skrip isi tidak menyentuh pemasangan lowongan', !/positionScreeningForm|position_screening_forms|simpanPaketScreening/.test(skrip), true);
+
+  // ================= Putaran akhir (26 Nov 2026): kode tetap, kartu mulai 0, data aman =================
+  console.log('\nFormulir data diri — kode tetap, kartu mulai 0, jawaban aman (putaran akhir):');
+
+  // ---- 1. Kartu berulang mulai 0, isiannya wajib begitu ditambah ----
+  const judulK = (bolehKosong: boolean) =>
+    per({ id: 'g', label: 'Saudara kandung', bentuk: 'JUDUL_BAGIAN', wajib: false, subBagian: true, berulang: true, maksBaris: 5, tata: bolehKosong ? { bolehKosong: true } : null });
+  const ang = per({ id: 'gn', label: 'Saudara — nama', bentuk: 'TEKS_SINGKAT', wajib: true });
+  const kartu = (bolehKosong: boolean, baris: { questionId: string; nilai: string }[][]) =>
+    periksaIsianKandidat([judulK(bolehKosong), ang], isi({ jawaban: [{ questionId: 'g', nilai: null, baris }] }), PIL0).map((m) => m.pesan);
+  sama('kartu bolehKosong: NOL kartu sah walau isiannya wajib', kartu(true, []), []);
+  sama('kartu bolehKosong: kartu yang DITAMBAH tetap wajib lengkap', kartu(true, [[{ questionId: 'gn', nilai: '' }]]), ['Baris 1: Belum dijawab.']);
+  sama('kartu biasa (tanpa bolehKosong): nol kartu tetap ditolak', kartu(false, []), ['Isi minimal satu baris.']);
+  sama(
+    'skrip isi: Saudara, Anak, Pelatihan mulai 0 kartu & isiannya wajib',
+    ['saudara', 'anak', 'pelatihan'].map((k) => {
+      const i = isiDd.findIndex((p) => p.tata?.kode === k);
+      return [isiDd[i]?.tata?.bolehKosong, isiDd.slice(i + 1, i + 6).filter((p) => p.bentuk !== 'JUDUL_BAGIAN').every((p) => p.wajib)];
+    }),
+    [[true, true], [true, true], [true, true]],
+  );
+  const fdd = readFileSync('src/app/s/[token]/FormDataDiri.tsx', 'utf8');
+  sama('layar kandidat: kartu bolehKosong mulai 0 (bukan satu kartu kosong)', fdd.includes('(adaWajib && !t?.bolehKosong) || t?.barisAwal'), true);
+
+  // ---- 4. Galat di dalam kartu hilang begitu diubah ----
+  sama('layar kandidat: galat kartu dihapus saat isian kartu diubah', /const tulis = \(b: number, id: string, n: NilaiJawaban\) => \{[\s\S]{0,200}hapusPesanBaris\(id, b\)/.test(fdd), true);
+
+  // ---- 3a. Kode tetap ----
+  sama('skrip isi: SETIAP baris punya kode tetap yang sah', isiDd.filter((p) => !p.tata?.kode || !POLA_KODE.test(p.tata.kode)).length, 0);
+  sama('skrip isi: kode unik per formulir', kodeGanda(isiDd), []);
+  sama(
+    'terbit DITOLAK kalau dua isian berkode sama',
+    pesanTerbit(form({ pertanyaan: [tanya({ label: 'A', tata: { kode: 'nik' } }), tanya({ label: 'B', tata: { kode: 'nik' } })] })).some((m) => /Kode isian dipakai lebih dari sekali: nik/.test(m)),
+    true,
+  );
+  sama('kodeHilang: isian berkode yang dihapus disebut', kodeHilang([{ tata: { kode: 'nik' } }, { tata: { kode: 'suku' } }], [{ tata: { kode: 'suku' } }]), ['nik']);
+  // Setiap token ringkasan/HRD merujuk kode yang ADA di formulir (bukan label).
+  const kodeAda = new Set(isiDd.map((p) => p.tata?.kode));
+  const tokenLangkah = new Set(['ya', 'yt', 'terjawab', 'total']);
+  const templat: string[] = [];
+  for (const p of isiDd) {
+    const t = p.tata;
+    if (!t) continue;
+    for (const b of [...(t.ringkas ?? []), ...(t.hrdBaris ?? []), ...(t.ringkasBaris ? [t.ringkasBaris] : [])]) templat.push(...b.bagian);
+    for (const rr of [t.hrdRingkas, t.hrdJudulBaris, t.ringkasCentang]) if (rr) templat.push(...rr.bagian);
+  }
+  const rujukanSalah: string[] = [];
+  for (const tpl of templat)
+    for (const m of tpl.matchAll(/\{([^{}]+)\}/g)) {
+      const inti = m[1].split('|')[0];
+      if (inti.startsWith('#') || tokenLangkah.has(inti)) continue;
+      const [jenis, ...sisa] = inti.split(':');
+      const kode = jenis === 'n' || jenis === 'usia' || jenis === 'jt' ? [sisa[0]] : jenis === 'r1' ? sisa : jenis === 'jika' ? [sisa[0].split('=')[0]] : [inti];
+      for (const k of kode) if (!kodeAda.has(k)) rujukanSalah.push(`${inti} (${k})`);
+    }
+  sama('skrip isi: semua token ringkasan merujuk KODE yang ada (bukan label)', rujukanSalah, []);
+  sama('skrip isi: ada templat ringkasan yang diperiksa', templat.length > 60, true);
+
+  // Pembaca ringkasan memakai kode: ganti bunyi label → ringkasan TETAP sama.
+  const sumber = (label: string) =>
+    pembacaRingkas({
+      pertanyaan: [
+        { id: 'a', bentuk: 'TEKS_SINGKAT', label, tata: { kode: 'tempat_lahir' } },
+        { id: 'b', bentuk: 'TANGGAL', label: 'Tanggal lahir', tata: { kode: 'tanggal_lahir' } },
+        { id: 'c', bentuk: 'RENTANG_RUPIAH', label: 'Ekspektasi', tata: { kode: 'eks' } },
+      ],
+      nilai: (id) => ({ a: 'Surabaya', b: '1999-03-14', c: '6000000-7500000' } as Record<string, string>)[id],
+      baris: () => [],
+      pada: new Date('2026-11-26T03:00:00Z'),
+    });
+  const tplLahir = '{tempat_lahir}, {tanggal_lahir} ({usia:tanggal_lahir} th)';
+  sama('ringkasan via kode: label lama', isiTemplat(tplLahir, sumber('Tempat lahir')), 'Surabaya, 14 Maret 1999 (27 th)');
+  sama('ringkasan via kode: label DIGANTI HRD → hasil sama', isiTemplat(tplLahir, sumber('Kota kelahiran Anda (sesuai KTP)')), 'Surabaya, 14 Maret 1999 (27 th)');
+  sama('ringkasan {jt:…} → "Rp 6–7,5 jt"', isiTemplat('ekspektasi {jt:eks}', sumber('x')), 'ekspektasi Rp 6–7,5 jt');
+  sama('ringkasan {jika:…}', [isiTemplat('{jika:tempat_lahir=Surabaya:ya}', sumber('x')), isiTemplat('{jika:tempat_lahir=Malang:ya}', sumber('x'))], ['ya', null]);
+  sama('filter |pendek: "Februari 2022" → "Feb 2022"', isiTemplat('{x|pendek}', () => 'Februari 2022'), 'Feb 2022');
+  sama('tidak ada lagi pencarian lewat label di layar kandidat', !/perLabel|x\.label === tok/.test(fdd), true);
+  const tdd = readFileSync('src/app/hrd/_ui/TampilanDataDiri.tsx', 'utf8');
+  sama('layar HRD memakai pembaca kode yang sama', tdd.includes('pembacaRingkas(') && tdd.includes('pembacaBaris('), true);
+  const pny = readFileSync('src/app/hrd/pengaturan-lowongan/dokumen/[akarId]/PenyuntingDokumen.tsx', 'utf8');
+  sama('penyunting: kode tampil TERKUNCI (readOnly)', /value=\{t\.kode\} readOnly disabled/.test(pny), true);
+  sama('penyunting: gandakan TIDAK menyalin kode', pny.includes('tata: tanpaKode(p.tata)'), true);
+  sama('penyunting: peringatan isian berkode dihapus sebelum terbit', pny.includes('kodeHilang(') && pny.includes('isian berkode dihapus'), true);
+  sama('rapikanDraf menyimpan kode (data, tidak dibuang)', rapikanDraf(form({ pertanyaan: [tanya({ tata: { kode: 'nik' } })] })).pertanyaan[0].tata?.kode, 'nik');
+
+  // ---- 3b/3d. Jawaban per ID pertanyaan versi beku; server yang menentukan ----
+  sama(
+    'jawaban untuk ID yang TIDAK ADA di versi formulir ditolak',
+    periksaIsianKandidat([per({ id: 'q1' })], isi({ jawaban: [{ questionId: 'qX', nilai: '1' }] }), PIL0).some((m) => /tidak ada di form ini/.test(m.pesan)),
+    true,
+  );
+  sama('KTP 15 angka ditolak SERVER', ktp({ format: 'ktp' }, '357802120399000'), ['Nomor KTP terdiri dari 16 angka. Yang terisi baru 15 angka — mohon periksa kembali.']);
+  sama('Rupiah bukan angka ditolak server', periksaIsianKandidat([per({ id: 'r', bentuk: 'RUPIAH' })], isi({ jawaban: [{ questionId: 'r', nilai: '15jt' }] }), PIL0).length > 0, true);
+  sama('tanggal tidak ada di kalender ditolak server', periksaIsianKandidat([per({ id: 'd', bentuk: 'TANGGAL' })], isi({ jawaban: [{ questionId: 'd', nilai: '2026-02-31' }] }), PIL0).length > 0, true);
+  const tl3 = readFileSync('src/lib/screening-link.ts', 'utf8');
+  sama('server: posisi data diri dikunci ke lowongan tautan (kiriman berbeda ditolak)', /kunciLowonganDataDiri\(tautan\.position, rapikanIsianKandidat\(isian\), dataDiri\)/.test(tl3) && tl3.includes('Jenjang dan posisi tidak bisa diubah'), true);
+  sama('server: jawaban disimpan per questionId, pertanyaan dari versi BEKU tautan', tl3.includes('const pertanyaan = pertanyaanTautan(tautan);'), true);
+
+  // ---- 3c. Sesudah Kirim jawaban terkunci: setiap penulis `jawaban` bersyarat MENUNGGU ----
+  // Tiap blok updateMany di screening-link.ts: potong sampai "data: {", lalu lihat apakah datanya menulis jawaban.
+  const blok = tl3.split('screeningSubmission.updateMany(').slice(1).map((b) => {
+    const w = b.indexOf('where:');
+    const d = b.indexOf('data:');
+    return { where: b.slice(w, d), data: b.slice(d, d + 900) };
+  });
+  const penulis = blok.filter((b) => /\bjawaban: |isianSementara: isian/.test(b.data.split(/\r?\n\s{4}\}\)/)[0]));
+  sama('3c: ada penulis jawaban di screening-link.ts', penulis.length >= 3, true);
+  sama('3c: SEMUA penulis jawaban bersyarat status MENUNGGU', penulis.every((m) => m.where.includes('StatusScreening.MENUNGGU')), true);
+  const semuaBerkas = (d: string): string[] =>
+    readdirSync(d).flatMap((n) => {
+      const p = `${d}/${n}`;
+      return statSync(p).isDirectory() ? semuaBerkas(p) : /\.(ts|tsx)$/.test(n) ? [p] : [];
+    });
+  const penulisLain = semuaBerkas('src')
+    .filter((f) => !f.endsWith('screening-link.ts'))
+    .filter((f) => /screeningSubmission\.(update|updateMany|upsert)\(\{[\s\S]{0,600}?data: \{[^}]*\bjawaban:/.test(readFileSync(f, 'utf8')));
+  sama('3c: TIDAK ada jalur lain (HRD/admin/API) yang menulis jawaban kandidat', penulisLain, []);
+
+  // ---- 3e. Sidik jawaban ----
+  const bahan = { jawaban: [{ questionId: 'q1', nilai: 'a', baris: undefined }, { nilai: 'b', questionId: 'q2' }], namaDiisi: 'Ainur', emailDiisi: 'a@b.c', jabatanDiisi: 'Staff', posisiDiisi: 'Admin', teleponDiisi: '0812', dikirimPada: new Date('2026-11-26T06:54:00.123Z') };
+  const s1 = sidikJawaban(bahan);
+  sama('sidik: 64 huruf hex (SHA-256)', /^[0-9a-f]{64}$/.test(s1), true);
+  sama('sidik: urutan kunci objek (JSONB) tidak mengubah sidik', sidikJawaban({ ...bahan, jawaban: [{ nilai: 'a', questionId: 'q1' }, { questionId: 'q2', nilai: 'b' }] }), s1);
+  sama('sidik: jawaban diubah → sidik berubah', sidikJawaban({ ...bahan, jawaban: [{ questionId: 'q1', nilai: 'A' }, { questionId: 'q2', nilai: 'b' }] }) === s1, false);
+  sama('sidik: waktu kirim ikut', sidikJawaban({ ...bahan, dikirimPada: new Date('2026-11-26T06:54:01.123Z') }) === s1, false);
+  sama('keutuhan: UTUH / BERUBAH / null (jawaban lama)', [keutuhanJawaban({ ...bahan, jawabanSidik: s1 }), keutuhanJawaban({ ...bahan, namaDiisi: 'X', jawabanSidik: s1 }), keutuhanJawaban({ ...bahan, jawabanSidik: null })], ['UTUH', 'BERUBAH', null]);
+  sama('server: sidik ditulis saat Kirim, dari titik waktu yang SAMA dengan agreedAt', tl3.includes('jawabanSidik,') && tl3.includes('agreedAt: dikirimPada,'), true);
+  const rj = readFileSync('src/app/api/hrd/screening/jawaban/[id]/route.ts', 'utf8');
+  sama('route HRD: sidik dihitung ulang dari baris tersimpan', rj.includes('keutuhanJawaban(') && rj.includes('getApiHrdUser()'), true);
+  sama('layar HRD: "✓ Jawaban utuh sejak dikirim" & peringatan merah', tdd.includes('Jawaban utuh sejak dikirim') && tdd.includes('Sidik jawaban TIDAK COCOK'), true);
+
+  // ---- 3f. Hak lihat ----
+  sama('/u TETAP tidak memuat formulir data diri (putaran akhir)', !/FormDataDiri|TampilanDataDiri|jenis: 'FORM'/.test(readFileSync('src/app/u/[token]/page.tsx', 'utf8')), true);
+  const mw = readFileSync('src/middleware.ts', 'utf8');
+  sama('3f: /api/hrd/** dilindungi middleware HRD', mw.includes('/api/hrd'), true);
 }
 
 console.log('');

@@ -25,7 +25,7 @@ import {
   type SyaratTampil,
   type SyaratTersimpan,
 } from './syarat-tampil';
-import { bacaTata, type Tata } from './tata-isian';
+import { bacaTata, type Tata, kodeGanda } from './tata-isian';
 
 // ============================================================
 // ISIAN YANG SELALU ADA
@@ -810,6 +810,13 @@ export function periksaFormTerbit(form: FormDraf): Masalah[] {
     });
   }
 
+  // Kode tetap (tata.kode) unik per formulir: ringkasan merujuk isian lewat kode,
+  // dan dua isian berkode sama membuat salah satunya tidak pernah terbaca.
+  const ganda = kodeGanda(form.pertanyaan);
+  if (ganda.length > 0) {
+    masalah.push({ pertanyaan: null, pesan: `Kode isian dipakai lebih dari sekali: ${ganda.join(', ')}. Kode harus unik per formulir.` });
+  }
+
   if (form.pertanyaan.length > BATAS_PERTANYAAN) {
     masalah.push({
       pertanyaan: null,
@@ -1508,7 +1515,10 @@ export function periksaIsianKandidat(
     if (baris.length > k.maks) {
       masalah.push({ kunci: null, nomor: nomorPertama, pesan: `Paling banyak ${k.maks} baris.` });
     }
-    if (baris.length === 0 && anggota.some((p) => p.wajib)) {
+    // `bolehKosong`: nol kartu sah walau isiannya wajib (Saudara, Anak, Pelatihan) —
+    // wajibnya berlaku untuk kartu yang DITAMBAH.
+    const judulK = pertanyaan[indeksPer.get(judulId)!];
+    if (baris.length === 0 && anggota.some((p) => p.wajib) && !judulK?.tata?.bolehKosong) {
       masalah.push({ kunci: null, nomor: nomorPertama, pesan: 'Isi minimal satu baris.' });
     }
     baris.slice(0, k.maks).forEach((isiBaris, b) => {

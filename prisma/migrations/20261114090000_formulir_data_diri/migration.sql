@@ -21,3 +21,9 @@ ALTER TABLE "screening_questions" ADD COLUMN IF NOT EXISTS "sub_bagian" BOOLEAN 
 -- data diri (lebar, kotak pengelompok, label pendek, bentuk tombol/pilihan/centang, ringkasan
 -- Periksa ulang, dsb.). Dibaca `src/lib/tata-isian.ts`. NULL = tampilan bawaan.
 ALTER TABLE "screening_questions" ADD COLUMN IF NOT EXISTS "tata" JSONB;
+
+-- `screening_submissions.jawaban_sidik` (teks, boleh kosong) — SHA-256 atas jawaban +
+-- isian baku + waktu kirim, ditulis saat kandidat menekan Kirim (`src/lib/sidik-jawaban.ts`).
+-- Layar HRD menghitung ulang untuk menampilkan "jawaban utuh sejak dikirim". Kosong =
+-- jawaban lama (sebelum kolom ini). Hanya menambah.
+ALTER TABLE "screening_submissions" ADD COLUMN IF NOT EXISTS "jawaban_sidik" TEXT;

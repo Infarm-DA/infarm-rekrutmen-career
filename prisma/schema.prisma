@@ -1323,6 +1323,10 @@ model ScreeningSubmission {
   /// masih sama dengan yang dia baca" bisa dijawab dengan memeriksa, bukan
   /// dengan meyakinkan.
   naskahHash String? @map("naskah_hash")
+  /// Sidik SHA-256 atas jawaban + isian baku + waktu kirim (26 Nov 2026,
+  /// `sidik-jawaban.ts`). Layar HRD menghitung ulang: sama = "✓ jawaban utuh
+  /// sejak dikirim". Null = dikirim sebelum kolom ini ada.
+  jawabanSidik String? @map("jawaban_sidik")
 
   // ----------------------------------------------------------------
   // Tinjauan HRD atas jawaban di atas.

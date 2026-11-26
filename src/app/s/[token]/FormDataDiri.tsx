@@ -30,6 +30,7 @@ import {
   type KunciBaku,
   type Lebar,
 } from '@/lib/tata-isian';
+import { pembacaBaris, pembacaRingkas } from '@/lib/ringkas-jawaban';
 import { bacaNomor } from '@/lib/whatsapp';
 import { kelasTombol } from '@/app/hrd/_ui/Tombol';
 import { KELAS_ISIAN_KANDIDAT } from '@/app/hrd/_ui/Isian';
@@ -126,13 +127,6 @@ export default function FormDataDiri({
 
   const semua = useMemo(() => forms.flatMap((f) => f.pertanyaan), [forms]);
   const perId = useMemo(() => new Map(semua.map((p) => [p.id, p])), [semua]);
-  const perLabel = useMemo(() => {
-    const m = new Map<string, Pertanyaan>();
-    // Isian lebih dulu, baru judul: sub-judul "Pendidikan terakhir" tidak boleh menutupi isiannya.
-    for (const p of semua) if (p.bentuk !== 'JUDUL_BAGIAN' && !m.has(p.label)) m.set(p.label, p);
-    for (const p of semua) if (!m.has(p.label)) m.set(p.label, p);
-    return m;
-  }, [semua]);
   const nomorPer = useMemo(() => {
     const n = nomorPertanyaan(semua);
     return new Map(semua.map((p, i) => [p.id, n[i]]));
@@ -313,6 +307,12 @@ export default function FormDataDiri({
     }
     return pesan;
   };
+  const hapusPesanBaris = (id: string, b: number) => {
+    const n = nomorPer.get(id);
+    if (n === undefined || n === null) return;
+    const awalan = `Baris ${b + 1}: `;
+    setMasalah((m) => (m.some((x) => x.kunci === null && x.nomor === n && x.pesan.startsWith(awalan)) ? m.filter((x) => !(x.kunci === null && x.nomor === n && x.pesan.startsWith(awalan))) : m));
+  };
   const pesanBaris = (p: Pertanyaan, b: number) => {
     const n = nomorPer.get(p.id) ?? null;
     const awalan = `Baris ${b + 1}: `;
@@ -344,22 +344,17 @@ export default function FormDataDiri({
     p.tata?.dariTes && p.id in dariTes && !kosong(dariTes[p.id]) && n === dariTes[p.id] ? 'dari formulir tes' : null;
 
   /** Nilai bertoken dari jawaban datar (ringkasan centang & Periksa ulang). */
-  function ambilDatar(tok: string): string | null {
-    if (tok.startsWith('#')) {
-      const k = tok.slice(1);
-      if (k === 'nama') return nama;
-      if (k === 'email') return email;
-      if (k === 'telepon') {
-        const n = bacaNomor(telepon);
-        return n.ok ? n.tampil : telepon;
-      }
-      return null;
-    }
-    const p = perLabel.get(tok);
-    if (!p || !tampil.has(p.id)) return null;
-    const n = jawaban[p.id];
-    return kosong(n) ? null : tulisNilai(p, n);
-  }
+  // Rujukan lewat KODE TETAP (tata.kode), bukan bunyi label — lihat ringkas-jawaban.ts.
+  const nomorTampil = (() => {
+    const n = bacaNomor(telepon);
+    return n.ok ? n.tampil : telepon;
+  })();
+  const ambilDatar = pembacaRingkas({
+    pertanyaan: semua,
+    nilai: (id) => (tampil.has(id) ? jawaban[id] : undefined),
+    baris: (id) => (tampil.has(id) ? (baris[id] ?? []).map((r) => new Map(Object.entries(r))) : []),
+    baku: { nama, email, telepon: nomorTampil, posisi },
+  });
 
   // ================= tampilan =================
 
@@ -531,6 +526,7 @@ export default function FormDataDiri({
                 setTerbuka={(nb) => setTerbuka((x) => ({ ...x, [p.id]: nb }))}
                 tampil={tampil}
                 pesanBaris={pesanBaris}
+                hapusPesanBaris={hapusPesanBaris}
                 pesanKelompok={() => {
                   const nomor = nomorPer.get(k.anggota[0]) ?? null;
                   return masalah.find((m) => m.kunci === null && m.nomor === nomor && !/^Baris \d+: /.test(m.pesan))?.pesan ?? null;
@@ -629,7 +625,6 @@ export default function FormDataDiri({
               kelompok={kelompok}
               anggotaKelompok={anggotaKelompok}
               perId={perId}
-              perLabel={perLabel}
               ambilDatar={ambilDatar}
               namaMasalah={(daftar) =>
                 daftar
@@ -1136,6 +1131,7 @@ function Kelompok({
   setTerbuka,
   tampil,
   pesanBaris,
+  hapusPesanBaris,
   pesanKelompok,
   mode,
   R,
@@ -1149,6 +1145,8 @@ function Kelompok({
   setTerbuka: (n: number) => void;
   tampil: Set<string>;
   pesanBaris: (p: Pertanyaan, b: number) => string | null;
+  /** Galat isian di baris ini hilang begitu isiannya diubah (sama dengan isian di luar kartu). */
+  hapusPesanBaris: (id: string, b: number) => void;
   pesanKelompok: () => string | null;
   mode: Mode;
   R: FnR;
@@ -1157,7 +1155,8 @@ function Kelompok({
   const adaWajib = anggota.some((p) => p.wajib);
   const barisBaru = () => Object.fromEntries(anggota.filter((p) => p.tata?.bawaan !== undefined).map((p) => [p.id, p.tata!.bawaan as string]));
   const t = judul.tata;
-  const rows = isi.length ? isi : adaWajib || t?.barisAwal ? [barisBaru()] : [];
+  // bolehKosong: kelompok boleh nol kartu walau isiannya wajib — mulai 0, "+ Tambah" (Saudara, Anak, Pelatihan).
+  const rows = isi.length ? isi : (adaWajib && !t?.bolehKosong) || t?.barisAwal ? [barisBaru()] : [];
   const kata = t?.namaBaris ?? (judul.label.trim().split(/\s+/)[0] || 'Baris');
   const buka = terbuka ?? rows.length - 1;
   const lengkap = (r: Record<string, NilaiJawaban>) => {
@@ -1165,7 +1164,10 @@ function Kelompok({
     const terisi = anggota.some((p) => !kosong(r[p.id]) && p.tata?.bawaan === undefined);
     return terisi && anggota.every((p) => !vis.has(p.id) || !p.wajib || !kosong(r[p.id]));
   };
-  const tulis = (b: number, id: string, n: NilaiJawaban) => setIsi(rows.map((r, i) => (i === b ? { ...r, [id]: n } : r)));
+  const tulis = (b: number, id: string, n: NilaiJawaban) => {
+    setIsi(rows.map((r, i) => (i === b ? { ...r, [id]: n } : r)));
+    hapusPesanBaris(id, b);
+  };
   const pk = pesanKelompok();
   const teksTambah = t?.teksTambah ?? 'sisa';
 
@@ -1176,11 +1178,7 @@ function Kelompok({
         const adaGalat = anggota.some((p) => pesanBaris(p, b));
         const judulBaris = `${kata} ${b + 1}${b === 0 && t?.catatanBaris1 ? ` · ${t.catatanBaris1}` : ''}`;
         if (b !== buka && lengkap(r) && !adaGalat) {
-          const ambil = (tok: string) => {
-            const q = anggota.find((x) => x.label === tok);
-            if (!q || !vis.has(q.id) || kosong(r[q.id])) return null;
-            return tulisNilai(q, r[q.id]);
-          };
+          const ambil = pembacaBaris(anggota, new Map(Object.entries(r)), vis);
           const ringkas = t?.ringkasBaris
             ? isiBarisRingkas(t.ringkasBaris, ambil)
             : anggota
@@ -1244,7 +1242,7 @@ function Kelompok({
                 {judulBaris}
                 {t?.tagBaris && <TagAbu>{t.tagBaris}</TagAbu>}
               </span>
-              {(rows.length > 1 || !adaWajib) && (
+              {(rows.length > 1 || !adaWajib || t?.bolehKosong) && (
                 <button
                   type="button"
                   onClick={() => {
@@ -1293,7 +1291,6 @@ function PeriksaUlang({
   kelompok,
   anggotaKelompok,
   perId,
-  perLabel,
   ambilDatar,
   namaMasalah,
   ubahKe,
@@ -1308,7 +1305,6 @@ function PeriksaUlang({
   kelompok: Map<string, { maks: number; anggota: string[] }>;
   anggotaKelompok: Set<string>;
   perId: Map<string, Pertanyaan>;
-  perLabel: Map<string, Pertanyaan>;
   ambilDatar: (tok: string) => string | null;
   namaMasalah: (daftar: MasalahIsian[]) => string[];
   ubahKe: (i: number) => void;
@@ -1329,21 +1325,6 @@ function PeriksaUlang({
           if (tok === 'yt') return String(yt.length);
           if (tok === 'terjawab') return String(datar.filter((p) => !kosong(jawaban[p.id])).length);
           if (tok === 'total') return String(datar.length);
-          if (tok.startsWith('n:')) {
-            const j = perLabel.get(tok.slice(2));
-            if (!j || !tampil.has(j.id)) return null;
-            const n = (baris[j.id] ?? []).length;
-            return n ? String(n) : null;
-          }
-          if (tok.startsWith('r1:')) {
-            const [, g, m] = tok.split(':');
-            const j = perLabel.get(g);
-            if (!j || !tampil.has(j.id)) return null;
-            const r = (baris[j.id] ?? [])[0];
-            const q = (kelompok.get(j.id)?.anggota ?? []).map((id) => perId.get(id)).find((x) => x?.label === m);
-            if (!r || !q || kosong(r[q.id])) return null;
-            return tulisNilaiJawaban(q.bentuk, r[q.id]);
-          }
           return ambilDatar(tok);
         };
         const ringkas = l.judulP?.tata?.ringkas;

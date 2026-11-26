@@ -142,6 +142,12 @@ export type BarisJawaban = {
   berlakuSampai: string;
   pertamaDibuka: string | null;
   dijawabPada: string | null;
+  /**
+   * Sidik jawaban dihitung ulang SERVER (route jawaban, `sidik-jawaban.ts`):
+   * UTUH = sama dengan saat dikirim; BERUBAH = ada yang mengubah baris sesudahnya;
+   * null/undefined = jawaban lama tanpa sidik, atau disusun di layar (pratinjau).
+   */
+  keutuhan?: 'UTUH' | 'BERUBAH' | null;
   ditolakPada: string | null;
   alasanTolak: string | null;
   diterbitkanOleh: string | null;
