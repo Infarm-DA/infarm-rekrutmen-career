@@ -1,5 +1,5 @@
 /**
- * Mengisi "Formulir Data Diri Lengkap" ke database (26 November 2026,
+ * Mengisi "Formulir Data Diri Kandidat" ke database (26 November 2026,
  * keputusan pemilik) — supaya HRD tidak menyusun ±150 isian dengan tangan.
  *
  *   npx tsx scripts/isi-formulir-data-diri.ts --target staging              # uji coba: cetak rencana
@@ -79,7 +79,7 @@ async function siapkanSasaran() {
 
 async function utama() {
   await siapkanSasaran();
-  const { isiFormulirDataDiri, JUDUL_FORMULIR, NAMA_JENIS } = await import('./_formulir-data-diri-isi');
+  const { isiFormulirDataDiri, JUDUL_FORMULIR, JUDUL_LAMA, NAMA_JENIS } = await import('./_formulir-data-diri-isi');
   const { periksaFormTerbit, slugJenisForm, adalahJudul, nomorPertanyaan } = await import('../src/lib/screening');
 
   const pertanyaan = isiFormulirDataDiri();
@@ -123,13 +123,14 @@ async function utama() {
 
   const jenis = await prisma.jenisFormScreening.findFirst({ where: { slug: slugJenisForm(NAMA_JENIS) }, select: { id: true } });
   const ada = await prisma.screeningForm.findFirst({
-    where: { judul: JUDUL_FORMULIR, peran: 'FORM', akarId: null, arsipPada: null },
+    // Judul lama ikut dikenali: dokumen yang sama diberi versi baru berjudul baru, bukan dokumen kedua.
+    where: { judul: { in: [JUDUL_FORMULIR, ...JUDUL_LAMA] }, peran: 'FORM', akarId: null, arsipPada: null },
     select: { id: true },
   });
   const berlaku = ada
     ? await prisma.screeningForm.findFirst({
         where: { OR: [{ id: ada.id }, { akarId: ada.id }], isActive: true, publishedAt: { not: null } },
-        select: { id: true, version: true, pertanyaan: { orderBy: { sequence: 'asc' }, select: { label: true, bentuk: true, wajib: true, hint: true, pilihan: true, subBagian: true, berulang: true, maksBaris: true, syarat: true, tata: true } } },
+        select: { id: true, version: true, judul: true, pertanyaan: { orderBy: { sequence: 'asc' }, select: { label: true, bentuk: true, wajib: true, hint: true, pilihan: true, subBagian: true, berulang: true, maksBaris: true, syarat: true, tata: true } } },
       })
     : null;
   const draf = ada
@@ -140,6 +141,7 @@ async function utama() {
   if (ada) {
     const sama =
       berlaku !== null &&
+      berlaku.judul === JUDUL_FORMULIR &&
       berlaku.pertanyaan.length === pertanyaan.length &&
       berlaku.pertanyaan.every((p, i) => sidikBaris(p) === sidikBaris(pertanyaan[i]));
     console.log(

@@ -31,6 +31,7 @@ import {
   type Lebar,
 } from '@/lib/tata-isian';
 import { pembacaBaris, pembacaRingkas } from '@/lib/ringkas-jawaban';
+import { JUDUL_FORMULIR_LENGKAP } from '@/lib/profil-kandidat';
 import { bacaNomor } from '@/lib/whatsapp';
 import { kelasTombol } from '@/app/hrd/_ui/Tombol';
 import { KELAS_ISIAN_KANDIDAT } from '@/app/hrd/_ui/Isian';
@@ -599,7 +600,7 @@ export default function FormDataDiri({
       </aside>
 
       <div className={`rounded-xl border border-zinc-100 bg-white shadow-kartu ${R('p-4 sm:p-6', 'p-4', 'p-6')}`}>
-        <h1 className="text-judul-modal font-bold text-tinta">Formulir data diri lengkap</h1>
+        <h1 className="text-judul-modal font-bold text-tinta">{JUDUL_FORMULIR_LENGKAP}</h1>
         <p className="mt-1 text-dasar text-tinta-redup">Mohon diisi sebelum interview berlangsung. Bapak/Ibu boleh berhenti dan melanjutkan kapan saja lewat link yang sama.</p>
         <div className="mt-3.5 flex flex-wrap justify-between gap-2 text-label font-semibold uppercase tracking-label text-soil">
           <span>{ke < PERIKSA ? `Langkah ${ke + 1} dari ${nLangkah} · ${langkah[ke].judul}` : 'Periksa ulang sebelum dikirim'}</span>

@@ -1,5 +1,5 @@
 /**
- * ISI "Formulir Data Diri Lengkap" (26 November 2026, keputusan pemilik) —
+ * ISI "Formulir Data Diri Kandidat" (26 November 2026, keputusan pemilik) —
  * daftar isian A–K pemilik, disusun PERSIS mockup F-01…F-10
  * (`formulir-data-diri-2026-11-26/mockup`): urutan, lebar, kotak pengelompok,
  * label pendek, tombol/kotak pilihan/centang, ringkasan Periksa ulang, dan
@@ -19,7 +19,9 @@ import type { BentukJawaban, PertanyaanDraf } from '../src/lib/screening';
 import type { CaraSyarat } from '../src/lib/syarat-tampil';
 import type { BarisRingkas, Rangkai, Tata } from '../src/lib/tata-isian';
 
-export const JUDUL_FORMULIR = 'Formulir Data Diri Lengkap';
+export const JUDUL_FORMULIR = 'Formulir Data Diri Kandidat';
+/** Judul lama dokumen yang SAMA — dikenali skrip supaya tidak membuat dokumen kedua (diganti 26 Nov 2026). */
+export const JUDUL_LAMA = ['Formulir Data Diri Lengkap'];
 export const NAMA_JENIS = 'Data diri lengkap';
 
 /** Teks pernyataan — persis kalimat pemilik. */
