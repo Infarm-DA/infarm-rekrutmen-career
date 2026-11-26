@@ -272,7 +272,15 @@ export default function TinjauJawaban({
           </p>
         )}
 
-        {b.berjawaban ? (
+        {b.jenis === 'FORM' && b.berjawaban ? (
+          // Formulir data diri (26 Nov 2026): HANYA DIBACA. Tidak ada keputusan
+          // atas formulir ini — tombol Lanjutkan/Cadangkan/Tidak lolos milik
+          // tinjauan prescreening. Keputusan interview diambil di tab Interview /
+          // Hasil interview (menu ⋯ baris kandidat).
+          <p className="text-isi text-jendela-abu">
+            Formulir data diri hanya dibaca — tidak ada keputusan di sini. Keputusan interview diambil di tab Interview / Hasil interview.
+          </p>
+        ) : b.berjawaban ? (
           <>
             <label className="mb-1.5 block text-isi font-semibold text-jendela-teks" htmlFor="catatan-tinjau">
               Catatan HRD{' '}

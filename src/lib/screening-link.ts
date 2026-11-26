@@ -16,6 +16,7 @@ import { paketScreening, pisahPaket } from './screening-paket';
 import { KUERI_LOWONGAN_DIBUKA } from './lowongan-pilihan';
 import { bersihkanTersembunyi, syaratPerId } from './syarat-tampil';
 import { sidikJawaban } from './sidik-jawaban';
+import type { TabLamaran } from './tahap';
 import { bacaTata } from './tata-isian';
 import {
   buildScreeningLink,
@@ -368,6 +369,24 @@ export async function terbitkanTautan(input: TerbitkanTautanInput) {
     // prescreening bisa ditarik kembali ke Lolos CV, dan tautan ujian bisa
     // memindahkan orang dari Interview atau Lolos CV ke Tes teknis.
     const tabWajib = jenis === JenisTautan.PRESCREENING ? 'LOLOS_CV' : null;
+    // Formulir data diri (26 Nov 2026): diisi kandidat di TAHAP INTERVIEW — ikut
+    // undangan interview (`siapkanFormulir()`); jadwal ulang juga di tab Interview.
+    // Dulu jenis FORM tidak dijaga tab sama sekali, sehingga
+    // panggilan langsung ke route tautan bisa menerbitkannya untuk kandidat
+    // Lolos CV (ditemukan di Preview, 26 Nov 2026).
+    if (jenis === JenisTautan.FORM && input.applicationId) {
+      const asal = riwayat?.sebelum.get(input.applicationId);
+      // Dan SESI interviewnya harus sudah ada: kandidat lowongan tanpa
+      // prescreening/psikotes terbaca di tab Interview sejak Lolos CV, tapi
+      // tautan FORM yang terbit tanpa sesi dibaca aturan corong lama sebagai
+      // "form kandidat sesudah lolos CV" dan MENARIK orangnya kembali ke Lolos CV
+      // (temuan uji 26 Nov 2026). `siapkanFormulir()` selalu dipanggil sesudah
+      // jadwal interview tersimpan, jadi sesinya selalu ada di jalur resmi.
+      const sesi = await tx.application.findUnique({ where: { id: input.applicationId }, select: { testSessionId: true } });
+      if (!asal || !TAB_FORMULIR_DATA_DIRI.includes(asal.tab) || !sesi?.testSessionId) {
+        throw new ScreeningError('Formulir data diri hanya dikirim bersama undangan interview — atur jadwal interview kandidat ini dulu.');
+      }
+    }
     if (tabWajib) {
       const asal = input.applicationId ? riwayat?.sebelum.get(input.applicationId) : undefined;
       if (!asal || asal.tab !== tabWajib) {
@@ -764,6 +783,9 @@ export async function pilihanLowongan(): Promise<PilihanLowongan> {
 // ============================================================
 // MENJAWAB
 // ============================================================
+
+/** Tab tempat formulir data diri boleh diterbitkan (ikut undangan interview; jadwal ulang & hasil interview juga di tab ini sejak 9j). */
+export const TAB_FORMULIR_DATA_DIRI: readonly TabLamaran[] = ['INTERVIEW'];
 
 export class JawabanError extends Error {
   constructor(

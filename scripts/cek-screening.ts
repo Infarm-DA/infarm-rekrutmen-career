@@ -1769,6 +1769,21 @@ console.log('\nM1 — bulan & tahun, tautan bahan, petunjuk:');
   sama('/u TETAP tidak memuat formulir data diri (putaran akhir)', !/FormDataDiri|TampilanDataDiri|jenis: 'FORM'/.test(readFileSync('src/app/u/[token]/page.tsx', 'utf8')), true);
   const mw = readFileSync('src/middleware.ts', 'utf8');
   sama('3f: /api/hrd/** dilindungi middleware HRD', mw.includes('/api/hrd'), true);
+
+  // ---- Formulir data diri hanya di tahap Interview (temuan Preview 26 Nov 2026) ----
+  sama(
+    'formulir data diri hanya terbit untuk kandidat di tab Interview YANG SUDAH dijadwalkan (punya sesi)',
+    tl3.includes("TAB_FORMULIR_DATA_DIRI: readonly TabLamaran[] = ['INTERVIEW']") && tl3.includes('jenis === JenisTautan.FORM && input.applicationId') &&
+      tl3.includes('|| !sesi?.testSessionId'),
+    true,
+  );
+  const tj = readFileSync('src/app/hrd/_ui/TinjauJawaban.tsx', 'utf8');
+  const iForm = tj.indexOf("{b.jenis === 'FORM' && b.berjawaban ? (\n          // Formulir data diri (26 Nov 2026): HANYA DIBACA".replace(/\n/g, tj.includes('\r\n') ? '\r\n' : '\n'));
+  sama(
+    'jendela Jawaban formulir: formulir data diri TANPA tombol keputusan prescreening',
+    iForm > 0 && tj.slice(iForm, iForm + 700).includes('hanya dibaca — tidak ada keputusan di sini'),
+    true,
+  );
 }
 
 console.log('');

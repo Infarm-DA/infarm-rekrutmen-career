@@ -5396,6 +5396,8 @@ export default function LamaranList({
           tutup={() => setTinjauFor(null)}
           label="Jawaban screening"
           tinggiTetap={Boolean(tinjauBaris) && !tinjauError}
+          // Formulir data diri dibaca selebar Tinjau hasil (mockup F-10).
+          lebar={tinjauBaris?.jenis === 'FORM' && tinjauBaris.berjawaban ? 'hasil' : undefined}
         >
           {tinjauError ? (
             <p className="m-5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-isi text-rose-700">
