@@ -102,10 +102,9 @@ export async function pesanInterviewWa(sessionId: string, olehId: string): Promi
         select: { tokenId: true, status: true, expiresAt: true },
       })
     : null;
-  const formulir =
-    form?.tokenId && form.status === 'MENUNGGU'
-      ? { link: rebuildScreeningLink(form.tokenId), sampai: form.expiresAt }
-      : null;
+  // Yang sudah diisi tetap memakai link yang sama (keputusan pemilik 27 November
+  // 2026), sama dengan surat email (`siapkanFormulir()`).
+  const formulir = form?.tokenId ? { link: rebuildScreeningLink(form.tokenId), sampai: form.expiresAt } : null;
 
   const isian = dataUndanganInterview({
     nama: sesi.candidate?.fullName ?? lamaran?.applicantName ?? null,
