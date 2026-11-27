@@ -55,6 +55,8 @@ import { fetchAman, fetchAtauGagal } from '@/lib/fetch-aman';
 
 export type TesRingkas = {
   attemptId: string;
+  /** R-05 (27 Nov 2026): hasil ini dari lamaran lama — tanggal lamaran itu. */
+  dariLamaran?: string | null;
   nama: string;
   /** Kode test — sumber nama samaran di label tab (21 Oktober 2026). */
   kode: string;
@@ -119,6 +121,14 @@ export type HasilSesi = {
   labelPaket?: string | null;
   /** Tes psikotes disusun khusus untuk kandidat ini (12 November 2026). */
   tesKhusus?: boolean;
+  /** R-05: hasil psikotes lamaran lama dipakai. null = tidak. */
+  rujukan?: {
+    dipilihPada: string;
+    dikerjakanPada: string | null;
+    lamaranPada: string | null;
+    posisiLama: string | null;
+    bolehUlang: boolean;
+  } | null;
   /** R5: link masih hidup dan ada tes yang belum selesai — kepala tidak menulis "Menunggu keputusan HRD". */
   masihMengerjakan?: boolean;
   selesaiPada: string | null;
@@ -350,7 +360,14 @@ export default function TinjauHasilTes({
   admin = false,
   interview = null,
   tambahTesTeknis,
+  mintaPsikotesUlang,
 }: {
+  /**
+   * R-05 "Minta psikotes ulang" (27 Nov 2026): rujukan hasil lama dilepas dan LINK BARU
+   * terbit (link lama mati). Pemanggilnya menjalankan aksinya, menutup jendela ini, lalu
+   * membuka jendela kirim link baru. Mengembalikan pesan galat, atau null kalau berhasil.
+   */
+  mintaPsikotesUlang?: () => Promise<string | null>;
   /**
    * Sesi lama di lowongan bertes teknis (24 November 2026 sore,
    * `bolehTambahTesTeknisDiPsikotes()`): tombol "Pindahkan ke Tes teknis" DIGANTI
@@ -693,7 +710,7 @@ export default function TinjauHasilTes({
       judul: samaranTab(t.kode, i + 1) ? `Di layar kandidat: ${samaranTab(t.kode, i + 1)}` : undefined,
       // Lencana menandai test yang perlu dibaca SEBELUM menekan tombol
       // keputusan — catatan engine, atau hasil yang belum bisa dibaca.
-      lencana: lencanaTes(t),
+      lencana: lencanaTes(t) ?? (t.dariLamaran ? { teks: `dari lamaran ${tglPendekTes(t.dariLamaran)}`, nada: 'abu' as const } : undefined),
     })),
     ...(hasil.tesTeknisGabung
       ? [
@@ -896,7 +913,7 @@ export default function TinjauHasilTes({
                       satuan={tesAktif.metodeScoring === 'KRAEPELIN_GRID_ACCURACY' ? 'soal tersimpan' : 'jawaban'}
                     />
                   )}
-                  {admin && tesAktif.resultId && (
+                  {admin && tesAktif.resultId && !tesAktif.dariLamaran && (
                     <a
                       href={`/hrd/results/${tesAktif.resultId}`}
                       target="_blank"
@@ -972,6 +989,9 @@ export default function TinjauHasilTes({
           />
         ) : tesAktif ? (
           <div className="space-y-3">
+            {hasil.rujukan && tesAktif.dariLamaran && (
+              <KotakHasilLama rujukan={hasil.rujukan} posisiKini={hasil.posisi} minta={bacaSaja ? undefined : mintaPsikotesUlang} galat={setError} />
+            )}
             {/* K05 (17 November 2026): laporan peramban kandidat — HRD saja, tidak ke /u. */}
             {/* T048: catatan koneksi terputus — skor tidak diubah, HRD saja. */}
             {/* Kuning + kalimat utama tebal (23 November 2026, pemilik): kotak abu terbaca seperti
@@ -1404,6 +1424,76 @@ function KakiInterview({ aksi, nama }: { aksi: AksiInterviewTinjau; nama: string
             ada pesan yang dikirim.
           </p>
         </Penegasan>
+      )}
+    </div>
+  );
+}
+
+/** "18 Apr 2026" — tanda "dari lamaran …" (R-05). */
+function tglPendekTes(iso: string): string {
+  return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' }).format(new Date(iso));
+}
+const tglPanjangTes = (iso: string) =>
+  new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' }).format(new Date(iso));
+
+/**
+ * Kotak "Memakai hasil psikotes dari lamaran lama" (mockup R-05, 27 November 2026) di atas
+ * tiap tes yang hasilnya dirujuk. "Minta psikotes ulang" ditegaskan dulu: rujukannya
+ * dilepas dan link BARU terbit — link lama mati.
+ */
+function KotakHasilLama({
+  rujukan,
+  posisiKini,
+  minta,
+  galat,
+}: {
+  rujukan: NonNullable<HasilSesi['rujukan']>;
+  posisiKini: string | null;
+  minta?: () => Promise<string | null>;
+  galat: (pesan: string | null) => void;
+}) {
+  const [tanya, setTanya] = useState(false);
+  const [sibuk, setSibuk] = useState(false);
+  const bisa = Boolean(minta) && rujukan.bolehUlang;
+  return (
+    <div className="flex flex-wrap items-start gap-3.5 rounded-xl border border-soil-200 bg-soil-25 px-[18px] py-4">
+      <div className="min-w-0 flex-1 basis-[320px]">
+        <p className="m-0 text-[15px] font-semibold text-soil-700">Memakai hasil psikotes dari lamaran lama</p>
+        <p className="m-0 mt-1 text-justify text-[13.5px] leading-relaxed text-soil-700">
+          Hasil di bawah dikerjakan{rujukan.dikerjakanPada ? ` pada ${tglPanjangTes(rujukan.dikerjakanPada)}` : ''} untuk lamaran{' '}
+          {rujukan.posisiLama ?? 'lain'}. HRD memilih memakai hasil ini pada {tglPanjangTes(rujukan.dipilihPada)}, jadi kandidat tidak
+          mengerjakan psikotes lagi{posisiKini ? ` untuk lamaran ${posisiKini}` : ''}.
+        </p>
+        {tanya && (
+          <p className="m-0 mt-2 text-[13px] text-zinc-700">
+            Hasil lama dilepas dari lamaran ini dan <b>link baru</b> diterbitkan — link yang dipegang kandidat sekarang mati. Sesudahnya
+            jendela kirim link baru terbuka. Hasil lama tetap tersimpan di lamaran lama.
+          </p>
+        )}
+      </div>
+      {bisa && (
+        <div className="flex shrink-0 gap-2">
+          {tanya && (
+            <button type="button" onClick={() => setTanya(false)} disabled={sibuk} className={kelasTombol('sekunder')}>
+              Batal
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={sibuk}
+            className={kelasTombol(tanya ? 'utama' : 'sekunder')}
+            onClick={async () => {
+              if (!tanya) return setTanya(true);
+              setSibuk(true);
+              galat(null);
+              const p = await minta!();
+              setSibuk(false);
+              if (p) galat(p);
+            }}
+          >
+            {sibuk ? 'Memproses…' : tanya ? 'Ya, minta psikotes ulang' : 'Minta psikotes ulang'}
+          </button>
+        </div>
       )}
     </div>
   );

@@ -92,7 +92,7 @@ import { SuntingLamaran } from './SuntingLamaran';
 import { LABEL_SUMBER, sebutanSumber, type SumberLamaran } from '@/lib/sumber-lamaran';
 import { kelasTombol } from '../_ui/Tombol';
 import { BilahTindakanMassal, kelasTombolBilah } from '../_ui/BilahTindakanMassal';
-import { JUDUL_KHUSUS, KOLOM_PAKEM, LEBAR_TABEL_CSS, lebarCss, type IsiKolomKhusus } from '@/lib/kerangka-tabel';
+import { JUDUL_KHUSUS, KOLOM_PAKEM, LEBAR_TABEL_CSS, kolomTab, lebarCss, tambahLebarStatus, TAB_TANPA_KHUSUS, type IsiKolomKhusus } from '@/lib/kerangka-tabel';
 import { Lencana } from '../_ui/Lencana';
 import { DetailKandidat } from './DetailKandidat';
 import { JendelaTandaiGanda } from './JendelaTandaiGanda';
@@ -4095,7 +4095,7 @@ export default function LamaranList({
       <div className="h-[669px] overflow-auto [container-type:inline-size] [scrollbar-gutter:stable]">
       <table className={`${KELAS_TABEL.tabel} table-fixed`} style={{ width: LEBAR_TABEL_CSS }}>
         <colgroup>
-          {KOLOM_PAKEM.map((k) => (
+          {kolomTab(tab).map((k) => (
             <col key={k.kunci} style={{ width: lebarCss(k) }} />
           ))}
         </colgroup>
@@ -4127,10 +4127,12 @@ export default function LamaranList({
             </th>
             <th scope="col" className={`${KELAS_TABEL.kepalaPakem} sm:sticky sm:left-[44px] z-20`}>Pelamar</th>
             <th scope="col" className={KELAS_TABEL.kepalaPakem}>Status</th>
+            {TAB_TANPA_KHUSUS.includes(tab) ? null : (
             <th scope="col" className={`${KELAS_TABEL.kepalaPakem} truncate`}>
               {JUDUL_KHUSUS[tab]}
               {tab === 'INTERVIEW' && <span aria-hidden> ▲</span>}
             </th>
+            )}
             <th scope="col" className={KELAS_TABEL.kepalaPakem}>Posisi</th>
             <th scope="col" className={KELAS_TABEL.kepalaPakem}>Diterima</th>
             <th scope="col" className={KELAS_TABEL.kepalaPakem}>CV</th>
@@ -4145,7 +4147,7 @@ export default function LamaranList({
       {memuat ? (
         Array.from({ length: 8 }, (_, i) => (
           <tr key={`kerangka-${i}`} aria-hidden className="h-[78px] bg-white">
-            {KOLOM_PAKEM.map((k) => (
+            {kolomTab(tab).map((k) => (
               <td key={k.kunci} className={`${KELAS_TABEL.selPakem} overflow-hidden`}>
                 {k.kunci === 'pilih' ? (
                   <span className="mt-0.5 block h-4 w-4 rounded bg-zinc-100" />
@@ -4174,7 +4176,7 @@ export default function LamaranList({
           berbunyi begitu. */}
       {tampil.length === 0 && (
         <tr>
-          <td colSpan={KOLOM_PAKEM.length} className="px-4 py-12 text-center text-isi text-tinta-redup">
+          <td colSpan={kolomTab(tab).length} className="px-4 py-12 text-center text-isi text-tinta-redup">
             {totalLamaran === 0
               ? 'Belum ada lamaran. Tekan “+ Input lamaran” untuk menarik email, mengetik manual, atau mengimpor CSV.'
               : tab === 'BELUM_SCREENING'
@@ -4347,6 +4349,7 @@ export default function LamaranList({
                   Prescreening · Progres tes · Jadwal interview · Penawaran ·
                   Tanggal masuk · Dicadangkan · Mundur · Alasan. Dua baris, sisanya
                   "…" dengan teks lengkap saat disorot. */}
+              {TAB_TANPA_KHUSUS.includes(it.tab) ? null : (
               <td className={`${KELAS_TABEL.selPakem} overflow-hidden`}>
                 {(() => {
                   const k = it.khusus;
@@ -4373,6 +4376,7 @@ export default function LamaranList({
                   );
                 })()}
               </td>
+              )}
               {/**
                * Kolom posisi menampilkan **PEMETAAN HRD**, bukan ketikan
                * pelamarnya (31 Agustus 2026, keputusan HRD).
@@ -4594,7 +4598,7 @@ export default function LamaranList({
                 sel Tindakan. */}
             {adaPanel && (
             <tr>
-              <td colSpan={KOLOM_PAKEM.length} className={`${KELAS_TABEL.selPakem} px-4 pt-0`}>
+              <td colSpan={kolomTab(tab).length} className={`${KELAS_TABEL.selPakem} px-4 pt-0`}>
 
             {/* Panel tolak di baris DIGANTI jendela Tidak lolos berpilihan kabar (20 Oktober 2026). */}
 
@@ -5441,6 +5445,25 @@ export default function LamaranList({
                   setHasilFor(null);
                   router.refresh();
                   setKirimFor({ jenis: 'UJIAN', ids: [it.id], tesTeknis: { nama: it.applicantName ?? it.applicantEmail } });
+                  return null;
+                };
+              })()}
+              mintaPsikotesUlang={(() => {
+                // R-05 (27 Nov 2026): rujukan hasil lama dilepas + link baru, lalu jendela kirim link baru.
+                const it = items.find((i) => i.testSessionId === hasilFor);
+                if (!it || !it.testSessionId) return undefined;
+                const sid = it.testSessionId;
+                return async () => {
+                  const res = await fetchAtauGagal(`/api/hrd/sessions/${sid}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'PSIKOTES_ULANG' }),
+                  });
+                  const json = await res.json().catch(() => ({}));
+                  if (!res.ok) return (json.message as string | undefined) ?? PESAN_GAGAL_TINDAKAN;
+                  setHasilFor(null);
+                  router.refresh();
+                  setKirimFor({ jenis: 'PSIKOTES', ids: [it.id], ulang: { nama: it.applicantName ?? it.applicantEmail } });
                   return null;
                 };
               })()}
@@ -7182,6 +7205,13 @@ function susunStatus(it: LamaranItem, beda: string[], kini: number, baruTerkirim
       judul: k.judul ? besar(k.judul) : undefined,
     });
     if (k.sub) sub = { teks: besar(k.sub), judul: k.judul ? besar(k.judul) : undefined };
+    // Lolos CV TANPA kolom "Prescreening" (27 Nov 2026, keputusan pemilik): yang unik dari
+    // kolom itu — cara kirim + tanggal & jam dikirim — pindah ke baris kedua Status.
+    if (!sub && it.tab === 'LOLOS_CV' && it.khusus.baris1 !== 'Belum dikirim') {
+      const cara = it.khusus.baris1.startsWith('Template') ? 'Template WA' : 'Form';
+      const kapan = it.khusus.baris2 === 'belum dikirim' ? 'belum dikirim' : it.khusus.baris2 ? `dikirim ${it.khusus.baris2}` : null;
+      sub = { teks: [cara, kapan].filter(Boolean).join(' · '), judul: it.khusus.sorot ?? undefined };
+    }
     for (const x of k.penanda ?? []) penanda.push({ kunci: x.kunci, teks: x.teks, kelas: nadaKelas(x.nada), judul: x.judul });
   } else if (it.tab === 'CADANGAN') {
     // Tab tertutup: "di tahap mana, kapan, kenapa" ada di kolom khusus.
@@ -7239,7 +7269,7 @@ function susunStatus(it: LamaranItem, beda: string[], kini: number, baruTerkirim
     tetap1,
     tetap2,
     sub,
-    penanda: susunPenanda({ baris1: lebarTetap(tetap1), baris2: lebarTetap(tetap2), sub: Boolean(sub), penanda }),
+    penanda: susunPenanda({ baris1: lebarTetap(tetap1), baris2: lebarTetap(tetap2), sub: Boolean(sub), penanda, tambahLebar: tambahLebarStatus(it.tab) }),
   };
 }
 

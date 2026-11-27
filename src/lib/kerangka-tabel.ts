@@ -49,9 +49,28 @@ export const TINGGI_BILAH = 54;
  * adanya: tambahan = (lebar kontainer − dasar) ÷ jumlah yang melebar, tidak
  * pernah negatif.
  */
-export function lebarCss(k: (typeof KOLOM_PAKEM)[number]): string {
+export function lebarCss(k: { lebar: number; melebar: boolean }): string {
   if (!k.melebar) return `${k.lebar}px`;
   return `calc(${k.lebar}px + max(0px, (100cqw - ${LEBAR_DASAR}px) / ${JUMLAH_MELEBAR}))`;
+}
+
+/**
+ * PENGECUALIAN TERTULIS atas tabel pakem (27 November 2026, keputusan pemilik): tab Lolos
+ * CV TANPA kolom khusus "Prescreening" — isinya mengulang kolom Status (salurannya).
+ * Kolom Status melebar selebar kolom yang dibuang, jadi garis kolom lain TIDAK bergeser
+ * dan lebar tabel tetap. Yang unik (cara kirim "Template WA" / "Form" + tanggal & jam
+ * dikirim) pindah ke baris kedua kolom Status (`susunStatus()`). Tab lain tidak berubah.
+ */
+export const TAB_TANPA_KHUSUS: readonly TabLamaran[] = ['LOLOS_CV'];
+const LEBAR_KHUSUS = KOLOM_PAKEM.find((k) => k.kunci === 'khusus')!.lebar;
+export type KolomTabel = { kunci: KunciKolom; lebar: number; melebar: boolean };
+export function kolomTab(tab: TabLamaran): readonly KolomTabel[] {
+  if (!TAB_TANPA_KHUSUS.includes(tab)) return KOLOM_PAKEM;
+  return KOLOM_PAKEM.filter((k) => k.kunci !== 'khusus').map((k) => (k.kunci === 'status' ? { ...k, lebar: k.lebar + LEBAR_KHUSUS } : k));
+}
+/** Tambahan lebar kolom Status tab ini (px) — untuk pembagi penanda Status. */
+export function tambahLebarStatus(tab: TabLamaran): number {
+  return TAB_TANPA_KHUSUS.includes(tab) ? LEBAR_KHUSUS : 0;
 }
 
 /** Lebar tabel: tidak pernah kurang dari dasar (di bawahnya digeser ke samping). */

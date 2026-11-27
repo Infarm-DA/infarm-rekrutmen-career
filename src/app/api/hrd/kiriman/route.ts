@@ -7,7 +7,8 @@ import { getApiHrdUser } from '@/lib/guards';
 import { sebutanPosisi, tolakTesMati } from '@/lib/lowongan';
 import { bacaNomor } from '@/lib/whatsapp';
 import { namaUntukKandidat, sebutanTesHrd } from '@/lib/nama-tes';
-import { paketScreening, pisahPaket } from '@/lib/screening-paket';
+import { paketScreening, pisahPaket, ringkasSemuaLowongan } from '@/lib/screening-paket';
+import { cariHasilLama } from '@/lib/hasil-rujukan';
 import { paketLowongan, tesBisaDikirim } from '@/lib/posisi';
 import { jumlahPenerimaLink } from '@/lib/kunci-paket-db';
 import { isiTesLowongan, isiTesSesi } from '@/lib/isi-tes-db';
@@ -20,7 +21,7 @@ import { catatKirim } from '@/lib/pengiriman';
 import { AksiLamaranError, terbitkanLinkTes } from '@/lib/lamaran-aksi';
 import { tandaiLinkBaruSampai, tesTerbukaSesi } from '@/lib/sessions';
 import { bacaTabSatuLamaran } from '@/lib/hitung-tab';
-import { bolehKirimPsikotes, PESAN_TAUTAN_TEKNIS_LAMA, punyaTautanTeknisLama } from '@/lib/tahap';
+import { bolehKirimPsikotes, PESAN_TAUTAN_TEKNIS_LAMA, punyaTautanTeknisLama, type PaketTahap } from '@/lib/tahap';
 import { emailKandidat, nomorKandidat } from '@/lib/profil-kandidat';
 import {
   antreanTersimpan,
@@ -162,6 +163,8 @@ const schema = z.discriminatedUnion('action', [
      * link psikotes PERTAMA. Kosong/tidak disebut = paket lowongan.
      */
     tesKhusus: z.array(z.string().min(1).max(40)).max(10).nullish(),
+    /** "Pakai hasil psikotes [tgl]" (R-04, 27 Nov 2026) — sesi lamaran lama yang hasilnya dirujuk. */
+    hasilLamaSesiId: z.string().min(1).max(60).nullish(),
   }),
   /**
    * Sejak H7b (21 Oktober 2026) DIBUKA_WA merujuk BUTIR antrean lewat id-nya —
@@ -404,6 +407,7 @@ async function siapkan(
   if (ulang && jenis !== 'PSIKOTES') throw new KirimanError('Link baru hanya untuk link psikotes.');
   const kandidat = [];
   const lowonganIds = new Set<string>();
+  let paketPerLowongan: Map<string, PaketTahap> | null = null;
   for (const id of ids) {
     const l = await bacaLamaran(id);
     if (!l) continue;
@@ -455,7 +459,17 @@ async function siapkan(
       }
     }
     if (l.positionId) lowonganIds.add(l.positionId);
+    // Hasil psikotes lama (R-04, 27 Nov 2026) — hanya link psikotes PERTAMA yang boleh dikirim.
+    const hasilLama =
+      jenis === 'PSIKOTES' && !ulang && !halangan && l.positionId
+        ? await cariHasilLama(
+            l.id,
+            (await paketLowongan(l.positionId)).map((t) => t.kode),
+            paketPerLowongan ?? (paketPerLowongan = new Map((await ringkasSemuaLowongan()).map((x) => [x.id, x.memakai]))),
+          )
+        : null;
     kandidat.push({
+      hasilLama,
       id: l.id,
       nama: sesi?.candidate?.fullName ?? l.applicantName ?? '(tanpa nama)',
       /** T021: pesan untuk kandidat ini dibuka "Halo," saja. */
@@ -627,6 +641,7 @@ async function kirimSatu(
     sama?: boolean;
     templateId?: string | null;
     tesKhusus?: string[] | null;
+    hasilLamaSesiId?: string | null;
   },
   olehId: string,
 ) {
@@ -822,7 +837,7 @@ async function kirimSatu(
   const isiTes =
     b.ulang && l.testSessionId
       ? await isiTesSesi(l.testSessionId)
-      : await isiTesLowongan(l.positionId, { tesKhusus: (b.tesKhusus ?? []).length > 0 });
+      : await isiTesLowongan(l.positionId, { tesKhusus: (b.tesKhusus ?? []).length > 0, tanpaPsikotes: Boolean(b.hasilLamaSesiId) });
   const terisi = isiTemplateKiriman(b.isi, { nama, posisi, ...isiTes });
   const perihal = b.perihal ? isiTemplateKiriman(b.perihal, { nama, posisi, ...isiTes }).teks : null;
 
@@ -898,7 +913,10 @@ async function kirimSatu(
     perihal,
     ...(b.saluran === 'WHATSAPP' ? { telepon: l.phone } : {}),
     tesKhusus: b.tesKhusus ?? null,
+    hasilLamaSesiId: b.ulang ? null : (b.hasilLamaSesiId ?? null),
   });
+  // Hasil lama dipakai & tanpa tes teknis: tidak ada yang dikirim ke kandidat (R-04).
+  if (hasil.tanpaKirim) return { tanpaKirim: true };
   if (b.saluran === 'EMAIL') {
     const tujuan = l.applicantEmail;
     await catatKiriman({

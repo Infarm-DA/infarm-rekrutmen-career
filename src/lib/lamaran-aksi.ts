@@ -18,7 +18,7 @@
  * alih-alih diseragamkan jadi 400 oleh penangkap error di route.
  */
 
-import { ApplicationStatus, JenisSurat, JenisTautan, ReviewAction } from '@prisma/client';
+import { ApplicationStatus, JenisSurat, JenisTautan, ReviewAction, SessionStatus } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { createSesiTanpaTes, createTestSession, setJadwalInterview, tandaiUndanganTerkirim } from '@/lib/sessions';
 import { kirimUndanganInterview } from '@/lib/undangan-interview';
@@ -29,6 +29,7 @@ import { periksaTesKhusus, samaIsiTes, urutkanTesKhusus } from '@/lib/sesi-buka'
 import { sebutanPosisi, tolakTesMati } from '@/lib/lowongan';
 import { paketTahapLowongan, ringkasSemuaLowongan } from '@/lib/screening-paket';
 import { halanganLinkKembar } from '@/lib/lamaran-ganda-baca';
+import { rujukanUntuk, type AttemptAsal } from '@/lib/hasil-rujukan';
 import { bolehKirimPsikotes, PESAN_TAUTAN_TEKNIS_LAMA, punyaTautanTeknisLama, type TabLamaran } from '@/lib/tahap';
 import { bacaTabSatuLamaran } from '@/lib/hitung-tab';
 import { halanganLolosCv } from '@/lib/masuk-tahap';
@@ -165,6 +166,12 @@ export type HasilLinkTes = {
   /** Isi link (template gabungan, Tahap 8) — layar WhatsApp mengisi `{{isi_tes}}` dengannya. */
   isiTes: PenandaTes;
   email: HasilKirim | null;
+  /**
+   * Hasil psikotes lama dipakai DAN lowongan tanpa tes teknis (27 Nov 2026): tidak ada yang
+   * dikerjakan kandidat, jadi tidak ada link yang dikirim — lamarannya langsung "hasil siap
+   * ditinjau". Pemanggil tidak mengirim / menyiapkan WhatsApp apa pun.
+   */
+  tanpaKirim?: boolean;
 };
 
 /**
@@ -227,6 +234,12 @@ export async function terbitkanLinkTes(args: {
    * aktif; urutannya mengikuti paket lowongan, sisanya di ekor.
    */
   tesKhusus?: string[] | null;
+  /**
+   * "Pakai hasil psikotes [tgl]" (R-04, 27 November 2026): sesi lamaran LAMA orang yang
+   * sama yang hasilnya dirujuk. Diperiksa ulang di sini (`rujukanUntuk()`): harus hasil
+   * lama orang ini yang LENGKAP untuk paket lowongan. Tidak bisa digabung dengan tes khusus.
+   */
+  hasilLamaSesiId?: string | null;
 }): Promise<HasilLinkTes> {
   const lamaran = await prisma.application.findUnique({ where: { id: args.lamaranId } });
   if (!lamaran) throw new AksiLamaranError('Lamaran tidak ditemukan.', 404);
@@ -390,9 +403,18 @@ export async function terbitkanLinkTes(args: {
     }
   }
 
+  // Hasil psikotes lama (R-04): rujukan per kode, diperiksa sebelum apa pun ditulis.
+  let rujukan: Map<string, AttemptAsal> | null = null;
+  if (args.hasilLamaSesiId) {
+    if (tesKhusus) throw new AksiLamaranError('Hasil psikotes lama tidak bisa digabung dengan tes yang disusun khusus.', 400);
+    const r = await rujukanUntuk(lamaran.id, args.hasilLamaSesiId, kodeTes, new Map((await ringkasSemuaLowongan()).map((l) => [l.id, l.memakai])));
+    if (typeof r === 'string') throw new AksiLamaranError(r, 409);
+    rujukan = r;
+  }
+
   // Riwayat tahap (M2a): sesi, penautan ke lamaran, dan baris `link_terbit`
   // satu transaksi. Surat menyusul SESUDAH transaksinya selesai.
-  const { session, link, expiresAt, isiTes } = await denganRiwayat({ lamaranId: lamaran.id }, async (tx, riwayat) => {
+  const { session, link, expiresAt, isiTes, tanpaKirim } = await denganRiwayat({ lamaranId: lamaran.id }, async (tx, riwayat) => {
     const terbit = await createTestSession(
       {
         testCodes: kodeTes,
@@ -401,6 +423,7 @@ export async function terbitkanLinkTes(args: {
         createdById: args.olehId,
         // Setiap link baru = alur gabung (9i, strategi rilis A: tanpa masa peralihan).
         alur: ALUR_GABUNG,
+        ...(rujukan ? { rujukan } : {}),
       },
       tx,
     );
@@ -463,8 +486,27 @@ export async function terbitkanLinkTes(args: {
         olehId: args.olehId,
       })) !== null;
     }
+    // Hasil lama dipakai: pilihan HRD dicatat di sesi & riwayat. Tanpa tes teknis, tidak
+    // ada yang dikerjakan kandidat → sesi langsung SELESAI (hasil siap ditinjau).
+    const tanpaKirim = rujukan !== null && !adaTesTeknis;
+    if (rujukan) {
+      await tx.testSession.update({
+        where: { id: session.id },
+        data: {
+          hasilDipakaiPada: new Date(),
+          hasilDipakaiOlehId: args.olehId,
+          ...(tanpaKirim ? { status: SessionStatus.COMPLETED, completedAt: new Date() } : {}),
+        },
+      });
+      await riwayat.catat({ keadaan: 'hasil_lama_dipakai', olehId: args.olehId, testSessionId: session.id, diAsal: true });
+    }
     await riwayat.catat({ keadaan: 'link_terbit', olehId: args.olehId, testSessionId: session.id });
-    return { ...terbit, isiTes: penandaTes({ psikotes: kodeTes.length > 0, tesTeknis: adaTesTeknis }) };
+    return {
+      ...terbit,
+      tanpaKirim,
+      // Psikotes yang dirujuk tidak dikerjakan lagi — {{isi_tes}} hanya menyebut tes teknis.
+      isiTes: penandaTes({ psikotes: kodeTes.length > 0 && !rujukan, tesTeknis: adaTesTeknis }),
+    };
   });
 
   // Undangan dikirim SETELAH sesi tersimpan, dan kegagalannya tidak membatalkan
@@ -497,7 +539,7 @@ export async function terbitkanLinkTes(args: {
    * penuh oleh baris yang tidak menuntut tindakan apa pun, dan yang benar-benar
    * gagal tenggelam di antaranya.
    */
-  const email = args.kirimEmail
+  const email = args.kirimEmail && !tanpaKirim
     ? ((await jatahEmailHabis(lamaran.applicantName ?? lamaran.applicantEmail)) ??
       (await kirimUndanganTest({
         ke: lamaran.applicantEmail,
@@ -537,7 +579,9 @@ export async function terbitkanLinkTes(args: {
       testSessionId: session.id,
       reviewerId: args.olehId,
       action: ReviewAction.COMMENT,
-      note: !email
+      note: tanpaKirim
+        ? 'Memakai hasil psikotes lamaran lama; lowongan tanpa tes teknis, jadi tidak ada link yang dikirim ke kandidat.'
+        : !email
         ? // Dicatat terang-terangan bahwa aplikasi TIDAK mengirim apa pun. Kalau
           // tidak, jejaknya terbaca seolah undangannya sudah lewat jalur biasa —
           // padahal apakah pesannya sampai atau tidak, di jalur WhatsApp tidak
@@ -568,6 +612,7 @@ export async function terbitkanLinkTes(args: {
     expiresAt: berlakuSampai,
     terkirim: email ? email.terkirim : null,
     email,
+    tanpaKirim,
   };
 }
 

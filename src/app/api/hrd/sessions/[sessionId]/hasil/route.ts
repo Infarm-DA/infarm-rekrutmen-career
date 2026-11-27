@@ -13,6 +13,7 @@ import { bacaCatatanPerangkat } from '@/lib/perangkat-ganda-simpan';
 import { bacaTabSatuLamaran, dasarTidakLolos } from '@/lib/hitung-tab';
 import { bolehTambahTesTeknisDiPsikotes } from '@/lib/tahap';
 import { keputusanHasilTes, pilihTidakLolos } from '@/lib/tidak-lolos';
+import { hasilAttempt } from '@/lib/hasil-rujukan-baca';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,6 +30,32 @@ export const dynamic = 'force-dynamic';
  * rujukan lengkap. Yang di sini cukup untuk memutuskan lanjut atau tidak;
  * begitu perlu lebih, tautannya ada di tiap baris.
  */
+/** Hasil satu attempt — dipakai untuk attempt ini DAN attempt yang dirujuknya. */
+const PILIH_RESULT = {
+  select: {
+    id: true,
+    status: true,
+    summary: true,
+    warnings: true,
+    tafsirVersiId: true,
+    tafsirVersi: { select: { versi: true } },
+    // Versi norma (21 Oktober 2026): jendela menyebut "dihitung dengan
+    // norma versi …", dan salinan yang dilihat user kalau berbeda.
+    normTableId: true,
+    calculationRun: true,
+    normTable: { select: { name: true, version: true, effectiveFrom: true, createdAt: true } },
+    terkirim: {
+      select: {
+        normTableId: true,
+        tafsirVersiId: true,
+        calculationRun: true,
+        normTable: { select: { name: true, version: true, effectiveFrom: true, createdAt: true } },
+        resultLink: { select: { nama: true } },
+      },
+    },
+  },
+} satisfies { select: Prisma.TestResultSelect };
+
 const isiHasil = {
   id: true,
   status: true,
@@ -41,6 +68,8 @@ const isiHasil = {
   invitedEmail: true,
   // Tes disusun khusus (12 November 2026) — disebut di kepala Tinjau hasil.
   tesKhususPada: true,
+  // Hasil psikotes lama dipakai (R-05, 27 Nov 2026).
+  hasilDipakaiPada: true,
   candidate: { select: { fullName: true, email: true, positionApplied: true } },
   position: { select: { name: true, jabatan: true, posisi: true } },
   decidedBy: { select: { name: true } },
@@ -60,27 +89,15 @@ const isiHasil = {
       // samarannya dipetakan dari KODE (`nama-tes.ts`), bukan dari jenis.
       testDefinitionId: true,
       testDefinition: { select: { name: true, code: true, type: true, scoringMethod: true } },
-      result: {
+      result: PILIH_RESULT,
+      // Hasil psikotes LAMA dipakai (27 Nov 2026): hasilnya milik attempt yang dirujuk.
+      hasilDari: {
         select: {
-          id: true,
-          status: true,
-          summary: true,
-          warnings: true,
-          tafsirVersiId: true,
-          tafsirVersi: { select: { versi: true } },
-          // Versi norma (21 Oktober 2026): jendela menyebut "dihitung dengan
-          // norma versi …", dan salinan yang dilihat user kalau berbeda.
-          normTableId: true,
-          calculationRun: true,
-          normTable: { select: { name: true, version: true, effectiveFrom: true, createdAt: true } },
-          terkirim: {
-            select: {
-              normTableId: true,
-              tafsirVersiId: true,
-              calculationRun: true,
-              normTable: { select: { name: true, version: true, effectiveFrom: true, createdAt: true } },
-              resultLink: { select: { nama: true } },
-            },
+          submittedAt: true,
+          startedAt: true,
+          result: PILIH_RESULT,
+          testSession: {
+            select: { lamaranPemilik: { select: { receivedAt: true } }, position: { select: { name: true, jabatan: true, posisi: true } } },
           },
         },
       },
@@ -165,11 +182,14 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
   const user = await getApiHrdUser();
   if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
 
-  const sesi = await prisma.testSession.findUnique({
+  const mentah = await prisma.testSession.findUnique({
     where: { id: params.sessionId },
     select: isiHasil,
   });
-  if (!sesi) return NextResponse.json({ message: 'Sesi tidak ditemukan.' }, { status: 404 });
+  if (!mentah) return NextResponse.json({ message: 'Sesi tidak ditemukan.' }, { status: 404 });
+  // Attempt RUJUKAN (hasil psikotes lama, 27 Nov 2026): hasilnya dibaca dari attempt asal —
+  // satu tempat, supaya seluruh baris di bawah tetap membaca `a.result`.
+  const sesi = { ...mentah, attempts: mentah.attempts.map((a) => ({ ...a, result: hasilAttempt(a) })) };
 
   // Kalimat Kraepelin & CFIT dari versi tafsir yang dipakai tiap hasil.
   const isiTafsir = await tafsirUntukHasil(
@@ -252,6 +272,8 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
 
     return {
       attemptId: a.id,
+      /** R-05: tes ini memakai hasil lamaran lama — tanggal lamaran itu. */
+      dariLamaran: a.hasilDari?.testSession.lamaranPemilik?.receivedAt.toISOString() ?? null,
       nama: a.testDefinition.name,
       kode: a.testDefinition.code,
       jenis: a.testDefinition.type as string,
@@ -326,6 +348,25 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
         })),
       }),
       tesKhusus: sesi.tesKhususPada !== null,
+      /**
+       * Kotak R-05 "Memakai hasil psikotes dari lamaran lama": kapan HRD memilihnya, dan
+       * lamaran mana yang hasilnya dipakai. null = tidak memakai hasil lama.
+       */
+      rujukan: (() => {
+        const asal = sesi.attempts.find((a) => a.hasilDari)?.hasilDari;
+        if (!sesi.hasilDipakaiPada || !asal) return null;
+        const mulai = sesi.attempts
+          .map((a) => a.hasilDari?.startedAt ?? null)
+          .filter((d): d is Date => d !== null)
+          .sort((x, y) => x.getTime() - y.getTime())[0];
+        return {
+          dipilihPada: sesi.hasilDipakaiPada.toISOString(),
+          dikerjakanPada: (mulai ?? asal.submittedAt)?.toISOString() ?? null,
+          lamaranPada: asal.testSession.lamaranPemilik?.receivedAt.toISOString() ?? null,
+          posisiLama: asal.testSession.position ? sebutanPosisi(asal.testSession.position, null).teks : null,
+          bolehUlang: !sesi.hiringDecision,
+        };
+      })(),
       /**
        * R5 (uji manual 20 November 2026): kandidat MASIH mengerjakan — link hidup
        * dan ada tes yang belum selesai. Jendela tidak menulis "Menunggu keputusan

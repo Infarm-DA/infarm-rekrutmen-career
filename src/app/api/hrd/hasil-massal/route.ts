@@ -1,3 +1,4 @@
+import { hasilAttempt } from '@/lib/hasil-rujukan-baca';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
@@ -68,6 +69,8 @@ export async function POST(req: Request) {
         select: {
           testDefinition: { select: { code: true, name: true } },
           result: { select: { calculatedAt: true } },
+          // Hasil psikotes lama dipakai (27 Nov 2026).
+          hasilDari: { select: { result: { select: { calculatedAt: true } } } },
         },
       },
       applications: { select: { screenings: SCREENING_UNTUK_HASIL } },
@@ -92,7 +95,8 @@ export async function POST(req: Request) {
   }
 
   const emailSesi = new Map(sesi.map((s) => [s.id, s.invitedEmail]));
-  const kandidatMentah: KandidatMassal[] = sesi.map((s) => {
+  const kandidatMentah: KandidatMassal[] = sesi.map((asli) => {
+    const s = { ...asli, attempts: asli.attempts.map((a) => ({ ...a, result: hasilAttempt(a) })) };
     // Aturan & waktu yang SAMA dengan jalur per kandidat (`hasil-link.ts`).
     const bagian: BagianHasil[] = bagianTersedia(bahanHasilDari(s));
     const waktu = waktuBagianDari(s);

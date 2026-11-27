@@ -8,6 +8,7 @@ import { prisma } from '@/lib/prisma';
 import { getApiHrdUser } from '@/lib/guards';
 import {
   SessionActionError,
+  mintaPsikotesUlang,
   bukaKembaliSesi,
   perpanjangSesi,
   cancelSession,
@@ -98,6 +99,8 @@ const bodySchema = z.discriminatedUnion('action', [
   }),
   // T010 (17 November 2026): RELINK sama dengan GANTI_LINK — khusus admin, alasan wajib.
   z.object({ action: z.literal('RELINK'), alasan: z.string().max(2000).optional() }),
+  /** R-05 (27 Nov 2026): lepas rujukan hasil psikotes lama + link baru. */
+  z.object({ action: z.literal('PSIKOTES_ULANG') }),
   /**
    * "Ganti link" dari Detail kandidat (9i butir 9) — RELINK dengan dua syarat
    * tambahan: KHUSUS ADMIN dan alasan wajib (masuk `review_logs`). Berbeda dari
@@ -578,6 +581,13 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
         payload = lamaran
           ? { lamaranId: lamaran.id, expiresAt: out.expiresAt, expired: out.expired }
           : { link: out.link, expiresAt: out.expiresAt, expired: out.expired };
+        break;
+      }
+      case 'PSIKOTES_ULANG': {
+        await mintaPsikotesUlang(params.sessionId, user.id);
+        note = 'Hasil psikotes lamaran lama dilepas; kandidat diminta psikotes ulang lewat link baru (link lama tidak berlaku lagi).';
+        const lamaran = await prisma.application.findFirst({ where: { testSessionId: params.sessionId }, select: { id: true } });
+        payload = { lamaranId: lamaran?.id ?? null };
         break;
       }
       case 'GANTI_LINK': {

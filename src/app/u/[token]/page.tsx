@@ -1,3 +1,4 @@
+import { hasilAttempt } from '@/lib/hasil-rujukan-baca';
 import { formatTanggalAngka } from '@/lib/labels';
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
@@ -184,6 +185,22 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
                   tafsirVersi: { select: { versi: true } },
                 },
               },
+              // Hasil psikotes LAMA dipakai (27 Nov 2026): /u menampilkan hasil yang dipakai.
+              hasilDari: {
+                select: {
+                  result: {
+                    select: {
+                      id: true,
+                      summary: true,
+                      warnings: true,
+                      calculatedAt: true,
+                      normTable: { select: { name: true, version: true, effectiveFrom: true, createdAt: true } },
+                      tafsirVersiId: true,
+                      tafsirVersi: { select: { versi: true } },
+                    },
+                  },
+                },
+              },
             },
           },
           applications: {
@@ -274,7 +291,7 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
     },
   });
 
-  const sesi = tautan.testSession;
+  const sesi = { ...tautan.testSession, attempts: tautan.testSession.attempts.map((a) => ({ ...a, result: hasilAttempt(a) })) };
   // Tanpa jatuh-balik ke email undangan: kontak kandidat tidak pernah tampil di /u (aturan E).
   const namaKandidat = sesi.candidate?.fullName ?? sesi.applications[0]?.applicantName ?? 'Kandidat';
   const posisi = sesi.position ? sebutanLowongan(sesi.position) : null;

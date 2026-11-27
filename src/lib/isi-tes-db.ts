@@ -18,12 +18,13 @@ import { penandaTes, type PenandaTes } from './template-kiriman';
 export async function isiTesLowongan(
   positionId: string | null,
   /** Tes disusun khusus (12 November 2026): selalu memuat psikotes, apa pun paket lowongannya. */
-  opsi: { tesKhusus?: boolean } = {},
+  opsi: { tesKhusus?: boolean; tanpaPsikotes?: boolean } = {},
 ): Promise<PenandaTes> {
   if (!positionId) return penandaTes({ psikotes: true, tesTeknis: false });
   const [tes, paket] = await Promise.all([paketLowongan(positionId), paketScreening(positionId)]);
   return penandaTes({
-    psikotes: opsi.tesKhusus === true || tes.length > 0,
+    // Hasil psikotes lama dipakai (R-04): psikotes tidak dikerjakan lagi, tidak disebut.
+    psikotes: !opsi.tanpaPsikotes && (opsi.tesKhusus === true || tes.length > 0),
     tesTeknis: pisahPaket(paket.forms).ujian.length > 0,
   });
 }
@@ -31,7 +32,8 @@ export async function isiTesLowongan(
 export async function isiTesSesi(sessionId: string): Promise<PenandaTes> {
   const s = await prisma.testSession.findUnique({
     where: { id: sessionId },
-    select: { _count: { select: { attempts: true, tesTeknis: { where: { jenis: JenisTautan.UJIAN } } } } },
+    // Attempt RUJUKAN hasil lama (27 Nov 2026) tidak dikerjakan lagi — tidak disebut.
+    select: { _count: { select: { attempts: { where: { hasilDariAttemptId: null } }, tesTeknis: { where: { jenis: JenisTautan.UJIAN } } } } },
   });
-  return penandaTes({ psikotes: (s?._count.attempts ?? 1) > 0, tesTeknis: (s?._count.tesTeknis ?? 0) > 0 });
+  return penandaTes({ psikotes: s ? s._count.attempts > 0 : true, tesTeknis: (s?._count.tesTeknis ?? 0) > 0 });
 }

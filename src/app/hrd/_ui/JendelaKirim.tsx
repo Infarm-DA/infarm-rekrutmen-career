@@ -6,6 +6,8 @@ import Modal from './Modal';
 import KonfirmasiKirim from './KonfirmasiKirim';
 import { Lencana } from './Lencana';
 import type { NomorSama } from '@/lib/nomor-sama';
+import type { PilihanHasilLama } from '@/lib/hasil-rujukan';
+import { HURUF, TOMBOL_BARIS, TOMBOL_STATUS } from './SkalaHuruf';
 import UbahTesKirim, { type TesPilihan } from './UbahTesKirim';
 import { KELAS_ISIAN } from './Isian';
 import { KotakPeringatan } from './KotakPeringatan';
@@ -38,6 +40,7 @@ import {
   type SaluranKiriman,
 } from '@/lib/template-kiriman';
 import { PESAN_GAGAL_MEMUAT, PESAN_KONEKSI_PUTUS } from '@/lib/galat-klien';
+import { fetchAtauGagal } from '@/lib/fetch-aman';
 import { Bagian, Info, Kaki, KartuPilih, Kepala, KELAS_ISIAN_JENDELA, Lipat, SebabMati, YangAkanTerjadi, tombolJendela, SegmenJendela, KELAS_TAUTAN_JENDELA, tombolJendelaKecil, KELAS_AREA_JENDELA, KELAS_PIL_JENDELA, KELAS_PIL_AMBER_JENDELA, KELAS_PIL_NETRAL_JENDELA } from './PolaJendela';
 import { sebutanPesan } from './JendelaKerja';
 
@@ -96,6 +99,8 @@ export type KandidatKirim = {
    * tetap tertutup bagi kandidat — aturan yang sama dengan Perpanjang link.
    */
   tesTerbuka?: { akanTerbuka: string[]; tetapTertutup: string[] } | null;
+  /** Hasil psikotes lamaran lama orang ini (R-04, 27 Nov 2026) — hanya link psikotes pertama. */
+  hasilLama?: PilihanHasilLama | null;
 };
 
 export type TemplateKirim = { perihal: string | null; isi: string; sumber: 'LOWONGAN' | 'UMUM' | 'BAWAAN' };
@@ -320,6 +325,9 @@ export default function JendelaKirim({
    */
   const [tesKhusus, setTesKhusus] = useState<Record<string, string[]>>({});
   const [ubahTesFor, setUbahTesFor] = useState<string | null>(null);
+  /** R-04: pakai hasil psikotes lama, atau psikotes ulang. `lewatPilih` = langkah pilihan sudah dilewati. */
+  const [pilihLama, setPilihLama] = useState<'PAKAI' | 'ULANG'>('PAKAI');
+  const [lewatPilih, setLewatPilih] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Prescreening WhatsApp tidak punya jalur email (keputusan HRD 4.3).
   const lewatWa = jenis === 'PRESCREENING_WA';
@@ -379,6 +387,10 @@ export default function JendelaKirim({
 
   const kunciLow = (pid: string | null) => pid ?? '__tanpa__';
   const siap = data ? data.kandidat.filter((k) => !k.halangan) : [];
+  // R-04: hanya SATU kandidat, link psikotes pertama, dan orangnya memang punya hasil lama.
+  const kLama = !ulang && jenis === 'PSIKOTES' && data?.kandidat.length === 1 && !data.kandidat[0].halangan ? data.kandidat[0] : null;
+  const pilihanLama = kLama?.hasilLama && (kLama.hasilLama.ada || kLama.hasilLama.kurang) ? kLama.hasilLama : null;
+  const pakaiLama = pilihanLama?.ada && pilihLama === 'PAKAI' ? pilihanLama.ada : null;
   /** T026: nama yang sama di daftar penerima — emailnya ikut ditulis. */
   const kembarPenerima = namaKembar(data?.kandidat ?? []);
   const terhalang = data ? data.kandidat.filter((k) => k.halangan) : [];
@@ -567,6 +579,42 @@ export default function JendelaKirim({
     return data?.lowongan.find((l) => kunciLow(l.positionId) === kunciLow(k.positionId)) ?? null;
   }
 
+  /**
+   * R-04: hasil lama dipakai dan lowongan tanpa tes teknis — tidak ada link yang dikirim;
+   * server membuat sesi yang langsung selesai (hasil siap ditinjau). Satu permintaan.
+   */
+  async function pakaiTanpaKirim(k: KandidatKirim, l: LowonganKirim) {
+    if (!pakaiLama) return;
+    setSibuk('kirim');
+    setError(null);
+    const p = pesanUntuk(l);
+    const res = await fetchAtauGagal(
+      '/api/hrd/kiriman',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'KIRIM',
+          jenis: 'PSIKOTES',
+          lamaranId: k.id,
+          saluran: 'EMAIL',
+          validForDays: hari,
+          perihal: p.perihal,
+          isi: p.isi,
+          hasilLamaSesiId: pakaiLama.sesiId,
+        }),
+      },
+      PESAN_KONEKSI_PUTUS,
+    );
+    const j = await res.json().catch(() => ({}));
+    setSibuk(null);
+    if (!res.ok) {
+      setError(j.message ?? 'Gagal memakai hasil psikotes lama.');
+      return;
+    }
+    selesai(`Hasil psikotes ${tglLama(pakaiLama.dikerjakanPada ?? pakaiLama.lamaranPada)} dipakai untuk ${k.nama}. Lowongan ini tanpa tes teknis, jadi tidak ada link yang dikirim — hasilnya siap ditinjau.`, [], [k.id]);
+  }
+
   async function kirimEmail() {
     if (!data) return;
     setTanya(false);
@@ -599,6 +647,7 @@ export default function JendelaKirim({
           ulang,
           ...(sama ? { sama: true } : {}),
           ...(tesKhusus[k.id] ? { tesKhusus: tesKhusus[k.id] } : {}),
+          ...(pakaiLama && k.id === kLama?.id ? { hasilLamaSesiId: pakaiLama.sesiId } : {}),
         },
       });
     }
@@ -673,6 +722,7 @@ export default function JendelaKirim({
           ...(sama ? { sama: true } : {}),
           ...(versiId ? { templateId: versiId } : {}),
           ...(tesKhusus[k.id] ? { tesKhusus: tesKhusus[k.id] } : {}),
+          ...(pakaiLama && k.id === kLama?.id ? { hasilLamaSesiId: pakaiLama.sesiId } : {}),
         },
       });
     }
@@ -999,9 +1049,10 @@ export default function JendelaKirim({
         : penandaTes({
             // Sama dengan `isiTesLowongan()`: tes khusus atau tanpa lowongan = psikotes.
             psikotes:
-              Boolean(kandidatContoh && tesKhusus[kandidatContoh.id]) ||
-              !lContoh?.positionId ||
-              (lContoh.paketTes ?? []).length > 0,
+              !pakaiLama &&
+              (Boolean(kandidatContoh && tesKhusus[kandidatContoh.id]) ||
+                !lContoh?.positionId ||
+                (lContoh.paketTes ?? []).length > 0),
             tesTeknis: (lContoh?.tesTeknis ?? []).length > 0,
           })),
     };
@@ -1018,6 +1069,30 @@ export default function JendelaKirim({
           : 'Template umum';
     const adaSuntingan = Object.values(pesan).some((x) => x.disunting);
     const kunciSuntingContoh = lContoh ? kunciPesan(lContoh, saluran === 'WHATSAPP' ? (versiKini?.id ?? null) : null) : null;
+
+    if (pilihanLama && kLama && !lewatPilih) {
+      const lKini = lowonganOf(kLama);
+      const tanpaTesTeknis = lKini !== null && (lKini.tesTeknis ?? []).length === 0;
+      const h = pilihanLama.ada ?? pilihanLama.kurang!.hasil;
+      const pakaiDipilih = Boolean(pilihanLama.ada) && pilihLama === 'PAKAI';
+      return (
+        <PilihHasilLama
+          kandidat={kLama}
+          pilihan={pilihanLama}
+          hasil={h}
+          pakai={pakaiDipilih}
+          pilih={setPilihLama}
+          tanpaTesTeknis={tanpaTesTeknis}
+          sibuk={sibuk !== null}
+          error={error}
+          tutup={mintaTutup}
+          lanjut={() => {
+            if (pakaiDipilih && tanpaTesTeknis && lKini) void pakaiTanpaKirim(kLama, lKini);
+            else setLewatPilih(true);
+          }}
+        />
+      );
+    }
 
     return (
       // P1 uji Preview (20 November 2026): kiriman massal (mis. 20 kandidat di 17
@@ -1099,14 +1174,16 @@ export default function JendelaKirim({
                       // banyak kandidat tes diubah per orang di daftar Penerima.
                       const kSatu = satuKandidat && siap.length === 1 ? siap[0] : null;
                       const bisaUbah =
-                        kSatu !== null && !ulang && Boolean(kSatu.positionId) && (data.tesPilihan ?? []).length > 0;
+                        kSatu !== null && !ulang && !pakaiLama && Boolean(kSatu.positionId) && (data.tesPilihan ?? []).length > 0;
                       const tesTampil =
                         kSatu && tesKhusus[kSatu.id]
                           ? tesKhusus[kSatu.id].map((kd) => {
                               const t = (data.tesPilihan ?? []).find((x) => x.kode === kd);
                               return { kode: kd, nama: t?.nama ?? kd, samaran: t?.samaran ?? '', aktif: true };
                             })
-                          : (l.paketTes ?? []);
+                          : pakaiLama
+                            ? []
+                            : (l.paketTes ?? []);
                       return (
                         <div key={kunciLow(l.positionId)} className="rounded-[10px] border border-jendela-garis-kartu px-3.5 py-3">
                           {lowonganDipakai.length > 1 && <p className="mb-1.5 text-meta font-medium text-jendela-teks">{l.nama}</p>}
@@ -1121,10 +1198,15 @@ export default function JendelaKirim({
                                 {!t.aktif && <span className="text-jendela-merah"> · dimatikan, link tidak bisa dibuat</span>}
                               </span>
                             ))}
-                            {tesTampil.length === 0 && (l.tesTeknis ?? []).length > 0 && (
+                            {pakaiLama && (
+                              <span className="text-meta text-jendela-teks">
+                                Memakai hasil psikotes {tglLama(pakaiLama.dikerjakanPada ?? pakaiLama.lamaranPada)} ({pakaiLama.namaTes.map((n) => n.replace(/s*(.*)$/, '')).join(', ')}) — kandidat tidak mengerjakan psikotes lagi.
+                              </span>
+                            )}
+                            {!pakaiLama && tesTampil.length === 0 && (l.tesTeknis ?? []).length > 0 && (
                               <span className="text-meta text-jendela-abu">Tanpa psikotes, tes teknis saja.</span>
                             )}
-                            {tesTampil.length === 0 && (l.tesTeknis ?? []).length === 0 && (
+                            {!pakaiLama && tesTampil.length === 0 && (l.tesTeknis ?? []).length === 0 && (
                               <span className="text-meta text-jendela-amber-teks">Belum ada paket tes.</span>
                             )}
                             {kSatu && tesKhusus[kSatu.id] && <Lencana nada="amber">diubah untuk kandidat ini</Lencana>}
@@ -2414,5 +2496,114 @@ function LipatBanyak({ jumlah, terbuka, children }: { jumlah: number; terbuka: b
       </summary>
       <div className="mt-2.5">{children}</div>
     </details>
+  );
+}
+
+/** "24 Apr 2026" — tanggal hasil lama (R-04). */
+function tglLama(iso: string): string {
+  return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' }).format(new Date(iso));
+}
+const tglLamaPanjang = (iso: string) =>
+  new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' }).format(new Date(iso));
+
+/**
+ * Langkah PILIHAN sebelum kirim psikotes (mockup R-04, 27 November 2026): kandidat sudah
+ * punya hasil psikotes dari lamaran lama. "Pakai hasil" hanya kalau lengkap untuk paket
+ * lowongan ini (keputusan pemilik); kalau tidak, hanya "Psikotes ulang" + tes yang kurang.
+ */
+function PilihHasilLama({
+  kandidat,
+  pilihan,
+  hasil,
+  pakai,
+  pilih,
+  tanpaTesTeknis,
+  sibuk,
+  error,
+  tutup,
+  lanjut,
+}: {
+  kandidat: KandidatKirim;
+  pilihan: PilihanHasilLama;
+  hasil: NonNullable<PilihanHasilLama['ada']>;
+  pakai: boolean;
+  pilih: (p: 'PAKAI' | 'ULANG') => void;
+  tanpaTesTeknis: boolean;
+  sibuk: boolean;
+  error: string | null;
+  tutup: () => void;
+  lanjut: () => void;
+}) {
+  const tgl = hasil.dikerjakanPada ?? hasil.lamaranPada;
+  const kelasKartu = (aktif: boolean) =>
+    `flex cursor-pointer items-start gap-3 rounded-xl px-3.5 py-3 ${aktif ? 'border-2 border-brand-600 bg-brand-25' : 'border border-zinc-200 bg-white hover:border-zinc-300'}`;
+  return (
+    <Modal
+      lebar="link"
+      skala="nama"
+      tahan={sibuk}
+      tutup={tutup}
+      label={`Kirim psikotes · ${kandidat.nama}`}
+      judulKecil="Kirim psikotes"
+      judul={kandidat.nama}
+      keterangan={
+        <span className="mt-1 flex flex-wrap items-center gap-2">
+          {[kandidat.posisi, 'Psikotes & Tes teknis'].filter(Boolean).join(' · ')}
+          {pilihan.pernahMelamar && (
+            <span className="inline-flex items-center whitespace-nowrap rounded-full bg-soil-100 px-2 py-px text-[11.5px] font-semibold text-soil-600">
+              {pilihan.pernahMelamar}
+            </span>
+          )}
+        </span>
+      }
+      kaki={
+        <>
+          <button type="button" onClick={tutup} disabled={sibuk} className={`${TOMBOL_BARIS} !px-3.5 !py-2`}>
+            Batal
+          </button>
+          <button type="button" onClick={lanjut} disabled={sibuk} className={`${TOMBOL_STATUS} !rounded-[9px] !py-2`}>
+            {sibuk ? 'Menyimpan…' : pakai && tanpaTesTeknis ? 'Pakai hasil & selesai' : 'Lanjut ke kirim link'}
+          </button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <p className="m-0 rounded-[10px] border border-soil-200 bg-soil-25 px-3.5 py-3 text-justify text-[13.5px] leading-relaxed text-zinc-700">
+          Kandidat ini sudah punya hasil psikotes dari lamaran <b>{hasil.posisi ?? 'lain'}</b> (dikerjakan {tglLamaPanjang(tgl)},{' '}
+          {hasil.selesai} dari {hasil.total} tes selesai).{' '}
+          {pilihan.ada
+            ? 'Pilih apakah hasil itu dipakai lagi atau kandidat mengerjakan psikotes ulang.'
+            : `Hasil itu belum lengkap untuk lowongan ini (kurang: ${pilihan.kurang!.tesKurang.map((n) => n.replace(/\s*\(.*\)$/, '')).join(', ')}), jadi kandidat mengerjakan psikotes ulang.`}
+        </p>
+        <h3 className={`${HURUF.judulBagian} m-0`}>Psikotes</h3>
+        {pilihan.ada && (
+          <label className={kelasKartu(pakai)}>
+            <input type="radio" name="hasil-lama" checked={pakai} onChange={() => pilih('PAKAI')} className="mt-1 accent-brand-600" />
+            <span className="min-w-0">
+              <span className={`${HURUF.judulBaris} block`}>Pakai hasil psikotes {tglLama(tgl)}</span>
+              <span className="mt-0.5 block text-[12.5px] text-zinc-600">
+                {hasil.namaTes.map((n) => n.replace(/\s*\(.*\)$/, '')).join(', ')} · kandidat tidak mengerjakan psikotes lagi.{' '}
+                {tanpaTesTeknis
+                  ? 'Lowongan ini tanpa tes teknis, jadi tidak ada link yang dikirim — hasilnya langsung siap ditinjau.'
+                  : 'Lowongan ini punya tes teknis, jadi link hanya berisi tes teknis.'}
+              </span>
+              <a href={`/hrd/sessions/${hasil.sesiId}/hasil`} target="_blank" rel="noreferrer" className="mt-1.5 inline-block text-[13px] font-semibold text-brand-600 hover:text-brand-700">
+                Lihat hasilnya dulu ↗
+              </a>
+            </span>
+          </label>
+        )}
+        <label className={kelasKartu(!pakai)}>
+          <input type="radio" name="hasil-lama" checked={!pakai} onChange={() => pilih('ULANG')} className="mt-1 accent-brand-600" />
+          <span className="min-w-0">
+            <span className={`${HURUF.judulBaris} block`}>Psikotes ulang</span>
+            <span className="mt-0.5 block text-[12.5px] text-zinc-600">
+              Kandidat mengerjakan semua tes dari awal. Hasil lama tetap tersimpan di lamaran lama.
+            </span>
+          </span>
+        </label>
+        {error && <p className="m-0 rounded-[10px] bg-rose-50 p-3 text-[13px] text-rose-700">{error}</p>}
+      </div>
+    </Modal>
   );
 }

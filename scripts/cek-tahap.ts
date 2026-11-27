@@ -56,7 +56,7 @@ import {
 } from '../src/lib/tahap';
 import { tabLamaranLabel } from '../src/lib/labels';
 import { bolehHapusTidakHadir, bolehHasilInterview, bolehPindahOffering, bolehTandaiTidakHadir, bolehTolakTawaran, mundurLewatTolakTawaran, type DasarAksiInterview } from '../src/lib/interview-aksi';
-import { isiKolomKhusus, JUDUL_KHUSUS, KOLOM_PAKEM, LEBAR_DASAR, TINGGI_BARIS, TINGGI_BILAH, type BahanKolomKhusus } from '../src/lib/kerangka-tabel';
+import { isiKolomKhusus, JUDUL_KHUSUS, KOLOM_PAKEM, kolomTab, LEBAR_DASAR, TAB_TANPA_KHUSUS, TINGGI_BARIS, TINGGI_BILAH, type BahanKolomKhusus } from '../src/lib/kerangka-tabel';
 import { dasarTidakLolos } from '../src/lib/hitung-tab';
 import { bolehKirimTesTeknisLama, bolehTambahTesTeknis, bunyiUndanganTesTeknis, tesTeknisLamaMenungguKeputusan, tinggalTesTeknis, undanganSesudahTesTeknis } from '../src/lib/alur-gabung';
 import { readFileSync } from 'node:fs';
@@ -2377,7 +2377,7 @@ console.log('\nTombol yang dibuang dari tab Psikotes & Tes teknis (9h butir 2):'
   const th = readFileSync('src/app/hrd/_ui/TinjauHasilTes.tsx', 'utf8');
   const ll = readFileSync('src/app/hrd/lamaran/LamaranList.tsx', 'utf8');
   // 23 November 2026: tautannya di dalam tombol "Perhitungan" — tetap hanya untuk admin.
-  sesuai('Tinjau hasil: tautan Hitung ulang hanya kalau admin', th.includes('{admin && tesAktif.resultId && (') && th.includes('Hitung ulang ↗'), true);
+  sesuai('Tinjau hasil: tautan Hitung ulang hanya kalau admin', th.includes('{admin && tesAktif.resultId && !tesAktif.dariLamaran && (') && th.includes('Hitung ulang ↗'), true);
   sesuai('Tinjau hasil: admin bawaan false', th.includes('admin = false,'), true);
   sesuai('Progress rekrutmen meneruskan peran dari guard', ll.includes('admin={adminSaya}'), true);
 }
@@ -2694,7 +2694,7 @@ console.log('\nTombol yang dibuang dari tab Psikotes & Tes teknis (9h butir 2):'
 
   // Layar memakai kerangka itu, tidak menyusun kolom sendiri per tab.
   const ll = readFileSync('src/app/hrd/lamaran/LamaranList.tsx', 'utf8').split('\r\n').join('\n');
-  sesuai('tabel pakem: colgroup dari KOLOM_PAKEM', ll.includes('{KOLOM_PAKEM.map((k) => (\n            <col key={k.kunci} style={{ width: lebarCss(k) }} />'), true);
+  sesuai('tabel pakem: colgroup dari kolomTab(tab) (pakem + pengecualian Lolos CV)', ll.includes('{kolomTab(tab).map((k) => (\n            <col key={k.kunci} style={{ width: lebarCss(k) }} />'), true);
   sesuai('tabel pakem: tidak ada kolom yang muncul-hilang per tab', /adaJadwal|KOLOM_TABEL\b/.test(ll), false);
   const thead = ll.slice(ll.indexOf('<thead className="sticky top-0 z-10">'), ll.indexOf('</thead>'));
   sesuai('tabel pakem: kepala kolom = jumlah kolom kerangka', (thead.match(/<th scope="col"/g) ?? []).length, KOLOM_PAKEM.length);
@@ -2704,7 +2704,16 @@ console.log('\nTombol yang dibuang dari tab Psikotes & Tes teknis (9h butir 2):'
   sesuai('tabel pakem: satu baris = satu <td> per kolom kerangka', (baris.match(/<td\b/g) ?? []).length, KOLOM_PAKEM.length);
   sesuai('tabel pakem: centang selalu ada (mati di tab tanpa aksi massal)', baris.includes('disabled={MASSAL_TAB[it.tab].length === 0}'), true);
   const kerangka = ll.slice(ll.indexOf('{memuat ? ('), ll.indexOf(') : (', ll.indexOf('{memuat ? (')));
-  sesuai('tabel pakem: baris kerangka "sedang memuat" memakai kolom yang sama', kerangka.includes('KOLOM_PAKEM.map((k) => (') && kerangka.includes('h-[78px]'), true);
+  sesuai('tabel pakem: baris kerangka "sedang memuat" memakai kolom yang sama', kerangka.includes('kolomTab(tab).map((k) => (') && kerangka.includes('h-[78px]'), true);
+  // Pengecualian TERTULIS (27 Nov 2026, keputusan pemilik): Lolos CV tanpa kolom khusus;
+  // Status melebar selebar kolom itu — garis kolom lain & lebar tabel tidak bergeser.
+  const lc = kolomTab('LOLOS_CV');
+  sesuai('Lolos CV: kolom khusus dibuang, lainnya tetap', lc.map((k) => k.kunci).join(), 'pilih,pelamar,status,posisi,diterima,cv,tindakan');
+  sesuai('Lolos CV: Status = Status + Prescreening (246 + 186)', lc.find((k) => k.kunci === 'status')?.lebar, 432);
+  sesuai('Lolos CV: lebar tabel tetap 1375', lc.reduce((n, k) => n + k.lebar, 0), LEBAR_DASAR);
+  sesuai('hanya Lolos CV yang dikecualikan', TAB_TANPA_KHUSUS.join(), 'LOLOS_CV');
+  sesuai('tab lain memakai kerangka pakem apa adanya', kolomTab('PSIKOTES') === KOLOM_PAKEM, true);
+  sesuai('Lolos CV: cara kirim + tanggal pindah ke baris 2 Status', ll.includes("if (!sub && it.tab === 'LOLOS_CV' && it.khusus.baris1 !== 'Belum dikirim') {"), true);
   sesuai('tabel pakem: tinggi area tabel tetap + ruang scrollbar', ll.includes('h-[669px] overflow-auto [container-type:inline-size] [scrollbar-gutter:stable]'), true);
   // 23 November 2026 (keputusan pemilik): satu slot 54 px — bilah massal ATAU baris saringan.
   sesuai('tabel pakem: slot 54px = bilah massal atau baris saringan', ll.includes('<div className="h-[54px]">') && ll.includes('{terpilih.length > 0 ? ('), true);
@@ -2825,6 +2834,35 @@ console.log('\nLamaran GANDA di luar tab, statistik, ekspor:');
   sesuai('ekspor lama proses tanpa GANDA', baca('src/lib/laporan-lama-proses.ts').includes('BUKAN_GANDA'), true);
   sesuai('Surat belum terkirim (daftar & angka) tanpa GANDA', baca('src/lib/pengiriman.ts').includes('SURAT_BUKAN_GANDA') && baca('src/app/hrd/layout.tsx').includes('SURAT_BUKAN_GANDA'), true);
   sesuai('Pakai lamaran ini tidak menawarkan GANDA', baca('src/lib/applications.ts').includes('notIn: [ApplicationStatus.IGNORED, ApplicationStatus.GANDA]'), true);
+}
+
+// Hasil psikotes LAMA dipakai (27 Nov 2026): RUJUKAN, bukan salinan — hasil & sidiknya tidak berubah.
+console.log('\nHasil psikotes lama = rujukan, bukan salinan:');
+{
+  const sesiTs = baca('src/lib/sessions.ts');
+  const buat = sesiTs.slice(sesiTs.indexOf('export async function createTestSession'), sesiTs.indexOf('export async function createSesiTanpaTes'));
+  sesuai('attempt baru menunjuk attempt asal', buat.includes('hasilDariAttemptId: asal.id'), true);
+  sesuai('pembuatan sesi tidak menulis/menyalin hasil (test_results)', /testResult|responses|summary/.test(buat), false);
+  const ulang = sesiTs.slice(sesiTs.indexOf('export async function mintaPsikotesUlang'));
+  sesuai('psikotes ulang tidak menyentuh hasil lama', /testResult|hasilTerkirim/.test(ulang), false);
+  const rj = baca('src/lib/hasil-rujukan.ts');
+  sesuai('pencari hasil lama hanya membaca', /\.(update|create|delete|upsert)(Many)?\(/.test(rj), false);
+  sesuai('hanya ditawarkan kalau LENGKAP (semua tes paket)', rj.includes('if (tidakAda.length === 0) return { ada: hasil'), true);
+  sesuai('diperiksa ulang di server saat link terbit', baca('src/lib/lamaran-aksi.ts').includes('const r = await rujukanUntuk('), true);
+  for (const f of [
+    'src/app/api/hrd/sessions/[sessionId]/hasil/route.ts',
+    'src/app/api/hrd/sessions/[sessionId]/kirim-hasil/route.ts',
+    'src/app/api/hrd/hasil-massal/route.ts',
+    'src/app/hrd/sessions/[sessionId]/page.tsx',
+    'src/app/hrd/sessions/[sessionId]/hasil/page.tsx',
+    'src/app/u/[token]/page.tsx',
+    'src/lib/hasil-link.ts',
+  ]) {
+    sesuai(`pembaca hasil mengikuti rujukan: ${f.replace('src/', '')}`, baca(f).includes('hasilAttempt(') && baca(f).includes('hasilDari:'), true);
+  }
+  sesuai('salinan beku /u ikut hasil yang dirujuk', baca('src/lib/hasil-beku.ts').includes('dipakaiOleh: { some: { testSessionId'), true);
+  sesuai('kandidat tidak melihat tes rujukan di /t', baca('src/app/t/[token]/page.tsx').includes('session.attempts.filter((a) => !a.hasilDariAttemptId)'), true);
+  sesuai('{{isi_tes}} tidak menyebut psikotes yang dirujuk', baca('src/lib/isi-tes-db.ts').includes('attempts: { where: { hasilDariAttemptId: null } }'), true);
 }
 
 console.log('\nKolom Status: tidak ada penanda yang hilang diam-diam:');

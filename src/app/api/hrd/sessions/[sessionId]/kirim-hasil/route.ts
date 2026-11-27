@@ -1,3 +1,4 @@
+import { hasilAttempt } from '@/lib/hasil-rujukan-baca';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
@@ -71,7 +72,12 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
       invitedEmail: true,
       position: { select: { name: true } },
       attempts: {
-        select: { testDefinition: { select: { code: true, name: true } }, result: { select: { id: true } } },
+        select: {
+          testDefinition: { select: { code: true, name: true } },
+          result: { select: { id: true } },
+          // Hasil psikotes lama dipakai (27 Nov 2026).
+          hasilDari: { select: { result: { select: { id: true } } } },
+        },
       },
       applications: { select: { screenings: SCREENING_UNTUK_HASIL } },
       resultLinks: {
@@ -92,7 +98,7 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
   });
   if (!sesi) return NextResponse.json({ message: 'Sesi tidak ditemukan.' }, { status: 404 });
 
-  const bagian = bagianTersedia(bahanHasilDari(sesi));
+  const bagian = bagianTersedia(bahanHasilDari({ ...sesi, attempts: sesi.attempts.map((a) => ({ ...a, result: hasilAttempt(a) })) }));
 
   /**
    * Daftar user diambil dari LOWONGAN sesi ini. Sesi tanpa lowongan tidak punya

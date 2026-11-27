@@ -74,6 +74,8 @@ export default async function SessionLandingPage({ params }: { params: { token: 
   await touchAccess(session.id, h.get('x-forwarded-for'), h.get('user-agent'));
 
   const profileDone = Boolean(session.candidateId);
+  // Tes yang memakai hasil psikotes LAMA (27 Nov 2026) tidak dikerjakan lagi — tidak ditampilkan.
+  const attemptTampil = session.attempts.filter((a) => !a.hasilDariAttemptId);
 
   // Tes teknis alur gabung (9i Tahap 6) — butir terakhir daftar, terbuka setelah
   // semua psikotes selesai. Keadaannya dari `gerbangTesTeknis()`, sama dengan
@@ -91,7 +93,7 @@ export default async function SessionLandingPage({ params }: { params: { token: 
     : null;
   // Isi panel & teks bawah mengikuti kombinasi sesi (9i butir 27).
   const info = infoPelaksanaan(
-    kombinasiSesi({ psikotes: session.attempts.length > 0, tesTeknis: tesTeknis !== null }),
+    kombinasiSesi({ psikotes: attemptTampil.length > 0, tesTeknis: tesTeknis !== null }),
   );
 
   return (
@@ -141,7 +143,7 @@ export default async function SessionLandingPage({ params }: { params: { token: 
           </div>
         </li>
 
-        {session.attempts.map((attempt, i) => {
+        {attemptTampil.map((attempt, i) => {
           const finished = isAttemptFinished(attempt.status);
           const izin = bolehBukaAttempt(session, attempt.id);
           // Urutan test bebas — yang mengunci hanya formulir yang belum diisi,
@@ -202,7 +204,7 @@ export default async function SessionLandingPage({ params }: { params: { token: 
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">
                 {/* Nama di layar kandidat tetap "Tes teknis" — tidak disamarkan (9i butir 5). */}
-                <p className="font-medium">{session.attempts.length + 2}. Tes teknis</p>
+                <p className="font-medium">{attemptTampil.length + 2}. Tes teknis</p>
                 <p className="text-dasar text-tinta-redup">
                   {tesTeknis.status !== 'MENUNGGU' ? 'Selesai' : gerbangTT.boleh ? 'Terbuka' : 'Belum dimulai'}
                 </p>

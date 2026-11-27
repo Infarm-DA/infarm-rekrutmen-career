@@ -23,6 +23,7 @@
 
 /** Lebar isi kolom Status: 246px dikurangi px-3 kiri-kanan (`KOLOM_PAKEM`). */
 export const LEBAR_STATUS = 222;
+const LEBAR_STATUS_DASAR = LEBAR_STATUS;
 /** `gap-1.5`. */
 export const JARAK = 6;
 /** Ruang paling sempit yang disisakan untuk keterangan kecil sebelum "…". */
@@ -83,7 +84,10 @@ export function susunPenanda(o: {
   /** Ada keterangan kecil di baris 2. */
   sub: boolean;
   penanda: readonly Penanda[];
+  /** Tambahan lebar kolom Status (Lolos CV tanpa kolom khusus, 27 Nov 2026). */
+  tambahLebar?: number;
 }): SusunanStatus {
+  const LEBAR_STATUS = LEBAR_STATUS_DASAR + (o.tambahLebar ?? 0);
   const baris1: Penanda[] = [];
   const baris2: Penanda[] = [];
   let i = 0;

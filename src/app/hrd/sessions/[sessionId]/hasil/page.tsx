@@ -1,3 +1,4 @@
+import { hasilAttempt } from '@/lib/hasil-rujukan-baca';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ResultStatus } from '@prisma/client';
@@ -35,7 +36,7 @@ export const dynamic = 'force-dynamic';
 export default async function HasilGabunganPage({ params }: { params: { sessionId: string } }) {
   await requireHrd();
 
-  const session = await prisma.testSession.findUnique({
+  const sesiMentah = await prisma.testSession.findUnique({
     where: { id: params.sessionId },
     include: {
       candidate: true,
@@ -55,11 +56,18 @@ export default async function HasilGabunganPage({ params }: { params: { sessionI
               calculatedAt: true,
             },
           },
+          hasilDari: {
+            select: {
+              result: { select: { id: true, status: true, summary: true, tafsirVersiId: true, warnings: true, calculatedAt: true } },
+            },
+          },
         },
       },
     },
   });
-  if (!session) notFound();
+  if (!sesiMentah) notFound();
+  // Hasil psikotes lama dipakai (27 Nov 2026): hasilnya milik attempt yang dirujuk.
+  const session = { ...sesiMentah, attempts: sesiMentah.attempts.map((a) => ({ ...a, result: hasilAttempt(a) })) };
 
   const c = session.candidate;
   const lowongan =

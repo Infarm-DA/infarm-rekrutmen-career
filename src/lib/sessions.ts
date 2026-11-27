@@ -1,3 +1,4 @@
+import type { AttemptAsal } from '@/lib/hasil-rujukan';
 import { AttemptStatus, HiringDecision, JenisTautan, Prisma as PrismaNS, SessionStatus, StatusScreening, type TestSession } from '@prisma/client';
 import { prisma } from './prisma';
 import { ALUR_GABUNG, PESAN_TES_TEKNIS_BELUM, alurGabung, sesiSelesai } from './alur-gabung';
@@ -81,6 +82,13 @@ export type CreateSessionInput = {
   /** `'GABUNG'` = alur gabung psikotes + tes teknis (9i). Kosong = sesi lama/simulasi. */
   alur?: string | null;
   /**
+   * Hasil psikotes LAMA dipakai (27 November 2026): per kode tes, attempt lamaran lama
+   * yang hasilnya dirujuk. Attempt sesi baru untuk kode itu lahir SUDAH SELESAI (status,
+   * jam, dan versi tes disalin dari asalnya) dan menunjuk asalnya — tanpa jawaban & skor.
+   * Diperiksa pemanggil (`rujukanUntuk()`).
+   */
+  rujukan?: ReadonlyMap<string, AttemptAsal>;
+  /**
    * Simulasi REKAM VIDEO: waktunya tidak berjalan. Hanya berarti kalau
    * `simulasi` juga `true` — kandidat tidak pernah bisa sampai ke sini.
    *
@@ -122,13 +130,14 @@ export async function createTestSession(
    */
   const definitions = await q.testDefinition.findMany({
     where: {
-      code: { in: input.testCodes },
+      // Kode yang dirujuk memakai versi tes ASALNYA, aktif atau tidak.
+      code: { in: input.testCodes.filter((c) => !input.rujukan?.has(c)) },
       ...(input.simulasi ? {} : { isActive: true }),
     },
   });
 
   const byCode = new Map(definitions.map((d) => [d.code, d]));
-  const missing = input.testCodes.filter((c) => !byCode.has(c));
+  const missing = input.testCodes.filter((c) => !byCode.has(c) && !input.rujukan?.has(c));
   if (missing.length > 0) {
     throw new Error(`Tes ini sedang dimatikan atau tidak ada: ${missing.join(', ')}. Nyalakan di Psikotes → Tes, lalu ulangi.`);
   }
@@ -155,6 +164,20 @@ export async function createTestSession(
       alur: input.simulasi ? null : (input.alur ?? null),
       attempts: {
         create: input.testCodes.map((code, i) => {
+          const asal = input.rujukan?.get(code);
+          if (asal) {
+            return {
+              testDefinitionId: asal.testDefinitionId,
+              sequence: i + 1,
+              status: asal.status,
+              durationSeconds: asal.durationSeconds,
+              startedAt: asal.startedAt,
+              deadlineAt: asal.deadlineAt,
+              submittedAt: asal.submittedAt,
+              autoSubmitted: asal.autoSubmitted,
+              hasilDariAttemptId: asal.id,
+            };
+          }
           const def = byCode.get(code)!;
           return {
             testDefinitionId: def.id,
@@ -1583,4 +1606,81 @@ export async function sesuaikanTesDenganLowongan(
       };
     },
   );
+}
+
+/**
+ * "Minta psikotes ulang" (mockup R-05, 27 November 2026, keputusan pemilik "Link baru"):
+ * rujukan hasil psikotes LAMA dilepas — attempt rujukan kembali BELUM DIMULAI dengan versi
+ * tes yang berlaku — dan LINK BARU terbit (link lama mati, `linkBaruSejak`), berisi
+ * psikotes + tes teknis yang belum dijawab. Hasil lama tidak disentuh sama sekali.
+ *
+ * Hanya sebelum ada keputusan atas sesi ini. Sesudahnya pemanggil membuka jendela kirim
+ * link baru (JendelaKirim `ulang`).
+ */
+export async function mintaPsikotesUlang(sessionId: string, olehId: string) {
+  const s = await prisma.testSession.findUnique({
+    where: { id: sessionId },
+    select: {
+      status: true,
+      hiringDecision: true,
+      hasilDipakaiPada: true,
+      expiresAt: true,
+      validForDays: true,
+      candidateId: true,
+      tokenId: true,
+      attempts: { where: { hasilDariAttemptId: { not: null } }, select: { id: true, testDefinition: { select: { code: true } } } },
+    },
+  });
+  if (!s) throw new SessionActionError('Sesi tidak ditemukan.');
+  if (!s.hasilDipakaiPada || s.attempts.length === 0) throw new SessionActionError('Sesi ini tidak memakai hasil psikotes lama.');
+  if (s.hiringDecision) throw new SessionActionError('Sesi ini sudah diputuskan. Psikotes ulang tidak bisa diminta lagi.');
+  if (s.status === SessionStatus.CANCELLED) throw new SessionActionError('Sesi ini dibatalkan. Aktifkan dulu.');
+
+  const kode = s.attempts.map((a) => a.testDefinition.code);
+  const def = await prisma.testDefinition.findMany({ where: { code: { in: kode }, isActive: true } });
+  const mati = kode.filter((k) => !def.some((d) => d.code === k));
+  if (mati.length > 0) throw new SessionActionError(`Tes ini sedang dimatikan: ${mati.join(', ')}. Nyalakan di Psikotes → Tes, lalu ulangi.`);
+
+  const sekarang = new Date();
+  const token = issueCandidateToken();
+  const expiresAt = s.expiresAt.getTime() > sekarang.getTime() ? s.expiresAt : new Date(sekarang.getTime() + s.validForDays * 86_400_000);
+  await denganRiwayatSesi(sessionId, { keadaan: 'psikotes_ulang', olehId }, async (db) => {
+    const kunci = await db.testSession.updateMany({
+      where: { id: sessionId, tokenId: s.tokenId, hiringDecision: null },
+      data: {
+        tokenId: token.tokenId,
+        tokenHash: token.tokenHash,
+        tokenVersion: token.tokenVersion,
+        linkBaruSejak: sekarang,
+        hasilDipakaiPada: null,
+        hasilDipakaiOlehId: null,
+        expiresAt,
+        ...(s.status === SessionStatus.COMPLETED || s.status === SessionStatus.EXPIRED
+          ? { status: s.candidateId ? SessionStatus.PROFILE_COMPLETED : SessionStatus.PENDING, completedAt: null }
+          : {}),
+      },
+    });
+    if (kunci.count === 0) throw new SessionActionError('Sesi ini baru saja diubah orang lain. Muat ulang halaman.');
+    for (const a of s.attempts) {
+      const d = def.find((x) => x.code === a.testDefinition.code)!;
+      await db.testAttempt.update({
+        where: { id: a.id },
+        data: {
+          hasilDariAttemptId: null,
+          testDefinitionId: d.id,
+          status: AttemptStatus.NOT_STARTED,
+          durationSeconds: d.durationSeconds,
+          startedAt: null,
+          deadlineAt: null,
+          submittedAt: null,
+          autoSubmitted: false,
+        },
+      });
+    }
+    // Masa berlaku tes teknis disamakan dengan sesi (9i Tahap 6).
+    await db.screeningSubmission.updateMany({
+      where: { testSessionId: sessionId, jenis: JenisTautan.UJIAN, status: StatusScreening.MENUNGGU },
+      data: { expiresAt },
+    });
+  });
 }

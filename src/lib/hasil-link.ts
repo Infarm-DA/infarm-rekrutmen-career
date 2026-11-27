@@ -1,6 +1,7 @@
 import { jatahEmailHabis } from './kiriman';
 import { JenisSurat, Prisma, ReviewAction } from '@prisma/client';
 import { prisma } from './prisma';
+import { hasilAttempt } from './hasil-rujukan-baca';
 import { issueResultToken, rebuildResultLink } from './hasil-token';
 import { kirimHasilKeUser } from './mailer';
 import { catatKirim } from './pengiriman';
@@ -98,13 +99,15 @@ async function bacaSesi(sessionId: string) {
         select: {
           testDefinition: { select: { code: true, name: true } },
           result: { select: { id: true, calculatedAt: true } },
+          // Hasil psikotes lama dipakai (27 Nov 2026): hasilnya milik attempt asal.
+          hasilDari: { select: { result: { select: { id: true, calculatedAt: true } } } },
         },
       },
       applications: { select: { applicantName: true, screenings: SCREENING_UNTUK_HASIL } },
     },
   });
   if (!sesi) throw new HasilLinkError('Sesi tesnya tidak ditemukan.', 404);
-  return sesi;
+  return { ...sesi, attempts: sesi.attempts.map((a) => ({ ...a, result: hasilAttempt(a) })) };
 }
 
 /** Bahan untuk aturan murni — dipisah supaya aturannya bisa diuji tanpa database. */
@@ -561,6 +564,7 @@ export async function tautanHasilUntukKirimUlang(resultLinkId: string) {
             select: {
               testDefinition: { select: { code: true, name: true } },
               result: { select: { id: true } },
+              hasilDari: { select: { result: { select: { id: true } } } },
             },
           },
           applications: { select: { screenings: SCREENING_UNTUK_HASIL } },
@@ -574,7 +578,9 @@ export async function tautanHasilUntukKirimUlang(resultLinkId: string) {
   // menyebut bagian yang tidak bisa dibuka user membuatnya mencari halaman yang
   // tidak pernah ada.
   const izin = bagianIzin(tautan.bagian);
-  const bagian = bagianTersedia(bahanHasilDari(tautan.testSession)).filter((b) => izin.includes(b));
+  const bagian = bagianTersedia(
+    bahanHasilDari({ ...tautan.testSession, attempts: tautan.testSession.attempts.map((a) => ({ ...a, result: hasilAttempt(a) })) }),
+  ).filter((b) => izin.includes(b));
 
   return {
     id: tautan.id,

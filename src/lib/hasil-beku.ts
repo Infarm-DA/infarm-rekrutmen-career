@@ -56,12 +56,21 @@ function isiSalinan(r: Prisma.TestResultGetPayload<{ select: typeof SALINAN }>) 
  * psikotes yang dulu dibacakan. Yang baru — tes yang selesai sesudah kiriman
  * terakhir — disisipkan. Mengembalikan jumlah yang baru dibekukan.
  */
+/**
+ * Hasil milik satu sesi: attempt-nya sendiri, ATAU attempt lamaran lama yang dirujuk sesi
+ * itu (hasil psikotes lama dipakai, 27 November 2026). Hasil lama tidak diubah; yang
+ * dibekukan untuk tautan ini salinannya, seperti hasil lain.
+ */
+function milikSesi(ids: string[]) {
+  return { OR: [{ testSessionId: { in: ids } }, { dipakaiOleh: { some: { testSessionId: { in: ids } } } }] };
+}
+
 export async function bekukanHasilTautan(
   klien: Klien,
   args: { resultLinkId: string; testSessionId: string; sumber: 'KIRIM' | 'PINDAHAN' },
 ): Promise<number> {
   const hasil = await klien.testResult.findMany({
-    where: { testAttempt: { testSessionId: args.testSessionId }, status: { in: STATUS_BISA_BEKU } },
+    where: { testAttempt: milikSesi([args.testSessionId]), status: { in: STATUS_BISA_BEKU } },
     select: SALINAN,
   });
   const dibuat = hasil.length
@@ -119,18 +128,20 @@ export async function hitungBekuPerTautan(
     }),
     prisma.testResult.findMany({
       where: {
-        testAttempt: { testSessionId: { in: [...new Set(beku.map((t) => t.testSessionId))] } },
+        testAttempt: milikSesi([...new Set(beku.map((t) => t.testSessionId))]),
         status: { in: STATUS_BISA_BEKU },
       },
-      select: { id: true, testAttempt: { select: { testSessionId: true } } },
+      select: { id: true, testAttempt: { select: { testSessionId: true, dipakaiOleh: { select: { testSessionId: true } } } } },
     }),
   ]);
   for (const t of beku) {
     const sudah = new Set(baris.filter((b) => b.resultLinkId === t.id).map((b) => b.testResultId));
-    const milikSesi = hasil.filter((h) => h.testAttempt.testSessionId === t.testSessionId);
+    const punyaSesi = hasil.filter(
+      (h) => h.testAttempt.testSessionId === t.testSessionId || h.testAttempt.dipakaiOleh.some((d) => d.testSessionId === t.testSessionId),
+    );
     peta.set(t.id, {
       beku: sudah.size,
-      belumBeku: milikSesi.filter((h) => !sudah.has(h.id)).length,
+      belumBeku: punyaSesi.filter((h) => !sudah.has(h.id)).length,
     });
   }
   return peta;
