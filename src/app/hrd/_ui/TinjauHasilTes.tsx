@@ -916,7 +916,10 @@ export default function TinjauHasilTes({
       {lamaranId && <PeringatanDuaHrd lamaranIds={[lamaranId]} jendela="TINJAU_HASIL" className="mx-6 mt-3 shrink-0" />}
 
       {/* -------------------------------------------------- ISI YANG BERGULIR */}
-      <div className="min-h-0 flex-1 overflow-y-auto bg-jendela-latar px-7 pb-5 pt-3">
+      {/* Formulir data diri dibaca di atas kertas putih (mockup M-01); tab hasil tes tetap kartu di atas latar. */}
+      <div
+        className={`min-h-0 flex-1 overflow-y-auto px-7 pb-5 pt-3 ${tab === TAB_FORM && jawaban[tab]?.jenis === 'FORM' ? 'bg-white' : 'bg-jendela-latar'}`}
+      >
         {tab === TAB_NILAI ? (
           <PanelPenilaian sesiId={hasil.sesiId} onDilihat={segarkan} />
         ) : tab === TAB_UJIAN && hasil.tesTeknisGabung === 'BELUM' ? (
@@ -936,8 +939,8 @@ export default function TinjauHasilTes({
             // baris LAMA (sebelum tautannya dipecah) memuat form dan ujian
             // sekaligus, dan tanpa saringan keduanya tertumpuk di satu tab.
             tab === TAB_FORM && jawaban[tab].jenis === 'FORM' ? (
-              // Formulir data diri (26 Nov 2026): per bagian, bisa dilipat,
-              // daftar isi + cari, "Ya" di Latar belakang ditandai.
+              // Formulir data diri (mockup M-01): semua bagian terbuka, chip
+              // bagian + cari, "Ya" di Latar belakang ditandai.
               <TampilanDataDiri baris={jawaban[tab]} pakaiNomor={pakaiNomor} pakaiNama={pakaiNama} />
             ) : (
               <IsiJawabanScreening
