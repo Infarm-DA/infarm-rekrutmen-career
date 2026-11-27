@@ -4306,7 +4306,7 @@ export default function LamaranList({
                       disorot (dipotong), lengkapnya di Detail kandidat. Ikon 14px di
                       baris nama yang sama: tinggi baris & lebar kolom tidak berubah. */}
                   <p className="flex min-w-0 items-center gap-1 font-bold text-tinta">
-                    <span className="min-w-[64px] truncate" title={it.applicantName ?? it.applicantEmail}>
+                    <span className="truncate" title={it.applicantName ?? it.applicantEmail}>
                       {it.applicantName ?? it.applicantEmail}
                     </span>
                     {it.note && (
@@ -4318,19 +4318,19 @@ export default function LamaranList({
                         <IconCatatan className="h-3.5 w-3.5" />
                       </span>
                     )}
-                    {/* Kapsul "Lamaran ganda" / "Pernah melamar …" (R-01, 27 Nov 2026) —
-                        menggantikan keping ⧉ (keputusan pemilik). Sebaris dengan nama;
-                        yang mengalah namanya ("…"), jadi tinggi baris tetap. */}
-                    <KapsulOrang it={it} buka={() => setRincianFor(it.id)} />
                   </p>
                   {/* Alamat dan nomor SATU baris (21 Oktober 2026): baris tabel
-                      paling tinggi dua baris. Utuhnya di tooltip dan Rincian. */}
-                  <p
-                    className="truncate text-meta text-tinta-redup"
-                    title={[it.applicantEmail, it.phone].filter(Boolean).join(' · ')}
-                  >
-                    {it.applicantEmail}
-                    {it.phone && <> · {it.phone}</>}
+                      paling tinggi dua baris. Utuhnya di tooltip dan Rincian.
+                      Kapsul "Lamaran ganda" / "Pernah melamar …" (R-01, 27 Nov 2026,
+                      menggantikan keping ⧉) di AWAL baris ini, bukan sebaris nama:
+                      kolom Pelamar pakem 214px (mockup 300px) — keputusan pemilik
+                      27 Nov 2026. Nama utuh di baris 1; yang mengalah emailnya ("…"). */}
+                  <p className="flex min-w-0 items-center gap-1.5 text-meta text-tinta-redup">
+                    <KapsulOrang it={it} buka={() => setRincianFor(it.id)} />
+                    <span className="truncate" title={[it.applicantEmail, it.phone].filter(Boolean).join(' · ')}>
+                      {it.applicantEmail}
+                      {it.phone && <> · {it.phone}</>}
+                    </span>
                   </p>
                 </div>
               </td>
