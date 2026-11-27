@@ -1767,6 +1767,13 @@ console.log('\nM1 — bulan & tahun, tautan bahan, petunjuk:');
   // Mockup M-01 (26 Nov 2026): semua bagian terbuka — tidak ada <details> lipat, tidak ada "Buka semua".
   sama('layar HRD (M-01): semua bagian terbuka, tanpa lipatan & tanpa "Buka semua"', !tdd.includes('<details') && !tdd.includes('Buka semua'), true);
   sama('layar HRD (M-01): isian opsional kosong ditulis "tidak diisi"', tdd.includes("const KOSONG_OPSIONAL = 'tidak diisi';"), true);
+  // Skala huruf S-06/S-07 (27 Nov 2026).
+  sama('layar HRD (S-06): tiap bagian kartu putih bersudut 14px, judul Montserrat 18/700 bernomor', tdd.includes('rounded-[14px] border border-zinc-100 bg-white') && tdd.includes('font-judul text-[18px] font-bold'), true);
+  sama('layar HRD (S-06): sub-judul 14px 600 hitam, BUKAN kapital kecil cokelat', tdd.includes('text-[14px] font-semibold text-zinc-900') && !tdd.includes('uppercase tracking-label text-soil'), true);
+  sama('layar HRD (S-06): ringkasan bagian dari DATA (hrdRingkas) atau "N isian"', tdd.includes('isiRangkai(tj.hrdRingkas, ambil)') && tdd.includes('isian`'), true);
+  sama('layar HRD (S-07): "Tidak" Latar belakang digabung, yang sensitif tetap sendiri', tdd.includes('pertanyaan lain') && tdd.includes("n === 'TIDAK' && nilai === tulis(p, n) && !sensitif(p)"), true);
+  sama('layar HRD (S-06): nomor KTP huruf mono, di layar & cetak', tdd.includes('POLA_KTP.test(x.nilai)') && tdd.includes('font-mono') && tdd.includes("' m' : ''"), true);
+  sama('layar HRD (S-07): cetak/PDF memakai susunan yang sama (susun())', (tdd.match(/susun\(i\)/g) ?? []).length >= 2, true);
   const kelSalah = isiDd.flatMap((p) => (p.tata?.hrdBaris ?? []).filter((x) => x.kelompok && !isiDd.some((q) => q.tata?.kode === x.kelompok && q.berulang)).map((x) => x.kelompok));
   sama('skrip isi: setiap "kelompok" di hrdBaris merujuk kelompok berulang yang ada', kelSalah, []);
 
