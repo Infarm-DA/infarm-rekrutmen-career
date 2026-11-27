@@ -8775,6 +8775,14 @@ kolom barunya.
 - **Email internal**: tanpa email & No. HP kandidat; tautan Lembar milik
   penerimanya; kotak HRD tetap tautan dashboard; email ketikan bebas tanpa
   tautan (tidak punya baris user lowongan).
+- **Tim HRD = penilai di setiap lowongan** (keputusan pemilik 27 November 2026):
+  baris user lowongan BIASA bernama "Tim HRD", alamat = `SMTP_FROM_EMAIL`
+  (kotak HRD), ikut interview, semua "terima hasil" mati — `src/lib/hrd-penilai.ts`.
+  Dibuat saat lowongan dibuat (`POST /api/hrd/lowongan`); lowongan lama lewat
+  `npm run isi:penilai-hrd` (rencana; `-- --tulis`). Karena penilai didahulukan di
+  `blokTautan()`, surat internal ke kotak HRD berisi tautan Lembar tanpa login
+  (satu surat, alamat kembar disatukan), dan Tim HRD terhitung "N dari M
+  penilai". Baris yang sudah ada / dinonaktifkan tidak disentuh.
 - **Penilaian** (`penilaian-interview.ts` murni, `lembar-kandidat.ts`): 4 pilihan
   = isian HRD + catatan, TANPA aspek & TANPA putaran (T1, T4). Satu per tautan;
   perubahan → `penilaian_interview_riwayat` → "penilaian berubah" sampai HRD

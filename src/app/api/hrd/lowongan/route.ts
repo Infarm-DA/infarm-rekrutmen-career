@@ -5,6 +5,7 @@ import { getApiHrdUser } from '@/lib/guards';
 import { slugPosisi } from '@/lib/posisi';
 import { namaLowongan, rapikanJabatan } from '@/lib/lowongan';
 import { PESAN_SESI_HABIS } from '@/lib/galat-klien';
+import { pastikanPenilaiHrd } from '@/lib/hrd-penilai';
 
 export const dynamic = 'force-dynamic';
 
@@ -78,6 +79,11 @@ export async function POST(req: Request) {
     // Sempit dengan sengaja: baris penuh membawa seluruh kolom ke browser,
     // termasuk anggaran gaji (Tahap H2). Layar membaca id-nya, dan `updatedAt` untuk penjaga dua HRD langkah RINCI.
     select: { id: true, name: true, updatedAt: true },
+  });
+  // Kotak HRD sebagai penilai interview (27 November 2026). Gagal di sini tidak
+  // membatalkan lowongannya — HRD bisa menambahkannya sendiri di Rincian.
+  await pastikanPenilaiHrd(prisma, posisi.id, user.id).catch((e) => {
+    console.error('[lowongan] penilai Tim HRD gagal dibuat', e);
   });
   return NextResponse.json({ ok: true, posisi });
 }
