@@ -14,7 +14,7 @@
  * tidak pernah terhitung bergabung.
  */
 
-import { bunyiPernahMelamar, calonUtama, kalimatGanda, kalimatRiwayatLamaran, susunRiwayatLamaran, lamaranPemegangLink, lamaranSebelumnya, kunciEmail, kunciNomorPendek, kunciPosisi, lainBerjalan, pernahMelamar, posisiSama, sebabTidakBolehGanda, type LamaranIni, type LamaranLain } from '../src/lib/lamaran-ganda';
+import { bunyiPernahMelamar, calonUtama, kalimatGanda, kalimatRiwayatLamaran, pilahRiwayat, susunRiwayatLamaran, lamaranPemegangLink, lamaranSebelumnya, kunciEmail, kunciNomorPendek, kunciPosisi, lainBerjalan, pernahMelamar, posisiSama, sebabTidakBolehGanda, type LamaranIni, type LamaranLain } from '../src/lib/lamaran-ganda';
 import { LEBAR_STATUS, lebarDeret, lebarLencana, susunPenanda, type Penanda as PenandaStatus } from '../src/lib/penanda-status';
 import { kalimatSudahDiputuskan } from '../src/lib/sudah-diputuskan';
 import { keadaanBarisLabel } from '../src/lib/labels';
@@ -2825,6 +2825,23 @@ console.log('\nLamaran ganda — calon utama, syarat, pernah melamar:');
     'Lamaran 31 Oktober 2026 untuk posisi Data Analyst lewat email ditandai sebagai lamaran ganda dari lamaran ini pada 27 November 2026 oleh Ainur.',
   );
   sesuai('riwayat: penanda tanpa nama → "oleh HRD"', teks(kalimatGanda({ ...gTanda, gandaOleh: null }, 'ini')).endsWith('oleh HRD.'), true);
+  // Putaran 4 (27 Nov 2026): hanya 3 lamaran SEBELUMNYA terbaru tampil, sisanya di balik tautan.
+  const nSebelum = (n: number) =>
+    Array.from({ length: n }, (_, i) => l(`p${i}`, 'TIDAK_LOLOS', new Date(Date.parse('2026-11-19T03:00:00.000Z') - (i + 1) * 86_400_000).toISOString()));
+  for (const [n, tampil, sembunyi] of [[0, 0, 0], [1, 1, 0], [3, 3, 0], [4, 3, 1], [60, 3, 57]] as const) {
+    const p = pilahRiwayat(susunRiwayatLamaran(ini('BELUM_SCREENING'), nSebelum(n)));
+    sesuai(`riwayat batas 3: ${n} lamaran sebelumnya → tampil ${tampil}${sembunyi ? ` + tautan (${sembunyi})` : ''}`, `${p.tampil.length}/${p.sembunyi.length}`, `${tampil}/${sembunyi}`);
+  }
+  const p60 = pilahRiwayat(susunRiwayatLamaran(ini('BELUM_SCREENING'), nSebelum(60)));
+  sesuai('riwayat batas 3: yang tampil = 3 TERBARU, "pernah melamar" tetap di yang pertama', p60.tampil.map((b) => `${b.l.id}${b.pertama ? '*' : ''}`).join(), 'p0*,p1,p2');
+  const pCampur = pilahRiwayat(susunRiwayatLamaran(ini('BELUM_SCREENING'), [...nSebelum(5), gTanda, l('z', 'BELUM_SCREENING', '2026-11-25T03:00:00.000Z')]));
+  sesuai(
+    'riwayat batas 3: lamaran ganda dari lamaran ini & lamaran sesudahnya SELALU tampil (boleh lebih dari 3)',
+    `${pCampur.tampil.map((b) => b.l.id).join()}|${pCampur.sembunyi.length}`,
+    'z,p0,p1,p2,y|2',
+  );
+  const rlk = readFileSync('src/app/hrd/lamaran/RiwayatLamaranKandidat.tsx', 'utf8');
+  sesuai('riwayat batas 3: tautan "Tampilkan N lamaran lainnya" ↔ "Sembunyikan", kepala tetap jumlah total', rlk.includes('`Tampilkan ${sembunyi.length} lamaran lainnya`') && rlk.includes("'Sembunyikan'") && rlk.includes('`${sebelum} lamaran sebelumnya`'), true);
   // Bagian "Lamaran lain dari kandidat ini" DIBUANG — satu bagian saja, tindakannya di baris tautan.
   const llR = readFileSync('src/app/hrd/lamaran/LamaranList.tsx', 'utf8');
   sesuai('Detail kandidat: bagian "Lamaran lain" tidak ada lagi', llR.includes('Lamaran lain dari kandidat ini') || llR.includes('Satu orang boleh melamar beberapa posisi'), false);

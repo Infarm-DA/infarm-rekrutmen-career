@@ -309,6 +309,31 @@ export function susunRiwayatLamaran(ini: Pick<LamaranIni, 'id' | 'receivedAt'>, 
 }
 
 /**
+ * Batas tampil Riwayat lamaran (putaran 4, 27 November 2026, keputusan pemilik): hanya
+ * `BATAS_RIWAYAT` lamaran SEBELUMNYA yang terbaru tampil; sisanya di balik "Tampilkan N
+ * lamaran lainnya". Selalu tampil: lamaran ganda dari lamaran INI (supaya "Batalkan tanda
+ * ganda" mudah dijangkau, walau jadi lebih dari 3), lamaran sesudah lamaran ini, dan lamaran
+ * ganda dari lamaran lain — yang dibatasi hanya deret lamaran sebelumnya, yang bisa panjang
+ * (satu nomor/email dipakai banyak lamaran). Urutan terbaru-dulu tidak berubah.
+ */
+export const BATAS_RIWAYAT = 3;
+export function pilahRiwayat(baris: readonly BarisRiwayat[], batas = BATAS_RIWAYAT): { tampil: BarisRiwayat[]; sembunyi: BarisRiwayat[] } {
+  const tampil: BarisRiwayat[] = [];
+  const sembunyi: BarisRiwayat[] = [];
+  let sebelum = 0;
+  for (const b of baris) {
+    if (b.jenis !== 'sebelum') tampil.push(b);
+    else if (sebelum < batas) {
+      tampil.push(b);
+      sebelum += 1;
+    } else sembunyi.push(b);
+  }
+  // Lamaran GANDA (termasuk yang ganda dari lamaran ini) tidak pernah berjenis 'sebelum',
+  // jadi selalu masuk `tampil`.
+  return { tampil, sembunyi };
+}
+
+/**
  * Kalimat singkat lamaran GANDA. `utama` = 'ini' kalau ditandai ganda dari lamaran yang
  * sedang dibuka; selain itu tanggal lamaran utamanya (null = sudah tidak ada).
  */

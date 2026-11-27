@@ -14,8 +14,8 @@
  */
 
 import Link from 'next/link';
-import { Fragment } from 'react';
-import { kalimatGanda, kalimatRiwayatLamaran, susunRiwayatLamaran, type LamaranLain } from '@/lib/lamaran-ganda';
+import { Fragment, useState } from 'react';
+import { kalimatGanda, kalimatRiwayatLamaran, pilahRiwayat, susunRiwayatLamaran, type LamaranLain } from '@/lib/lamaran-ganda';
 
 const tglPendek = (iso: string) =>
   new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' }).format(new Date(iso));
@@ -51,8 +51,13 @@ export function RiwayatLamaranKandidat({
    */
   tandai: { utama: readonly string[]; sebab: string | null; buka: (utamaId: string) => void };
 }) {
+  const [semua, setSemua] = useState(false);
   const baris = susunRiwayatLamaran(ini, lain);
   if (baris.length === 0) return null;
+  // Hanya 3 lamaran sebelumnya terbaru yang tampil (putaran 4) — `pilahRiwayat()`, `cek:tahap`.
+  // Server tetap mengirim semuanya: daftar ini sudah termuat bersama barisnya.
+  const { tampil, sembunyi } = pilahRiwayat(baris);
+  const daftar = semua ? baris : tampil;
   const sebelum = baris.filter((b) => b.jenis === 'sebelum').length;
   const ringkas = [
     sebelum > 0 ? `${sebelum} lamaran sebelumnya` : null,
@@ -77,7 +82,7 @@ export function RiwayatLamaranKandidat({
         <h3 className="m-0 font-judul text-[16px] font-bold text-zinc-900">Riwayat lamaran kandidat ini</h3>
         <span className="ml-auto text-[12.5px] font-semibold text-soil-600">{ringkas}</span>
       </div>
-      {baris.map(({ l, jenis, pertama }, i) => {
+      {daftar.map(({ l, jenis, pertama }, i) => {
         const potongan = jenis === 'ganda' ? kalimatGanda(l, utamaDari(l.gandaDariId)) : kalimatRiwayatLamaran(nama, l, pertama, jenis === 'sesudah');
         const bisaBatal = jenis === 'ganda' && l.gandaDariId === ini.id;
         const bisaTandai = jenis !== 'ganda' && tandai.utama.includes(l.id);
@@ -87,7 +92,7 @@ export function RiwayatLamaranKandidat({
             <p className={`m-0 hyphens-auto text-justify text-[14px] leading-[1.65] ${jenis === 'ganda' ? 'text-zinc-600' : 'text-zinc-800'}`} lang="id">
               {potongan.map((p, j) => (p.tebal ? <b key={j}>{p.teks}</b> : <Fragment key={j}>{p.teks}</Fragment>))}
             </p>
-            <div className={`mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13.5px] font-semibold ${i < baris.length - 1 ? 'mb-4' : ''}`}>
+            <div className={`mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13.5px] font-semibold ${i < daftar.length - 1 ? 'mb-4' : ''}`}>
               <Link href={alamat(l.id)} onClick={tutup} className={TAUTAN}>
                 Buka lamaran
               </Link>
@@ -117,6 +122,19 @@ export function RiwayatLamaranKandidat({
           </Fragment>
         );
       })}
+      {sembunyi.length > 0 && (
+        <>
+          <div className="my-3.5 h-px bg-soil-200" />
+          <button
+            type="button"
+            onClick={() => setSemua((v) => !v)}
+            aria-expanded={semua}
+            className="text-[13.5px] font-semibold text-brand-600 hover:text-brand-700"
+          >
+            {semua ? 'Sembunyikan' : `Tampilkan ${sembunyi.length} lamaran lainnya`}
+          </button>
+        </>
+      )}
     </section>
   );
 }
