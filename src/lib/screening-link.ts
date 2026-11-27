@@ -1377,8 +1377,8 @@ export async function tinjauJawaban(
   if (args.satuKeputusan) {
     if (baris.hasilTinjauan !== null) {
       throw new ScreeningError(
-        'Keputusan atas jawaban ini sudah tercatat. Untuk mengubahnya, batalkan dulu lewat menu ⋯ ' +
-          '(Batalkan cadangan atau Buka lagi).',
+        'Keputusan atas jawaban ini sudah tercatat. Kalau kandidatnya dicadangkan, batalkan dulu lewat ' +
+          'menu ⋯ → Batalkan cadangan. Tidak lolos tidak bisa dibatalkan.',
       );
     }
     if (
