@@ -208,7 +208,8 @@ export default function TinjauJawaban({
       {b.jenis === 'FORM' && b.berjawaban ? (
         // Formulir data diri (26 Nov 2026): tampilan yang SAMA dengan tab
         // "Formulir data diri" di Tinjau hasil — per bagian, dilipat, daftar isi.
-        <div className="min-h-0 flex-1 overflow-y-auto px-7 py-5">
+        <div className="min-h-0 flex-1 overflow-y-auto bg-zinc-50 px-7 pb-5 pt-0">
+          {/* pt-0: bilah alat TampilanDataDiri menempel di tepi atas (sama dengan Hasil kandidat). */}
           <TampilanDataDiri baris={b} />
         </div>
       ) : adaUjian ? (

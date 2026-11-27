@@ -828,9 +828,7 @@ export default function TinjauHasilTes({
                 </KartuMelayang>
               )}
             </div>
-            {bacaSaja && hasil.catatanKeputusan && (
-              <p className="text-meta text-zinc-600">Catatan keputusan: {hasil.catatanKeputusan}</p>
-            )}
+            {/* Baris "Catatan keputusan: …" DIBUANG dari kepala (27 Nov 2026, permintaan pemilik). */}
           </div>
         }
       >
