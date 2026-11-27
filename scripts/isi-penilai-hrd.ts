@@ -15,12 +15,14 @@
 import { pastikanSasaran } from './_sasaran';
 pastikanSasaran({ menulis: process.argv.includes('--tulis') });
 import { PrismaClient } from '@prisma/client';
-import { alamatPenilaiHrd, pastikanPenilaiHrd } from '../src/lib/hrd-penilai';
 
 const prisma = new PrismaClient();
 const tulis = process.argv.includes('--tulis');
 
 async function main() {
+  // Dimuat SESUDAH pastikanSasaran(): hrd-penilai → env.ts memeriksa env saat
+  // dimuat, dan impor biasa diangkat ke atas sebelum .env sempat terbaca.
+  const { alamatPenilaiHrd, pastikanPenilaiHrd } = await import('../src/lib/hrd-penilai');
   const email = alamatPenilaiHrd();
   if (!email) {
     console.error('SMTP_FROM_EMAIL kosong — tidak tahu alamat kotak HRD. Tidak ada yang ditulis.');
