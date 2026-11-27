@@ -3000,11 +3000,14 @@ Pertanyaan "waktu itu dikirim ke siapa" datang berbulan-bulan kemudian.
 
 #### Enam hal yang jangan diubah tanpa membaca ini
 
-- **Form kandidat TIDAK ikut**, dan saringannya di **kueri**, bukan di tampilan.
-  Data pribadi, susunan keluarga, dan gaji terakhir tidak dibutuhkan siapa pun
-  untuk menilai kecocokan kerja; yang tidak diambil tidak bisa bocor. Kalau
-  suatu saat ada user yang memintanya, yang benar HRD memilih bagian mana yang
-  ikut — bukan membuka seluruh formnya.
+- ~~**Form kandidat TIDAK ikut**~~ — **dibalik 27 November 2026 (keputusan
+  pemilik):** SELURUH formulir data diri yang sudah dikirim kandidat tampil di
+  tab "Formulir data diri" untuk SETIAP pemegang tautan /u (penilai & penerima
+  hasil), tanpa izin bagian, dibaca terkini. Saringannya tetap di **kueri**:
+  `FORMULIR_UNTUK_USER` di `u/[token]/page.tsx` tidak memuat keputusan/catatan
+  HRD, peninjau, penerbit, tujuan kiriman, IP, maupun kunci (`cek:screening`
+  menguncinya), dan `TampilanDataDiri` dipakai TANPA `pakaiNomor`/`pakaiNama`.
+  Akibat yang diterima: tautan tanpa login yang bocor membawa data pribadi itu.
 - **`IsiJawabanScreening` milik HRD TIDAK dipakai di halaman user**, walau
   tampilannya mirip. Komponen itu menerima seluruh baris kiriman, dan baris itu
   membawa `hasilTinjauan`, `catatanTinjauan`, serta nama peninjaunya —
@@ -6163,7 +6166,8 @@ sampai ke user. Tab "Prescreening" di `/u/` berisi **keputusan, sikap SoW, dan
 tanggalnya saja**, untuk kedua mode (WA: `sowDicatat`; aplikasi: status tautan
 ber-SoW). Select-nya `PRESCREENING_UNTUK_USER` (`satisfies`) dan **tidak memuat
 `catatanTinjauan`, peninjau, maupun `jawaban`**. Jawaban prescreening mode
-aplikasi TIDAK ikut. Formulir data diri tetap tidak pernah ikut.
+aplikasi TIDAK ikut. Formulir data diri ikut sejak 27 November 2026 (tab
+sendiri, semua pemegang tautan — lihat "Form kandidat" di atas).
 
 #### `PaketTahap.sow` dibuang
 

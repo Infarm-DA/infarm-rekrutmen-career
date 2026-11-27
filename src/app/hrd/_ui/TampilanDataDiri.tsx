@@ -30,8 +30,9 @@ import { KELAS_ISIAN } from './Isian';
  * menampilkan seluruh isiannya satu per satu (formulir lain tetap terbaca).
  *
  * Yang tampil hanya isian yang memang ditanyakan ke kandidat itu ("tampil hanya
- * jika…", aturan yang SAMA dengan halaman kandidat). Hanya layar HRD; /u tidak
- * memuat formulir ini (keputusan pemilik 26 Nov 2026).
+ * jika…", aturan yang SAMA dengan halaman kandidat). Dipakai juga halaman user
+ * /u sejak 27 Nov 2026 (keputusan pemilik) — di sana TANPA `pakaiNomor`/
+ * `pakaiNama`, dan barisnya disusun tanpa kolom sisi HRD.
  */
 
 type P = BarisJawaban['pertanyaan'][number];

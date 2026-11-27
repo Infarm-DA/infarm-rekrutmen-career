@@ -1631,7 +1631,9 @@ console.log('\nM1 — bulan & tahun, tautan bahan, petunjuk:');
   const tl2 = readFileSync('src/lib/screening-link.ts', 'utf8');
   sama('server: jawaban tersembunyi dibuang sebelum disimpan', tl2.includes('jawaban: bersihkanTersembunyi(pertanyaan, rapi.jawaban)'), true);
   const uPage = readFileSync('src/app/u/[token]/page.tsx', 'utf8');
-  sama('/u TETAP tidak memuat formulir data diri', !/FormDataDiri|TampilanDataDiri|jenis: 'FORM'/.test(uPage), true);
+  // Keputusan pemilik 27 Nov 2026: /u MEMUAT formulir data diri (seluruhnya), tapi
+  // kuerinya tidak boleh membawa kolom sisi HRD — dikunci di "3f. Hak lihat".
+  sama('/u memuat formulir data diri lewat FORMULIR_UNTUK_USER', /FORMULIR_UNTUK_USER/.test(uPage) && uPage.includes('<TampilanDataDiri baris={formulir} />'), true);
   const skrip = readFileSync('scripts/isi-formulir-data-diri.ts', 'utf8');
   sama('skrip isi tidak menyentuh pemasangan lowongan', !/positionScreeningForm|position_screening_forms|simpanPaketScreening/.test(skrip), true);
 
@@ -1771,7 +1773,15 @@ console.log('\nM1 — bulan & tahun, tautan bahan, petunjuk:');
   sama('skrip isi: setiap "kelompok" di hrdBaris merujuk kelompok berulang yang ada', kelSalah, []);
 
   // ---- 3f. Hak lihat ----
-  sama('/u TETAP tidak memuat formulir data diri (putaran akhir)', !/FormDataDiri|TampilanDataDiri|jenis: 'FORM'/.test(readFileSync('src/app/u/[token]/page.tsx', 'utf8')), true);
+  {
+    // Formulir data diri di /u (27 Nov 2026): select-nya tanpa kolom sisi HRD,
+    // dan komponen tidak diberi tombol "Pakai nomor/nama" milik HRD.
+    const u = readFileSync('src/app/u/[token]/page.tsx', 'utf8');
+    const blok = u.slice(u.indexOf('const FORMULIR_UNTUK_USER'), u.indexOf('satisfies Prisma.ScreeningSubmissionSelect', u.indexOf('const FORMULIR_UNTUK_USER')));
+    const terlarang = ['catatanTinjauan', 'hasilTinjauan', 'reviewedBy', 'issuedBy', 'agreedIp', 'naskahHash', 'emailTujuan', 'teleponTujuan', 'namaTujuan', 'kunci', 'application', 'position'];
+    sama('/u: select formulir tanpa kolom sisi HRD', terlarang.filter((k) => new RegExp(`\\b${k}\\s*:`).test(blok)), []);
+    sama('/u: formulir tanpa pakaiNomor/pakaiNama', /TampilanDataDiri[^>]*pakai(Nomor|Nama)/.test(u), false);
+  }
   const mw = readFileSync('src/middleware.ts', 'utf8');
   sama('3f: /api/hrd/** dilindungi middleware HRD', mw.includes('/api/hrd'), true);
 

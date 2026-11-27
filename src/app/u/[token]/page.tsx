@@ -15,7 +15,8 @@ import { IconGembok } from '@/app/hrd/_ui/Icons';
 import { sebutanVersi } from '@/lib/norma';
 import { kunciTafsir, tafsirUntukHasil } from '@/lib/tafsir-simpan';
 import { PENGANTAR_DESKRIPSI_DISC_USER, ProfilHasil, bacaDeskripsiKepribadian } from '@/app/hrd/_ui/ProfilHasil';
-import { bacaNilaiJawaban } from '@/lib/screening-tampil';
+import { bacaNilaiJawaban, susunBarisJawaban, type BarisJawaban } from '@/lib/screening-tampil';
+import TampilanDataDiri from '@/app/hrd/_ui/TampilanDataDiri';
 import { PanelTab, type ButirHasil } from './PanelTab';
 import PemberitahuanVersi from '@/app/_ui/PemberitahuanVersi';
 import { penilaianDibuka } from '@/lib/penilaian-interview';
@@ -35,13 +36,13 @@ export const dynamic = 'force-dynamic';
  * pertama. Halaman ini selalu menampilkan apa pun yang sudah ada, jadi
  * "kumulatif" bukan sesuatu yang perlu dijahit; ia sifat halamannya.
  *
- * ## Yang TIDAK ikut, dan itu keputusan
+ * ## Formulir data diri IKUT (keputusan pemilik 27 November 2026)
  *
- * Form kandidat — alamat, susunan keluarga, gaji terakhir — tidak ditampilkan.
- * Tidak ada yang membutuhkannya untuk menilai kecocokan kerja, dan tautan tanpa
- * login yang bocor akan membawa semuanya keluar. Kalau suatu saat ada user yang
- * memintanya, yang benar HRD memilih bagian mana yang ikut, bukan membuka
- * seluruh formnya.
+ * Membalik keputusan lama ("form kandidat tidak ditampilkan"): SELURUH formulir
+ * data diri yang sudah dikirim kandidat tampil untuk setiap pemegang tautan /u,
+ * termasuk alamat, keluarga, dan gaji. Yang tetap TIDAK ikut: keputusan &
+ * catatan HRD, peninjau, dan tujuan kiriman — lihat `FORMULIR_UNTUK_USER`.
+ * Akibat yang diterima: tautan tanpa login yang bocor membawa data pribadi itu.
  *
  * ## Membuka tidak mengubah apa pun
  *
@@ -65,6 +66,60 @@ const PRESCREENING_UNTUK_USER = {
   agreementId: true,
   hasilTinjauan: true,
   reviewedAt: true,
+} satisfies Prisma.ScreeningSubmissionSelect;
+
+/**
+ * Formulir data diri kandidat yang boleh dibaca user (keputusan pemilik
+ * 27 November 2026 — membalik "form kandidat tidak pernah ikut ke user"):
+ * SELURUH formulir, untuk SETIAP pemegang tautan /u yang masih berlaku.
+ *
+ * Yang diambil hanya pertanyaan + jawaban kandidat. Keputusan/catatan HRD,
+ * peninjau, penerbit, alamat & nomor TUJUAN kiriman, dan IP tidak ada di sini —
+ * saringannya di KUERI, sama dengan prescreening di atas.
+ */
+const FORMULIR_UNTUK_USER = {
+  id: true,
+  status: true,
+  expiresAt: true,
+  createdAt: true,
+  firstAccessAt: true,
+  agreedAt: true,
+  declinedAt: true,
+  namaDiisi: true,
+  emailDiisi: true,
+  jabatanDiisi: true,
+  posisiDiisi: true,
+  teleponDiisi: true,
+  jawaban: true,
+  forms: {
+    orderBy: { sequence: 'asc' },
+    select: {
+      form: {
+        select: {
+          judul: true,
+          version: true,
+          peran: true,
+          pertanyaan: {
+            orderBy: { sequence: 'asc' },
+            select: {
+              id: true,
+              sequence: true,
+              label: true,
+              bentuk: true,
+              wajib: true,
+              pilihan: true,
+              berulang: true,
+              maksBaris: true,
+              syarat: true,
+              subBagian: true,
+              hint: true,
+              tata: true,
+            },
+          },
+        },
+      },
+    },
+  },
 } satisfies Prisma.ScreeningSubmissionSelect;
 
 const LABEL_KEPUTUSAN: Record<string, string> = {
@@ -341,11 +396,57 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
         select: PRESCREENING_UNTUK_USER,
       })
     : null;
+  // Formulir data diri yang sudah dikirim kandidat (keputusan pemilik 27 November
+  // 2026) — tidak bergantung pada izin bagian: setiap pemegang tautan /u boleh.
+  const formulirMentah = await prisma.screeningSubmission.findFirst({
+    where: { application: { testSessionId: sesi.id }, jenis: 'FORM', status: 'SETUJU' },
+    orderBy: { agreedAt: 'desc' },
+    select: FORMULIR_UNTUK_USER,
+  });
+  const formulir: BarisJawaban | null = formulirMentah
+    ? (() => {
+        const b = susunBarisJawaban(
+          {
+            ...formulirMentah,
+            jenis: 'FORM',
+            alasanTolak: null,
+            namaTujuan: null,
+            emailTujuan: null,
+            teleponTujuan: null,
+            hasilTinjauan: null,
+            catatanTinjauan: null,
+            reviewedAt: null,
+            reviewedBy: null,
+            issuedBy: null,
+            position: null,
+            application: null,
+            agreement: null,
+            forms: formulirMentah.forms.map((f) => ({
+              form: { ...f.form, pertanyaan: f.form.pertanyaan.map((q) => ({ ...q, kunci: [] })) },
+            })),
+          },
+          new Date(),
+        );
+        // Lapis kedua: bidang sisi HRD dikosongkan apa adanya sebelum diserahkan
+        // ke komponen klien (yang ikut terserialisasi ke halaman).
+        return {
+          ...b,
+          dikirimKe: { nama: null, email: null, telepon: null },
+          koreksiTelepon: null,
+          koreksiNama: null,
+          diterbitkanOleh: null,
+          tinjauan: null,
+          lamaranId: null,
+          sesiId: null,
+          naskah: null,
+          keutuhan: null,
+        };
+      })()
+    : null;
   const jawabanMentah = Array.isArray(kiriman?.jawaban) ? (kiriman.jawaban as unknown[]) : [];
   /**
-   * Hanya form bertanda `ujian`. Form kandidat — data pribadi, susunan
-   * keluarga, gaji terakhir — TIDAK ikut, dan saringannya di kueri, bukan cuma
-   * di tampilan: yang tidak diambil tidak bisa bocor.
+   * Hanya form bertanda `ujian`. Formulir data diri dibaca terpisah
+   * (`FORMULIR_UNTUK_USER`, tab sendiri).
    */
   const soalUjian = (kiriman?.forms ?? [])
     .filter((f) => f.form.peran === 'UJIAN')
@@ -476,6 +577,19 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
                     )}
                   </div>
                 ))}
+              </div>
+            ),
+          },
+        ]
+      : []),
+    ...(formulir
+      ? [
+          {
+            kunci: 'formulir-data-diri',
+            teks: 'Formulir data diri',
+            isi: (
+              <div className="rounded-xl border border-zinc-100 bg-white p-5 shadow-kartu">
+                <TampilanDataDiri baris={formulir} />
               </div>
             ),
           },
