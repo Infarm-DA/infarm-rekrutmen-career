@@ -443,7 +443,9 @@ export function PanelKirimUser({
           )}
           {/* Muncul SEBELUM tombolnya ditekan, bukan sesudah. Yang dikirim data
               pribadi orang, dan keputusan itu harus diambil sadar. */}
-          <li className="text-jendela-abu">Formulir data diri dan catatan HRD tidak pernah ikut.</li>
+          <li className="text-jendela-abu">
+            Formulir data diri yang sudah dikirim kandidat ikut terbaca di link ini. Catatan HRD tidak pernah ikut.
+          </li>
           {/* Surat hasil ke user tidak bertembusan (lihat kirimHasilKeUser di mailer.ts), jadi
               dikatakan terang supaya tidak dicari di kotak masuk HRD. */}
           <li className="text-jendela-abu">HRD tidak menerima salinan surat ini.</li>

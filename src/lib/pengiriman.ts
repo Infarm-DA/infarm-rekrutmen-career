@@ -556,9 +556,10 @@ export async function kirimUlang(deliveryId: string, olehId: string | null = nul
        * mematikan yang lama, dan kandidat yang terlanjur membuka tautan dari
        * surat pertama menemukan halaman mati.
        *
-       * Yang dicari hanya tautan yang BELUM dijawab. Kalau formnya sudah
-       * diisi, menyebutkannya lagi di surat cuma menyuruh orang mengerjakan
-       * hal yang sudah selesai — dan tautannya memang akan menolaknya.
+       * Tautan yang SUDAH dijawab ikut juga (keputusan pemilik 27 November
+       * 2026), sama dengan `siapkanFormulir()`: undangan interview selalu
+       * memuat link formulirnya; yang sudah dijawab membuka "Jawaban sudah
+       * terkirim".
        */
       const barisForm = await prisma.screeningSubmission.findFirst({
         // Dicari lewat lamaran yang menempel pada sesi ini, bukan lewat
@@ -567,7 +568,7 @@ export async function kirimUlang(deliveryId: string, olehId: string | null = nul
         where: {
           application: { testSessionId: sesi.id },
           jenis: 'FORM',
-          status: 'MENUNGGU',
+          tokenId: { not: null },
         },
         orderBy: { createdAt: 'desc' },
         select: { id: true },

@@ -143,7 +143,8 @@ export default function JendelaKirimUlang({
                   {' '}di <strong>{tujuan}</strong>
                 </>
               ) : null}
-              , beserta link formulir data diri kalau belum diisi.
+              , beserta link formulir data diri (link yang sama; kalau sudah diisi, kandidat melihat &ldquo;Jawaban
+              sudah terkirim&rdquo;).
             </li>
           )}
           {saluran === 'WHATSAPP' && (

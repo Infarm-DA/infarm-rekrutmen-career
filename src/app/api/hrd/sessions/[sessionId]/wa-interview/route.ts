@@ -54,10 +54,11 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
         select: { tokenId: true, status: true, expiresAt: true },
       })
     : null;
-  const formulir =
-    form?.tokenId && form.status === 'MENUNGGU'
-      ? { link: rebuildScreeningLink(form.tokenId), sampai: form.expiresAt.toISOString() }
-      : null;
+  // Yang sudah diisi tetap memakai link yang sama (keputusan pemilik 27 November
+  // 2026), sama dengan surat email (`siapkanFormulir()`).
+  const formulir = form?.tokenId
+    ? { link: rebuildScreeningLink(form.tokenId), sampai: form.expiresAt.toISOString() }
+    : null;
 
   return NextResponse.json({
     lamaranId: lamaran?.id ?? null,
@@ -69,7 +70,7 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
     lokasi: sesi.interviewLocation,
     pewawancara: sesi.interviewHost,
     formulir,
-    /** Formulir sudah diisi kandidat — {{link_formulir}} sengaja kosong. */
+    /** Formulir sudah diisi kandidat — {{link_formulir}} tetap berisi link yang sama. */
     formulirDiisi: Boolean(form && form.status !== 'MENUNGGU'),
     // Template tersimpan yang memuat nama asli tes tidak dibukakan WhatsApp-nya
     // (K4, 22 Oktober 2026) — pemeriksa yang sama dengan saat menyimpan.

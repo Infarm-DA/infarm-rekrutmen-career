@@ -388,7 +388,9 @@ export default function JendelaJadwal({
   const kataTempat = jenis === 'ONLINE' ? 'Link meeting' : 'Lokasi';
   const satu = sasaran.length === 1 && jalan.length === 1 ? jalan[0] : null;
   const sudahIsiForm = (b: (typeof jalan)[number]) => b.formSebelumnya !== null && b.formSebelumnya.status !== 'MENUNGGU';
-  const belumIsiForm = jalan.filter((b) => b.bisaKirimForm && !sudahIsiForm(b));
+  // Link formulir ikut untuk SEMUA yang bisa dikirimi formulir — yang sudah
+  // mengisi pun menerima link yang sama (keputusan pemilik 27 November 2026).
+  const belumIsiForm = jalan.filter((b) => b.bisaKirimForm);
   const sudahIsi = jalan.filter((b) => b.bisaKirimForm && sudahIsiForm(b));
 
   // Sebab tombol utama mati (pola 6) — urutannya sama dengan syarat `bisaKirim`.
@@ -813,7 +815,7 @@ export default function JendelaJadwal({
                           {saluran === 'LUAR'
                             ? belumIsiForm.length > 0
                               ? `berisi link formulir data diri (berlaku ${MASA_FORMULIR_HARI} hari)`
-                              : '— formulir sudah diisi, jadi tidak ada yang dikirim lagi'
+                              : '— tanpa link formulir data diri'
                             : `undangan interview${
                                 belumIsiForm.length > 0 ? ` + link formulir data diri (berlaku ${MASA_FORMULIR_HARI} hari)` : ''
                               }`}{' '}
@@ -851,7 +853,10 @@ export default function JendelaJadwal({
                       {n > 1 ? ' untuk tiap kandidat' : ''}).
                     </li>
                     {sudahIsi.length > 0 && (
-                      <li>Formulir data diri sudah diisi oleh {sebutNama(sudahIsi.map((b) => b.nama))} — tidak dikirim lagi.</li>
+                      <li>
+                        Formulir data diri sudah diisi oleh {sebutNama(sudahIsi.map((b) => b.nama))} — link yang sama tetap
+                        ikut; kalau dibuka, kandidat melihat &ldquo;Jawaban sudah terkirim&rdquo;.
+                      </li>
                     )}
                   </>
                 )}
