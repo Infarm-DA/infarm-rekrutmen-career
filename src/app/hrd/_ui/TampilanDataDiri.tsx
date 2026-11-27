@@ -38,7 +38,18 @@ import { HURUF, TOMBOL_BARIS } from './SkalaHuruf';
 type P = BarisJawaban['pertanyaan'][number];
 /** Satu baris bacaan. `tidak` = jawaban "Tidak" di bagian bertanda Ya (Latar belakang) yang
  *  boleh digabung jadi "N pertanyaan lain: Tidak" (S-07). */
-type Baris = { jenis: 'baris'; label: string; nilai: string; sensitif: boolean; ya: boolean; redup: boolean; tidak?: boolean };
+type Baris = {
+  jenis: 'baris';
+  label: string;
+  nilai: string;
+  sensitif: boolean;
+  ya: boolean;
+  redup: boolean;
+  tidak?: boolean;
+  /** Centang pernyataan (PERSETUJUAN): kalimat utuhnya, ditampilkan selebar kartu — bukan
+   *  dijepit di kolom label 220px (27 Nov 2026, permintaan pemilik). */
+  pernyataan?: string;
+};
 type Entri =
   | Baris
   | { jenis: 'sub'; label: string }
@@ -240,10 +251,11 @@ export default function TampilanDataDiri({
               if (tambahan.length) nilai = `${nilai} — ${tambahan.join(' · ')}`;
               ya = latar && n === 'YA';
             }
+            const pernyataan = p.bentuk === 'PERSETUJUAN' ? p.label : undefined;
             if (p.bentuk === 'PERSETUJUAN' && b.dijawabPada) nilai = `✓ Disetujui ${waktuWib(b.dijawabPada)}`;
             // "Tidak" tanpa rincian & tidak sensitif boleh digabung (S-07); yang sensitif tetap sendiri.
             const tidak = latar && p.bentuk === 'YA_TIDAK' && n === 'TIDAK' && nilai === tulis(p, n) && !sensitif(p);
-            daftar.push({ jenis: 'baris', label: labelHrd(p), nilai, sensitif: sensitif(p), ya, redup: false, tidak });
+            daftar.push({ jenis: 'baris', label: labelHrd(p), nilai, sensitif: sensitif(p), ya, redup: false, tidak, pernyataan });
           }
         }
 
@@ -300,7 +312,9 @@ export default function TampilanDataDiri({
     if (!w) return;
     const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const baris = (x: Baris) =>
-      `<tr><td class="l">${esc(x.label)}${x.sensitif ? ' <span class="s">sensitif</span>' : ''}</td><td class="${x.ya ? 'y' : x.redup ? 'r' : ''}${POLA_KTP.test(x.nilai) ? ' m' : ''}">${
+      x.pernyataan
+        ? `<tr><td colspan="2">${x.label !== x.pernyataan ? `<div class="pl">${esc(x.label)}</div>` : ''}<div class="pv">${esc(x.nilai)}</div><div class="pk">${esc(x.pernyataan)}</div></td></tr>`
+        : `<tr><td class="l">${esc(x.label)}${x.sensitif ? ' <span class="s">sensitif</span>' : ''}</td><td class="${x.ya ? 'y' : x.redup ? 'r' : ''}${POLA_KTP.test(x.nilai) ? ' m' : ''}">${
         x.ya ? `<b>Ya</b>${esc(x.nilai.slice(2))}` : esc(x.nilai)
       }</td></tr>`;
     const isi = langkah
@@ -320,7 +334,7 @@ export default function TampilanDataDiri({
       })
       .join('');
     w.document.write(
-      `<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Formulir data diri — ${esc(b.diisi.nama ?? '')}</title><style>body{font-family:system-ui,sans-serif;font-size:12.5px;color:#18181b;margin:24px;background:#fff}h1{font-size:20px;margin:0}p.k{color:#71717a;margin:2px 0 16px}section{border:1px solid #e4e4e7;border-radius:12px;padding:4px 16px 10px;margin:0 0 12px;break-inside:avoid-page}.kb{display:flex;align-items:center;gap:8px;margin:12px 0 6px}.no{width:22px;height:22px;border-radius:999px;background:#00843b;color:#fff;font-size:11px;font-weight:700;display:inline-grid;place-items:center}h2{font-size:15px;margin:0}.rk{margin-left:auto;color:#71717a;font-size:11.5px}.ya{background:#fef3c7;color:#92400e;border-radius:999px;padding:1px 8px;font-weight:700}h4{font-size:13px;margin:10px 0 2px}table{border-collapse:collapse;width:100%}td{border-top:1px solid #f4f4f5;padding:5px 0;vertical-align:top}td.l{color:#71717a;width:220px;padding-right:12px}td.y b{color:#92400e}td.r{color:#a1a1aa}td.m{font-family:ui-monospace,monospace}.s{font-size:10px;background:#f1ebe6;color:#6b4e3d;border-radius:4px;padding:0 4px}.kartu{background:#fafafa;border-radius:8px;padding:6px 12px 4px;margin-top:6px}.kj{font-size:13.5px;font-weight:600}.kj span{font-size:11.5px;font-weight:400;color:#71717a;margin-left:6px}</style></head><body><h1>Formulir data diri — ${esc(b.diisi.nama ?? '')}</h1><p class="k">Rahasia · dikirim ${esc(waktuWib(b.dijawabPada))}${b.keutuhan === 'UTUH' ? ' · ✓ jawaban utuh sejak dikirim' : b.keutuhan === 'BERUBAH' ? ' · ⚠ SIDIK JAWABAN TIDAK COCOK' : ''}</p>${isi}</body></html>`,
+      `<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Formulir data diri — ${esc(b.diisi.nama ?? '')}</title><style>body{font-family:system-ui,sans-serif;font-size:12.5px;color:#18181b;margin:24px;background:#fff}h1{font-size:20px;margin:0}p.k{color:#71717a;margin:2px 0 16px}section{border:1px solid #e4e4e7;border-radius:12px;padding:4px 16px 10px;margin:0 0 12px;break-inside:avoid-page}.kb{display:flex;align-items:center;gap:8px;margin:12px 0 6px}.no{width:22px;height:22px;border-radius:999px;background:#00843b;color:#fff;font-size:11px;font-weight:700;display:inline-grid;place-items:center}h2{font-size:15px;margin:0}.rk{margin-left:auto;color:#71717a;font-size:11.5px}.ya{background:#fef3c7;color:#92400e;border-radius:999px;padding:1px 8px;font-weight:700}h4{font-size:13px;margin:10px 0 2px}table{border-collapse:collapse;width:100%}td{border-top:1px solid #f4f4f5;padding:5px 0;vertical-align:top}td.l{color:#71717a;width:220px;padding-right:12px}td.y b{color:#92400e}td.r{color:#a1a1aa}td.m{font-family:ui-monospace,monospace}.s{font-size:10px;background:#f1ebe6;color:#6b4e3d;border-radius:4px;padding:0 4px}.kartu{background:#fafafa;border-radius:8px;padding:6px 12px 4px;margin-top:6px}.kj{font-size:13.5px;font-weight:600}.kj span{font-size:11.5px;font-weight:400;color:#71717a;margin-left:6px}.pl{color:#71717a}.pv{font-weight:600;color:#00652d}.pk{background:#fafafa;border-radius:6px;padding:6px 10px;margin-top:4px;color:#52525b;line-height:1.5}</style></head><body><h1>Formulir data diri — ${esc(b.diisi.nama ?? '')}</h1><p class="k">Rahasia · dikirim ${esc(waktuWib(b.dijawabPada))}${b.keutuhan === 'UTUH' ? ' · ✓ jawaban utuh sejak dikirim' : b.keutuhan === 'BERUBAH' ? ' · ⚠ SIDIK JAWABAN TIDAK COCOK' : ''}</p>${isi}</body></html>`,
     );
     w.document.close();
     w.focus();
@@ -427,6 +441,18 @@ export default function TampilanDataDiri({
 
 /** Satu baris: label 13px abu (kolom 220px) / isi 14px 500, garis tipis di atasnya (S-06). */
 function BarisBaca({ x }: { x: Baris }) {
+  if (x.pernyataan) {
+    // Pernyataan: status persetujuan di atas, kalimatnya utuh selebar kartu di bawah.
+    // Label pendek (labelHrd) hanya ditulis kalau berbeda dari kalimatnya.
+    const labelPendek = x.label !== x.pernyataan ? x.label : null;
+    return (
+      <div className="border-t border-zinc-100 py-3">
+        {labelPendek && <p className="m-0 mb-1 text-[13px] text-zinc-500">{labelPendek}</p>}
+        <p className={`m-0 text-[14px] font-semibold ${x.redup ? 'text-zinc-400' : 'text-brand-800'}`}>{x.nilai}</p>
+        <p className="m-0 mt-2 rounded-lg bg-zinc-50 px-3.5 py-2.5 text-[13.5px] leading-relaxed text-zinc-600">{x.pernyataan}</p>
+      </div>
+    );
+  }
   return (
     <div className="grid gap-x-4 gap-y-0.5 border-t border-zinc-100 py-[9px] sm:grid-cols-[220px_minmax(0,1fr)]">
       <div className="text-[13px] text-zinc-500">

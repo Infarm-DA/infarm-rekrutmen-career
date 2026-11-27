@@ -1774,6 +1774,8 @@ console.log('\nM1 — bulan & tahun, tautan bahan, petunjuk:');
   sama('layar HRD (S-07): "Tidak" Latar belakang digabung, yang sensitif tetap sendiri', tdd.includes('pertanyaan lain') && tdd.includes("n === 'TIDAK' && nilai === tulis(p, n) && !sensitif(p)"), true);
   sama('layar HRD (S-06): nomor KTP huruf mono, di layar & cetak', tdd.includes('POLA_KTP.test(x.nilai)') && tdd.includes('font-mono') && tdd.includes("' m' : ''"), true);
   sama('layar HRD (S-07): cetak/PDF memakai susunan yang sama (susun())', (tdd.match(/susun\(i\)/g) ?? []).length >= 2, true);
+  // 27 Nov 2026 (permintaan pemilik): kalimat pernyataan TIDAK dijepit di kolom label 220px.
+  sama('layar HRD: pernyataan (PERSETUJUAN) selebar kartu — status di atas, kalimat utuh di bawah, juga di cetak', tdd.includes("p.bentuk === 'PERSETUJUAN' ? p.label : undefined") && tdd.includes('if (x.pernyataan) {') && tdd.includes('class="pk"'), true);
   const kelSalah = isiDd.flatMap((p) => (p.tata?.hrdBaris ?? []).filter((x) => x.kelompok && !isiDd.some((q) => q.tata?.kode === x.kelompok && q.berulang)).map((x) => x.kelompok));
   sama('skrip isi: setiap "kelompok" di hrdBaris merujuk kelompok berulang yang ada', kelSalah, []);
 
