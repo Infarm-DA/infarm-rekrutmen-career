@@ -55,6 +55,7 @@ import {
 import { susunRiwayatSesi, teksPerpanjang } from '../src/lib/riwayat-sesi';
 import { buatTiket, KELONGGARAN_TIKET_MS, periksaTiket } from '../src/lib/tiket-jawaban';
 import { isAttemptFinished } from '../src/lib/attempt-status';
+import { tulisOleh } from '../src/lib/label-riwayat';
 import { gerbangTesTeknis, isianBakuDariDataDiri, keteranganTesTeknis, sesiSelesai } from '../src/lib/alur-gabung';
 import {
   BATAS_JENDELA_MENIT,
@@ -654,12 +655,21 @@ console.log('\nPerpanjang link (9h):');
     benar('kirim ulang WA (sama): penanda ikut di KEDUA badan KIRIM (email & WhatsApp)', (jk.match(/\.\.\.\(sama \? \{ sama: true \} : \{\}\)/g) ?? []).length === 2);
   }
   // Garis waktu lamaran di Detail kandidat (mockup M-05, 27 Nov 2026): dari riwayat_tahap,
-  // TANPA nama HRD (aturan riwayat tahap), jam "menjawab" ketikan HRD tetap tersembunyi (9g).
+  // jam "menjawab" ketikan HRD tetap tersembunyi (9g). NAMA HRD tampil sejak 27 Nov 2026
+  // (keputusan pemilik — 9d hanya melarang ANGKA per HRD): "oleh {nama}", baris perkiraan
+  // tanpa nama, dan tidak ada hitungan per HRD.
   {
     const rr = readFileSync('src/app/api/hrd/lamaran/[id]/riwayat/route.ts', 'utf8');
     const gw = readFileSync('src/app/hrd/lamaran/GarisWaktuLamaran.tsx', 'utf8');
     const pl = readFileSync('src/app/hrd/_kandidat/Pipeline.tsx', 'utf8');
-    benar('garis waktu: route hanya mengirim olehHrd (boolean), tidak membaca nama HRD', rr.includes('olehHrd: r.olehId !== null') && !/reviewer|name:\s*true|namaPengguna/.test(rr));
+    const pk = readFileSync('src/lib/pipeline-kandidat.ts', 'utf8');
+    benar('garis waktu: route mengirim nama lewat namaPengguna(), baris perkiraan tanpa nama', rr.includes('await namaPengguna(') && rr.includes("oleh: r.sumber !== 'perkiraan' && r.olehId ? (nama.get(r.olehId) ?? null) : null"));
+    benar('halaman Kandidat: rincian riwayat ikut mengirim nama (perkiraan tanpa nama)', pk.includes("oleh: r.sumber !== 'perkiraan' && r.olehId ? (namaHrd.get(r.olehId) ?? null) : null"));
+    benar('garis waktu & halaman Kandidat menulis pelaku lewat tulisOleh() yang sama', gw.includes('{tulisOleh(b)}') && pl.includes('{tulisOleh(x)}'));
+    benar('tulisOleh: nama → "oleh {nama}"', tulisOleh({ olehHrd: true, oleh: 'Ulfa' }) === 'oleh Ulfa');
+    benar('tulisOleh: HRD tanpa nama (akun terhapus) → "oleh HRD"', tulisOleh({ olehHrd: true, oleh: null }) === 'oleh HRD');
+    benar('tulisOleh: kandidat / sistem tetap', tulisOleh({ olehHrd: false, oleh: null }) === 'oleh kandidat / sistem');
+    benar('tidak ada hitungan per HRD (groupBy olehId) di route & rincian', !/groupBy[\s\S]{0,80}olehId/.test(rr + pk));
     benar('garis waktu: baris "menjawab" ber-oleh tetap disembunyikan', rr.includes("NOT: { keadaan: 'menjawab', olehId: { not: null } }"));
     benar('garis waktu: kalimat kejadian SATU sumber (label-riwayat) untuk Detail & Pipeline', gw.includes("from '@/lib/label-riwayat'") && pl.includes("from '@/lib/label-riwayat'") && !pl.includes('const LABEL_RIWAYAT'));
   }

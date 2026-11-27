@@ -6,13 +6,13 @@
  * tiga kolom: tanggal+jam (12,5px abu) · titik & garis · kejadian (14,5px 600) +
  * lencana tahap + baris "oleh …". Enam kejadian lebih dulu.
  *
- * Kalimatnya `labelRiwayat()` yang sama dengan rincian di halaman Kandidat. "oleh
- * HRD / oleh kandidat / sistem", TIDAK nama HRD (aturan riwayat tahap; mockup menulis
- * nama hanya sebagai contoh). Datanya dibaca DetailKandidat saat jendela dibuka.
+ * Kalimatnya `labelRiwayat()` yang sama dengan rincian di halaman Kandidat. Pelakunya
+ * "oleh {nama HRD}" sejak 27 November 2026 (keputusan pemilik; 9d hanya melarang ANGKA
+ * per HRD) — `tulisOleh()`. Datanya dibaca DetailKandidat saat jendela dibuka.
  */
 
 import { Fragment, useState } from 'react';
-import { labelRiwayat } from '@/lib/label-riwayat';
+import { labelRiwayat, tulisOleh } from '@/lib/label-riwayat';
 import { tabLamaranLabel } from '@/lib/labels';
 import { HURUF } from '../_ui/SkalaHuruf';
 import type { TabLamaran } from '@/lib/tahap';
@@ -24,6 +24,8 @@ export type ButirRiwayatLamaran = {
   pada: string;
   jadwal: string | null;
   olehHrd: boolean;
+  /** Nama akun HRD pelakunya (27 November 2026); null = kandidat/sistem, perkiraan, akun terhapus. */
+  oleh: string | null;
   perkiraan: boolean;
 };
 
@@ -111,7 +113,7 @@ export function GarisWaktuLamaran({
                     </p>
                     <p className={`${HURUF.keterangan} mt-0.5`}>
                       {b.jadwal && (b.keadaan === 'dijadwalkan' || b.keadaan.startsWith('bergabung')) && <>{lengkap(b.jadwal)} · </>}
-                      {b.olehHrd ? 'oleh HRD' : 'oleh kandidat / sistem'}
+                      {tulisOleh(b)}
                       {b.perkiraan && ' · jam dari data lama'}
                     </p>
                   </div>

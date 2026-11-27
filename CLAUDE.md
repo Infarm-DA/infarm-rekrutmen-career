@@ -3471,9 +3471,21 @@ mulai/selesai, `agreed_at`, `offer_sent_at`) dicatat ulang di sini.
 | `terjadi_pada` | `timestamptz` — **berbeda dari kolom lain di repo** (`timestamp(3)` UTC); dibandingkan aman karena zona sesi Supabase UTC |
 | `jadwal_pada` | jam yang DIJADWALKAN (interview, hari bergabung) — dasar selang [jadwal] |
 | `dicatat_pada` | kapan barisnya ditulis; = jam AWAL transaksi (baris satu transaksi berjam sama) |
-| `oleh_id` | kosong untuk kejadian kandidat/sistem; disimpan, **tidak pernah ditampilkan per HRD** |
+| `oleh_id` | kosong untuk kejadian kandidat/sistem. **Nama tampil di satu kejadian, angka per HRD TIDAK** — lihat bawah tabel |
 | `sumber` | `'aksi'` (ditulis saat kejadian) · `'perkiraan'` (isi awal dari data lama) |
 | `kunci` | unik, hanya untuk isi awal — supaya diulang tidak menggandakan |
+
+**Nama HRD di garis waktu (keputusan pemilik 27 November 2026).** Keputusan 9d
+(`docs/keputusan-alur-ui-2026-10.md`) berbunyi "'Siapa' disimpan, tetapi **tidak ada
+ANGKA per HRD di layar**" — yang dilarang statistik per orang (jumlah keputusan,
+lama kerja, peringkat per HRD), BUKAN nama pelaku satu kejadian. Bacaan lama di
+berkas ini ("tidak pernah ditampilkan per HRD") lebih ketat dari keputusannya dan
+sudah dicabut. Garis waktu Detail kandidat (`lamaran/[id]/riwayat`) dan rincian
+riwayat halaman Kandidat (`pipeline-kandidat.ts`) menulis **"oleh {nama}"** lewat
+`tulisOleh()` (`label-riwayat.ts`, nama dari `namaPengguna()`); baris `perkiraan`,
+kandidat/sistem, dan akun terhapus tetap "oleh HRD" / "oleh kandidat / sistem".
+Fungsi durasi, statistik waktu, dan halaman Kandidat **tetap tidak boleh**
+mengelompokkan atau menghitung per `oleh_id`. `cek:sesi` menguncinya.
 
 Tujuh hal yang jangan diubah tanpa membaca ini:
 

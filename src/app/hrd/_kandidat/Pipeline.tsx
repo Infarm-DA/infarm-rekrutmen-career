@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { labelRiwayat } from '@/lib/label-riwayat';
+import { labelRiwayat, tulisOleh } from '@/lib/label-riwayat';
 import type { Prisma } from '@prisma/client';
 import { bacaKataCari } from '@/lib/cari-lamaran';
 import { keadaanBarisLabel, tabLamaranLabel } from '@/lib/labels';
@@ -387,7 +387,7 @@ function Rincian({ r }: { r: NonNullable<Awaited<ReturnType<typeof bacaRincianPi
                     <span className="shrink-0 text-meta tabular-nums text-jendela-abu">{wib(x.pada)}</span>
                   </div>
                   <span className="mt-1 inline-block rounded-md bg-zinc-100 px-2 py-0.5 text-label font-semibold text-zinc-600">
-                    {x.olehHrd ? 'oleh HRD' : 'oleh kandidat / sistem'}
+                    {tulisOleh(x)}
                   </span>
                 </div>
               </li>

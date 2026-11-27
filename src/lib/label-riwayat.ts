@@ -64,3 +64,15 @@ export function labelRiwayat(x: { keadaan: string; asal: string | null; tujuan: 
   }
   return LABEL_RIWAYAT[x.keadaan] ?? x.keadaan.replace(/_/g, ' ');
 }
+
+/**
+ * Pelaku satu kejadian: "oleh {nama HRD}" (keputusan pemilik 27 November 2026 —
+ * keputusan 9d hanya melarang ANGKA per HRD, bukan nama di satu kejadian). Tanpa
+ * nama (kandidat/sistem, baris "perkiraan" dari data lama, akun terhapus): tulisan
+ * lama "oleh HRD" / "oleh kandidat / sistem". Dipakai garis waktu Detail kandidat
+ * DAN rincian riwayat halaman Kandidat. Tidak ada hitungan per HRD di mana pun.
+ */
+export function tulisOleh(x: { olehHrd: boolean; oleh?: string | null }): string {
+  if (x.oleh) return `oleh ${x.oleh}`;
+  return x.olehHrd ? 'oleh HRD' : 'oleh kandidat / sistem';
+}

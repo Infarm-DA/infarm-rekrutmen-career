@@ -5,6 +5,7 @@ import { ringkasSemuaLowongan } from './screening-paket';
 import { idLamaranCocok } from './cari-lamaran-db';
 import type { KataCari } from './cari-lamaran';
 import { sebutanLowongan } from './lowongan';
+import { namaPengguna } from './catatan-pengaturan';
 import type { KeadaanBaris, TabLamaran } from './tahap';
 
 /**
@@ -136,8 +137,12 @@ export type RincianPipeline = {
   keadaan: KeadaanBaris | null;
   lampiran: { id: string; nama: string }[];
   tes: { selesai: number; total: number } | null;
-  /** Terbaru dulu. `olehHrd` saja — nama HRD tidak ditampilkan (aturan riwayat tahap). */
-  riwayat: { keadaan: string; asal: string | null; tujuan: string | null; pada: string; olehHrd: boolean }[];
+  /**
+   * Terbaru dulu. `oleh` = nama HRD pelakunya (27 November 2026, keputusan pemilik:
+   * 9d hanya melarang ANGKA per HRD); null untuk kandidat/sistem, baris "perkiraan",
+   * dan akun terhapus — layar menulisnya lewat `tulisOleh()`.
+   */
+  riwayat: { keadaan: string; asal: string | null; tujuan: string | null; pada: string; olehHrd: boolean; oleh: string | null }[];
 };
 
 export async function bacaRincianPipeline(id: string, sekarang = new Date()): Promise<RincianPipeline | null> {
@@ -148,12 +153,13 @@ export async function bacaRincianPipeline(id: string, sekarang = new Date()): Pr
       position: { select: { name: true, jabatan: true, posisi: true } },
       attachments: { select: { id: true, filename: true } },
       testSession: { select: { attempts: { select: { status: true } } } },
-      riwayat: { orderBy: { terjadiPada: 'desc' }, select: { keadaan: true, tahapAsal: true, tahapTujuan: true, terjadiPada: true, olehId: true } },
+      riwayat: { orderBy: { terjadiPada: 'desc' }, select: { keadaan: true, tahapAsal: true, tahapTujuan: true, terjadiPada: true, olehId: true, sumber: true } },
     },
   });
   if (!a) return null;
   const t = await bacaTabSatuLamaran(id, sekarang).catch(() => null);
   const attempts = a.testSession?.attempts ?? [];
+  const namaHrd = await namaPengguna(a.riwayat.map((r) => (r.sumber === 'perkiraan' ? null : r.olehId)));
   return {
     id: a.id, nama: a.applicantName, email: a.applicantEmail, telepon: a.phone, sumber: a.source, sumberLain: a.sourceLain,
     lowongan: a.position ? sebutanLowongan(a.position) : null, diterima: a.receivedAt.toISOString(),
@@ -162,6 +168,13 @@ export async function bacaRincianPipeline(id: string, sekarang = new Date()): Pr
     tes: attempts.length
       ? { selesai: attempts.filter((x) => x.status !== 'NOT_STARTED' && x.status !== 'IN_PROGRESS').length, total: attempts.length }
       : null,
-    riwayat: a.riwayat.map((r) => ({ keadaan: r.keadaan, asal: r.tahapAsal, tujuan: r.tahapTujuan, pada: r.terjadiPada.toISOString(), olehHrd: r.olehId !== null })),
+    riwayat: a.riwayat.map((r) => ({
+      keadaan: r.keadaan,
+      asal: r.tahapAsal,
+      tujuan: r.tahapTujuan,
+      pada: r.terjadiPada.toISOString(),
+      olehHrd: r.olehId !== null,
+      oleh: r.sumber !== 'perkiraan' && r.olehId ? (namaHrd.get(r.olehId) ?? null) : null,
+    })),
   };
 }

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getApiHrdUser } from '@/lib/guards';
 import { prisma } from '@/lib/prisma';
+import { namaPengguna } from '@/lib/catatan-pengaturan';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,11 +10,13 @@ export const dynamic = 'force-dynamic';
  * lainnya" (mockup M-05, 27 November 2026). BACA saja, semua HRD; dibaca saat
  * lipatannya dibuka, bukan ikut dimuat bersama daftar.
  *
- * Aturan riwayat tahap tetap: `oleh_id` TIDAK dikirim per HRD — yang keluar hanya
- * "oleh HRD" vs "oleh kandidat / sistem" (sama dengan rincian di halaman
- * Kandidat). Jam "kandidat menjawab" yang diketik HRD (baris `menjawab`
- * ber-`oleh`) tetap disembunyikan sejak 9g — saringan yang sama dengan
- * `riwayatLamaran()`.
+ * NAMA HRD ikut dikirim (keputusan pemilik 27 November 2026): keputusan 9d hanya
+ * melarang ANGKA per HRD, bukan nama pelaku di satu kejadian — sama dengan Riwayat
+ * link di jendela yang sama. `oleh` = nama akun; null = kandidat/sistem, atau baris
+ * "perkiraan" (isi awal data lama, pelakunya memang tidak tercatat), atau akun yang
+ * sudah dihapus (`olehHrd` tetap benar, layar menulis "oleh HRD"). Jam "kandidat
+ * menjawab" yang diketik HRD (baris `menjawab` ber-`oleh`) tetap disembunyikan
+ * sejak 9g — saringan yang sama dengan `riwayatLamaran()`.
  */
 export async function GET(_req: Request, { params }: { params: { id: string } }) {
   const user = await getApiHrdUser();
@@ -28,6 +31,7 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
     take: 200,
     select: { keadaan: true, tahapAsal: true, tahapTujuan: true, terjadiPada: true, jadwalPada: true, olehId: true, sumber: true },
   });
+  const nama = await namaPengguna(baris.map((r) => (r.sumber === 'perkiraan' ? null : r.olehId)));
 
   return NextResponse.json({
     ok: true,
@@ -38,6 +42,7 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
       pada: r.terjadiPada.toISOString(),
       jadwal: r.jadwalPada ? r.jadwalPada.toISOString() : null,
       olehHrd: r.olehId !== null,
+      oleh: r.sumber !== 'perkiraan' && r.olehId ? (nama.get(r.olehId) ?? null) : null,
       perkiraan: r.sumber === 'perkiraan',
     })),
   });
