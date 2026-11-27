@@ -8751,7 +8751,9 @@ kolom barunya.
   Halaman sesi tidak lagi punya formulir jadwal sendiri (`InterviewPanel`
   dibuang) — `JadwalSesiPanel` membuka jendela yang sama.
 - **Formulir data diri SELALU ikut** (`siapkanFormulir()` di
-  `undangan-interview.ts`): sudah diisi → tidak dikirim ulang; belum diisi →
+  `undangan-interview.ts`): sudah diisi → link yang SAMA tetap ikut, kalimat
+  surat tidak berubah, halaman kandidat "Jawaban sudah terkirim" (keputusan
+  pemilik 27 November 2026 — email, WhatsApp, dan kirim ulang); belum diisi →
   tautan yang SAMA (disusun ulang, kedaluwarsa dimajukan). Tidak pernah lagi
   menerbitkan tautan baru yang mematikan tautan kandidat saat jadwal diubah.
 - **WA undangan interview wajib `{{link_formulir}}`** (`{{batas_formulir}}`

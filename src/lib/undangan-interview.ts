@@ -64,7 +64,9 @@ type SesiUntukFormulir = {
  * yang lama; begitu formulir selalu ikut, itu berarti setiap "Ubah jadwal"
  * mematikan tautan yang sedang diisi kandidat.
  *
- *   sudah dijawab          → tidak dikirim ulang (link null)
+ *   sudah dijawab          → tautan yang SAMA tetap ikut, kalimat surat tidak
+ *                            berubah (keputusan pemilik 27 November 2026);
+ *                            halaman kandidat menulis "Jawaban sudah terkirim"
  *   belum, masih berlaku   → tautan yang SAMA, disusun ulang
  *   belum, kedaluwarsa     → tautan yang sama, masa berlakunya dimajukan
  *   belum pernah ada       → diterbitkan
@@ -89,7 +91,13 @@ export async function siapkanFormulir(
     });
     if (lama?.tokenId) {
       if (lama.status !== 'MENUNGGU') {
-        return { link: null, sampai: null, catatan: 'Formulir kandidat sudah diisi, tidak dikirim ulang.' };
+        // Masa berlakunya tidak dimajukan: `bukaTautan()` menolak tautan yang
+        // sudah dijawab sebagai SUDAH_DIJAWAB sebelum tanggalnya dibaca.
+        return {
+          link: rebuildScreeningLink(lama.tokenId),
+          sampai: lama.expiresAt,
+          catatan: 'Formulir kandidat sudah diisi; link yang sama tetap disertakan.',
+        };
       }
       let sampai = lama.expiresAt;
       if (sampai.getTime() <= Date.now()) {
