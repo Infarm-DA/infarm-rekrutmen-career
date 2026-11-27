@@ -663,6 +663,16 @@ console.log('\nPerpanjang link (9h):');
     benar('garis waktu: baris "menjawab" ber-oleh tetap disembunyikan', rr.includes("NOT: { keadaan: 'menjawab', olehId: { not: null } }"));
     benar('garis waktu: kalimat kejadian SATU sumber (label-riwayat) untuk Detail & Pipeline', gw.includes("from '@/lib/label-riwayat'") && pl.includes("from '@/lib/label-riwayat'") && !pl.includes('const LABEL_RIWAYAT'));
   }
+  // Skala huruf S-05 (27 Nov 2026): satu tempat, dan Detail kandidat / Link tes memakainya —
+  // judul bagian Montserrat 16/700, bukan label kapital kecil.
+  {
+    const sk = readFileSync('src/app/hrd/_ui/SkalaHuruf.ts', 'utf8');
+    const dk = readFileSync('src/app/hrd/lamaran/DetailKandidat.tsx', 'utf8');
+    const lt = readFileSync('src/app/hrd/_ui/JendelaLinkTes.tsx', 'utf8');
+    benar('skala huruf: lima tingkat di SATU berkas (22/700 · 16/700 · 15/600 · 14/500 · 12,5/400)', sk.includes("text-[22px] font-bold") && sk.includes("text-[16px] font-bold") && sk.includes("text-[15px] font-semibold") && sk.includes("text-[14px] font-medium") && sk.includes("text-[12.5px] font-normal"));
+    benar('skala huruf: Detail kandidat & Link tes memakai HURUF, judul bagian bukan kapital kecil', dk.includes('HURUF.judulBagian') && lt.includes('HURUF.judulBagian') && !dk.includes('tracking-label'));
+    benar('skala huruf: tanpa hex mentah di Detail kandidat / Link tes / SkalaHuruf', !/#[0-9a-fA-F]{6}\b/.test(dk + lt + sk.replace(/\/\*[\s\S]*?\*\//g, '')));
+  }
   const gl = readFileSync('src/app/hrd/_ui/GantiLink.tsx', 'utf8');
   benar('Ganti link: konfirmasi sebelum jalan, Salin, kirim ulang', gl.includes('Ya, ganti link') && gl.includes("'Salin'") && gl.includes('Kirim ulang ke kandidat'));
   // Riwayat per sesi di Detail kandidat (9i butir 10).

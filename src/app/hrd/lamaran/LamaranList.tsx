@@ -95,6 +95,7 @@ import { BilahTindakanMassal, kelasTombolBilah } from '../_ui/BilahTindakanMassa
 import { JUDUL_KHUSUS, KOLOM_PAKEM, LEBAR_TABEL_CSS, lebarCss, type IsiKolomKhusus } from '@/lib/kerangka-tabel';
 import { Lencana } from '../_ui/Lencana';
 import { DetailKandidat } from './DetailKandidat';
+import { TOMBOL_BARIS, TOMBOL_STATUS, TOMBOL_STATUS_SEKUNDER } from '../_ui/SkalaHuruf';
 import { JendelaLinkTes } from '../_ui/JendelaLinkTes';
 import { ChipSaring } from '../_ui/Chip';
 import { KELAS_KARTU } from '../_ui/Kartu';
@@ -4925,6 +4926,7 @@ export default function LamaranList({
           // baris kecil. Saat menyunting judulnya "Edit data", nama turun ke
           // baris kecil — supaya jelas jendelanya sedang mengubah, bukan membaca.
           lebar={sunting ? 'kerja' : 'ulang'}
+          skala={sunting ? undefined : 'nama'}
           judul={sunting ? 'Edit data' : (rincianLamaran.applicantName ?? rincianLamaran.applicantEmail ?? 'Detail kandidat')}
           keterangan={
             <>
@@ -4954,7 +4956,7 @@ export default function LamaranList({
                  membaca datanya — bukan sebagai tombol kesembilan di baris
                  tabel. Yang menyadari ada salah ketik menyadarinya sambil
                  membaca, dan di situlah tombolnya harus berada. */
-              <button onClick={() => setSunting(true)} className={tombolJendelaKecil('sekunder')}>
+              <button onClick={() => setSunting(true)} className={`${TOMBOL_BARIS} !px-3.5 !py-2`}>
                 Edit
               </button>
             )
@@ -5002,7 +5004,7 @@ export default function LamaranList({
               const bungkus = (b: ButirTindakan | undefined, varian: 'utama' | 'sekunder') =>
                 b ? (
                   <span onClick={tutup} className="contents">
-                    {b.gambar(tombolJendelaKecil(varian))}
+                    {b.gambar(varian === 'utama' ? TOMBOL_STATUS : TOMBOL_STATUS_SEKUNDER)}
                   </span>
                 ) : null;
               const tahap = butir.find((b) => b.utama && b.grup === 'lain');
@@ -5030,6 +5032,12 @@ export default function LamaranList({
                           void bukaHasil(sesi, it.tab);
                         }
                       : undefined,
+                    lihatPenilaian: sesi
+                      ? () => {
+                          tutup();
+                          void bukaHasil(sesi, it.tab, true);
+                        }
+                      : undefined,
                     lihatPrescreening: it.prescreening
                       ? () => {
                           const tautanId = it.prescreening!.id;
@@ -5042,7 +5050,6 @@ export default function LamaranList({
                   gantiLink={
                     adminSaya && sesi ? (
                       <section>
-                        <p className="m-0 mb-1 text-meta font-medium text-tinta-redup">Link psikotes · khusus admin</p>
                         <GantiLink
                           key={sesi}
                           sesiId={sesi}
@@ -6086,7 +6093,8 @@ export default function LamaranList({
           <JendelaLinkTes
             sesiId={it.testSessionId!}
             nama={it.applicantName ?? it.applicantEmail}
-            sub={[posisiDari(it), tabLamaranLabel[it.tab].text].filter(Boolean).join(' · ')}
+            sub={posisiDari(it) ?? '—'}
+            tahap={tabLamaranLabel[it.tab].text}
             keadaan={it.lencana ? LABEL_LENCANA[it.lencana] : 'Menunggu kandidat'}
             ringkas={
               [

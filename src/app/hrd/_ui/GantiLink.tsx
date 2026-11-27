@@ -65,12 +65,18 @@ export function GantiLink({
 
   if (tahap === 'TUTUP') {
     return (
-      <div>
-        <button type="button" onClick={() => setTahap('ISI')} className={kelasTombol('bahayaGaris', 'kecil')}>
-          Ganti link
+      // Skala huruf S-03 (27 Nov 2026): tombol + keterangan sebaris; kotak merah mudanya
+      // digambar Detail kandidat.
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          onClick={() => setTahap('ISI')}
+          className="shrink-0 rounded-[9px] border border-rose-200 bg-white px-[13px] py-[7px] text-[13px] font-semibold text-rose-700 transition hover:bg-rose-50"
+        >
+          Ganti link psikotes
         </button>
-        <p className="mt-1 text-meta text-tinta-redup">
-          Untuk link yang bocor atau salah kirim. Link lama langsung mati. Khusus admin.
+        <p className="m-0 min-w-0 flex-1 text-[12.5px] text-rose-800">
+          <span className="font-semibold">Khusus admin.</span> Untuk link yang bocor atau salah kirim; link lama langsung mati.
         </p>
       </div>
     );

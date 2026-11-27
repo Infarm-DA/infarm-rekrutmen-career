@@ -768,6 +768,8 @@ export default function TinjauHasilTes({
         }
         judul={hasil.nama}
         tutup={tutup}
+        // Skala huruf S-05 (27 Nov 2026): nama Montserrat 22/700, jenis jendela jadi penanda kecil.
+        skala="nama"
         aksi={
           <button
             type="button"

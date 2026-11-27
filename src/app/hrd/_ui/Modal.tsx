@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useContext, useEffect, useId, useRef } from 'react';
+import { HURUF } from './SkalaHuruf';
 import { IconTutup } from './Icons';
 
 /** T014: latar yang ditekan sesingkat ini sesudah jendela muncul adalah sisa klik ganda. */
@@ -79,6 +80,7 @@ export default function Modal({
   judulKecil,
   aksiKepala,
   tahan = false,
+  skala,
 }: {
   tutup: () => void;
   children: React.ReactNode;
@@ -90,6 +92,12 @@ export default function Modal({
   /** Lihat `KepalaModal`. */
   judulKecil?: React.ReactNode;
   aksiKepala?: React.ReactNode;
+  /**
+   * `'nama'` (mockup S-05, 27 Nov 2026): kepala berskala huruf baru — nama
+   * Montserrat 22/700, `judulKecil` jadi penanda kapital kecil cokelat. Hanya
+   * Detail kandidat, Link tes, Hasil kandidat; jendela lain tidak berubah.
+   */
+  skala?: 'nama';
   /** Tombol di kanan kaki. Tanpa ini kaki tidak digambar. */
   kaki?: React.ReactNode;
   /** Keterangan di kiri kaki. */
@@ -128,7 +136,7 @@ export default function Modal({
   /** 'pratinjau' = 1100px — jendela kerja yang punya pratinjau pesan di kolom kanan (putaran 4, mockup J04). */
   /** 'luas' = 1280px — jendela kirim massal berpratinjau (P1 uji Preview, 20 Nov 2026). */
   /** 'kecil' = 520px — penegasan kecil (putaran 5: kepala & kaki sama dengan jendela kerja). */
-  lebar?: boolean | 'hasil' | 'sedang' | 'jadwal' | 'ulang' | 'kerja' | 'pratinjau' | 'kecil' | 'luas';
+  lebar?: boolean | 'hasil' | 'sedang' | 'jadwal' | 'ulang' | 'kerja' | 'pratinjau' | 'kecil' | 'luas' | 'link';
   /**
    * Selama `true`, Esc dan klik di luar kartu TIDAK menutup (H7b, 21 Oktober
    * 2026 — temuan S5). Dipakai selama pengiriman berurutan berjalan: jendela
@@ -274,6 +282,8 @@ export default function Modal({
               ? 'max-w-[1280px]'
               : lebar === 'kecil'
               ? 'max-w-[520px]'
+              : lebar === 'link'
+              ? 'max-w-[640px]'
               : lebar === 'ulang'
                 ? 'max-w-[760px]'
             : lebar === 'sedang'
@@ -290,7 +300,11 @@ export default function Modal({
             ? lebar && lebar !== 'kecil'
               ? 'my-auto flex max-h-[calc(100vh-1rem)] flex-col sm:max-h-[calc(100vh-2rem)]'
               : 'my-auto flex max-h-[calc(100vh-2rem)] flex-col sm:max-h-[calc(100vh-4rem)]'
-            : ''
+            : // Skala nama (S-01…S-04): jendela berada di tengah layar; yang lebih tinggi
+              // dari layar tetap mulai dari atas dan bergulir bersama lapisannya.
+              skala === 'nama'
+              ? 'my-auto'
+              : ''
         } ${
           penuh
             ? lebar && lebar !== 'kecil'
@@ -310,6 +324,7 @@ export default function Modal({
                 judulKecil={judulKecil}
                 aksi={aksiKepala}
                 tutup={tutup}
+                skala={skala}
               />
               <IsiModal bergulir={tinggiTetap}>{children}</IsiModal>
               {kaki && <KakiModal keterangan={keteranganKaki}>{kaki}</KakiModal>}
@@ -333,6 +348,7 @@ export function KepalaModal({
   children,
   judulKecil,
   aksi,
+  skala,
 }: {
   judul: React.ReactNode;
   keterangan?: React.ReactNode;
@@ -347,8 +363,36 @@ export function KepalaModal({
   judulKecil?: React.ReactNode;
   /** Tombol di samping ✕, sejajar dengan judul. */
   aksi?: React.ReactNode;
+  /** Lihat `Modal.skala`. */
+  skala?: 'nama';
 }) {
   const idJudul = useContext(IdJudulModal);
+  if (skala === 'nama') {
+    return (
+      <div className="shrink-0 border-b border-zinc-100 px-7 pb-5 pt-6">
+        <div className="flex items-start gap-4">
+          <div className="min-w-0 flex-auto">
+            {judulKecil && <p className={`${HURUF.penanda} mb-1 text-soil-600`}>{judulKecil}</p>}
+            <h2 id={idJudul} className={HURUF.judulJendela}>
+              {judul}
+            </h2>
+            {keterangan && <div className="mt-2 break-words text-[13px] text-zinc-600">{keterangan}</div>}
+          </div>
+          {aksi}
+          <button
+            type="button"
+            onClick={tutup}
+            aria-label="Tutup"
+            title="Tutup"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[9px] border border-zinc-300 bg-white text-zinc-900 transition hover:bg-zinc-50"
+          >
+            <IconTutup className="h-4 w-4" />
+          </button>
+        </div>
+        {children}
+      </div>
+    );
+  }
   return (
     // Gaya mockup pemilik (putaran 5): padding 22/28/16, garis #e7ebe8, judul
     // Geist 20/600 (BUKAN Montserrat — aturan base h2 ditimpa `font-sans`),

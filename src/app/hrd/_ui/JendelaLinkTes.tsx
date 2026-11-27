@@ -27,7 +27,8 @@ import { PESAN_KONEKSI_PUTUS } from '@/lib/galat-klien';
 import { BATAS_ALASAN_PERPANJANG, JAM_TENGGAT_BAWAAN, periksaTenggatBaru } from '@/lib/sesi-buka';
 import Modal from './Modal';
 import PilihJam from './PilihJam';
-import { KELAS_AREA_JENDELA, KELAS_ISIAN_JENDELA, tombolJendelaKecil } from './PolaJendela';
+import { KELAS_AREA_JENDELA, KELAS_ISIAN_JENDELA } from './PolaJendela';
+import { GARIS_BAGIAN, HURUF, KARTU_STATUS, TOMBOL_BARIS, TOMBOL_STATUS } from './SkalaHuruf';
 
 type KeadaanSesi = {
   expiresAt: string;
@@ -38,6 +39,7 @@ export function JendelaLinkTes({
   sesiId,
   nama,
   sub,
+  tahap,
   keadaan,
   ringkas,
   bolehPerpanjang,
@@ -47,8 +49,10 @@ export function JendelaLinkTes({
 }: {
   sesiId: string;
   nama: string;
-  /** "Posisi · tahap" di bawah nama. */
+  /** Posisi di bawah nama. */
   sub: string;
+  /** Lencana tahap di samping posisi (mis. "Psikotes & Tes teknis"). */
+  tahap?: string | null;
   /** Kata lencana keadaan (mis. "Menunggu kandidat"). */
   keadaan: string;
   /** "2 dari 5 tes selesai · dikirim lewat email 28 Nov". */
@@ -148,143 +152,146 @@ export function JendelaLinkTes({
     }
   }
 
+  const sisaHari = tenggat ? Math.ceil((new Date(tenggat).getTime() - Date.now()) / 86_400_000) : null;
+  const kartu = lewat && !diperpanjang ? KARTU_STATUS.kuning : KARTU_STATUS.hijau;
+
   return (
     <Modal
-      lebar="kecil"
+      lebar="link"
+      skala="nama"
       tahan={sibuk}
       tutup={() => !sibuk && tutup(diperpanjang)}
       label={`Link tes · ${nama}`}
-      judul={
-        <>
-          <span className="block text-meta font-normal text-jendela-abu">Link tes</span>
-          {nama}
-        </>
+      judulKecil="Link tes"
+      judul={nama}
+      keterangan={
+        <span className="flex flex-wrap items-center gap-2">
+          {sub}
+          {tahap && (
+            <>
+              <span className="text-zinc-300">·</span>
+              <span className="rounded-full bg-brand-100 px-2.5 py-0.5 text-[12px] font-semibold text-brand-800">{tahap}</span>
+            </>
+          )}
+        </span>
       }
-      keterangan={sub}
     >
-      <div className="space-y-4 text-isi">
-        {lewat && !diperpanjang && (
-          <p className="m-0 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-amber-900">
-            <strong>Link sudah kedaluwarsa</strong> sejak {waktuWib(tenggat!)}. Kandidat tidak bisa membukanya sampai
-            diperpanjang.
+      <div className="flex flex-col gap-[22px] pb-1.5 pt-0.5">
+        {/* Kartu status (S-04): kuning = kedaluwarsa (perlu tindakan), hijau selebihnya. */}
+        <div className={`rounded-xl px-[18px] py-3.5 ${kartu.latar}`}>
+          <p className={`${HURUF.judulStatus} ${kartu.judul}`}>{lewat && !diperpanjang ? 'Link sudah kedaluwarsa' : keadaan}</p>
+          <p className={`m-0 mt-0.5 text-[13px] ${kartu.isi}`}>
+            {lewat && !diperpanjang
+              ? `Sejak ${waktuWib(tenggat!)}. Kandidat tidak bisa membukanya sampai diperpanjang.`
+              : (diperpanjang ?? ringkas ?? '—')}
           </p>
-        )}
-        {diperpanjang && (
-          <p className="m-0 rounded-xl border border-jendela-garis-hijau-muda bg-jendela-kartu-aktif px-3.5 py-3 text-jendela-hijau">
-            ✓ {diperpanjang}
-          </p>
-        )}
+        </div>
 
-        <p className="m-0 flex flex-wrap items-center gap-2">
-          <span
-            className={`rounded-full px-2 py-0.5 text-meta font-medium ${lewat ? 'bg-amber-100 text-amber-900' : 'bg-jendela-hijau-muda text-jendela-hijau'}`}
-          >
-            {lewat ? 'Kedaluwarsa' : keadaan}
-          </span>
-          {ringkas && <span className="text-jendela-abu">{ringkas}</span>}
-        </p>
-
-        {galat && <p className="m-0 rounded-xl border border-rose-200 bg-rose-50 p-3 text-jendela-merah">{galat}</p>}
-        {!galat && !link && <p className="m-0 text-meta text-jendela-abu">Memuat link…</p>}
-        {link && (
-          <div>
-            <div className="flex items-center gap-2 rounded-xl border border-jendela-garis-kartu bg-jendela-panel p-1.5 pl-3">
-              <code className="min-w-0 flex-1 truncate font-mono text-meta text-jendela-isi" title={link}>
-                {link}
-              </code>
-              <button type="button" onClick={() => void salin()} className={tombolJendelaKecil('sekunder')}>
-                {tersalin ? 'Tersalin' : 'Salin link'}
-              </button>
-            </div>
-            <p className="m-0 mt-1.5 text-meta text-jendela-abu">
-              {tersalin && <strong className="text-jendela-hijau">✓ Link disalin. </strong>}
-              Link yang sama dengan yang dipegang kandidat — tidak ada link baru, tenggatnya tidak berubah. Setiap kali
-              jendela ini dibuka tercatat di riwayat.
-            </p>
-          </div>
-        )}
+        <section>
+          <h3 className={`${HURUF.judulBagian} mb-2.5`}>Link</h3>
+          {galat && <p className="m-0 rounded-[10px] bg-rose-50 p-3 text-[13px] text-rose-700">{galat}</p>}
+          {!galat && !link && <p className={HURUF.keterangan}>Memuat link…</p>}
+          {link && (
+            <>
+              <div className="flex items-center gap-2 rounded-[10px] border border-zinc-200 py-1.5 pl-3 pr-1.5">
+                <code className="min-w-0 flex-1 truncate font-mono text-[13px] text-zinc-700" title={link}>
+                  {link}
+                </code>
+                <button type="button" onClick={() => void salin()} className={`${TOMBOL_STATUS} !rounded-lg !px-3.5 !py-2 !text-[13px]`}>
+                  {tersalin ? 'Tersalin' : 'Salin link'}
+                </button>
+              </div>
+              <p className={`${HURUF.keterangan} mt-1.5`}>
+                {tersalin && <strong className="font-semibold text-brand-800">✓ Link disalin. </strong>}
+                Link yang sama dengan yang dipegang kandidat. Tidak ada link baru dan tenggat tidak berubah. Setiap kali
+                jendela ini dibuka tercatat di riwayat.
+              </p>
+            </>
+          )}
+        </section>
 
         {bolehPerpanjang && (
-          <div className="border-t border-jendela-garis-bagian pt-4">
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="min-w-0 flex-1">
-                <p className="m-0 text-meta text-jendela-abu">Masa berlaku</p>
-                <p className="m-0 font-medium text-jendela-teks">
-                  {tenggat ? waktuWib(tenggat) : '—'}
-                  {lewat && !diperpanjang && (
-                    <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-meta font-medium text-amber-900">lewat</span>
+          <>
+            <div className={GARIS_BAGIAN} />
+            <section>
+              <div className="flex flex-wrap items-center gap-4">
+                <div className="min-w-0 flex-1">
+                  <h3 className={HURUF.judulBagian}>Masa berlaku</h3>
+                  <p className={`${HURUF.judulBaris} mt-1.5`}>{tenggat ? waktuWib(tenggat) : '—'}</p>
+                  {sisaHari !== null && (
+                    <p className={`${HURUF.keterangan} mt-0.5 ${lewat ? '!text-amber-800' : ''}`}>
+                      {lewat ? 'Sudah lewat' : sisaHari <= 1 ? 'Berakhir dalam 1 hari' : `Sisa ${sisaHari} hari`}
+                    </p>
                   )}
-                </p>
-              </div>
-              {!formTerbuka && (
-                <button type="button" onClick={() => setFormTerbuka(true)} className={tombolJendelaKecil('sekunder')}>
-                  Perpanjang
-                </button>
-              )}
-            </div>
-            {formTerbuka && (
-              <div className="mt-3 space-y-3 rounded-xl border border-jendela-garis-kartu bg-jendela-latar p-3.5">
-                {ditolakSesi && (
-                  <p className="m-0 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-amber-900">{ditolakSesi}</p>
-                )}
-                <div className="flex flex-wrap items-end gap-3">
-                  <label className="block min-w-0 flex-1">
-                    <span className="text-meta text-jendela-abu">Berlaku sampai tanggal</span>
-                    <IsianTanggal value={tanggal} onChange={(v) => setTanggal(v)} className={`${KELAS_ISIAN_JENDELA} mt-1 block w-full`} />
-                  </label>
-                  <label className="block">
-                    <span className="text-meta text-jendela-abu">Jam (WIB)</span>
-                    <PilihJam nilai={jam} onUbah={setJam} menitAkhir />
-                  </label>
                 </div>
-                <label className="block">
-                  <span className="text-meta text-jendela-abu">Alasan (opsional)</span>
-                  <textarea
-                    value={alasan}
-                    onChange={(e) => setAlasan(e.target.value)}
-                    rows={2}
-                    maxLength={BATAS_ALASAN_PERPANJANG + 50}
-                    placeholder="mis. kandidat minta waktu tambahan karena sakit"
-                    className={`${KELAS_AREA_JENDELA} mt-1 w-full`}
-                  />
-                </label>
-                {galatSimpan && <p className="m-0 text-meta text-jendela-merah">{galatSimpan}</p>}
-                <div className="flex flex-wrap items-center justify-end gap-2">
-                  {sebabMati && <span className="mr-auto text-meta text-jendela-kurang">{sebabMati}</span>}
-                  {!lewat && (
-                    <button type="button" onClick={() => setFormTerbuka(false)} disabled={sibuk} className={tombolJendelaKecil('sekunder')}>
-                      Batal
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => void simpan()}
-                    disabled={sibuk || sebabMati !== null}
-                    className={tombolJendelaKecil('utama')}
-                  >
-                    {sibuk ? 'Menyimpan…' : 'Simpan tanggal baru'}
+                {!formTerbuka && (
+                  <button type="button" onClick={() => setFormTerbuka(true)} className={`${TOMBOL_BARIS} !px-3.5 !py-2`}>
+                    Perpanjang
                   </button>
-                </div>
+                )}
               </div>
-            )}
-          </div>
+              {formTerbuka && (
+                <div className="mt-3 space-y-3 rounded-xl bg-zinc-50 p-3.5">
+                  {ditolakSesi && <p className="m-0 rounded-lg bg-amber-100 p-2.5 text-[13px] text-amber-900">{ditolakSesi}</p>}
+                  <div className="flex flex-wrap items-end gap-3">
+                    <label className="block min-w-0 flex-1">
+                      <span className={HURUF.label}>Berlaku sampai tanggal</span>
+                      <IsianTanggal value={tanggal} onChange={(v) => setTanggal(v)} className={`${KELAS_ISIAN_JENDELA} mt-1 block w-full`} />
+                    </label>
+                    <label className="block">
+                      <span className={HURUF.label}>Jam (WIB)</span>
+                      <PilihJam nilai={jam} onUbah={setJam} menitAkhir />
+                    </label>
+                  </div>
+                  <label className="block">
+                    <span className={HURUF.label}>Alasan (opsional)</span>
+                    <textarea
+                      value={alasan}
+                      onChange={(e) => setAlasan(e.target.value)}
+                      rows={2}
+                      maxLength={BATAS_ALASAN_PERPANJANG + 50}
+                      placeholder="mis. kandidat minta waktu tambahan karena sakit"
+                      className={`${KELAS_AREA_JENDELA} mt-1 w-full`}
+                    />
+                  </label>
+                  {galatSimpan && <p className="m-0 text-[12.5px] text-rose-700">{galatSimpan}</p>}
+                  <div className="flex flex-wrap items-center justify-end gap-2">
+                    {sebabMati && <span className="mr-auto text-[12.5px] text-amber-800">{sebabMati}</span>}
+                    {!lewat && (
+                      <button type="button" onClick={() => setFormTerbuka(false)} disabled={sibuk} className={`${TOMBOL_BARIS} !px-3.5 !py-2`}>
+                        Batal
+                      </button>
+                    )}
+                    <button type="button" onClick={() => void simpan()} disabled={sibuk || sebabMati !== null} className={`${TOMBOL_STATUS} !px-3.5 !py-2 !text-[13px]`}>
+                      {sibuk ? 'Menyimpan…' : 'Simpan tanggal baru'}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </section>
+          </>
         )}
 
-        {kirimUlang && (
-          <div className="flex flex-wrap items-center gap-3 border-t border-jendela-garis-bagian pt-4">
-            <div className="min-w-0 flex-1">
-              <p className="m-0 text-meta text-jendela-abu">Kirim ulang ke kandidat</p>
-              <p className="m-0 text-meta text-jendela-abu">Link yang sama, pesan undangan psikotes</p>
-            </div>
-            <button type="button" onClick={kirimUlang} disabled={sibuk} className={tombolJendelaKecil('sekunder')}>
-              Email
-            </button>
-            {kirimUlangWa && (
-              <button type="button" onClick={kirimUlangWa} disabled={sibuk} className={tombolJendelaKecil('sekunder')}>
-                WhatsApp
-              </button>
-            )}
-          </div>
+        {(kirimUlang || kirimUlangWa) && (
+          <>
+            <div className={GARIS_BAGIAN} />
+            <section className="flex flex-wrap items-center gap-4">
+              <div className="min-w-0 flex-1">
+                <h3 className={HURUF.judulBagian}>Kirim ulang ke kandidat</h3>
+                <p className={`${HURUF.keterangan} mt-1`}>Link yang sama, pesan undangan psikotes</p>
+              </div>
+              {kirimUlang && (
+                <button type="button" onClick={kirimUlang} disabled={sibuk} className={`${TOMBOL_BARIS} !px-3.5 !py-2`}>
+                  Email
+                </button>
+              )}
+              {kirimUlangWa && (
+                <button type="button" onClick={kirimUlangWa} disabled={sibuk} className={`${TOMBOL_BARIS} !px-3.5 !py-2`}>
+                  WhatsApp
+                </button>
+              )}
+            </section>
+          </>
         )}
       </div>
     </Modal>
