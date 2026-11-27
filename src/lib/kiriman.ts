@@ -697,6 +697,15 @@ type BarisAntrean = Prisma.KirimanKandidatGetPayload<{ select: typeof selectKiri
 export const TAHAP_LINK_BARU = 'LINK_BARU';
 
 /**
+ * Penanda kiriman ULANG link psikotes yang SAMA lewat jendela kirim (27 November
+ * 2026, jendela "Link tes" → WhatsApp). Tidak ada link baru; dibedakan dari
+ * TAHAP_LINK_BARU supaya riwayat tidak menyebut link baru yang tidak pernah ada.
+ * Di antrean diperlakukan sama: kandidat yang kehilangan linknya bisa saja
+ * sudah membuka atau sedang mengerjakan.
+ */
+export const TAHAP_KIRIM_ULANG = 'KIRIM_ULANG';
+
+/**
  * Tab tempat kandidat HARUS berada supaya butir jenis ini masih masuk akal.
  * Dibaca dengan `bacaTabSatuLamaran()` — aturan corong yang sama dengan tabel,
  * jadi yang ditolak, mengundurkan diri, dicadangkan, atau dibuka lagi sesudah
@@ -853,7 +862,7 @@ function nilaiButir(b: BarisAntrean, olehId: string, sekarang: Date, bahan: Baha
      * dibuka kandidat (sampai lewat jalan lain).
      */
     const statusLayak: SessionStatus[] =
-      b.tahap === TAHAP_LINK_BARU
+      b.tahap === TAHAP_LINK_BARU || b.tahap === TAHAP_KIRIM_ULANG
         ? [SessionStatus.PENDING, SessionStatus.PROFILE_COMPLETED, SessionStatus.IN_PROGRESS]
         : [SessionStatus.PENDING];
     if (!statusLayak.includes(sesi.status)) {

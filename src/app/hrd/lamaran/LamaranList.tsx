@@ -2449,6 +2449,8 @@ export default function LamaranList({
     ulang?: { nama: string };
     /** Tes teknis barusan ditambahkan ke link lama (24 November 2026). */
     tesTeknis?: { nama: string };
+    /** Kirim ULANG link yang SAMA lewat WhatsApp, dari jendela "Link tes" (27 Nov 2026). */
+    sama?: boolean;
   } | null>(null);
   /** Penegasan "Buat link baru…" di menu ⋯ tab Psikotes (putaran 3). */
   const [relinkFor, setRelinkFor] = useState<LamaranItem | null>(null);
@@ -5688,17 +5690,19 @@ export default function LamaranList({
           nomorSama={nomorSamaUntukIds(kirimFor.ids)}
           ubahData={ubahDataDariKirim}
           ulang={kirimFor.ulang !== undefined}
+          sama={kirimFor.sama === true}
+          saluranAwal={kirimFor.sama ? 'WHATSAPP' : undefined}
           tutup={() => {
             // Jendela link baru ditutup tanpa mengirim: kandidatnya memegang
             // link yang sudah mati — dikatakan, tidak didiamkan.
-            if (kirimFor.tesTeknis) {
+            if (kirimFor.tesTeknis && !kirimFor.sama) {
               setError(null);
               setNotice(
                 `Tes teknis sudah ditambahkan ke link ${kirimFor.tesTeknis.nama}, tapi undangannya belum dikirim. ` +
                   'Kirim lewat "Kirim ulang undangan" di tab Psikotes & Tes teknis, atau Salin link.',
               );
             }
-            if (kirimFor.ulang) {
+            if (kirimFor.ulang && !kirimFor.sama) {
               setNotice(null);
               setError(
                 `Link baru ${kirimFor.ulang.nama} belum dikirim, dan link lamanya sudah mati. ` +
@@ -6098,6 +6102,21 @@ export default function LamaranList({
                 ? () => {
                     setLinkTesFor(null);
                     tanyaKirimUlang(it);
+                  }
+                : null
+            }
+            kirimUlangWa={
+              linkTesFor.kirimUlang
+                ? () => {
+                    // Link yang SAMA lewat antrean WhatsApp. Kandidat yang tinggal tes
+                    // teknis menerima bunyi undangan tes teknis — sama dengan Email.
+                    const nama = it.applicantName ?? it.applicantEmail;
+                    setLinkTesFor(null);
+                    setKirimFor(
+                      it.tinggalTesTeknis
+                        ? { jenis: 'UJIAN', ids: [it.id], tesTeknis: { nama }, sama: true }
+                        : { jenis: 'PSIKOTES', ids: [it.id], ulang: { nama }, sama: true },
+                    );
                   }
                 : null
             }

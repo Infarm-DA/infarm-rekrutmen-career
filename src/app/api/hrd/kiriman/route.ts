@@ -43,6 +43,7 @@ import {
   statusDariHasil,
   templateUntuk,
   TAHAP_LINK_BARU,
+  TAHAP_KIRIM_ULANG,
 } from '@/lib/kiriman';
 import { isiTemplateKiriman, periksaTemplateKiriman } from '@/lib/template-kiriman';
 import { denganRiwayatLowongan } from '@/lib/riwayat-tahap';
@@ -148,6 +149,12 @@ const schema = z.discriminatedUnion('action', [
     isi: z.string().max(9000),
     /** Lihat `SIAPKAN.ulang`. */
     ulang: z.boolean().optional(),
+    /**
+     * Bersama `ulang`: kirim ULANG link yang SAMA (jendela "Link tes", 27 Nov 2026),
+     * bukan link baru sesudah Sesuaikan tes. Jalurnya sama; yang berbeda cuma
+     * penanda catatannya (TAHAP_KIRIM_ULANG).
+     */
+    sama: z.boolean().optional(),
     /** Versi WhatsApp yang dipakai kandidat ini (rotasi atau pilihan HRD) — dicatat. */
     templateId: z.string().min(1).max(60).nullish(),
     /**
@@ -617,6 +624,7 @@ async function kirimSatu(
     perihal?: string | null;
     isi: string;
     ulang?: boolean;
+    sama?: boolean;
     templateId?: string | null;
     tesKhusus?: string[] | null;
   },
@@ -852,7 +860,7 @@ async function kirimSatu(
         applicationId: l.id,
         jenis: 'PSIKOTES',
         saluran: 'EMAIL',
-        tahap: TAHAP_LINK_BARU,
+        tahap: b.sama ? TAHAP_KIRIM_ULANG : TAHAP_LINK_BARU,
         tujuan,
         perihal,
         isi: terisi.teks,
@@ -862,14 +870,14 @@ async function kirimSatu(
         // H7c: baris email ikut menyimpan sidik link yang dikirimnya.
         sidikLink: await sidikSaatIni({ testSessionId: sesi.id }),
       });
-      if (email.terkirim) await tandaiLinkBaruSampai(sesi.id);
+      if (email.terkirim && !b.sama) await tandaiLinkBaruSampai(sesi.id);
       return { email, tujuan };
     }
     const kirimanId = await catatKiriman({
       applicationId: l.id,
       jenis: 'PSIKOTES',
       saluran: 'WHATSAPP',
-      tahap: TAHAP_LINK_BARU,
+      tahap: b.sama ? TAHAP_KIRIM_ULANG : TAHAP_LINK_BARU,
       tujuan: nomor.ok ? nomor.e164 : null,
       perihal: null,
       isi: terisi.teks,

@@ -14,6 +14,8 @@
  *   tetap `periksaTenggatBaru()` dan server (`perpanjangSesi()`).
  * - Kirim ulang undangan lewat Email — penegasan & pengiriman milik LamaranList
  *   (`kirimUlang`), sama dengan butir lama.
+ * - Kirim ulang lewat WhatsApp — jendela kirim mode `sama` (antrean WA, link yang
+ *   sama, dicatat `TAHAP_KIRIM_ULANG`); tombol kirim terakhirnya ditekan orang.
  *
  * Menyalin link TIDAK mengubah tenggat (keluhan 10 November 2026 yang dulu
  * membuat "Salin link" dipisah dari Perpanjang).
@@ -40,6 +42,7 @@ export function JendelaLinkTes({
   ringkas,
   bolehPerpanjang,
   kirimUlang,
+  kirimUlangWa,
   tutup,
 }: {
   sesiId: string;
@@ -53,6 +56,8 @@ export function JendelaLinkTes({
   bolehPerpanjang: boolean;
   /** Kirim ulang undangan lewat email; null = tidak berlaku di keadaan ini. */
   kirimUlang: (() => void) | null;
+  /** Kirim ulang link yang SAMA lewat antrean WhatsApp (jendela kirim mode `sama`). */
+  kirimUlangWa: (() => void) | null;
   /** `berubah` = tenggat diperpanjang → daftar perlu dimuat ulang. */
   tutup: (berubah: string | null) => void;
 }) {
@@ -274,6 +279,11 @@ export function JendelaLinkTes({
             <button type="button" onClick={kirimUlang} disabled={sibuk} className={tombolJendelaKecil('sekunder')}>
               Email
             </button>
+            {kirimUlangWa && (
+              <button type="button" onClick={kirimUlangWa} disabled={sibuk} className={tombolJendelaKecil('sekunder')}>
+                WhatsApp
+              </button>
+            )}
           </div>
         )}
       </div>

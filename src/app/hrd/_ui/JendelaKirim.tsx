@@ -270,6 +270,8 @@ export default function JendelaKirim({
   selesai,
   onAntrean,
   ulang = false,
+  sama = false,
+  saluranAwal,
   cekNama = [],
   nomorSama = {},
   ubahData,
@@ -302,8 +304,15 @@ export default function JendelaKirim({
    * berlakunya tidak ditanyakan karena linknya memakai masa berlaku sesinya.
    */
   ulang?: boolean;
+  /**
+   * Bersama `ulang`: kirim ULANG link yang SAMA (jendela "Link tes" → WhatsApp,
+   * 27 November 2026). Jalur server sama; kalimatnya tidak menyebut link baru.
+   */
+  sama?: boolean;
+  /** Saluran yang terpilih saat jendela dibuka (bawaan Email). */
+  saluranAwal?: SaluranKiriman;
 }) {
-  const judul = ulang ? 'Kirim link baru' : JUDUL[jenis];
+  const judul = ulang ? (sama ? 'Kirim ulang link tes' : 'Kirim link baru') : JUDUL[jenis];
   const [data, setData] = useState<DataKirim | null>(null);
   /**
    * Tes disusun khusus per kandidat (12 November 2026) — id lamaran → kode tes.
@@ -314,7 +323,7 @@ export default function JendelaKirim({
   const [error, setError] = useState<string | null>(null);
   // Prescreening WhatsApp tidak punya jalur email (keputusan HRD 4.3).
   const lewatWa = jenis === 'PRESCREENING_WA';
-  const [saluran, setSaluran] = useState<SaluranKiriman>(lewatWa ? 'WHATSAPP' : 'EMAIL');
+  const [saluran, setSaluran] = useState<SaluranKiriman>(lewatWa ? 'WHATSAPP' : (saluranAwal ?? 'EMAIL'));
   const [hari, setHari] = useState(7);
   const [sibuk, setSibuk] = useState<string | null>(null);
   const [tanya, setTanya] = useState(false);
@@ -588,6 +597,7 @@ export default function JendelaKirim({
           perihal: p.perihal,
           isi: p.isi,
           ulang,
+          ...(sama ? { sama: true } : {}),
           ...(tesKhusus[k.id] ? { tesKhusus: tesKhusus[k.id] } : {}),
         },
       });
@@ -660,6 +670,7 @@ export default function JendelaKirim({
           perihal: null,
           isi: p.isi,
           ulang,
+          ...(sama ? { sama: true } : {}),
           ...(versiId ? { templateId: versiId } : {}),
           ...(tesKhusus[k.id] ? { tesKhusus: tesKhusus[k.id] } : {}),
         },
@@ -1024,7 +1035,13 @@ export default function JendelaKirim({
                 {(cekNama.length > 0 || ulang) && (
                   <div className="space-y-2">
                     <PeringatanCekNama daftar={cekNama} ubahData={ubahData} />
-                    {ulang && <Info className="m-0">Link lama sudah mati. Kirim link barunya ke kandidat.</Info>}
+                    {ulang && (
+                      <Info className="m-0">
+                        {sama
+                          ? 'Link yang sama dengan yang dipegang kandidat — tidak ada link baru, link lama tetap hidup.'
+                          : 'Link lama sudah mati. Kirim link barunya ke kandidat.'}
+                      </Info>
+                    )}
                   </div>
                 )}
                 <PeringatanDuaHrd
@@ -1179,12 +1196,12 @@ export default function JendelaKirim({
                     <p className="m-0 text-isi text-jendela-teks">
                       {satuKandidat && kandidatContoh?.sesiUlang ? (
                         <>
-                          Link baru berlaku sampai{' '}
-                          <span className="font-medium">{tanggalPendek(new Date(kandidatContoh.sesiUlang.berlakuSampai))}</span>, sama
-                          dengan link lama.
+                          {sama ? 'Link berlaku sampai' : 'Link baru berlaku sampai'}{' '}
+                          <span className="font-medium">{tanggalPendek(new Date(kandidatContoh.sesiUlang.berlakuSampai))}</span>
+                          {sama ? ', tidak berubah.' : ', sama dengan link lama.'}
                         </>
                       ) : (
-                        'Setiap link baru berlaku sampai tanggal yang sama dengan link lamanya.'
+                        sama ? 'Masa berlaku link tidak berubah.' : 'Setiap link baru berlaku sampai tanggal yang sama dengan link lamanya.'
                       )}
                     </p>
                   ) : (
@@ -1237,7 +1254,7 @@ export default function JendelaKirim({
                       </>
                     )}
                     {terhalang.length > 0 && <li>{terhalang.length} kandidat dilewati dan tidak dikirimi apa pun.</li>}
-                    {ulang && <li>Link baru berlaku sampai tanggal yang sama dengan link lama.</li>}
+                    {ulang && <li>{sama ? 'Linknya tetap yang lama; masa berlakunya tidak berubah.' : 'Link baru berlaku sampai tanggal yang sama dengan link lama.'}</li>}
                   </YangAkanTerjadi>
                 </div>
               </>
@@ -1418,7 +1435,13 @@ export default function JendelaKirim({
               jendela="KIRIM"
               namaKandidat={new Map(data.kandidat.map((k) => [k.id, k.nama]))}
             />
-            {ulang && <Info className="m-0">Link lama sudah mati. Kirim link barunya ke kandidat.</Info>}
+            {ulang && (
+                      <Info className="m-0">
+                        {sama
+                          ? 'Link yang sama dengan yang dipegang kandidat — tidak ada link baru, link lama tetap hidup.'
+                          : 'Link lama sudah mati. Kirim link barunya ke kandidat.'}
+                      </Info>
+                    )}
 
             <Bagian
               nomor={nomor()}
@@ -1557,7 +1580,7 @@ export default function JendelaKirim({
                 </>
               )}
               {terhalang.length > 0 && <li>{terhalang.length} kandidat dilewati dan tidak dikirimi apa pun.</li>}
-              {ulang && <li>Link baru berlaku sampai tanggal yang sama dengan link lama.</li>}
+              {ulang && <li>{sama ? 'Linknya tetap yang lama; masa berlakunya tidak berubah.' : 'Link baru berlaku sampai tanggal yang sama dengan link lama.'}</li>}
               {jenis === 'UJIAN' && (
                 <li>Tidak ada link baru: kandidat membuka link tes yang sama. Tes psikotes yang sudah selesai tidak diulang.</li>
               )}
