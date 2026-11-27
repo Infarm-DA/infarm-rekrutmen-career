@@ -79,6 +79,9 @@ export type LamaranLain = {
   ganda: boolean;
   /** Lamaran utamanya, kalau `ganda`. */
   gandaDariId: string | null;
+  /** Kapan & oleh siapa ditandai ganda (nama HRD), kalau `ganda`. */
+  gandaPada?: string | null;
+  gandaOleh?: string | null;
   kunciPosisi: KunciPosisi;
   /** Dikenali dari apa. */
   dikenali: 'email' | 'nomor' | 'email & nomor';
@@ -229,10 +232,12 @@ const lewat = (sumber: string) => (sumber === 'Email' ? 'email' : sumber);
  * "{nama} pernah melamar …"); yang lebih lama dibuka "Sebelumnya, pada …".
  * Hanya dari data yang tercatat — yang tidak tercatat tidak ditulis, tidak ditebak.
  */
-export function kalimatRiwayatLamaran(nama: string, l: LamaranLain, pertama: boolean): Potongan[] {
+export function kalimatRiwayatLamaran(nama: string, l: LamaranLain, pertama: boolean, sesudah = false): Potongan[] {
   const p: Potongan[] = [];
   const posisi = l.posisi ?? 'yang tidak tercatat';
-  if (pertama) {
+  if (sesudah) {
+    p.push({ teks: `Sesudah lamaran ini, pada ${tglPanjang(l.receivedAt)}, ${nama} melamar posisi ` }, { teks: posisi, tebal: true }, { teks: ` lewat ${lewat(l.sumber)}. ` });
+  } else if (pertama) {
     p.push({ teks: `${nama} pernah melamar posisi ` }, { teks: posisi, tebal: true }, { teks: ` pada ${tglPanjang(l.receivedAt)} lewat ${lewat(l.sumber)}. ` });
   } else {
     p.push({ teks: `Sebelumnya, pada ${tglPanjang(l.receivedAt)}, ${nama} melamar posisi ` }, { teks: posisi, tebal: true }, { teks: ` lewat ${lewat(l.sumber)}. ` });
@@ -283,6 +288,41 @@ export function kalimatRiwayatLamaran(nama: string, l: LamaranLain, pertama: boo
   const dari = l.dikenali === 'email' ? 'alamat email' : l.dikenali === 'nomor' ? 'nomor HP' : 'alamat email dan nomor HP';
   p.push({ teks: `Kandidat dikenali dari ${dari} yang sama.` });
   return p;
+}
+
+/**
+ * SATU bagian "Riwayat lamaran kandidat ini" di Detail kandidat (putaran 2, 27 November
+ * 2026 — menggantikan dua bagian yang mengulang isi yang sama): SEMUA lamaran lain dari
+ * orang yang sama, terbaru dulu. `sebelum`/`sesudah` = dibanding lamaran yang sedang
+ * dibuka; `ganda` = lamaran bertanda GANDA (kalimat singkat). `pertama` = lamaran
+ * SEBELUMNYA yang terbaru (dibuka "… pernah melamar …", R-02).
+ */
+export type BarisRiwayat = { l: LamaranLain; jenis: 'sebelum' | 'sesudah' | 'ganda'; pertama: boolean };
+export function susunRiwayatLamaran(ini: Pick<LamaranIni, 'id' | 'receivedAt'>, lain: readonly LamaranLain[]): BarisRiwayat[] {
+  const urut = lain.filter((l) => l.id !== ini.id).sort((a, b) => b.receivedAt.localeCompare(a.receivedAt));
+  const pertamaId = lamaranSebelumnya(ini, urut)[0]?.id ?? null;
+  return urut.map((l) => ({
+    l,
+    jenis: l.ganda ? 'ganda' : l.receivedAt < ini.receivedAt ? 'sebelum' : 'sesudah',
+    pertama: l.id === pertamaId,
+  }));
+}
+
+/**
+ * Kalimat singkat lamaran GANDA. `utama` = 'ini' kalau ditandai ganda dari lamaran yang
+ * sedang dibuka; selain itu tanggal lamaran utamanya (null = sudah tidak ada).
+ */
+export function kalimatGanda(l: LamaranLain, utama: 'ini' | { receivedAt: string } | null): Potongan[] {
+  const dari = utama === 'ini' ? 'lamaran ini' : utama ? `lamaran ${tglPanjang(utama.receivedAt)}` : 'lamaran yang sudah tidak ada';
+  const kapan = l.gandaPada ? ` pada ${tglPanjang(l.gandaPada)}` : '';
+  const oleh = ` oleh ${l.gandaOleh ?? 'HRD'}`;
+  return [
+    { teks: `Lamaran ${tglPanjang(l.receivedAt)} untuk posisi ` },
+    { teks: l.posisi ?? 'yang tidak tercatat', tebal: true },
+    { teks: ` lewat ${lewat(l.sumber)} ditandai sebagai ` },
+    { teks: 'lamaran ganda', tebal: true },
+    { teks: ` dari ${dari}${kapan}${oleh}.` },
+  ];
 }
 
 // ============================================================

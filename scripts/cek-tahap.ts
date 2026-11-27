@@ -14,7 +14,7 @@
  * tidak pernah terhitung bergabung.
  */
 
-import { bunyiPernahMelamar, calonUtama, kalimatRiwayatLamaran, lamaranPemegangLink, lamaranSebelumnya, kunciEmail, kunciNomorPendek, kunciPosisi, lainBerjalan, pernahMelamar, posisiSama, sebabTidakBolehGanda, type LamaranIni, type LamaranLain } from '../src/lib/lamaran-ganda';
+import { bunyiPernahMelamar, calonUtama, kalimatGanda, kalimatRiwayatLamaran, susunRiwayatLamaran, lamaranPemegangLink, lamaranSebelumnya, kunciEmail, kunciNomorPendek, kunciPosisi, lainBerjalan, pernahMelamar, posisiSama, sebabTidakBolehGanda, type LamaranIni, type LamaranLain } from '../src/lib/lamaran-ganda';
 import { LEBAR_STATUS, lebarDeret, lebarLencana, susunPenanda, type Penanda as PenandaStatus } from '../src/lib/penanda-status';
 import { kalimatSudahDiputuskan } from '../src/lib/sudah-diputuskan';
 import { keadaanBarisLabel } from '../src/lib/labels';
@@ -2709,7 +2709,10 @@ console.log('\nTombol yang dibuang dari tab Psikotes & Tes teknis (9h butir 2):'
   // Status melebar selebar kolom itu — garis kolom lain & lebar tabel tidak bergeser.
   const lc = kolomTab('LOLOS_CV');
   sesuai('Lolos CV: kolom khusus dibuang, lainnya tetap', lc.map((k) => k.kunci).join(), 'pilih,pelamar,status,posisi,diterima,cv,tindakan');
-  sesuai('Lolos CV: Status = Status + Prescreening (246 + 186)', lc.find((k) => k.kunci === 'status')?.lebar, 432);
+  // Putaran 2 (27 Nov 2026): 186px kolom yang dibuang dibagi Status +86, Posisi +100.
+  sesuai('Lolos CV: Status = 246 + 86', lc.find((k) => k.kunci === 'status')?.lebar, 332);
+  sesuai('Lolos CV: Posisi = 140 + 100', lc.find((k) => k.kunci === 'posisi')?.lebar, 240);
+  sesuai('Lolos CV: "Template prescreening belum ada" di Status, bukan di Posisi', ll.includes("teks: 'Template prescreening belum ada'") && !ll.includes('>template prescreening belum ada<'), true);
   sesuai('Lolos CV: lebar tabel tetap 1375', lc.reduce((n, k) => n + k.lebar, 0), LEBAR_DASAR);
   sesuai('hanya Lolos CV yang dikecualikan', TAB_TANPA_KHUSUS.join(), 'LOLOS_CV');
   sesuai('tab lain memakai kerangka pakem apa adanya', kolomTab('PSIKOTES') === KOLOM_PAKEM, true);
@@ -2810,6 +2813,21 @@ console.log('\nLamaran ganda — calon utama, syarat, pernah melamar:');
     lamaranSebelumnya(ini('BELUM_SCREENING'), [sales, gudang, l('y', 'TIDAK_LOLOS', '2026-10-31T03:00:00.000Z', { ganda: true }), l('z', 'BELUM_SCREENING', '2026-11-25T03:00:00.000Z')]).map((x) => x.id).join(),
     'g,s',
   );
+  // Putaran 2 (27 Nov 2026): SATU bagian riwayat — sebelum, sesudah, dan GANDA, terbaru dulu.
+  const gTanda = l('y', 'TIDAK_LOLOS', '2026-10-31T03:00:00.000Z', { ganda: true, gandaDariId: 'ini', gandaPada: '2026-11-27T03:00:00.000Z', gandaOleh: 'Ainur', posisi: 'Data Analyst', sumber: 'Email' });
+  const susun = susunRiwayatLamaran(ini('BELUM_SCREENING'), [sales, gudang, gTanda, l('z', 'BELUM_SCREENING', '2026-11-25T03:00:00.000Z')]);
+  sesuai('riwayat satu bagian: semua lamaran lain, terbaru dulu', susun.map((b) => `${b.l.id}:${b.jenis}`).join(), 'z:sesudah,y:ganda,g:sebelum,s:sebelum');
+  sesuai('riwayat: "pernah melamar" untuk lamaran SEBELUMNYA terbaru saja', susun.filter((b) => b.pertama).map((b) => b.l.id).join(), 'g');
+  sesuai('riwayat: lamaran sesudah ini dibuka "Sesudah lamaran ini"', teks(kalimatRiwayatLamaran('Agus', l('z', 'INTERVIEW', '2026-11-25T03:00:00.000Z'), false, true)).startsWith('Sesudah lamaran ini, pada 25 November 2026, Agus melamar posisi'), true);
+  sesuai(
+    'riwayat: kalimat singkat lamaran GANDA dari lamaran ini',
+    teks(kalimatGanda(gTanda, 'ini')),
+    'Lamaran 31 Oktober 2026 untuk posisi Data Analyst lewat email ditandai sebagai lamaran ganda dari lamaran ini pada 27 November 2026 oleh Ainur.',
+  );
+  sesuai('riwayat: penanda tanpa nama → "oleh HRD"', teks(kalimatGanda({ ...gTanda, gandaOleh: null }, 'ini')).endsWith('oleh HRD.'), true);
+  // Bagian "Lamaran lain dari kandidat ini" DIBUANG — satu bagian saja, tindakannya di baris tautan.
+  const llR = readFileSync('src/app/hrd/lamaran/LamaranList.tsx', 'utf8');
+  sesuai('Detail kandidat: bagian "Lamaran lain" tidak ada lagi', llR.includes('Lamaran lain dari kandidat ini') || llR.includes('Satu orang boleh melamar beberapa posisi'), false);
   // U1: link psikotes kedua — orang sama + posisi sama + lamaran lain berjalan & memegang sesi.
   const psi = { sesiId: 's1', selesai: 0, total: 3, pada: null };
   sesuai('U1: posisi sama, lamaran lain di Psikotes memegang link → ditolak', lamaranPemegangLink(kData, [l('a', 'PSIKOTES', a.receivedAt, { psikotes: psi })])?.id, 'a');

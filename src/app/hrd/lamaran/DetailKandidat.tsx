@@ -58,7 +58,6 @@ export function DetailKandidat({
   aksi,
   riwayat,
   gantiLink,
-  lamaranLain,
   riwayatLamaran,
 }: {
   it: LamaranItem;
@@ -72,7 +71,6 @@ export function DetailKandidat({
   /** Catatan tindakan sesi (dengan nama HRD) — lipatan di bawah garis waktu. */
   riwayat: React.ReactNode | null;
   gantiLink: React.ReactNode | null;
-  lamaranLain: React.ReactNode | null;
   /** "Riwayat lamaran kandidat ini" (R-02) — di atas Kontak. */
   riwayatLamaran: React.ReactNode | null;
 }) {
@@ -167,8 +165,6 @@ export function DetailKandidat({
           {b.isi}
         </Fragment>
       ))}
-
-      {lamaranLain}
 
       <div className={GARIS_BAGIAN} />
 

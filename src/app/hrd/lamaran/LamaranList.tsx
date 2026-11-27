@@ -1342,6 +1342,8 @@ export default function LamaranList({
   const [rincianFor, setRincianFor] = useState<string | null>(null);
   /** Jendela "Tandai sebagai ganda" (R-03, 27 Nov 2026). */
   const [gandaFor, setGandaFor] = useState<LamaranItem | null>(null);
+  /** Calon utama yang terpilih lebih dulu (dari Riwayat lamaran di Detail kandidat). */
+  const [gandaAwal, setGandaAwal] = useState<string | null>(null);
   /** Isi email jendela Rincian: null / id lain = sedang dimuat, 'GAGAL' = gagal dimuat. */
   const [isiEmail, setIsiEmail] = useState<{ id: string; isi: string | null | 'GAGAL' } | null>(null);
   useEffect(() => {
@@ -2358,7 +2360,10 @@ export default function LamaranList({
         false,
         (kelas) => (
           <button
-            onClick={() => setGandaFor(it)}
+            onClick={() => {
+              setGandaAwal(null);
+              setGandaFor(it);
+            }}
             disabled={Boolean(it.ganda.sebab)}
             title={it.ganda.sebab ?? undefined}
             className={`${kelas} !bg-amber-50 hover:!bg-amber-100`}
@@ -4342,7 +4347,21 @@ export default function LamaranList({
                   diam-diam (dulu "Diam N hari", "Cek nama", dan "Penilaian
                   berubah" hilang tanpa tanda). */}
               <td className={`${KELAS_TABEL.selPakem} overflow-hidden`}>
-                <SelStatus s={susunStatus(it, beda, sekarangMs, baruTerkirim.has(it.id))} />
+                <SelStatus
+                  s={susunStatus(
+                    it,
+                    beda,
+                    sekarangMs,
+                    baruTerkirim.has(it.id),
+                    // Lowongan mode WhatsApp yang memasang prescreening tapi belum punya
+                    // template (H7b): kandidatnya TERTAHAN di Lolos CV, dan yang menahannya
+                    // perlu terbaca beserta jalan keluarnya. Sejak 27 Nov 2026 di kolom
+                    // Status (baris 2) — di kolom Posisi yang sempit ia terpotong.
+                    it.tab === 'LOLOS_CV' && it.keadaan === 'BELUM_DIKIRIM' && lowonganTerpetakan?.templatePrescreeningKurang
+                      ? `/hrd/template-pesan?tab=prescreening&lowongan=${encodeURIComponent(lowonganTerpetakan.id)}`
+                      : null,
+                  )}
+                />
               </td>
               {/* KOLOM KHUSUS TAB (tabel pakem 9j) — slot dan lebar yang sama di
                   semua tab; isinya dihitung server (`isiKolomKhusus()`): Sumber ·
@@ -4422,22 +4441,6 @@ export default function LamaranList({
                     </span>
                   ) : null;
                 })()}
-                {/* Lowongan mode WhatsApp yang memasang prescreening tapi belum
-                    punya template (H7b, keputusan HRD 21 Oktober 2026): kandidatnya
-                    TERTAHAN di Lolos CV, bukan melompat ke Psikotes — dan yang
-                    menahannya perlu terbaca, beserta jalan keluarnya. */}
-                {it.tab === 'LOLOS_CV' &&
-                  it.keadaan === 'BELUM_DIKIRIM' &&
-                  lowonganTerpetakan?.templatePrescreeningKurang && (
-                    <span className="mt-1 block">
-                      <Link
-                        href={`/hrd/template-pesan?tab=prescreening&lowongan=${encodeURIComponent(lowonganTerpetakan.id)}`}
-                        title="Tulis template prescreening WhatsApp lowongan ini di Template pesan"
-                      >
-                        <Lencana nada="amber">template prescreening belum ada</Lencana>
-                      </Link>
-                    </span>
-                  )}
               </td>
 
               <td className={`${KELAS_TABEL.selPakem} overflow-hidden whitespace-nowrap text-tinta`}>
@@ -4983,6 +4986,7 @@ export default function LamaranList({
       {gandaFor && (
         <JendelaTandaiGanda
           it={gandaFor}
+          awal={gandaAwal}
           posisi={posisiDari(gandaFor)}
           tutup={() => setGandaFor(null)}
           selesai={(kabar) => {
@@ -5138,12 +5142,24 @@ export default function LamaranList({
                   riwayatLamaran={
                     <RiwayatLamaranKandidat
                       nama={(it.applicantName ?? it.applicantEmail ?? 'Kandidat').trim().split(/\s+/)[0]}
-                      sebelumnya={lamaranSebelumnya(it, it.lamaranLain)}
+                      ini={{ id: it.id, receivedAt: it.receivedAt }}
+                      lain={it.lamaranLain}
                       alamat={(id) => alamatKe(id, it.tab)}
                       tutup={tutup}
                       lihatHasil={(l) => {
                         tutup();
                         if (l.psikotes) void bukaHasil(l.psikotes.sesiId, l.tab);
+                      }}
+                      batalGanda={(id) => void act(id, { action: 'BATAL_GANDA' })}
+                      sibukId={busy}
+                      tandai={{
+                        utama: it.ganda.utama.map((u) => u.id),
+                        sebab: it.ganda.sebab,
+                        buka: (utamaId) => {
+                          tutup();
+                          setGandaAwal(utamaId);
+                          setGandaFor(it);
+                        },
                       }}
                     />
                   }
@@ -5163,88 +5179,6 @@ export default function LamaranList({
                         />
                       </section>
                     ) : null
-                  }
-                  lamaranLain={
-                    <>
-            {rincianLamaran.lamaranLain.length > 0 &&
-              (() => {
-                // Lamaran lain dari orang yang sama — email ATAU nomor (27 Nov 2026). Lamaran
-                // GANDA ikut terdaftar, berlabel; yang ditandai dari lamaran ini bisa dibatalkan
-                // tandanya di sini (keputusan pemilik: "batal tanda dari sana").
-                const lain = rincianLamaran.lamaranLain;
-                const berjalan = lain.filter((l) => !l.ganda && lainBerjalan(l.tab)).length;
-                const tgl = (iso: string) => new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeZone: 'Asia/Jakarta' }).format(new Date(iso));
-                const namaUtama = (id: string | null) => {
-                  if (!id) return 'lamaran yang sudah tidak ada';
-                  if (id === rincianLamaran.id) return 'lamaran ini';
-                  const u = lain.find((x) => x.id === id);
-                  return u ? `lamaran ${tgl(u.receivedAt)}` : 'lamaran lain';
-                };
-                return (
-                  <section>
-                    <div className="mb-1.5 flex flex-wrap items-baseline gap-2">
-                      <h3 className="m-0 font-judul text-[16px] font-bold text-zinc-900">Lamaran lain dari kandidat ini</h3>
-                      <span className="text-[13px] text-zinc-500">
-                        {lain.length} lamaran{berjalan > 0 ? ` · ${berjalan} masih berjalan` : ''}
-                      </span>
-                    </div>
-                    <ul className="m-0 list-none p-0">
-                      {lain.map((l, i) => (
-                        <li
-                          key={l.id}
-                          className={`flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 ${i < lain.length - 1 ? 'border-b border-zinc-100' : ''}`}
-                        >
-                          <span className="min-w-0 flex-1 basis-[200px]">
-                            <span className={`text-[14px] font-medium ${l.dipetakan ? 'text-zinc-900' : 'text-zinc-500'}`}>{l.posisi ?? '—'}</span>
-                            <span className="block text-[12.5px] text-zinc-500">
-                              melamar {tgl(l.receivedAt)} · {l.sumber} · dikenali dari {l.dikenali}
-                            </span>
-                          </span>
-                          {l.ganda ? (
-                            <>
-                              <Lencana nada="amber">Lamaran ganda dari {namaUtama(l.gandaDariId)}</Lencana>
-                              {l.gandaDariId === rincianLamaran.id && (
-                                <button
-                                  type="button"
-                                  onClick={() => void act(l.id, { action: 'BATAL_GANDA' })}
-                                  disabled={busy === l.id}
-                                  className="text-[13px] font-semibold text-brand-600 hover:text-brand-700 disabled:opacity-50"
-                                >
-                                  {busy === l.id ? 'Membatalkan…' : 'Batalkan tanda ganda'}
-                                </button>
-                              )}
-                            </>
-                          ) : (
-                            <>
-                              <span className="flex flex-wrap items-center gap-1.5">
-                                <Lencana nada={lainBerjalan(l.tab) ? 'hijau' : 'netral'}>{tabLamaranLabel[l.tab].text}</Lencana>
-                                {l.tahapKeluar && (l.tab === 'TIDAK_LOLOS' || l.tab === 'MENGUNDURKAN_DIRI') && (
-                                  <span className="text-[12.5px] text-zinc-500">
-                                    {l.tab === 'MENGUNDURKAN_DIRI' ? 'mundur' : 'gugur'} di {tabLamaranLabel[l.tahapKeluar].text}
-                                    {l.alasan && ` · ${l.alasan}`}
-                                  </span>
-                                )}
-                              </span>
-                              <Link
-                                href={alamatKe(l.id, rincianLamaran.tab)}
-                                onClick={() => setRincianFor(null)}
-                                className="text-[13px] font-semibold text-brand-600 transition hover:text-brand-700"
-                              >
-                                Buka ↗
-                              </Link>
-                            </>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                    <p className="m-0 mt-1.5 text-[12.5px] text-zinc-500">
-                      Satu orang boleh melamar beberapa posisi. Lamaran ulang di posisi yang SAMA ditandai lewat menu ⋯ →
-                      Tandai sebagai ganda; tidak ada yang digabung otomatis.
-                    </p>
-                  </section>
-                );
-              })()}
-                    </>
                   }
                 />
               );
@@ -7116,7 +7050,7 @@ function PilStatus({ text, cls }: { text: string; cls: string }) {
 }
 
 /** Satu lencana kolom Status sebelum dibagi baris. */
-type LencanaSel = { kunci: string; teks: string; kelas: string; titik?: boolean; judul?: string };
+type LencanaSel = { kunci: string; teks: string; kelas: string; titik?: boolean; judul?: string; href?: string };
 
 /** Isi kolom Status satu baris, sudah dibagi dua baris (13 November 2026). */
 type SusunanSel = {
@@ -7136,7 +7070,7 @@ const nadaKelas = (n: NadaLencana) => KELAS_LENCANA[n];
  * kecil URUT PRIORITAS — Diam (yang perlu ditagih) → Penilaian berubah → data
  * berbeda → Cek nama — dibagi `susunPenanda()`.
  */
-function susunStatus(it: LamaranItem, beda: string[], kini: number, baruTerkirim = false): SusunanSel {
+function susunStatus(it: LamaranItem, beda: string[], kini: number, baruTerkirim = false, templateKurang: string | null = null): SusunanSel {
   const tetap1: LencanaSel[] = [];
   const tetap2: LencanaSel[] = [];
   let sub: SusunanSel['sub'] = null;
@@ -7213,6 +7147,15 @@ function susunStatus(it: LamaranItem, beda: string[], kini: number, baruTerkirim
       sub = { teks: [cara, kapan].filter(Boolean).join(' · '), judul: it.khusus.sorot ?? undefined };
     }
     for (const x of k.penanda ?? []) penanda.push({ kunci: x.kunci, teks: x.teks, kelas: nadaKelas(x.nada), judul: x.judul });
+    if (templateKurang) {
+      tetap2.push({
+        kunci: 'template',
+        teks: 'Template prescreening belum ada',
+        kelas: nadaKelas('amber'),
+        judul: 'Tulis template prescreening WhatsApp lowongan ini di Template pesan',
+        href: templateKurang,
+      });
+    }
   } else if (it.tab === 'CADANGAN') {
     // Tab tertutup: "di tahap mana, kapan, kenapa" ada di kolom khusus.
     tetap1.push({ kunci: 'utama', teks: 'Cadangan', kelas: nadaKelas('cokelat') });
@@ -7315,9 +7258,15 @@ function SelStatus({ s }: { s: SusunanSel }) {
       )}
       {adaBaris2 && (
         <div className="flex min-w-0 items-center gap-1.5 whitespace-nowrap">
-          {s.tetap2.map((l) => (
-            <LencanaMengalah key={l.kunci} l={l} />
-          ))}
+          {s.tetap2.map((l) =>
+            l.href ? (
+              <Link key={l.kunci} href={l.href} className="flex min-w-0 max-w-full">
+                <LencanaMengalah l={l} />
+              </Link>
+            ) : (
+              <LencanaMengalah key={l.kunci} l={l} />
+            ),
+          )}
           {s.sub && (
             <span className="min-w-0 flex-1 truncate text-meta text-tinta-redup" title={s.sub.judul ?? s.sub.teks}>
               {s.sub.teks}

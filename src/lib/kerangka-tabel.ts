@@ -57,20 +57,30 @@ export function lebarCss(k: { lebar: number; melebar: boolean }): string {
 /**
  * PENGECUALIAN TERTULIS atas tabel pakem (27 November 2026, keputusan pemilik): tab Lolos
  * CV TANPA kolom khusus "Prescreening" — isinya mengulang kolom Status (salurannya).
- * Kolom Status melebar selebar kolom yang dibuang, jadi garis kolom lain TIDAK bergeser
- * dan lebar tabel tetap. Yang unik (cara kirim "Template WA" / "Form" + tanggal & jam
- * dikirim) pindah ke baris kedua kolom Status (`susunStatus()`). Tab lain tidak berubah.
+ * Lebar kolom yang dibuang (186px) dibagi: Status +86 (muat "Template prescreening belum
+ * ada" di baris kedua) dan Posisi +100 (nama posisi tidak terpotong sependek di tab lain) —
+ * putaran 2, 27 Nov 2026. Jumlahnya tetap, jadi lebar tabel tidak berubah. Yang unik dari
+ * kolom itu (cara kirim "Template WA" / "Form" + tanggal & jam dikirim) ada di baris kedua
+ * kolom Status (`susunStatus()`). Tab lain tidak berubah.
  */
 export const TAB_TANPA_KHUSUS: readonly TabLamaran[] = ['LOLOS_CV'];
 const LEBAR_KHUSUS = KOLOM_PAKEM.find((k) => k.kunci === 'khusus')!.lebar;
+/** Bagian kolom khusus yang diberikan ke Status; sisanya ke Posisi. */
+export const TAMBAH_STATUS_TANPA_KHUSUS = 86;
 export type KolomTabel = { kunci: KunciKolom; lebar: number; melebar: boolean };
 export function kolomTab(tab: TabLamaran): readonly KolomTabel[] {
   if (!TAB_TANPA_KHUSUS.includes(tab)) return KOLOM_PAKEM;
-  return KOLOM_PAKEM.filter((k) => k.kunci !== 'khusus').map((k) => (k.kunci === 'status' ? { ...k, lebar: k.lebar + LEBAR_KHUSUS } : k));
+  return KOLOM_PAKEM.filter((k) => k.kunci !== 'khusus').map((k) =>
+    k.kunci === 'status'
+      ? { ...k, lebar: k.lebar + TAMBAH_STATUS_TANPA_KHUSUS }
+      : k.kunci === 'posisi'
+        ? { ...k, lebar: k.lebar + LEBAR_KHUSUS - TAMBAH_STATUS_TANPA_KHUSUS }
+        : k,
+  );
 }
 /** Tambahan lebar kolom Status tab ini (px) — untuk pembagi penanda Status. */
 export function tambahLebarStatus(tab: TabLamaran): number {
-  return TAB_TANPA_KHUSUS.includes(tab) ? LEBAR_KHUSUS : 0;
+  return TAB_TANPA_KHUSUS.includes(tab) ? TAMBAH_STATUS_TANPA_KHUSUS : 0;
 }
 
 /** Lebar tabel: tidak pernah kurang dari dasar (di bawahnya digeser ke samping). */

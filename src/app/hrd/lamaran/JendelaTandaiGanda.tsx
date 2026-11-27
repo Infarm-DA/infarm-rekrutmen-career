@@ -22,16 +22,19 @@ const tglJam = (iso: string) =>
 export function JendelaTandaiGanda({
   it,
   posisi,
+  awal = null,
   tutup,
   selesai,
 }: {
   it: LamaranItem;
+  /** Calon utama yang dipilih lebih dulu (Riwayat lamaran); bukan calon = diabaikan. */
+  awal?: string | null;
   posisi: string | null;
   tutup: () => void;
   selesai: (kabar: string) => void;
 }) {
   const calon = it.ganda.utama;
-  const [pilih, setPilih] = useState(calon[0]?.id ?? '');
+  const [pilih, setPilih] = useState(calon.find((c) => c.id === awal)?.id ?? calon[0]?.id ?? '');
   const [sibuk, setSibuk] = useState(false);
   const [galat, setGalat] = useState<string | null>(null);
   const nama = it.applicantName ?? it.applicantEmail;

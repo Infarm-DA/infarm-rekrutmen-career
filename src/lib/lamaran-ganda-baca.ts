@@ -98,6 +98,8 @@ export async function bacaLamaranLain(
         tahapCadangan: true,
         alasanTidakLolos: true,
         gandaDariId: true,
+        gandaPada: true,
+        gandaOlehId: true,
         // Kolom sebutan saja — lowongan utuh membawa anggaran gaji.
         position: { select: { name: true, jabatan: true, posisi: true } },
         testSession: { select: { id: true, attempts: { select: { status: true, startedAt: true } } } },
@@ -106,6 +108,11 @@ export async function bacaLamaranLain(
     tabUntuk(idCalon, paketPer, sekarang),
   ]);
   const orangPer = new Map(orang.map((o) => [o.id, keOrang(o)]));
+  // Nama HRD yang menandai ganda — untuk kalimat "… oleh {nama}" di Riwayat lamaran.
+  const idOleh = [...new Set(rinci.map((r) => r.gandaOlehId).filter((x): x is string => x !== null))];
+  const namaOleh = new Map(
+    idOleh.length ? (await prisma.hrdUser.findMany({ where: { id: { in: idOleh } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]) : [],
+  );
   const perId = new Map(
     rinci.map((r): [string, Omit<LamaranLain, 'dikenali'>] => {
       const s = sebutanPosisi(r.position, r.positionApplied ?? r.subject);
@@ -123,6 +130,8 @@ export async function bacaLamaranLain(
           alasan: r.alasanTidakLolos ? LABEL_ALASAN_TIDAK_LOLOS[r.alasanTidakLolos] : null,
           ganda: r.status === ApplicationStatus.GANDA,
           gandaDariId: r.gandaDariId,
+          gandaPada: r.gandaPada ? r.gandaPada.toISOString() : null,
+          gandaOleh: r.gandaOlehId ? (namaOleh.get(r.gandaOlehId) ?? null) : null,
           kunciPosisi: kunciPosisi({ positionId: r.positionId, namaLowongan: r.position?.name, positionApplied: r.positionApplied }),
           sumber: sebutanSumber(r.source, r.sourceLain),
           keluarPada: r.keluarPada ? r.keluarPada.toISOString() : null,
