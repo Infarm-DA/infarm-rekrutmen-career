@@ -841,6 +841,10 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
           sudahCocok: out.sudahCocok,
           khusus: out.khusus,
           selesai: out.selesai,
+          // P5 sisa (27 November 2026): penegasan "Kirim ulang undangan" yang muncul
+          // sesudahnya menyebut surat yang SAMA dengan yang akan berangkat — dibaca
+          // SESUDAH tesnya berubah, aturan yang sama dengan KIRIM_ULANG_UNDANGAN.
+          tesTeknisSaja: out.sudahCocok || out.selesai ? false : await kirimUlangBerbunyiTesTeknis(params.sessionId),
         };
         break;
       }

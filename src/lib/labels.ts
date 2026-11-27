@@ -225,7 +225,7 @@ export const tabLamaranLabel: Record<
     urut: 2,
     keterangan:
       // T079: tidak semua lowongan ber-SoW.
-      'Kirim prescreening dari sini. Lewat aplikasi: tinjau jawabannya dulu. Lewat WhatsApp: putuskan langsung dari barisnya. Tombol “Pindahkan ke Psikotes” hanya memindahkan kandidat, tidak mengirim apa pun.',
+      'Kirim prescreening dari sini. Lewat aplikasi: tinjau jawabannya dulu. Lewat WhatsApp: putuskan langsung dari barisnya. Tombol “Loloskan ke Psikotes” hanya memindahkan kandidat ke tab Psikotes, belum mengirim link apa pun.',
   },
   // Satu tab untuk alur gabung (9i butir 5, Tahap 7). Kunci tetap PSIKOTES.
   PSIKOTES: {

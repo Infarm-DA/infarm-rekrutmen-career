@@ -31,7 +31,7 @@ import {
   type LamaranUntukTab,
   type TabLamaran,
 } from '@/lib/tahap';
-import { bunyiUndanganTesTeknis, tinggalTesTeknis, undanganSesudahTesTeknis } from '@/lib/alur-gabung';
+import { bunyiUndanganTesTeknis, linkBaruBerbunyiTesTeknis, tinggalTesTeknis, undanganSesudahTesTeknis } from '@/lib/alur-gabung';
 import {
   bacaCorongRingkas,
   dasarTidakLolos,
@@ -1205,6 +1205,8 @@ export default async function LamaranPage({
           ? (barisPreWa?.createdAt ?? null)
           : null;
 
+    const tesTeknisSesi = untukTab.ujian ? { dijawab: untukTab.ujian.status !== 'MENUNGGU' } : null;
+
     return {
     id: a.id,
     tab,
@@ -1256,8 +1258,17 @@ export default async function LamaranPage({
           tinggal: tinggalTesTeknis({
             alur: untukTab.sesi.alur,
             attempts: untukTab.sesi.attempts,
-            tesTeknis: untukTab.ujian ? { dijawab: untukTab.ujian.status !== 'MENUNGGU' } : null,
+            tesTeknis: tesTeknisSesi,
           }),
+        })
+      : false,
+    // "Kirim link baru" untuk kandidat yang tinggal tes teknis (P5 sisa, 27 November 2026).
+    linkBaruTesTeknis: untukTab.sesi
+      ? linkBaruBerbunyiTesTeknis({
+          undanganTerakhir: (a.testSessionId && undanganTerakhir.get(a.testSessionId)) || null,
+          alur: untukTab.sesi.alur,
+          attempts: untukTab.sesi.attempts,
+          tesTeknis: tesTeknisSesi,
         })
       : false,
     // Mode KANDIDAT, bukan mode lowongan: jejak pengirimannya menang (K3, 22 Oktober 2026).

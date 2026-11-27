@@ -571,6 +571,20 @@ ${isi}`);
     tolak.push(`Pesan penolakan tidak memuat ${PENANDA_LINK} — tidak ada link untuk kandidat ini.`);
   }
 
+  // {{tenggat}} di Tes teknis & Tidak lolos (keputusan pemilik 27 November 2026):
+  // tombolnya tidak ditawarkan lagi, tapi template yang sudah memuatnya TETAP bisa
+  // disimpan dan dikirim — diperingatkan, tidak ditolak. Di Tes teknis ia tetap
+  // diisi tanggal batas saat dikirim (`undangan-tes-teknis.ts`).
+  if (semua.includes('tenggat')) {
+    if (t.jenis === 'UJIAN') {
+      peringatan.push(
+        'Tes teknis kini menyebut "24 jam", bukan tanggal batas. {{tenggat}} masih diisi tanggal batas sesungguhnya (lebih panjang), dan menyebut keduanya membuat kandidat memilih yang lebih longgar. Boleh disimpan dan tetap terkirim; disarankan dibuang.',
+      );
+    } else if (t.jenis === 'PENOLAKAN') {
+      peringatan.push('{{tenggat}} tidak dipakai di pesan penolakan — tidak ada link yang punya batas. Disarankan dibuang.');
+    }
+  }
+
   if (t.jenis === 'PSIKOTES') {
     // Template gabungan (Tahap 8): tanpa {{isi_tes}}, kalimatnya sama untuk ketiga
     // kombinasi lowongan — boleh, tapi diperingatkan.

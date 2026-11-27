@@ -217,6 +217,22 @@ export function bolehKirimTesTeknisLama(d: {
   );
 }
 
+/**
+ * "Kirim link baru" (sesudah Ganti link / Buat link baru) memakai jendela & template
+ * TES TEKNIS? (P5 sisa, keputusan pemilik 27 November 2026.) Ya kalau bunyi kirim
+ * ulangnya undangan tes teknis (`bunyiUndanganTesTeknis()`) DAN jalur Tes teknis memang
+ * menerimanya (`bolehKirimTesTeknisLama()` — server `halanganTesTeknisSesi()`). Selain
+ * itu link baru psikotes seperti dulu. Dipakai baris Progress rekrutmen.
+ */
+export function linkBaruBerbunyiTesTeknis(d: {
+  undanganTerakhir: 'PSIKOTES' | 'UJIAN' | null;
+  alur: string | null;
+  attempts: readonly { status: AttemptStatus }[];
+  tesTeknis: { dijawab: boolean } | null;
+}): boolean {
+  return bunyiUndanganTesTeknis({ undanganTerakhir: d.undanganTerakhir, tinggal: tinggalTesTeknis(d) }) && bolehKirimTesTeknisLama(d);
+}
+
 /** Pesan kunci keputusan sesi gabung (9i butir 17). */
 export const PESAN_TES_TEKNIS_BELUM = 'Tes teknis belum dikerjakan.';
 

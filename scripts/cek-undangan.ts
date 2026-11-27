@@ -737,6 +737,24 @@ console.log('\nTemplate Tes teknis (27 Oktober 2026)');
     periksaTolak({ jenis: 'UJIAN', saluran: 'WHATSAPP', perihal: null, isi: 'Kerjakan tes Kraepelin {{link}}' }).length > 0,
     true,
   );
+  // {{tenggat}} (keputusan pemilik 27 November 2026): tombolnya tidak ditawarkan lagi di
+  // Tes teknis & Tidak lolos, tapi template yang SUDAH memuatnya (produksi: UJIAN·WHATSAPP
+  // varian 1) tetap sah — diperingatkan, TIDAK ditolak, dan tetap diisi tanggal saat dikirim.
+  const ujianTenggat = { jenis: 'UJIAN' as const, saluran: 'WHATSAPP' as const, perihal: null, isi: 'Halo {{nama}}, kerjakan di {{link}} sebelum {{tenggat}} WIB.' };
+  sama('tes teknis ber-{{tenggat}} TIDAK ditolak (template lama tetap terkirim)', periksaTolak(ujianTenggat), []);
+  sama('tes teknis ber-{{tenggat}} diperingatkan', periksaPeringatan(ujianTenggat).some((p) => p.includes('{{tenggat}}')), true);
+  sama(
+    'tes teknis ber-{{tenggat}} tetap diisi tanggal saat dikirim',
+    isiTemplateKiriman(ujianTenggat.isi, { nama: 'Ainur', link: 'https://x.test/t/1', tenggat: '3 Desember 2026 23.59' }).teks,
+    'Halo Ainur, kerjakan di https://x.test/t/1 sebelum 3 Desember 2026 23.59 WIB.',
+  );
+  const tolakTenggat = { jenis: 'PENOLAKAN' as const, saluran: 'EMAIL' as const, perihal: 'Hasil seleksi', isi: 'Yth. {{nama}}, {{tenggat}}' };
+  sama('penolakan ber-{{tenggat}} TIDAK ditolak, diperingatkan', [
+    periksaTolak(tolakTenggat).length,
+    periksaPeringatan(tolakTenggat).some((p) => p.includes('{{tenggat}}')),
+  ], [0, true]);
+  sama('tes teknis tanpa {{tenggat}} tidak diperingatkan soal tenggat',
+    periksaPeringatan({ jenis: 'UJIAN', saluran: 'WHATSAPP', perihal: null, isi: NASKAH_TES_TEKNIS_WA }).some((p) => p.includes('{{tenggat}}')), false);
 }
 
 // Versi pesan WhatsApp + rotasi (27 Oktober 2026).

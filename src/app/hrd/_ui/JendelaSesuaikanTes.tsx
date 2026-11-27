@@ -68,7 +68,15 @@ export default function JendelaSesuaikanTes({
   lamaranId: string;
   nama: string;
   tutup: () => void;
-  berhasil: (r: { ditambah: string[]; dibuang: string[]; khusus: boolean; berubah: boolean; selesai: boolean }) => void;
+  berhasil: (r: {
+    ditambah: string[];
+    dibuang: string[];
+    khusus: boolean;
+    berubah: boolean;
+    selesai: boolean;
+    /** Surat kirim ulang sesudah ini berbunyi undangan tes teknis (dari server). */
+    tesTeknisSaja: boolean;
+  }) => void;
 }) {
   const [data, setData] = useState<Pratinjau | null>(null);
   const [pilih, setPilih] = useState<string[] | null>(null);
@@ -222,6 +230,7 @@ export default function JendelaSesuaikanTes({
       khusus: Boolean(json.khusus),
       berubah: !json.sudahCocok,
       selesai: Boolean(json.selesai),
+      tesTeknisSaja: Boolean(json.tesTeknisSaja),
     });
   }
 

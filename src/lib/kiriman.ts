@@ -1151,7 +1151,11 @@ export async function tulisDibuka(b: BarisAntrean, olehId: string): Promise<Date
   });
   // H7c: WhatsApp link psikotes dibuka = link itu sampai, KALAU sidiknya masih
   // link yang berlaku. Lencana "link baru belum dikirim" dilepas.
-  if (b.jenis === 'PSIKOTES' && b.testSessionId) await tandaiLinkBaruSampai(b.testSessionId, b.sidikLink);
+  // Tes teknis di link /t/ yang sama ikut (P5 sisa, 27 November 2026): "Kirim link
+  // baru" untuk kandidat yang tinggal tes teknis memakai jenis UJIAN.
+  if ((b.jenis === 'PSIKOTES' || b.jenis === 'UJIAN') && b.testSessionId) {
+    await tandaiLinkBaruSampai(b.testSessionId, b.sidikLink);
+  }
   return pada;
 }
 

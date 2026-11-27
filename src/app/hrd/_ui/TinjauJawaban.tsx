@@ -99,7 +99,7 @@ export default function TinjauJawaban({
   const adaUjian = b.berjawaban && b.pertanyaan.some((p) => p.ujian);
   const tulisanLanjut =
     labelLanjut ??
-    (b.jenis === 'PRESCREENING' ? 'Pindahkan ke Psikotes' : b.jenis === 'UJIAN' ? 'Pindahkan ke Interview' : 'Lanjutkan');
+    (b.jenis === 'PRESCREENING' ? 'Loloskan ke Psikotes' : b.jenis === 'UJIAN' ? 'Pindahkan ke Interview' : 'Lanjutkan');
   const [catatan, setCatatan] = useState(b.tinjauan?.catatan ?? '');
   // Catatan WAJIB untuk Tidak lolos (keputusan HRD 20 Oktober 2026, bagian 4).
   // Dijaga di server juga.

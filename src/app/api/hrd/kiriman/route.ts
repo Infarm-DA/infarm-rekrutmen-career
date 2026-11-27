@@ -404,7 +404,9 @@ async function siapkan(
   ulang = false,
   admin = false,
 ) {
-  if (ulang && jenis !== 'PSIKOTES') throw new KirimanError('Link baru hanya untuk link psikotes.');
+  // UJIAN ikut (P5 sisa, 27 November 2026): "Kirim link baru" untuk kandidat yang
+  // tinggal tes teknis memakai template Tes teknis. Link-nya tetap link sesi yang berlaku.
+  if (ulang && jenis !== 'PSIKOTES' && jenis !== 'UJIAN') throw new KirimanError('Link baru hanya untuk link tes.');
   const kandidat = [];
   const lowonganIds = new Set<string>();
   let paketPerLowongan: Map<string, PaketTahap> | null = null;
@@ -645,7 +647,7 @@ async function kirimSatu(
   },
   olehId: string,
 ) {
-  if (b.ulang && b.jenis !== 'PSIKOTES') throw new KirimanError('Link baru hanya untuk link psikotes.');
+  if (b.ulang && b.jenis !== 'PSIKOTES' && b.jenis !== 'UJIAN') throw new KirimanError('Link baru hanya untuk link tes.');
   // Hanya yang DITOLAK yang menahan; peringatan sudah dibaca HRD di jendelanya.
   const { tolak } = periksaTemplateKiriman(
     { jenis: b.jenis, saluran: b.saluran, perihal: b.perihal ?? null, isi: b.isi },
@@ -740,6 +742,10 @@ async function kirimSatu(
         testSessionId: sesi.id,
         sidikLink: await sidikSaatIni({ testSessionId: sesi.id }),
       });
+      // Link yang BERLAKU sampai ke kandidat — lencana "Link baru belum dikirim"
+      // (sesudah Ganti link) dilepas, sama dengan jalur link baru psikotes
+      // (P5 sisa, 27 November 2026). Tanpa tanda link baru, fungsi ini tidak berbuat apa-apa.
+      if (email.terkirim) await tandaiLinkBaruSampai(sesi.id);
       return { email, tujuan };
     }
     const kirimanId = await catatKiriman({

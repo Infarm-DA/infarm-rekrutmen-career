@@ -387,7 +387,12 @@ export default function PenyuntingTemplate({
   // boleh terbaca lebih panjang) — tombolnya tidak ditawarkan di sana.
   // `penandaUntuk()` tetap apa adanya supaya pesan penolakannya yang khusus
   // tetap muncul kalau penandanya diketik tangan.
-  const penanda = penandaUntuk(jenis, saluran).filter((k) => !(jenis === 'PSIKOTES' && k === 'tenggat'));
+  // 27 November 2026 (keputusan pemilik): juga TIDAK ditawarkan di Tes teknis (naskahnya
+  // menyebut "24 jam") dan Tidak lolos (tidak ada link). Template lama yang memuatnya
+  // tetap sah — `periksaTemplateKiriman()` hanya memperingatkan, dan Tes teknis tetap
+  // mengisinya saat dikirim.
+  const TANPA_TENGGAT: readonly string[] = ['PSIKOTES', 'UJIAN', 'PENOLAKAN'];
+  const penanda = penandaUntuk(jenis, saluran).filter((k) => !(TANPA_TENGGAT.includes(jenis) && k === 'tenggat'));
   const keteranganPenanda = new Map<string, string>(PENANDA_KIRIMAN.map((p) => [p.kunci, p.keterangan]));
   // Versi aktif terakhir prescreening — mematikan/menghapusnya berakibat ke tahap.
   const aktifTerakhir = jenis === 'PRESCREENING_WA' && versi?.aktif && jumlahAktif === 1;

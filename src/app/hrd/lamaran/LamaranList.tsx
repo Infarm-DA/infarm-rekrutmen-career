@@ -218,6 +218,8 @@ export type LamaranItem = {
   perpanjangTeknisLama: boolean;
   /** P4: sesi gabung yang tinggal tes teknis — "Kirim ulang undangan" berbunyi undangan tes teknis. */
   tinggalTesTeknis: boolean;
+  /** P5 sisa (27 Nov 2026): "Kirim link baru" membuka jendela Tes teknis, bukan undangan psikotes. */
+  linkBaruTesTeknis: boolean;
   /** Sesi lama di lowongan bertes teknis, tab Psikotes: "Tambahkan tes teknis ke link" menggantikan
    *  "Pindahkan ke Tes teknis" (`bolehTambahTesTeknisDiPsikotes()`, 24 November 2026 sore). */
   tambahTesTeknisPsikotes: boolean;
@@ -632,8 +634,28 @@ function tujuanLolosTes(it: LamaranItem): string {
   return it.tabSesudahLolosTes ? namaTujuan(it.tabSesudahLolosTes) : 'Interview';
 }
 
+/**
+ * Kata kerja tombol keluar dari Lolos CV (keputusan pemilik 27 November 2026):
+ * "Loloskan ke Psikotes" — "Pindahkan" terbaca seolah link psikotesnya ikut
+ * terkirim. Tujuan lain (Interview, Tes teknis, campuran) tetap "Pindahkan ke".
+ */
+function kataPindah(tujuan: string): string {
+  return tujuan === 'Psikotes' ? 'Loloskan ke' : 'Pindahkan ke';
+}
+
+/**
+ * Jendela "Kirim link baru" (sesudah Ganti link / Buat link baru): template Tes teknis
+ * kalau kandidatnya tinggal tes teknis (P5 sisa, keputusan pemilik 27 November 2026),
+ * selain itu undangan psikotes seperti dulu. Satu tempat untuk setiap pintu link baru,
+ * supaya HRD tetap satu klik dan bunyinya sama dengan "Kirim ulang undangan".
+ */
+function kirimLinkBaru(it: LamaranItem): { jenis: 'PSIKOTES' | 'UJIAN'; ids: string[]; ulang: { nama: string } } {
+  return { jenis: it.linkBaruTesTeknis ? 'UJIAN' : 'PSIKOTES', ids: [it.id], ulang: { nama: it.applicantName ?? it.applicantEmail } };
+}
+
 function labelPindah(it: LamaranItem): string {
-  return `Pindahkan ke ${tujuanLanjut(it)}`;
+  const tujuan = tujuanLanjut(it);
+  return `${kataPindah(tujuan)} ${tujuan}`;
 }
 
 const TINDAKAN_TAB: Record<TabLamaran, readonly Tindakan[]> = {
@@ -1960,7 +1982,7 @@ export default function LamaranList({
       tambah('KIRIM_LINK_BARU', true, (kelas) => (
         <button
           onClick={() =>
-            setKirimFor({ jenis: 'PSIKOTES', ids: [it.id], ulang: { nama: it.applicantName ?? it.applicantEmail } })
+            setKirimFor(kirimLinkBaru(it))
           }
           className={kelas}
         >
@@ -3750,7 +3772,10 @@ export default function LamaranList({
                   >
                     {/* Tujuan dari kandidat yang memang bisa dipindah — beda lowongan
                         bisa beda tujuan ("Psikotes / Interview"). */}
-                    Pindahkan ke {gabungTujuan(terpilih.filter((i) => i.pindahPsikotes.boleh).map(tujuanLanjut), 'Psikotes')}…
+                    {(() => {
+                      const keMana = gabungTujuan(terpilih.filter((i) => i.pindahPsikotes.boleh).map(tujuanLanjut), 'Psikotes');
+                      return `${kataPindah(keMana)} ${keMana}…`;
+                    })()}
                   </button>
                 )}
                 {MASSAL_TAB[tab].includes('PINDAH_INTERVIEW') && (
@@ -5174,7 +5199,7 @@ export default function LamaranList({
                           sesudah={() => router.refresh()}
                           kirimUlang={() => {
                             tutup();
-                            setKirimFor({ jenis: 'PSIKOTES', ids: [it.id], ulang: { nama: it.applicantName ?? it.applicantEmail } });
+                            setKirimFor(kirimLinkBaru(it));
                           }}
                         />
                       </section>
@@ -5648,7 +5673,7 @@ export default function LamaranList({
                   setRelinkFor(null);
                   router.refresh();
                   // Jalur yang sama dengan halaman sesi: link baru langsung dikirim.
-                  setKirimFor({ jenis: 'PSIKOTES', ids: [it.id], ulang: { nama: it.applicantName ?? it.applicantEmail } });
+                  setKirimFor(kirimLinkBaru(it));
                 }}
                 className={kelasTombol('bahaya')}
               >
@@ -5745,7 +5770,9 @@ export default function LamaranList({
             if (hasil.berubah && !hasil.selesai && it.undanganPernahDikirim) {
               setTanyaKirim({
                 judul: 'Kirim ulang undangan tes?',
-                jenisSurat: 'undangan psikotes',
+                // P5 sisa (27 November 2026): bunyi dari server SESUDAH tesnya diubah —
+                // `it` masih membaca keadaan sebelum Ubah tes.
+                jenisSurat: hasil.tesTeknisSaja ? 'undangan tes teknis' : 'undangan psikotes',
                 penerima: [penerimaDari(it)],
                 catatan: (
                   <>
@@ -5817,16 +5844,17 @@ export default function LamaranList({
           .filter((i): i is LamaranItem => Boolean(i));
         const jalan = daftar.filter((i) => i.pindahPsikotes.boleh);
         const keMana = gabungTujuan(jalan.map(tujuanLanjut), 'Psikotes');
+        const loloskan = kataPindah(keMana) === 'Loloskan ke';
         return (
           <Penegasan
             // Pola 2: judul tanpa angka; nama/jumlah di baris kecil.
-            judul={daftar.length === 1 ? `${labelPindah(daftar[0])}?` : `Pindahkan ke ${keMana}?`}
+            judul={daftar.length === 1 ? `${labelPindah(daftar[0])}?` : `${kataPindah(keMana)} ${keMana}?`}
             keterangan={
               daftar.length === 1
                 ? (daftar[0].applicantName ?? daftar[0].applicantEmail)
-                : `${jalan.length} dari ${daftar.length} kandidat bisa dipindahkan`
+                : `${jalan.length} dari ${daftar.length} kandidat bisa ${loloskan ? 'diloloskan' : 'dipindahkan'}`
             }
-            labelLanjut={daftar.length === 1 ? 'Ya, pindahkan' : `Ya, pindahkan ${jalan.length}`}
+            labelLanjut={`Ya, ${loloskan ? 'loloskan' : 'pindahkan'}${daftar.length === 1 ? '' : ` ${jalan.length}`}`}
             varian="utama"
             lanjutMati={jalan.length === 0}
             onBatal={() => setTanyaPindah(null)}
@@ -5835,7 +5863,8 @@ export default function LamaranList({
               void massal(
                 daftar.map((i) => i.id),
                 { action: 'PINDAH_PSIKOTES' },
-                (n) => `${n} kandidat dipindahkan ke ${keMana}. Belum ada yang dikirim. Kirim dari tab tujuannya.`,
+                (n) =>
+                  `${n} kandidat ${loloskan ? 'diloloskan' : 'dipindahkan'} ke ${keMana}. Belum ada yang dikirim. Kirim dari tab tujuannya.`,
               );
             }}
           >
@@ -6149,8 +6178,12 @@ export default function LamaranList({
             setAntreanTerbuka(false);
             // Butir link BARU (sesudah Sesuaikan tes) dikirim lewat jalur link
             // baru — jalur biasa menolaknya karena link psikotesnya sudah ada.
-            const linkBaru = items.find((i) => i.id === b.lamaranId)?.keadaan === 'LINK_BARU_BELUM_DIKIRIM';
-            setKirimFor({ jenis: b.jenis, ids: [b.lamaranId], ...(linkBaru ? { ulang: { nama: b.nama } } : {}) });
+            const it = items.find((i) => i.id === b.lamaranId);
+            if (it && it.keadaan === 'LINK_BARU_BELUM_DIKIRIM') {
+              setKirimFor(kirimLinkBaru(it));
+              return;
+            }
+            setKirimFor({ jenis: b.jenis, ids: [b.lamaranId] });
           }}
           // Tabel di belakang jendela ikut berubah setelah setiap butir dibuka.
           onDibuka={() => router.refresh()}
