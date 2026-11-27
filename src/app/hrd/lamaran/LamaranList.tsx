@@ -4306,7 +4306,7 @@ export default function LamaranList({
                       disorot (dipotong), lengkapnya di Detail kandidat. Ikon 14px di
                       baris nama yang sama: tinggi baris & lebar kolom tidak berubah. */}
                   <p className="flex min-w-0 items-center gap-1 font-bold text-tinta">
-                    <span className="truncate" title={it.applicantName ?? it.applicantEmail}>
+                    <span className="min-w-[64px] truncate" title={it.applicantName ?? it.applicantEmail}>
                       {it.applicantName ?? it.applicantEmail}
                     </span>
                     {it.note && (
@@ -5137,7 +5137,7 @@ export default function LamaranList({
                   }}
                   riwayatLamaran={
                     <RiwayatLamaranKandidat
-                      nama={(it.applicantName ?? it.applicantEmail ?? 'Kandidat').trim().split(/s+/)[0]}
+                      nama={(it.applicantName ?? it.applicantEmail ?? 'Kandidat').trim().split(/\s+/)[0]}
                       sebelumnya={lamaranSebelumnya(it, it.lamaranLain)}
                       alamat={(id) => alamatKe(id, it.tab)}
                       tutup={tutup}
@@ -7368,12 +7368,15 @@ function KapsulOrang({ it, buka }: { it: LamaranItem; buka: () => void }) {
           type="button"
           onClick={buka}
           className={`${kelas} bg-amber-100 text-amber-800 hover:bg-amber-200`}
-          title={`Lamaran lain di posisi yang sama masih berjalan:\n• ${sebutLamaranLain(ganda)}\nKlik untuk melihat rinciannya. Tandai lewat menu ⋯ → Tandai sebagai ganda.`}
+          title={`Lamaran lain di posisi yang sama masih berjalan:\n• ${sebutLamaranLain(ganda)}${it.pernahMelamar ? `\n${it.pernahMelamar.bunyi}.` : ''}\nKlik untuk melihat rinciannya. Tandai lewat menu ⋯ → Tandai sebagai ganda.`}
         >
           Lamaran ganda
         </button>
       )}
-      {it.pernahMelamar && (
+      {/* Kolom Pelamar pakem cuma 214px dan barisnya tidak boleh turun: kalau dua-duanya
+          berlaku, yang tampil hanya "Lamaran ganda" — ia selalu berarti pernah melamar;
+          bunyinya di tooltip, riwayat lengkapnya di Detail kandidat (R-02). */}
+      {it.pernahMelamar && !ganda && (
         <button
           type="button"
           onClick={buka}

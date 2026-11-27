@@ -1200,7 +1200,7 @@ export default function JendelaKirim({
                             ))}
                             {pakaiLama && (
                               <span className="text-meta text-jendela-teks">
-                                Memakai hasil psikotes {tglLama(pakaiLama.dikerjakanPada ?? pakaiLama.lamaranPada)} ({pakaiLama.namaTes.map((n) => n.replace(/s*(.*)$/, '')).join(', ')}) — kandidat tidak mengerjakan psikotes lagi.
+                                Memakai hasil psikotes {tglLama(pakaiLama.dikerjakanPada ?? pakaiLama.lamaranPada)} ({pakaiLama.namaTes.map(pendekTes).join(', ')}) — kandidat tidak mengerjakan psikotes lagi.
                               </span>
                             )}
                             {!pakaiLama && tesTampil.length === 0 && (l.tesTeknis ?? []).length > 0 && (
@@ -2499,6 +2499,11 @@ function LipatBanyak({ jumlah, terbuka, children }: { jumlah: number; terbuka: b
   );
 }
 
+/** "Tes PAPI Kostick (Tes A)" → "PAPI Kostick" — sebutan ringkas seperti mockup R-04. */
+function pendekTes(n: string): string {
+  return n.replace(/\s*\(.*\)$/, '').replace(/^Tes /, '');
+}
+
 /** "24 Apr 2026" — tanggal hasil lama (R-04). */
 function tglLama(iso: string): string {
   return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' }).format(new Date(iso));
@@ -2573,7 +2578,7 @@ function PilihHasilLama({
           {hasil.selesai} dari {hasil.total} tes selesai).{' '}
           {pilihan.ada
             ? 'Pilih apakah hasil itu dipakai lagi atau kandidat mengerjakan psikotes ulang.'
-            : `Hasil itu belum lengkap untuk lowongan ini (kurang: ${pilihan.kurang!.tesKurang.map((n) => n.replace(/\s*\(.*\)$/, '')).join(', ')}), jadi kandidat mengerjakan psikotes ulang.`}
+            : `Hasil itu belum lengkap untuk lowongan ini (kurang: ${pilihan.kurang!.tesKurang.map(pendekTes).join(', ')}), jadi kandidat mengerjakan psikotes ulang.`}
         </p>
         <h3 className={`${HURUF.judulBagian} m-0`}>Psikotes</h3>
         {pilihan.ada && (
@@ -2582,7 +2587,7 @@ function PilihHasilLama({
             <span className="min-w-0">
               <span className={`${HURUF.judulBaris} block`}>Pakai hasil psikotes {tglLama(tgl)}</span>
               <span className="mt-0.5 block text-[12.5px] text-zinc-600">
-                {hasil.namaTes.map((n) => n.replace(/\s*\(.*\)$/, '')).join(', ')} · kandidat tidak mengerjakan psikotes lagi.{' '}
+                {hasil.namaTes.map(pendekTes).join(', ')} · kandidat tidak mengerjakan psikotes lagi.{' '}
                 {tanpaTesTeknis
                   ? 'Lowongan ini tanpa tes teknis, jadi tidak ada link yang dikirim — hasilnya langsung siap ditinjau.'
                   : 'Lowongan ini punya tes teknis, jadi link hanya berisi tes teknis.'}

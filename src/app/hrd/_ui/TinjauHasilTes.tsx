@@ -710,7 +710,14 @@ export default function TinjauHasilTes({
       judul: samaranTab(t.kode, i + 1) ? `Di layar kandidat: ${samaranTab(t.kode, i + 1)}` : undefined,
       // Lencana menandai test yang perlu dibaca SEBELUM menekan tombol
       // keputusan — catatan engine, atau hasil yang belum bisa dibaca.
-      lencana: lencanaTes(t) ?? (t.dariLamaran ? { teks: `dari lamaran ${tglPendekTes(t.dariLamaran)}`, nada: 'abu' as const } : undefined),
+      // R-05: SETIAP tes yang dirujuk bertanda "dari lamaran …" — digabung dengan lencana
+      // catatan kalau ada (satu tab hanya punya satu lencana).
+      lencana: (() => {
+        const l = lencanaTes(t);
+        if (!t.dariLamaran) return l;
+        const dari = `dari lamaran ${tglPendekTes(t.dariLamaran)}`;
+        return l ? { ...l, teks: `${dari} · ${l.teks}` } : { teks: dari, nada: 'abu' as const };
+      })(),
     })),
     ...(hasil.tesTeknisGabung
       ? [

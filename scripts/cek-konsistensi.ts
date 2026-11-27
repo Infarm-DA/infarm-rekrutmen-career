@@ -193,7 +193,9 @@ async function main() {
           status: { in: ['NEW', 'IGNORED'] },
         },
       }),
-      prisma.application.count(),
+      // Lamaran GANDA (27 Nov 2026) sengaja tidak punya tab — tidak ikut jumlah, sama dengan
+      // total di halaman Progress rekrutmen.
+      prisma.application.count({ where: { status: { not: 'GANDA' } } }),
     ]);
     const ringkas = ringkasTabCorong(corong, paketPer, sekarang);
     const jumlahTab = Object.values(ringkas.jumlah).reduce((a, b) => a + b, 0);

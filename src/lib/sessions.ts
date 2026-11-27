@@ -1611,7 +1611,7 @@ export async function sesuaikanTesDenganLowongan(
 /**
  * "Minta psikotes ulang" (mockup R-05, 27 November 2026, keputusan pemilik "Link baru"):
  * rujukan hasil psikotes LAMA dilepas — attempt rujukan kembali BELUM DIMULAI dengan versi
- * tes yang berlaku — dan LINK BARU terbit (link lama mati, `linkBaruSejak`), berisi
+ * tes yang berlaku — dan LINK BARU terbit (link lama mati, lencana "link baru belum dikirim"), berisi
  * psikotes + tes teknis yang belum dijawab. Hasil lama tidak disentuh sama sekali.
  *
  * Hanya sebelum ada keputusan atas sesi ini. Sesudahnya pemanggil membuka jendela kirim
