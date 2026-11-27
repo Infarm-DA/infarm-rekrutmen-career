@@ -640,6 +640,29 @@ console.log('\nPerpanjang link (9h):');
   // Detail kandidat dirombak (mockup M-02, 27 Nov 2026): GantiLink diserahkan sebagai
   // `gantiLink`, tetap hanya kalau `adminSaya` dan ada sesi.
   benar('Detail kandidat: Ganti link hanya untuk admin', /gantiLink=\{\s*adminSaya && sesi \? \(/.test(ll) && ll.includes('<GantiLink'));
+  // Kirim ulang link yang SAMA lewat WhatsApp (jendela "Link tes", 27 Nov 2026):
+  // jalur `ulang` server, tapi tercatat KIRIM_ULANG dan tidak pernah berbunyi "link baru".
+  {
+    const rk = readFileSync('src/app/api/hrd/kiriman/route.ts', 'utf8');
+    const jk = readFileSync('src/app/hrd/_ui/JendelaKirim.tsx', 'utf8');
+    const kr = readFileSync('src/lib/kiriman.ts', 'utf8');
+    benar('kirim ulang WA (sama): dicatat TAHAP_KIRIM_ULANG, lencana link baru tidak disentuh', (rk.match(/b\.sama \? TAHAP_KIRIM_ULANG : TAHAP_LINK_BARU/g) ?? []).length === 2 && rk.includes('email.terkirim && !b.sama'));
+    benar('kirim ulang WA (sama): antrean memperlakukannya seperti link baru (kandidat boleh sudah mulai)', kr.includes('b.tahap === TAHAP_LINK_BARU || b.tahap === TAHAP_KIRIM_ULANG'));
+    benar('kirim ulang WA (sama): jendela kirim tidak menyebut link lama mati', jk.includes("sama\n                          ? 'Link yang sama dengan yang dipegang kandidat") || /sama\s*\?\s*'Link yang sama dengan yang dipegang kandidat/.test(jk));
+    benar('kirim ulang WA (sama): kabar "link lamanya sudah mati" hanya untuk link baru', ll.includes('if (kirimFor.ulang && !kirimFor.sama)'));
+    // Ditemukan uji 27 Nov 2026: jalur WhatsApp sempat tidak membawa `sama` → tercatat LINK_BARU.
+    benar('kirim ulang WA (sama): penanda ikut di KEDUA badan KIRIM (email & WhatsApp)', (jk.match(/\.\.\.\(sama \? \{ sama: true \} : \{\}\)/g) ?? []).length === 2);
+  }
+  // Garis waktu lamaran di Detail kandidat (mockup M-05, 27 Nov 2026): dari riwayat_tahap,
+  // TANPA nama HRD (aturan riwayat tahap), jam "menjawab" ketikan HRD tetap tersembunyi (9g).
+  {
+    const rr = readFileSync('src/app/api/hrd/lamaran/[id]/riwayat/route.ts', 'utf8');
+    const gw = readFileSync('src/app/hrd/lamaran/GarisWaktuLamaran.tsx', 'utf8');
+    const pl = readFileSync('src/app/hrd/_kandidat/Pipeline.tsx', 'utf8');
+    benar('garis waktu: route hanya mengirim olehHrd (boolean), tidak membaca nama HRD', rr.includes('olehHrd: r.olehId !== null') && !/reviewer|name:\s*true|namaPengguna/.test(rr));
+    benar('garis waktu: baris "menjawab" ber-oleh tetap disembunyikan', rr.includes("NOT: { keadaan: 'menjawab', olehId: { not: null } }"));
+    benar('garis waktu: kalimat kejadian SATU sumber (label-riwayat) untuk Detail & Pipeline', gw.includes("from '@/lib/label-riwayat'") && pl.includes("from '@/lib/label-riwayat'") && !pl.includes('const LABEL_RIWAYAT'));
+  }
   const gl = readFileSync('src/app/hrd/_ui/GantiLink.tsx', 'utf8');
   benar('Ganti link: konfirmasi sebelum jalan, Salin, kirim ulang', gl.includes('Ya, ganti link') && gl.includes("'Salin'") && gl.includes('Kirim ulang ke kandidat'));
   // Riwayat per sesi di Detail kandidat (9i butir 10).

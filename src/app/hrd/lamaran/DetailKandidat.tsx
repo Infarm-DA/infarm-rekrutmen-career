@@ -17,6 +17,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { tabLamaranLabel } from '@/lib/labels';
+import { GarisWaktuLamaran } from './GarisWaktuLamaran';
 import { LABEL_ALASAN_TIDAK_LOLOS } from '@/lib/alasan-tidak-lolos';
 import { LABEL_SUMBER, sebutanSumber } from '@/lib/sumber-lamaran';
 import { LABEL_LENCANA } from '@/lib/lencana-tes';
@@ -144,16 +145,22 @@ export function DetailKandidat({
           Riwayat &amp; lainnya
         </summary>
         <div className="space-y-5 border-t border-jendela-garis-bagian px-4 py-4">
-          {riwayat && bukaLipat && (
+          {bukaLipat && (
             <div>
               <JudulKecil>Riwayat</JudulKecil>
-              {riwayat}
+              <GarisWaktuLamaran lamaranId={it.id} />
             </div>
           )}
-          {!riwayat && (
-            <p className="m-0 text-meta text-jendela-abu">
-              Riwayat tindakan tercatat setelah kandidat punya link psikotes atau jadwal interview.
-            </p>
+          {/* Catatan tindakan sesi (review_logs + perpanjang link) menyebut NAMA HRD dan
+              isi catatannya — pelengkap garis waktu, yang sengaja tanpa nama. */}
+          {riwayat && bukaLipat && (
+            <details className="group/catatan">
+              <summary className="cursor-pointer select-none list-none text-label font-semibold uppercase tracking-label text-soil-700">
+                <span className="mr-1 inline-block transition group-open/catatan:rotate-90">▸</span>
+                Catatan tindakan
+              </summary>
+              <div className="mt-2">{riwayat}</div>
+            </details>
           )}
           <div>
             <JudulKecil>Asal lamaran</JudulKecil>

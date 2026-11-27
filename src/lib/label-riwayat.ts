@@ -1,0 +1,62 @@
+/**
+ * Kalimat untuk satu kejadian `riwayat_tahap` — SATU tempat, dipakai rincian
+ * kandidat di halaman Kandidat (Pipeline) dan garis waktu Detail kandidat di
+ * Progress rekrutmen (27 November 2026). Dua daftar kalimat untuk satu kejadian
+ * pasti berselisih suatu hari. Murni, tanpa impor.
+ */
+
+export const LABEL_RIWAYAT: Record<string, string> = {
+  diterima: 'Lamaran dicatat',
+  lolos_cv: 'Lolos CV',
+  link_terbit: 'Link dikirim ke kandidat',
+  link_diganti: 'Link diganti',
+  link_terkirim: 'Link baru sampai ke kandidat',
+  wa_dibuka: 'Prescreening dikirim lewat WhatsApp',
+  menjawab: 'Kandidat menjawab',
+  mulai: 'Kandidat mulai mengerjakan tes',
+  selesai: 'Kandidat selesai mengerjakan tes',
+  tes_dibuka_lagi: 'Tes dibuka lagi',
+  diputuskan: 'Keputusan dicatat',
+  diperpanjang: 'Masa berlaku diperpanjang',
+  dijadwalkan: 'Interview dijadwalkan',
+  penawaran_disiapkan: 'Penawaran disiapkan',
+  penawaran_dikirim: 'Penawaran dikirim',
+  penawaran_dijawab: 'Penawaran dijawab',
+  bergabung_dijadwalkan: 'Tanggal bergabung dicatat',
+  bergabung: 'Bergabung',
+  tidak_lolos: 'Tidak lolos',
+  sesi_dibatalkan: 'Sesi dibatalkan',
+  cadangan: 'Dicadangkan',
+  batal_cadangan: 'Cadangan dibatalkan',
+  mundur: 'Mengundurkan diri',
+  batal_mundur: 'Mengundurkan diri dibatalkan',
+  batal_tolak_tawaran: 'Penolakan tawaran dibatalkan',
+  dibuka_lagi: 'Dibuka lagi',
+  pemetaan_berubah: 'Pemetaan lowongan berubah',
+  dicabut: 'Catatan tahap dicabut',
+  tidak_hadir: 'Ditandai tidak hadir',
+  tidak_hadir_dihapus: 'Tanda tidak hadir dihapus',
+};
+
+/**
+ * "Link dikirim" saja tidak menyebut link APA (permintaan pemilik 26 November 2026).
+ * Riwayat tidak menyimpan jenis link, tapi tahap asal → tujuan sudah membedakannya,
+ * sesuai penulis `link_terbit` (dicocokkan ke data staging, 26 Nov):
+ *  - Lolos CV → Lolos CV       : tautan prescreening lewat aplikasi (`terbitkanTautan`)
+ *  - Tes teknis → Tes teknis   : tautan tes teknis alur lama `/s/`
+ *  - Tes teknis → Psikotes     : "Tambahkan tes teknis ke link" (route lamaran)
+ *  - … → Psikotes (selain itu) : link tes psikotes (`terbitkanLinkTes`, juga Input lamaran)
+ *  - … → Interview             : formulir data diri (hanya tercatat kalau memindahkan tab)
+ * Pasangan lain jatuh ke label umum — tidak ditebak.
+ */
+export function labelRiwayat(x: { keadaan: string; asal: string | null; tujuan: string | null }): string {
+  if (x.keadaan === 'link_terbit') {
+    if (x.tujuan === 'LOLOS_CV') return 'Link prescreening dikirim ke kandidat';
+    if (x.tujuan === 'TES_TEKNIS') return 'Link tes teknis dikirim ke kandidat';
+    if (x.tujuan === 'PSIKOTES') {
+      return x.asal === 'TES_TEKNIS' ? 'Tes teknis ditambahkan ke link tes kandidat' : 'Link tes psikotes dikirim ke kandidat';
+    }
+    if (x.tujuan === 'INTERVIEW') return 'Link formulir data diri dikirim ke kandidat';
+  }
+  return LABEL_RIWAYAT[x.keadaan] ?? x.keadaan.replace(/_/g, ' ');
+}
