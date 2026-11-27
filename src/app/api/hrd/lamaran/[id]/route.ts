@@ -146,9 +146,7 @@ const bodySchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('TOLAK_PRESCREENING'), dariTab: DARI_TAB, note: z.string().max(2000).optional(), ...kabarPenolakan }),
   z.object({ action: z.literal('TOLAK_HASIL_TES'), dariTab: DARI_TAB, note: z.string().max(2000).optional(), ...kabarPenolakan }),
   /**
-   * "Pindahkan ke Psikotes" dari tab Lolos CV (keputusan 9g, 30 Oktober 2026)
-   * — menggantikan pop-up "Catat keputusan" prescreening WhatsApp
-   * (`CATAT_PRESCREENING_WA` dan `TOLAK_PRESCREENING_WA` dibuang). Aturannya
+   * "Loloskan ke Psikotes" dari tab Lolos CV (keputusan 9g). Aturannya
    * `bolehPindahPsikotes()`, satu untuk tombol baris, aksi massal, dan server.
    * Tidak mengirim apa pun.
    */
@@ -265,12 +263,9 @@ const bodySchema = z.discriminatedUnion('action', [
      */
     telepon: z.string().max(60).nullish(),
   }),
-  // BUAT_LINK DIBUANG (22 Oktober 2026, temuan audit 3): tidak ada pemanggil di
-  // layar, dan jalurnya melewati batas email per jam, tidak mencatat teks yang
-  // terkirim ke `kiriman_kandidat`, serta menerima `testCodes` dari klien yang
-  // bisa mengganti paket lowongan. Link psikotes terbit lewat SATU jalan:
-  // `POST /api/hrd/kiriman` (KIRIM jenis PSIKOTES), dan formulir Input lamaran
-  // memanggil `terbitkanLinkTes()` langsung.
+  // Link psikotes TIDAK terbit dari route ini: satu jalan, `POST /api/hrd/kiriman`
+  // (KIRIM jenis PSIKOTES) — batas email per jam, teks terkirim tercatat, paket dari
+  // lowongan — plus formulir Input lamaran lewat `terbitkanLinkTes()`.
   /**
    * Lolos CV → langsung interview, tanpa psikotes (22 September 2026).
    * Isinya di `jadwalkanInterviewLangsung()`. Bentuk jadwalnya sama dengan
@@ -798,10 +793,9 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       case 'BATAL_CADANGAN': {
         /**
          * CADANGAN KEPUTUSAN PRESCREENING (H7b, 21 Oktober 2026 — temuan P9).
-         * Kandidat yang dicadangkan lewat "Catat keputusan" / "Tinjau jawaban"
-         * tetap berstatus LOLOS_CV, jadi tidak punya jalan kembali selain tombol
-         * lama "Buat link tes" — yang melewati gerbang prescreening dan sudah
-         * dibuang. Membatalkannya MENGOSONGKAN keputusan itu: orangnya kembali
+         * Kandidat yang dicadangkan dari keputusan prescreening (Tinjau jawaban,
+         * atau data lama) tetap berstatus LOLOS_CV. Membatalkannya MENGOSONGKAN
+         * keputusan itu: orangnya kembali
          * ke Lolos CV dan diputuskan ulang lewat alur biasa. Catatannya tidak
          * dihapus; jejak pembatalan ditulis di depannya.
          */

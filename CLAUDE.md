@@ -448,10 +448,10 @@ sebelum kodenya terbit.
 
 | Topik | Keadaan | Sekarang |
 |---|---|---|
-| Aksi massal Lolos CV (9g) | **dibangun (Tahap 1)** | Kirim prescreening · Pindahkan ke Psikotes · Cadangkan · Tidak lolos (termasuk yang sudah menjawab / WA sudah dibuka). Penegasan menyebut setiap nama; yang tidak memenuhi syarat ditandai "dilewati" (`DaftarNamaMassal`). `massal()` mencatat 409 sebagai **dilewati**, selain itu **gagal**: "X berhasil. Y dilewati — nama: sebab". Tidak lolos: satu alasan untuk semua atau per kandidat; permintaan bertanda `massal` diperiksa server dengan `bolehTidakLolosMassal()` |
+| Aksi massal Lolos CV (9g) | **dibangun (Tahap 1)** | Kirim prescreening · Loloskan ke Psikotes · Cadangkan · Tidak lolos (termasuk yang sudah menjawab / WA sudah dibuka). Penegasan menyebut setiap nama; yang tidak memenuhi syarat ditandai "dilewati" (`DaftarNamaMassal`). `massal()` mencatat 409 sebagai **dilewati**, selain itu **gagal**: "X berhasil. Y dilewati — nama: sebab". Tidak lolos: satu alasan untuk semua atau per kandidat; permintaan bertanda `massal` diperiksa server dengan `bolehTidakLolosMassal()` |
 | Aksi massal Psikotes & Tes teknis (9g) | **dibangun untuk tab Psikotes (rencana 9i Tahap 3)** | `keputusanHasilTes()` (`tidak-lolos.ts`, `cek:tahap`) — satu aturan untuk tombol Tinjau hasil, aksi massal, dan route `DECIDE`: Pindahkan ke tahap berikutnya · Cadangkan · Tidak lolos; sedang mengerjakan dikunci (juga `DECIDE REJECTED`), belum menyelesaikan satu tes pun ditolak, kedaluwarsa dengan tes selesai boleh. Massal: yang tidak memenuhi syarat dilewati beserta sebabnya; Tidak lolos massal termasuk yang sudah punya hasil, tetap lewat konfirmasi akhir. Tinjau hasil: "Lolos, lanjut …" jadi "Pindahkan ke …". Tab Tes teknis (alur lama) belum punya aksi massal |
-| Prescreening mode WA (9g) | **dibangun (Tahap 1)** | pop-up Catat keputusan **dibuang** (`CATAT_PRESCREENING_WA`, `TOLAK_PRESCREENING_WA`, `INFO_PRESCREENING_WA`, `catatKeputusanWa()`). Keputusan dari baris / massal: **Pindahkan ke Psikotes** (`PINDAH_PSIKOTES` → `putuskanPrescreeningWa()`, hanya menulis LANJUT + siapa/kapan), **Cadangkan** (`CADANGAN` umum), **Tidak lolos** (jalur `ABAIKAN`, alasan wajib). Catatan lama (SoW, catatan, jam "menjawab" ketikan HRD) **disembunyikan** dari Tinjau hasil, `/u`, dan Perjalanan kandidat; datanya tetap |
-| Gerbang Pindahkan ke Psikotes (9g) | **dibangun (Tahap 1)** | `bolehPindahPsikotes()` (`tidak-lolos.ts`): WA → boleh tanpa keputusan sebelumnya; aplikasi → hanya setelah menjawab, dan pindahnya = keputusan "Lanjut" (`tinjauJawaban()`). `bolehKirimPsikotes()` tidak berubah — keduanya meninggalkan LANJUT |
+| Prescreening mode WA (9g) | **dibangun (Tahap 1)** | pop-up Catat keputusan **dibuang** (`CATAT_PRESCREENING_WA`, `TOLAK_PRESCREENING_WA`, `INFO_PRESCREENING_WA`, `catatKeputusanWa()`). Keputusan dari baris / massal: **Loloskan ke Psikotes** (`PINDAH_PSIKOTES` → `putuskanPrescreeningWa()`, hanya menulis LANJUT + siapa/kapan), **Cadangkan** (`CADANGAN` umum), **Tidak lolos** (jalur `ABAIKAN`, alasan wajib). Catatan lama (SoW, catatan, jam "menjawab" ketikan HRD) **disembunyikan** dari Tinjau hasil, `/u`, dan Perjalanan kandidat; datanya tetap |
+| Gerbang Loloskan ke Psikotes (9g) | **dibangun (Tahap 1)** | Tulisan tombol "Loloskan" sejak 27 November 2026 (dulu "Pindahkan"); aksinya tetap `PINDAH_PSIKOTES`. `bolehPindahPsikotes()` (`tidak-lolos.ts`): WA → boleh tanpa keputusan sebelumnya; aplikasi → hanya setelah menjawab, dan pindahnya = keputusan "Lanjut" (`tinjauJawaban()`). `bolehKirimPsikotes()` tidak berubah — keduanya meninggalkan LANJUT |
 | Tinjau hasil satu jendela (9g) | sebagian | Tinjau jawaban (Lolos CV) memakai aksi yang sama dengan baris (`PINDAH_PSIKOTES`, `CADANGAN`); penyatuan dengan Tinjau hasil psikotes & hasil interview belum |
 | Perpanjang link (9h) | **dibangun (rencana 9i Tahap 1)** | menggantikan "Buka kembali" di Lolos CV (mode aplikasi), Psikotes, Tes teknis: tanggal + jam WIB (bawaan 23.59), ≤ 90 hari, alasan opsional, link sama + Salin; `perpanjangSesi()` / `perpanjangTautan()`, aksi `PERPANJANG`, catatan `PERPANJANG_LINK` (siapa, kapan, tenggat lama → baru, link dilihat); `cek:sesi`. "Perpanjang masa berlaku" (+N hari) di halaman sesi dihapus dari layar; aksi lama REOPEN / BUKA_KEMBALI / EXTEND tetap di server |
 | Tab Psikotes & Tes teknis (9h) | **dibangun (rencana 9i Tahap 4)** | Buka sesi · Lihat link tes · Buat link baru dibuang dari layar tab Psikotes; Buka sesi dibuang dari tab Tes teknis (`TINDAKAN_TAB`, `cek:tahap`). Pengganti: Tinjau hasil (keputusan & hasil), Perpanjang link (link sama + Salin), Kirim ulang undangan. Server `LIHAT_LINK`/`RELINK` dan halaman sesi tetap; tab Interview dan sesudahnya tetap punya Buka sesi |
@@ -3535,16 +3535,13 @@ Tujuh hal yang jangan diubah tanpa membaca ini:
   (`hanyaJikaBerubah`). Tiap transaksi hanya boleh SATU `catat()` biasa, plus
   `diAsal` untuk kejadian yang terjadi sebelumnya di tab asal.
 
-#### "Kandidat menjawab pada" — Catat keputusan prescreening WA (butir 3)
+#### Baris `menjawab` ketikan HRD (data lama)
 
-Isian opsional tanggal + `PilihJam` (24 jam, WIB) di `CatatKeputusanWa.tsx`,
-terbawa ke jendela Tidak lolos. Kalau diisi, baris `menjawab` ditulis di tab
-asal (`diAsal`) sebelum `diputuskan`, `oleh` = HRD yang mengetik — satu-satunya
-jejak bahwa jam ini datang dari orang. `periksaJamMenjawab()` (murni, layar DAN
-server): tidak di masa depan, tidak lebih awal dari WA dibuka (`created_at` baris
-PRESCREENING_WA) dengan kelonggaran 5 menit karena pemilih jam berkelipatan
-lima. Kosong = selang Lolos CV dihitung "bercampur" (aturan fungsi durasi).
-Isi jawaban kandidat tetap tidak disimpan (bagian 4.1).
+Isian "kandidat menjawab pada" (pop-up Catat keputusan WA) **dibuang 9g**, beserta
+`periksaJamMenjawab()` (dihapus 27 November 2026, tidak ada pemanggil). Baris lamanya
+(`menjawab` ber-`oleh`) tetap tersimpan dan **disembunyikan** di garis waktu Detail
+kandidat, rincian halaman Kandidat, dan ringkasan kandidat. Tanpa jam itu, selang
+Lolos CV dihitung "bercampur" (aturan fungsi durasi).
 
 #### Isi awal dari data lama — `npm run riwayat:isi-awal`
 
@@ -5315,7 +5312,7 @@ mengunci invariannya atas seluruh bentuk × pemetaan.
 - `tujuanSetelahLolosCv(paket)` — dipakai pop-up Pindahkan untuk kotak "Yang
   terjadi setelah disimpan" — MEMANGGIL `tahapLamaran()`, bukan menyalinnya;
   `cek:tahap` memastikan keduanya sepakat untuk 17 pemetaan.
-- **"Pindahkan ke Psikotes" dari Lolos CV (9g, Tahap 1)** — `bolehPindahPsikotes()`
+- **"Loloskan ke Psikotes" dari Lolos CV (9g, Tahap 1)** — `bolehPindahPsikotes()`
   (`tidak-lolos.ts`), aksi `PINDAH_PSIKOTES` route lamaran. Mode WhatsApp boleh
   tanpa keputusan sebelumnya: perpindahannya sendiri yang menulis LANJUT
   (`putuskanPrescreeningWa()`), jadi gerbang di bawah terbuka dengan sendirinya.
@@ -5907,7 +5904,7 @@ Lima hal yang jangan diubah tanpa membaca ini:
   > keputusan **dibuang** beserta `CATAT_PRESCREENING_WA`, `TOLAK_PRESCREENING_WA`,
   > `INFO_PRESCREENING_WA`, `catatKeputusanWa()`, dan isian "kandidat menjawab
   > pada". Jawaban, sikap SoW, jam menjawab, dan catatan tidak disimpan. Kandidat
-  > mode WA diputuskan dari baris / massal: Pindahkan ke Psikotes
+  > mode WA diputuskan dari baris / massal: Loloskan ke Psikotes
   > (`putuskanPrescreeningWa()` — hanya LANJUT + siapa/kapan) · Cadangkan
   > (`CADANGAN` umum) · Tidak lolos (`ABAIKAN`). Catatan lama (`sow_dicatat`,
   > `catatan_tinjauan`, riwayat `menjawab` ber-`oleh`) **disembunyikan** dari

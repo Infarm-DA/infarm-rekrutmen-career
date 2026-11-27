@@ -365,9 +365,8 @@ export async function riwayatLamaran(ids: string[]): Promise<Map<string, BarisRi
   const baris = await prisma.riwayatTahap.findMany({
     where: {
       applicationId: { in: ids },
-      // Jam "kandidat menjawab" yang diketik HRD di pop-up Catat keputusan WA
-      // (baris `menjawab` ber-`oleh`) disembunyikan sejak keputusan 9g,
-      // 30 Oktober 2026. Barisnya tetap tersimpan; `menjawab` dari kandidat
+      // Jam "kandidat menjawab" yang dulu diketik HRD (baris `menjawab` ber-`oleh`,
+      // data sebelum 9g) disembunyikan. Barisnya tetap tersimpan; `menjawab` dari kandidat
       // sendiri (tautan /s/, tanpa `oleh`) tetap tampil.
       NOT: { keadaan: 'menjawab', olehId: { not: null } },
     },

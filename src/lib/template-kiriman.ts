@@ -639,7 +639,7 @@ ${isi}`);
 
 /**
  * Naskah undangan psikotes yang disunting di luar jendela kirim — formulir
- * Input lamaran (tahap Psikotes) dan `BUAT_LINK`. Naskahnya sudah berisi nama
+ * Input lamaran (tahap Psikotes). Naskahnya sudah berisi nama
  * & posisi, tinggal `{{link}}`; perihal email diperiksa sendiri oleh
  * `periksaPerihalUndangan()`. Pemeriksanya tetap `periksaTemplateKiriman()` —
  * fungsi ini cuma menyebut jenisnya, supaya naskah yang lolos di sana lolos

@@ -177,18 +177,14 @@ export type HasilLinkTes = {
 /**
  * Membuat sesi tes untuk satu lamaran, lalu (kalau diminta) mengirim undangannya.
  *
- * Dipindahkan apa adanya dari `BUAT_LINK` (aksi itu sendiri dibuang 22 Oktober 2026). Seluruh catatan di dalamnya tetap
- * berlaku — terutama urutan "sesi tersimpan dulu, surat menyusul": kalau
- * dibalik, atau kalau errornya diteruskan, link yang sudah dibuat hilang
- * selamanya karena signature-nya tidak pernah disimpan.
+ * Urutannya "sesi tersimpan dulu, surat menyusul": kalau dibalik, atau kalau
+ * errornya diteruskan, link yang sudah dibuat hilang selamanya karena
+ * signature-nya tidak pernah disimpan.
  */
 export async function terbitkanLinkTes(args: {
   lamaranId: string;
   olehId: string;
-  // `testCodes` DIBUANG (22 Oktober 2026, temuan audit 3): satu-satunya yang
-  // mengisinya aksi lama BUAT_LINK, yang ikut dibuang. Tesnya SELALU paket
-  // lowongan. (Pilihan tes satu per satu lewat `POST /api/hrd/sessions` &
-  // `CreateLinkPanel` ikut dibuang 24 Oktober 2026 — tidak ada pemanggilnya.)
+  // Tesnya SELALU paket lowongan — pilihan tes dari klien tidak diterima (temuan audit 3).
   validForDays: number;
   kirimEmail: boolean;
   // `positionApplied` (ketikan posisi dari layar) DIBUANG sejak H7b (21 Oktober

@@ -290,8 +290,7 @@ function barisBaru(
 }
 
 /**
- * "Pindahkan ke Psikotes" untuk kandidat prescreening WhatsApp (keputusan 9g,
- * 30 Oktober 2026 — menggantikan pop-up "Catat keputusan").
+ * "Loloskan ke Psikotes" untuk kandidat prescreening WhatsApp (keputusan 9g).
  *
  * Yang ditulis HANYA keputusannya (`hasilTinjauan = LANJUT`, siapa, kapan) —
  * jawaban, sikap SoW, jam menjawab, dan catatan tidak disimpan. Keputusan itu

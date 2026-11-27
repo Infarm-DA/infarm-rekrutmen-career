@@ -56,7 +56,7 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
     return NextResponse.json({ message: 'Jawaban tidak ditemukan.' }, { status: 404 });
   }
   // Prescreening lewat WhatsApp tidak punya jawaban yang tersimpan — yang ada
-  // hanya keputusan HRD, dibaca lewat "Catat keputusan".
+  // hanya keputusan HRD (diambil dari baris tabel).
   if (baris.jenis === 'PRESCREENING_WA') {
     return NextResponse.json(
       { message: 'Prescreening ini lewat WhatsApp. Jawabannya ada di WhatsApp, tidak tercatat di aplikasi.' },

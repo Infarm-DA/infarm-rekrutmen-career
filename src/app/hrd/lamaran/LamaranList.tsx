@@ -171,7 +171,7 @@ export type LamaranItem = {
    * aturan yang sama dengan server.
    */
   modePrescreening: 'WHATSAPP' | 'APLIKASI' | null;
-  /** "Pindahkan ke Psikotes" dari Lolos CV — `bolehPindahPsikotes()` (keputusan 9g). */
+  /** "Loloskan ke Psikotes" dari Lolos CV — `bolehPindahPsikotes()` (keputusan 9g). */
   pindahPsikotes: PilihanPindahPsikotes;
   /** Pindahkan ke Interview & Cadangkan atas hasil tes (9g, `keputusanHasilTes()`). */
   keputusanTes: { pindah: BolehKeputusan; cadangkan: BolehKeputusan };
@@ -602,13 +602,11 @@ function prescreeningLewatWa(it: LamaranItem): boolean {
   return it.modePrescreening === 'WHATSAPP' && (!it.prescreening || it.keadaan === 'MENUNGGU_WA');
 }
 
-/** "Pindahkan ke …" menurut tab tujuan dalam pemetaan lowongannya (`tujuanSetelahLolosCv()`). */
 /**
- * Sebutan tab TUJUAN di tulisan "Pindahkan ke …" — SATU pola untuk tombol baris,
- * tindakan massal, jendela penegasan, Tinjau jawaban, Tinjau hasil, dan
- * kabarnya (13 November 2026, permintaan user: dulu "Pindahkan ke Psikotes",
- * "Pindahkan ke tahap berikutnya", "Lanjut ke interview", dan "Lolos, lanjut
- * interview" dipakai untuk hal yang sama).
+ * Sebutan tab TUJUAN (menurut pemetaan lowongan, `tujuanSetelahLolosCv()`) di tulisan
+ * "Loloskan/Pindahkan ke …" — SATU pola untuk tombol baris, tindakan massal, jendela
+ * penegasan, Tinjau jawaban, Tinjau hasil, dan kabarnya (13 November 2026). Kata
+ * kerjanya `kataPindah()`.
  *
  * Sebutan pendek "Psikotes" (31 Oktober 2026): nama tab lengkap "Psikotes &
  * Tes teknis" mendorong tombol ⋯ keluar layar laptop 1280–1366 px. "Tes teknis"
@@ -690,16 +688,13 @@ const TINDAKAN_TAB: Record<TabLamaran, readonly Tindakan[]> = {
   LOLOS_CV: [
     'KIRIM_PRESCREENING',
     'TINJAU_PRESCREENING',
-    // Keputusan prescreening WhatsApp langsung dari baris (keputusan 9g, 30 Oktober 2026) —
-    // pop-up "Catat keputusan" dibuang.
+    // Keputusan prescreening WhatsApp langsung dari baris (keputusan 9g).
     'PINDAH_PSIKOTES',
-    // Perpanjang link (9h) menggantikan "Buka kembali" (30 Oktober 2026).
     'PERPANJANG_PRE',
     // "Salin link" tanpa mengubah tenggat (10 November 2026, permintaan HRD).
     'SALIN_PRE',
-    // 'BUKA_LAGI' ("Batalkan lolos CV") DIBUANG (keputusan 9h, 30 Oktober 2026):
-    // kandidat yang sudah dikirimi prescreening tetap terbaca di Lolos CV walau
-    // statusnya kembali NEW. "Buka lagi" di tab Tidak lolos ikut dihapus (9i, 30 Okt 2026).
+    // Tanpa pembatal lolos CV (9h): kandidat yang sudah dikirimi prescreening tetap
+    // terbaca di Lolos CV walau statusnya kembali NEW. Tidak lolos final (9i).
   ],
   /**
    * Tab PSIKOTES memuat yang sedang mengerjakan DAN yang hasilnya menunggu
@@ -889,7 +884,7 @@ const MASSAL_TAB: Record<
    */
   // 20 Oktober 2026: prescreening massal (email atau antrean WA).
   // 30 Oktober 2026 (keputusan 9g): HRD meninjau satu per satu, keputusannya
-  // boleh massal — Pindahkan ke Psikotes, Cadangkan, dan Tidak lolos, termasuk
+  // boleh massal — Loloskan ke Psikotes, Cadangkan, dan Tidak lolos, termasuk
   // yang sudah menjawab. Yang tidak memenuhi syarat dilewati beserta sebabnya;
   // server memeriksa aturan yang sama per kandidat.
   LOLOS_CV: ['KIRIM_PRESCREENING', 'PINDAH_PSIKOTES', 'TUNDA', 'TIDAK_LOLOS'],
@@ -2074,9 +2069,8 @@ export default function LamaranList({
     /* PRESCREENING LEWAT WHATSAPP (20 Oktober 2026, siang). Kandidat yang
        sudah memegang tautan aplikasi tetap mode aplikasi sampai diputuskan. */
     const lewatWa = prescreeningLewatWa(it);
-    /* "Pindahkan ke Psikotes" (keputusan 9g, 30 Oktober 2026) — menggantikan
-       "Catat keputusan". Jawaban, sikap SoW, jam menjawab, dan catatan tidak
-       disimpan; yang tercatat hanya keputusannya. Utama begitu WA-nya sudah
+    /* "Loloskan ke Psikotes" (keputusan 9g). Yang tercatat hanya keputusannya
+       (jawaban WA tidak disimpan di aplikasi). Utama begitu WA-nya sudah
        dibuka; sebelum itu "Kirim prescreening" yang utama. Penegasannya sama
        dengan aksi massal — satu jendela, bedanya cuma jumlah kandidat. */
     if (bolehDiTab('PINDAH_PSIKOTES') && it.pindahPsikotes.boleh) {
@@ -2539,7 +2533,7 @@ export default function LamaranList({
     item: LamaranItem;
   } | null>(null);
   /**
-   * Penegasan "Pindahkan ke Psikotes" (keputusan 9g, 30 Oktober 2026) — satu
+   * Penegasan "Loloskan ke Psikotes" (keputusan 9g) — satu
    * jendela untuk tombol baris DAN aksi massal; bedanya cuma jumlah kandidat.
    */
   const [tanyaPindah, setTanyaPindah] = useState<string[] | null>(null);
@@ -5834,7 +5828,7 @@ export default function LamaranList({
         />
       )}
 
-      {/* ------------------- Pindahkan ke Psikotes (keputusan 9g, 30 Oktober 2026)
+      {/* ------------------- Loloskan ke Psikotes (keputusan 9g)
           Satu jendela untuk tombol baris dan aksi massal. Daftar namanya disebut;
           yang tidak memenuhi syarat ditandai "dilewati" beserta sebabnya, dan
           server memeriksanya ulang dengan aturan yang sama. */}
@@ -6023,8 +6017,7 @@ export default function LamaranList({
         tempat JSX-nya, jadi yang ditulis BELAKANGAN berada di atas — dan pengaman
         Esc di `Modal` membaca urutan DOM yang sama ("dialog terakhir = paling
         atas"). Pop-up yang bisa membuka jendela kedua (Tinjau jawaban, Tinjau
-        hasil → Tidak lolos) WAJIB ditulis SEBELUM jendela itu. Catat keputusan WA
-        (dibuang 30 Oktober 2026) dulu ditulis sesudah Jendela Tidak lolos, sehingga
+        hasil → Tidak lolos) WAJIB ditulis SEBELUM jendela itu — kalau sesudahnya,
         jendela Tidak lolos tergambar di bawahnya dan tombolnya tidak bisa diklik.
       */}
       {/* ------------------- Jendela Tidak lolos (pilihan kabar) */}

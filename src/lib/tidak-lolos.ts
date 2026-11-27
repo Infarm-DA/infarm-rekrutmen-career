@@ -91,9 +91,8 @@ export function pilihTidakLolos(d: DasarTidakLolos): PilihanTidakLolos {
   if (d.tab === 'LOLOS_CV' && d.prescreeningDijawab) {
     return { boleh: true, jalur: 'TOLAK_PRESCREENING', alasanWajib: true };
   }
-  // Prescreening lewat WhatsApp: jalur ABAIKAN biasa (keputusan 9g, 30 Oktober
-  // 2026) — "Catat keputusan" dihapus, jadi tidak ada lagi keputusan atau
-  // catatan yang ditulis ke baris PRESCREENING_WA. Alasannya tetap wajib.
+  // Prescreening lewat WhatsApp: jalur ABAIKAN biasa (keputusan 9g) — tidak ada
+  // keputusan atau catatan yang ditulis ke baris PRESCREENING_WA. Alasannya tetap wajib.
 
   if (d.tab === 'PSIKOTES' && d.adaSesi) {
     // Aturan lama (22 September 2026) tetap: link yang belum disentuh boleh
@@ -163,7 +162,7 @@ export function bolehCadangan(tab: TabLamaran): { boleh: true } | { boleh: false
 }
 
 /**
- * "Pindahkan ke Psikotes" dari tab Lolos CV (keputusan 9g, 30 Oktober 2026) —
+ * "Loloskan ke Psikotes" dari tab Lolos CV (keputusan 9g) —
  * satu aturan untuk tombol baris, aksi massal, dan server.
  *
  * - Mode WhatsApp: boleh tanpa keputusan "Lanjut" sebelumnya — perpindahannya
