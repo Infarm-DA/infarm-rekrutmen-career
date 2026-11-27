@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { galatKlien, PESAN_GAGAL_MENYIMPAN, PESAN_SESI_HABIS, pesanIsian } from '@/lib/galat-klien';
-import { ApplicationSource } from '@prisma/client';
+import { ApplicationSource, Prisma } from '@prisma/client';
+import { kunciEmail, kunciNomorPendek } from '@/lib/lamaran-ganda';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { getApiHrdUser } from '@/lib/guards';
@@ -210,16 +211,30 @@ export async function POST(req: Request) {
    * benar memakai lamaran yang sudah ada.
    */
   if (tahap === 'PSIKOTES' && paksa && !pakaiLamaranId) {
-    const aktif = await prisma.application.findFirst({
-      where: {
-        applicantEmail: (isi.applicantEmail ?? '').toLowerCase().trim(),
-        testSession: {
-          status: { in: ['PENDING', 'PROFILE_COMPLETED', 'IN_PROGRESS'] },
-          expiresAt: { gt: new Date() },
-        },
-      },
-      select: { id: true },
-    });
+    // U3 (27 November 2026): EMAIL ATAU NOMOR (9 angka terakhir, lamaran atau data diri) —
+    // cara mengenali orang yang sama dengan "Lamaran lain". Lamaran GANDA tidak dihitung.
+    const email = kunciEmail(isi.applicantEmail);
+    const nomor = kunciNomorPendek(isi.phone);
+    const aktif =
+      email || nomor
+        ? (
+            await prisma.$queryRaw<{ id: string }[]>(Prisma.sql`
+              SELECT a.id
+              FROM applications a
+              JOIN test_sessions s ON s.id = a.test_session_id
+              LEFT JOIN candidates c ON c.id = s.candidate_id
+              WHERE a.status <> 'GANDA'
+                AND s.status IN ('PENDING', 'PROFILE_COMPLETED', 'IN_PROGRESS')
+                AND s.expires_at > now()
+                AND (
+                  ${email ? Prisma.sql`lower(btrim(a.applicant_email)) = ${email}` : Prisma.sql`false`}
+                  OR ${nomor ? Prisma.sql`right(regexp_replace(coalesce(a.phone, ''), '[^0-9]', '', 'g'), 9) = ${nomor}
+                     OR right(regexp_replace(coalesce(c.phone, ''), '[^0-9]', '', 'g'), 9) = ${nomor}` : Prisma.sql`false`}
+                )
+              LIMIT 1
+            `)
+          )[0]
+        : undefined;
     if (aktif) {
       return NextResponse.json(
         { message: 'Kandidat ini sudah punya link tes aktif. Pakai lamaran yang sudah ada.' },
@@ -252,10 +267,13 @@ export async function POST(req: Request) {
   if (pakaiLamaranId) {
     const ada = await prisma.application.findUnique({
       where: { id: pakaiLamaranId },
-      select: { id: true, note: true },
+      select: { id: true, note: true, status: true },
     });
     if (!ada) {
       return NextResponse.json({ message: 'Lamaran yang dipilih tidak ditemukan.' }, { status: 404 });
+    }
+    if (ada.status === 'GANDA') {
+      return NextResponse.json({ message: 'Lamaran yang dipilih bertanda ganda. Pakai lamaran utamanya.' }, { status: 409 });
     }
     // G5 (24 Oktober 2026): ditolak SEBELUM apa pun ditulis — lamaran yang
     // sudah keluar tidak ditarik kembali (Tidak lolos final sejak 9i; Mundur lewat

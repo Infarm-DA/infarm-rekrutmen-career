@@ -7,7 +7,7 @@ import { ApplicationStatus, Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { KOTAK_MASUK, bacaCorongRingkas, ringkasTabCorong, untukTab } from '@/lib/hitung-tab';
 import { tahapLamaran, type PaketTahap, type TabLamaran } from '@/lib/tahap';
-import { kunciEmail, kunciNomorPendek, kunciPosisi, type LamaranLain } from '@/lib/lamaran-ganda';
+import { kunciEmail, kunciNomorPendek, kunciPosisi, lamaranPemegangLink, pesanLinkKembar, type LamaranLain } from '@/lib/lamaran-ganda';
 import { sebutanSumber } from '@/lib/sumber-lamaran';
 import { isAttemptFinished } from '@/lib/attempt-status';
 import { sebutanPosisi } from '@/lib/lowongan';
@@ -197,4 +197,20 @@ export async function bacaLetakLamaran(
   const ringkas = ringkasTabCorong(await bacaCorongRingkas(), paketPer, sekarang);
   const i = ringkas.idPerTab[tab].indexOf(id);
   return { tab, hal: i < 0 ? 1 : Math.floor(i / ukuran) + 1 };
+}
+
+/**
+ * U1 (27 November 2026): pesan penolakan kalau orang yang sama sudah memegang link
+ * psikotes lewat lamaran lain di posisi yang sama — null = boleh. Aturannya
+ * `lamaranPemegangLink()` (murni, `cek:tahap`).
+ */
+export async function halanganLinkKembar(lamaranId: string, paketPer: ReadonlyMap<string, PaketTahap>, sekarang: Date = new Date()): Promise<string | null> {
+  const ini = await prisma.application.findUnique({
+    where: { id: lamaranId },
+    select: { positionId: true, positionApplied: true, position: { select: { name: true } } },
+  });
+  if (!ini) return null;
+  const lain = (await bacaLamaranLain([{ id: lamaranId }], paketPer, sekarang)).get(lamaranId) ?? [];
+  const l = lamaranPemegangLink(kunciPosisi({ positionId: ini.positionId, namaLowongan: ini.position?.name, positionApplied: ini.positionApplied }), lain);
+  return l ? pesanLinkKembar(l) : null;
 }

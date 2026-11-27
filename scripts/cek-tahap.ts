@@ -14,7 +14,7 @@
  * tidak pernah terhitung bergabung.
  */
 
-import { bunyiPernahMelamar, calonUtama, kunciEmail, kunciNomorPendek, kunciPosisi, lainBerjalan, pernahMelamar, posisiSama, sebabTidakBolehGanda, type LamaranIni, type LamaranLain } from '../src/lib/lamaran-ganda';
+import { bunyiPernahMelamar, calonUtama, kalimatRiwayatLamaran, lamaranPemegangLink, lamaranSebelumnya, kunciEmail, kunciNomorPendek, kunciPosisi, lainBerjalan, pernahMelamar, posisiSama, sebabTidakBolehGanda, type LamaranIni, type LamaranLain } from '../src/lib/lamaran-ganda';
 import { LEBAR_STATUS, lebarDeret, lebarLencana, susunPenanda, type Penanda as PenandaStatus } from '../src/lib/penanda-status';
 import { kalimatSudahDiputuskan } from '../src/lib/sudah-diputuskan';
 import { keadaanBarisLabel } from '../src/lib/labels';
@@ -60,6 +60,10 @@ import { isiKolomKhusus, JUDUL_KHUSUS, KOLOM_PAKEM, LEBAR_DASAR, TINGGI_BARIS, T
 import { dasarTidakLolos } from '../src/lib/hitung-tab';
 import { bolehKirimTesTeknisLama, bolehTambahTesTeknis, bunyiUndanganTesTeknis, tesTeknisLamaMenungguKeputusan, tinggalTesTeknis, undanganSesudahTesTeknis } from '../src/lib/alur-gabung';
 import { readFileSync } from 'node:fs';
+/** Isi berkas sumber — pengunci susunan (27 Nov 2026). */
+function baca(f: string): string {
+  return readFileSync(f, 'utf8');
+}
 import {
   bolehBatalMundur,
   bolehCadangan,
@@ -2772,6 +2776,55 @@ console.log('\nLamaran ganda — calon utama, syarat, pernah melamar:');
   sesuai('bunyi 1 bulan lalu', bunyiPernahMelamar('2026-10-27T05:00:00.000Z', kini), 'Pernah melamar 1 bulan lalu');
   sesuai('bunyi 7 bulan lalu', bunyiPernahMelamar('2026-04-20T05:00:00.000Z', kini), 'Pernah melamar 7 bulan lalu');
   sesuai('bunyi 1 tahun lalu', bunyiPernahMelamar('2025-11-20T05:00:00.000Z', kini), 'Pernah melamar 1 tahun lalu');
+  // Riwayat lamaran (R-02): kalimat contoh mockup, persis.
+  const teks = (ps: { teks: string }[]) => ps.map((x) => x.teks).join('');
+  const gudang = l('g', 'TIDAK_LOLOS', '2026-04-18T03:00:00.000Z', {
+    posisi: 'Staff Admin Gudang', tahapKeluar: 'PSIKOTES', keluarPada: '2026-05-02T03:00:00.000Z', alasan: 'Teknis belum sesuai',
+    sumber: 'Email', psikotes: { sesiId: 's', selesai: 5, total: 5, pada: '2026-04-24T03:00:00.000Z' },
+  });
+  sesuai(
+    'R-02 paragraf pertama = mockup (nama tab asli "Psikotes & Tes teknis")',
+    teks(kalimatRiwayatLamaran('Agus', gudang, true)),
+    'Agus pernah melamar posisi Staff Admin Gudang pada 18 April 2026 lewat email. Lamaran itu lolos CV, lalu mengerjakan psikotes pada 24 April 2026 dan menyelesaikan 5 dari 5 tes. Pada 2 Mei 2026 lamaran tersebut dinyatakan tidak lolos di tahap Psikotes & Tes teknis dengan alasan teknis belum sesuai. Kandidat dikenali dari alamat email yang sama.',
+  );
+  const sales = l('s', 'TIDAK_LOLOS', '2026-01-10T03:00:00.000Z', {
+    posisi: 'Sales Lapangan', tahapKeluar: 'BELUM_SCREENING', keluarPada: '2026-01-12T03:00:00.000Z', alasan: 'Berkas tidak lengkap', sumber: 'Glints', dikenali: 'nomor',
+  });
+  sesuai(
+    'R-02 paragraf berikutnya sama dengan mockup',
+    teks(kalimatRiwayatLamaran('Agus', sales, false)),
+    'Sebelumnya, pada 10 Januari 2026, Agus melamar posisi Sales Lapangan lewat Glints. Lamaran itu tidak lolos di tahap CV pada 12 Januari 2026 dengan alasan berkas tidak lengkap. Kandidat dikenali dari nomor HP yang sama.',
+  );
+  sesuai('R-02: yang masih berjalan disebut tahapnya', teks(kalimatRiwayatLamaran('Agus', l('r', 'INTERVIEW', '2026-10-01T03:00:00.000Z'), true)).includes('masih berjalan, sekarang di tahap Interview'), true);
+  sesuai(
+    'R-02: urutan terbaru dulu, GANDA & lamaran sesudahnya tidak ikut',
+    lamaranSebelumnya(ini('BELUM_SCREENING'), [sales, gudang, l('y', 'TIDAK_LOLOS', '2026-10-31T03:00:00.000Z', { ganda: true }), l('z', 'BELUM_SCREENING', '2026-11-25T03:00:00.000Z')]).map((x) => x.id).join(),
+    'g,s',
+  );
+  // U1: link psikotes kedua — orang sama + posisi sama + lamaran lain berjalan & memegang sesi.
+  const psi = { sesiId: 's1', selesai: 0, total: 3, pada: null };
+  sesuai('U1: posisi sama, lamaran lain di Psikotes memegang link → ditolak', lamaranPemegangLink(kData, [l('a', 'PSIKOTES', a.receivedAt, { psikotes: psi })])?.id, 'a');
+  sesuai('U1: posisi BERBEDA → tidak ditolak', lamaranPemegangLink(kData, [l('a', 'PSIKOTES', a.receivedAt, { psikotes: psi, kunciPosisi: kLain })]), null);
+  sesuai('U1: lamaran lama Tidak lolos tidak menghalangi (jalannya Pakai hasil)', lamaranPemegangLink(kData, [l('a', 'TIDAK_LOLOS', a.receivedAt, { psikotes: psi })]), null);
+  sesuai('U1: lamaran GANDA tidak menghalangi', lamaranPemegangLink(kData, [l('a', 'PSIKOTES', a.receivedAt, { psikotes: psi, ganda: true })]), null);
+  sesuai('U1: lamaran lain tanpa sesi psikotes tidak menghalangi', lamaranPemegangLink(kData, [l('a', 'LOLOS_CV', a.receivedAt)]), null);
+  sesuai('U1: dipasang di terbitkanLinkTes (semua jalur)', baca('src/lib/lamaran-aksi.ts').includes('const kembar = await halanganLinkKembar('), true);
+  sesuai('U3: Input lamaran mencocokkan nomor juga', baca('src/app/api/hrd/lamaran/manual/route.ts').includes('const nomor = kunciNomorPendek(isi.phone);'), true);
+}
+
+// GANDA tidak punya tab & tidak masuk statistik/ekspor/Surat belum terkirim (27 Nov 2026).
+console.log('\nLamaran GANDA di luar tab, statistik, ekspor:');
+{
+  const ht = baca('src/lib/hitung-tab.ts');
+  sesuai('corong menolak GANDA di sumbernya', ht.includes('status: { not: ApplicationStatus.GANDA }') && ht.includes('baris.filter(bukanGanda)'), true);
+  sesuai('kotak masuk (NEW/IGNORED) memang tidak memuat GANDA', /KOTAK_MASUK[\s\S]{0,400}ApplicationStatus\.NEW[\s\S]{0,80}ApplicationStatus\.IGNORED/.test(ht), true);
+  sesuai('bacaTabSatuLamaran: GANDA = tanpa tab', /bacaTabSatuLamaran[\s\S]{0,1500}GANDA/.test(ht), true);
+  const pg = baca('src/app/hrd/lamaran/page.tsx');
+  sesuai('total lamaran (pemeriksaan diri) tanpa GANDA', pg.includes('{status:{not:ApplicationStatus.GANDA}}') || pg.includes('{ status: { not: ApplicationStatus.GANDA } }'), true);
+  sesuai('statistik Kandidat tanpa GANDA', baca('src/lib/ringkasan-kandidat.ts').includes('BUKAN_GANDA'), true);
+  sesuai('ekspor lama proses tanpa GANDA', baca('src/lib/laporan-lama-proses.ts').includes('BUKAN_GANDA'), true);
+  sesuai('Surat belum terkirim (daftar & angka) tanpa GANDA', baca('src/lib/pengiriman.ts').includes('SURAT_BUKAN_GANDA') && baca('src/app/hrd/layout.tsx').includes('SURAT_BUKAN_GANDA'), true);
+  sesuai('Pakai lamaran ini tidak menawarkan GANDA', baca('src/lib/applications.ts').includes('notIn: [ApplicationStatus.IGNORED, ApplicationStatus.GANDA]'), true);
 }
 
 console.log('\nKolom Status: tidak ada penanda yang hilang diam-diam:');

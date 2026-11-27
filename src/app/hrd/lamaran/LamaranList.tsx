@@ -7,7 +7,7 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } f
 import { Pil } from '../_ui/Panel';
 import { KELAS_LENCANA, type NadaLencana } from '@/lib/lencana';
 import { IconCari, IconCatatan, IconGanda, IconUnduh } from '../_ui/Icons';
-import { lainBerjalan, type LamaranLain } from '@/lib/lamaran-ganda';
+import { lainBerjalan, lamaranSebelumnya, type LamaranLain } from '@/lib/lamaran-ganda';
 import { JARAK, LEBAR_STATUS, lebarLencana, susunPenanda, type Penanda } from '@/lib/penanda-status';
 import JendelaJadwal, { type SasaranJadwal } from '../_ui/JendelaJadwal';
 import JendelaJadwalUlang from '../_ui/JendelaJadwalUlang';
@@ -96,6 +96,7 @@ import { JUDUL_KHUSUS, KOLOM_PAKEM, LEBAR_TABEL_CSS, lebarCss, type IsiKolomKhus
 import { Lencana } from '../_ui/Lencana';
 import { DetailKandidat } from './DetailKandidat';
 import { JendelaTandaiGanda } from './JendelaTandaiGanda';
+import { RiwayatLamaranKandidat } from './RiwayatLamaranKandidat';
 import { TOMBOL_BARIS, TOMBOL_STATUS, TOMBOL_STATUS_SEKUNDER } from '../_ui/SkalaHuruf';
 import { JendelaLinkTes } from '../_ui/JendelaLinkTes';
 import { ChipSaring } from '../_ui/Chip';
@@ -955,6 +956,7 @@ export default function LamaranList({
   cariDipilih,
   berjalanDitutup,
   sesiTanpaLamaran,
+  gandaCocok,
   dibukaTerakhir,
   urutDibuka,
   perKeadaan,
@@ -1084,6 +1086,8 @@ export default function LamaranList({
    * dikatakan, bukan dibiarkan sebagai angka yang kurang.
    */
   sesiTanpaLamaran: number;
+  /** Lamaran GANDA yang cocok dengan pencarian (27 Nov 2026) — tidak punya tab, disebut di atas tabel. */
+  gandaCocok: { id: string; nama: string; receivedAt: string; posisi: string | null; utama: { id: string; receivedAt: string } | null }[];
   /** Lamaran yang disorot sesudah lompatan `?ke=` (13 November 2026). */
   sorot: string | null;
   /** Tab asal lompatan — tautan "kembali". */
@@ -3391,6 +3395,31 @@ export default function LamaranList({
         </p>
       )}
 
+      {gandaCocok.length > 0 && (
+        <div className={`${KELAS_KARTU} px-3.5 py-3 text-isi text-zinc-700`}>
+          <p className="m-0">
+            <strong>{gandaCocok.length}</strong> lamaran bertanda ganda cocok dengan pencarian ini. Lamaran ganda tidak muncul di tab mana
+            pun.
+          </p>
+          <ul className="m-0 mt-1.5 list-none p-0">
+            {gandaCocok.map((g) => (
+              <li key={g.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 py-1">
+                <span className="font-medium text-zinc-900">{g.nama}</span>
+                <span className="text-zinc-500">
+                  · {tanggalPendekWib(g.receivedAt)} · {g.posisi ?? 'posisi —'}
+                </span>
+                <Lencana nada="amber">lamaran ganda dari {g.utama ? `lamaran ${tanggalPendekWib(g.utama.receivedAt)}` : 'lamaran yang sudah tidak ada'}</Lencana>
+                {g.utama && (
+                  <Link href={alamatKe(g.utama.id, tab)} className={KELAS_TAUTAN}>
+                    Buka lamaran utama
+                  </Link>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {sesiTanpaLamaran > 0 && (
         <p className={`${KELAS_KARTU} px-3.5 py-3 text-isi text-zinc-600`}>
           Ada <strong>{sesiTanpaLamaran}</strong> kandidat yang dibuatkan link tes tanpa lamaran.
@@ -4996,6 +5025,11 @@ export default function LamaranList({
                     {tabLamaranLabel[rincianLamaran.tab].text}
                   </Lencana>
                   <Lencana nada="netral">{sebutanSumber(rincianLamaran.source, rincianLamaran.sourceLain)}</Lencana>
+                  {rincianLamaran.pernahMelamar && (
+                    <span className="inline-flex items-center whitespace-nowrap rounded-full bg-soil-100 px-2 py-px text-[11.5px] font-semibold text-soil-600">
+                      {rincianLamaran.pernahMelamar.bunyi}
+                    </span>
+                  )}
                 </span>
               )}
               {sunting && <span className="block">Tahap, tes, dan jawaban kandidat tidak bisa diubah di sini.</span>}
@@ -5097,6 +5131,18 @@ export default function LamaranList({
                         }
                       : undefined,
                   }}
+                  riwayatLamaran={
+                    <RiwayatLamaranKandidat
+                      nama={(it.applicantName ?? it.applicantEmail ?? 'Kandidat').trim().split(/s+/)[0]}
+                      sebelumnya={lamaranSebelumnya(it, it.lamaranLain)}
+                      alamat={(id) => alamatKe(id, it.tab)}
+                      tutup={tutup}
+                      lihatHasil={(l) => {
+                        tutup();
+                        if (l.psikotes) void bukaHasil(l.psikotes.sesiId, l.tab);
+                      }}
+                    />
+                  }
                   riwayat={sesi ? <RiwayatSesi key={`riwayat-${sesi}`} sesiId={sesi} polos /> : null}
                   gantiLink={
                     adminSaya && sesi ? (

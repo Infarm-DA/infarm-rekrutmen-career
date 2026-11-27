@@ -42,6 +42,9 @@ export const BRAND = {
  * berlatar muda, dan pola lencana lain memang selalu berlatar muda.
  */
 export const SOIL = {
+  /** Latar & garis kotak 'Riwayat lamaran kandidat ini' (mockup R-02, 27 Nov 2026). */
+  25: '#fbf8f5',
+  200: '#eadfd6',
   100: '#f1ebe6',
   600: '#6b4e3d',
   700: '#5a4133',

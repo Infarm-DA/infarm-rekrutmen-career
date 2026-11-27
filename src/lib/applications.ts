@@ -348,7 +348,8 @@ export async function createManualApplication(
 
   if (!opsi.paksa) {
     const serupa = await prisma.application.findMany({
-      where: { applicantEmail: email, status: { not: ApplicationStatus.IGNORED } },
+      // Lamaran GANDA tidak ditawarkan untuk "Pakai lamaran ini" (27 Nov 2026).
+      where: { applicantEmail: email, status: { notIn: [ApplicationStatus.IGNORED, ApplicationStatus.GANDA] } },
       // T060: nama lowongan ikut, supaya peringatannya terbaca.
       select: { id: true, positionApplied: true, receivedAt: true, status: true, position: { select: { name: true } } },
       orderBy: { receivedAt: 'desc' },
@@ -366,7 +367,7 @@ export async function createManualApplication(
     if (nomor.ok) {
       const ekor = nomor.e164.slice(-4);
       const calon = await prisma.application.findMany({
-        where: { phone: { contains: ekor }, status: { not: ApplicationStatus.IGNORED } },
+        where: { phone: { contains: ekor }, status: { notIn: [ApplicationStatus.IGNORED, ApplicationStatus.GANDA] } },
         select: { id: true, phone: true, positionApplied: true, receivedAt: true, status: true, position: { select: { name: true } } },
         orderBy: { receivedAt: 'desc' },
         take: 200,

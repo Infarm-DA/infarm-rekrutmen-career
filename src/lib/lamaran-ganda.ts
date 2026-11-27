@@ -16,6 +16,7 @@
  */
 import { EMAIL_TERUSAN_HRD } from './data-uji';
 import { masihBerjalan, type TabLamaran } from './tahap';
+import { tabLamaranLabel } from './labels';
 
 /**
  * Kunci pencocokan: huruf kecil, spasi tepi dibuang.
@@ -200,4 +201,105 @@ export function bunyiPernahMelamar(sebelumIso: string, sekarang: Date): string {
   if (hari < 30) return `Pernah melamar ${hari} hari lalu`;
   if (hari < 365) return `Pernah melamar ${Math.max(1, Math.floor(hari / 30))} bulan lalu`;
   return `Pernah melamar ${Math.floor(hari / 365)} tahun lalu`;
+}
+
+// ============================================================
+// Riwayat lamaran kandidat ini (mockup R-02, 27 November 2026).
+// ============================================================
+
+/** Lamaran SEBELUMNYA (bukan GANDA), terbaru dulu — isi bagian "Riwayat lamaran kandidat ini". */
+export function lamaranSebelumnya(ini: Pick<LamaranIni, 'id' | 'receivedAt'>, lain: readonly LamaranLain[]): LamaranLain[] {
+  return lain
+    .filter((l) => !l.ganda && l.id !== ini.id && l.receivedAt < ini.receivedAt)
+    .sort((a, b) => b.receivedAt.localeCompare(a.receivedAt));
+}
+
+/** Potongan kalimat; `tebal` = ditulis tebal (posisi & akhir lamaran, seperti mockup). */
+export type Potongan = { teks: string; tebal?: boolean };
+
+const tglPanjang = (iso: string) =>
+  new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' }).format(new Date(iso));
+/** Sebutan tahap di kalimat: Inbox = "CV" (yang diperiksa di sana memang CV-nya). */
+const sebutTahap = (t: TabLamaran) => (t === 'BELUM_SCREENING' ? 'CV' : tabLamaranLabel[t].text);
+const kecilAwal = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
+const lewat = (sumber: string) => (sumber === 'Email' ? 'email' : sumber);
+
+/**
+ * Satu paragraf untuk satu lamaran sebelumnya. `pertama` = yang terbaru (dibuka
+ * "{nama} pernah melamar …"); yang lebih lama dibuka "Sebelumnya, pada …".
+ * Hanya dari data yang tercatat — yang tidak tercatat tidak ditulis, tidak ditebak.
+ */
+export function kalimatRiwayatLamaran(nama: string, l: LamaranLain, pertama: boolean): Potongan[] {
+  const p: Potongan[] = [];
+  const posisi = l.posisi ?? 'yang tidak tercatat';
+  if (pertama) {
+    p.push({ teks: `${nama} pernah melamar posisi ` }, { teks: posisi, tebal: true }, { teks: ` pada ${tglPanjang(l.receivedAt)} lewat ${lewat(l.sumber)}. ` });
+  } else {
+    p.push({ teks: `Sebelumnya, pada ${tglPanjang(l.receivedAt)}, ${nama} melamar posisi ` }, { teks: posisi, tebal: true }, { teks: ` lewat ${lewat(l.sumber)}. ` });
+  }
+
+  const tutup = l.tab === 'TIDAK_LOLOS' || l.tab === 'MENGUNDURKAN_DIRI';
+  const jauh: TabLamaran | null = tutup ? l.tahapKeluar : l.tab === 'CADANGAN' ? l.tahapCadangan : l.tab;
+  const peringkat = jauh ? peringkatTahap(jauh) : -1;
+  let perjalanan = false;
+  if (peringkat >= 1 && l.psikotes?.pada && l.psikotes.selesai > 0) {
+    p.push({
+      teks: `Lamaran itu lolos CV, lalu mengerjakan psikotes pada ${tglPanjang(l.psikotes.pada)} dan menyelesaikan ${l.psikotes.selesai} dari ${l.psikotes.total} tes. `,
+    });
+    perjalanan = true;
+  } else if (peringkat >= 1) {
+    p.push({ teks: 'Lamaran itu lolos CV. ' });
+    perjalanan = true;
+  }
+
+  const alasan = l.alasan ? ` dengan alasan ${kecilAwal(l.alasan)}` : '';
+  if (tutup) {
+    const akhir =
+      l.tab === 'TIDAK_LOLOS'
+        ? l.tahapKeluar
+          ? `tidak lolos di tahap ${sebutTahap(l.tahapKeluar)}`
+          : 'tidak lolos'
+        : l.tahapKeluar
+          ? `mengundurkan diri di tahap ${sebutTahap(l.tahapKeluar)}`
+          : 'mengundurkan diri';
+    const kapan = l.keluarPada ? tglPanjang(l.keluarPada) : null;
+    if (perjalanan) {
+      p.push({ teks: kapan ? `Pada ${kapan} lamaran tersebut dinyatakan ` : 'Lamaran tersebut dinyatakan ' }, { teks: akhir, tebal: true }, { teks: `${alasan}. ` });
+    } else {
+      p.push({ teks: 'Lamaran itu ' }, { teks: akhir, tebal: true }, { teks: `${kapan ? ` pada ${kapan}` : ''}${alasan}. ` });
+    }
+  } else if (l.tab === 'BERGABUNG') {
+    p.push({ teks: 'Dari lamaran itu kandidat ' }, { teks: 'bergabung', tebal: true }, { teks: '. ' });
+  } else if (l.tab === 'CADANGAN') {
+    p.push(
+      { teks: 'Lamaran itu sekarang ' },
+      { teks: `dicadangkan${l.tahapCadangan ? ` di tahap ${sebutTahap(l.tahapCadangan)}` : ''}`, tebal: true },
+      { teks: '. ' },
+    );
+  } else {
+    p.push({ teks: 'Lamaran itu masih berjalan, sekarang di tahap ' }, { teks: tabLamaranLabel[l.tab].text, tebal: true }, { teks: '. ' });
+  }
+
+  const dari = l.dikenali === 'email' ? 'alamat email' : l.dikenali === 'nomor' ? 'nomor HP' : 'alamat email dan nomor HP';
+  p.push({ teks: `Kandidat dikenali dari ${dari} yang sama.` });
+  return p;
+}
+
+// ============================================================
+// U1 (27 November 2026): link psikotes KEDUA untuk orang sama + posisi sama.
+// ============================================================
+
+/**
+ * Lamaran lain yang membuat link psikotes untuk lamaran ini DITOLAK: orang sama (dijamin
+ * pemanggil), POSISI SAMA, bukan GANDA, masih berjalan, dan sudah memegang sesi psikotes
+ * (link hidup atau tes selesai). Lamaran lama yang sudah tertutup TIDAK menghalangi —
+ * di situ jalannya "Pakai hasil psikotes" (R-04). Posisi berbeda = lamaran sah.
+ */
+export function lamaranPemegangLink(iniKunci: KunciPosisi, lain: readonly LamaranLain[]): LamaranLain | null {
+  return lain.find((l) => !l.ganda && lainBerjalan(l.tab) && posisiSama(l.kunciPosisi, iniKunci) && l.psikotes !== null) ?? null;
+}
+
+export function pesanLinkKembar(l: LamaranLain): string {
+  const tgl = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' }).format(new Date(l.receivedAt));
+  return `Kandidat ini sudah punya lamaran lain di posisi yang sama yang masih berjalan dan sudah memegang link psikotes (lamaran ${tgl} · ${tabLamaranLabel[l.tab].text}). Tandai salah satunya sebagai ganda lewat menu ⋯, lalu lanjutkan dari lamaran utama.`;
 }

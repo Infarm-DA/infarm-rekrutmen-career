@@ -27,7 +27,8 @@ import { catatKirim } from '@/lib/pengiriman';
 import { cocokkanPosisi, paketLowongan, tesBisaDikirim } from '@/lib/posisi';
 import { periksaTesKhusus, samaIsiTes, urutkanTesKhusus } from '@/lib/sesi-buka';
 import { sebutanPosisi, tolakTesMati } from '@/lib/lowongan';
-import { paketTahapLowongan } from '@/lib/screening-paket';
+import { paketTahapLowongan, ringkasSemuaLowongan } from '@/lib/screening-paket';
+import { halanganLinkKembar } from '@/lib/lamaran-ganda-baca';
 import { bolehKirimPsikotes, PESAN_TAUTAN_TEKNIS_LAMA, punyaTautanTeknisLama, type TabLamaran } from '@/lib/tahap';
 import { bacaTabSatuLamaran } from '@/lib/hitung-tab';
 import { halanganLolosCv } from '@/lib/masuk-tahap';
@@ -236,6 +237,18 @@ export async function terbitkanLinkTes(args: {
       409,
     );
   }
+
+  /**
+   * U1 (27 November 2026, keputusan pemilik): orang yang SAMA (email atau nomor) di posisi
+   * yang SAMA sudah memegang link psikotes lewat lamaran lain yang masih berjalan → link
+   * kedua DITOLAK, berlaku untuk SEMUA jalur (satuan, massal, Input lamaran). Yang benar
+   * menandai salah satunya sebagai ganda. Posisi berbeda = lamaran sah, tidak ditolak.
+   */
+  const kembar = await halanganLinkKembar(
+    lamaran.id,
+    new Map((await ringkasSemuaLowongan()).map((l) => [l.id, l.memakai])),
+  );
+  if (kembar) throw new AksiLamaranError(kembar, 409);
 
   // P1 (24 November 2026): tautan tes teknis LAMA (`/s/`) sudah di tangan kandidat —
   // link tes di sini akan membuat tes teknis kedua. Berlaku juga untuk Input lamaran.

@@ -504,6 +504,33 @@ export default async function LamaranPage({
    */
   const kataCari = bacaKataCari(searchParams?.cari);
   const idCari = kataCari ? await idLamaranCocok(kataCari) : null;
+  // Lamaran GANDA tidak punya tab, tapi tetap bisa DICARI (keputusan pemilik 27 Nov 2026):
+  // yang cocok disebut di atas tabel, berlabel "lamaran ganda dari …".
+  const gandaCocok =
+    idCari && idCari.length > 0
+      ? (
+          await prisma.application.findMany({
+            where: { id: { in: idCari }, status: ApplicationStatus.GANDA },
+            orderBy: { receivedAt: 'desc' },
+            take: 20,
+            select: {
+              id: true,
+              applicantName: true,
+              applicantEmail: true,
+              receivedAt: true,
+              positionApplied: true,
+              position: { select: { name: true } },
+              gandaDari: { select: { id: true, receivedAt: true } },
+            },
+          })
+        ).map((g) => ({
+          id: g.id,
+          nama: g.applicantName ?? g.applicantEmail,
+          receivedAt: g.receivedAt.toISOString(),
+          posisi: g.position?.name ?? g.positionApplied ?? null,
+          utama: g.gandaDari ? { id: g.gandaDari.id, receivedAt: g.gandaDari.receivedAt.toISOString() } : null,
+        }))
+      : [];
   const wherePosisi: Prisma.ApplicationWhereInput = idCari
     ? { AND: [bagianPosisi, { id: { in: idCari } }] }
     : bagianPosisi;
@@ -1652,6 +1679,7 @@ export default async function LamaranPage({
           cariDipilih={kataCari?.teks ?? null}
           berjalanDitutup={berjalanDitutup}
           sesiTanpaLamaran={sesiTanpaLamaran}
+          gandaCocok={gandaCocok}
           dibukaTerakhir={dibukaTerakhir}
           urutDibuka={urutDibuka}
           perKeadaan={tab === 'INTERVIEW' || ((TAB_BERCHIP as readonly string[]).includes(tab) && tab !== 'PSIKOTES') ? ringkas.perKeadaan[tab] : null}

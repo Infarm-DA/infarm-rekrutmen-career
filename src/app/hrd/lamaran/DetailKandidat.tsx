@@ -59,6 +59,7 @@ export function DetailKandidat({
   riwayat,
   gantiLink,
   lamaranLain,
+  riwayatLamaran,
 }: {
   it: LamaranItem;
   /** undefined = sedang dimuat; 'GAGAL'; null = tanpa isi; teks. */
@@ -72,6 +73,8 @@ export function DetailKandidat({
   riwayat: React.ReactNode | null;
   gantiLink: React.ReactNode | null;
   lamaranLain: React.ReactNode | null;
+  /** "Riwayat lamaran kandidat ini" (R-02) — di atas Kontak. */
+  riwayatLamaran: React.ReactNode | null;
 }) {
   const awalProses = it.tab === 'BELUM_SCREENING' || it.tab === 'LOLOS_CV';
   // Isi email di badan jendela hanya untuk lamaran yang memang datang lewat email.
@@ -96,6 +99,7 @@ export function DetailKandidat({
 
   const bagian: { kunci: string; isi: React.ReactNode }[] = [];
   for (const b of pendamping) bagian.push({ kunci: b.judul, isi: <BagianBaris blok={b} /> });
+  if (riwayatLamaran) bagian.push({ kunci: 'riwayat-lamaran', isi: riwayatLamaran });
   bagian.push({
     kunci: 'kontak',
     isi: (
