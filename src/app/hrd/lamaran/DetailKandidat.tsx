@@ -14,6 +14,7 @@
  * dengan baris tabel (`tindakanBaris`), jadi aturan "kapan boleh" tetap satu.
  */
 
+import Link from 'next/link';
 import { useState } from 'react';
 import { tabLamaranLabel } from '@/lib/labels';
 import { LABEL_ALASAN_TIDAK_LOLOS } from '@/lib/alasan-tidak-lolos';
@@ -169,6 +170,15 @@ export function DetailKandidat({
               <JudulKecil>Catatan HRD</JudulKecil>
               <p className="m-0 whitespace-pre-line text-isi text-jendela-isi">{catatan}</p>
             </div>
+          )}
+          {it.testSessionId && (
+            // 9j Tahap 9: halaman sesi (penawaran, masuk kerja, hasil per tahap) tetap
+            // bisa dibuka dari Detail kandidat di tahap mana pun.
+            <p className="m-0 text-isi">
+              <Link href={`/hrd/sessions/${it.testSessionId}?dari=lamaran`} className={KELAS_TAUTAN_JENDELA}>
+                Buka halaman sesi ↗
+              </Link>
+            </p>
           )}
           {gantiLink}
         </div>

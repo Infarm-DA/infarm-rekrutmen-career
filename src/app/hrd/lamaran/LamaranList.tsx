@@ -95,6 +95,7 @@ import { BilahTindakanMassal, kelasTombolBilah } from '../_ui/BilahTindakanMassa
 import { JUDUL_KHUSUS, KOLOM_PAKEM, LEBAR_TABEL_CSS, lebarCss, type IsiKolomKhusus } from '@/lib/kerangka-tabel';
 import { Lencana } from '../_ui/Lencana';
 import { DetailKandidat } from './DetailKandidat';
+import { JendelaLinkTes } from '../_ui/JendelaLinkTes';
 import { ChipSaring } from '../_ui/Chip';
 import { KELAS_KARTU } from '../_ui/Kartu';
 import { KELAS_TABEL } from '../_ui/Tabel';
@@ -1628,6 +1629,30 @@ export default function LamaranList({
    * sama-sama terpenuhi — tombol yang muncul di tempat yang salah DIPAKAI di
    * tempat yang salah.
    */
+  /** Penegasan "Kirim ulang undangan tes" — dipanggil jendela Link tes (sama dengan butir lama). */
+  function tanyaKirimUlang(it: LamaranItem) {
+    setTanyaKirim({
+              judul: 'Kirim ulang undangan tes?',
+              // P4 (24 November 2026): bunyi suratnya dipilih server dengan
+              // `tinggalTesTeknis()` — penegasannya menyebut surat yang SAMA.
+              jenisSurat: it.tinggalTesTeknis ? 'undangan tes teknis' : 'undangan psikotes',
+              penerima: [penerimaDari(it)],
+              catatan: (
+                <>
+                  <strong>Linknya tetap yang lama</strong>, tidak ada link baru. Surat dikirim ke
+                  alamat yang tercatat sekarang, termasuk yang baru dibetulkan lewat “Detail kandidat → Edit”.
+                  {it.riwayatUndangan && (
+                    <span className="mt-1 block">
+                      Undangan sudah dikirim {it.riwayatUndangan.kali} kali.
+                      {it.riwayatUndangan.terakhir && ` Terakhir ${tanggalJamWib(it.riwayatUndangan.terakhir)} WIB.`}
+                    </span>
+                  )}
+                </>
+              ),
+              jalankan: () => void kirimUlangUndangan(it),
+            });
+  }
+
   function tindakanBaris(it: LamaranItem): ButirTindakan[] {
     const sedang = busy === it.id;
     const bolehDiTab = (t: Tindakan) => TINDAKAN_TAB[it.tab].includes(t);
@@ -1817,27 +1842,23 @@ export default function LamaranList({
     // Perpanjang link (9h butir 1, 30 Oktober 2026) — menggantikan "Buka
     // kembali": link aktif DAN kedaluwarsa, selama kandidat belum selesai.
     // Server yang menjaga (`perpanjangSesi()`); jendelanya menyebut sebabnya.
-    if (
-      it.testSessionId &&
-      bolehDiTab('PERPANJANG') &&
-      // P2 (24 November 2026): di tab Tes teknis (alur lama) psikotesnya sudah
-      // diputuskan — Perpanjang SESI cuma ditolak "hubungi administrator" atau
-      // membuka psikotes yang tidak diminta. Yang diperpanjang di sana tautan tes teknis.
-      it.tab !== 'TES_TEKNIS' &&
-      (it.keadaan === 'MENUNGGU_KANDIDAT' || it.keadaan === 'SURAT_TERTAHAN' || it.keadaan === 'KEDALUWARSA' || it.keadaan === 'LINK_BARU_BELUM_DIKIRIM')
-    ) {
-      tambah('PERPANJANG', it.keadaan === 'KEDALUWARSA', (kelas) => (
+    /* "Link tes…" (mockup M-04, 27 Nov 2026) — SATU butir menggantikan Perpanjang
+       link · Salin link · Kirim ulang undangan. Syarat tiap bagiannya sama persis
+       dengan butir lamanya; jendelanya hanya menampilkan bagian yang berlaku. */
+    const linkMenunggu = (it.keadaan === 'MENUNGGU_KANDIDAT' || it.keadaan === 'SURAT_TERTAHAN' || it.keadaan === 'KEDALUWARSA' || it.keadaan === 'LINK_BARU_BELUM_DIKIRIM');
+    const bolehPerpanjangLink =
+      Boolean(it.testSessionId) && bolehDiTab('PERPANJANG') && it.tab !== 'TES_TEKNIS' && linkMenunggu;
+    const bolehSalinLink = Boolean(it.testSessionId) && bolehDiTab('LIHAT_LINK') && linkMenunggu;
+    const bolehKirimUlangLink =
+      Boolean(it.testSessionId) && it.undanganPernahDikirim && it.keadaan !== 'LINK_BARU_BELUM_DIKIRIM' && bolehDiTab('KIRIM_ULANG');
+    if (bolehPerpanjangLink || bolehSalinLink || bolehKirimUlangLink) {
+      tambah('LINK_TES', it.keadaan === 'KEDALUWARSA', (kelas) => (
         <button
-          onClick={() =>
-            setPerpanjangFor({
-              sasaran: { jenis: 'SESI', sessionId: it.testSessionId! },
-              nama: it.applicantName ?? it.applicantEmail,
-              tenggatLama: null,
-            })
-          }
+          onClick={() => setLinkTesFor({ it, perpanjang: bolehPerpanjangLink, kirimUlang: bolehKirimUlangLink })}
+          disabled={busy === `ulang-${it.id}`}
           className={kelas}
         >
-          Perpanjang link
+          {busy === `ulang-${it.id}` ? 'Mengirim…' : it.keadaan === 'KEDALUWARSA' ? 'Perpanjang link' : 'Link tes…'}
         </button>
       ));
     }
@@ -1912,17 +1933,6 @@ export default function LamaranList({
      */
     // Hanya selama linknya masih ditunggu kandidat — keadaan yang sama dengan
     // "Perpanjang link" (10 November 2026).
-    if (
-      it.testSessionId &&
-      bolehDiTab('LIHAT_LINK') &&
-      (it.keadaan === 'MENUNGGU_KANDIDAT' || it.keadaan === 'SURAT_TERTAHAN' || it.keadaan === 'KEDALUWARSA' || it.keadaan === 'LINK_BARU_BELUM_DIKIRIM')
-    ) {
-      tambah('LIHAT_LINK', false, (kelas) => (
-        <button onClick={() => bukaJendelaLink(it)} className={kelas}>
-          Salin link
-        </button>
-      ));
-    }
     /* Link diganti lewat "Sesuaikan tes" dan yang baru belum sampai (H7c):
        inilah tindakan utamanya, membuka jendela kirim link BARU yang sama
        dengan sesudah Sesuaikan tes. Lencana merahnya lepas sendiri begitu
@@ -1976,43 +1986,6 @@ export default function LamaranList({
      */
     // Putaran 4: selama link baru BELUM dikirim, "Kirim ulang undangan" tidak
     // ditawarkan — link lamanya sudah mati, dan tombol utamanya "Kirim link baru".
-    if (
-      it.testSessionId &&
-      it.undanganPernahDikirim &&
-      it.keadaan !== 'LINK_BARU_BELUM_DIKIRIM' &&
-      bolehDiTab('KIRIM_ULANG')
-    ) {
-      tambah('KIRIM_ULANG', false, (kelas) => (
-        <button
-          onClick={() =>
-            setTanyaKirim({
-              judul: 'Kirim ulang undangan tes?',
-              // P4 (24 November 2026): bunyi suratnya dipilih server dengan
-              // `tinggalTesTeknis()` — penegasannya menyebut surat yang SAMA.
-              jenisSurat: it.tinggalTesTeknis ? 'undangan tes teknis' : 'undangan psikotes',
-              penerima: [penerimaDari(it)],
-              catatan: (
-                <>
-                  <strong>Linknya tetap yang lama</strong>, tidak ada link baru. Surat dikirim ke
-                  alamat yang tercatat sekarang, termasuk yang baru dibetulkan lewat “Detail kandidat → Edit”.
-                  {it.riwayatUndangan && (
-                    <span className="mt-1 block">
-                      Undangan sudah dikirim {it.riwayatUndangan.kali} kali.
-                      {it.riwayatUndangan.terakhir && ` Terakhir ${tanggalJamWib(it.riwayatUndangan.terakhir)} WIB.`}
-                    </span>
-                  )}
-                </>
-              ),
-              jalankan: () => void kirimUlangUndangan(it),
-            })
-          }
-          disabled={busy === `ulang-${it.id}`}
-          className={kelas}
-        >
-          {busy === `ulang-${it.id}` ? 'Mengirim…' : 'Kirim ulang undangan'}
-        </button>
-      ));
-    }
     /* PRESCREENING (20 Oktober 2026) — tab Lolos CV. Kirim → menunggu →
        tinjau. "Kirim ulang" menerbitkan tautan baru dan mematikan yang lama;
        yang kedaluwarsa dibuka kembali tanpa tautan baru. */
@@ -2765,6 +2738,8 @@ export default function LamaranList({
    * dikirim ke browser tidak bisa terbaca dari sumber halaman oleh siapa pun
    * yang kebetulan membukanya.
    */
+  /** Jendela "Link tes" (mockup M-04). */
+  const [linkTesFor, setLinkTesFor] = useState<{ it: LamaranItem; perpanjang: boolean; kirimUlang: boolean } | null>(null);
   const [linkFor, setLinkFor] = useState<string | null>(null);
   const [linkIsi, setLinkIsi] = useState<string | null>(null);
   const [linkError, setLinkError] = useState<string | null>(null);
@@ -6100,6 +6075,42 @@ export default function LamaranList({
         />
       )}
 
+      {/* ------------------------------------------------ Link tes (M-04) */}
+      {linkTesFor && linkTesFor.it.testSessionId && (() => {
+        const it = linkTesFor.it;
+        return (
+          <JendelaLinkTes
+            sesiId={it.testSessionId!}
+            nama={it.applicantName ?? it.applicantEmail}
+            sub={[posisiDari(it), tabLamaranLabel[it.tab].text].filter(Boolean).join(' · ')}
+            keadaan={it.lencana ? LABEL_LENCANA[it.lencana] : 'Menunggu kandidat'}
+            ringkas={
+              [
+                it.tesTotal > 0 ? `${it.tesSelesai} dari ${it.tesTotal} tes selesai` : null,
+                it.linkDikirimPada ? `dikirim ${tanggalJamWib(it.linkDikirimPada)} WIB` : null,
+              ]
+                .filter(Boolean)
+                .join(' · ') || null
+            }
+            bolehPerpanjang={linkTesFor.perpanjang}
+            kirimUlang={
+              linkTesFor.kirimUlang
+                ? () => {
+                    setLinkTesFor(null);
+                    tanyaKirimUlang(it);
+                  }
+                : null
+            }
+            tutup={(kabar) => {
+              setLinkTesFor(null);
+              if (kabar) {
+                setNotice(kabar);
+                router.refresh();
+              }
+            }}
+          />
+        );
+      })()}
       {/* ------------------------------------------------ Perpanjang link (9h) */}
       {perpanjangFor && (
         <JendelaPerpanjang

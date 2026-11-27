@@ -637,7 +637,9 @@ console.log('\nPerpanjang link (9h):');
   benar('ganti link: alasan pendek → ditolak', periksaGantiLink({ admin: true, alasan: 'bocor' }) !== null);
   benar('route: GANTI_LINK diperiksa peran guard sebelum menulis', rS.includes("periksaGantiLink({ admin: user.role === 'ADMIN'") && rS.indexOf('periksaGantiLink({') < rS.indexOf("case 'GANTI_LINK'"));
   { const g = rS.slice(rS.indexOf("case 'GANTI_LINK'"), rS.indexOf("case 'LIHAT_LINK'")); benar('route: GANTI_LINK memakai reissueSessionLink (link lama mati, lencana menyala) dan mencatat alasan', g.includes('reissueSessionLink(') && g.includes('Alasan:')); }
-  benar('Detail kandidat: Ganti link hanya untuk admin', ll.includes('adminSaya && rincianLamaran.testSessionId && ('));
+  // Detail kandidat dirombak (mockup M-02, 27 Nov 2026): GantiLink diserahkan sebagai
+  // `gantiLink`, tetap hanya kalau `adminSaya` dan ada sesi.
+  benar('Detail kandidat: Ganti link hanya untuk admin', /gantiLink=\{\s*adminSaya && sesi \? \(/.test(ll) && ll.includes('<GantiLink'));
   const gl = readFileSync('src/app/hrd/_ui/GantiLink.tsx', 'utf8');
   benar('Ganti link: konfirmasi sebelum jalan, Salin, kirim ulang', gl.includes('Ya, ganti link') && gl.includes("'Salin'") && gl.includes('Kirim ulang ke kandidat'));
   // Riwayat per sesi di Detail kandidat (9i butir 10).
@@ -995,7 +997,7 @@ void ujiAntreanSimpan().then(ujiAntreanUrut).then(ujiKirimSesudahAntrean).then((
   benar('hasil wawancara tidak lagi dicatat di halaman sesi (jalan "Hasil: Tidak lolos" hilang)', !tp.includes("action: 'INTERVIEW_OUTCOME'"));
   benar('"Batalkan sesi" disembunyikan untuk tab Interview', hs.includes("tanpaBatal={posisiTab?.tab === 'INTERVIEW'}") && sa.includes('{!tanpaBatal && ('));
   benar('panel penawaran/masuk kerja hanya Offering & Bergabung (+ data lama)', hs.includes("posisiTab?.tab === 'OFFERING' ||") && hs.includes("posisiTab?.tab === 'BERGABUNG' ||"));
-  benar('halaman sesi tetap bisa dibuka lewat Detail kandidat', ll.includes('<Baris label="Halaman sesi">'));
+  benar('halaman sesi tetap bisa dibuka lewat Detail kandidat', readFileSync('src/app/hrd/lamaran/DetailKandidat.tsx', 'utf8').includes('/hrd/sessions/${it.testSessionId}?dari=lamaran'));
   // 9j Tahap 10: jendela jadwal lama di Progress rekrutmen DIBUANG (tidak ada
   // pemanggilnya sejak Tahap 5–6) — pembacanya kedua jendela di atas.
   benar('jendela jadwal lama dibuang dari Progress rekrutmen', !existsSync('src/app/hrd/_ui/JadwalInterview.tsx') && !ll.includes('bukaJadwal('));

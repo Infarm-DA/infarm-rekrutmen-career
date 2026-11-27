@@ -2789,11 +2789,16 @@ console.log('\nKolom Status: tidak ada penanda yang hilang diam-diam:');
   sesuai('P1: kalimat penolakan sesuai keputusan', PESAN_TAUTAN_TEKNIS_LAMA, 'Tes teknisnya sudah dikirim lewat tautan lama. Tinjau atau perpanjang tautan itu.');
 
   // P2 — Perpanjang SESI tidak di tab Tes teknis; tautan /s bertulisan sendiri.
-  const blokSesi = ll.slice(ll.indexOf("bolehDiTab('PERPANJANG') &&"), ll.indexOf("sasaran: { jenis: 'SESI'"));
+  // Sejak jendela "Link tes…" (mockup M-04, 27 Nov 2026) syarat Perpanjang SESI = `bolehPerpanjangLink`.
+  const blokSesi = ll.slice(ll.indexOf('const bolehPerpanjangLink'), ll.indexOf('const bolehSalinLink'));
   sesuai('P2: Perpanjang link SESI tidak ditawarkan di tab Tes teknis (alur lama)', blokSesi.includes("it.tab !== 'TES_TEKNIS'"), true);
   const blokTautan = ll.slice(ll.indexOf("tambah('PERPANJANG_TAUTAN_TEKNIS'"), ll.lastIndexOf('Perpanjang tautan tes teknis') + 40);
   sesuai('P2: butir tautan /s berkunci & bertulisan sendiri ("Perpanjang tautan tes teknis")', blokTautan.includes("sebutan: 'tautan tes teknis'") && blokTautan.includes('Perpanjang tautan tes teknis'), true);
-  sesuai('P2: tidak ada lagi dua butir berkunci PERPANJANG yang sama', (ll.match(/tambah\('PERPANJANG',/g) ?? []).length, 1);
+  sesuai(
+    'P2: Perpanjang SESI hanya lewat SATU butir "Link tes…"',
+    `${(ll.match(/tambah\('LINK_TES',/g) ?? []).length}/${(ll.match(/tambah\('PERPANJANG',/g) ?? []).length}`,
+    '1/0',
+  );
 
   // P3a — hanya yang jatuh ke Tidak lolos karena tanggal, bukan karena keputusan.
   const tanpaSesi = (u: LamaranUntukTab['ujian'], over: Partial<LamaranUntukTab> = {}) =>
