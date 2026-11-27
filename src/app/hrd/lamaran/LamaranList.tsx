@@ -94,6 +94,7 @@ import { kelasTombol } from '../_ui/Tombol';
 import { BilahTindakanMassal, kelasTombolBilah } from '../_ui/BilahTindakanMassal';
 import { JUDUL_KHUSUS, KOLOM_PAKEM, LEBAR_TABEL_CSS, lebarCss, type IsiKolomKhusus } from '@/lib/kerangka-tabel';
 import { Lencana } from '../_ui/Lencana';
+import { DetailKandidat } from './DetailKandidat';
 import { ChipSaring } from '../_ui/Chip';
 import { KELAS_KARTU } from '../_ui/Kartu';
 import { KELAS_TABEL } from '../_ui/Tabel';
@@ -4946,16 +4947,27 @@ export default function LamaranList({
           // (permintaan HRD 21 Oktober, sempat dibalik putaran 3), lowongan di
           // baris kecil. Saat menyunting judulnya "Edit data", nama turun ke
           // baris kecil — supaya jelas jendelanya sedang mengubah, bukan membaca.
-          lebar="kerja"
+          lebar={sunting ? 'kerja' : 'ulang'}
           judul={sunting ? 'Edit data' : (rincianLamaran.applicantName ?? rincianLamaran.applicantEmail ?? 'Detail kandidat')}
           keterangan={
             <>
-              {(sunting
-                ? [rincianLamaran.applicantName ?? rincianLamaran.applicantEmail, posisiDari(rincianLamaran)]
-                : [posisiDari(rincianLamaran)]
-              )
-                .filter(Boolean)
-                .join(' · ')}
+              {sunting ? (
+                [rincianLamaran.applicantName ?? rincianLamaran.applicantEmail, posisiDari(rincianLamaran)].filter(Boolean).join(' · ')
+              ) : (
+                // Kepala Detail kandidat (mockup M-02): posisi · tahap · sumber.
+                <span className="mt-1 flex flex-wrap items-center gap-1.5">
+                  {posisiDari(rincianLamaran) ?? (
+                    <>
+                      <span className="text-amber-800">{rincianLamaran.positionApplied ?? 'posisi belum ada'}</span>
+                      <Lencana nada="amber">belum dipetakan</Lencana>
+                    </>
+                  )}
+                  <Lencana nada={['TIDAK_LOLOS', 'MENGUNDURKAN_DIRI', 'CADANGAN'].includes(rincianLamaran.tab) ? 'netral' : 'hijau'}>
+                    {tabLamaranLabel[rincianLamaran.tab].text}
+                  </Lencana>
+                  <Lencana nada="netral">{sebutanSumber(rincianLamaran.source, rincianLamaran.sourceLain)}</Lencana>
+                </span>
+              )}
               {sunting && <span className="block">Tahap, tes, dan jawaban kandidat tidak bisa diubah di sini.</span>}
             </>
           }
@@ -5001,254 +5013,74 @@ export default function LamaranList({
               }}
             />
           ) : (
-          <div className="space-y-4">
-            {/* Dua bidang (21 Oktober 2026, permintaan HRD): keterangan lamaran
-                bertumpuk di kiri, BERKAS TERLAMPIR sendirian di kanan — nama
-                berkas yang panjang tidak lagi menyela urutan keterangan. */}
-            <div className="grid gap-4 rounded-xl border border-jendela-garis-kartu bg-jendela-latar p-4 text-isi sm:grid-cols-2">
-            <dl className="grid content-start gap-3">
-              <Baris label="Alamat email">{rincianLamaran.applicantEmail}</Baris>
-              <Baris label="Nomor telepon">
-                {rincianLamaran.phone ?? <span className="text-zinc-400">tidak tercatat</span>}
-              </Baris>
-
-              {/* Hanya ada setelah link dibuat — sebelum itu konsepnya belum
-                  berlaku, dan "—" pada semua lamaran yang belum discreening
-                  cuma jadi derau. */}
-              {rincianLamaran.testSessionId && (
-                <Baris label="Data diri kandidat">
-                  {rincianLamaran.kandidat ? (
-                    rincianLamaran.kandidat.nama
-                  ) : (
-                    <span className="text-zinc-400">belum diisi kandidat</span>
-                  )}
-                </Baris>
-              )}
-              {/* 9j Tahap 9: halaman sesi (penawaran, masuk kerja, riwayat, hasil
-                  tes per tahap) tetap bisa dibuka dari sini di tahap mana pun. */}
-              {rincianLamaran.testSessionId && (
-                <Baris label="Halaman sesi">
-                  <Link href={`/hrd/sessions/${rincianLamaran.testSessionId}?dari=lamaran`} className="font-medium text-jendela-hijau hover:text-brand-750">
-                    Buka halaman sesi
-                  </Link>
-                </Baris>
-              )}
-
-              {rincianLamaran.screening && (
-                // T059: baris ini membaca tautan FORM (formulir data diri), bukan screening WA.
-                <Baris label="Formulir data diri">
-                  {(() => {
-                    const pil = (
-                      <Pil
-                        {...keadaanLabel[
-                          keadaanScreening(
-                            {
-                              status: rincianLamaran.screening.status,
-                              expiresAt: new Date(rincianLamaran.screening.expiresAt),
-                              firstAccessAt: rincianLamaran.screening.firstAccessAt
-                                ? new Date(rincianLamaran.screening.firstAccessAt)
-                                : null,
-                            },
-                            new Date(),
-                          )
-                        ]}
-                      />
-                    );
-                    // Sudah diisi → satu klik membuka jawabannya (26 Nov 2026):
-                    // jendela Tinjau hasil langsung di tab Formulir data diri.
-                    // Tanpa sesi (link formulir dikirim sebelum jadwal ada): jendela
-                    // Tinjau jawaban, dengan tampilan formulir yang sama.
-                    const sesi = rincianLamaran.testSessionId;
-                    const tautanId = rincianLamaran.screening.id;
-                    if (rincianLamaran.screening.status !== 'SETUJU') return pil;
-                    return (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setRincianFor(null);
-                          if (sesi) void bukaHasil(sesi, rincianLamaran.tab, false, true);
-                          else void bukaTinjauan(tautanId);
-                        }}
-                        title="Buka jawaban formulir data diri"
-                        className="inline-flex items-center gap-1.5 rounded-md hover:opacity-80"
-                      >
-                        {pil}
-                        <span className="text-isi font-medium text-brand-700 underline-offset-2 hover:underline">Lihat jawaban →</span>
-                      </button>
-                    );
-                  })()}
-                </Baris>
-              )}
-
-              {/**
-               * DARI MANA kandidatnya datang — bukan bagaimana lamarannya masuk.
-               *
-               * Ditampilkan di sini, bukan sebagai kolom tabel: pertanyaannya
-               * ("saluran mana yang layak dibayar") dibaca sesekali sambil
-               * menelusuri satu orang, bukan sambil memindai daftar. Satu kolom
-               * lagi di tabel yang sudah selebar ini justru mempersempit kolom
-               * yang memang dipakai setiap hari.
-               */}
-              <Baris label="Sumber">
-                <Pil
-                  text={sebutanSumber(rincianLamaran.source, rincianLamaran.sourceLain)}
-                  cls={warnaSumber[rincianLamaran.source]}
-                />
-              </Baris>
-
-              {/* Alasan tidak lolos (26 Oktober 2026): kode dari dropdown; baris
-                  lama tanpa kode menampilkan teks bebasnya apa adanya. */}
-              {rincianLamaran.tab === 'TIDAK_LOLOS' && (
-                <Baris label="Alasan tidak lolos">
-                  {rincianLamaran.alasanTidakLolos ? (
-                    <>
-                      {LABEL_ALASAN_TIDAK_LOLOS[rincianLamaran.alasanTidakLolos]}
-                      {rincianLamaran.tahapKeluar && (
-                        <span className="text-jendela-abu">
-                          {' '}
-                          · gugur di {tabLamaranLabel[rincianLamaran.tahapKeluar].text}
-                        </span>
-                      )}
-                    </>
-                  ) : rincianLamaran.golonganAlasan === 'SESI_DIBATALKAN' ? (
-                    <>
-                      {LABEL_SARING_ALASAN.SESI_DIBATALKAN}
-                      {rincianLamaran.keluarAlasan && (
-                        <span className="text-jendela-abu"> — {rincianLamaran.keluarAlasan}</span>
-                      )}
-                    </>
-                  ) : rincianLamaran.keluarAlasan || rincianLamaran.note ? (
-                    <span>
-                      {rincianLamaran.keluarAlasan ?? rincianLamaran.note}{' '}
-                      <span className="text-jendela-abu">(teks lama)</span>
-                    </span>
-                  ) : (
-                    <span className="text-zinc-400">tidak tercatat</span>
-                  )}
-                </Baris>
-              )}
-              {/* Catatan HRD pindah ke sini dari baris tambahan di bawah tabel (tabel pakem
-                  9j): baris tabel tingginya tetap, jadi catatan dibaca di Detail. */}
-              {rincianLamaran.note && (
-                <Baris label="Catatan" penuh>
-                  <span className="whitespace-pre-line">{rincianLamaran.note}</span>
-                </Baris>
-              )}
-
-              {/* Tiga keadaan yang berbeda artinya, jadi tidak boleh
-                  diseragamkan jadi satu tanda hubung. */}
-              {/* T068: lamaran ketikan tidak "ditarik" dari email — dicatat HRD. */}
-              <Baris label={rincianLamaran.source === 'EMAIL' ? 'Ditarik oleh' : 'Dicatat oleh'}>
-                {rincianLamaran.importedBy ? (
-                  rincianLamaran.importedBy
-                ) : rincianLamaran.importedAt ? (
-                  <span className="text-jendela-abu">otomatis (terjadwal)</span>
-                ) : (
-                  <span className="text-zinc-400">tidak tercatat</span>
-                )}
-              </Baris>
-
-              {/* Subjek ditulis UTUH di sini, tidak dipotong. Itu gunanya
-                  pindah ke jendela: di dalam sel tabel ia terpotong seukuran
-                  kolomnya, padahal dari subjek itulah posisi yang dilamar
-                  dibaca kalau lowongannya belum dipetakan. */}
-              <Baris label="Subjek">
-                {rincianLamaran.subject ?? <span className="text-zinc-400">—</span>}
-              </Baris>
-            </dl>
-
-            <dl className="grid content-start gap-3">
-              {/**
-               * Nama berkas UTUH, dan di sinilah tempatnya.
-               *
-               * Di tabel namanya dipotong — harus, karena nama kiriman pelamar
-               * bisa sepanjang apa pun dan kolom yang mengikutinya akan menabrak
-               * kolom sebelahnya. Tapi nama yang dipotong tanpa satu pun tempat
-               * membaca sisanya bukan penyempitan, itu keterangan yang hilang:
-               * satu pelamar bisa mengirim beberapa berkas yang dua puluh huruf
-               * pertamanya sama persis.
-               *
-               * Tooltip di tabel tidak cukup jadi satu-satunya jalan — ia tidak
-               * ada sama sekali di layar sentuh.
-               */}
-              <Baris label="Berkas terlampir">
-                {rincianLamaran.attachments.length === 0 ? (
-                  <span className="text-zinc-400">tidak ada lampiran</span>
-                ) : (
-                  <ul className="space-y-1">
-                    {rincianLamaran.attachments.map((a) => {
-                      // Bisa diklik, sama seperti keping di tabel (21 Oktober
-                      // 2026): sejak lebih dari dua berkas hanya terdaftar di
-                      // sini, jendela ini satu-satunya jalan membukanya. Alamat
-                      // & aturannya sama dengan `Lampiran` — PDF di tab baru,
-                      // sisanya langsung turun; berkas dari sumber lain tidak.
-                      const alamat = `/api/hrd/lamaran/${rincianLamaran.id}/lampiran/${a.id}`;
-                      return (
-                        <li key={a.id} className="flex flex-wrap items-baseline gap-x-2">
-                          {/* Dibungkus, bukan dipotong: di jendela ini ruangnya ada. */}
-                          {a.dariEmail ? (
-                            <a
-                              href={a.bisaDilihat ? `${alamat}?tampil=1` : alamat}
-                              target={a.bisaDilihat ? '_blank' : undefined}
-                              rel={a.bisaDilihat ? 'noreferrer noopener' : undefined}
-                              title={a.bisaDilihat ? 'Buka di tab baru' : 'Unduh'}
-                              className="break-all text-jendela-hijau transition hover:text-brand-750"
-                            >
-                              {a.filename}
-                            </a>
-                          ) : (
-                            <span className="break-all">{a.filename}</span>
-                          )}
-                          <span className="shrink-0 text-meta text-jendela-abu">
-                            {ukuran(a.sizeBytes)}
-                            {a.dariEmail ? '' : ' · buka di sumbernya'}
-                          </span>
-                          {a.dariEmail && a.bisaDilihat && (
-                            <a
-                              href={alamat}
-                              title="Unduh berkas"
-                              aria-label={`Unduh ${a.filename}`}
-                              className="self-center text-zinc-400 transition hover:text-brand-750"
-                            >
-                              <IconUnduh className="h-3.5 w-3.5" />
-                            </a>
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </Baris>
-            </dl>
-            </div>
-
-            {/* Ganti link (9i butir 9) — khusus admin, hanya kalau ada link psikotes. */}
-            {adminSaya && rincianLamaran.testSessionId && (
-              <section>
-                <p className="mb-1 text-meta font-medium text-tinta-redup">Link psikotes</p>
-                <GantiLink
-                  key={rincianLamaran.testSessionId}
-                  sesiId={rincianLamaran.testSessionId}
-                  nama={rincianLamaran.applicantName ?? rincianLamaran.applicantEmail}
-                  sesudah={() => router.refresh()}
-                  kirimUlang={() => {
-                    const it = rincianLamaran;
-                    setRincianFor(null);
-                    setKirimFor({ jenis: 'PSIKOTES', ids: [it.id], ulang: { nama: it.applicantName ?? it.applicantEmail } });
+            (() => {
+              /* Detail kandidat (mockup M-02 · M-03 · M-05, 27 Nov 2026). Tombol tahap =
+                 tombol utama baris tabel (`tindakanBaris`) — satu aturan "kapan boleh".
+                 Jendela ini ditutup SESUDAH tombolnya bekerja (fase bubble) — kalau
+                 ditutup di fase capture, React menggambar ulang lebih dulu dan tombolnya
+                 hilang sebelum onClick-nya jalan (diuji 27 Nov 2026). */
+              const it = rincianLamaran;
+              const butir = tindakanBaris(it);
+              const tutup = () => setRincianFor(null);
+              const bungkus = (b: ButirTindakan | undefined, varian: 'utama' | 'sekunder') =>
+                b ? (
+                  <span onClick={tutup} className="contents">
+                    {b.gambar(tombolJendelaKecil(varian))}
+                  </span>
+                ) : null;
+              const tahap = butir.find((b) => b.utama && b.grup === 'lain');
+              const pembatal = butir.find((b) => ['BATAL_CADANGAN', 'BATAL_MUNDUR', 'BATAL_TOLAK_TAWARAN'].includes(b.kunci));
+              const sesi = it.testSessionId;
+              return (
+                <DetailKandidat
+                  it={it}
+                  isiEmail={isiEmail?.id === it.id ? isiEmail.isi : undefined}
+                  tombolTahap={bungkus(tahap, 'utama')}
+                  tombolStatus={bungkus(pembatal, 'sekunder')}
+                  aksi={{
+                    lihatFormulir:
+                      it.screening?.status === 'SETUJU'
+                        ? () => {
+                            const tautanId = it.screening!.id;
+                            tutup();
+                            if (sesi) void bukaHasil(sesi, it.tab, false, true);
+                            else void bukaTinjauan(tautanId);
+                          }
+                        : undefined,
+                    lihatHasil: sesi
+                      ? () => {
+                          tutup();
+                          void bukaHasil(sesi, it.tab);
+                        }
+                      : undefined,
+                    lihatPrescreening: it.prescreening
+                      ? () => {
+                          const tautanId = it.prescreening!.id;
+                          tutup();
+                          void bukaTinjauan(tautanId);
+                        }
+                      : undefined,
                   }}
-                />
-              </section>
-            )}
-
-            {/* Riwayat tindakan per sesi (9i butir 10) — semua HRD. */}
-            {rincianLamaran.testSessionId && (
-              <RiwayatSesi key={`riwayat-${rincianLamaran.testSessionId}`} sesiId={rincianLamaran.testSessionId} />
-            )}
-
-            {/* Lamaran lain dari email yang sama (13 November 2026). Hanya muncul
-                kalau ada. Tiap baris melompat ke tab & halaman lamaran itu, dan
-                jendelanya ditutup lebih dulu — jendela yang menunjuk lamaran
-                di halaman lain tidak bisa diterangkan isinya. */}
+                  riwayat={sesi ? <RiwayatSesi key={`riwayat-${sesi}`} sesiId={sesi} polos /> : null}
+                  gantiLink={
+                    adminSaya && sesi ? (
+                      <section>
+                        <p className="m-0 mb-1 text-meta font-medium text-tinta-redup">Link psikotes · khusus admin</p>
+                        <GantiLink
+                          key={sesi}
+                          sesiId={sesi}
+                          nama={it.applicantName ?? it.applicantEmail}
+                          sesudah={() => router.refresh()}
+                          kirimUlang={() => {
+                            tutup();
+                            setKirimFor({ jenis: 'PSIKOTES', ids: [it.id], ulang: { nama: it.applicantName ?? it.applicantEmail } });
+                          }}
+                        />
+                      </section>
+                    ) : null
+                  }
+                  lamaranLain={
+                    <>
             {rincianLamaran.lamaranLain.length > 0 &&
               (() => {
                 const r = ringkasGanda(rincianLamaran.lamaranLain)!;
@@ -5310,47 +5142,11 @@ export default function LamaranList({
                   </div>
                 );
               })()}
-
-            {/* Skema sudah disaring saat disimpan; diperiksa lagi di sini
-                supaya baris lama atau yang masuk lewat jalur lain tetap tidak
-                bisa menanam alamat `javascript:` di halaman HRD. */}
-            {rincianLamaran.sourceUrl && /^https?:\/\//i.test(rincianLamaran.sourceUrl) && (
-              <a
-                href={rincianLamaran.sourceUrl}
-                target="_blank"
-                rel="noreferrer noopener"
-                className="inline-block text-meta font-medium text-jendela-hijau underline"
-              >
-                Buka di {LABEL_SUMBER[rincianLamaran.source]} ↗
-              </a>
-            )}
-
-            {isiEmail?.id !== rincianLamaran.id ? (
-              <p className="text-meta text-jendela-abu">Memuat isi email…</p>
-            ) : isiEmail.isi === 'GAGAL' ? (
-              <p className="text-meta text-jendela-merah">
-                Isi email gagal dimuat. Tutup lalu buka lagi jendela ini.
-              </p>
-            ) : isiEmail.isi ? (
-              <div>
-                <p className="mb-1 text-meta font-medium text-tinta-redup">
-                  Isi email
-                </p>
-                <pre className="max-h-80 overflow-auto whitespace-pre-wrap rounded-xl border border-jendela-garis-kartu bg-jendela-latar p-3 text-meta leading-relaxed text-jendela-isi">
-                  {isiEmail.isi}
-                </pre>
-              </div>
-            ) : (
-              // Dikatakan, bukan dihilangkan: baris yang hilang tidak bisa
-              // membedakan "suratnya memang tanpa isi" dari "isinya belum
-              // termuat".
-              <p className="text-meta text-jendela-abu">
-                {rincianLamaran.source === 'EMAIL'
-                  ? 'Surat ini tidak punya isi yang tersimpan.'
-                  : 'Lamaran ini diketik HRD, tanpa email asli.'}
-              </p>
-            )}
-          </div>
+                    </>
+                  }
+                />
+              );
+            })()
           )}
         </Modal>
       )}
