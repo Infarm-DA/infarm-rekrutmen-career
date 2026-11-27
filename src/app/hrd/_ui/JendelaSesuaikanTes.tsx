@@ -8,6 +8,7 @@ import { Bagian, Info, SebabMati, YangAkanTerjadi, tombolJendela, KELAS_ISIAN_JE
 import { kelasTombol } from './Tombol';
 import { Lencana } from './Lencana';
 import { PeringatanDuaHrd } from './PeringatanDuaHrd';
+import { KELAS_PERINGATAN } from './KotakPeringatan';
 import { PESAN_GAGAL_MEMUAT, PESAN_KONEKSI_PUTUS } from '@/lib/galat-klien';
 
 /**
@@ -44,7 +45,12 @@ type Pratinjau = {
   selesai: boolean;
   /** Masa berlaku link sudah lewat — untuk sesi selesai, tanggal baru wajib. */
   kedaluwarsa: boolean;
+  /** P6: sesi gabung, psikotes selesai semua, tes teknis belum dijawab (`tinggalTesTeknis()`). */
+  tesTeknisMenunggu: boolean;
 };
+
+/** P6 — kalimat persis dari keputusan pemilik 27 November 2026. */
+export const KALIMAT_TES_TEKNIS_TERKUNCI = 'Tes teknis kandidat ini akan terkunci lagi sampai tes baru selesai.';
 
 async function minta(sesiId: string, body: unknown) {
   const res = await fetch(`/api/hrd/sessions/${sesiId}`, {
@@ -333,6 +339,12 @@ export default function JendelaSesuaikanTes({
                 Berbeda dari paket lowongan: kandidat ini ditandai “tes disusun khusus”. Paket lowongannya tidak
                 berubah.
               </Info>
+            )}
+            {/* P6 (keputusan pemilik 27 November 2026): psikotes tambahan mengunci lagi
+                tes teknis yang sedang ditunggu (`gerbangTesTeknis`). Tombolnya tetap ada;
+                HRD cukup tahu sebelum menyimpan. */}
+            {data.tesTeknisMenunggu && (
+              <p className={`m-0 mt-2 p-3 text-isi ${KELAS_PERINGATAN}`}>{KALIMAT_TES_TEKNIS_TERKUNCI}</p>
             )}
             {rencana && rencana.tertahan.length > 0 && (
               <p className="mt-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-jendela-merah">

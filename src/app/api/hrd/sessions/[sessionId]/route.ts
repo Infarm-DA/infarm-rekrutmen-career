@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { isiTesSesi } from '@/lib/isi-tes-db';
-import { kirimUlangBerbunyiTesTeknis, naskahEmailTesTeknis } from '@/lib/undangan-tes-teknis';
+import { kirimUlangBerbunyiTesTeknis, naskahEmailTesTeknis, sesiTinggalTesTeknis } from '@/lib/undangan-tes-teknis';
 import { galatKlien, PESAN_GALAT_SERVER, PESAN_SESI_HABIS, PESAN_GAGAL_MENYIMPAN, pesanIsian } from '@/lib/galat-klien';
 import { HiringDecision, JenisSurat, ReviewAction } from '@prisma/client';
 import { z } from 'zod';
@@ -482,6 +482,8 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
         /** T012: semua tes selesai → jendela "Tambah tes"; linknya lewat → tanggal baru wajib. */
         selesai: session.status === 'COMPLETED',
         kedaluwarsa: session.expiresAt.getTime() <= Date.now(),
+        /** P6 (27 November 2026): tes teknis sedang ditunggu — psikotes tambahan menguncinya lagi. */
+        tesTeknisMenunggu: await sesiTinggalTesTeknis(params.sessionId),
       });
     } catch (error) {
       if (error instanceof SessionActionError) {

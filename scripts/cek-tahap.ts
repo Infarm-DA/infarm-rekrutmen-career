@@ -3104,7 +3104,11 @@ console.log('\nKolom Status: tidak ada penanda yang hilang diam-diam:');
   const blokUt = ut.slice(ut.indexOf('export async function undanganTerakhirSesi('), ut.indexOf('export async function kirimUlangBerbunyiTesTeknis('));
   sesuai('Server: undangan terakhir = PSIKOTES/UJIAN, terkirim/gagal/dimatikan/WA dibuka (antrean WA belum dibuka tidak dihitung)', blokUt.includes('StatusKiriman.TERKIRIM, StatusKiriman.GAGAL, StatusKiriman.DIMATIKAN, StatusKiriman.DIBUKA_WA') && !blokUt.includes('DISIAPKAN_WA,') && blokUt.includes("orderBy: { pada: 'desc' }"), true);
   sesuai('Server: aturan bunyi = bunyiUndanganTesTeknis()', ut.includes('return bunyiUndanganTesTeknis({ undanganTerakhir, tinggal });'), true);
-  sesuai('Kirim ulang undangan (route sesi) memakai aturan bunyi baru', rS.includes('await kirimUlangBerbunyiTesTeknis(params.sessionId)') && !rS.includes('sesiTinggalTesTeknis('), true);
+  // Hanya blok KIRIM_ULANG_UNDANGAN (27 November 2026): pratinjau "Ubah tes" (P6) di route yang
+  // sama memang memakai sesiTinggalTesTeknis() — yang dilarang di sini aturan lama untuk kirim ulang.
+  const awalKu = rS.indexOf("case 'KIRIM_ULANG_UNDANGAN'");
+  const blokKu = rS.slice(awalKu, rS.indexOf('      case ', awalKu + 10));
+  sesuai('Kirim ulang undangan (route sesi) memakai aturan bunyi baru', blokKu.includes('await kirimUlangBerbunyiTesTeknis(params.sessionId)') && !blokKu.includes('sesiTinggalTesTeknis('), true);
   sesuai('Surat belum terkirim (pengiriman.ts) memakai aturan bunyi baru', kir.includes('await kirimUlangBerbunyiTesTeknis(sesi.id)') && !kir.includes('sesiTinggalTesTeknis('), true);
   sesuai('Layar: penegasan memakai aturan yang sama, saringan status sama dengan server', hal.includes('? bunyiUndanganTesTeknis({') && hal.includes("status: { in: ['TERKIRIM', 'GAGAL', 'DIMATIKAN', 'DIBUKA_WA'] }"), true);
 
@@ -3142,6 +3146,17 @@ console.log('\nKolom Status: tidak ada penanda yang hilang diam-diam:');
   sesuai('Server: WA Tes teknis dibuka melepas lencana link baru (bersidik)', kirLib.includes("(b.jenis === 'PSIKOTES' || b.jenis === 'UJIAN') && b.testSessionId"), true);
   sesuai('Server: Ubah tes mengembalikan bunyi kirim ulang yang dihitung sesudahnya', rSesi.includes('tesTeknisSaja: out.sudahCocok || out.selesai ? false : await kirimUlangBerbunyiTesTeknis(params.sessionId)'), true);
   sesuai('Layar: penegasan sesudah Ubah tes membaca bunyi dari server', ll.includes("jenisSurat: hasil.tesTeknisSaja ? 'undangan tes teknis' : 'undangan psikotes'"), true);
+
+  // P6: kalimat amber di jendela Tambah tes — aturannya tinggalTesTeknis() (lewat sesiTinggalTesTeknis()).
+  const jst = readFileSync('src/app/hrd/_ui/JendelaSesuaikanTes.tsx', 'utf8');
+  sesuai('P6: kalimat persis', jst.includes("'Tes teknis kandidat ini akan terkunci lagi sampai tes baru selesai.'"), true);
+  sesuai('P6: tampil hanya kalau tes teknis menunggu', jst.includes('{data.tesTeknisMenunggu && ('), true);
+  sesuai('P6: server pratinjau = sesiTinggalTesTeknis()', rSesi.includes('tesTeknisMenunggu: await sesiTinggalTesTeknis(params.sessionId)'), true);
+  sesuai('P6: tinggal tes teknis = gabung + psikotes selesai + tes teknis menunggu', [
+    tinggalTesTeknis({ alur: 'GABUNG', attempts: [{ status: 'SUBMITTED' }], tesTeknis: { dijawab: false } }),
+    tinggalTesTeknis({ alur: 'GABUNG', attempts: [{ status: 'SUBMITTED' }], tesTeknis: { dijawab: true } }),
+    tinggalTesTeknis({ alur: 'GABUNG', attempts: [{ status: 'NOT_STARTED' }], tesTeknis: { dijawab: false } }),
+  ].join(), [true, false, false].join());
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
