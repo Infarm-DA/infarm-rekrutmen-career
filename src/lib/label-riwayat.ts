@@ -36,6 +36,10 @@ export const LABEL_RIWAYAT: Record<string, string> = {
   dicabut: 'Catatan tahap dicabut',
   tidak_hadir: 'Ditandai tidak hadir',
   tidak_hadir_dihapus: 'Tanda tidak hadir dihapus',
+  ditandai_ganda: 'Ditandai sebagai lamaran ganda',
+  batal_ganda: 'Tanda lamaran ganda dibatalkan',
+  hasil_lama_dipakai: 'Memakai hasil psikotes lamaran lama',
+  psikotes_ulang: 'Diminta psikotes ulang',
 };
 
 /**

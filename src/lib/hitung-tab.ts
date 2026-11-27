@@ -11,6 +11,7 @@ import {
   SessionStatus,
   StatusScreening,
 } from '@prisma/client';
+export { BUKAN_GANDA, SURAT_BUKAN_GANDA } from './ganda-saring';
 import { prisma } from '@/lib/prisma';
 import { paketTahapBanyak, paketTahapLowongan } from '@/lib/screening-paket';
 import { belumMenyentuhLinkTes, isAttemptFinished } from '@/lib/attempt-status';
@@ -184,12 +185,24 @@ const RINGKAS_CORONG = {
  * sebagai kotak merah, bukan sebagai orang yang hilang diam-diam.
  */
 const SUDAH_MASUK_CORONG = {
+  // Lamaran GANDA (27 November 2026) tidak pernah masuk corong — tidak ada di tab mana
+  // pun, tidak ada di angka mana pun. KOTAK_MASUK (NEW/IGNORED) juga tidak memuatnya,
+  // jadi keduanya tetap saling melengkapi atas seluruh lamaran BUKAN ganda.
+  status: { not: ApplicationStatus.GANDA },
   OR: [
     { testSessionId: { not: null } },
     { screenings: { some: {} } },
     { status: { notIn: [ApplicationStatus.NEW, ApplicationStatus.IGNORED] } },
   ],
 } satisfies Prisma.ApplicationWhereInput;
+
+/**
+ * Penjaga tipe: lamaran yang BUKAN ganda. Aturan tab (`tahapLamaran()`) tidak mengenal
+ * GANDA — lamaran ganda tidak punya tab. Setiap baris yang menuju `untukTab()` lewat sini.
+ */
+export function bukanGanda<T extends { status: ApplicationStatus }>(a: T): a is T & { status: Exclude<ApplicationStatus, 'GANDA'> } {
+  return a.status !== ApplicationStatus.GANDA;
+}
 
 /**
  * KOTAK MASUK — kebalikan tepat dari `SUDAH_MASUK_CORONG`: tanpa sesi, tanpa
@@ -215,7 +228,7 @@ export async function bacaCorongRingkas(
   /** Client transaksi — dipakai riwayat tahap (M2a) supaya terbaca di transaksi aksinya. */
   db: Prisma.TransactionClient = prisma,
 ) {
-  return db.application.findMany({
+  const baris = await db.application.findMany({
     /**
      * `tambahan` = saringan layar (posisi, 14 September 2026). Digabung lewat
      * `AND`, bukan disebar ke objeknya: `SUDAH_MASUK_CORONG` berisi `OR`, dan
@@ -225,6 +238,8 @@ export async function bacaCorongRingkas(
     where: { AND: [SUDAH_MASUK_CORONG, tambahan] },
     select: RINGKAS_CORONG,
   });
+  // Kuerinya sudah menolak GANDA; saringan ini mempersempit TIPE-nya.
+  return baris.filter(bukanGanda);
 }
 
 /**
@@ -246,7 +261,8 @@ export async function bacaTabSatuLamaran(
   db: Prisma.TransactionClient = prisma,
 ) {
   const a = await db.application.findUnique({ where: { id }, select: RINGKAS_CORONG });
-  if (!a) return null;
+  // Lamaran GANDA tidak punya tab: terbaca "tidak ada", jadi aksi tahap mana pun menolaknya.
+  if (!a || !bukanGanda(a)) return null;
   const paket = await paketTahapLowongan(a.positionId, db);
   const paketPer = new Map<string, PaketTahap>();
   if (a.positionId && paket) paketPer.set(a.positionId, paket);
@@ -256,7 +272,7 @@ export async function bacaTabSatuLamaran(
 
 /** `bacaTabSatuLamaran()` untuk banyak lamaran, tanpa kueri per baris — antrean WhatsApp. */
 export async function bacaTabBanyakLamaran(ids: readonly string[], sekarang = new Date()) {
-  const baris = await prisma.application.findMany({ where: { id: { in: [...ids] } }, select: RINGKAS_CORONG });
+  const baris = (await prisma.application.findMany({ where: { id: { in: [...ids] } }, select: RINGKAS_CORONG })).filter(bukanGanda);
   const pos = [...new Set(baris.map((b) => b.positionId).filter((x): x is string => x !== null))];
   const paketPer = await paketTahapBanyak(pos);
   return new Map(

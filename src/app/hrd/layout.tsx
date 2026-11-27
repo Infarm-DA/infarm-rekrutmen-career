@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { SURAT_BUKAN_GANDA } from '@/lib/ganda-saring';
 import { StatusKirim, UserRole } from '@prisma/client';
 import { penggunaSesiAktif } from '@/lib/guards';
 import { prisma } from '@/lib/prisma';
@@ -31,7 +32,7 @@ export default async function HrdLayout({ children }: { children: React.ReactNod
    * penghitungan ringan per pemuatan halaman; layout hanya digambar sekali.
    */
   const suratGagal = pengguna
-    ? await prisma.mailDelivery.count({ where: { status: StatusKirim.GAGAL } })
+    ? await prisma.mailDelivery.count({ where: { status: StatusKirim.GAGAL, ...SURAT_BUKAN_GANDA } })
     : 0;
 
   /**

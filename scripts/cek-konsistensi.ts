@@ -39,7 +39,7 @@
  * Keluar dengan kode 1 kalau ada temuan bertanda ✗ (kesalahan). Temuan
  * bertanda · adalah informasi: keadaan yang sah tapi perlu dibaca orang.
  */
-import { SURAT_TERTAHAN_SELECT } from '../src/lib/hitung-tab';
+import { SURAT_TERTAHAN_SELECT, bukanGanda } from '../src/lib/hitung-tab';
 import { PrismaClient } from '@prisma/client';
 
 // ---------------------------------------------------------------------------
@@ -332,7 +332,7 @@ async function main() {
     // Penanda formulir Input lamaran tahap Psikotes (`catatanMasuk()`), satu-satunya
     // jalan yang SAH melewati gerbang.
     const LEWAT_GERBANG = 'tahap sebelumnya diproses di luar aplikasi';
-    const temuan = baris.filter((a) => {
+    const temuan = baris.filter(bukanGanda).filter((a) => {
       if (a.note?.includes(LEWAT_GERBANG) || a.note?.includes(PENANDA_DITERUSKAN_AWAL)) return false;
       const l = untukTab(a, paketPer);
       return !bolehKirimPsikotes({ paket: l.paket, prescreening: l.prescreening, formKandidat: l.formKandidat });

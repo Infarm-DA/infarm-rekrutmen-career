@@ -1,5 +1,5 @@
 /**
- * Pembaca lamaran lain dari email yang sama, dan letak satu lamaran di
+ * Pembaca lamaran lain dari orang yang sama (email ATAU nomor), dan letak satu lamaran di
  * Progress rekrutmen (13 November 2026). Server saja — aturannya di
  * `lamaran-ganda.ts`, tab dihitung `tahapLamaran()` lewat `hitung-tab.ts`.
  */
@@ -7,7 +7,9 @@ import { ApplicationStatus, Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { KOTAK_MASUK, bacaCorongRingkas, ringkasTabCorong, untukTab } from '@/lib/hitung-tab';
 import { tahapLamaran, type PaketTahap, type TabLamaran } from '@/lib/tahap';
-import { kunciEmail, type LamaranLain } from '@/lib/lamaran-ganda';
+import { kunciEmail, kunciNomorPendek, kunciPosisi, type LamaranLain } from '@/lib/lamaran-ganda';
+import { sebutanSumber } from '@/lib/sumber-lamaran';
+import { isAttemptFinished } from '@/lib/attempt-status';
 import { sebutanPosisi } from '@/lib/lowongan';
 import { LABEL_ALASAN_TIDAK_LOLOS } from '@/lib/alasan-tidak-lolos';
 
@@ -32,53 +34,83 @@ async function tabUntuk(
 }
 
 /**
- * Lamaran lain per lamaran di halaman ini — `Map<idLamaran, LamaranLain[]>`,
- * terbaru dulu. Lamaran tanpa kembaran tidak punya entri.
+ * Lamaran lain dari ORANG YANG SAMA per lamaran di halaman ini — `Map<idLamaran,
+ * LamaranLain[]>`, terbaru dulu. Lamaran tanpa kembaran tidak punya entri.
  *
- * Dicocokkan lewat SQL `lower(btrim(...))` atas SELURUH tabel, bukan hanya
- * halaman ini: kembarannya hampir selalu di tab lain. Tanpa indeks fungsi —
- * tabelnya ribuan baris, dan kueri ini cuma jalan sekali per halaman.
+ * Dicocokkan lewat EMAIL (`lower(btrim(...))`) ATAU NOMOR (9 digit terakhir, dari nomor di
+ * lamaran maupun data diri kandidat — cara yang sama dengan "Nomor sama") atas SELURUH
+ * tabel, bukan hanya halaman ini: kembarannya hampir selalu di tab lain (27 November 2026,
+ * keputusan pemilik: email ATAU nomor). Lamaran bertanda GANDA ikut, berlabel `ganda`.
  */
 export async function bacaLamaranLain(
-  baris: readonly { id: string; applicantEmail: string }[],
+  baris: readonly { id: string }[],
   paketPer: ReadonlyMap<string, PaketTahap>,
   sekarang: Date,
 ): Promise<Map<string, LamaranLain[]>> {
   const hasil = new Map<string, LamaranLain[]>();
-  const kunci = [...new Set(baris.map((b) => kunciEmail(b.applicantEmail)).filter((k): k is string => k !== null))];
-  if (kunci.length === 0) return hasil;
+  if (baris.length === 0) return hasil;
 
-  const cocok = await prisma.$queryRaw<{ id: string; kunci: string }[]>(Prisma.sql`
-    SELECT id, lower(btrim(applicant_email)) AS kunci
-    FROM applications
-    WHERE lower(btrim(applicant_email)) = ANY(${kunci}::text[])
+  const PILIH_ORANG = {
+    id: true,
+    applicantEmail: true,
+    phone: true,
+    testSession: { select: { candidate: { select: { phone: true } } } },
+  } satisfies Prisma.ApplicationSelect;
+  type Orang = { id: string; email: string | null; nomor: string[] };
+  const keOrang = (a: Prisma.ApplicationGetPayload<{ select: typeof PILIH_ORANG }>): Orang => ({
+    id: a.id,
+    email: kunciEmail(a.applicantEmail),
+    nomor: [kunciNomorPendek(a.phone), kunciNomorPendek(a.testSession?.candidate?.phone)].filter((k): k is string => k !== null),
+  });
+
+  const sasaran = (await prisma.application.findMany({ where: { id: { in: baris.map((b) => b.id) } }, select: PILIH_ORANG })).map(keOrang);
+  const kunciE = [...new Set(sasaran.map((s) => s.email).filter((k): k is string => k !== null))];
+  const kunciN = [...new Set(sasaran.flatMap((s) => s.nomor))];
+  if (kunciE.length === 0 && kunciN.length === 0) return hasil;
+
+  const cocok = await prisma.$queryRaw<{ id: string }[]>(Prisma.sql`
+    SELECT a.id
+    FROM applications a
+    LEFT JOIN test_sessions s ON s.id = a.test_session_id
+    LEFT JOIN candidates c ON c.id = s.candidate_id
+    WHERE lower(btrim(a.applicant_email)) = ANY(${kunciE}::text[])
+       OR right(regexp_replace(coalesce(a.phone, ''), '[^0-9]', '', 'g'), 9) = ANY(${kunciN}::text[])
+       OR right(regexp_replace(coalesce(c.phone, ''), '[^0-9]', '', 'g'), 9) = ANY(${kunciN}::text[])
   `);
-  const perKunci = new Map<string, string[]>();
-  for (const c of cocok) perKunci.set(c.kunci, [...(perKunci.get(c.kunci) ?? []), c.id]);
-  // Hanya kunci yang punya lebih dari satu lamaran yang perlu dibaca rinci.
-  const idRinci = [...perKunci.values()].filter((v) => v.length > 1).flat();
-  if (idRinci.length === 0) return hasil;
+  const idCalon = [...new Set(cocok.map((c) => c.id))];
+  if (idCalon.length < 2) return hasil;
 
-  const [rinci, tab] = await Promise.all([
+  const [orang, rinci, tab] = await Promise.all([
+    prisma.application.findMany({ where: { id: { in: idCalon } }, select: PILIH_ORANG }),
     prisma.application.findMany({
-      where: { id: { in: idRinci } },
+      where: { id: { in: idCalon } },
       select: {
         id: true,
         status: true,
         receivedAt: true,
+        positionId: true,
         positionApplied: true,
         subject: true,
+        source: true,
+        sourceLain: true,
         tahapKeluar: true,
+        keluarPada: true,
+        tahapCadangan: true,
         alasanTidakLolos: true,
+        gandaDariId: true,
         // Kolom sebutan saja — lowongan utuh membawa anggaran gaji.
         position: { select: { name: true, jabatan: true, posisi: true } },
+        testSession: { select: { id: true, attempts: { select: { status: true, startedAt: true } } } },
       },
     }),
-    tabUntuk(idRinci, paketPer, sekarang),
+    tabUntuk(idCalon, paketPer, sekarang),
   ]);
+  const orangPer = new Map(orang.map((o) => [o.id, keOrang(o)]));
   const perId = new Map(
-    rinci.map((r): [string, LamaranLain] => {
+    rinci.map((r): [string, Omit<LamaranLain, 'dikenali'>] => {
       const s = sebutanPosisi(r.position, r.positionApplied ?? r.subject);
+      const at = r.testSession?.attempts ?? [];
+      const mulai = at.map((a) => a.startedAt).filter((d): d is Date => d !== null).sort((a, b) => a.getTime() - b.getTime());
       return [
         r.id,
         {
@@ -89,19 +121,39 @@ export async function bacaLamaranLain(
           dipetakan: s.dipetakan,
           tahapKeluar: (r.tahapKeluar as TabLamaran | null) ?? null,
           alasan: r.alasanTidakLolos ? LABEL_ALASAN_TIDAK_LOLOS[r.alasanTidakLolos] : null,
+          ganda: r.status === ApplicationStatus.GANDA,
+          gandaDariId: r.gandaDariId,
+          kunciPosisi: kunciPosisi({ positionId: r.positionId, namaLowongan: r.position?.name, positionApplied: r.positionApplied }),
+          sumber: sebutanSumber(r.source, r.sourceLain),
+          keluarPada: r.keluarPada ? r.keluarPada.toISOString() : null,
+          tahapCadangan: (r.tahapCadangan as TabLamaran | null) ?? null,
+          psikotes:
+            r.testSession && at.length > 0
+              ? {
+                  sesiId: r.testSession.id,
+                  selesai: at.filter((a) => isAttemptFinished(a.status)).length,
+                  total: at.length,
+                  pada: mulai[0] ? mulai[0].toISOString() : null,
+                }
+              : null,
         },
       ];
     }),
   );
 
-  for (const b of baris) {
-    const k = kunciEmail(b.applicantEmail);
-    const sekelompok = k ? (perKunci.get(k) ?? []) : [];
-    const lain = sekelompok
-      .filter((id) => id !== b.id)
-      .map((id) => perId.get(id))
-      .filter((x): x is LamaranLain => Boolean(x))
-      .sort((a, c) => c.receivedAt.localeCompare(a.receivedAt));
+  for (const b of sasaran) {
+    const lain: LamaranLain[] = [];
+    for (const id of idCalon) {
+      if (id === b.id) continue;
+      const o = orangPer.get(id);
+      const r = perId.get(id);
+      if (!o || !r) continue;
+      const lewatEmail = b.email !== null && b.email === o.email;
+      const lewatNomor = b.nomor.some((n) => o.nomor.includes(n));
+      if (!lewatEmail && !lewatNomor) continue;
+      lain.push({ ...r, dikenali: lewatEmail && lewatNomor ? 'email & nomor' : lewatEmail ? 'email' : 'nomor' });
+    }
+    lain.sort((a, c) => c.receivedAt.localeCompare(a.receivedAt));
     if (lain.length > 0) hasil.set(b.id, lain);
   }
   return hasil;

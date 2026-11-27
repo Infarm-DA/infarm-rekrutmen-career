@@ -67,6 +67,14 @@ export const KEADAAN_RIWAYAT = [
   'tidak_hadir',
   /** Tanda tidak hadir dihapus HRD (9j) — tanda dari penilai sebelum jam ini ikut gugur. */
   'tidak_hadir_dihapus',
+  /** Lamaran ini ditandai GANDA dari lamaran utama (27 Nov 2026) — tab tujuan NULL. */
+  'ditandai_ganda',
+  /** Tanda ganda dibatalkan — kembali ke status sebelumnya; tab asal NULL. */
+  'batal_ganda',
+  /** HRD memilih memakai hasil psikotes dari lamaran lain (27 Nov 2026). */
+  'hasil_lama_dipakai',
+  /** Rujukan hasil psikotes lama dilepas — kandidat mengerjakan psikotes ulang (link baru). */
+  'psikotes_ulang',
 ] as const;
 
 export type KeadaanRiwayat = (typeof KEADAAN_RIWAYAT)[number];

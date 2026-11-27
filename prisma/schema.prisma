@@ -1749,6 +1749,10 @@ model TestSession {
   /// `tidak_hadir_oleh_id`).
   tesKhususPada   DateTime? @map("tes_khusus_pada")
   tesKhususOlehId String?   @map("tes_khusus_oleh_id")
+  /// Hasil psikotes lama dipakai (27 November 2026): kapan & siapa memilihnya. Attempt
+  /// rujukannya bertanda `hasilDariAttemptId`.
+  hasilDipakaiPada   DateTime? @map("hasil_dipakai_pada")
+  hasilDipakaiOlehId String?   @map("hasil_dipakai_oleh_id")
 
   /// Alur gabung psikotes + tes teknis (9i, 31 Oktober 2026): 'GABUNG' = satu link,
   /// data diri -> psikotes -> tes teknis (terkunci sampai psikotes selesai, dijaga
@@ -2098,12 +2102,20 @@ model TestAttempt {
   result    TestResult?
   sections  AttemptSection[]
 
+  // Hasil psikotes LAMA dipakai (27 November 2026): attempt ini RUJUKAN ke attempt lamaran
+  // lain — tidak ada jawaban maupun skor yang disalin; pembaca hasil mengikuti rujukan ini.
+  // RESTRICT: attempt lama yang hasilnya dipakai tidak bisa terhapus diam-diam.
+  hasilDariAttemptId String?       @map("hasil_dari_attempt_id")
+  hasilDari          TestAttempt?  @relation("HasilRujukan", fields: [hasilDariAttemptId], references: [id], onDelete: Restrict)
+  dipakaiOleh        TestAttempt[] @relation("HasilRujukan")
+
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@unique([testSessionId, testDefinitionId])
   @@unique([testSessionId, sequence])
   @@index([status])
+  @@index([hasilDariAttemptId])
   @@map("test_attempts")
 }
 
@@ -2663,6 +2675,10 @@ enum ApplicationStatus {
   /// `statusSebelumMundur` supaya bisa dibatalkan persis ke tempat semula.
   /// Ditaruh di EKOR, aturan yang sama dengan LOLOS_CV.
   MENGUNDURKAN_DIRI
+  /// Lamaran ganda (27 November 2026, keputusan pemilik): lamaran kedua dari orang yang
+  /// sama (email ATAU nomor) di posisi yang sama, ditandai MANUAL oleh HRD. Hilang dari tab
+  /// kerja dan statistik, tetap tersimpan & bisa dicari. Di EKOR enum (urutan ORDER BY).
+  GANDA
 }
 
 /// Satu lamaran, dari sumber mana pun.
@@ -2818,6 +2834,17 @@ model Application {
   tahapCadangan         String?            @map("tahap_cadangan")
   cadanganPada          DateTime?          @map("cadangan_pada")
   cadanganAlasan        String?            @map("cadangan_alasan")
+  // ----------------------------------------------------------------
+  // Lamaran ganda (27 November 2026). Pola `statusSebelumMundur`: status yang
+  // dikembalikan saat tanda dibatalkan. Utama = lamaran lain di posisi sama yang
+  // dipakai; SET NULL kalau utamanya hilang.
+  // ----------------------------------------------------------------
+  gandaDariId        String?            @map("ganda_dari_id")
+  gandaDari          Application?       @relation("LamaranGanda", fields: [gandaDariId], references: [id], onDelete: SetNull)
+  gandaAnak          Application[]      @relation("LamaranGanda")
+  gandaPada          DateTime?          @map("ganda_pada")
+  gandaOlehId        String?            @map("ganda_oleh_id")
+  statusSebelumGanda ApplicationStatus? @map("status_sebelum_ganda")
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -2832,6 +2859,7 @@ model Application {
   // urut tanggal masuk).
   @@index([testSessionId])
   @@index([status, positionId, receivedAt])
+  @@index([gandaDariId])
   @@map("applications")
 }
 

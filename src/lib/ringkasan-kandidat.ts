@@ -20,6 +20,7 @@
  * Tidak ada metrik per HRD di mana pun — `oleh_id` tidak dibaca.
  */
 import { ApplicationStatus, StatusKirim, type Prisma } from '@prisma/client';
+import { BUKAN_GANDA, SURAT_BUKAN_GANDA } from './ganda-saring';
 import { SARING_ALASAN, golonganAlasan, type SaringAlasan } from './alasan-tidak-lolos';
 import { prisma } from './prisma';
 import { bacaCorongRingkas, KOTAK_MASUK, ringkasTabCorong } from './hitung-tab';
@@ -92,11 +93,14 @@ const JAM_MS = 3_600_000;
 export async function bacaRingkasanKandidat(s: SaringKandidat, sekarang: Date = new Date()): Promise<RingkasanKandidat> {
   const dari = awalPeriode(s.periode, sekarang);
   // Saringan lowongan/departemen untuk SELURUH bagian.
-  const where: Prisma.ApplicationWhereInput = s.positionId
-    ? { positionId: s.positionId }
-    : s.departemenId
-      ? { position: { departemenId: s.departemenId } }
-      : {};
+  // Lamaran GANDA (27 Nov 2026) tidak dihitung di bagian mana pun — saringan ini dibawa
+  // `where` ke seluruh kueri di bawah.
+  const where: Prisma.ApplicationWhereInput = {
+    AND: [
+      BUKAN_GANDA,
+      s.positionId ? { positionId: s.positionId } : s.departemenId ? { position: { departemenId: s.departemenId } } : {},
+    ],
+  };
 
   const [corong, kotak, lowongan, surat] = await Promise.all([
     bacaCorongRingkas(where),
@@ -105,7 +109,7 @@ export async function bacaRingkasanKandidat(s: SaringKandidat, sekarang: Date = 
       select: { id: true, status: true, receivedAt: true },
     }),
     ringkasSemuaLowongan(),
-    prisma.mailDelivery.count({ where: { status: StatusKirim.GAGAL } }),
+    prisma.mailDelivery.count({ where: { status: StatusKirim.GAGAL, ...SURAT_BUKAN_GANDA } }),
   ]);
   const paketPer = new Map(lowongan.map((l) => [l.id, l.memakai]));
   const ringkas = ringkasTabCorong(corong, paketPer, sekarang);

@@ -1,14 +1,18 @@
 /**
- * Lamaran lain dari EMAIL YANG SAMA (13 November 2026, permintaan HRD) — murni.
+ * Lamaran lain dari ORANG YANG SAMA — email ATAU nomor (13 November 2026; diperluas
+ * 27 November 2026, keputusan pemilik) — murni, tanpa database, diuji `cek:tahap`.
  *
- * Penarikan email hanya menolak pesan yang SAMA (Message-ID); dua email dari
- * satu alamat jadi dua lamaran, dan sebelum ini tidak ada satu layar pun yang
- * menyebutnya. Akibatnya satu orang bisa menerima dua link tes — dan IQ CFIT
- * yang dikerjakan kedua kalinya bukan lagi angka yang bisa disandingkan.
+ * Penarikan email hanya menolak pesan yang SAMA (Message-ID); dua email dari satu
+ * orang jadi dua lamaran. Dua penanda, keduanya hanya untuk HRD (kandidat tidak
+ * diberi tahu apa pun):
  *
- * Yang dilakukan cuma MENANDAI. Tidak ada yang digabung, ditolak, atau
- * disembunyikan otomatis: dua lamaran ke dua posisi bisa memang disengaja,
- * dan menggabungkannya menghapus satu jejak keputusan tanpa bisa dibatalkan.
+ *  - **Lamaran ganda** (kapsul kuning): lamaran lain di POSISI SAMA masih berjalan dan
+ *    tahapnya sama jauh atau lebih jauh. HRD menandainya MANUAL ("Tandai sebagai
+ *    ganda"); sesudah itu lamaran ini hilang dari tab kerja & statistik.
+ *  - **Pernah melamar** (kapsul cokelat muda): ada lamaran SEBELUMNYA di posisi APA PUN.
+ *    Tidak ada masa tunggu, tidak ada penolakan otomatis.
+ *
+ * Tidak ada yang digabung atau ditandai otomatis.
  */
 import { EMAIL_TERUSAN_HRD } from './data-uji';
 import { masihBerjalan, type TabLamaran } from './tahap';
@@ -27,10 +31,39 @@ export function kunciEmail(email: string | null | undefined): string | null {
   return k;
 }
 
-/** Satu lamaran lain dari email yang sama, sebagaimana dikirim ke layar. */
+/**
+ * Kunci nomor: 9 digit terakhir (cara yang sama dengan "Nomor sama", `nomor-sama-db.ts`) —
+ * `0812…`, `62812…`, dan `+62 812-…` jatuh ke kunci yang sama. Kurang dari 9 digit = tidak
+ * dicocokkan (nomor yang tidak masuk akal tidak boleh menyatukan dua orang).
+ */
+export function kunciNomorPendek(nomor: string | null | undefined): string | null {
+  const d = (nomor ?? '').replace(/[^0-9]/g, '');
+  return d.length >= 9 ? d.slice(-9) : null;
+}
+
+/**
+ * Kunci posisi untuk "posisi sama": id lowongan kalau sudah dipetakan, kalau belum
+ * ketikan pelamar yang dirapikan (huruf kecil, spasi tunggal). Lamaran email yang belum
+ * dipetakan tetap bisa dikenali ganda kalau ketikannya sama persis dengan nama lowongan
+ * lamaran lain — lihat `posisiSama()`.
+ */
+export type KunciPosisi = { id: string | null; teks: string | null };
+const rapikan = (t: string | null | undefined) => {
+  const k = (t ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+  return k || null;
+};
+export function kunciPosisi(p: { positionId: string | null; namaLowongan?: string | null; positionApplied?: string | null }): KunciPosisi {
+  return { id: p.positionId, teks: rapikan(p.positionId ? p.namaLowongan : p.positionApplied) };
+}
+export function posisiSama(a: KunciPosisi, b: KunciPosisi): boolean {
+  if (a.id && b.id) return a.id === b.id;
+  return Boolean(a.teks && b.teks && a.teks === b.teks);
+}
+
+/** Satu lamaran lain dari orang yang sama, sebagaimana dikirim ke layar. */
 export type LamaranLain = {
   id: string;
-  /** Tab tempat lamaran itu sekarang — dihitung `tahapLamaran()`, bukan disimpan. */
+  /** Tab tempat lamaran itu sekarang — dihitung `tahapLamaran()`, bukan disimpan. Lamaran GANDA: lihat `ganda`. */
   tab: TabLamaran;
   receivedAt: string;
   /** Sebutan posisi lewat `sebutanPosisi()`; `dipetakan` = pemetaan HRD, bukan ketikan. */
@@ -40,28 +73,131 @@ export type LamaranLain = {
   tahapKeluar: TabLamaran | null;
   /** Label alasan tidak lolos, kalau ada kodenya. */
   alasan: string | null;
+  // ---- 27 November 2026 ----
+  /** Lamaran ini bertanda GANDA (tidak punya tab; `tab` diisi Inbox hanya supaya bertipe). */
+  ganda: boolean;
+  /** Lamaran utamanya, kalau `ganda`. */
+  gandaDariId: string | null;
+  kunciPosisi: KunciPosisi;
+  /** Dikenali dari apa. */
+  dikenali: 'email' | 'nomor' | 'email & nomor';
+  /** Sebutan sumber lamaran ("Email lamaran", "Glints", …). */
+  sumber: string;
+  /** Kapan gugur/mundur. */
+  keluarPada: string | null;
+  /** Tahap tempat dicadangkan (tab CADANGAN). */
+  tahapCadangan: TabLamaran | null;
+  /** Ringkas psikotes: sesi, berapa tes selesai, kapan mulai dikerjakan. */
+  psikotes: { sesiId: string; selesai: number; total: number; pada: string | null } | null;
 };
 
 /**
- * Lamaran lain yang MASIH BERJALAN — dasar warna amber.
+ * Lamaran lain yang MASIH BERJALAN.
  *
  * Cadangan ikut dihitung berjalan walau tabnya "tertutup": orang yang
  * dicadangkan bisa dihidupkan lagi kapan saja, dan justru di situ dua lamaran
  * aktif untuk satu orang bisa terjadi. Bergabung, Tidak lolos, dan Mengundurkan
- * diri = riwayat.
+ * diri = riwayat. Lamaran GANDA bukan lamaran berjalan.
  */
 export function lainBerjalan(tab: TabLamaran): boolean {
   return masihBerjalan(tab) || tab === 'CADANGAN';
 }
 
 /**
- * Keping di samping nama: berapa lamaran SELURUHNYA dari email itu (termasuk
- * yang sedang dilihat), dan apakah ada yang masih berjalan.
+ * Seberapa jauh satu tahap — dasar "tahap paling jauh". Cadangan dihitung di tahap tempat
+ * ia dicadangkan.
  */
-export function ringkasGanda(lain: readonly Pick<LamaranLain, 'tab'>[]): {
-  jumlah: number;
-  berjalan: number;
-} | null {
-  if (lain.length === 0) return null;
-  return { jumlah: lain.length + 1, berjalan: lain.filter((l) => lainBerjalan(l.tab)).length };
+const PERINGKAT: Partial<Record<TabLamaran, number>> = {
+  BELUM_SCREENING: 0,
+  LOLOS_CV: 1,
+  PSIKOTES: 2,
+  TES_TEKNIS: 3,
+  INTERVIEW: 4,
+  OFFERING: 5,
+  BERGABUNG: 6,
+};
+export function peringkatTahap(tab: TabLamaran, tahapCadangan: TabLamaran | null = null): number {
+  if (tab === 'CADANGAN') return PERINGKAT[tahapCadangan ?? 'BELUM_SCREENING'] ?? 0;
+  return PERINGKAT[tab] ?? -1;
+}
+
+/** Lamaran yang sedang dilihat, sebagaimana dibutuhkan aturan di bawah. */
+export type LamaranIni = {
+  id: string;
+  tab: TabLamaran;
+  tahapCadangan: TabLamaran | null;
+  receivedAt: string;
+  kunciPosisi: KunciPosisi;
+  /** Sudah ada jawaban prescreening, tes selesai, atau jawaban tes teknis (`adaHasilDitinjau()`). */
+  adaHasil: boolean;
+  /** Kandidat sedang mengerjakan tes lewat lamaran ini (ada attempt IN_PROGRESS). */
+  sedangMengerjakan: boolean;
+};
+
+/**
+ * Calon lamaran UTAMA untuk lamaran ini — kalau ada, lamaran ini berkapsul "Lamaran ganda".
+ *
+ * Syarat: orang sama (sudah dijamin pemanggil), POSISI SAMA, bukan GANDA, masih berjalan,
+ * dan tahapnya SAMA JAUH ATAU LEBIH JAUH dari lamaran ini. Yang paling jauh dipilih
+ * otomatis; kalau beberapa sama jauh, semuanya dikembalikan dan HRD memilih.
+ *
+ * Lamaran yang paling jauh sendiri TIDAK berkapsul (ia utamanya). Dua lamaran yang sama
+ * jauh sama-sama berkapsul — HRD yang memutuskan mana yang dipakai.
+ */
+export function calonUtama(ini: LamaranIni, lain: readonly LamaranLain[]): LamaranLain[] {
+  if (!lainBerjalan(ini.tab)) return [];
+  const pIni = peringkatTahap(ini.tab, ini.tahapCadangan);
+  const calon = lain.filter(
+    (l) =>
+      !l.ganda &&
+      l.id !== ini.id &&
+      lainBerjalan(l.tab) &&
+      posisiSama(l.kunciPosisi, ini.kunciPosisi) &&
+      peringkatTahap(l.tab, l.tahapCadangan) >= pIni,
+  );
+  if (calon.length === 0) return [];
+  const puncak = Math.max(...calon.map((l) => peringkatTahap(l.tab, l.tahapCadangan)));
+  return calon
+    .filter((l) => peringkatTahap(l.tab, l.tahapCadangan) === puncak)
+    .sort((a, b) => a.receivedAt.localeCompare(b.receivedAt));
+}
+
+/** Sebab lamaran ini TIDAK boleh ditandai ganda dari `utama` — null = boleh. Satu aturan, layar & server. */
+export function sebabTidakBolehGanda(ini: LamaranIni, utama: LamaranLain | null, semuaLain: readonly LamaranLain[]): string | null {
+  if (ini.adaHasil) {
+    return 'Lamaran ini sudah punya hasil (prescreening, psikotes, atau tes teknis). Jadikan lamaran ini utama: tandai lamaran yang lain sebagai ganda.';
+  }
+  // Mematikan link di tengah pengerjaan memutus orang yang sedang dites (27 Nov 2026).
+  if (ini.sedangMengerjakan) {
+    return 'Kandidat sedang mengerjakan tes lewat lamaran ini. Tunggu sampai selesai, lalu jadikan lamaran ini utama.';
+  }
+  if (!utama) return 'Tidak ada lamaran lain di posisi yang sama yang masih berjalan.';
+  if (!calonUtama(ini, semuaLain).some((l) => l.id === utama.id)) {
+    return 'Lamaran utama harus di posisi yang sama, masih berjalan, dan tahapnya sama jauh atau lebih jauh.';
+  }
+  return null;
+}
+
+/**
+ * Lamaran SEBELUMNYA yang terbaru (posisi apa pun, bukan GANDA) — dasar kapsul
+ * "Pernah melamar …". Null = belum pernah.
+ */
+export function pernahMelamar(ini: Pick<LamaranIni, 'id' | 'receivedAt'>, lain: readonly LamaranLain[]): LamaranLain | null {
+  const sebelum = lain
+    .filter((l) => !l.ganda && l.id !== ini.id && l.receivedAt < ini.receivedAt)
+    .sort((a, b) => b.receivedAt.localeCompare(a.receivedAt));
+  return sebelum[0] ?? null;
+}
+
+/**
+ * Bunyi kapsul, dihitung dari tanggal melamar lamaran sebelumnya yang terbaru sampai HARI INI
+ * ("… lalu"): < 1 bulan → "N hari lalu" ("hari ini" kalau 0), < 1 tahun → "N bulan lalu"
+ * (paling sedikit 1), sesudahnya "N tahun lalu".
+ */
+export function bunyiPernahMelamar(sebelumIso: string, sekarang: Date): string {
+  const hari = Math.max(0, Math.floor((sekarang.getTime() - Date.parse(sebelumIso)) / 86_400_000));
+  if (hari === 0) return 'Pernah melamar hari ini';
+  if (hari < 30) return `Pernah melamar ${hari} hari lalu`;
+  if (hari < 365) return `Pernah melamar ${Math.max(1, Math.floor(hari / 30))} bulan lalu`;
+  return `Pernah melamar ${Math.floor(hari / 365)} tahun lalu`;
 }

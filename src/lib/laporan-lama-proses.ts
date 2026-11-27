@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+import { BUKAN_GANDA } from './ganda-saring';
 import { prisma } from './prisma';
 import { bacaTabBanyakLamaran } from './hitung-tab';
 import { riwayatLamaran } from './ringkasan-kandidat';
@@ -57,7 +58,8 @@ export async function bacaLamaProses(opsi: {
 }): Promise<{ baris: BarisLamaProses[]; ujiDisaring: number }> {
   const sekarang = opsi.sekarang ?? new Date();
   const apps = await prisma.application.findMany({
-    where: { ...opsi.where, receivedAt: { gte: opsi.dari } },
+    // Lamaran GANDA tidak masuk laporan maupun Excel (27 Nov 2026).
+    where: { AND: [opsi.where, BUKAN_GANDA, { receivedAt: { gte: opsi.dari } }] },
     orderBy: { receivedAt: 'desc' },
     select: {
       id: true, applicantName: true, applicantEmail: true, source: true, receivedAt: true,

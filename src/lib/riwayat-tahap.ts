@@ -67,6 +67,13 @@ export type CatatanRiwayat = {
    * tab sesudah, dan boleh dipanggil di samping satu `catat()` biasa.
    */
   diAsal?: boolean;
+  /**
+   * Lamaran GANDA (27 November 2026) tidak punya tab. Tanpa pilihan ini baris riwayat
+   * dilewati kalau tab sebelum ATAU sesudah tidak ada; dengan pilihan ini barisnya tetap
+   * ditulis, sisi yang tidak punya tab berisi NULL (`ditandai_ganda`: tujuan NULL;
+   * `batal_ganda`: asal NULL).
+   */
+  tanpaTab?: boolean;
 };
 
 type Posisi = { tab: TabLamaran; keadaan: KeadaanBaris };
@@ -94,8 +101,9 @@ async function idSasaran(tx: Tx, s: SasaranRiwayat): Promise<string[]> {
  */
 export async function bukaRiwayat(tx: Tx, sasaran: SasaranRiwayat): Promise<Pencatat> {
   const sebelum = new Map<string, Posisi>();
+  let ids: string[] = [];
   try {
-    const ids = (await idSasaran(tx, sasaran)).sort();
+    ids = (await idSasaran(tx, sasaran)).sort();
     if (ids.length > 0) {
       await tx.$queryRaw`SELECT id FROM applications WHERE id IN (${Prisma.join(ids)}) ORDER BY id FOR UPDATE`;
     }
@@ -120,15 +128,17 @@ export async function bukaRiwayat(tx: Tx, sasaran: SasaranRiwayat): Promise<Penc
       }
       try {
         const sekarang = new Date();
-        for (const [id, asal] of sebelum) {
+        for (const id of ids) {
+          const asal = sebelum.get(id) ?? null;
+          if (!asal && !c.tanpaTab) continue;
           const sesudah = c.diAsal ? asal : await bacaTabSatuLamaran(id, sekarang, tx);
-          if (!sesudah) continue;
-          if (c.hanyaJikaBerubah && sesudah.tab === asal.tab && sesudah.keadaan === asal.keadaan) continue;
+          if (!sesudah && !c.tanpaTab) continue;
+          if (c.hanyaJikaBerubah && asal && sesudah && sesudah.tab === asal.tab && sesudah.keadaan === asal.keadaan) continue;
           await tx.riwayatTahap.create({
             data: {
               applicationId: id,
-              tahapAsal: asal.tab,
-              tahapTujuan: sesudah.tab,
+              tahapAsal: asal?.tab ?? null,
+              tahapTujuan: sesudah?.tab ?? null,
               keadaan: c.keadaan,
               terjadiPada: c.terjadiPada ?? sekarang,
               jadwalPada: c.jadwalPada ?? null,

@@ -7,7 +7,7 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } f
 import { Pil } from '../_ui/Panel';
 import { KELAS_LENCANA, type NadaLencana } from '@/lib/lencana';
 import { IconCari, IconCatatan, IconGanda, IconUnduh } from '../_ui/Icons';
-import { lainBerjalan, ringkasGanda, type LamaranLain } from '@/lib/lamaran-ganda';
+import { lainBerjalan, type LamaranLain } from '@/lib/lamaran-ganda';
 import { JARAK, LEBAR_STATUS, lebarLencana, susunPenanda, type Penanda } from '@/lib/penanda-status';
 import JendelaJadwal, { type SasaranJadwal } from '../_ui/JendelaJadwal';
 import JendelaJadwalUlang from '../_ui/JendelaJadwalUlang';
@@ -95,6 +95,7 @@ import { BilahTindakanMassal, kelasTombolBilah } from '../_ui/BilahTindakanMassa
 import { JUDUL_KHUSUS, KOLOM_PAKEM, LEBAR_TABEL_CSS, lebarCss, type IsiKolomKhusus } from '@/lib/kerangka-tabel';
 import { Lencana } from '../_ui/Lencana';
 import { DetailKandidat } from './DetailKandidat';
+import { JendelaTandaiGanda } from './JendelaTandaiGanda';
 import { TOMBOL_BARIS, TOMBOL_STATUS, TOMBOL_STATUS_SEKUNDER } from '../_ui/SkalaHuruf';
 import { JendelaLinkTes } from '../_ui/JendelaLinkTes';
 import { ChipSaring } from '../_ui/Chip';
@@ -303,6 +304,15 @@ export type LamaranItem = {
    * ada kembaran (atau alamatnya `hrd@infarm.co.id`, yang tidak dicocokkan).
    */
   lamaranLain: LamaranLain[];
+  /**
+   * Lamaran ganda (27 November 2026). `utama` = calon lamaran utama (posisi sama, masih
+   * berjalan, tahap paling jauh) — tidak kosong = kapsul kuning "Lamaran ganda" + butir
+   * menu "Tandai sebagai ganda". Lebih dari satu = sama jauh, HRD memilih. `sebab` = kenapa
+   * belum boleh ditandai (mis. sudah punya hasil) — butir tetap tampil, mati, beserta sebabnya.
+   */
+  ganda: { utama: LamaranLain[]; sebab: string | null };
+  /** Kapsul cokelat muda "Pernah melamar … lalu" — lamaran sebelumnya (posisi apa pun), bukan GANDA. */
+  pernahMelamar: { bunyi: string; lamaranId: string } | null;
   /**
    * Tab Interview (9j, Tahap 4): kolom "Jadwal interview", keterangan undangan,
    * tanda tidak hadir, dan boleh-tidaknya aksi barunya — semua dihitung server
@@ -1326,6 +1336,8 @@ export default function LamaranList({
    * hanya baris yang dibuka yang membacanya.
    */
   const [rincianFor, setRincianFor] = useState<string | null>(null);
+  /** Jendela "Tandai sebagai ganda" (R-03, 27 Nov 2026). */
+  const [gandaFor, setGandaFor] = useState<LamaranItem | null>(null);
   /** Isi email jendela Rincian: null / id lain = sedang dimuat, 'GAGAL' = gagal dimuat. */
   const [isiEmail, setIsiEmail] = useState<{ id: string; isi: string | null | 'GAGAL' } | null>(null);
   useEffect(() => {
@@ -2330,6 +2342,36 @@ export default function LamaranList({
       'biasa',
       'rincian',
     );
+
+    /* TANDAI SEBAGAI GANDA (R-01, 27 November 2026) — hanya kalau ada calon lamaran utama
+       (posisi sama, masih berjalan, tahap sama jauh/lebih jauh). Keterangan utamanya
+       ditulis di bawah tulisannya. Kalau belum boleh (sudah punya hasil / sedang
+       mengerjakan), butirnya tetap tampil, mati, beserta sebabnya. */
+    const utama = it.ganda.utama[0];
+    if (utama) {
+      tambah(
+        'TANDAI_GANDA',
+        false,
+        (kelas) => (
+          <button
+            onClick={() => setGandaFor(it)}
+            disabled={Boolean(it.ganda.sebab)}
+            title={it.ganda.sebab ?? undefined}
+            className={`${kelas} !bg-amber-50 hover:!bg-amber-100`}
+          >
+            <span className="block font-semibold text-amber-800">Tandai sebagai ganda</span>
+            <span className="mt-0.5 block text-label font-normal text-amber-800">
+              {it.ganda.utama.length > 1
+                ? `${it.ganda.utama.length} lamaran sama jauh · pilih di jendela berikutnya`
+                : `dari lamaran ${tanggalPendekWib(utama.receivedAt)} · ${utama.posisi ?? 'posisi —'} · ${tabLamaranLabel[utama.tab].text}`}
+            </span>
+            {it.ganda.sebab && <span className="mt-0.5 block text-label font-normal text-tinta-redup">{it.ganda.sebab}</span>}
+          </button>
+        ),
+        'biasa',
+        'rincian',
+      );
+    }
 
     return daftar;
   }
@@ -4245,14 +4287,10 @@ export default function LamaranList({
                         <IconCatatan className="h-3.5 w-3.5" />
                       </span>
                     )}
-                    {/* Keping lamaran ganda (13 November 2026) — sebaris dengan nama,
-                        setelah ikon catatan. Yang mengalah namanya ("…"), jadi
-                        tinggi baris tetap 78px. */}
-                    <KepingGanda
-                      lain={it.lamaranLain}
-                      alamat={(id) => alamatKe(id, it.tab)}
-                      bukaDaftar={() => setRincianFor(it.id)}
-                    />
+                    {/* Kapsul "Lamaran ganda" / "Pernah melamar …" (R-01, 27 Nov 2026) —
+                        menggantikan keping ⧉ (keputusan pemilik). Sebaris dengan nama;
+                        yang mengalah namanya ("…"), jadi tinggi baris tetap. */}
+                    <KapsulOrang it={it} buka={() => setRincianFor(it.id)} />
                   </p>
                   {/* Alamat dan nomor SATU baris (21 Oktober 2026): baris tabel
                       paling tinggi dua baris. Utuhnya di tooltip dan Rincian. */}
@@ -4909,6 +4947,19 @@ export default function LamaranList({
        * Isinya tidak memanggil server sama sekali — semuanya sudah ikut
        * termuat bersama daftarnya.
        */}
+      {gandaFor && (
+        <JendelaTandaiGanda
+          it={gandaFor}
+          posisi={posisiDari(gandaFor)}
+          tutup={() => setGandaFor(null)}
+          selesai={(kabar) => {
+            setGandaFor(null);
+            setNotice(kabar);
+            router.refresh();
+          }}
+        />
+      )}
+
       {rincianLamaran && (
         <Modal
           tutup={() => {
@@ -5067,63 +5118,80 @@ export default function LamaranList({
                     <>
             {rincianLamaran.lamaranLain.length > 0 &&
               (() => {
-                const r = ringkasGanda(rincianLamaran.lamaranLain)!;
-                const amber = r.berjalan > 0;
+                // Lamaran lain dari orang yang sama — email ATAU nomor (27 Nov 2026). Lamaran
+                // GANDA ikut terdaftar, berlabel; yang ditandai dari lamaran ini bisa dibatalkan
+                // tandanya di sini (keputusan pemilik: "batal tanda dari sana").
+                const lain = rincianLamaran.lamaranLain;
+                const berjalan = lain.filter((l) => !l.ganda && lainBerjalan(l.tab)).length;
+                const tgl = (iso: string) => new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeZone: 'Asia/Jakarta' }).format(new Date(iso));
+                const namaUtama = (id: string | null) => {
+                  if (!id) return 'lamaran yang sudah tidak ada';
+                  if (id === rincianLamaran.id) return 'lamaran ini';
+                  const u = lain.find((x) => x.id === id);
+                  return u ? `lamaran ${tgl(u.receivedAt)}` : 'lamaran lain';
+                };
                 return (
-                  <div
-                    className={`rounded-xl border p-4 ${amber ? 'border-amber-200 bg-amber-50' : 'border-jendela-garis-kartu bg-jendela-latar'}`}
-                  >
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="m-0 text-meta font-medium text-tinta-redup">
-                        Lamaran lain dari email ini
-                      </p>
-                      <Lencana nada={amber ? 'amber' : 'netral'}>
-                        {rincianLamaran.lamaranLain.length} lamaran
-                        {amber ? ` · ${r.berjalan} masih berjalan` : ' · semuanya sudah tertutup'}
-                      </Lencana>
+                  <section>
+                    <div className="mb-1.5 flex flex-wrap items-baseline gap-2">
+                      <h3 className="m-0 font-judul text-[16px] font-bold text-zinc-900">Lamaran lain dari kandidat ini</h3>
+                      <span className="text-[13px] text-zinc-500">
+                        {lain.length} lamaran{berjalan > 0 ? ` · ${berjalan} masih berjalan` : ''}
+                      </span>
                     </div>
-                    <ul className="mt-2 divide-y divide-jendela-garis-bagian/70 text-isi">
-                      {rincianLamaran.lamaranLain.map((l) => (
-                        <li key={l.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-2">
-                          <span className="min-w-0 flex-1">
-                            <span className={l.dipetakan ? 'text-jendela-teks' : 'text-jendela-abu'}>{l.posisi ?? '—'}</span>
-                            {!l.dipetakan && l.posisi && (
-                              <Lencana nada="amber" className="ml-1.5">
-                                Belum dipetakan
-                              </Lencana>
-                            )}
-                            <span className="block text-meta text-jendela-abu">
-                              diterima{' '}
-                              {new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeZone: 'Asia/Jakarta' }).format(
-                                new Date(l.receivedAt),
-                              )}
+                    <ul className="m-0 list-none p-0">
+                      {lain.map((l, i) => (
+                        <li
+                          key={l.id}
+                          className={`flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 ${i < lain.length - 1 ? 'border-b border-zinc-100' : ''}`}
+                        >
+                          <span className="min-w-0 flex-1 basis-[200px]">
+                            <span className={`text-[14px] font-medium ${l.dipetakan ? 'text-zinc-900' : 'text-zinc-500'}`}>{l.posisi ?? '—'}</span>
+                            <span className="block text-[12.5px] text-zinc-500">
+                              melamar {tgl(l.receivedAt)} · {l.sumber} · dikenali dari {l.dikenali}
                             </span>
                           </span>
-                          <span className="flex flex-wrap items-center gap-1.5">
-                            <Lencana nada={lainBerjalan(l.tab) ? 'hijau' : 'netral'}>{tabLamaranLabel[l.tab].text}</Lencana>
-                            {l.tahapKeluar && (l.tab === 'TIDAK_LOLOS' || l.tab === 'MENGUNDURKAN_DIRI') && (
-                              <span className="text-meta text-jendela-abu">
-                                {l.tab === 'MENGUNDURKAN_DIRI' ? 'mundur' : 'gugur'} di {tabLamaranLabel[l.tahapKeluar].text}
-                                {l.alasan && ` · ${l.alasan}`}
+                          {l.ganda ? (
+                            <>
+                              <Lencana nada="amber">Lamaran ganda dari {namaUtama(l.gandaDariId)}</Lencana>
+                              {l.gandaDariId === rincianLamaran.id && (
+                                <button
+                                  type="button"
+                                  onClick={() => void act(l.id, { action: 'BATAL_GANDA' })}
+                                  disabled={busy === l.id}
+                                  className="text-[13px] font-semibold text-brand-600 hover:text-brand-700 disabled:opacity-50"
+                                >
+                                  {busy === l.id ? 'Membatalkan…' : 'Batalkan tanda ganda'}
+                                </button>
+                              )}
+                            </>
+                          ) : (
+                            <>
+                              <span className="flex flex-wrap items-center gap-1.5">
+                                <Lencana nada={lainBerjalan(l.tab) ? 'hijau' : 'netral'}>{tabLamaranLabel[l.tab].text}</Lencana>
+                                {l.tahapKeluar && (l.tab === 'TIDAK_LOLOS' || l.tab === 'MENGUNDURKAN_DIRI') && (
+                                  <span className="text-[12.5px] text-zinc-500">
+                                    {l.tab === 'MENGUNDURKAN_DIRI' ? 'mundur' : 'gugur'} di {tabLamaranLabel[l.tahapKeluar].text}
+                                    {l.alasan && ` · ${l.alasan}`}
+                                  </span>
+                                )}
                               </span>
-                            )}
-                          </span>
-                          <Link
-                            href={alamatKe(l.id, rincianLamaran.tab)}
-                            onClick={() => setRincianFor(null)}
-                            className="text-meta font-medium text-jendela-hijau transition hover:text-brand-750"
-                          >
-                            Buka ↗
-                          </Link>
+                              <Link
+                                href={alamatKe(l.id, rincianLamaran.tab)}
+                                onClick={() => setRincianFor(null)}
+                                className="text-[13px] font-semibold text-brand-600 transition hover:text-brand-700"
+                              >
+                                Buka ↗
+                              </Link>
+                            </>
+                          )}
                         </li>
                       ))}
                     </ul>
-                    <p className={`mt-2 text-meta ${amber ? 'text-amber-900' : 'text-jendela-abu'}`}>
-                      Satu orang boleh melamar beberapa posisi. Tidak ada yang digabung otomatis — kalau ini lamaran
-                      ulang, putuskan salah satunya lewat menu ⋯ (Tidak lolos dengan alasan “Pernah mendaftar dan
-                      belum sesuai kebutuhan”, atau Mengundurkan diri).
+                    <p className="m-0 mt-1.5 text-[12.5px] text-zinc-500">
+                      Satu orang boleh melamar beberapa posisi. Lamaran ulang di posisi yang SAMA ditandai lewat menu ⋯ →
+                      Tandai sebagai ganda; tidak ada yang digabung otomatis.
                     </p>
-                  </div>
+                  </section>
                 );
               })()}
                     </>
@@ -7195,54 +7263,51 @@ function SelStatus({ s }: { s: SusunanSel }) {
   );
 }
 
-/** Satu baris ringkas lamaran lain — tooltip keping. */
+/** "12 Nov" — tanggal pendek WIB. */
+function tanggalPendekWib(iso: string): string {
+  return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', timeZone: 'Asia/Jakarta' }).format(new Date(iso));
+}
+
+/** Satu baris ringkas lamaran lain — tooltip kapsul. */
 function sebutLamaranLain(l: LamaranLain): string {
   const tgl = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeZone: 'Asia/Jakarta' }).format(new Date(l.receivedAt));
-  return `${tabLamaranLabel[l.tab].text} · ${l.posisi ?? 'posisi —'} · ${tgl}`;
+  return `${tgl} · ${l.posisi ?? 'posisi —'} · ${l.ganda ? 'lamaran ganda' : tabLamaranLabel[l.tab].text}`;
 }
 
 /**
- * Keping "⧉ N" di baris nama (13 November 2026): N = seluruh lamaran dari
- * email itu, termasuk yang ini. Amber = ada yang masih berjalan (risiko dua
- * link tes), abu = sisanya riwayat.
- *
- * Satu lamaran lain → keping MELOMPAT langsung ke barisnya (`?ke=`). Lebih dari
- * satu → membuka Detail kandidat, yang mendaftar semuanya dengan tautan lompat
- * masing-masing — menebak mana yang dimaksud lebih buruk daripada satu klik.
+ * Kapsul orang yang sama (R-01, 27 November 2026) — hanya penanda untuk HRD:
+ *  - kuning "Lamaran ganda": lamaran lain di posisi sama masih berjalan dan tahapnya sama
+ *    jauh/lebih jauh (`calonUtama()`);
+ *  - cokelat muda "Pernah melamar … lalu": lamaran sebelumnya di posisi apa pun.
+ * Ditekan → Detail kandidat (Riwayat lamaran & daftar Lamaran lain).
  */
-function KepingGanda({
-  lain,
-  alamat,
-  bukaDaftar,
-}: {
-  lain: LamaranLain[];
-  alamat: (id: string) => string;
-  bukaDaftar: () => void;
-}) {
-  const r = ringkasGanda(lain);
-  if (!r) return null;
-  const kelas = `inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-[9px] py-[3px] text-meta font-semibold transition ${
-    r.berjalan > 0 ? 'bg-amber-100 text-amber-800 hover:bg-amber-200' : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200'
-  }`;
-  const judul = [
-    `${r.jumlah} lamaran dari email ini${r.berjalan > 0 ? ` · ${r.berjalan} lainnya masih berjalan` : ' · lainnya sudah tertutup'}`,
-    ...lain.map((l) => `• ${sebutLamaranLain(l)}`),
-    lain.length === 1 ? 'Klik untuk membuka lamaran itu.' : 'Klik untuk melihat daftarnya.',
-  ].join('\n');
-  const isi = (
+function KapsulOrang({ it, buka }: { it: LamaranItem; buka: () => void }) {
+  const ganda = it.ganda.utama[0] ?? null;
+  if (!ganda && !it.pernahMelamar) return null;
+  const kelas = 'inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2 py-px text-[11.5px] font-semibold transition';
+  return (
     <>
-      <IconGanda className="h-3 w-3" />
-      {r.jumlah}
+      {ganda && (
+        <button
+          type="button"
+          onClick={buka}
+          className={`${kelas} bg-amber-100 text-amber-800 hover:bg-amber-200`}
+          title={`Lamaran lain di posisi yang sama masih berjalan:\n• ${sebutLamaranLain(ganda)}\nKlik untuk melihat rinciannya. Tandai lewat menu ⋯ → Tandai sebagai ganda.`}
+        >
+          Lamaran ganda
+        </button>
+      )}
+      {it.pernahMelamar && (
+        <button
+          type="button"
+          onClick={buka}
+          className={`${kelas} bg-soil-100 text-soil-600 hover:bg-soil-100/70`}
+          title={`${it.pernahMelamar.bunyi}. Riwayatnya di Detail kandidat.`}
+        >
+          {it.pernahMelamar.bunyi}
+        </button>
+      )}
     </>
-  );
-  return lain.length === 1 ? (
-    <Link href={alamat(lain[0].id)} className={kelas} title={judul} aria-label={judul}>
-      {isi}
-    </Link>
-  ) : (
-    <button type="button" onClick={bukaDaftar} className={kelas} title={judul} aria-label={judul}>
-      {isi}
-    </button>
   );
 }
 

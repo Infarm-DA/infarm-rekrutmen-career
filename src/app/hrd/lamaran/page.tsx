@@ -2,6 +2,7 @@ import { ApplicationStatus, JenisSurat, JenisTautan, Prisma, SessionStatus } fro
 import { redirect } from 'next/navigation';
 import { prisma } from '@/lib/prisma';
 import { bacaLamaranLain, bacaLetakLamaran } from '@/lib/lamaran-ganda-baca';
+import { bunyiPernahMelamar, calonUtama, kunciPosisi, pernahMelamar, sebabTidakBolehGanda, type LamaranIni } from '@/lib/lamaran-ganda';
 import { nomorSamaUntuk } from '@/lib/nomor-sama-db';
 import { bacaKataCari } from '@/lib/cari-lamaran';
 import { idLamaranCocok } from '@/lib/cari-lamaran-db';
@@ -38,12 +39,13 @@ import {
   ringkasTabCorong,
   untukTab as untukTabBersama,
   KOTAK_MASUK,
+  bukanGanda,
   SELECT_TIDAK_HADIR,
   tidakHadirSesi,
   SURAT_TERTAHAN_SELECT,
 } from '@/lib/hitung-tab';
 import { KUERI_LOWONGAN_DIBUKA, POSISI_DITUTUP } from '@/lib/lowongan-pilihan';
-import { bolehPindahPsikotes, keputusanHasilTes, bolehTidakLolosMassal, pilihTidakLolos } from '@/lib/tidak-lolos';
+import { adaHasilDitinjau, bolehPindahPsikotes, keputusanHasilTes, bolehTidakLolosMassal, pilihTidakLolos } from '@/lib/tidak-lolos';
 import { nilaiPilihanGanda } from '@/lib/screening';
 
 /**
@@ -625,7 +627,8 @@ export default async function LamaranPage({
       : [],
     // Ikut disaring posisi: pemeriksaan diri di layar membandingkan jumlah
     // seluruh tab dengan angka ini, dan keduanya harus menghitung hal yang sama.
-    prisma.application.count({ where: wherePosisi }),
+    // Lamaran GANDA (27 Nov 2026) tidak punya tab — tidak ikut total, kalau ikut kotak merah menyala.
+    prisma.application.count({ where: { AND: [wherePosisi, { status: { not: ApplicationStatus.GANDA } }] } }),
     /**
      * Jumlah kotak masuk per status — DIHITUNG DATABASE, bukan dari baris yang
      * dimuat.
@@ -846,13 +849,15 @@ export default async function LamaranPage({
    * mengambil halaman yang benar tapi menggambarnya terbalik di dalam halaman
    * itu.
    */
-  const applications = tabKotakMasuk
-    ? [...lamaranKotak, ...diproses].sort((a, b) =>
-        urutKotak === 'asc'
-          ? a.receivedAt.getTime() - b.receivedAt.getTime()
-          : b.receivedAt.getTime() - a.receivedAt.getTime(),
-      )
-    : diproses;
+  const applications = (
+    tabKotakMasuk
+      ? [...lamaranKotak, ...diproses].sort((a, b) =>
+          urutKotak === 'asc'
+            ? a.receivedAt.getTime() - b.receivedAt.getTime()
+            : b.receivedAt.getTime() - a.receivedAt.getTime(),
+        )
+      : diproses
+  ).filter(bukanGanda); // kuerinya sudah menolak GANDA; ini mempersempit tipe
 
 
   /**
@@ -1378,6 +1383,25 @@ export default async function LamaranPage({
       : null,
     penilaian: (a.testSessionId && ringkasPenilaian.get(a.testSessionId)) || null,
     lamaranLain: lamaranLain.get(a.id) ?? [],
+    // Lamaran ganda & pernah melamar (27 Nov 2026) — aturan murni `lamaran-ganda.ts`, sama dengan server.
+    ...(() => {
+      const lain = lamaranLain.get(a.id) ?? [];
+      const ini: LamaranIni = {
+        id: a.id,
+        tab,
+        tahapCadangan: (a.tahapCadangan as TabLamaran | null) ?? null,
+        receivedAt: a.receivedAt.toISOString(),
+        kunciPosisi: kunciPosisi({ positionId: a.positionId, namaLowongan: low?.name ?? null, positionApplied: a.positionApplied }),
+        adaHasil: adaHasilDitinjau(dasarTolak),
+        sedangMengerjakan: Boolean(untukTab.sesi?.attempts.some((x) => x.status === 'IN_PROGRESS')),
+      };
+      const utama = calonUtama(ini, lain);
+      const dulu = pernahMelamar(ini, lain);
+      return {
+        ganda: { utama, sebab: utama.length ? sebabTidakBolehGanda(ini, utama[0], lain) : null },
+        pernahMelamar: dulu ? { bunyi: bunyiPernahMelamar(dulu.receivedAt, sekarang), lamaranId: dulu.id } : null,
+      };
+    })(),
     interview:
       tab === 'INTERVIEW' && a.testSession
         ? (() => {

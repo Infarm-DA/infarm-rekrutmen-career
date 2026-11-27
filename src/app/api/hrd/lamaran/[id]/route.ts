@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { batalGanda, tandaiGanda } from '@/lib/lamaran-ganda-aksi';
 import { catatSaluranUndangan } from '@/lib/undangan-interview';
 import { siapkanAntreanInterview } from '@/lib/antrean-interview';
 import { batalkanKalenderPenilai, catatanPembatalan, type HasilPembatalan } from '@/lib/pembatalan-interview';
@@ -162,6 +163,13 @@ const bodySchema = z.discriminatedUnion('action', [
    */
   z.object({ action: z.literal('CADANGAN'), dariTab: DARI_TAB, alasan: z.string().max(2000).optional() }),
   z.object({ action: z.literal('BATAL_CADANGAN') }),
+  /**
+   * Lamaran ganda (27 November 2026, keputusan pemilik). TANDAI: lamaran ini disimpan utuh
+   * tapi hilang dari tab kerja & statistik, link hidupnya dibuat kedaluwarsa, tanpa pesan
+   * ke kandidat. Syaratnya `sebabTidakBolehGanda()` — satu aturan dengan layar.
+   */
+  z.object({ action: z.literal('TANDAI_GANDA'), utamaId: z.string().min(1).max(60) }),
+  z.object({ action: z.literal('BATAL_GANDA') }),
   /**
    * "Tambahkan tes teknis ke link" (keputusan pemilik 24 November 2026): kandidat
    * ALUR LAMA di tab Tes teknis yang belum pernah dikirimi tautan tes teknis — tes
@@ -327,6 +335,10 @@ export async function POST(req: Request, { params }: { params: { id: string } })
 
   const lamaran = await prisma.application.findUnique({ where: { id: params.id } });
   if (!lamaran) return NextResponse.json({ message: 'Lamaran tidak ditemukan.' }, { status: 404 });
+  // Lamaran GANDA tidak bisa diproses apa pun selain dibatalkan tandanya (27 Nov 2026).
+  if (lamaran.status === ApplicationStatus.GANDA && body.action !== 'BATAL_GANDA') {
+    return NextResponse.json({ message: 'Lamaran ini bertanda ganda. Batalkan tandanya dulu (Detail kandidat lamaran utama → Lamaran lain).' }, { status: 409 });
+  }
 
   /**
    * Teks penolakan untuk satu kandidat, dari jendela kirim atau template umum.
@@ -771,6 +783,16 @@ export async function POST(req: Request, { params }: { params: { id: string } })
           });
         }
         return NextResponse.json({ ok: true, tahapCadangan, pembatalan: batal });
+      }
+
+      case 'TANDAI_GANDA': {
+        const h = await tandaiGanda(lamaran.id, body.utamaId, user.id);
+        return NextResponse.json({ ok: true, ...h });
+      }
+
+      case 'BATAL_GANDA': {
+        await batalGanda(lamaran.id, user.id);
+        return NextResponse.json({ ok: true });
       }
 
       case 'BATAL_CADANGAN': {

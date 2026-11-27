@@ -14,7 +14,7 @@
  * tidak pernah terhitung bergabung.
  */
 
-import { kunciEmail, lainBerjalan, ringkasGanda } from '../src/lib/lamaran-ganda';
+import { bunyiPernahMelamar, calonUtama, kunciEmail, kunciNomorPendek, kunciPosisi, lainBerjalan, pernahMelamar, posisiSama, sebabTidakBolehGanda, type LamaranIni, type LamaranLain } from '../src/lib/lamaran-ganda';
 import { LEBAR_STATUS, lebarDeret, lebarLencana, susunPenanda, type Penanda as PenandaStatus } from '../src/lib/penanda-status';
 import { kalimatSudahDiputuskan } from '../src/lib/sudah-diputuskan';
 import { keadaanBarisLabel } from '../src/lib/labels';
@@ -2722,14 +2722,56 @@ console.log('\nLamaran lain dari email yang sama:');
   sesuai('email disamakan huruf kecil & spasi tepi', kunciEmail('  Ainur.R@Gmail.com '), 'ainur.r@gmail.com');
   sesuai('hrd@infarm.co.id TIDAK dicocokkan (CV terusan HRD, banyak orang)', kunciEmail('HRD@infarm.co.id'), null);
   sesuai('email kosong tidak dicocokkan', kunciEmail('  '), null);
-  sesuai('tanpa kembaran → tanpa keping', ringkasGanda([]), null);
-  const r = ringkasGanda([{ tab: 'PSIKOTES' }, { tab: 'TIDAK_LOLOS' }]);
-  sesuai('jumlah keping = semua lamaran termasuk yang ini', r?.jumlah, 3);
-  sesuai('yang masih berjalan dihitung (Psikotes)', r?.berjalan, 1);
+  sesuai('nomor dicocokkan 9 angka terakhir (08… = +62…)', kunciNomorPendek('0812-3456-7890'), kunciNomorPendek('+62 812 3456 7890'));
+  sesuai('nomor terlalu pendek tidak dicocokkan', kunciNomorPendek('12345'), null);
   sesuai('Cadangan dihitung berjalan', lainBerjalan('CADANGAN'), true);
   for (const tab of ['TIDAK_LOLOS', 'MENGUNDURKAN_DIRI', 'BERGABUNG'] as const) {
     sesuai(`${tab} = riwayat`, lainBerjalan(tab), false);
   }
+}
+
+// ============================================================
+// Lamaran ganda & Pernah melamar (27 November 2026, keputusan pemilik).
+// ============================================================
+console.log('\nLamaran ganda — calon utama, syarat, pernah melamar:');
+{
+  const kData = kunciPosisi({ positionId: 'pos-da', namaLowongan: 'Internship Data Analyst' });
+  const kLain = kunciPosisi({ positionId: 'pos-tm', namaLowongan: 'Freelance Telemarketing' });
+  sesuai('posisi sama dibanding id kalau keduanya dipetakan', posisiSama(kData, kunciPosisi({ positionId: 'pos-da', namaLowongan: 'nama lain' })), true);
+  sesuai('posisi beda tidak sama', posisiSama(kData, kLain), false);
+  sesuai('ketikan sama (huruf besar & spasi diabaikan) = posisi sama', posisiSama(kunciPosisi({ positionId: null, positionApplied: ' Data  Analyst' }), kunciPosisi({ positionId: null, positionApplied: 'data analyst' })), true);
+  sesuai('ketikan kosong tidak pernah sama', posisiSama(kunciPosisi({ positionId: null }), kunciPosisi({ positionId: null })), false);
+  const l = (id: string, tab: TabLamaran, tgl: string, o: Partial<LamaranLain> = {}): LamaranLain => ({
+    id, tab, receivedAt: tgl, posisi: 'Internship Data Analyst', dipetakan: true, tahapKeluar: null, alasan: null, ganda: false, gandaDariId: null,
+    kunciPosisi: kData, dikenali: 'email', sumber: 'Email lamaran', keluarPada: null, tahapCadangan: null, psikotes: null, ...o,
+  });
+  const ini = (tab: TabLamaran, o: Partial<LamaranIni> = {}): LamaranIni => ({
+    id: 'ini', tab, tahapCadangan: null, receivedAt: '2026-11-20T03:00:00.000Z', kunciPosisi: kData, adaHasil: false, sedangMengerjakan: false, ...o,
+  });
+  const a = l('a', 'PSIKOTES', '2026-11-01T03:00:00.000Z');
+  sesuai('dua lamaran, posisi sama, utama lebih jauh → calon = utama', calonUtama(ini('BELUM_SCREENING'), [a]).map((x) => x.id).join(), 'a');
+  sesuai('lamaran yang paling jauh sendiri TIDAK berkapsul', calonUtama({ ...ini('PSIKOTES'), id: 'a' }, [l('ini', 'BELUM_SCREENING', '2026-11-20T03:00:00.000Z')]).length, 0);
+  sesuai('posisi beda → bukan ganda', calonUtama(ini('BELUM_SCREENING'), [l('a', 'PSIKOTES', a.receivedAt, { kunciPosisi: kLain })]).length, 0);
+  sesuai('lamaran lain yang sudah Tidak lolos → bukan ganda', calonUtama(ini('BELUM_SCREENING'), [l('a', 'TIDAK_LOLOS', a.receivedAt)]).length, 0);
+  sesuai('lamaran lain yang GANDA tidak jadi utama', calonUtama(ini('BELUM_SCREENING'), [l('a', 'PSIKOTES', a.receivedAt, { ganda: true })]).length, 0);
+  sesuai('Cadangan dihitung di tahap tempat dicadangkan', calonUtama(ini('PSIKOTES'), [l('a', 'CADANGAN', a.receivedAt, { tahapCadangan: 'LOLOS_CV' })]).length, 0);
+  // Tiga lamaran: dua sama jauh di Psikotes → keduanya dikembalikan, HRD memilih.
+  const tiga = [l('a', 'PSIKOTES', '2026-11-01T03:00:00.000Z'), l('b', 'PSIKOTES', '2026-10-01T03:00:00.000Z'), l('c', 'LOLOS_CV', '2026-11-10T03:00:00.000Z')];
+  sesuai('tiga lamaran: yang sama jauh semuanya calon, terlama dulu', calonUtama(ini('BELUM_SCREENING'), tiga).map((x) => x.id).join(), 'b,a');
+  sesuai('tahap sama jauh → keduanya berkapsul (HRD memutuskan)', calonUtama(ini('PSIKOTES'), [a]).map((x) => x.id).join(), 'a');
+  sesuai('sudah punya hasil → ditolak', sebabTidakBolehGanda(ini('PSIKOTES', { adaHasil: true }), a, [a])?.startsWith('Lamaran ini sudah punya hasil'), true);
+  sesuai('sedang mengerjakan tes → ditolak', sebabTidakBolehGanda(ini('PSIKOTES', { sedangMengerjakan: true }), a, [a])?.startsWith('Kandidat sedang mengerjakan'), true);
+  sesuai('utama yang tidak memenuhi syarat ditolak server', sebabTidakBolehGanda(ini('INTERVIEW'), a, [a]) !== null, true);
+  sesuai('utama sah → boleh', sebabTidakBolehGanda(ini('BELUM_SCREENING'), a, [a]), null);
+  // Pernah melamar: lamaran SEBELUMNYA terbaru, posisi apa pun, GANDA tidak dihitung.
+  const sebelum = [l('x', 'TIDAK_LOLOS', '2026-04-01T03:00:00.000Z', { kunciPosisi: kLain }), l('y', 'TIDAK_LOLOS', '2026-10-31T03:00:00.000Z', { ganda: true })];
+  sesuai('pernah melamar: lintas posisi, GANDA dilewati', pernahMelamar(ini('BELUM_SCREENING'), sebelum)?.id, 'x');
+  sesuai('lamaran SESUDAH ini tidak dihitung', pernahMelamar({ id: 'ini', receivedAt: '2026-03-01T03:00:00.000Z' }, sebelum), null);
+  const kini = new Date('2026-11-27T05:00:00.000Z');
+  sesuai('bunyi 20 hari lalu', bunyiPernahMelamar('2026-11-07T05:00:00.000Z', kini), 'Pernah melamar 20 hari lalu');
+  sesuai('bunyi 1 bulan lalu', bunyiPernahMelamar('2026-10-27T05:00:00.000Z', kini), 'Pernah melamar 1 bulan lalu');
+  sesuai('bunyi 7 bulan lalu', bunyiPernahMelamar('2026-04-20T05:00:00.000Z', kini), 'Pernah melamar 7 bulan lalu');
+  sesuai('bunyi 1 tahun lalu', bunyiPernahMelamar('2025-11-20T05:00:00.000Z', kini), 'Pernah melamar 1 tahun lalu');
 }
 
 console.log('\nKolom Status: tidak ada penanda yang hilang diam-diam:');

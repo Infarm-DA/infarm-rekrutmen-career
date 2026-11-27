@@ -1,4 +1,5 @@
 import { JenisSurat, StatusKirim } from '@prisma/client';
+import { SURAT_BUKAN_GANDA } from './ganda-saring';
 import { sebabSuratGagal } from './sebab-surat';
 import { prisma } from './prisma';
 import { isiTesSesi } from './isi-tes-db';
@@ -168,7 +169,7 @@ export function daftarGagal() {
   return prisma.mailDelivery.findMany({
     // Jenisnya disebut dari enum yang dikenal kode ini: sesudah rollback rilis 2, satu baris
     // jenis baru (PEMBATALAN_INTERVIEW) mematikan seluruh halaman ini kalau ikut terbaca.
-    where: { status: StatusKirim.GAGAL, jenis: { in: Object.values(JenisSurat) } },
+    where: { status: StatusKirim.GAGAL, jenis: { in: Object.values(JenisSurat) }, ...SURAT_BUKAN_GANDA },
     orderBy: { terakhirDicoba: 'desc' },
     include: {
       testSession: {
