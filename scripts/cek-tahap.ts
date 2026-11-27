@@ -3150,7 +3150,8 @@ console.log('\nKolom Status: tidak ada penanda yang hilang diam-diam:');
   // P6: kalimat amber di jendela Tambah tes — aturannya tinggalTesTeknis() (lewat sesiTinggalTesTeknis()).
   const jst = readFileSync('src/app/hrd/_ui/JendelaSesuaikanTes.tsx', 'utf8');
   sesuai('P6: kalimat persis', jst.includes("'Tes teknis kandidat ini akan terkunci lagi sampai tes baru selesai.'"), true);
-  sesuai('P6: tampil hanya kalau tes teknis menunggu', jst.includes('{data.tesTeknisMenunggu && ('), true);
+  // Putaran 2 (27 Nov 2026): DAN ada tes baru yang dicentang (bukan bawaan sesi).
+  sesuai('P6: tampil hanya kalau tes teknis menunggu DAN ada tes baru dicentang', jst.includes('{data.tesTeknisMenunggu && pilih.some((k) => !data.kini.includes(k)) && ('), true);
   sesuai('P6: server pratinjau = sesiTinggalTesTeknis()', rSesi.includes('tesTeknisMenunggu: await sesiTinggalTesTeknis(params.sessionId)'), true);
   sesuai('P6: tinggal tes teknis = gabung + psikotes selesai + tes teknis menunggu', [
     tinggalTesTeknis({ alur: 'GABUNG', attempts: [{ status: 'SUBMITTED' }], tesTeknis: { dijawab: false } }),

@@ -383,16 +383,16 @@ export default function PenyuntingTemplate({
     router.refresh();
   }
 
-  // Putaran 7: `{{tenggat}}` DITOLAK di undangan psikotes (lama berlaku tidak
-  // boleh terbaca lebih panjang) — tombolnya tidak ditawarkan di sana.
-  // `penandaUntuk()` tetap apa adanya supaya pesan penolakannya yang khusus
-  // tetap muncul kalau penandanya diketik tangan.
-  // 27 November 2026 (keputusan pemilik): juga TIDAK ditawarkan di Tes teknis (naskahnya
-  // menyebut "24 jam") dan Tidak lolos (tidak ada link). Template lama yang memuatnya
-  // tetap sah — `periksaTemplateKiriman()` hanya memperingatkan, dan Tes teknis tetap
-  // mengisinya saat dikirim.
-  const TANPA_TENGGAT: readonly string[] = ['PSIKOTES', 'UJIAN', 'PENOLAKAN'];
-  const penanda = penandaUntuk(jenis, saluran).filter((k) => !(TANPA_TENGGAT.includes(jenis) && k === 'tenggat'));
+  // Tombol penanda yang TIDAK ditawarkan. `penandaUntuk()` tetap apa adanya supaya
+  // pesan khusus `periksaTemplateKiriman()` tetap muncul kalau penandanya diketik tangan.
+  //  - `{{tenggat}}`: psikotes (ditolak — lama berlaku tidak boleh terbaca lebih panjang),
+  //    Tes teknis & Tidak lolos (27 Nov 2026: naskahnya "24 jam" / tidak ada link;
+  //    template lama yang memuatnya hanya diperingatkan, Tes teknis tetap mengisinya).
+  //  - `{{link}}`: Tidak lolos (27 Nov 2026) — penolakan tidak membawa link, dan ditolak.
+  const disembunyikan = (k: string) =>
+    (k === 'tenggat' && (jenis === 'PSIKOTES' || jenis === 'UJIAN' || jenis === 'PENOLAKAN')) ||
+    (k === 'link' && jenis === 'PENOLAKAN');
+  const penanda = penandaUntuk(jenis, saluran).filter((k) => !disembunyikan(k));
   const keteranganPenanda = new Map<string, string>(PENANDA_KIRIMAN.map((p) => [p.kunci, p.keterangan]));
   // Versi aktif terakhir prescreening — mematikan/menghapusnya berakibat ke tahap.
   const aktifTerakhir = jenis === 'PRESCREENING_WA' && versi?.aktif && jumlahAktif === 1;

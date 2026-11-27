@@ -755,6 +755,14 @@ console.log('\nTemplate Tes teknis (27 Oktober 2026)');
   ], [0, true]);
   sama('tes teknis tanpa {{tenggat}} tidak diperingatkan soal tenggat',
     periksaPeringatan({ jenis: 'UJIAN', saluran: 'WHATSAPP', perihal: null, isi: NASKAH_TES_TEKNIS_WA }).some((p) => p.includes('{{tenggat}}')), false);
+  // Tombol penanda di penyunting (27 Nov 2026, putaran 2): {{link}} tidak ditawarkan di
+  // Tidak lolos — penolakan tidak membawa link, dan ditolak kalau diketik tangan.
+  const pt = readFileSync('src/app/hrd/template-pesan/PenyuntingTemplate.tsx', 'utf8');
+  sama('penyunting: {{tenggat}} disembunyikan di psikotes, Tes teknis, Tidak lolos',
+    pt.includes("(k === 'tenggat' && (jenis === 'PSIKOTES' || jenis === 'UJIAN' || jenis === 'PENOLAKAN'))"), true);
+  sama('penyunting: {{link}} disembunyikan di Tidak lolos', pt.includes("(k === 'link' && jenis === 'PENOLAKAN')"), true);
+  sama('{{link}} di Tidak lolos tetap DITOLAK kalau diketik tangan',
+    periksaTolak({ jenis: 'PENOLAKAN', saluran: 'EMAIL', perihal: 'Hasil seleksi', isi: 'Yth. {{nama}} {{link}}' }).length > 0, true);
 }
 
 // Versi pesan WhatsApp + rotasi (27 Oktober 2026).

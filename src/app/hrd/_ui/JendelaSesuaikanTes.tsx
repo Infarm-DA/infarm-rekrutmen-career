@@ -341,9 +341,9 @@ export default function JendelaSesuaikanTes({
               </Info>
             )}
             {/* P6 (keputusan pemilik 27 November 2026): psikotes tambahan mengunci lagi
-                tes teknis yang sedang ditunggu (`gerbangTesTeknis`). Tombolnya tetap ada;
-                HRD cukup tahu sebelum menyimpan. */}
-            {data.tesTeknisMenunggu && (
+                tes teknis yang sedang ditunggu (`gerbangTesTeknis`). Tampil hanya selama
+                ada tes BARU yang dicentang; tombolnya tetap ada. */}
+            {data.tesTeknisMenunggu && pilih.some((k) => !data.kini.includes(k)) && (
               <p className={`m-0 mt-2 p-3 text-isi ${KELAS_PERINGATAN}`}>{KALIMAT_TES_TEKNIS_TERKUNCI}</p>
             )}
             {rencana && rencana.tertahan.length > 0 && (

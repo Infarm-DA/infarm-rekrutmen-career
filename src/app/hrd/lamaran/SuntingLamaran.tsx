@@ -166,7 +166,7 @@ export function SuntingLamaran({
      */
     selesai(
       json.tesPerluDisesuaikan
-        ? 'Data lamaran tersimpan. Lowongannya berubah, tapi paket tesnya masih yang lama. Tekan “Sesuaikan tes” di baris orangnya di tab Psikotes, lalu kirim link barunya.'
+        ? 'Data lamaran tersimpan. Lowongannya berubah, tapi paket tesnya masih yang lama. Admin bisa memakai Ubah tes di menu ⋯ tab Psikotes. Linknya tetap sama.'
         : undefined,
     );
   }

@@ -671,6 +671,7 @@ console.log('\nPerpanjang link (9h):');
     benar('tulisOleh: kandidat / sistem tetap', tulisOleh({ olehHrd: false, oleh: null }) === 'oleh kandidat / sistem');
     benar('tidak ada hitungan per HRD (groupBy olehId) di route & rincian', !/groupBy[\s\S]{0,80}olehId/.test(rr + pk));
     benar('garis waktu: baris "menjawab" ber-oleh tetap disembunyikan', rr.includes("NOT: { keadaan: 'menjawab', olehId: { not: null } }"));
+    benar('halaman Kandidat: baris "menjawab" ber-oleh ikut disembunyikan (saringan yang sama)', pk.includes("where: { NOT: { keadaan: 'menjawab', olehId: { not: null } } }"));
     benar('garis waktu: kalimat kejadian SATU sumber (label-riwayat) untuk Detail & Pipeline', gw.includes("from '@/lib/label-riwayat'") && pl.includes("from '@/lib/label-riwayat'") && !pl.includes('const LABEL_RIWAYAT'));
   }
   // Skala huruf S-05 (27 Nov 2026): satu tempat, dan Detail kandidat / Link tes memakainya —

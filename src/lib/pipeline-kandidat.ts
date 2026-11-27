@@ -153,7 +153,14 @@ export async function bacaRincianPipeline(id: string, sekarang = new Date()): Pr
       position: { select: { name: true, jabatan: true, posisi: true } },
       attachments: { select: { id: true, filename: true } },
       testSession: { select: { attempts: { select: { status: true } } } },
-      riwayat: { orderBy: { terjadiPada: 'desc' }, select: { keadaan: true, tahapAsal: true, tahapTujuan: true, terjadiPada: true, olehId: true, sumber: true } },
+      // Jam "kandidat menjawab" yang DIKETIK HRD (baris `menjawab` ber-`oleh`, data lama dari
+      // pop-up yang dibuang 9g) disembunyikan — saringan yang sama dengan garis waktu Detail
+      // kandidat (`api/hrd/lamaran/[id]/riwayat`).
+      riwayat: {
+        where: { NOT: { keadaan: 'menjawab', olehId: { not: null } } },
+        orderBy: { terjadiPada: 'desc' },
+        select: { keadaan: true, tahapAsal: true, tahapTujuan: true, terjadiPada: true, olehId: true, sumber: true },
+      },
     },
   });
   if (!a) return null;
