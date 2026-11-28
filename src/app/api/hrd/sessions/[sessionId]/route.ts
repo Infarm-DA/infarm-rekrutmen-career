@@ -392,7 +392,7 @@ function rupiah(n: number) {
 }
 
 /**
- * Keadaan sesi untuk jendela "Buka kembali".
+ * Keadaan sesi untuk jendela Perpanjang link (dulu "Buka kembali", aksi lama `REOPEN`).
  *
  * Dibaca saat jendelanya dibuka, bukan ikut dimuat bersama daftar lamaran —
  * alasannya di `ringkasBukaKembali()`, dan yang kedua di sana yang penting:
@@ -437,7 +437,7 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
 
   // Pratinjau hanya membaca — tidak menulis apa pun, jadi tidak ikut tercatat
   // di review_logs seperti tindakan lain di bawah.
-  // Sesuaikan tes KHUSUS ADMIN, hanya untuk yang belum mulai (9i C7, 31 Oktober
+  // Ubah tes (aksi `SESUAIKAN_TES`) KHUSUS ADMIN, hanya untuk yang belum mulai (9i C7, 31 Oktober
   // 2026). Peran dibaca dari guard (database), bukan dari layar.
   // Ganti link KHUSUS ADMIN, alasan wajib (9i butir 9) — sebelum apa pun ditulis.
   if (body.action === 'GANTI_LINK' || body.action === 'RELINK') {
@@ -869,7 +869,7 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
         // lagi oleh tambahan waktu, dan hasilnya tidak lagi setara dengan
         // kandidat lain (IQ CFIT & skala Kraepelin dibandingkan antar orang).
         // Alasan WAJIB di sana (27 Oktober 2026, permintaan HRD) — aturan yang
-        // sama dengan "Buka kembali".
+        // sama dengan aksi lama `REOPEN` ("Buka kembali", kini tanpa tombol).
         if (isAttemptFinished(attempt.status)) {
           const salahAlasan = periksaAlasanBuka(body.alasan ?? '');
           if (salahAlasan) return NextResponse.json({ message: salahAlasan }, { status: 400 });

@@ -279,10 +279,11 @@ export type RencanaSesuaikan = {
 
 /**
  * Selisih antara tes di sesi dan paket lowongannya — MURNI, dipakai pratinjau
- * jendela "Sesuaikan tes" DAN pelaksananya di `sessions.ts`, diuji `cek:sesi`.
+ * jendela Ubah tes (aksi `SESUAIKAN_TES`) DAN pelaksananya di `sessions.ts`, diuji
+ * `cek:sesi`.
  *
- * Sejak 21 Oktober 2026 penyesuaian ini menerbitkan LINK BARU (keputusan HRD),
- * jadi jendelanya wajib menyebut apa persisnya yang berubah sebelum link lama
+ * Linknya TETAP SAMA sejak 12 November 2026 (Ubah tes; 21 Oktober–12 November
+ * penyesuaian ini sempat menerbitkan link baru), jadi jendelanya wajib menyebut apa persisnya yang berubah sebelum link lama
  * dimatikan: yang ditambah, yang dibuang, dan yang tetap — termasuk bahwa tes
  * yang sudah dikerjakan tidak hilang.
  */

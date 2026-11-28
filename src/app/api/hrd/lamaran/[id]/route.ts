@@ -1276,7 +1276,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
            * Yang TIDAK ikut berubah: paket tesnya. `test_attempts` sudah terbentuk
            * saat link dibuat, dan kandidat yang sudah mulai mengerjakan tidak
            * boleh menemukan daftar tes yang berbeda. Menyesuaikannya pintu
-           * tersendiri — "Sesuaikan tes" di tab Psikotes — yang memang memeriksa
+           * tersendiri — Ubah tes (aksi `SESUAIKAN_TES`, menu ⋯ tab Psikotes, khusus admin) — yang memang memeriksa
            * dulu apakah ada tes yang sudah disentuh.
            */
           if ((emailBerubah || posisiBerubah) && lamaran.testSessionId) {
@@ -1340,10 +1340,9 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       }
 
       case 'BUKA_LAGI':
-        // "Buka lagi" DIHAPUS (keputusan HRD 30 Oktober 2026, 9i): Tidak lolos
-        // final di semua tahap, termasuk Inbox dan Lolos CV. Aksinya tetap dikenal
-        // supaya pemanggil lama mendapat penolakan yang terbaca, bukan "Data tidak
-        // valid"; tidak ada yang diubah.
+        // "Buka lagi" lamaran sudah dibuang (9i): Tidak lolos final di semua tahap.
+        // Aksi `BUKA_LAGI` tinggal menjawab 409 — pemanggil lama mendapat penolakan
+        // yang terbaca, bukan "Data tidak valid"; tidak ada yang diubah.
         return NextResponse.json(
           { message: 'Keputusan Tidak lolos sudah final dan tidak bisa dibuka lagi.' },
           { status: 409 },

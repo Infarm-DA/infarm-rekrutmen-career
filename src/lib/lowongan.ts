@@ -276,7 +276,7 @@ export function tandaLowonganTutup(
  * kandidat mengerjakan dua tes padahal lowongannya meminta tiga, tanpa satu pun
  * layar yang menyebutnya — sementara Rincian lowongan sudah lama berbunyi
  * "pembuatan link akan menolaknya". Sekarang kalimat itu benar: SATU aturan,
- * dipakai pembuatan link, Input lamaran, jendela kirim, dan Sesuaikan tes.
+ * dipakai pembuatan link, Input lamaran, jendela kirim, dan Ubah tes (aksi `SESUAIKAN_TES`).
  *
  * Paket KOSONG bukan urusan fungsi ini — itu penolakan tersendiri di
  * pemanggilnya (lowongan tanpa paket tes).

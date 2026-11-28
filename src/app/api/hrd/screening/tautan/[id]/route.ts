@@ -18,7 +18,7 @@ export const dynamic = 'force-dynamic';
  * Ini pintu yang berbeda dari `POST /api/hrd/screening/tautan`, dan bedanya
  * bukan kerapian:
  *
- * | | Terbitkan | Buka kembali |
+ * | | Terbitkan | Perpanjang link (aksi `PERPANJANG`; dulu `BUKA_KEMBALI`) |
  * |---|---|---|
  * | Tautan lama | **mati** | tetap hidup |
  * | Isian yang sedang diketik kandidat | hilang | utuh |

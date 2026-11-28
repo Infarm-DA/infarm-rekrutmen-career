@@ -99,8 +99,8 @@ const schema = z.discriminatedUnion('action', [
     tahap: z.string().max(40).nullish(),
     lamaranIds: z.array(z.string().min(1).max(60)).min(1).max(200),
     /**
-     * Link psikotes BARU untuk sesi yang SUDAH ADA — sesudah "Sesuaikan tes"
-     * (keputusan HRD 21 Oktober 2026). Hanya untuk `PSIKOTES`. Kebalikan jalur
+     * Link psikotes BARU untuk sesi yang SUDAH ADA — sesudah link diganti lewat
+     * Ganti link / Buat link baru (aksi `GANTI_LINK` / `RELINK`) (keputusan HRD 21 Oktober 2026). Hanya untuk `PSIKOTES`. Kebalikan jalur
      * biasa: di sini sesi WAJIB ada, dan tidak ada yang diterbitkan — linknya
      * disusun ulang dari token yang berlaku.
      */
@@ -152,7 +152,7 @@ const schema = z.discriminatedUnion('action', [
     ulang: z.boolean().optional(),
     /**
      * Bersama `ulang`: kirim ULANG link yang SAMA (jendela "Link tes", 27 Nov 2026),
-     * bukan link baru sesudah Sesuaikan tes. Jalurnya sama; yang berbeda cuma
+     * bukan link baru sesudah Ganti link / Buat link baru. Jalurnya sama; yang berbeda cuma
      * penanda catatannya (TAHAP_KIRIM_ULANG).
      */
     sama: z.boolean().optional(),
@@ -849,7 +849,7 @@ async function kirimSatu(
 
   // ---- PSIKOTES, LINK BARU untuk sesi yang sudah ada (21 Oktober 2026) ----
   // Tidak ada yang diterbitkan di sini: link barunya sudah diterbitkan
-  // "Sesuaikan tes", dan disusun ulang dari token yang BERLAKU — jadi yang
+  // Ganti link / Buat link baru (aksi `GANTI_LINK` / `RELINK`), dan disusun ulang dari token yang BERLAKU — jadi yang
   // terkirim selalu link yang hidup, bukan salinan yang mungkin sudah mati.
   if (b.ulang) {
     const h = await halanganLinkBaru(l.testSessionId);

@@ -986,7 +986,7 @@ export default function LamaranList({
   sorot,
   dariTab,
 }: {
-  /** Pengguna ini admin — Sesuaikan tes khusus admin (9i C7). */
+  /** Pengguna ini admin — Ubah tes (aksi `SESUAIKAN_TES`) khusus admin (9i C7). */
   adminSaya?: boolean;
   /** Jam server saat halaman disusun (BUG-030) — dasar "diam N hari" & "dibuka hari ini". */
   sekarangMs: number;
@@ -1969,9 +1969,9 @@ export default function LamaranList({
      */
     // Hanya selama linknya masih ditunggu kandidat — keadaan yang sama dengan
     // "Perpanjang link" (10 November 2026).
-    /* Link diganti lewat "Sesuaikan tes" dan yang baru belum sampai (H7c):
-       inilah tindakan utamanya, membuka jendela kirim link BARU yang sama
-       dengan sesudah Sesuaikan tes. Lencana merahnya lepas sendiri begitu
+    /* Link diganti lewat Ganti link / Buat link baru (aksi `GANTI_LINK` /
+       `RELINK`) dan yang baru belum sampai (H7c): inilah tindakan utamanya,
+       membuka jendela kirim link BARU (`kirimLinkBaru()`). Lencana merahnya lepas sendiri begitu
        email terkirim atau WhatsApp dibuka. */
     if (it.testSessionId && it.keadaan === 'LINK_BARU_BELUM_DIKIRIM' && bolehDiTab('SESUAIKAN_TES')) {
       tambah('KIRIM_LINK_BARU', true, (kelas) => (
@@ -2322,8 +2322,8 @@ export default function LamaranList({
         'keputusan',
       );
     }
-    // "Buka lagi" DIHAPUS (keputusan HRD 30 Oktober 2026, 9i): Tidak lolos final
-    // di semua tahap. Server juga menolak aksinya.
+    // "Buka lagi" lamaran sudah dibuang (9i): Tidak lolos final di semua tahap;
+    // aksi `BUKA_LAGI` tinggal menjawab 409.
     if (it.status !== 'IGNORED' && it.tab !== 'TIDAK_LOLOS' && it.tab !== 'MENGUNDURKAN_DIRI') {
       const p = it.tidakLolos;
       tambah(
@@ -2513,7 +2513,7 @@ export default function LamaranList({
   const [kirimFor, setKirimFor] = useState<{
     jenis: 'PRESCREENING' | 'PSIKOTES' | 'PRESCREENING_WA' | 'UJIAN';
     ids: string[];
-    /** Link psikotes BARU untuk sesi yang sudah ada — sesudah "Sesuaikan tes". */
+    /** Link BARU untuk sesi yang sudah ada — sesudah Ganti link / Buat link baru (`GANTI_LINK` / `RELINK`). */
     ulang?: { nama: string };
     /** Tes teknis barusan ditambahkan ke link lama (24 November 2026). */
     tesTeknis?: { nama: string };
@@ -6169,7 +6169,7 @@ export default function LamaranList({
           kirimLewatEmail={(b) => {
             if (b.jenis !== 'PRESCREENING' && b.jenis !== 'PSIKOTES') return;
             setAntreanTerbuka(false);
-            // Butir link BARU (sesudah Sesuaikan tes) dikirim lewat jalur link
+            // Butir link BARU (sesudah Ganti link / Buat link baru) dikirim lewat jalur link
             // baru — jalur biasa menolaknya karena link psikotesnya sudah ada.
             const it = items.find((i) => i.id === b.lamaranId);
             if (it && it.keadaan === 'LINK_BARU_BELUM_DIKIRIM') {

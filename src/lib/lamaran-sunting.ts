@@ -14,8 +14,8 @@
  * Yang boleh: keterangan yang memang diketik orang. Yang TIDAK ikut ke sini —
  * status, tahap, sesi tes, jawaban — bukan ketikan melainkan jejak kejadian,
  * dan mengubahnya lewat formulir data berarti menulis ulang riwayat orang.
- * Masing-masing sudah punya pintunya sendiri (Tandai lolos CV, Buka kembali
- * sesi, dan seterusnya).
+ * Masing-masing sudah punya pintunya sendiri (Pindahkan ke Lolos CV, Perpanjang
+ * link, Ubah tes, dan seterusnya).
  *
  * MURNI — tanpa database, tanpa env. Diuji `npm run cek:masuk`.
  */

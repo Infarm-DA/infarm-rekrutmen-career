@@ -21,7 +21,7 @@ export const KEADAAN_RIWAYAT = [
   'lolos_cv',
   /** Tautan/link yang ditunggu kandidat diterbitkan (prescreening email, psikotes, ujian). */
   'link_terbit',
-  /** Link diganti (Sesuaikan tes, Terbitkan link baru) — link lama mati. */
+  /** Link diganti (Ganti link, Buat link baru; dulu juga Sesuaikan tes) — link lama mati. */
   'link_diganti',
   /** Link baru yang tadinya belum terkirim sudah sampai ke kandidat. */
   'link_terkirim',

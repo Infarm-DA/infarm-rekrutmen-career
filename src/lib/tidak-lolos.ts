@@ -109,7 +109,7 @@ export function pilihTidakLolos(d: DasarTidakLolos): PilihanTidakLolos {
     // Kedaluwarsa setelah formulir diisi / tes dimulai, tanpa satu pun tes
     // selesai (2 November 2026, permintaan HRD): linknya sudah mati, jadi tidak
     // ada orang yang dihentikan di tengah jalan — dan tanpa ini satu-satunya
-    // pintu adalah "Buka kembali". Jalurnya sama dengan link yang belum
+    // pintu adalah Perpanjang link. Jalurnya sama dengan link yang belum
     // disentuh: sesinya dibatalkan, tidak ada hasil yang diputuskan.
     if (d.keadaan === 'KEDALUWARSA') return { boleh: true, jalur: 'TOLAK_SEBELUM_TES', alasanWajib: true };
     // Orang yang sudah mulai dan linknya masih hidup tidak dihentikan di
@@ -227,7 +227,7 @@ export type KelompokPeringatanTidakLolos = {
  *   Email                          kabarnya langsung berangkat, tidak bisa ditarik
  *   WhatsApp                       disiapkan; setelah HRD kirim, tidak bisa ditarik
  *   tidak dikabari                 tidak bisa dibatalkan — di tahap mana pun, termasuk
- *                                  Inbox ("Buka lagi" dihapus 30 Oktober 2026, 9i)
+ *                                  Inbox ("Buka lagi" lamaran sudah dibuang, 9i)
  *
  * Pilihan massal yang mencampurnya mendapat satu kalimat per kelompok, beserta
  * namanya. Urutannya tetap: Email, WhatsApp, lalu yang tidak dikabari.

@@ -29,8 +29,8 @@ import { KotakPeringatan } from './KotakPeringatan';
  *
  * ## Yang TIDAK memakai ini
  *
- * Tombol yang tidak mengirim surat: Tandai lolos CV, Pertimbangkan, Buka
- * kembali, Lihat link, Sesuaikan tes, dan seluruh pencatatan tahap di
+ * Tombol yang tidak mengirim surat: Loloskan ke Psikotes, Cadangkan,
+ * Perpanjang link, Salin link, Ubah tes, dan seluruh pencatatan tahap di
  * `pipeline.ts`. Penegasan pada tindakan yang tidak berakibat ke luar membuat
  * orang berhenti membaca penegasan yang berakibat.
  *

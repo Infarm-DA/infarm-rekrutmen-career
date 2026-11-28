@@ -304,8 +304,8 @@ export default function JendelaKirim({
    */
   onAntrean: (butir: ButirAntrean[]) => void;
   /**
-   * Link psikotes BARU untuk sesi yang sudah ada — sesudah "Sesuaikan tes"
-   * (keputusan HRD 21 Oktober 2026). Tidak ada yang diterbitkan di sini; masa
+   * Link psikotes BARU untuk sesi yang sudah ada — sesudah link diganti lewat
+   * Ganti link / Buat link baru (aksi `GANTI_LINK` / `RELINK`) (keputusan HRD 21 Oktober 2026). Tidak ada yang diterbitkan di sini; masa
    * berlakunya tidak ditanyakan karena linknya memakai masa berlaku sesinya.
    */
   ulang?: boolean;

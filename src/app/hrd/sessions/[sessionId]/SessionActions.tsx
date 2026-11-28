@@ -21,7 +21,7 @@ import { fetchAtauGagal } from '@/lib/fetch-aman';
  * tersendiri.
  *
  * Sesudahnya (22 Oktober 2026, temuan audit 2): kalau sesi punya lamaran,
- * jendela kirim yang SAMA dengan "Sesuaikan tes" langsung terbuka — email atau
+ * jendela kirim link baru yang SAMA dengan Progress rekrutmen langsung terbuka — email atau
  * antrean WhatsApp — dan linknya tidak ditampilkan. Lencana merah "link baru
  * belum dikirim" baru lepas lewat pengiriman itu; link yang disalin lalu
  * dikirim sendiri tidak melepasnya. Sesi tanpa lamaran tetap menampilkan
@@ -254,7 +254,7 @@ export function SessionActions({
           ulang
           tutup={() => {
             // Ditutup tanpa mengirim: kandidatnya memegang link yang sudah
-            // mati — dikatakan, tidak didiamkan (sama dengan Sesuaikan tes).
+            // mati — dikatakan, tidak didiamkan (sama dengan Ganti link di Progress rekrutmen).
             setKirimUlang(null);
             setError(
               `Link baru ${nama} belum dikirim, dan link lamanya sudah mati. Kirim dari tab Psikotes lewat “Kirim link baru”.`,

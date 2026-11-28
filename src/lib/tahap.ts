@@ -703,7 +703,7 @@ function tabSesudahLolosCv(lamaran: LamaranUntukTab, sekarang: Date): TabLamaran
       // Lolos CV. "SoW tidak disetujui" cuma keterangan — keputusannya tetap
       // di HRD (keputusan 20 Oktober 2026), jadi orangnya tidak boleh hilang
       // ke Tidak lolos sebelum ada yang membaca jawabannya. Tautan yang
-      // kedaluwarsa tetap di sini juga, karena "Buka kembali"-nya ada di sini.
+      // kedaluwarsa tetap di sini juga, karena Perpanjang link-nya ada di sini.
       if (p.hasilTinjauan !== 'LANJUT') return 'LOLOS_CV';
     } else if (paket === null || paket.prescreening) {
       // Belum dikirim apa pun, dan lowongannya memakai gerbang ini — atau
@@ -994,7 +994,7 @@ export function tahapLamaran(lamaran: LamaranUntukTab, sekarang: Date): TabLamar
       // Link psikotes yang kedaluwarsa TANPA keputusan HRD (20 Oktober 2026).
       // Sebelumnya jatuh ke Tidak lolos; keputusan HRD menaruhnya di tab
       // Psikotes dengan keadaan "Kedaluwarsa", karena tidak ada siapa pun yang
-      // memutuskan orang ini gagal — dan tombol "Buka kembali" memang ada di
+      // memutuskan orang ini gagal — dan tombol Perpanjang link memang ada di
       // tab Psikotes. Yang DIBATALKAN tetap di Tidak lolos: itu keputusan orang.
       case 'KEDALUWARSA':
         return 'PSIKOTES';
@@ -1076,7 +1076,7 @@ export type KeadaanBaris =
    */
   | 'MENUNGGU_WA'
   /**
-   * Link psikotes DIGANTI (Sesuaikan tes) dan link barunya belum sampai ke
+   * Link psikotes DIGANTI (Ganti link / Buat link baru) dan link barunya belum sampai ke
    * kandidat (H7c, 21 Oktober 2026). Link lama sudah mati, jadi kandidat yang
    * tampak "sedang ditunggu" sebenarnya memegang link yang tidak bisa dibuka.
    * Lencana MERAH; menggantikan aturan sementara HRD nomor 8 ("setelah

@@ -464,7 +464,7 @@ export async function extendSession(sessionId: string, days: number, olehId: str
 }
 
 /**
- * Keadaan satu sesi untuk jendela "Buka kembali" — dibaca saat jendelanya
+ * Keadaan satu sesi untuk jendela Perpanjang link (dulu "Buka kembali") — dibaca saat jendelanya
  * dibuka, bukan ikut dimuat bersama daftar lamaran.
  *
  * Dibaca saat dibuka karena dua sebab. Yang pertama sama dengan tinjauan
@@ -720,7 +720,7 @@ export async function perpanjangSesi(args: {
  * Progres kandidat tidak hilang: yang diganti hanya pintu masuknya.
  *
  * Sejak 22 Oktober 2026 (temuan audit 2 / N1) ia juga mengisi `linkBaruSejak`
- * di perintah tulis yang SAMA, persis "Sesuaikan tes": link lama mati, yang
+ * di perintah tulis yang SAMA, persis Ganti link: link lama mati, yang
  * baru belum sampai ke siapa pun, jadi lencana merah "link baru belum dikirim"
  * menyala sampai email terkirim / WhatsApp dibuka (`tandaiLinkBaruSampai`).
  * Sebelumnya barisnya terbaca "menunggu kandidat" sementara kandidatnya
@@ -1025,7 +1025,7 @@ export async function setHiringDecision(
  * **Satu pengecualian (2 November 2026, permintaan HRD): sesi yang sudah
  * KEDALUWARSA tanpa satu pun tes selesai** — termasuk yang formulirnya sudah
  * diisi atau tesnya sempat dimulai. Linknya sudah mati, jadi tidak ada yang
- * dihentikan; tanpa ini satu-satunya pintu adalah "Buka kembali". Yang punya
+ * dihentikan; tanpa ini satu-satunya pintu adalah Perpanjang link. Yang punya
  * tes selesai tetap diputuskan atas hasilnya (`setHiringDecision`).
  *
  * Sesinya DIBATALKAN sekalian. Kalau tidak, kandidat yang sudah menerima surat

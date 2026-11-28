@@ -204,8 +204,8 @@ const ISI_LAMARAN = {
       status: true,
       hiringDecision: true,
       /**
-       * `positionId` dibaca untuk menentukan apakah tombol "Sesuaikan tes" perlu
-       * MUNCUL — lihat "tesTidakCocok" di bawah. Yang dipakai lowongan pada
+       * `positionId` dibaca untuk menentukan apakah tombol Ubah tes (aksi
+       * `SESUAIKAN_TES`) perlu MUNCUL — lihat "tesTidakCocok" di bawah. Yang dipakai lowongan pada
        * SESI, bukan pada lamaran: keduanya dijaga sejalan, tapi yang dibaca
        * server saat menyesuaikan adalah milik sesinya.
        */
@@ -891,7 +891,7 @@ export default async function LamaranPage({
    * Paket tes tiap lowongan, untuk menandai sesi yang PAKETNYA SUDAH TIDAK
    * COCOK (7 September 2026).
    *
-   * Dipakai memutuskan apakah tombol "Sesuaikan tes" perlu muncul di baris ini.
+   * Dipakai memutuskan apakah tombol Ubah tes (aksi `SESUAIKAN_TES`) perlu muncul di baris ini.
    * Sebelumnya tombol itu muncul di SETIAP baris tab Psikotes — lima tombol
    * berjajar, dan yang benar-benar dikerjakan tiap hari (Tinjau hasil)
    * tenggelam di antara empat tombol perbaikan yang hampir tidak pernah

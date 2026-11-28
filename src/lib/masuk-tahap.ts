@@ -275,7 +275,7 @@ export type DasarLolosCv = {
  * sudah punya sesi) tidak ditarik kembali diam-diam: dulu "Pakai lamaran ini"
  * memindahkannya ke Lolos CV dan meninggalkan `tahap_keluar` yang basi. Jalan
  * kembali yang sah: "Batalkan mengundurkan diri". Tidak lolos FINAL sejak
- * 30 Oktober 2026 (9i — "Buka lagi" dihapus); yang melamar lagi dicatat sebagai
+ * 30 Oktober 2026 (9i — "Buka lagi" lamaran sudah dibuang; aksi `BUKA_LAGI` tinggal menjawab 409); yang melamar lagi dicatat sebagai
  * lamaran baru terpisah.
  */
 export function halanganLolosCv(d: DasarLolosCv): string | null {

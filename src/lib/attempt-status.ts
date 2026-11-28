@@ -29,7 +29,7 @@ export function tambahWaktuDitolak(metode: ScoringMethod): string | null {
  * BERDIRI DI BERKASNYA SENDIRI, dan itu bukan kerapian. Fungsi ini tadinya di
  * `candidate-session.ts`, yang menarik `candidate-token.ts` dan lewat situ
  * `node:crypto`. Begitu satu komponen `'use client'` ikut memakainya —
- * jendela "Buka kembali" di halaman Progress rekrutmen — seluruh rantai itu
+ * jendela Perpanjang link (dulu "Buka kembali") di halaman Progress rekrutmen — seluruh rantai itu
  * ikut ke bundel browser dan `next build` gagal. Bukan gagal di layar, gagal
  * saat terbit.
  *
