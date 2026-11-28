@@ -1,6 +1,16 @@
 'use client';
 
-import { tombolJendela, tombolJendelaKecil } from '@/app/hrd/_ui/PolaJendela';
+import { tombolJendela, tombolJendelaKecil, KELAS_ISIAN_JENDELA } from '@/app/hrd/_ui/PolaJendela';
+import { KELAS_KARTU_HALAMAN } from '@/app/hrd/_ui/PolaHalaman';
+
+/** Kepala kolom tabel Dokumen: kapital 11/600 berjarak, tanpa latar (mockup H-08). */
+const KEPALA_DOK =
+  'border-b border-jendela-garis-kepala px-3.5 py-3 text-left text-label font-semibold uppercase tracking-label text-jendela-abu whitespace-nowrap';
+/** Sel tabel Dokumen: padding 14, garis antarbaris tipis. */
+const SEL_DOK = 'border-b border-jendela-garis-bagian px-3.5 py-3.5 align-top text-isi text-jendela-teks';
+/** Tombol kecil mockup (`tb kecil`): 13/600, garis isian. */
+const tombolKecilDok =
+  'inline-flex items-center justify-center whitespace-nowrap rounded-lg border border-jendela-garis-isian bg-white px-2.5 py-[5px] text-isi font-semibold text-jendela-teks transition hover:bg-jendela-panel disabled:opacity-45';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
@@ -14,8 +24,6 @@ import {
   type PeranForm,
 } from '@/lib/screening';
 import Modal, { KakiModal, KepalaModal } from '../_ui/Modal';
-import { SaklarSegmen } from '../_ui/SaklarSegmen';
-import { ChipSaring } from '../_ui/Chip';
 import { KELAS_KARTU } from '../_ui/Kartu';
 import { KELAS_TABEL } from '../_ui/Tabel';
 import { Lencana } from '../_ui/Lencana';
@@ -24,6 +32,26 @@ import { kelasTombol } from '../_ui/Tombol';
 import { KELAS_ISIAN } from '../_ui/Isian';
 import { IconCari } from '../_ui/Icons';
 import { kotakIsian, labelIsian, waktuTampil } from './_ui';
+
+/**
+ * Pil pilihan (mockup H-08, 28 November 2026): jenis dokumen dan saringan
+ * Semua/Dipakai/Belum dipakai digambar sebagai lencana 12/600 — hijau muda
+ * yang aktif, abu muda selebihnya. Perilakunya tidak berubah.
+ */
+function Pil({ aktif, onClick, children }: { aktif: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={aktif}
+      onClick={onClick}
+      className={`whitespace-nowrap rounded-full px-[9px] py-0.5 text-meta font-semibold leading-[18px] transition ${
+        aktif ? 'bg-jendela-hijau-muda text-jendela-hijau' : 'bg-jendela-garis-bagian text-jendela-isi hover:bg-jendela-garis-kartu'
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
 import NaskahManager, { type KeluargaNaskah } from './NaskahManager';
 import type { KeluargaForm, VersiForm } from './pustaka-dokumen';
 import { Pilihan } from '@/app/hrd/_ui/Pilihan';
@@ -217,32 +245,35 @@ export default function DaftarDokumen({
   const menuK = menu ? daftar.find((d) => d.akarId === menu.akarId) ?? null : null;
 
   return (
-    <div className="mt-4 space-y-3">
+    <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <SaklarSegmen<JenisDokumen>
-            label="Jenis dokumen"
-            nilai={jenisDok}
-            onPilih={(k) => {
-              setJenisDok(k);
-              setPilih(null);
-              setSaring('SEMUA');
-              setTampilSow(false);
-            }}
-            pilihan={(['prescreening', 'tes-teknis', 'data-diri'] as const).map((k) => ({
-              kunci: k,
-              teks: `${SEBUTAN[k].teks} ${(k === 'prescreening' ? prescreening : k === 'tes-teknis' ? ujian : form).length}`,
-            }))}
-          />
-          {jenisDok === 'prescreening' && (
-            <button
-              type="button"
-              onClick={() => setTampilSow((v) => !v)}
-              aria-expanded={tampilSow}
-              className="text-meta text-tinta-redup underline-offset-2 hover:text-zinc-700 hover:underline"
+        <div role="group" aria-label="Jenis dokumen" className="flex flex-wrap items-center gap-2.5">
+          {(['prescreening', 'tes-teknis', 'data-diri'] as const).map((k) => (
+            <Pil
+              key={k}
+              aktif={jenisDok === k}
+              onClick={() => {
+                setJenisDok(k);
+                setPilih(null);
+                setSaring('SEMUA');
+                setTampilSow(false);
+              }}
             >
-              SoW lewat aplikasi · {tampilSow ? 'tutup' : 'buka'}
-            </button>
+              {SEBUTAN[k].teks} {(k === 'prescreening' ? prescreening : k === 'tes-teknis' ? ujian : form).length}
+            </Pil>
+          ))}
+          {jenisDok === 'prescreening' && (
+            <span className="text-meta text-jendela-abu">
+              SoW lewat aplikasi ·{' '}
+              <button
+                type="button"
+                onClick={() => setTampilSow((v) => !v)}
+                aria-expanded={tampilSow}
+                className="text-jendela-hijau underline hover:text-jendela-hijau-sentuh"
+              >
+                {tampilSow ? 'tutup' : 'buka'}
+              </button>
+            </span>
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -251,13 +282,13 @@ export default function DaftarDokumen({
               Jenis form ({jenis.length})
             </button>
           )}
-          <button type="button" onClick={() => setBuat(true)} className={kelasTombol('utama', 'sedang')}>
+          <button type="button" onClick={() => setBuat(true)} className={tombolJendela('utama')}>
             + {kata.buat}
           </button>
         </div>
       </div>
 
-      <p className="text-meta text-tinta-redup">
+      <p className="m-0 mt-2.5 text-isi text-jendela-abu">
         {jenisDok === 'prescreening' ? (
           <>
             Prescreening disusun di sini, lalu dipasang di Rincian lowongan. Lowongan lewat WhatsApp
@@ -271,14 +302,14 @@ export default function DaftarDokumen({
       </p>
 
       {error && (
-        <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-800">{error}</p>
+        <p className="mt-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-800">{error}</p>
       )}
       {kabar && (
-        <p className="rounded-xl border border-brand-200 bg-brand-50 p-3 text-isi text-brand-800">{kabar}</p>
+        <p className="mt-3 rounded-xl border border-brand-200 bg-brand-50 p-3 text-isi text-brand-800">{kabar}</p>
       )}
 
       {tampilSow && jenisDok === 'prescreening' ? (
-        <div>
+        <div className="mt-4">
           <p className="max-w-baca text-meta leading-relaxed text-tinta-redup">
             Pustaka SoW hanya dipakai lowongan yang prescreening-nya <strong>lewat aplikasi</strong>:
             kandidat membacanya di akhir link lalu menekan setuju atau tidak. Lowongan lewat WhatsApp
@@ -287,28 +318,28 @@ export default function DaftarDokumen({
           <NaskahManager keluarga={naskah} isianBaku={isianBaku} />
         </div>
       ) : (
-        <div className="flex flex-wrap items-start gap-4">
-          <div className={`${KELAS_KARTU} min-w-0 flex-[999_1_640px]`}>
-            <div className="flex flex-wrap items-center gap-2 border-b border-zinc-100 p-3">
+        <div className="mt-4 flex flex-wrap items-start gap-5">
+          <div className={`${KELAS_KARTU_HALAMAN} min-w-0 flex-[999_1_640px]`}>
+            <div className="flex flex-wrap items-center gap-2 p-3.5">
               <div className="relative min-w-[12rem] flex-[0_1_280px]">
-                <IconCari className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-zinc-400" />
+                <IconCari className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-jendela-samar" />
                 <input
                   value={cari}
                   onChange={(e) => setCari(e.target.value)}
                   placeholder="Cari dokumen"
                   aria-label="Cari dokumen"
-                  className={`${KELAS_ISIAN} w-full pl-9`}
+                  className={`${KELAS_ISIAN_JENDELA} w-full pl-9`}
                 />
               </div>
-              <ChipSaring aktif={saring === 'SEMUA'} onClick={() => setSaring('SEMUA')}>
-                Semua <strong>{daftar.length}</strong>
-              </ChipSaring>
-              <ChipSaring aktif={saring === 'DIPAKAI'} onClick={() => setSaring('DIPAKAI')}>
-                Dipakai <strong>{jumlahDipakai}</strong>
-              </ChipSaring>
-              <ChipSaring aktif={saring === 'BELUM'} onClick={() => setSaring('BELUM')}>
-                Belum dipakai <strong>{daftar.length - jumlahDipakai}</strong>
-              </ChipSaring>
+              <Pil aktif={saring === 'SEMUA'} onClick={() => setSaring('SEMUA')}>
+                Semua {daftar.length}
+              </Pil>
+              <Pil aktif={saring === 'DIPAKAI'} onClick={() => setSaring('DIPAKAI')}>
+                Dipakai {jumlahDipakai}
+              </Pil>
+              <Pil aktif={saring === 'BELUM'} onClick={() => setSaring('BELUM')}>
+                Belum dipakai {daftar.length - jumlahDipakai}
+              </Pil>
             </div>
 
             {daftar.length === 0 ? (
@@ -319,14 +350,24 @@ export default function DaftarDokumen({
               <p className="p-8 text-center text-meta text-tinta-redup">Tidak ada dokumen yang cocok.</p>
             ) : (
               <div className="overflow-x-auto">
-                <table className={`${KELAS_TABEL.tabel} min-w-[720px]`}>
+                {/* Lebar kolom TETAP (mockup H-08, 28 November 2026): tanpa itu kolom
+                    "Dipakai di lowongan" yang berisi banyak lencana merampas lebar, dan
+                    tanggal "Terakhir diubah" patah jadi 5–6 baris. */}
+                <table className="w-full min-w-[720px] table-fixed border-collapse text-isi">
+                  <colgroup>
+                    <col className="w-[34%]" />
+                    <col className="w-[26%]" />
+                    <col className="w-[8%]" />
+                    <col className="w-[17%]" />
+                    <col className="w-[15%]" />
+                  </colgroup>
                   <thead>
                     <tr>
-                      <th className={KELAS_TABEL.kepala}>Dokumen</th>
-                      <th className={KELAS_TABEL.kepala}>Dipakai di lowongan</th>
-                      <th className={KELAS_TABEL.kepala}>Versi</th>
-                      <th className={KELAS_TABEL.kepala}>Terakhir diubah</th>
-                      <th className={`${KELAS_TABEL.kepala} text-right`}>Tindakan</th>
+                      <th className={KEPALA_DOK}>Dokumen</th>
+                      <th className={KEPALA_DOK}>Dipakai di lowongan</th>
+                      <th className={KEPALA_DOK}>Versi</th>
+                      <th className={KEPALA_DOK}>Terakhir diubah</th>
+                      <th className={KEPALA_DOK}>Tindakan</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -343,18 +384,18 @@ export default function DaftarDokumen({
                           className={terpilih ? KELAS_TABEL.terpilih : ''}
                           onClick={() => setPilih(d.akarId)}
                         >
-                          <td className={KELAS_TABEL.sel}>
-                            <span className="block font-semibold text-tinta">{d.judul || '(belum diberi judul)'}</span>
-                            <span className="text-meta text-tinta-redup">
+                          <td className={SEL_DOK}>
+                            <span className="block text-dasar font-semibold text-jendela-teks">{d.judul || '(belum diberi judul)'}</span>
+                            <span className="text-meta text-jendela-abu">
                               {isi.bagian} bagian · {isi.soal} pertanyaan
                               {d.jenisNama ? ` · ${d.jenisNama}` : ''}
                             </span>
                           </td>
-                          <td className={KELAS_TABEL.sel}>
+                          <td className={SEL_DOK}>
                             {d.dipakaiDi.length === 0 ? (
-                              <span className="text-meta text-tinta-redup">Belum dipakai lowongan yang dibuka</span>
+                              <span className="text-meta text-jendela-abu">Belum dipakai lowongan yang dibuka</span>
                             ) : (
-                              <span className="flex flex-wrap gap-1">
+                              <span className="flex flex-wrap gap-1 [&>*]:max-w-full [&>*]:whitespace-normal">
                                 {d.dipakaiDi.map((l) => (
                                   <Lencana key={l.id}>
                                     {l.sebutan}
@@ -364,9 +405,9 @@ export default function DaftarDokumen({
                               </span>
                             )}
                           </td>
-                          <td className={KELAS_TABEL.sel}>
+                          <td className={SEL_DOK}>
                             {berlaku ? (
-                              <span className="font-semibold tabular-nums text-tinta">v{berlaku.versi}</span>
+                              <span className="font-bold tabular-nums text-jendela-teks">v{berlaku.versi}</span>
                             ) : (
                               <span className="text-meta text-amber-800">belum terbit</span>
                             )}
@@ -376,22 +417,25 @@ export default function DaftarDokumen({
                               </span>
                             )}
                           </td>
-                          <td className={KELAS_TABEL.sel}>
+                          <td className={SEL_DOK}>
                             {ubah ? (
                               <>
-                                <span className="block tabular-nums text-tinta">{waktuTampil(ubah.diubahPada)}</span>
-                                <span className="text-meta text-tinta-redup">{ubah.diubahOleh ?? '—'}</span>
+                                {/* Tanggal + jam SATU baris; pengubah di baris kedua. */}
+                                <span className="block whitespace-nowrap tabular-nums text-jendela-teks">{waktuTampil(ubah.diubahPada)}</span>
+                                <span className="block truncate text-meta text-jendela-abu" title={ubah.diubahOleh ?? undefined}>
+                                  {ubah.diubahOleh ?? '—'}
+                                </span>
                               </>
                             ) : (
                               '—'
                             )}
                           </td>
-                          <td className={`${KELAS_TABEL.sel} text-right`}>
+                          <td className={SEL_DOK}>
                             <span className="inline-flex items-center gap-1.5">
                               <Link
                                 href={`/hrd/pengaturan-lowongan/dokumen/${d.akarId}`}
                                 onClick={(e) => e.stopPropagation()}
-                                className={kelasTombol('sekunder')}
+                                className={tombolKecilDok}
                               >
                                 Sunting
                               </Link>
@@ -419,25 +463,25 @@ export default function DaftarDokumen({
           {/* Pratinjau teks WhatsApp — prescreening saja; tes teknis & data diri
               dibaca di halaman penyuntingnya. */}
           {jenisDok === 'prescreening' && dipilih && (
-            <aside className={`${KELAS_KARTU} min-w-0 flex-[1_1_340px] p-4`}>
-              <p className="text-meta font-medium text-tinta-redup">Pratinjau teks WhatsApp</p>
-              <p className="mt-1 text-isi font-semibold text-tinta">
+            <aside className={`${KELAS_KARTU_HALAMAN} min-w-0 flex-[0_1_340px] px-6 py-5`}>
+              <p className="m-0 text-meta font-semibold text-jendela-abu">Pratinjau teks WhatsApp</p>
+              <p className="m-0 mt-1 text-dasar font-bold text-jendela-teks">
                 {dipilih.judul || '(belum diberi judul)'}
                 {pratinjauWa?.versi ? ` · v${pratinjauWa.versi}` : ' · draf'}
               </p>
-              <p className="mt-0.5 text-meta text-tinta-redup">
+              <p className="m-0 mt-3 text-meta text-jendela-abu">
                 Isi penanda <code>{'{{pertanyaan}}'}</code> persis seperti yang dikirim.
               </p>
-              <pre className="mt-3 max-h-[28rem] overflow-auto whitespace-pre-wrap rounded-lg border border-zinc-200 bg-zinc-50 p-3 font-sans text-isi text-tinta">
+              <pre className="mt-2 max-h-[28rem] overflow-auto whitespace-pre-wrap rounded-[10px] bg-jendela-latar p-3 font-sans text-isi text-jendela-teks">
                 {teksWa || '(belum ada pertanyaan)'}
               </pre>
-              <div className="mt-2 flex items-center justify-between gap-2">
-                <span className="text-meta text-tinta-redup">Judul bagian tidak dinomori.</span>
+              <div className="mt-2.5 flex items-center justify-between gap-2">
+                <span className="text-meta text-jendela-abu">Judul bagian tidak dinomori.</span>
                 <button
                   type="button"
                   onClick={salinTeks}
                   disabled={teksWa === ''}
-                  className={kelasTombol('sekunder')}
+                  className={tombolKecilDok}
                 >
                   Salin teks
                 </button>
