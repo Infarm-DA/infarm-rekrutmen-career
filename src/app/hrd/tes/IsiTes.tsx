@@ -35,7 +35,9 @@ import {
 } from '@/lib/kelengkapan-psikotes';
 import { Kartu } from '../_ui/Kartu';
 import { Lencana } from '../_ui/Lencana';
-import { Rincian } from '../_ui/Rincian';
+import { BagianHalaman, KELAS_KARTU_HALAMAN, KosongHalaman } from '../_ui/PolaHalaman';
+import InfoTekan from '../_ui/InfoTekan';
+import LipatTombol from '../_ui/LipatTombol';
 import { KELAS_TABEL } from '../_ui/Tabel';
 import { KELAS_TAUTAN } from '../_ui/Isian';
 import SaklarTes from '../psikotes/SaklarTes';
@@ -214,249 +216,288 @@ export default async function IsiTes({ bolehUbah }: { bolehUbah: boolean }) {
     );
   }
 
+  // Kepala kolom huruf biasa 12/600 abu, sel 13px (mockup H-11, 28 November 2026).
+  const kepala = 'whitespace-nowrap border-b border-jendela-garis-kepala px-3.5 py-3 text-left text-meta font-semibold text-jendela-abu';
+  const sel = 'border-b border-jendela-garis-bagian px-3.5 py-3.5 align-top text-isi text-jendela-teks';
+  const namaPendek = (nama: string) => nama.replace(/^Tes\s+/, '');
+
   return (
-    <div className="space-y-4">
-      {panel.length === 0 ? (
-        <p className="m-0 text-meta text-tinta-redup">Kelengkapan: tidak ada yang menunggu.</p>
-      ) : (
-      <section className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3.5 text-isi text-amber-900">
-        <strong className="font-semibold">
-          {`Kelengkapan: ${panel.length} hal menunggu HRD atau psikolog`}
-        </strong>
-        {panel.length > 0 && (
-          <ul className="mt-1.5 list-disc space-y-1 pl-5">
-            {panel.map((b, i) => (
-              <li key={i} className={b.nada === 'merah' ? 'font-semibold text-rose-700' : undefined}>
-                {b.teks}
-                {b.ke === 'video' && (
-                  <>
-                    {' '}
-                    — <Link href="/hrd/psikotes?tab=video" className={KELAS_TAUTAN}>isi di Video instruksi</Link>
-                  </>
-                )}
-                {b.benahi && (
-                  <>
-                    {' '}
-                    — <Link href={b.benahi} className={KELAS_TAUTAN}>Benahi</Link>
-                  </>
-                )}
-                {b.asal === 'TANGAN' && <span className="ml-1.5 text-meta text-amber-700">(dicatat tangan)</span>}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-      )}
-
-      <Kartu className="overflow-x-auto">
-        <table className={`${KELAS_TABEL.tabel} min-w-[960px]`}>
-          <thead>
-            <tr>
-              {['Tes', 'Aktif', 'Soal & waktu', 'Norma berlaku', 'Kelengkapan', 'Tindakan'].map((k) => (
-                <th key={k} className={KELAS_TABEL.kepala}>
-                  {k}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {tests.map((t) => {
-              const normaAktif = t.normTables.filter((n) => n.isActive);
-              const butir = perKode.get(t.code) ?? [];
-              const ubah = terakhirPer.get(t.code);
-              const kodeTafsir = kodeTafsirUntukDef(t);
-              const tafsirAktif = t.tafsirVersi[0] ?? null;
-              return (
-                <tr key={t.id}>
-                  <td className={KELAS_TABEL.sel}>
-                    <div className="font-semibold text-tinta">{t.name}</div>
-                    <div className="text-meta text-tinta-redup">
-                      {punyaNamaKandidat(t.code)
-                        ? `kandidat melihat "${namaUntukKandidat(t.code, 0)}"`
-                        : 'belum punya nama samaran'}
-                      {bentukKraepelin(t.scoringMethod)}
-                    </div>
-                    <div className="font-mono text-meta text-zinc-400">
-                      {t.code} v{t.version}
-                    </div>
-                  </td>
-                  <td className={KELAS_TABEL.sel}>
-                    <SaklarTes
-                      kode={t.code}
-                      nama={t.name}
-                      aktif={t.isActive}
-                      bolehUbah={bolehUbah}
-                      lowonganDibuka={dibukaPerTes.get(t.code) ?? []}
-                    />
-                    {ubah && (
-                      <div className="mt-1 text-meta text-tinta-redup">
-                        diubah {ubah.oleh} · {formatDateTime(ubah.pada)}
-                      </div>
-                    )}
-                  </td>
-                  <td className={KELAS_TABEL.sel}>
-                    <SoalWaktu t={t} contohCfit={contohCfit} />
-                  </td>
-                  <td className={KELAS_TABEL.sel}>
-                    {normaAktif.length === 0 ? (
-                      <>
-                        —
-                        <div className="text-meta text-tinta-redup">
-                          {t.normTables.length === 0 ? 'tanpa tabel norma' : 'tidak ada versi aktif'}
-                        </div>
-                      </>
-                    ) : (
-                      <>
-                        {normaAktif.map((n) => (
-                          <div key={n.id}>
-                            {n.name} v{n.version}
-                            {/* Versi dari layar memang boleh berbeda dari berkas repo — disebut, tidak merah. */}
-                            {normaDiubahLewatLayar(n.asal) && (
-                              <div className="text-meta text-tinta-redup">
-                                diubah lewat layar oleh {(n.dibuatOlehId && namaPembuat.get(n.dibuatOlehId)) || '—'},{' '}
-                                {tanggalWib(n.createdAt)}
-                              </div>
-                            )}
-                          </div>
-                        ))}
-                        <div className="text-meta text-tinta-redup">
-                          {tanggalWib(
-                            normaAktif
-                              .map((n) => n.effectiveFrom ?? n.createdAt)
-                              .reduce((a, b) => (a > b ? a : b)),
-                          )}
-                          {normaAktif[0] && ` · ${sebutanTinjauan(normaAktif[0])}`}
-                        </div>
-                      </>
-                    )}
-                    {tafsirAktif && (
-                      <div className="mt-1 text-meta text-tinta-redup">
-                        tafsir v{tafsirAktif.versi} · {tanggalWib(tafsirAktif.createdAt)}
-                        {tafsirAktif.asal !== 'BERKAS_REPO' &&
-                          ` · diubah lewat layar oleh ${(tafsirAktif.dibuatOlehId && namaPembuat.get(tafsirAktif.dibuatOlehId)) || '—'}`}
-                        {` · ${sebutanTinjauan(tafsirAktif)}`}
-                      </div>
-                    )}
-                  </td>
-                  <td className={KELAS_TABEL.sel}>
-                    {butir.length === 0 ? (
-                      <Lencana nada="hijau">lengkap</Lencana>
-                    ) : (
-                      <div className="flex flex-wrap gap-1">
-                        {butir.map((b, i) =>
-                          b.benahi ? (
-                            // Lencana yang bisa dibenahi menaut langsung ke tempatnya.
-                            <Link key={i} href={b.benahi} className="no-underline" title={`${b.teks}. Klik untuk membenahi.`}>
-                              <Lencana nada={b.nada ?? 'amber'}>{b.ringkas} · Benahi →</Lencana>
-                            </Link>
-                          ) : (
-                            <Lencana key={i} nada={b.nada ?? 'amber'} title={b.teks}>
-                              {b.ringkas}
-                            </Lencana>
-                          ),
-                        )}
-                      </div>
-                    )}
-                  </td>
-                  {/* Kolom Tindakan mockup PS-Tes. "Lihat soal" untuk tes lain belum
-                      ada halamannya, jadi tidak digambar — tombol tanpa tujuan cuma
-                      mengajak orang menekan lalu tidak terjadi apa-apa. */}
-                  <td className={`${KELAS_TABEL.sel} whitespace-nowrap`}>
-                    <div className="flex flex-wrap gap-1.5">
-                      {t.scoringMethod === 'CFIT_IQ' && (
-                        <Link href="/hrd/psikotes/cfit" className={kelasTombol('sekunder', 'kecil')}>
-                          Bank soal
-                        </Link>
-                      )}
-                      {kodeTafsir && (
-                        <Link
-                          href={`/hrd/psikotes/norma/${slugTafsir(kodeTafsir)}`}
-                          className={kelasTombol('sekunder', 'kecil')}
-                          title={bolehUbah ? 'Lihat atau ubah norma, kalimat tafsir, dan aturan profil' : 'Lihat norma & tafsir'}
-                        >
-                          Norma & tafsir
-                        </Link>
-                      )}
-                      {!kodeTafsir && t.scoringMethod !== 'CFIT_IQ' && <span className="text-tinta-redup">—</span>}
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </Kartu>
-
-      <p className="max-w-baca text-meta text-tinta-redup">
-        {bolehUbah
-          ? 'Mematikan tes tidak mengubah link yang sudah dikirim. Setiap perubahan dicatat.'
-          : 'Hanya admin yang bisa menyalakan atau mematikan tes.'}
-      </p>
-
-      <Rincian judul={`Riwayat perubahan (${catatan.length})`}>
-        {catatan.length === 0 ? (
-          <p>Belum ada perubahan yang tercatat.</p>
+    <div>
+      {/* Kelengkapan: kartu bergaris jingga, satu baris per butir + tautan tindaknya.
+          Kalimat panjangnya dipindah ke ⓘ di barisnya (keputusan pemilik 28 November 2026). */}
+      <BagianHalaman
+        skala="s05"
+        className="mt-0"
+        judul="Kelengkapan"
+        kanan={
+          <span>
+            <b className={`font-bold ${panel.length > 0 ? 'text-jendela-kurang' : 'text-jendela-teks'}`}>{panel.length}</b> perlu
+            dibenahi
+          </span>
+        }
+      >
+        {panel.length === 0 ? (
+          <div className={KELAS_KARTU_HALAMAN}>
+            <KosongHalaman>Tidak ada yang menunggu HRD atau psikolog.</KosongHalaman>
+          </div>
         ) : (
-          <ul className="space-y-1">
-            {catatan.map((c) => {
-              const nama = tests.find((t) => t.code === c.sasaran)?.name ?? c.sasaran;
-              const jadi = (c.sesudah as { aktif?: unknown } | null)?.aktif === true;
-              return (
-                <li key={c.id}>
-                  <span className="tabular-nums text-tinta-redup">{formatDateTime(c.pada)}</span> · {c.oleh} ·{' '}
-                  {nama} {jadi ? 'dinyalakan' : 'dimatikan'}
-                </li>
-              );
-            })}
-          </ul>
+          <div className={`${KELAS_KARTU_HALAMAN} border-l-[3px] border-l-jendela-kurang px-6 py-5`}>
+            <ul className="m-0 list-none space-y-2 p-0 text-isi text-jendela-teks">
+              {panel.map((b, i) => {
+                const def = b.kode ? tests.find((x) => x.code === b.kode) : undefined;
+                const kodeT = def ? kodeTafsirUntukDef(def) : null;
+                return (
+                  <li key={i} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                    <span>
+                      {def ? `${namaPendek(def.name)} — ` : ''}
+                      {b.ringkas}
+                      {b.asal === 'TANGAN' && <span className="ml-1.5 text-meta text-jendela-abu">(dicatat tangan)</span>}
+                      <InfoTekan label="Rincian">{b.teks}</InfoTekan>
+                    </span>
+                    {b.benahi ? (
+                      <Link href={b.benahi} className="text-jendela-hijau hover:text-jendela-hijau-sentuh">
+                        Benahi
+                      </Link>
+                    ) : b.ke === 'video' ? (
+                      <Link href="/hrd/psikotes?tab=video" className="text-jendela-hijau hover:text-jendela-hijau-sentuh">
+                        Video instruksi
+                      </Link>
+                    ) : kodeT ? (
+                      <Link href={`/hrd/psikotes/norma/${slugTafsir(kodeT)}`} className="text-jendela-hijau hover:text-jendela-hijau-sentuh">
+                        Norma & tafsir
+                      </Link>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
         )}
-      </Rincian>
+      </BagianHalaman>
 
-      <Rincian judul="Riwayat norma per tes">
-        {tests
-          .filter((t) => t.normTables.length > 0)
-          .map((t) => (
-            <div key={t.id} className="pt-2">
-              <p className="font-semibold text-tinta">{t.name}</p>
-              <div className="mt-1 overflow-x-auto">
-                <table className={KELAS_TABEL.tabel}>
-                  <thead>
-                    <tr>
-                      {['Nama', 'Versi', 'Status', 'Baris', 'Jenis baris', 'Dipakai hasil'].map((k) => (
-                        <th key={k} className={KELAS_TABEL.kepala}>
-                          {k}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {t.normTables.map((n) => {
-                      const jenis = [
-                        n.bands.some((b) => b.bandType === NormBandType.SCALE_CONVERSION) ? 'konversi skala' : null,
-                        n.bands.some((b) => b.bandType === NormBandType.CATEGORY) ? 'kategori' : null,
-                      ].filter(Boolean);
-                      return (
-                        <tr key={n.id}>
-                          <td className={KELAS_TABEL.sel}>
-                            {n.name}
-                            <span className="ml-2 font-mono text-meta text-tinta-redup">{n.code}</span>
-                          </td>
-                          <td className={`${KELAS_TABEL.sel} tabular-nums`}>v{n.version}</td>
-                          <td className={KELAS_TABEL.sel}>
-                            {n.isActive ? <Lencana nada="hijau">Aktif</Lencana> : <span className="text-meta">lama</span>}
-                          </td>
-                          <td className={`${KELAS_TABEL.sel} tabular-nums`}>{n._count.bands}</td>
-                          <td className={KELAS_TABEL.sel}>{jenis.length > 0 ? jenis.join(' + ') : '—'}</td>
-                          <td className={`${KELAS_TABEL.sel} tabular-nums`}>{n._count.results}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          ))}
-      </Rincian>
+      <BagianHalaman skala="s05" judul="Tes">
+        <div className={`${KELAS_KARTU_HALAMAN} overflow-x-auto`}>
+          {/* Lebar kolom tetap (mockup H-11): lencana Kelengkapan yang panjang membungkus
+              di selnya sendiri, tidak merampas lebar kolom Tes. */}
+          <table className="w-full min-w-[960px] table-fixed border-collapse">
+            <colgroup>
+              <col className="w-[20%]" />
+              <col className="w-[6%]" />
+              <col className="w-[18%]" />
+              <col className="w-[21%]" />
+              <col className="w-[15%]" />
+              <col className="w-[20%]" />
+            </colgroup>
+            <thead>
+              <tr>
+                {['Tes', 'Aktif', 'Soal & waktu', 'Norma berlaku', 'Kelengkapan', 'Tindakan'].map((k) => (
+                  <th key={k} className={kepala}>
+                    {k}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {tests.map((t, iBaris) => {
+                const normaAktif = t.normTables.filter((n) => n.isActive);
+                const butir = perKode.get(t.code) ?? [];
+                const ubah = terakhirPer.get(t.code);
+                const kodeTafsir = kodeTafsirUntukDef(t);
+                const tafsirAktif = t.tafsirVersi[0] ?? null;
+                const akhir = iBaris === tests.length - 1 ? ' border-b-0' : '';
+                const samaran = punyaNamaKandidat(t.code) ? namaUntukKandidat(t.code, 0) : null;
+                const teksNorma = normaAktif.map((n) => `${n.name} v${n.version}`).join(' · ');
+                return (
+                  <tr key={t.id}>
+                    <td className={`${sel}${akhir}`}>
+                      <span className="text-dasar font-semibold">{t.name}</span>{' '}
+                      <span className="text-meta font-semibold text-jendela-abu">({samaran ?? 'belum punya nama samaran'})</span>
+                      <InfoTekan label={`Rincian ${t.name}`}>
+                        {samaran ? `Kandidat melihat "${samaran}"` : 'Belum punya nama samaran'}
+                        {bentukKraepelin(t.scoringMethod)} · kode {t.code} v{t.version}
+                      </InfoTekan>
+                    </td>
+                    <td className={`${sel}${akhir}`}>
+                      <span className="inline-flex items-center">
+                        <SaklarTes
+                          kode={t.code}
+                          nama={t.name}
+                          aktif={t.isActive}
+                          bolehUbah={bolehUbah}
+                          lowonganDibuka={dibukaPerTes.get(t.code) ?? []}
+                        />
+                        {ubah && (
+                          <InfoTekan label="Perubahan terakhir">
+                            Diubah {ubah.oleh} · {formatDateTime(ubah.pada)}
+                          </InfoTekan>
+                        )}
+                      </span>
+                    </td>
+                    <td className={`${sel}${akhir}`}>
+                      <SoalWaktu t={t} contohCfit={contohCfit} />
+                    </td>
+                    <td className={`${sel}${akhir}`}>
+                      {/* Satu baris; asal, tanggal, tinjauan psikolog, dan tafsir ke ⓘ. */}
+                      <span className="flex items-baseline">
+                        {normaAktif.length === 0 ? (
+                          <span className="text-jendela-samar">
+                            {t.normTables.length === 0 ? 'tanpa tabel norma' : 'tidak ada versi aktif'}
+                          </span>
+                        ) : (
+                          <span className="truncate" title={teksNorma}>
+                            {teksNorma}
+                          </span>
+                        )}
+                        {(normaAktif.length > 0 || tafsirAktif) && (
+                          <InfoTekan label="Rincian norma & tafsir">
+                            {normaAktif.map((n) => (
+                              <span key={n.id} className="block">
+                                {n.name} v{n.version}
+                                {normaDiubahLewatLayar(n.asal) &&
+                                  ` — diubah lewat layar oleh ${(n.dibuatOlehId && namaPembuat.get(n.dibuatOlehId)) || '—'}, ${tanggalWib(n.createdAt)}`}
+                              </span>
+                            ))}
+                            {normaAktif.length > 0 && (
+                              <span className="block">
+                                {tanggalWib(normaAktif.map((n) => n.effectiveFrom ?? n.createdAt).reduce((x, y) => (x > y ? x : y)))}
+                                {normaAktif[0] && ` · ${sebutanTinjauan(normaAktif[0])}`}
+                              </span>
+                            )}
+                            {tafsirAktif && (
+                              <span className="block">
+                                tafsir v{tafsirAktif.versi} · {tanggalWib(tafsirAktif.createdAt)}
+                                {tafsirAktif.asal !== 'BERKAS_REPO' &&
+                                  ` · diubah lewat layar oleh ${(tafsirAktif.dibuatOlehId && namaPembuat.get(tafsirAktif.dibuatOlehId)) || '—'}`}
+                                {` · ${sebutanTinjauan(tafsirAktif)}`}
+                              </span>
+                            )}
+                          </InfoTekan>
+                        )}
+                      </span>
+                    </td>
+                    <td className={`${sel}${akhir}`}>
+                      {butir.length === 0 ? (
+                        <Lencana nada="hijau">lengkap</Lencana>
+                      ) : (
+                        <div className="flex flex-wrap gap-1 [&_span]:whitespace-normal">
+                          {butir.map((b, i) =>
+                            b.benahi ? (
+                              // Lencana yang bisa dibenahi menaut langsung ke tempatnya.
+                              <Link key={i} href={b.benahi} className="no-underline" title={`${b.teks}. Klik untuk membenahi.`}>
+                                <Lencana nada={b.nada ?? 'amber'}>{b.ringkas} · Benahi →</Lencana>
+                              </Link>
+                            ) : (
+                              <Lencana key={i} nada={b.nada ?? 'amber'} title={b.teks}>
+                                {b.ringkas}
+                              </Lencana>
+                            ),
+                          )}
+                        </div>
+                      )}
+                    </td>
+                    {/* "Lihat soal" untuk tes lain belum ada halamannya, jadi tidak digambar. */}
+                    <td className={`${sel}${akhir} whitespace-nowrap`}>
+                      <div className="flex flex-wrap gap-1">
+                        {t.scoringMethod === 'CFIT_IQ' && (
+                          <Link href="/hrd/psikotes/cfit" className={kelasTombol('sekunder', 'kecil')}>
+                            Bank soal
+                          </Link>
+                        )}
+                        {kodeTafsir && (
+                          <Link
+                            href={`/hrd/psikotes/norma/${slugTafsir(kodeTafsir)}`}
+                            className={kelasTombol('sekunder', 'kecil')}
+                            title={bolehUbah ? 'Lihat atau ubah norma, kalimat tafsir, dan aturan profil' : 'Lihat norma & tafsir'}
+                          >
+                            Norma & tafsir
+                          </Link>
+                        )}
+                        {!kodeTafsir && t.scoringMethod !== 'CFIT_IQ' && <span className="text-jendela-abu">—</span>}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </BagianHalaman>
+
+      {/* "Mematikan tes tidak mengubah link…" pindah ke Cara kerja halaman Psikotes. */}
+      <BagianHalaman skala="s05" judul="Riwayat">
+        <div className={`${KELAS_KARTU_HALAMAN} px-6 py-5`}>
+          <LipatTombol
+            butir={[
+              {
+                judul: `Riwayat perubahan (${catatan.length})`,
+                isi:
+                  catatan.length === 0 ? (
+                    <p className="m-0">Belum ada perubahan yang tercatat.</p>
+                  ) : (
+                    <ul className="m-0 list-none space-y-1 p-0">
+                      {catatan.map((c) => {
+                        const nama = tests.find((x) => x.code === c.sasaran)?.name ?? c.sasaran;
+                        const jadi = (c.sesudah as { aktif?: unknown } | null)?.aktif === true;
+                        return (
+                          <li key={c.id}>
+                            <span className="tabular-nums text-jendela-abu">{formatDateTime(c.pada)}</span> · {c.oleh} · {nama}{' '}
+                            {jadi ? 'dinyalakan' : 'dimatikan'}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  ),
+              },
+              {
+                judul: 'Riwayat norma per tes',
+                isi: tests
+                  .filter((x) => x.normTables.length > 0)
+                  .map((x) => (
+                    <div key={x.id} className="pt-2">
+                      <p className="m-0 font-semibold text-jendela-teks">{x.name}</p>
+                      <div className="mt-1 overflow-x-auto">
+                        <table className={KELAS_TABEL.tabel}>
+                          <thead>
+                            <tr>
+                              {['Nama', 'Versi', 'Status', 'Baris', 'Jenis baris', 'Dipakai hasil'].map((k) => (
+                                <th key={k} className={kepala}>
+                                  {k}
+                                </th>
+                              ))}
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {x.normTables.map((n) => {
+                              const jenis = [
+                                n.bands.some((bd) => bd.bandType === NormBandType.SCALE_CONVERSION) ? 'konversi skala' : null,
+                                n.bands.some((bd) => bd.bandType === NormBandType.CATEGORY) ? 'kategori' : null,
+                              ].filter(Boolean);
+                              return (
+                                <tr key={n.id}>
+                                  <td className={KELAS_TABEL.sel}>
+                                    {n.name}
+                                    <span className="ml-2 font-mono text-meta text-tinta-redup">{n.code}</span>
+                                  </td>
+                                  <td className={`${KELAS_TABEL.sel} tabular-nums`}>v{n.version}</td>
+                                  <td className={KELAS_TABEL.sel}>
+                                    {n.isActive ? <Lencana nada="hijau">Aktif</Lencana> : <span className="text-meta">lama</span>}
+                                  </td>
+                                  <td className={`${KELAS_TABEL.sel} tabular-nums`}>{n._count.bands}</td>
+                                  <td className={KELAS_TABEL.sel}>{jenis.length > 0 ? jenis.join(' + ') : '—'}</td>
+                                  <td className={`${KELAS_TABEL.sel} tabular-nums`}>{n._count.results}</td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )),
+              },
+            ]}
+          />
+        </div>
+      </BagianHalaman>
     </div>
   );
 }
@@ -532,7 +573,7 @@ function SoalWaktu({
       {t._count.items > 0 ? `${t._count.items} soal` : '—'}
       {bagian > 0 && ` · ${bagian} bagian`}
       {menit > 0 && ` · ${teksMenit(menit)} menit`}
-      {keterangan.length > 0 && <div className="text-meta text-tinta-redup">{keterangan.join(' · ')}</div>}
+      {keterangan.length > 0 && <InfoTekan label="Rincian soal & waktu">{keterangan.join(' · ')}</InfoTekan>}
     </>
   );
 }

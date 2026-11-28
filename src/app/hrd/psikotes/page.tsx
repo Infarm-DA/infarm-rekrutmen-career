@@ -6,7 +6,7 @@ import { bacaTautanVideo } from '@/lib/video-tautan';
 import { videoKosong } from '@/lib/kelengkapan-psikotes';
 import { PageHeader } from '../_ui/StatTile';
 import SubTabHalaman from '../_ui/SubTabHalaman';
-import { IconTes, IconUjian, IconKandidat } from '../_ui/Icons';
+import CaraKerja from '../_ui/CaraKerja';
 import IsiTes from '../tes/IsiTes';
 import IsiSimulasi from '../simulasi/IsiSimulasi';
 import IsiVideo from './IsiVideo';
@@ -55,13 +55,30 @@ export default async function PsikotesPage({ searchParams }: { searchParams: { t
 
   return (
     <div>
+      {/* Kepala mengikuti mockup H-11 (28 November 2026): satu kalimat; kalimat lama
+          (angka psikometri hanya dari dokumen) dan "Mematikan tes…" pindah ke Cara kerja. */}
       <PageHeader
         judul="Psikotes"
-        keterangan="Tes, norma, video instruksi, dan simulasi. Angka psikometri hanya dari dokumen HRD atau psikolog — aplikasi tidak pernah mengisi yang kosong."
+        lencana="penyiapan"
+        keterangan="Tes yang dipakai, video instruksinya, dan simulasi untuk HRD."
+        bantuan={
+          <CaraKerja>
+            <p>
+              Tes, norma, video instruksi, dan simulasi. Angka psikometri hanya dari dokumen HRD atau psikolog —
+              aplikasi tidak pernah mengisi yang kosong.
+            </p>
+            <p>
+              {bolehUbah
+                ? 'Mematikan tes tidak mengubah link yang sudah dikirim. Setiap perubahan dicatat.'
+                : 'Hanya admin yang bisa menyalakan atau mematikan tes.'}
+            </p>
+          </CaraKerja>
+        }
       />
       <div className="mt-4">
         <SubTabHalaman<Tab>
           label="Sub-tab psikotes"
+          pola
           aktif={tab}
           butir={[
             {
@@ -69,20 +86,17 @@ export default async function PsikotesPage({ searchParams }: { searchParams: { t
               teks: 'Tes',
               href: '/hrd/psikotes?tab=tes',
               jumlah: tes.length,
-              ikon: <IconTes className="h-4 w-4" />,
             },
             {
               kunci: 'video',
               teks: 'Video instruksi',
               href: '/hrd/psikotes?tab=video',
-              ikon: <IconUjian className="h-4 w-4" />,
               ...(kosong > 0 ? { lencana: { teks: `${kosong} kosong`, nada: 'amber' as const } } : {}),
             },
             {
               kunci: 'simulasi',
               teks: 'Simulasi',
               href: '/hrd/psikotes?tab=simulasi',
-              ikon: <IconKandidat className="h-4 w-4" />,
             },
           ]}
         />
