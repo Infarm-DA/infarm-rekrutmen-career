@@ -57,7 +57,7 @@ import { buatTiket, KELONGGARAN_TIKET_MS, periksaTiket } from '../src/lib/tiket-
 import { isAttemptFinished } from '../src/lib/attempt-status';
 import { KEJADIAN_KANDIDAT, tulisOleh } from '../src/lib/label-riwayat';
 import { KEADAAN_RIWAYAT } from '../src/lib/riwayat-aturan';
-import { gerbangTesTeknis, isianBakuDariDataDiri, keteranganTesTeknis, sesiSelesai } from '../src/lib/alur-gabung';
+import { gerbangTesTeknis, isianBakuDariDataDiri, keteranganTesTeknis, psikotesMenungguTesTeknis, sesiSelesai } from '../src/lib/alur-gabung';
 import {
   BATAS_JENDELA_MENIT,
   kalimatDuaHrd,
@@ -987,6 +987,40 @@ void ujiAntreanSimpan().then(ujiAntreanUrut).then(ujiKirimSesudahAntrean).then((
   sama('gerbang: dibatalkan', gerbangTesTeknis({ ...dasar, sesiStatus: SessionStatus.CANCELLED, attempts: [] }), { boleh: false, alasan: 'DIBATALKAN' });
   sama('gerbang: sudah dijawab → satu kali kirim', gerbangTesTeknis({ ...dasar, tautan: { dijawab: true }, attempts: [] }), { boleh: false, alasan: 'SUDAH_DIJAWAB' });
   sama('gerbang: tanpa tautan', gerbangTesTeknis({ ...dasar, tautan: null, attempts: [] }), { boleh: false, alasan: 'TIDAK_ADA' });
+
+  // 28 Nov 2026 (keputusan pemilik): tes teknis dulu, psikotes TAMBAHAN menyusul.
+  console.log('\nAlur gabung: psikotes ditambah sesudah tes teknis terbuka');
+  const jam = (h: number, m = 0) => new Date(Date.UTC(2026, 10, 1, h, m));
+  const awal = [
+    { status: A.SUBMITTED, createdAt: jam(1), submittedAt: jam(2) },
+    { status: A.AUTO_SUBMITTED, createdAt: jam(1), submittedAt: jam(3) },
+  ];
+  const tambah = { status: A.NOT_STARTED, createdAt: jam(5), submittedAt: null };
+  sama('psikotes awal selesai, lalu ditambah → tes teknis TETAP terbuka', gerbangTesTeknis({ ...dasar, attempts: [...awal, tambah] }), { boleh: true });
+  benar('… dan psikotes tambahan MENUNGGU tes teknis', psikotesMenungguTesTeknis([...awal, tambah], { dijawab: false }));
+  benar('tes teknis sudah dikirim → psikotes tambahan boleh dikerjakan', !psikotesMenungguTesTeknis([...awal, tambah], { dijawab: true }));
+  const belumAwal = [
+    { status: A.SUBMITTED, createdAt: jam(1), submittedAt: jam(2) },
+    { status: A.NOT_STARTED, createdAt: jam(1), submittedAt: null },
+  ];
+  sama('psikotes AWAL belum selesai → tes teknis tetap terkunci', gerbangTesTeknis({ ...dasar, attempts: belumAwal }), { boleh: false, alasan: 'PSIKOTES_BELUM_SELESAI' });
+  benar('… dan psikotes itu TIDAK menunggu tes teknis (dikerjakan dulu)', !psikotesMenungguTesTeknis(belumAwal, { dijawab: false }));
+  sama(
+    'ditambah SEBELUM psikotes awal selesai → tes teknis terkunci',
+    gerbangTesTeknis({ ...dasar, attempts: [...awal, { status: A.NOT_STARTED, createdAt: jam(2, 30), submittedAt: null }] }),
+    { boleh: false, alasan: 'PSIKOTES_BELUM_SELESAI' },
+  );
+  sama('waktu tidak terbaca → gerbang lama (terkunci)', gerbangTesTeknis({ ...dasar, attempts: [...awal, { status: A.NOT_STARTED }] }), { boleh: false, alasan: 'PSIKOTES_BELUM_SELESAI' });
+  benar('tanpa tes teknis → tidak ada yang menunggu', !psikotesMenungguTesTeknis([...awal, tambah], null));
+  benar(
+    'psikotes tambahan yang sudah DIMULAI tidak ikut dikunci (bolehBukaAttempt: hanya NOT_STARTED)',
+    readFileSync('src/lib/candidate-session.ts', 'utf8').includes('if (menungguTesTeknis && attempt.status === AttemptStatus.NOT_STARTED) {'),
+  );
+  benar('daftar tes, halaman tes, & route start memakai kunci yang sama', [
+    readFileSync('src/app/t/[token]/page.tsx', 'utf8').includes('bolehBukaAttempt(session, attempt.id, menungguTT)'),
+    readFileSync('src/app/t/[token]/test/[attemptId]/page.tsx', 'utf8').includes('bolehBukaAttempt(guard.session, params.attemptId, await menungguTesTeknisSesi(guard.session))'),
+    readFileSync('src/app/api/candidate/[token]/attempt/[attemptId]/start/route.ts', 'utf8').includes('bolehBukaAttempt(guard.session, attempt.id, await menungguTesTeknisSesi(guard.session))'),
+  ].every(Boolean));
   console.log('\nAlur gabung: sesi selesai');
   sama('selesai: gabung, psikotes selesai, tes teknis belum → BELUM', sesiSelesai({ gabung: true, attempts: [{ status: A.SUBMITTED }], tesTeknis: { dijawab: false } }), false);
   sama('selesai: gabung, keduanya selesai → selesai', sesiSelesai({ gabung: true, attempts: [{ status: A.EXPIRED }], tesTeknis: { dijawab: true } }), true);

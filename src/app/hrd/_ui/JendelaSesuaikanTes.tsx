@@ -8,7 +8,6 @@ import { Bagian, Info, SebabMati, YangAkanTerjadi, tombolJendela, KELAS_ISIAN_JE
 import { kelasTombol } from './Tombol';
 import { Lencana } from './Lencana';
 import { PeringatanDuaHrd } from './PeringatanDuaHrd';
-import { KELAS_PERINGATAN } from './KotakPeringatan';
 import { PESAN_GAGAL_MEMUAT, PESAN_KONEKSI_PUTUS } from '@/lib/galat-klien';
 
 /**
@@ -49,8 +48,12 @@ type Pratinjau = {
   tesTeknisMenunggu: boolean;
 };
 
-/** P6 — kalimat persis dari keputusan pemilik 27 November 2026. */
-export const KALIMAT_TES_TEKNIS_TERKUNCI = 'Tes teknis kandidat ini akan terkunci lagi sampai tes baru selesai.';
+/**
+ * P6 — keputusan pemilik 28 November 2026 ("tes teknis dulu, psikotes menyusul"):
+ * tes teknis yang sudah terbuka TIDAK dikunci lagi; tes baru terbuka setelah tes teknis
+ * dikirim (`psikotesMenungguTesTeknis()`). Keterangan, bukan peringatan.
+ */
+export const KALIMAT_PSIKOTES_MENYUSUL = 'Tes teknis kandidat ini tetap bisa dilanjutkan. Tes baru terbuka setelah tes teknis dikirim.';
 
 async function minta(sesiId: string, body: unknown) {
   const res = await fetch(`/api/hrd/sessions/${sesiId}`, {
@@ -340,12 +343,10 @@ export default function JendelaSesuaikanTes({
                 berubah.
               </Info>
             )}
-            {/* P6 (keputusan pemilik 27 November 2026): psikotes tambahan mengunci lagi
-                tes teknis yang sedang ditunggu (`gerbangTesTeknis`). Tampil hanya selama
-                ada tes BARU yang dicentang; tombolnya tetap ada. */}
-            {data.tesTeknisMenunggu && pilih.some((k) => !data.kini.includes(k)) && (
-              <p className={`m-0 mt-2 p-3 text-isi ${KELAS_PERINGATAN}`}>{KALIMAT_TES_TEKNIS_TERKUNCI}</p>
-            )}
+            {/* P6 (keputusan pemilik 28 November 2026): kandidat yang sudah di tes teknis
+                tidak diinterupsi — tes baru menyusul sesudah tes teknis dikirim. Tampil hanya
+                selama ada tes BARU yang dicentang. */}
+            {data.tesTeknisMenunggu && pilih.some((k) => !data.kini.includes(k)) && <Info>{KALIMAT_PSIKOTES_MENYUSUL}</Info>}
             {rencana && rencana.tertahan.length > 0 && (
               <p className="mt-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-jendela-merah">
                 {rencana.tertahan.join(', ')} sudah dikerjakan, jadi tidak bisa dikeluarkan.

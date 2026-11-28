@@ -3183,11 +3183,13 @@ console.log('\nKolom Status: tidak ada penanda yang hilang diam-diam:');
   sesuai('Server: Ubah tes mengembalikan bunyi kirim ulang yang dihitung sesudahnya', rSesi.includes('tesTeknisSaja: out.sudahCocok || out.selesai ? false : await kirimUlangBerbunyiTesTeknis(params.sessionId)'), true);
   sesuai('Layar: penegasan sesudah Ubah tes membaca bunyi dari server', ll.includes("jenisSurat: hasil.tesTeknisSaja ? 'undangan tes teknis' : 'undangan psikotes'"), true);
 
-  // P6: kalimat amber di jendela Tambah tes — aturannya tinggalTesTeknis() (lewat sesiTinggalTesTeknis()).
+  // P6: keterangan di jendela Tambah tes — aturannya tinggalTesTeknis() (lewat sesiTinggalTesTeknis()).
+  // 28 Nov 2026: tes teknis TIDAK dikunci lagi; tes baru menyusul sesudah tes teknis dikirim.
   const jst = readFileSync('src/app/hrd/_ui/JendelaSesuaikanTes.tsx', 'utf8');
-  sesuai('P6: kalimat persis', jst.includes("'Tes teknis kandidat ini akan terkunci lagi sampai tes baru selesai.'"), true);
+  sesuai('P6: kalimat persis', jst.includes("'Tes teknis kandidat ini tetap bisa dilanjutkan. Tes baru terbuka setelah tes teknis dikirim.'"), true);
+  sesuai('P6: kalimat lama "terkunci lagi" tidak ada', jst.includes('akan terkunci lagi'), false);
   // Putaran 2 (27 Nov 2026): DAN ada tes baru yang dicentang (bukan bawaan sesi).
-  sesuai('P6: tampil hanya kalau tes teknis menunggu DAN ada tes baru dicentang', jst.includes('{data.tesTeknisMenunggu && pilih.some((k) => !data.kini.includes(k)) && ('), true);
+  sesuai('P6: tampil hanya kalau tes teknis menunggu DAN ada tes baru dicentang', jst.includes('{data.tesTeknisMenunggu && pilih.some((k) => !data.kini.includes(k)) && <Info>{KALIMAT_PSIKOTES_MENYUSUL}</Info>}'), true);
   sesuai('P6: server pratinjau = sesiTinggalTesTeknis()', rSesi.includes('tesTeknisMenunggu: await sesiTinggalTesTeknis(params.sessionId)'), true);
   sesuai('P6: tinggal tes teknis = gabung + psikotes selesai + tes teknis menunggu', [
     tinggalTesTeknis({ alur: 'GABUNG', attempts: [{ status: 'SUBMITTED' }], tesTeknis: { dijawab: false } }),

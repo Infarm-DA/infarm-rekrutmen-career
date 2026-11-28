@@ -4,11 +4,28 @@ import { cariTesTeknisSesi } from './screening-link';
 import { emailKandidat } from './profil-kandidat';
 import {
   PESAN_TOLAK_TES_TEKNIS,
+  alurGabung,
   gerbangTesTeknis,
+  psikotesMenungguTesTeknis,
   isianBakuDariDataDiri,
   type TolakTesTeknis,
 } from './alur-gabung';
 import type { PilihanLowongan } from './screening';
+
+/**
+ * Psikotes tambahan sesi ini menunggu tes teknis dikirim (28 November 2026) —
+ * `psikotesMenungguTesTeknis()` atas tes teknis sesi. Dipakai route start & halaman tes,
+ * diteruskan ke `bolehBukaAttempt()`.
+ */
+export async function menungguTesTeknisSesi(sesi: {
+  id: string;
+  alur: string | null;
+  attempts: readonly Parameters<typeof psikotesMenungguTesTeknis>[0][number][];
+}): Promise<boolean> {
+  if (!alurGabung(sesi)) return false;
+  const tt = await cariTesTeknisSesi(sesi.id);
+  return psikotesMenungguTesTeknis(sesi.attempts, tt ? { dijawab: tt.status !== StatusScreening.MENUNGGU } : null);
+}
 
 /**
  * Pintu tes teknis alur gabung untuk kandidat (9i Tahap 6) — halaman

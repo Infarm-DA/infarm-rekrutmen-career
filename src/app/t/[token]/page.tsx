@@ -9,7 +9,7 @@ import {
   type SessionGuardError,
 } from '@/lib/candidate-session';
 import { namaUntukKandidat } from '@/lib/nama-tes';
-import { PESAN_TOLAK_TES_TEKNIS, alurGabung, gerbangTesTeknis, keteranganTesTeknis } from '@/lib/alur-gabung';
+import { PESAN_TOLAK_TES_TEKNIS, alurGabung, gerbangTesTeknis, keteranganTesTeknis, psikotesMenungguTesTeknis } from '@/lib/alur-gabung';
 import { cariTesTeknisSesi } from '@/lib/screening-link';
 import { LogoKandidat } from '@/app/_ui/LogoKandidat';
 import PemberitahuanVersi from '@/app/_ui/PemberitahuanVersi';
@@ -91,6 +91,10 @@ export default async function SessionLandingPage({ params }: { params: { token: 
         sekarang: new Date(),
       })
     : null;
+  const menungguTT = psikotesMenungguTesTeknis(
+    session.attempts,
+    tesTeknis ? { dijawab: tesTeknis.status !== 'MENUNGGU' } : null,
+  );
   // Isi panel & teks bawah mengikuti kombinasi sesi (9i butir 27).
   const info = infoPelaksanaan(
     kombinasiSesi({ psikotes: attemptTampil.length > 0, tesTeknis: tesTeknis !== null }),
@@ -145,7 +149,8 @@ export default async function SessionLandingPage({ params }: { params: { token: 
 
         {attemptTampil.map((attempt, i) => {
           const finished = isAttemptFinished(attempt.status);
-          const izin = bolehBukaAttempt(session, attempt.id);
+          // Tes teknis dulu, psikotes tambahan menyusul (28 November 2026).
+          const izin = bolehBukaAttempt(session, attempt.id, menungguTT);
           // Urutan test bebas — yang mengunci hanya formulir yang belum diisi,
           // dan test lain yang timernya sedang berjalan.
           const alasanKunci = !profileDone

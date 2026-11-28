@@ -29,6 +29,52 @@ export function psikotesSelesaiSemua(attempts: readonly { status: AttemptStatus 
 }
 
 /**
+ * Tes teknis TETAP TERBUKA walau ada psikotes yang belum selesai (keputusan pemilik
+ * 28 November 2026): kandidat yang sudah sampai di tes teknis — semua psikotes
+ * selesai — lalu admin menambah psikotes lewat Ubah tes, tidak diinterupsi.
+ *
+ * Syaratnya: setiap psikotes yang BELUM selesai ditambahkan SESUDAH semua psikotes
+ * yang lebih dulu ada selesai dikerjakan (`createdAt` tes tambahan ≥ waktu selesai
+ * tiap tes sebelumnya), dan minimal satu psikotes sudah selesai sebelumnya. Ubah tes
+ * selalu membuat baris tes BARU, jadi waktunya memang lebih belakang. Waktu yang tidak
+ * terbaca = tidak dianggap terbuka (gerbang lama berlaku — arah yang aman).
+ */
+export function tesTeknisSudahTerbuka(
+  attempts: readonly { status: AttemptStatus; createdAt?: Date | null; submittedAt?: Date | null }[],
+): boolean {
+  if (psikotesSelesaiSemua(attempts)) return true;
+  const belum = attempts.filter((a) => !isAttemptFinished(a.status));
+  return belum.every((u) => {
+    if (!u.createdAt) return false;
+    const sebelumnya = attempts.filter((a) => a !== u && a.createdAt && a.createdAt.getTime() < u.createdAt!.getTime());
+    if (!sebelumnya.some((a) => isAttemptFinished(a.status))) return false;
+    // Tes yang lebih dulu ada: selesai SEBELUM tes ini ditambahkan — atau juga
+    // tambahan yang lebih awal (yang dinilai lewat syarat yang sama).
+    return sebelumnya.every(
+      (a) =>
+        (isAttemptFinished(a.status) && a.submittedAt != null && a.submittedAt.getTime() <= u.createdAt!.getTime()) ||
+        (!isAttemptFinished(a.status) && belum.includes(a)),
+    );
+  });
+}
+
+/**
+ * Psikotes TAMBAHAN menunggu tes teknis (keputusan pemilik 28 November 2026: "tes
+ * teknis dulu, psikotes menyusul"). Benar kalau tes teknisnya ada dan belum dijawab,
+ * dan tes teknis itu SUDAH TERBUKA walau masih ada psikotes yang belum selesai
+ * (`tesTeknisSudahTerbuka()`) — artinya psikotes yang belum selesai itu ditambahkan
+ * sesudah kandidat sampai di tes teknis. Psikotes itu baru bisa dimulai setelah tes
+ * teknis dikirim, supaya kandidat mengerjakan satu hal pada satu waktu.
+ */
+export function psikotesMenungguTesTeknis(
+  attempts: readonly { status: AttemptStatus; createdAt?: Date | null; submittedAt?: Date | null }[],
+  tesTeknis: { dijawab: boolean } | null,
+): boolean {
+  if (!tesTeknis || tesTeknis.dijawab) return false;
+  return !psikotesSelesaiSemua(attempts) && tesTeknisSudahTerbuka(attempts);
+}
+
+/**
  * Sesi SELESAI (status COMPLETED) — untuk sesi gabung baru kalau psikotes selesai
  * DAN tes teknisnya sudah dijawab. Sebelum itu sesinya tetap terbuka, supaya
  * kandidat masih bisa masuk lewat link yang sama untuk mengerjakan tes teknis.
@@ -63,7 +109,8 @@ export function gerbangTesTeknis(d: {
   sesiStatus: SessionStatus;
   sesiExpiresAt: Date;
   dataDiri: boolean;
-  attempts: readonly { status: AttemptStatus }[];
+  /** `createdAt` & `submittedAt` untuk psikotes tambahan sesudah tes teknis terbuka (`tesTeknisSudahTerbuka()`). */
+  attempts: readonly { status: AttemptStatus; createdAt?: Date | null; submittedAt?: Date | null }[];
   tautan: { dijawab: boolean } | null;
   sekarang: Date;
 }): { boleh: true } | { boleh: false; alasan: TolakTesTeknis } {
@@ -74,7 +121,7 @@ export function gerbangTesTeknis(d: {
     return { boleh: false, alasan: 'KEDALUWARSA' };
   }
   if (!d.dataDiri) return { boleh: false, alasan: 'BELUM_DATA_DIRI' };
-  if (!psikotesSelesaiSemua(d.attempts)) return { boleh: false, alasan: 'PSIKOTES_BELUM_SELESAI' };
+  if (!tesTeknisSudahTerbuka(d.attempts)) return { boleh: false, alasan: 'PSIKOTES_BELUM_SELESAI' };
   return { boleh: true };
 }
 

@@ -178,7 +178,10 @@ export function attemptBerjalan(session: ResolvedSession) {
 
 export type IzinBuka =
   | { boleh: true }
-  | { boleh: false; sebab: 'TIDAK_ADA' | 'SUDAH_SELESAI' | 'ADA_YANG_BERJALAN'; pesan: string };
+  | { boleh: false; sebab: 'TIDAK_ADA' | 'SUDAH_SELESAI' | 'ADA_YANG_BERJALAN' | 'TUNGGU_TES_TEKNIS'; pesan: string };
+
+/** Kalimat kunci psikotes tambahan yang menunggu tes teknis (28 November 2026). */
+export const PESAN_TUNGGU_TES_TEKNIS = 'Tes ini terbuka setelah tes teknis dikirim.';
 
 /**
  * Boleh atau tidak kandidat membuka satu test.
@@ -195,13 +198,24 @@ export type IzinBuka =
  *
  * Jadi bebas memilih SEBELUM menekan "Mulai", terkunci setelahnya.
  */
-export function bolehBukaAttempt(session: ResolvedSession, attemptId: string): IzinBuka {
+export function bolehBukaAttempt(
+  session: ResolvedSession,
+  attemptId: string,
+  /** Psikotes tambahan menunggu tes teknis (`psikotesMenungguTesTeknis()`) — diisi pemanggil. */
+  menungguTesTeknis = false,
+): IzinBuka {
   const attempt = session.attempts.find((a) => a.id === attemptId);
   if (!attempt) {
     return { boleh: false, sebab: 'TIDAK_ADA', pesan: 'Test tidak ditemukan pada sesi ini.' };
   }
   if (isAttemptFinished(attempt.status)) {
     return { boleh: false, sebab: 'SUDAH_SELESAI', pesan: 'Test ini sudah selesai dikerjakan.' };
+  }
+
+  // Tes teknis dulu, psikotes tambahan menyusul (28 November 2026). Yang sudah
+  // dimulai tidak dihentikan.
+  if (menungguTesTeknis && attempt.status === AttemptStatus.NOT_STARTED) {
+    return { boleh: false, sebab: 'TUNGGU_TES_TEKNIS', pesan: PESAN_TUNGGU_TES_TEKNIS };
   }
 
   const berjalan = attemptBerjalan(session);
