@@ -2387,7 +2387,7 @@ export default function LamaranList({
             <span className="block font-semibold text-amber-800">Tandai sebagai ganda</span>
             <span className="mt-0.5 block text-label font-normal text-amber-800">
               {it.ganda.utama.length > 1
-                ? `${it.ganda.utama.length} lamaran sama jauh · pilih di jendela berikutnya`
+                ? `${it.ganda.utama.length} lamaran setara · pilih di jendela berikutnya`
                 : `dari lamaran ${tanggalPendekWib(utama.receivedAt)} · ${utama.posisi ?? 'posisi —'} · ${tabLamaranLabel[utama.tab].text}`}
             </span>
             {it.ganda.sebab && <span className="mt-0.5 block text-label font-normal text-tinta-redup">{it.ganda.sebab}</span>}

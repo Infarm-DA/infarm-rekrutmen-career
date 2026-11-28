@@ -72,6 +72,20 @@ export function adaHasilDitinjau(d: DasarTidakLolos): boolean {
   return d.prescreeningDijawab || d.prescreeningWa || d.tesSelesai > 0 || d.ujianDijawab;
 }
 
+/**
+ * Hasil APA yang sudah ada — kalimat untuk HRD (lamaran ganda, 28 November 2026).
+ * Bahannya SAMA dengan `adaHasilDitinjau()`; null tepat saat fungsi itu false.
+ * Contoh: "mengirim jawaban prescreening", "menyelesaikan 2 psikotes".
+ */
+export function sebutanHasil(d: DasarTidakLolos): string | null {
+  const bagian: string[] = [];
+  if (d.prescreeningDijawab) bagian.push('mengirim jawaban prescreening');
+  else if (d.prescreeningWa) bagian.push('dikirimi prescreening WhatsApp (jawabannya mungkin sudah ada di WhatsApp HRD)');
+  if (d.tesSelesai > 0) bagian.push(`menyelesaikan ${d.tesSelesai} psikotes`);
+  if (d.ujianDijawab) bagian.push('mengirim jawaban tes teknis');
+  return bagian.length ? bagian.join(' dan ') : null;
+}
+
 /** Tab sesudah psikotes — di sana hasil selalu sudah pernah dibaca orang. */
 const SESUDAH_PSIKOTES: readonly TabLamaran[] = [
   'TES_TEKNIS',

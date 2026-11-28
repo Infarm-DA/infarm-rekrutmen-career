@@ -93,6 +93,8 @@ export type LamaranLain = {
   tahapCadangan: TabLamaran | null;
   /** Ringkas psikotes: sesi, berapa tes selesai, kapan mulai dikerjakan. */
   psikotes: { sesiId: string; selesai: number; total: number; pada: string | null } | null;
+  /** Sudah punya hasil (`adaHasilDitinjau()`) — pada tahap yang sama, lamaran inilah yang diutamakan. */
+  adaHasil: boolean;
 };
 
 /**
@@ -134,42 +136,54 @@ export type LamaranIni = {
   kunciPosisi: KunciPosisi;
   /** Sudah ada jawaban prescreening, tes selesai, atau jawaban tes teknis (`adaHasilDitinjau()`). */
   adaHasil: boolean;
+  /** Hasil APA (`sebutanHasil()`), mis. "mengirim jawaban prescreening" — untuk kalimat penolakan. */
+  sebutanHasil?: string | null;
   /** Kandidat sedang mengerjakan tes lewat lamaran ini (ada attempt IN_PROGRESS). */
   sedangMengerjakan: boolean;
 };
 
 /**
+ * Urutan "lamaran mana yang diutamakan" (28 November 2026, keputusan pemilik): TAHAP lebih
+ * dulu, lalu — pada tahap yang SAMA — lamaran yang sudah punya hasil menang atas yang
+ * belum. Hasil tidak pernah mengalahkan tahap yang lebih jauh.
+ */
+function bobotUtama(tab: TabLamaran, tahapCadangan: TabLamaran | null, adaHasil: boolean): number {
+  return peringkatTahap(tab, tahapCadangan) * 2 + (adaHasil ? 1 : 0);
+}
+
+/**
  * Calon lamaran UTAMA untuk lamaran ini — kalau ada, lamaran ini berkapsul "Lamaran ganda".
  *
  * Syarat: orang sama (sudah dijamin pemanggil), POSISI SAMA, bukan GANDA, masih berjalan,
- * dan tahapnya SAMA JAUH ATAU LEBIH JAUH dari lamaran ini. Yang paling jauh dipilih
- * otomatis; kalau beberapa sama jauh, semuanya dikembalikan dan HRD memilih.
+ * dan SAMA DIUTAMAKAN ATAU LEBIH (`bobotUtama()`: tahap lebih jauh; pada tahap yang sama,
+ * yang punya hasil). Yang paling diutamakan dipilih otomatis; kalau beberapa setara,
+ * semuanya dikembalikan dan HRD memilih.
  *
- * Lamaran yang paling jauh sendiri TIDAK berkapsul (ia utamanya). Dua lamaran yang sama
- * jauh sama-sama berkapsul — HRD yang memutuskan mana yang dipakai.
+ * Lamaran yang paling diutamakan sendiri TIDAK berkapsul (ia utamanya). Dua lamaran yang
+ * setara (tahap sama, sama-sama punya/tidak punya hasil) sama-sama berkapsul.
  */
 export function calonUtama(ini: LamaranIni, lain: readonly LamaranLain[]): LamaranLain[] {
   if (!lainBerjalan(ini.tab)) return [];
-  const pIni = peringkatTahap(ini.tab, ini.tahapCadangan);
+  const bIni = bobotUtama(ini.tab, ini.tahapCadangan, ini.adaHasil);
+  const bobot = (l: LamaranLain) => bobotUtama(l.tab, l.tahapCadangan, l.adaHasil);
   const calon = lain.filter(
     (l) =>
       !l.ganda &&
       l.id !== ini.id &&
       lainBerjalan(l.tab) &&
       posisiSama(l.kunciPosisi, ini.kunciPosisi) &&
-      peringkatTahap(l.tab, l.tahapCadangan) >= pIni,
+      bobot(l) >= bIni,
   );
   if (calon.length === 0) return [];
-  const puncak = Math.max(...calon.map((l) => peringkatTahap(l.tab, l.tahapCadangan)));
-  return calon
-    .filter((l) => peringkatTahap(l.tab, l.tahapCadangan) === puncak)
-    .sort((a, b) => a.receivedAt.localeCompare(b.receivedAt));
+  const puncak = Math.max(...calon.map(bobot));
+  return calon.filter((l) => bobot(l) === puncak).sort((a, b) => a.receivedAt.localeCompare(b.receivedAt));
 }
 
 /** Sebab lamaran ini TIDAK boleh ditandai ganda dari `utama` — null = boleh. Satu aturan, layar & server. */
 export function sebabTidakBolehGanda(ini: LamaranIni, utama: LamaranLain | null, semuaLain: readonly LamaranLain[]): string | null {
   if (ini.adaHasil) {
-    return 'Lamaran ini sudah punya hasil (prescreening, psikotes, atau tes teknis). Jadikan lamaran ini utama: tandai lamaran yang lain sebagai ganda.';
+    // Spesifik (28 November 2026): HRD perlu tahu hasil APA, bukan daftar kemungkinan.
+    return `Kandidat sudah ${ini.sebutanHasil ?? 'punya hasil'} di lamaran ini, jadi lamaran ini tidak bisa ditandai ganda. Tandai lamaran yang lain sebagai ganda dari barisnya.`;
   }
   // Mematikan link di tengah pengerjaan memutus orang yang sedang dites (27 Nov 2026).
   if (ini.sedangMengerjakan) {

@@ -65,6 +65,8 @@ function baca(f: string): string {
   return readFileSync(f, 'utf8');
 }
 import {
+  adaHasilDitinjau,
+  sebutanHasil,
   bolehBatalMundur,
   bolehCadangan,
   bolehPindahPsikotes,
@@ -1840,6 +1842,12 @@ console.log('\nTidak lolos di tab mana pun:');
     psikotesSelesai: false,
     ...over,
   });
+  // sebutanHasil() (28 Nov 2026): kosong TEPAT saat adaHasilDitinjau() false — satu bahan, dua bentuk.
+  for (const o of [{}, { prescreeningDijawab: true }, { prescreeningWa: true }, { tesSelesai: 2 }, { ujianDijawab: true }, { prescreeningDijawab: true, tesSelesai: 3 }] as Partial<DasarTidakLolos>[]) {
+    sesuai(`sebutanHasil sejalan adaHasilDitinjau: ${JSON.stringify(o)}`, sebutanHasil(dasar(o)) !== null, adaHasilDitinjau(dasar(o)));
+  }
+  sesuai('sebutanHasil: prescreening dijawab', sebutanHasil(dasar({ prescreeningDijawab: true })), 'mengirim jawaban prescreening');
+  sesuai('sebutanHasil: prescreening + psikotes', sebutanHasil(dasar({ prescreeningDijawab: true, tesSelesai: 3 })), 'mengirim jawaban prescreening dan menyelesaikan 3 psikotes');
   const jalur = (d: DasarTidakLolos) => {
     const p = pilihTidakLolos(d);
     return p.boleh ? `${p.jalur}${p.alasanWajib ? ' (alasan wajib)' : ''}` : 'DITOLAK';
@@ -2759,7 +2767,7 @@ console.log('\nLamaran ganda — calon utama, syarat, pernah melamar:');
   sesuai('ketikan kosong tidak pernah sama', posisiSama(kunciPosisi({ positionId: null }), kunciPosisi({ positionId: null })), false);
   const l = (id: string, tab: TabLamaran, tgl: string, o: Partial<LamaranLain> = {}): LamaranLain => ({
     id, tab, receivedAt: tgl, posisi: 'Internship Data Analyst', dipetakan: true, tahapKeluar: null, alasan: null, ganda: false, gandaDariId: null,
-    kunciPosisi: kData, dikenali: 'email', sumber: 'Email lamaran', keluarPada: null, tahapCadangan: null, psikotes: null, ...o,
+    kunciPosisi: kData, dikenali: 'email', sumber: 'Email lamaran', keluarPada: null, tahapCadangan: null, psikotes: null, adaHasil: false, ...o,
   });
   const ini = (tab: TabLamaran, o: Partial<LamaranIni> = {}): LamaranIni => ({
     id: 'ini', tab, tahapCadangan: null, receivedAt: '2026-11-20T03:00:00.000Z', kunciPosisi: kData, adaHasil: false, sedangMengerjakan: false, ...o,
@@ -2775,7 +2783,18 @@ console.log('\nLamaran ganda — calon utama, syarat, pernah melamar:');
   const tiga = [l('a', 'PSIKOTES', '2026-11-01T03:00:00.000Z'), l('b', 'PSIKOTES', '2026-10-01T03:00:00.000Z'), l('c', 'LOLOS_CV', '2026-11-10T03:00:00.000Z')];
   sesuai('tiga lamaran: yang sama jauh semuanya calon, terlama dulu', calonUtama(ini('BELUM_SCREENING'), tiga).map((x) => x.id).join(), 'b,a');
   sesuai('tahap sama jauh → keduanya berkapsul (HRD memutuskan)', calonUtama(ini('PSIKOTES'), [a]).map((x) => x.id).join(), 'a');
-  sesuai('sudah punya hasil → ditolak', sebabTidakBolehGanda(ini('PSIKOTES', { adaHasil: true }), a, [a])?.startsWith('Lamaran ini sudah punya hasil'), true);
+  sesuai('sudah punya hasil → ditolak', sebabTidakBolehGanda(ini('PSIKOTES', { adaHasil: true }), a, [a]) !== null, true);
+  // 28 Nov 2026: kalimatnya menyebut hasil APA (sebutanHasil()), bukan daftar kemungkinan.
+  sesuai('sudah punya hasil → kalimat menyebut hasilnya',
+    sebabTidakBolehGanda(ini('LOLOS_CV', { adaHasil: true, sebutanHasil: 'mengirim jawaban prescreening' }), a, [a]),
+    'Kandidat sudah mengirim jawaban prescreening di lamaran ini, jadi lamaran ini tidak bisa ditandai ganda. Tandai lamaran yang lain sebagai ganda dari barisnya.');
+  // 28 Nov 2026 (keputusan pemilik): pada tahap yang SAMA, lamaran yang punya hasil diutamakan.
+  const sudahHasil = l('h', 'LOLOS_CV', '2026-11-27T03:00:00.000Z', { adaHasil: true });
+  sesuai('tahap sama: lamaran lain punya hasil → ia utama, lamaran ini berkapsul', calonUtama(ini('LOLOS_CV'), [sudahHasil]).map((x) => x.id).join(), 'h');
+  sesuai('tahap sama: lamaran ini punya hasil, yang lain belum → lamaran ini TIDAK berkapsul', calonUtama(ini('LOLOS_CV', { adaHasil: true }), [l('b', 'LOLOS_CV', '2026-11-07T03:00:00.000Z')]).length, 0);
+  sesuai('tahap sama, keduanya punya hasil → keduanya berkapsul (HRD memutuskan)', calonUtama(ini('LOLOS_CV', { adaHasil: true }), [sudahHasil]).map((x) => x.id).join(), 'h');
+  sesuai('hasil TIDAK mengalahkan tahap lebih jauh', calonUtama(ini('LOLOS_CV', { adaHasil: true }), [a]).map((x) => x.id).join(), 'a');
+  sesuai('di antara dua calon setahap, yang punya hasil dipilih', calonUtama(ini('BELUM_SCREENING'), [l('b', 'LOLOS_CV', '2026-11-07T03:00:00.000Z'), sudahHasil]).map((x) => x.id).join(), 'h');
   sesuai('sedang mengerjakan tes → ditolak', sebabTidakBolehGanda(ini('PSIKOTES', { sedangMengerjakan: true }), a, [a])?.startsWith('Kandidat sedang mengerjakan'), true);
   sesuai('utama yang tidak memenuhi syarat ditolak server', sebabTidakBolehGanda(ini('INTERVIEW'), a, [a]) !== null, true);
   sesuai('utama sah → boleh', sebabTidakBolehGanda(ini('BELUM_SCREENING'), a, [a]), null);

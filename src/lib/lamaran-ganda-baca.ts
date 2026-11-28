@@ -5,8 +5,9 @@
  */
 import { ApplicationStatus, Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
-import { KOTAK_MASUK, bacaCorongRingkas, ringkasTabCorong, untukTab } from '@/lib/hitung-tab';
-import { tahapLamaran, type PaketTahap, type TabLamaran } from '@/lib/tahap';
+import { KOTAK_MASUK, bacaCorongRingkas, dasarTidakLolos, ringkasTabCorong, untukTab } from '@/lib/hitung-tab';
+import { keadaanBaris, tahapLamaran, type PaketTahap, type TabLamaran } from '@/lib/tahap';
+import { adaHasilDitinjau } from '@/lib/tidak-lolos';
 import { kunciEmail, kunciNomorPendek, kunciPosisi, lamaranPemegangLink, pesanLinkKembar, type LamaranLain } from '@/lib/lamaran-ganda';
 import { sebutanSumber } from '@/lib/sumber-lamaran';
 import { isAttemptFinished } from '@/lib/attempt-status';
@@ -20,16 +21,24 @@ import { LABEL_ALASAN_TIDAK_LOLOS } from '@/lib/alasan-tidak-lolos';
  * tabnya pasti dari STATUS saja (NEW → Inbox, IGNORED → Tidak lolos) — jaminan
  * yang dikunci `cek:tahap`. Tidak memakai saringan layar apa pun: lamaran lain
  * bisa berada di luar saringan posisi yang sedang dipakai.
+ *
+ * Ikut dihitung: sudah punya hasil atau belum (`adaHasilDitinjau()`, aturan yang sama
+ * dengan baris & route) — pada tahap yang sama, lamaran yang punya hasil diutamakan
+ * (28 November 2026). Kotak masuk tidak punya tautan maupun sesi, jadi tidak punya hasil.
  */
 async function tabUntuk(
   ids: string[],
   paketPer: ReadonlyMap<string, PaketTahap>,
   sekarang: Date,
-): Promise<Map<string, TabLamaran>> {
-  const hasil = new Map<string, TabLamaran>();
+): Promise<Map<string, { tab: TabLamaran; adaHasil: boolean }>> {
+  const hasil = new Map<string, { tab: TabLamaran; adaHasil: boolean }>();
   if (ids.length === 0) return hasil;
   const corong = await bacaCorongRingkas({ id: { in: ids } });
-  for (const a of corong) hasil.set(a.id, tahapLamaran(untukTab(a, paketPer), sekarang));
+  for (const a of corong) {
+    const l = untukTab(a, paketPer);
+    const tab = tahapLamaran(l, sekarang);
+    hasil.set(a.id, { tab, adaHasil: adaHasilDitinjau(dasarTidakLolos(l, tab, keadaanBaris(l, sekarang), false)) });
+  }
   return hasil;
 }
 
@@ -122,7 +131,8 @@ export async function bacaLamaranLain(
         r.id,
         {
           id: r.id,
-          tab: tab.get(r.id) ?? (r.status === ApplicationStatus.IGNORED ? 'TIDAK_LOLOS' : 'BELUM_SCREENING'),
+          tab: tab.get(r.id)?.tab ?? (r.status === ApplicationStatus.IGNORED ? 'TIDAK_LOLOS' : 'BELUM_SCREENING'),
+          adaHasil: tab.get(r.id)?.adaHasil ?? false,
           receivedAt: r.receivedAt.toISOString(),
           posisi: s.teks,
           dipetakan: s.dipetakan,

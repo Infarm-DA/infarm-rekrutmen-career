@@ -105,7 +105,7 @@ export function JendelaTandaiGanda({
             })}
           </div>
           <p className={`${HURUF.keterangan} mt-1.5`}>
-            {calon.length > 1 ? 'Beberapa lamaran sama jauh tahapnya — pilih satu.' : 'Dipilih otomatis: posisi sama, tahap paling jauh.'}
+            {calon.length > 1 ? 'Beberapa lamaran setara — pilih satu.' : 'Dipilih otomatis: posisi sama, tahap paling jauh (pada tahap yang sama, yang sudah punya hasil).'}
           </p>
         </section>
 

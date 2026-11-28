@@ -14,7 +14,7 @@ import { prisma } from '@/lib/prisma';
 import { bacaTabSatuLamaran, dasarTidakLolos } from '@/lib/hitung-tab';
 import { bacaLamaranLain } from '@/lib/lamaran-ganda-baca';
 import { kunciPosisi, sebabTidakBolehGanda, type LamaranIni } from '@/lib/lamaran-ganda';
-import { adaHasilDitinjau } from '@/lib/tidak-lolos';
+import { adaHasilDitinjau, sebutanHasil } from '@/lib/tidak-lolos';
 import { ringkasSemuaLowongan } from '@/lib/screening-paket';
 import { denganRiwayat } from '@/lib/riwayat-tahap';
 import { AksiLamaranError } from '@/lib/lamaran-aksi';
@@ -44,6 +44,7 @@ export async function tandaiGanda(lamaranId: string, utamaId: string, olehId: st
     receivedAt: posisi.receivedAt.toISOString(),
     kunciPosisi: kunciPosisi({ positionId: posisi.positionId, namaLowongan: posisi.position?.name ?? null, positionApplied: posisi.positionApplied }),
     adaHasil: adaHasilDitinjau(dasarTidakLolos(letak.lamaran, letak.tab, letak.keadaan, false)),
+    sebutanHasil: sebutanHasil(dasarTidakLolos(letak.lamaran, letak.tab, letak.keadaan, false)),
     sedangMengerjakan: Boolean(letak.lamaran.sesi?.attempts.some((a) => a.status === 'IN_PROGRESS')),
   };
   const sebab = sebabTidakBolehGanda(ini, utama, lain);

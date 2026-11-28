@@ -45,7 +45,7 @@ import {
   SURAT_TERTAHAN_SELECT,
 } from '@/lib/hitung-tab';
 import { KUERI_LOWONGAN_DIBUKA, POSISI_DITUTUP } from '@/lib/lowongan-pilihan';
-import { adaHasilDitinjau, bolehPindahPsikotes, keputusanHasilTes, bolehTidakLolosMassal, pilihTidakLolos } from '@/lib/tidak-lolos';
+import { adaHasilDitinjau, sebutanHasil, bolehPindahPsikotes, keputusanHasilTes, bolehTidakLolosMassal, pilihTidakLolos } from '@/lib/tidak-lolos';
 import { nilaiPilihanGanda } from '@/lib/screening';
 
 /**
@@ -1431,6 +1431,7 @@ export default async function LamaranPage({
         receivedAt: a.receivedAt.toISOString(),
         kunciPosisi: kunciPosisi({ positionId: a.positionId, namaLowongan: low?.name ?? null, positionApplied: a.positionApplied }),
         adaHasil: adaHasilDitinjau(dasarTolak),
+        sebutanHasil: sebutanHasil(dasarTolak),
         sedangMengerjakan: Boolean(untukTab.sesi?.attempts.some((x) => x.status === 'IN_PROGRESS')),
       };
       const utama = calonUtama(ini, lain);
