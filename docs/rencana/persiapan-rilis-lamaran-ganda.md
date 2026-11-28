@@ -78,9 +78,12 @@ Centang tiap butir saat selesai. **Urutan bagian = urutan kerja.**
 
 ## 3. Uji di Preview — Anda (CC membantu di staging)
 
-Preview `interview-ringkas` = `ba6b6f3` (surat ditahan).
+Preview `interview-ringkas` = `ba6b6f3` (kode; sesudahnya hanya dokumen), surat ditahan.
 - [ ] Tandai lamaran ganda → lamaran itu hilang dari tab & angka; batalkan → kembali ke tab
-      semula.
+      semula. **Cara membatalkan**: lamaran ganda tidak tampil di tabel, jadi dibatalkan dari
+      lamaran UTAMA-nya (yang berkapsul "Lamaran ganda") → menu ⋯ → Detail kandidat → bagian
+      Riwayat lamaran → paragraf lamaran ganda → "Batalkan tanda ganda". Lamaran ganda tetap bisa
+      ditemukan lewat kotak cari. Selama bertanda ganda, server menolak semua tindakan lain.
 - [ ] Kapsul di kedua lamaran melompat ke pasangannya.
 - [ ] Pakai hasil psikotes lama; Minta psikotes ulang (link baru).
 - [ ] U1: coba buat link psikotes kedua untuk orang & posisi yang sama → ditolak, pesannya jelas.
@@ -91,17 +94,30 @@ Preview `interview-ringkas` = `ba6b6f3` (surat ditahan).
 
 ## 4. Membaca produksi — CC, HANYA atas izin Anda (tidak menulis apa pun)
 
-- [ ] Migrasi yang belum terpasang di produksi **tepat satu**: `20261115090000_lamaran_ganda`.
-      Checksum migrasi lama cocok (`npm run cek:checksum-migrasi -- --produksi`). Hasil lain → **berhenti**.
-- [ ] `npm run cek:konsistensi` ke produksi — potret sebelum rilis (pembanding bagian 7).
-- [ ] (Usul) Hitung orang yang **sudah** punya ≥2 lamaran berjalan di posisi yang sama. Sesudah
-      rilis, link psikotes kedua mereka ditolak (U1), jadi HRD perlu tahu sebelumnya. Kueri
-      baca-saja disiapkan CC, dijalankan atas izin.
+Dijalankan 28 November 2026 atas izin pemilik, dari worktree "- interview" (`56e7045` = kode
+produksi; kode rilis membaca `GANDA` dan galat sebelum migrasinya terpasang). Kredensial dibaca
+dari `.env` folder utama lewat variabel lingkungan, tidak ditulis ke berkas. Skrip & hasil:
+`halaman-bangun-2026-11-28/skrip/baca-produksi.ts`, `…/tahap-b/hasil.md` (di luar repo).
+
+- [x] Migrasi: produksi mencatat 65, branch rilis 66 berkas; 65 cocok checksum; belum
+      terpasang **tepat satu**: `20261115090000_lamaran_ganda`. Tidak ada yang gagal,
+      dibatalkan, atau tanpa berkas. **SESUAI.**
+- [x] `cek:konsistensi` ke produksi (kode `56e7045`): **BERES**, tidak ada ✗. Informasi: 10 sesi
+      psikotes tanpa keputusan prescreening "Lanjut" (semua terbit ≤ 3 Nov), 1 lowongan WA
+      tanpa prescreening, 2 lowongan uji tanpa departemen.
+- [x] Lamaran dobel (U1): **0 orang yang akan tertahan.** Satu pasangan di lowongan Staff
+      Produksi cocok lewat **nomor HP** saja — nama & email berbeda (kemungkinan dua orang satu
+      nomor). Yang satu Lolos CV tanpa link; yang lain sudah Tidak lolos (sesi dibatalkan), jadi
+      tidak menghalangi. Sesudah rilis keduanya bisa berkapsul "Pernah melamar" — HRD **jangan
+      menandainya ganda** tanpa memastikan orangnya sama.
 
 ## 5. Pemberitahuan ke HRD — Anda
 
 - [ ] HRD diberi tahu **sebelum deploy**: isi bagian 1, terutama U1, U3, dan bahwa "tandai ganda"
       dan "pakai hasil psikotes lama" dicatat di riwayat.
+- [ ] Sampaikan juga: pasangan lamaran Staff Produksi bernomor HP sama (bagian 4) akan berkapsul
+      "Pernah melamar" — periksa dulu, jangan langsung ditandai ganda; dan **tunda "Tandai lamaran
+      ganda"** sampai rilis dinyatakan aman (bagian 8).
 - [ ] Waktu rilis disepakati: **saat sepi** (bukan saat HRD mengirim link atau undangan), dan
       Anda bisa mengecek produksi sesudahnya. Tanggal & jam: `__________`.
 
