@@ -3,6 +3,49 @@
 import { tombolJendela, tombolJendelaKecil, KELAS_ISIAN_JENDELA } from '@/app/hrd/_ui/PolaJendela';
 import { KELAS_KARTU_HALAMAN } from '@/app/hrd/_ui/PolaHalaman';
 
+/**
+ * Isi kolom "Dipakai di lowongan" (keputusan pemilik 28 November 2026): paling
+ * banyak `TAMPIL_DIPAKAI` lencana, sisanya dilipat di balik "dan N lowongan
+ * lainnya ▸". Tanpa batas ini, dokumen yang dipakai 100 lowongan membuat satu
+ * baris setinggi ±3.000 px. Daftar lengkapnya terbuka di kotak bergulir sendiri
+ * (maks. ±200 px), jadi barisnya tetap pendek. Hanya tampilan — jumlah, nama,
+ * dan saringan Dipakai/Belum dipakai tidak berubah.
+ */
+const TAMPIL_DIPAKAI = 3;
+function DipakaiDi({ daftar }: { daftar: { id: string; teks: string }[] }) {
+  const [buka, setBuka] = useState(false);
+  const sisa = daftar.length - TAMPIL_DIPAKAI;
+  const lencana = (l: { id: string; teks: string }) => <Lencana key={l.id}>{l.teks}</Lencana>;
+  return (
+    <span className="block">
+      <span className="flex flex-wrap gap-1 [&>*]:max-w-full [&>*]:whitespace-normal">
+        {daftar.slice(0, TAMPIL_DIPAKAI).map(lencana)}
+      </span>
+      {sisa > 0 && (
+        <>
+          <button
+            type="button"
+            aria-expanded={buka}
+            onClick={(e) => {
+              // Baris tabelnya sendiri bisa diklik (memilih pratinjau).
+              e.stopPropagation();
+              setBuka((v) => !v);
+            }}
+            className="mt-1.5 text-meta font-semibold text-jendela-hijau hover:text-jendela-hijau-sentuh"
+          >
+            {buka ? `Sembunyikan ${sisa} lowongan ▾` : `dan ${sisa} lowongan lainnya ▸`}
+          </button>
+          {buka && (
+            <span className="mt-1.5 flex max-h-[200px] flex-wrap gap-1 overflow-y-auto rounded-lg border border-jendela-garis-bagian p-1.5 [&>*]:max-w-full [&>*]:whitespace-normal">
+              {daftar.slice(TAMPIL_DIPAKAI).map(lencana)}
+            </span>
+          )}
+        </>
+      )}
+    </span>
+  );
+}
+
 /** Kepala kolom tabel Dokumen: kapital 11/600 berjarak, tanpa latar (mockup H-08). */
 const KEPALA_DOK =
   'border-b border-jendela-garis-kepala px-3.5 py-3 text-left text-label font-semibold uppercase tracking-label text-jendela-abu whitespace-nowrap';
@@ -395,14 +438,12 @@ export default function DaftarDokumen({
                             {d.dipakaiDi.length === 0 ? (
                               <span className="text-meta text-jendela-abu">Belum dipakai lowongan yang dibuka</span>
                             ) : (
-                              <span className="flex flex-wrap gap-1 [&>*]:max-w-full [&>*]:whitespace-normal">
-                                {d.dipakaiDi.map((l) => (
-                                  <Lencana key={l.id}>
-                                    {l.sebutan}
-                                    {jenisDok === 'prescreening' ? ` · ${l.mode === 'WHATSAPP' ? 'WA' : 'aplikasi'}` : ''}
-                                  </Lencana>
-                                ))}
-                              </span>
+                              <DipakaiDi
+                                daftar={d.dipakaiDi.map((l) => ({
+                                  id: l.id,
+                                  teks: `${l.sebutan}${jenisDok === 'prescreening' ? ` · ${l.mode === 'WHATSAPP' ? 'WA' : 'aplikasi'}` : ''}`,
+                                }))}
+                              />
                             )}
                           </td>
                           <td className={SEL_DOK}>
