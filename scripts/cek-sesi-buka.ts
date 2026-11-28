@@ -678,6 +678,13 @@ console.log('\nPerpanjang link (9h):');
     }
     benar('tulisOleh: kejadian kandidat yang ADA pelaku HRD tetap menyebut HRD', tulisOleh({ keadaan: 'mundur', olehHrd: true, oleh: 'Ulfa' }) === 'oleh Ulfa');
     benar('KEJADIAN_KANDIDAT hanya berisi jenis kejadian yang dikenal (KEADAAN_RIWAYAT)', KEJADIAN_KANDIDAT.every((k) => (KEADAAN_RIWAYAT as readonly string[]).includes(k)));
+    // 28 November 2026 (keputusan pemilik): lamaran dari "Tarik email" = "oleh sistem",
+    // sama dengan tarik terjadwal; ketik manual & impor CSV tetap menyebut HRD-nya.
+    const mb = readFileSync('src/lib/mailbox.ts', 'utf8');
+    const ap = readFileSync('src/lib/applications.ts', 'utf8');
+    benar('Tarik email: riwayat "diterima" tanpa pelaku (oleh sistem)', /riwayatDiterima\(\{[^}]*olehId: null \}\)/.test(mb) && !/riwayatDiterima\(\{[^}]*olehId: olehId/.test(mb));
+    benar('Tarik email: siapa yang menekan tetap tercatat di importedById', mb.includes('importedById: olehId ?? null'));
+    benar('Ketik manual & impor CSV: riwayat "diterima" tetap membawa pelaku HRD', (ap.match(/riwayatDiterima\(/g) ?? []).length === 2 && !/riwayatDiterima\(\{[^}]*olehId: null/.test(ap));
     benar('tidak ada lagi tulisan gabungan "kandidat / sistem" di garis waktu', !/kandidat \/ sistem/.test(readFileSync('src/lib/label-riwayat.ts', 'utf8').replace(/^\s*(\/\/|\*).*$/gm, '')));
     benar('tidak ada hitungan per HRD (groupBy olehId) di route & rincian', !/groupBy[\s\S]{0,80}olehId/.test(rr + pk));
     benar('garis waktu: baris "menjawab" ber-oleh tetap disembunyikan', rr.includes("NOT: { keadaan: 'menjawab', olehId: { not: null } }"));

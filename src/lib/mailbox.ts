@@ -488,8 +488,12 @@ export async function syncMailbox(olehId?: string | null): Promise<SyncOutcome> 
             // waktunya. Layar membacanya sebagai "otomatis (terjadwal)".
             importedById: olehId ?? null,
             importedAt: new Date(),
-            // Riwayat tahap (M2a): tercatat di perintah tulis yang sama.
-            riwayat: riwayatDiterima({ terjadiPada: msg.envelope?.date ?? new Date(), olehId: olehId ?? null }),
+            // Riwayat tahap (M2a): tercatat di perintah tulis yang sama. Pelakunya
+            // SELALU kosong (28 November 2026, keputusan pemilik): lamaran email
+            // dikirim pelamar, bukan dibuat HRD — garis waktu menulis "oleh sistem",
+            // sama dengan penarikan terjadwal. Siapa yang menekan "Tarik email"
+            // tetap tercatat di `importedById` (Detail kandidat: "ditarik {nama}").
+            riwayat: riwayatDiterima({ terjadiPada: msg.envelope?.date ?? new Date(), olehId: null }),
             attachments: {
               create: lampiran.map((l) => ({
                 filename: l.filename.slice(0, 300),
