@@ -313,7 +313,16 @@ export type LamaranItem = {
    * menu "Tandai sebagai ganda". Lebih dari satu = sama jauh, HRD memilih. `sebab` = kenapa
    * belum boleh ditandai (mis. sudah punya hasil) — butir tetap tampil, mati, beserta sebabnya.
    */
-  ganda: { utama: LamaranLain[]; sebab: string | null };
+  ganda: {
+    utama: LamaranLain[];
+    sebab: string | null;
+    /** Lamaran ini sudah punya hasil — keterangan, BUKAN penghalang (`catatanGanda()`). */
+    catatan: string | null;
+    /** Pasangan kapsul (28 Nov 2026, `pasanganGanda()`): tidak kosong = kapsul tampil; satu = klik melompat ke sana. */
+    pasangan: LamaranLain[];
+    /** Lamaran ini yang lebih maju — pasangannya yang ditandai ganda, bukan lamaran ini. */
+    lebihMaju: boolean;
+  };
   /** Kapsul cokelat muda "Pernah melamar … lalu" — lamaran sebelumnya (posisi apa pun), bukan GANDA. */
   pernahMelamar: { bunyi: string; lamaranId: string } | null;
   /**
@@ -2391,6 +2400,9 @@ export default function LamaranList({
                 : `dari lamaran ${tanggalPendekWib(utama.receivedAt)} · ${utama.posisi ?? 'posisi —'} · ${tabLamaranLabel[utama.tab].text}`}
             </span>
             {it.ganda.sebab && <span className="mt-0.5 block text-label font-normal text-tinta-redup">{it.ganda.sebab}</span>}
+            {!it.ganda.sebab && it.ganda.catatan && (
+              <span className="mt-0.5 block text-label font-normal text-amber-800">{it.ganda.catatan}</span>
+            )}
           </button>
         ),
         'biasa',
@@ -4350,7 +4362,7 @@ export default function LamaranList({
                       kolom Pelamar pakem 214px (mockup 300px) — keputusan pemilik
                       27 Nov 2026. Nama utuh di baris 1; yang mengalah emailnya ("…"). */}
                   <p className="flex min-w-0 items-center gap-1.5 text-meta text-tinta-redup">
-                    <KapsulOrang it={it} buka={() => setRincianFor(it.id)} />
+                    <KapsulOrang it={it} buka={() => setRincianFor(it.id)} lompat={(id) => router.push(alamatKe(id, it.tab))} />
                     <span className="truncate" title={[it.applicantEmail, it.phone].filter(Boolean).join(' · ')}>
                       {it.applicantEmail}
                       {it.phone && <> · {it.phone}</>}
@@ -7327,30 +7339,37 @@ function sebutLamaranLain(l: LamaranLain): string {
 
 /**
  * Kapsul orang yang sama (R-01, 27 November 2026) — hanya penanda untuk HRD:
- *  - kuning "Lamaran ganda": lamaran lain di posisi sama masih berjalan dan tahapnya sama
- *    jauh/lebih jauh (`calonUtama()`);
- *  - cokelat muda "Pernah melamar … lalu": lamaran sebelumnya di posisi apa pun.
- * Ditekan → Detail kandidat (Riwayat lamaran & daftar Lamaran lain).
+ *  - kuning "Lamaran ganda": lamaran lain di posisi sama masih berjalan. Sejak
+ *    28 November 2026 (keputusan pemilik) ada di KEDUA lamaran (`pasanganGanda()`), dan
+ *    ditekan MELOMPAT ke lamaran pasangannya — dari yang lebih maju ke yang tertinggal,
+ *    dan sebaliknya. Pasangannya lebih dari satu → Detail kandidat (Riwayat lamaran).
+ *  - cokelat muda "Pernah melamar … lalu": lamaran sebelumnya di posisi apa pun →
+ *    Detail kandidat.
  */
-function KapsulOrang({ it, buka }: { it: LamaranItem; buka: () => void }) {
-  const ganda = it.ganda.utama[0] ?? null;
+function KapsulOrang({ it, buka, lompat }: { it: LamaranItem; buka: () => void; lompat: (id: string) => void }) {
+  const { pasangan, lebihMaju } = it.ganda;
+  const ganda = pasangan.length > 0;
   if (!ganda && !it.pernahMelamar) return null;
   const kelas = 'inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2 py-px text-[11.5px] font-semibold transition';
+  const daftar = pasangan.map((l) => `• ${sebutLamaranLain(l)}`).join('\n');
+  const arah = lebihMaju
+    ? `Lamaran ini yang lebih maju. Lamaran lain orang ini di posisi yang sama:\n${daftar}\nLamaran itu yang ditandai ganda (menu ⋯ di barisnya).`
+    : `Lamaran lain orang ini di posisi yang sama lebih maju${pasangan.length > 1 ? ' (setara)' : ''}:\n${daftar}\nTandai lamaran INI lewat menu ⋯ → Tandai sebagai ganda.`;
   return (
     <>
       {ganda && (
         <button
           type="button"
-          onClick={buka}
+          onClick={() => (pasangan.length === 1 ? lompat(pasangan[0].id) : buka())}
           className={`${kelas} bg-amber-100 text-amber-800 hover:bg-amber-200`}
-          title={`Lamaran lain di posisi yang sama masih berjalan:\n• ${sebutLamaranLain(ganda)}${it.pernahMelamar ? `\n${it.pernahMelamar.bunyi}.` : ''}\nKlik untuk melihat rinciannya. Tandai lewat menu ⋯ → Tandai sebagai ganda.`}
+          title={`${arah}${it.pernahMelamar ? `\n${it.pernahMelamar.bunyi}.` : ''}\nKlik untuk ${pasangan.length === 1 ? 'membuka lamaran itu' : 'melihat daftarnya di Detail kandidat'}.`}
         >
           Lamaran ganda
         </button>
       )}
       {/* Kolom Pelamar pakem cuma 214px dan barisnya tidak boleh turun: kalau dua-duanya
-          berlaku, yang tampil hanya "Lamaran ganda" — ia selalu berarti pernah melamar;
-          bunyinya di tooltip, riwayat lengkapnya di Detail kandidat (R-02). */}
+          berlaku, yang tampil hanya "Lamaran ganda"; "Pernah melamar" ditulis di
+          tooltipnya, riwayat lengkapnya di Detail kandidat (R-02). */}
       {it.pernahMelamar && !ganda && (
         <button
           type="button"

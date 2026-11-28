@@ -6,9 +6,11 @@
  * orang jadi dua lamaran. Dua penanda, keduanya hanya untuk HRD (kandidat tidak
  * diberi tahu apa pun):
  *
- *  - **Lamaran ganda** (kapsul kuning): lamaran lain di POSISI SAMA masih berjalan dan
- *    tahapnya sama jauh atau lebih jauh. HRD menandainya MANUAL ("Tandai sebagai
- *    ganda"); sesudah itu lamaran ini hilang dari tab kerja & statistik.
+ *  - **Lamaran ganda** (kapsul kuning): lamaran lain di POSISI SAMA masih berjalan. Sejak
+ *    28 November 2026 (keputusan pemilik) kapsulnya ada di KEDUA lamaran dan melompat ke
+ *    pasangannya (`pasanganGanda()`). Hanya yang TERTINGGAL yang boleh ditandai ganda
+ *    (`calonUtama()`), MANUAL ("Tandai sebagai ganda"); sesudah itu ia hilang dari tab
+ *    kerja & statistik. Yang lebih maju tidak bisa ditandai.
  *  - **Pernah melamar** (kapsul cokelat muda): ada lamaran SEBELUMNYA di posisi APA PUN.
  *    Tidak ada masa tunggu, tidak ada penolakan otomatis.
  *
@@ -179,12 +181,43 @@ export function calonUtama(ini: LamaranIni, lain: readonly LamaranLain[]): Lamar
   return calon.filter((l) => bobot(l) === puncak).sort((a, b) => a.receivedAt.localeCompare(b.receivedAt));
 }
 
+/**
+ * PASANGAN kapsul "Lamaran ganda" (28 November 2026, keputusan pemilik) — kapsul ada di
+ * KEDUA lamaran dan, ditekan, melompat ke pasangannya.
+ *
+ *  - Lamaran ini tertinggal / setara (`calonUtama()` tidak kosong) → pasangan = lamaran
+ *    utamanya; `lebihMaju` = false. Lamaran ini yang boleh ditandai ganda.
+ *  - Lamaran ini yang lebih maju → pasangan = lamaran yang TERTINGGAL (posisi sama, masih
+ *    berjalan, bukan GANDA), terlama dulu; `lebihMaju` = true. Lamaran ini tidak bisa
+ *    ditandai ganda — yang ditandai pasangannya.
+ *
+ * Kosong = tidak ada lamaran lain yang perlu diputuskan (tidak berkapsul).
+ */
+export function pasanganGanda(ini: LamaranIni, lain: readonly LamaranLain[]): { pasangan: LamaranLain[]; lebihMaju: boolean } {
+  const utama = calonUtama(ini, lain);
+  if (utama.length > 0) return { pasangan: utama, lebihMaju: false };
+  if (!lainBerjalan(ini.tab)) return { pasangan: [], lebihMaju: false };
+  const tertinggal = lain
+    .filter((l) => !l.ganda && l.id !== ini.id && lainBerjalan(l.tab) && posisiSama(l.kunciPosisi, ini.kunciPosisi))
+    .sort((a, b) => a.receivedAt.localeCompare(b.receivedAt));
+  return { pasangan: tertinggal, lebihMaju: tertinggal.length > 0 };
+}
+
+/**
+ * Catatan (BUKAN penghalang) saat lamaran yang sudah punya hasil akan ditandai ganda —
+ * null kalau belum punya hasil. Kalimatnya menyebut hasil APA (`sebutanHasil()`).
+ */
+export function catatanGanda(ini: Pick<LamaranIni, 'adaHasil' | 'sebutanHasil'>): string | null {
+  if (!ini.adaHasil) return null;
+  return `Kandidat sudah ${ini.sebutanHasil ?? 'punya hasil'} di lamaran ini. Hasilnya tetap tersimpan; penandaan bisa dibatalkan.`;
+}
+
 /** Sebab lamaran ini TIDAK boleh ditandai ganda dari `utama` — null = boleh. Satu aturan, layar & server. */
 export function sebabTidakBolehGanda(ini: LamaranIni, utama: LamaranLain | null, semuaLain: readonly LamaranLain[]): string | null {
-  if (ini.adaHasil) {
-    // Spesifik (28 November 2026): HRD perlu tahu hasil APA, bukan daftar kemungkinan.
-    return `Kandidat sudah ${ini.sebutanHasil ?? 'punya hasil'} di lamaran ini, jadi lamaran ini tidak bisa ditandai ganda. Tandai lamaran yang lain sebagai ganda dari barisnya.`;
-  }
+  // "Sudah punya hasil" TIDAK menghalangi lagi (28 November 2026, keputusan pemilik):
+  // lamaran yang tertinggal selalu boleh ditandai. Hasil sudah ikut menentukan mana yang
+  // utama (`bobotUtama()`), dan menandai ganda tidak menghapus apa pun — hasilnya tetap
+  // tersimpan, penandaan bisa dibatalkan. HRD diberi tahu lewat `catatanGanda()`.
   // Mematikan link di tengah pengerjaan memutus orang yang sedang dites (27 Nov 2026).
   if (ini.sedangMengerjakan) {
     return 'Kandidat sedang mengerjakan tes lewat lamaran ini. Tunggu sampai selesai, lalu jadikan lamaran ini utama.';

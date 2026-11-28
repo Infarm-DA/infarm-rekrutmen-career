@@ -109,6 +109,13 @@ export function JendelaTandaiGanda({
           </p>
         </section>
 
+        {/* Sudah punya hasil (28 Nov 2026): boleh ditandai, tapi HRD diberi tahu hasil apa. */}
+        {it.ganda.catatan && (
+          <p className="m-0 rounded-[10px] border border-amber-200 bg-amber-50 px-4 py-3 text-[13.5px] leading-relaxed text-amber-900">
+            {it.ganda.catatan}
+          </p>
+        )}
+
         <p className="m-0 rounded-[10px] bg-zinc-50 px-4 py-3.5 text-justify text-[13.5px] leading-relaxed text-zinc-700">
           Lamaran {tgl(it.receivedAt)} disimpan utuh, tetapi hilang dari tab kerja dan dari semua angka statistik.
           {adaLink ? ' Link yang masih hidup di lamaran ini dibuat kedaluwarsa.' : ''} Tidak ada pesan yang dikirim ke kandidat.

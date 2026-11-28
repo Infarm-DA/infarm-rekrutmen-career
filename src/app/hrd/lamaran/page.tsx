@@ -2,7 +2,7 @@ import { ApplicationStatus, JenisSurat, JenisTautan, Prisma, SessionStatus } fro
 import { redirect } from 'next/navigation';
 import { prisma } from '@/lib/prisma';
 import { bacaLamaranLain, bacaLetakLamaran } from '@/lib/lamaran-ganda-baca';
-import { bunyiPernahMelamar, calonUtama, kunciPosisi, pernahMelamar, sebabTidakBolehGanda, type LamaranIni } from '@/lib/lamaran-ganda';
+import { bunyiPernahMelamar, calonUtama, catatanGanda, kunciPosisi, pasanganGanda, pernahMelamar, sebabTidakBolehGanda, type LamaranIni } from '@/lib/lamaran-ganda';
 import { nomorSamaUntuk } from '@/lib/nomor-sama-db';
 import { bacaKataCari } from '@/lib/cari-lamaran';
 import { idLamaranCocok } from '@/lib/cari-lamaran-db';
@@ -1435,9 +1435,17 @@ export default async function LamaranPage({
         sedangMengerjakan: Boolean(untukTab.sesi?.attempts.some((x) => x.status === 'IN_PROGRESS')),
       };
       const utama = calonUtama(ini, lain);
+      // Kapsul di KEDUA lamaran (28 Nov 2026): pasangan = utama, atau yang tertinggal.
+      const pasangan = pasanganGanda(ini, lain);
       const dulu = pernahMelamar(ini, lain);
       return {
-        ganda: { utama, sebab: utama.length ? sebabTidakBolehGanda(ini, utama[0], lain) : null },
+        ganda: {
+          utama,
+          sebab: utama.length ? sebabTidakBolehGanda(ini, utama[0], lain) : null,
+          catatan: utama.length ? catatanGanda(ini) : null,
+          pasangan: pasangan.pasangan,
+          lebihMaju: pasangan.lebihMaju,
+        },
         pernahMelamar: dulu ? { bunyi: bunyiPernahMelamar(dulu.receivedAt, sekarang), lamaranId: dulu.id } : null,
       };
     })(),

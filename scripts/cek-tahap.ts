@@ -14,7 +14,7 @@
  * tidak pernah terhitung bergabung.
  */
 
-import { bunyiPernahMelamar, calonUtama, kalimatGanda, kalimatRiwayatLamaran, pilahRiwayat, susunRiwayatLamaran, lamaranPemegangLink, lamaranSebelumnya, kunciEmail, kunciNomorPendek, kunciPosisi, lainBerjalan, pernahMelamar, posisiSama, sebabTidakBolehGanda, type LamaranIni, type LamaranLain } from '../src/lib/lamaran-ganda';
+import { bunyiPernahMelamar, calonUtama, kalimatGanda, kalimatRiwayatLamaran, pilahRiwayat, susunRiwayatLamaran, lamaranPemegangLink, lamaranSebelumnya, kunciEmail, kunciNomorPendek, kunciPosisi, lainBerjalan, pasanganGanda, catatanGanda, pernahMelamar, posisiSama, sebabTidakBolehGanda, type LamaranIni, type LamaranLain } from '../src/lib/lamaran-ganda';
 import { LEBAR_STATUS, lebarDeret, lebarLencana, susunPenanda, type Penanda as PenandaStatus } from '../src/lib/penanda-status';
 import { kalimatSudahDiputuskan } from '../src/lib/sudah-diputuskan';
 import { keadaanBarisLabel } from '../src/lib/labels';
@@ -2783,11 +2783,28 @@ console.log('\nLamaran ganda — calon utama, syarat, pernah melamar:');
   const tiga = [l('a', 'PSIKOTES', '2026-11-01T03:00:00.000Z'), l('b', 'PSIKOTES', '2026-10-01T03:00:00.000Z'), l('c', 'LOLOS_CV', '2026-11-10T03:00:00.000Z')];
   sesuai('tiga lamaran: yang sama jauh semuanya calon, terlama dulu', calonUtama(ini('BELUM_SCREENING'), tiga).map((x) => x.id).join(), 'b,a');
   sesuai('tahap sama jauh → keduanya berkapsul (HRD memutuskan)', calonUtama(ini('PSIKOTES'), [a]).map((x) => x.id).join(), 'a');
-  sesuai('sudah punya hasil → ditolak', sebabTidakBolehGanda(ini('PSIKOTES', { adaHasil: true }), a, [a]) !== null, true);
-  // 28 Nov 2026: kalimatnya menyebut hasil APA (sebutanHasil()), bukan daftar kemungkinan.
-  sesuai('sudah punya hasil → kalimat menyebut hasilnya',
-    sebabTidakBolehGanda(ini('LOLOS_CV', { adaHasil: true, sebutanHasil: 'mengirim jawaban prescreening' }), a, [a]),
-    'Kandidat sudah mengirim jawaban prescreening di lamaran ini, jadi lamaran ini tidak bisa ditandai ganda. Tandai lamaran yang lain sebagai ganda dari barisnya.');
+  // 28 Nov 2026 (keputusan pemilik): lamaran yang TERTINGGAL selalu boleh ditandai, walau
+  // sudah punya hasil — hasilnya tetap tersimpan; HRD diberi catatan, bukan penghalang.
+  const lebihJauh = l('j', 'PSIKOTES', '2026-11-01T03:00:00.000Z');
+  sesuai('tertinggal + sudah punya hasil → BOLEH ditandai', sebabTidakBolehGanda(ini('LOLOS_CV', { adaHasil: true, sebutanHasil: 'mengirim jawaban prescreening' }), lebihJauh, [lebihJauh]), null);
+  sesuai('catatan menyebut hasilnya', catatanGanda({ adaHasil: true, sebutanHasil: 'mengirim jawaban prescreening' }),
+    'Kandidat sudah mengirim jawaban prescreening di lamaran ini. Hasilnya tetap tersimpan; penandaan bisa dibatalkan.');
+  sesuai('belum punya hasil → tanpa catatan', catatanGanda({ adaHasil: false }), null);
+  sesuai('lamaran yang lebih maju TIDAK boleh jadi yang ditandai (pasangannya bukan utama)', sebabTidakBolehGanda(ini('PSIKOTES'), l('t', 'LOLOS_CV', '2026-11-07T03:00:00.000Z'), [l('t', 'LOLOS_CV', '2026-11-07T03:00:00.000Z')]) !== null, true);
+  // Kapsul di KEDUA lamaran, melompat ke pasangannya (pasanganGanda()).
+  const tinggal = l('t', 'LOLOS_CV', '2026-11-07T03:00:00.000Z');
+  const majuP = pasanganGanda(ini('PSIKOTES'), [tinggal]);
+  sesuai('lamaran lebih maju: berkapsul, pasangan = yang tertinggal', [majuP.pasangan.map((x) => x.id).join(), majuP.lebihMaju].join('|'), 't|true');
+  const tinggalP = pasanganGanda(ini('LOLOS_CV'), [lebihJauh]);
+  sesuai('lamaran tertinggal: berkapsul, pasangan = yang lebih maju', [tinggalP.pasangan.map((x) => x.id).join(), tinggalP.lebihMaju].join('|'), 'j|false');
+  sesuai('setara: pasangan = calon utama, bukan "lebih maju"', [pasanganGanda(ini('PSIKOTES'), [a]).pasangan.map((x) => x.id).join(), pasanganGanda(ini('PSIKOTES'), [a]).lebihMaju].join('|'), 'a|false');
+  sesuai('posisi beda / tidak berjalan / GANDA → tanpa kapsul', [
+    pasanganGanda(ini('PSIKOTES'), [l('x', 'LOLOS_CV', a.receivedAt, { kunciPosisi: kLain })]).pasangan.length,
+    pasanganGanda(ini('PSIKOTES'), [l('x', 'TIDAK_LOLOS', a.receivedAt)]).pasangan.length,
+    pasanganGanda(ini('PSIKOTES'), [l('x', 'LOLOS_CV', a.receivedAt, { ganda: true })]).pasangan.length,
+    pasanganGanda(ini('TIDAK_LOLOS'), [tinggal]).pasangan.length,
+  ].join(), '0,0,0,0');
+  sesuai('dua lamaran tertinggal: keduanya pasangan, terlama dulu', pasanganGanda(ini('PSIKOTES'), [l('b', 'LOLOS_CV', '2026-11-10T03:00:00.000Z'), tinggal]).pasangan.map((x) => x.id).join(), 't,b');
   // 28 Nov 2026 (keputusan pemilik): pada tahap yang SAMA, lamaran yang punya hasil diutamakan.
   const sudahHasil = l('h', 'LOLOS_CV', '2026-11-27T03:00:00.000Z', { adaHasil: true });
   sesuai('tahap sama: lamaran lain punya hasil → ia utama, lamaran ini berkapsul', calonUtama(ini('LOLOS_CV'), [sudahHasil]).map((x) => x.id).join(), 'h');
