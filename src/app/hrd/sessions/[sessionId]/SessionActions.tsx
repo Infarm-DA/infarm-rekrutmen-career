@@ -1,6 +1,6 @@
 'use client';
 
-import { KELAS_AREA_JENDELA, KELAS_ISIAN_JENDELA, KELAS_LABEL_JENDELA } from '@/app/hrd/_ui/PolaJendela';
+import { KELAS_AREA_JENDELA, KELAS_ISIAN_JENDELA, KELAS_LABEL_JENDELA, tombolJendela } from '@/app/hrd/_ui/PolaJendela';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import type { SessionStatus } from '@prisma/client';
@@ -37,7 +37,15 @@ export function SessionActions({
   nama,
   tanpaBatal = false,
   admin = false,
+  kepala = false,
 }: {
+  /**
+   * Bentuk kepala halaman (mockup H-03, 28 November 2026): kartu "Kelola sesi"
+   * dibuang, tombolnya naik ke kepala halaman sesi, dan panel penegasannya
+   * muncul sebagai kotak di bawah tombol. Kalimat keadaan link dibaca halaman
+   * sendiri (lencana di judul bagian pertama). Tombol & alurnya tidak berubah.
+   */
+  kepala?: boolean;
   /**
    * 9j Tahap 9: "Batalkan sesi" disembunyikan untuk kandidat di tab Interview —
    * keluar dari Interview lewat Tidak lolos / Cadangkan / Mengundurkan diri di
@@ -110,10 +118,16 @@ export function SessionActions({
     }
   }
 
+  const tbSekunder = kepala ? tombolJendela('sekunder', '!px-3.5 !font-semibold') : kelasTombol('sekunder', 'sedang');
+  const tbBahayaGaris = kepala
+    ? tombolJendela('bahayaGaris', '!border-[#f3c7c2] !px-3.5 !font-semibold')
+    : kelasTombol('bahayaGaris', 'sedang');
+  const adaPanel = (panel === 'relink' && !newLink) || newLink || kabar || panel === 'cancel' || error;
+
   return (
-    <div className="rounded-xl border border-zinc-100 bg-white p-5 shadow-kartu">
+    <div className={kepala ? 'relative' : 'rounded-xl border border-zinc-100 bg-white p-5 shadow-kartu'}>
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+        <div className={kepala ? 'hidden' : undefined}>
           <h2 className="text-dasar font-bold text-tinta">
             Kelola sesi
           </h2>
@@ -148,7 +162,7 @@ export function SessionActions({
                   <button
                     onClick={() => setPanel(panel === 'relink' ? null : 'relink')}
                     disabled={busy}
-                    className={kelasTombol('sekunder', 'sedang')}
+                    className={tbSekunder}
                   >
                     Buat link baru
                   </button>
@@ -157,7 +171,7 @@ export function SessionActions({
                   <button
                     onClick={() => setPanel(panel === 'cancel' ? null : 'cancel')}
                     disabled={busy}
-                    className={kelasTombol('bahayaGaris', 'sedang')}
+                    className={tbBahayaGaris}
                   >
                     Batalkan sesi
                   </button>
@@ -168,6 +182,15 @@ export function SessionActions({
         )}
       </div>
 
+      {/* Bentuk kepala: panel-panel di bawah tampil sebagai kotak mengambang di
+          bawah tombol, supaya kepala halaman tidak ikut memanjang. */}
+      <div
+        className={
+          kepala && adaPanel
+            ? 'absolute right-0 top-full z-30 mt-2 w-[28rem] max-w-[90vw] rounded-lg bg-white shadow-lg [&>*:first-child]:mt-0'
+            : 'contents'
+        }
+      >
       {panel === 'relink' && !newLink && (
         <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4">
           <p className="text-isi text-amber-900">
@@ -244,7 +267,7 @@ export function SessionActions({
       )}
 
       {kabar && (
-        <p className="mt-4 text-isi text-brand-800">{kabar}</p>
+        <p className={`mt-4 text-isi text-brand-800 ${kepala ? 'rounded-lg border border-brand-200 bg-brand-25 p-3' : ''}`}>{kabar}</p>
       )}
 
       {kirimUlang && (
@@ -321,6 +344,8 @@ export function SessionActions({
           </p>
         </div>
       )}
+      {error && <p className="mt-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{error}</p>}
+      </div>
 
       {tanyaAktifkan && (
         <Penegasan
@@ -342,7 +367,6 @@ export function SessionActions({
         </Penegasan>
       )}
 
-      {error && <p className="mt-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{error}</p>}
     </div>
   );
 }

@@ -16,7 +16,8 @@ import {
   offerStatusLabel,
   onboardingStatusLabel,
 } from '@/lib/labels';
-import { Pil } from '../../_ui/Panel';
+import { BagianHalaman, KELAS_KARTU_HALAMAN } from '../../_ui/PolaHalaman';
+import InfoTekan from '../../_ui/InfoTekan';
 import { kelasTombol } from '../../_ui/Tombol';
 import { useSiap } from '@/app/_ui/useSiap';
 import { KELAS_ISIAN, KELAS_LABEL } from '../../_ui/Isian';
@@ -79,6 +80,10 @@ const STATUS_ONBOARDING: { key: OnboardingStatus; label: string }[] = [
 
 export type TahapanProps = {
   sessionId: string;
+  /** Isi kanan judul bagian (lencana keadaan link, mockup H-03). */
+  kanan?: React.ReactNode;
+  /** Jarak atas bagian; bawaan mt-8. */
+  className?: string;
 
   hasil: InterviewOutcome | null;
   hasilCatatan: string | null;
@@ -153,27 +158,43 @@ export function TahapanPanel(p: TahapanProps) {
 
   const gajiAngka = offerSalary.replace(/\D/g, '');
 
+  // Alasan tahap berikutnya belum ada (dulu kalimat di dasar kartu, sekarang di ⓘ).
+  const sebabBelum = !bolehPenawaran
+    ? p.hasil
+      ? 'Tahap penawaran hanya untuk kandidat yang hasil interviewnya “lolos”.'
+      : 'Catat hasil interview dulu. Tahap penawaran muncul setelahnya.'
+    : !bolehMasuk
+      ? p.offerStatus
+        ? 'Catatan masuk kerja hanya untuk penawaran yang sudah diterima kandidat.'
+        : 'Catat penawaran dulu. Tahap masuk kerja muncul setelah penawarannya diterima.'
+      : null;
+
   // `id` = tujuan "Catat jawaban"/"Catat masuk kerja" dari tab Offering (UX5);
   // `scroll-mt` memberi ruang untuk bilah atas HRD setinggi 56px.
   return (
-    <section id="tahapan" className="scroll-mt-20 rounded-xl border border-zinc-100 bg-white shadow-kartu p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="m-0 text-dasar font-bold text-tinta">Tahap setelah interview</h2>
-          <p className="mt-1 text-isi text-tinta-redup">
-            Hasil interview, penawaran kerja, dan masuk kerja.
-          </p>
-        </div>
-        {p.diperbaruiOleh && (
-          <p className="text-meta text-tinta-redup">Terakhir diperbarui {p.diperbaruiOleh}</p>
-        )}
-      </div>
-
-      {/* Kalimat ini menentukan apakah tombol ditekan dengan tenang. Tanpa itu,
-          orang wajar mengira "Penawaran dikirim" berarti aplikasinya mengirim. */}
-      <p className="mt-3 text-meta text-tinta-redup">
-        <strong>Bagian ini tidak mengirim surat apa pun.</strong> Anda hanya mencatat kejadiannya.
-      </p>
+    // Mockup H-03 (28 November 2026): satu bagian berkartu, langkah bernomor.
+    // Tiga kalimat penjelas (isi bagian, "tidak mengirim surat apa pun",
+    // "Terakhir diperbarui …") dan alasan tahap berikutnya belum ada pindah ke ⓘ
+    // di judul — keputusan pemilik: dipindah, bukan dibuang.
+    <BagianHalaman
+      skala="s05"
+      className={p.className ?? 'mt-8'}
+      judul={
+        <>
+          Tahap setelah interview
+          <InfoTekan label="Tentang tahap setelah interview">
+            <span className="block">Hasil interview, penawaran kerja, dan masuk kerja.</span>
+            <span className="mt-1 block">
+              <strong>Bagian ini tidak mengirim surat apa pun.</strong> Anda hanya mencatat kejadiannya.
+            </span>
+            {p.diperbaruiOleh && <span className="mt-1 block">Terakhir diperbarui {p.diperbaruiOleh}.</span>}
+            {sebabBelum && <span className="mt-1 block">{sebabBelum}</span>}
+          </InfoTekan>
+        </>
+      }
+      kanan={p.kanan}
+    >
+    <section id="tahapan" className={`scroll-mt-20 ${KELAS_KARTU_HALAMAN} px-6 py-5`}>
 
       {/* Isian & tombol mati sampai halaman siap (17 November 2026, uji klik di HP
           lambat). Isian penawaran & masuk kerja tampil saat halaman dibuka dan
@@ -190,22 +211,20 @@ export function TahapanPanel(p: TahapanProps) {
       <Blok
         nomor={1}
         judul="Hasil interview"
-        lencana={p.hasil ? <Pil {...interviewOutcomeLabel[p.hasil]} /> : null}
+        status={p.hasil ? interviewOutcomeLabel[p.hasil].text : null}
+        sub={p.hasil && p.hasilPada ? `dicatat ${p.hasilPada}` : null}
+        pertama
       >
         {p.hasil ? (
           <Ringkasan
-            baris={[
-              ['Hasil', interviewOutcomeLabel[p.hasil].text],
-              ['Dicatat', p.hasilPada],
-              ['Catatan', p.hasilCatatan],
-            ]}
+            baris={[['Catatan', p.hasilCatatan]]}
             onUbah={null}
             onHapus={null}
             hapusTerkunci={null}
             busy={busy}
           />
         ) : (
-          <p className="rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-isi text-zinc-700">
+          <p className="m-0 mt-1 text-isi text-jendela-abu">
             Belum ada hasil wawancara. Keputusannya diambil di Progress rekrutmen → tab Interview → Tinjau hasil.
           </p>
         )}
@@ -216,12 +235,11 @@ export function TahapanPanel(p: TahapanProps) {
         <Blok
           nomor={2}
           judul="Penawaran kerja"
-          lencana={p.offerStatus ? <Pil {...offerStatusLabel[p.offerStatus]} /> : null}
+          status={p.offerStatus ? offerStatusLabel[p.offerStatus].text : null}
         >
           {p.offerStatus && !ubahOffer ? (
             <Ringkasan
               baris={[
-                ['Status', offerStatusLabel[p.offerStatus].text],
                 ['Posisi ditawarkan', p.offerPosition],
                 ['Gaji', p.offerSalary === null ? null : formatRupiah(p.offerSalary)],
                 ['Dikirim', p.offerSentAt],
@@ -375,12 +393,11 @@ export function TahapanPanel(p: TahapanProps) {
         <Blok
           nomor={3}
           judul="Masuk kerja"
-          lencana={p.onboardingStatus ? <Pil {...onboardingStatusLabel[p.onboardingStatus]} /> : null}
+          status={p.onboardingStatus ? onboardingStatusLabel[p.onboardingStatus].text : null}
         >
           {p.onboardingStatus && !ubahMasuk ? (
             <Ringkasan
               baris={[
-                ['Status', onboardingStatusLabel[p.onboardingStatus].text],
                 // T084: dd/mm/yyyy, bukan YYYY-MM-DD mentah.
                 ['Tanggal mulai bekerja (disepakati)', p.onboardingPlannedOn ? tanggalLayar(p.onboardingPlannedOn) : null],
                 ['Tanggal benar-benar masuk', p.onboardingJoinedOn ? tanggalLayar(p.onboardingJoinedOn) : null],
@@ -504,53 +521,50 @@ export function TahapanPanel(p: TahapanProps) {
         </Blok>
       )}
 
-      {/* Alasan tahap berikutnya belum ada ditulis di tempatnya, bukan
-          dibiarkan hilang tanpa penjelasan — tombol yang tidak muncul terbaca
-          sebagai aplikasi rusak. */}
-      {!bolehPenawaran && (
-        <p className="mt-4 text-meta text-tinta-redup">
-          {p.hasil
-            ? 'Tahap penawaran hanya untuk kandidat yang hasil interviewnya “lolos”.'
-            : 'Catat hasil interview dulu. Tahap penawaran muncul setelahnya.'}
-        </p>
-      )}
-      {bolehPenawaran && !bolehMasuk && (
-        <p className="mt-4 text-meta text-tinta-redup">
-          {p.offerStatus
-            ? 'Catatan masuk kerja hanya untuk penawaran yang sudah diterima kandidat.'
-            : 'Catat penawaran dulu. Tahap masuk kerja muncul setelah penawarannya diterima.'}
-        </p>
-      )}
       </fieldset>
     </section>
+    </BagianHalaman>
   );
 }
 
-/** Satu tahap dengan nomornya. Nomornya bermakna: tahapnya memang berurutan. */
+/**
+ * Satu tahap dengan nomornya (mockup H-03): nomor di pil hijau muda setinggi
+ * langkahnya, judul tebal + "— status", baris kecil di bawahnya. Nomornya
+ * bermakna: tahapnya memang berurutan.
+ */
 function Blok({
   nomor,
   judul,
-  lencana,
+  status,
+  sub,
+  pertama = false,
   children,
 }: {
   nomor: number;
   judul: string;
-  lencana: React.ReactNode;
+  status: string | null;
+  sub?: string | null;
+  pertama?: boolean;
   children: React.ReactNode;
 }) {
   return (
-    <div className="mt-4 rounded-lg border border-zinc-200 p-4">
-      <div className="mb-3 flex flex-wrap items-center gap-2.5">
-        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-meta font-semibold text-zinc-600">
-          {nomor}
-        </span>
-        <h3 className="text-isi font-semibold text-tinta">{judul}</h3>
-        {lencana}
+    <div className={`flex gap-3.5 ${pertama ? '' : 'mt-4'}`}>
+      <span className="shrink-0 self-stretch rounded-full bg-jendela-hijau-muda px-[9px] py-0.5 text-meta font-semibold leading-[18px] text-jendela-hijau">
+        {nomor}
+      </span>
+      <div className="min-w-0 flex-1 text-dasar text-jendela-teks">
+        <b className="font-bold">{judul}</b>
+        {status && <> — {status}</>}
+        {sub && <div className="text-meta text-jendela-abu">{sub}</div>}
+        {children}
       </div>
-      {children}
     </div>
   );
 }
+
+/** Kelas tombol kecil mockup (`tb kecil`). */
+const TOMBOL_KECIL =
+  'inline-flex items-center justify-center whitespace-nowrap rounded-lg border border-jendela-garis-isian bg-white px-2.5 py-[5px] text-isi font-semibold text-jendela-teks transition hover:bg-jendela-panel disabled:opacity-45';
 
 function Ringkasan({
   baris,
@@ -567,36 +581,30 @@ function Ringkasan({
   busy: string | null;
 }) {
   return (
-    <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-4">
-      <dl className="grid gap-x-6 gap-y-2 text-isi sm:grid-cols-2">
+    <div>
+      {/* Baris label | isi bergaris tipis, label 180px (mockup H-03). */}
+      <dl className="m-0">
         {baris
           .filter(([, nilai]) => nilai)
           .map(([label, nilai]) => (
-            <div key={label}>
-              <dt className="text-meta text-tinta-redup">{label}</dt>
-              <dd className="font-medium text-tinta">{nilai}</dd>
+            <div key={label} className="grid grid-cols-[180px_1fr] border-b border-jendela-garis-bagian py-2 text-dasar">
+              <dt className="text-isi font-semibold text-jendela-abu">{label}</dt>
+              <dd className="m-0 text-jendela-teks">{nilai}</dd>
             </div>
           ))}
       </dl>
-      <div className="mt-3 flex flex-wrap items-center gap-2 empty:hidden">
+      <div className="mt-2.5 flex flex-wrap items-center gap-2 empty:hidden">
         {onUbah && (
-          <button
-            onClick={onUbah}
-            className={kelasTombol('sekunder')}
-          >
+          <button onClick={onUbah} className={TOMBOL_KECIL}>
             Ubah
           </button>
         )}
         {onHapus && (
-          <button
-            onClick={onHapus}
-            disabled={Boolean(busy)}
-            className={kelasTombol('sekunder')}
-          >
+          <button onClick={onHapus} disabled={Boolean(busy)} className={TOMBOL_KECIL}>
             Hapus catatan
           </button>
         )}
-        {hapusTerkunci && <span className="text-meta text-tinta-redup">{hapusTerkunci}</span>}
+        {hapusTerkunci && <span className="text-meta text-jendela-abu">{hapusTerkunci}</span>}
       </div>
     </div>
   );

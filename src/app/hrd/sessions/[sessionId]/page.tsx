@@ -29,6 +29,9 @@ import { sebutanTesHrd } from '@/lib/nama-tes';
 import { isAttemptFinished, tambahWaktuDitolak } from '@/lib/attempt-status';
 import { kelasTombol } from '../../_ui/Tombol';
 import { Lencana } from '../../_ui/Lencana';
+import { BagianHalaman, KELAS_KARTU_HALAMAN } from '../../_ui/PolaHalaman';
+import InfoTekan from '../../_ui/InfoTekan';
+import LipatTombol from '../../_ui/LipatTombol';
 
 export const dynamic = 'force-dynamic';
 
@@ -135,80 +138,170 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
         ? 'Link kedaluwarsa'
         : null;
 
+  // Keadaan link — dulu kalimat di kartu "Kelola sesi", sekarang lencana di judul
+  // bagian pertama (mockup H-03, 28 November 2026); kalimat lengkapnya di ⓘ.
+  const keadaanLink: { teks: string; kalimat: string; kelas: string } =
+    session.status === SessionStatus.COMPLETED
+      ? { teks: 'Sesi selesai', kalimat: 'Sesi sudah selesai. Hasilnya tetap tersimpan dan bisa dihitung ulang.', kelas: 'bg-jendela-garis-bagian text-jendela-isi' }
+      : session.status === SessionStatus.CANCELLED
+        ? {
+            teks: 'Sesi dibatalkan',
+            kalimat: 'Sesi dibatalkan, jadi link kandidat tidak bisa dibuka. Jawaban yang sudah masuk tetap tersimpan.',
+            kelas: 'bg-rose-50 text-jendela-merah',
+          }
+        : session.expiresAt.getTime() <= Date.now()
+          ? {
+              teks: 'Link kedaluwarsa',
+              kalimat: 'Masa berlaku link sudah habis. Perpanjang lewat “Perpanjang link” di Progress rekrutmen.',
+              kelas: 'bg-jendela-amber-muda text-jendela-amber-tua',
+            }
+          : { teks: 'Link masih aktif', kalimat: 'Link masih aktif.', kelas: 'bg-jendela-hijau-muda text-jendela-hijau' };
+  const lencanaLink = (
+    <span className="inline-flex items-center">
+      <span className={`rounded-full px-[9px] py-0.5 text-meta font-semibold leading-[18px] ${keadaanLink.kelas}`}>{keadaanLink.teks}</span>
+      {keadaanLink.kalimat !== `${keadaanLink.teks}.` && <InfoTekan label="Keadaan link">{keadaanLink.kalimat}</InfoTekan>}
+    </span>
+  );
+
+  const tampilTahapan =
+    session.hiringDecision === 'INTERVIEW' &&
+    (posisiTab?.tab === 'OFFERING' ||
+      posisiTab?.tab === 'BERGABUNG' ||
+      (posisiTab?.tab !== 'INTERVIEW' &&
+        Boolean(session.progress?.interviewOutcome || session.progress?.offerStatus || session.progress?.onboardingStatus)));
+
+  // Data diri: hanya isian yang terisi (keputusan pemilik 28 November 2026 —
+  // yang "—" tidak digambar). Label | isi, bergaris tipis.
+  const dataDiri: [string, string | null | undefined][] = [
+    ['Email', c?.email ?? session.invitedEmail],
+    ['No. HP', c?.phone],
+    ['Tanggal lahir', c?.birthDate ? formatDate(c.birthDate) : null],
+    ['Jenis kelamin', c?.gender === 'MALE' ? 'Laki-laki' : c?.gender === 'FEMALE' ? 'Perempuan' : null],
+    ['Pendidikan', [c?.lastEducation, c?.major].filter(Boolean).join(' — ') || null],
+    // Dua baris, bukan satu: yang atas dipakai laporan per lowongan, yang bawah
+    // ketikan kandidat sendiri. Bedanya justru yang perlu terlihat.
+    ['Lowongan', session.position?.name],
+    ['Ditulis kandidat', c?.positionApplied],
+    // "Alamat" profil tetap; alamat dari formulir data diri ikut di bawahnya (V3).
+    ['Alamat', c?.address],
+    ...alamatForm.map((a): [string, string] => [`${a.label} (formulir data diri)`, a.nilai]),
+    ['Link dibuat oleh', session.createdBy?.name],
+    ['Berlaku sampai', formatDateTime(session.expiresAt)],
+    ['Akses terakhir', session.lastAccessAt ? formatDateTime(session.lastAccessAt) : null],
+  ];
+
+  // Ringkasan riwayat untuk kepala lipatan: rentang jam + jumlah.
+  const waktuLog = session.reviewLogs.map((l) => l.createdAt.getTime());
+  const ringkasRiwayat =
+    waktuLog.length > 0
+      ? (() => {
+          const awal = new Date(Math.min(...waktuLog));
+          const akhir = new Date(Math.max(...waktuLog));
+          const hari = (d: Date) => new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeZone: 'Asia/Jakarta' }).format(d);
+          const jam = (d: Date) => new Intl.DateTimeFormat('id-ID', { timeStyle: 'short', timeZone: 'Asia/Jakarta' }).format(d);
+          const ujung = hari(awal) === hari(akhir) ? jam(akhir) : formatDateTime(akhir);
+          return `${formatDateTime(awal)} – ${ujung} · ${waktuLog.length} tindakan`;
+        })()
+      : null;
+
+  const adaTes = session.attempts.length > 0;
+  const ketKepala = [session.position?.name, tujuanSurat].filter(Boolean).join(' · ');
+
   return (
     <div>
       {/* UX5 (20 November 2026): kembali ke Progress rekrutmen di TAB tempat
-          orangnya sekarang — tab dihitung `bacaTabSatuLamaran()`, aturan yang
-          sama dengan daftarnya. Sesi tanpa lamaran (link dari halaman Kandidat)
-          tidak punya tab, jadi tetap kembali ke Kandidat. */}
+          orangnya sekarang. Sesi tanpa lamaran kembali ke Kandidat. */}
       {posisiTab ? (
-        <Link href={`/hrd/lamaran?tab=${posisiTab.tab}`} className="text-meta text-tinta-redup hover:text-tinta">
-          ← Progress rekrutmen
+        <Link href={`/hrd/lamaran?tab=${posisiTab.tab}`} className="text-meta text-jendela-abu hover:text-jendela-teks">
+          ‹ Progress rekrutmen
         </Link>
       ) : (
-        <Link href="/hrd" className="text-meta text-tinta-redup hover:text-tinta">
-          ← Semua kandidat
+        <Link href="/hrd" className="text-meta text-jendela-abu hover:text-jendela-teks">
+          ‹ Semua kandidat
         </Link>
       )}
 
-      <div className="mt-3 flex flex-wrap items-center gap-3">
-        <h1 className="m-0 font-judul text-judul font-bold text-tinta">{namaTampil}</h1>
-        {posisiTab ? (
-          // Lencana = tab yang SAMA dengan di Progress rekrutmen, bukan status
-          // sesi mentah ("Selesai" untuk orang yang sudah di Offering).
-          <Lencana kelas={KELAS_LENCANA[nadaTab(posisiTab.tab)]}>{tabLamaranLabel[posisiTab.tab].text}</Lencana>
-        ) : (
-          <>
-            <Lencana kelas={badge.cls}>{badge.text}</Lencana>
-            {/* Sesi tanpa lamaran: tahap corong di sebelah status sesi — yang
-                satu soal linknya, yang satu soal orangnya. */}
-            <Lencana kelas={tahap.cls}>{tahap.text}</Lencana>
-          </>
-        )}
+      {/* Kepala (mockup H-03): nama + lencana tab, "lowongan · email", dan tombol
+          Kelola sesi (Buat link baru, Batalkan sesi) di kanan. */}
+      <div className="mt-1.5 flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="m-0 flex flex-wrap items-center gap-2.5 font-judul text-judul font-bold text-tinta">
+            <span className="font-black">{namaTampil}</span>
+            {posisiTab ? (
+              // Lencana = tab yang SAMA dengan di Progress rekrutmen, bukan status sesi mentah.
+              <LencanaKepala nada={nadaTab(posisiTab.tab)}>{tabLamaranLabel[posisiTab.tab].text}</LencanaKepala>
+            ) : (
+              <>
+                <Lencana kelas={badge.cls}>{badge.text}</Lencana>
+                {/* Sesi tanpa lamaran: tahap corong di sebelah status sesi. */}
+                <Lencana kelas={tahap.cls}>{tahap.text}</Lencana>
+              </>
+            )}
+          </h1>
+          {ketKepala && <p className="m-0 mt-1 text-isi text-jendela-abu">{ketKepala}</p>}
+        </div>
+        <SessionActions
+          sessionId={session.id}
+          status={session.status}
+          kedaluwarsa={session.expiresAt.getTime() <= Date.now()}
+          nama={namaTampil}
+          tanpaBatal={posisiTab?.tab === 'INTERVIEW'}
+          admin={user.role === 'ADMIN'}
+          kepala
+        />
       </div>
 
-      {/* Dua kolom di layar lebar (20 Oktober 2026, area kerja 1600px): kiri
-          tindakan atas orangnya, kanan bahan bacaannya. Di layar sempit
-          urutannya tetap seperti dulu — tindakan dulu, baru data. */}
-      <div className="mt-5 grid gap-5 xl:grid-cols-2 xl:items-start">
-        <div className="min-w-0 space-y-4">
-          <SessionActions
-            sessionId={session.id}
-            status={session.status}
-            kedaluwarsa={session.expiresAt.getTime() <= Date.now()}
-            nama={namaTampil}
-            tanpaBatal={posisiTab?.tab === 'INTERVIEW'}
-            admin={user.role === 'ADMIN'}
-          />
-
-          <div>
-            <DecisionPanel
+      <div className="grid gap-x-6 xl:grid-cols-[minmax(0,1fr)_400px] xl:items-start">
+        <div className="min-w-0">
+          {tampilTahapan && (
+            <TahapanPanel
+              kanan={lencanaLink}
               sessionId={session.id}
-              decision={session.hiringDecision}
-              note={session.decisionNote}
-              decidedBy={session.decidedBy?.name ?? null}
-              decidedAt={session.decidedAt?.toISOString() ?? null}
-              adaHasil={session.attempts.some((a) => a.result)}
-              nama={namaTampil}
-              tujuan={tujuanSurat}
-              penolakanMenyala={statusPengiriman().penolakanMenyala}
-              terkunci={keputusanTerkunci}
-              tahap={posisiTab?.tab ?? null}
-              tambahTesTeknis={posisiTab ? bolehTambahTesTeknisDiPsikotes(posisiTab.lamaran, posisiTab.tab, new Date()) : false}
+              hasil={session.progress?.interviewOutcome ?? null}
+              hasilCatatan={session.progress?.interviewOutcomeNote ?? null}
+              hasilPada={session.progress?.interviewOutcomeAt ? formatDateTime(session.progress.interviewOutcomeAt) : null}
+              offerStatus={session.progress?.offerStatus ?? null}
+              offerPosition={session.progress?.offerPosition ?? null}
+              offerSalary={session.progress?.offerSalary ?? null}
+              offerSentAt={session.progress?.offerSentAt ? formatDateTime(session.progress.offerSentAt) : null}
+              offerRespondedAt={session.progress?.offerRespondedAt ? formatDateTime(session.progress.offerRespondedAt) : null}
+              offerDeclineReason={session.progress?.offerDeclineReason ?? null}
+              offerNote={session.progress?.offerNote ?? null}
+              onboardingStatus={session.progress?.onboardingStatus ?? null}
+              onboardingPlannedOn={tulisTanggal(session.progress?.onboardingPlannedOn)}
+              onboardingJoinedOn={tulisTanggal(session.progress?.onboardingJoinedOn)}
+              onboardingNote={session.progress?.onboardingNote ?? null}
+              diperbaruiOleh={session.progress?.updatedBy?.name ?? null}
             />
-          </div>
+          )}
+
+          <DecisionPanel
+            // Lencana keadaan link ikut judul bagian PERTAMA di kolom kiri.
+            kanan={tampilTahapan ? undefined : lencanaLink}
+            sessionId={session.id}
+            decision={session.hiringDecision}
+            note={session.decisionNote}
+            decidedBy={session.decidedBy?.name ?? null}
+            decidedAt={session.decidedAt?.toISOString() ?? null}
+            adaHasil={session.attempts.some((a) => a.result)}
+            nama={namaTampil}
+            tujuan={tujuanSurat}
+            penolakanMenyala={statusPengiriman().penolakanMenyala}
+            terkunci={keputusanTerkunci}
+            tahap={posisiTab?.tab ?? null}
+            tambahTesTeknis={posisiTab ? bolehTambahTesTeknisDiPsikotes(posisiTab.lamaran, posisiTab.tab, new Date()) : false}
+          />
 
           {/* 9j Tahap 9: halaman sesi hanya untuk OFFERING & BERGABUNG. Jadwal,
               tanda tidak hadir, dan keputusan interview diambil di Progress
-              rekrutmen → tab Interview (jendela jadwal & Tinjau hasil). Panel
-              jadwal halaman ini dibuang; ringkasan penilaian tetap terbaca. */}
+              rekrutmen → tab Interview. Ringkasan penilaian tetap terbaca. */}
           {session.hiringDecision === 'INTERVIEW' && posisiTab?.tab === 'INTERVIEW' && (
-            <div className="space-y-3">
+            <div className="mt-8 space-y-3">
               <PanelPenilaian sesiId={session.id} ringkas />
-              <p className="rounded-xl border border-zinc-200 bg-white p-4 text-isi text-zinc-700">
+              <p className="rounded-xl border border-jendela-garis-kartu bg-white px-6 py-5 text-isi text-jendela-isi">
                 Kandidat ini di tahap <strong>Interview</strong>. Jadwal, tanda tidak hadir, dan keputusannya
                 (Pindahkan ke Offering · Cadangkan · Tidak lolos) diatur di{' '}
-                <Link href="/hrd/lamaran?tab=INTERVIEW" className="font-semibold text-brand-700 hover:text-brand-750">
+                <Link href="/hrd/lamaran?tab=INTERVIEW" className="font-semibold text-jendela-hijau hover:text-jendela-hijau-sentuh">
                   Progress rekrutmen → Interview
                 </Link>
                 .
@@ -216,168 +309,136 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
             </div>
           )}
 
-          {/* Penawaran & masuk kerja — tab Offering / Bergabung. Data lama yang
-              sudah punya hasil wawancara/penawaran tetap terbaca di mana pun. */}
-          {session.hiringDecision === 'INTERVIEW' &&
-            (posisiTab?.tab === 'OFFERING' ||
-              posisiTab?.tab === 'BERGABUNG' ||
-              (posisiTab?.tab !== 'INTERVIEW' &&
-                Boolean(session.progress?.interviewOutcome || session.progress?.offerStatus || session.progress?.onboardingStatus))) && (
-            <div className="space-y-3">
-              <TahapanPanel
-                sessionId={session.id}
-                hasil={session.progress?.interviewOutcome ?? null}
-                hasilCatatan={session.progress?.interviewOutcomeNote ?? null}
-                hasilPada={
-                  session.progress?.interviewOutcomeAt
-                    ? formatDateTime(session.progress.interviewOutcomeAt)
-                    : null
-                }
-                offerStatus={session.progress?.offerStatus ?? null}
-                offerPosition={session.progress?.offerPosition ?? null}
-                offerSalary={session.progress?.offerSalary ?? null}
-                offerSentAt={
-                  session.progress?.offerSentAt ? formatDateTime(session.progress.offerSentAt) : null
-                }
-                offerRespondedAt={
-                  session.progress?.offerRespondedAt
-                    ? formatDateTime(session.progress.offerRespondedAt)
-                    : null
-                }
-                offerDeclineReason={session.progress?.offerDeclineReason ?? null}
-                offerNote={session.progress?.offerNote ?? null}
-                onboardingStatus={session.progress?.onboardingStatus ?? null}
-                onboardingPlannedOn={tulisTanggal(session.progress?.onboardingPlannedOn)}
-                onboardingJoinedOn={tulisTanggal(session.progress?.onboardingJoinedOn)}
-                onboardingNote={session.progress?.onboardingNote ?? null}
-                diperbaruiOleh={session.progress?.updatedBy?.name ?? null}
-              />
-            </div>
-          )}
-        </div>
-
-        <div className="min-w-0 space-y-5">
-          <section className="rounded-xl border border-zinc-100 bg-white p-5 shadow-kartu">
-            <h2 className="mb-3 text-dasar font-bold text-tinta">
-              Data diri
-            </h2>
-            <dl className="grid gap-x-6 gap-y-3 text-isi sm:grid-cols-2">
-              <Row label="Email" value={c?.email ?? session.invitedEmail} />
-              <Row label="No. HP" value={c?.phone} />
-              <Row label="Tanggal lahir" value={c?.birthDate ? formatDate(c.birthDate) : null} />
-              <Row label="Jenis kelamin" value={c?.gender === 'MALE' ? 'Laki-laki' : c?.gender === 'FEMALE' ? 'Perempuan' : null} />
-              <Row label="Pendidikan" value={[c?.lastEducation, c?.major].filter(Boolean).join(' — ') || null} />
-              {/* Dua baris, bukan satu. Yang atas dipakai menghitung laporan per
-                  lowongan; yang bawah adalah apa yang kandidat ketik sendiri di
-                  formulir. Kalau keduanya berbeda, perbedaannya justru yang perlu
-                  terlihat — bisa jadi pemetaannya keliru. */}
-              <Row label="Lowongan" value={session.position?.name} />
-              <Row label="Ditulis kandidat" value={c?.positionApplied} />
-              {/* "Alamat" profil tetap; alamat dari formulir data diri ikut tampil
-                  di bawahnya kalau ada (V3), tanpa menimpa yang satu dengan yang lain. */}
-              {(c?.address || alamatForm.length === 0) && <Row label="Alamat" value={c?.address} />}
-              {alamatForm.map((a, i) => (
-                <Row key={i} label={`${a.label} (formulir data diri)`} value={a.nilai} />
-              ))}
-              <Row label="Link dibuat oleh" value={session.createdBy?.name} />
-              <Row label="Link berlaku sampai"value={formatDateTime(session.expiresAt)} />
-              <Row label="Akses terakhir" value={session.lastAccessAt ? formatDateTime(session.lastAccessAt) : null} />
-            </dl>
-          </section>
-
           {/* `#tambah-waktu` = tujuan butir "Tambah waktu tes…" di menu ⋯ tab
               Psikotes (H11): tombol "Tambah waktu" ada di tiap baris tes di sini. */}
-          <section id="tambah-waktu" className="scroll-mt-20 space-y-3">
-            <div className="flex flex-wrap items-baseline justify-between gap-3">
-              <h2 className="text-dasar font-bold text-tinta">
-                Tes dalam sesi ini
-              </h2>
-              {session.attempts.some((a) => a.result) && (
-                <Link
-                  href={`/hrd/sessions/${session.id}/hasil`}
-                  className={kelasTombol('utama', 'sedang')}
-                >
-                  Lihat hasil gabungan
-                </Link>
-              )}
-            </div>
-            {session.attempts.map((a) => (
-              <div
-                key={a.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-100 bg-white shadow-kartu p-4"
-              >
-                <div>
-                  <p className="font-medium">
-                    {a.sequence}. {sebutanTesHrd(a.testDefinition.name, a.testDefinition.code)}
-                  </p>
-                  <p className="text-meta text-tinta-redup">
-                    {attemptStatusLabel[a.status]} · {a._count.responses} jawaban tersimpan
-                    {a.submittedAt && ` · ${formatDateTime(a.submittedAt)}`}
-                  </p>
-                  <p className="text-meta text-tinta-redup">
-                    Hasil:{' '}
-                    {a.result ? (
-                      <>
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-label font-semibold ${resultStatusLabel[a.result.status].cls}`}
-                        >
-                          {/* T085: sesudah keputusan HRD, "menunggu review" tidak benar lagi. */}
-                          {a.result.status === 'CALCULATED' && session.hiringDecision
-                            ? 'Sudah dihitung'
-                            : resultStatusLabel[a.result.status].text}
-                        </span>
-                        {a.result.calculatedAt && ` · ${formatDateTime(a.result.calculatedAt)}`}
-                      </>
-                    ) : (
-                      'belum ada'
-                    )}
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <ExtraTimeButton
-                    sessionId={session.id}
-                    attemptId={a.id}
-                    // BUG-010: CFIT & Kraepelin berwaktu baku per bagian — aturan
-                    // yang sama dengan grantExtraTime() di server.
-                    disabled={Boolean(extraTimeBlocked ?? tambahWaktuDitolak(a.testDefinition.scoringMethod))}
-                    disabledReason={(extraTimeBlocked ?? tambahWaktuDitolak(a.testDefinition.scoringMethod)) ?? undefined}
-                    nama={namaTampil}
-                    namaTes={sebutanTesHrd(a.testDefinition.name, a.testDefinition.code)}
-                    tertutup={isAttemptFinished(a.status)}
-                  />
-                  {a.result && (
-                    <Link
-                      href={`/hrd/results/${a.result.id}`}
-                      className={kelasTombol('utama', 'sedang')}
+          <div id="tambah-waktu" className="scroll-mt-20">
+            <BagianHalaman
+              skala="s05"
+              judul="Tes dalam sesi ini"
+              inti={adaTes ? undefined : 'Sesi ini tanpa tes — kandidat dipindah langsung ke interview.'}
+              kanan={
+                session.attempts.some((a) => a.result) ? (
+                  <Link href={`/hrd/sessions/${session.id}/hasil`} className={kelasTombol('utama', 'sedang')}>
+                    Lihat hasil gabungan
+                  </Link>
+                ) : undefined
+              }
+            >
+              {adaTes && (
+                <div className={KELAS_KARTU_HALAMAN}>
+                  {session.attempts.map((a) => (
+                    <div
+                      key={a.id}
+                      className="flex flex-wrap items-center justify-between gap-3 border-b border-jendela-garis-bagian px-6 py-4 last:border-b-0"
                     >
-                      Lihat hasil
-                    </Link>
-                  )}
+                      <div className="min-w-0">
+                        <p className="m-0 text-dasar font-semibold text-jendela-teks">
+                          {a.sequence}. {sebutanTesHrd(a.testDefinition.name, a.testDefinition.code)}
+                        </p>
+                        <p className="m-0 text-meta text-jendela-abu">
+                          {attemptStatusLabel[a.status]} · {a._count.responses} jawaban tersimpan
+                          {a.submittedAt && ` · ${formatDateTime(a.submittedAt)}`}
+                        </p>
+                        <p className="m-0 text-meta text-jendela-abu">
+                          Hasil:{' '}
+                          {a.result ? (
+                            <>
+                              <span className={`rounded-full px-2 py-0.5 text-label font-semibold ${resultStatusLabel[a.result.status].cls}`}>
+                                {/* T085: sesudah keputusan HRD, "menunggu review" tidak benar lagi. */}
+                                {a.result.status === 'CALCULATED' && session.hiringDecision
+                                  ? 'Sudah dihitung'
+                                  : resultStatusLabel[a.result.status].text}
+                              </span>
+                              {a.result.calculatedAt && ` · ${formatDateTime(a.result.calculatedAt)}`}
+                            </>
+                          ) : (
+                            'belum ada'
+                          )}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <ExtraTimeButton
+                          sessionId={session.id}
+                          attemptId={a.id}
+                          // BUG-010: CFIT & Kraepelin berwaktu baku per bagian — aturan
+                          // yang sama dengan grantExtraTime() di server.
+                          disabled={Boolean(extraTimeBlocked ?? tambahWaktuDitolak(a.testDefinition.scoringMethod))}
+                          disabledReason={(extraTimeBlocked ?? tambahWaktuDitolak(a.testDefinition.scoringMethod)) ?? undefined}
+                          nama={namaTampil}
+                          namaTes={sebutanTesHrd(a.testDefinition.name, a.testDefinition.code)}
+                          tertutup={isAttemptFinished(a.status)}
+                        />
+                        {a.result && (
+                          <Link href={`/hrd/results/${a.result.id}`} className={kelasTombol('utama', 'sedang')}>
+                            Lihat hasil
+                          </Link>
+                        )}
+                      </div>
+                    </div>
+                  ))}
                 </div>
-              </div>
-            ))}
-          </section>
+              )}
+            </BagianHalaman>
+          </div>
+        </div>
+
+        <div className="min-w-0">
+          <BagianHalaman skala="s05" judul="Data diri">
+            <div className={`${KELAS_KARTU_HALAMAN} px-6 py-5`}>
+              <dl className="m-0">
+                {dataDiri
+                  .filter(([, nilai]) => nilai)
+                  .map(([label, nilai]) => (
+                    <div key={label} className="grid grid-cols-[180px_1fr] border-b border-jendela-garis-bagian py-2 text-dasar">
+                      <dt className="text-isi font-semibold text-jendela-abu">{label}</dt>
+                      <dd className="m-0 min-w-0 break-words text-jendela-teks">{nilai}</dd>
+                    </div>
+                  ))}
+              </dl>
+            </div>
+          </BagianHalaman>
 
           {session.reviewLogs.length > 0 && (
-            <section className="rounded-xl border border-zinc-100 bg-white p-5 shadow-kartu">
-              <h2 className="mb-3 text-dasar font-bold text-tinta">
-                Riwayat tindakan pada sesi ini
-              </h2>
-              <ul className="space-y-2 text-isi">
-                {session.reviewLogs.map((log) => (
-                  <li key={log.id} className="border-b border-zinc-100 pb-2 last:border-0">
-                    <span className="font-medium">{log.reviewer.name}</span>{' '}
-                    <span className="text-zinc-600">{log.note}</span>{' '}
-                    <span className="text-meta text-tinta-redup">{formatDateTime(log.createdAt)}</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
+            <BagianHalaman skala="s05" judul="Riwayat tindakan" kanan={<span>{session.reviewLogs.length} catatan</span>}>
+              <div className={`${KELAS_KARTU_HALAMAN} px-6 py-5`}>
+                {ringkasRiwayat && <p className="m-0 mb-2 text-meta text-jendela-abu">{ringkasRiwayat}</p>}
+                <LipatTombol
+                  butir={[
+                    {
+                      judul: 'Tampilkan riwayat',
+                      isi: (
+                        <ul className="m-0 list-none space-y-2 p-0 text-isi">
+                          {session.reviewLogs.map((log) => (
+                            <li key={log.id} className="border-b border-jendela-garis-bagian pb-2 last:border-0">
+                              <span className="font-medium">{log.reviewer.name}</span>{' '}
+                              <span className="text-jendela-isi">{log.note}</span>{' '}
+                              <span className="text-meta text-jendela-abu">{formatDateTime(log.createdAt)}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      ),
+                    },
+                  ]}
+                />
+              </div>
+            </BagianHalaman>
           )}
         </div>
       </div>
     </div>
   );
+}
+
+/** Lencana tab di kepala: hijau mockup untuk tab berjalan, nada lain tetap. */
+function LencanaKepala({ nada, children }: { nada: NadaLencana; children: React.ReactNode }) {
+  if (nada === 'netral' || nada === 'hijau') {
+    return (
+      <span className="rounded-full bg-jendela-hijau-muda px-[9px] py-0.5 font-sans text-meta font-semibold leading-[18px] text-jendela-hijau">
+        {children}
+      </span>
+    );
+  }
+  return <Lencana kelas={KELAS_LENCANA[nada]}>{children}</Lencana>;
 }
 
 /** Warna lencana tab di judul halaman sesi — arti nada mengikuti `lencana.ts`. */
@@ -386,15 +447,6 @@ function nadaTab(tab: TabLamaran): NadaLencana {
   if (tab === 'CADANGAN') return 'cokelat';
   if (tab === 'TIDAK_LOLOS' || tab === 'MENGUNDURKAN_DIRI') return 'merah';
   return 'netral';
-}
-
-function Row({ label, value }: { label: string; value?: string | null }) {
-  return (
-    <div>
-      <dt className="text-meta text-tinta-redup">{label}</dt>
-      <dd className="font-medium text-tinta">{value || '—'}</dd>
-    </div>
-  );
 }
 
 function formatDate(d: Date) {

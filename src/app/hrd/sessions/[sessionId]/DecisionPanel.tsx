@@ -10,7 +10,13 @@ import Penegasan from '../../_ui/Penegasan';
 import { KELAS_ISIAN, KELAS_LABEL } from '../../_ui/Isian';
 import { PilihAlasanTidakLolos } from '../../_ui/PilihAlasanTidakLolos';
 import type { KodeAlasanTidakLolos } from '@/lib/alasan-tidak-lolos';
+import { BagianHalaman, InfoHalaman, KELAS_KARTU_HALAMAN } from '../../_ui/PolaHalaman';
+import InfoTekan from '../../_ui/InfoTekan';
 import { fetchAtauGagal } from '@/lib/fetch-aman';
+
+/** Kelas tombol kecil mockup (`tb kecil`). */
+const TOMBOL_KECIL =
+  'inline-flex items-center justify-center whitespace-nowrap rounded-lg border border-jendela-garis-isian bg-white px-2.5 py-[5px] text-isi font-semibold text-jendela-teks transition hover:bg-jendela-panel disabled:opacity-45';
 
 /**
  * Keputusan rekrutmen setelah hasil test dibaca.
@@ -60,7 +66,13 @@ export function DecisionPanel({
   terkunci = null,
   tahap = null,
   tambahTesTeknis = false,
+  className = 'mt-8',
+  kanan,
 }: {
+  /** Isi kanan judul (lencana keadaan link kalau bagian ini yang pertama). */
+  kanan?: React.ReactNode;
+  /** Jarak atas bagian; bawaan mt-8 (pola halaman). */
+  className?: string;
   /**
    * Kandidat yang mendapat "Tambahkan tes teknis ke link" di Progress rekrutmen
    * (`bolehTambahTesTeknisDiPsikotes()`, 25 November 2026): pilihan "Lanjut
@@ -150,30 +162,38 @@ export function DecisionPanel({
   const terpilih = PILIHAN.find((p) => p.key === decision);
   const wajibAlasan = pilih === 'REJECTED' && !alasanKode;
 
+  // Keterangan yang dulu kotak-kotak berturut-turut jadi SATU baris ⓘ di dalam
+  // kartu (mockup H-03, 28 November 2026). Kalimatnya tetap, tidak dikarang.
+  const keterangan = [
+    !adaHasil ? 'Belum ada tes yang selesai, jadi keputusan belum bisa dicatat.' : null,
+    terkunci,
+  ].filter(Boolean);
+  const waktuPutus = decidedAt
+    ? new Date(decidedAt).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' })
+    : null;
+
   return (
-    <section className="rounded-xl border border-zinc-100 bg-white shadow-kartu p-5">
-      <h2 className="m-0 text-dasar font-bold text-tinta">Keputusan setelah tes</h2>
-      <p className="mt-1 text-isi text-tinta-redup">
-        Di sini Anda memutuskan kandidat lanjut atau tidak. Ini bukan “Konfirmasi hasil benar”
-        di halaman hasil.
-      </p>
-
-      {!adaHasil && (
-        <p className="mt-4 text-meta text-tinta-redup">
-          Belum ada tes yang selesai, jadi keputusan belum bisa dicatat.
-        </p>
-      )}
-
-      {terkunci && (
-        <p className="mt-4 rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-isi text-zinc-700">{terkunci}</p>
-      )}
-
+    <BagianHalaman
+      skala="s05"
+      className={className}
+      kanan={kanan}
+      judul={
+        <>
+          Keputusan setelah tes
+          <InfoTekan label="Tentang keputusan setelah tes">
+            Di sini Anda memutuskan kandidat lanjut atau tidak. Ini bukan “Konfirmasi hasil benar” di halaman hasil.
+          </InfoTekan>
+        </>
+      }
+      inti={decision && !ubah ? `${terpilih?.label ?? ''}${note ? ` · ${note}` : ''}` : undefined}
+    >
+    <div className={`${KELAS_KARTU_HALAMAN} px-6 py-5`}>
       {/* Hasil pengiriman surat hanya muncul tepat setelah menyimpan. Setelah
           halaman dimuat ulang ia hilang — jejak tetapnya ada di riwayat tindakan
           di bawah halaman ini, yang mencatat terkirim atau tidaknya. */}
       {emailStatus && (
         <p
-          className={`mt-4 text-isi ${
+          className={`mb-3 text-isi ${
             emailStatus.terkirim
               ? 'text-brand-800'
               : 'rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900'
@@ -196,25 +216,28 @@ export function DecisionPanel({
       )}
 
       {decision && !ubah && (
-        <div className="mt-4 rounded-lg border border-zinc-200 bg-zinc-50 p-4">
-          <p className="font-medium">{terpilih?.label}</p>
-          {note && <p className="mt-1 text-isi text-zinc-600">Alasan: {note}</p>}
-          <p className="mt-1 text-meta text-tinta-redup">
-            Diputuskan {decidedBy ?? '(nama tidak tercatat)'}
-            {decidedAt
-              ? ` · ${new Date(decidedAt).toLocaleString('id-ID', {
-                  dateStyle: 'medium',
-                  timeStyle: 'short',
-                  timeZone: 'Asia/Jakarta',
-                })}`
-              : ''}
-          </p>
+        <div>
+          <dl className="m-0">
+            <div className="grid grid-cols-[180px_1fr] border-b border-jendela-garis-bagian py-2 text-dasar">
+              <dt className="text-isi font-semibold text-jendela-abu">Diputuskan</dt>
+              <dd className="m-0 text-jendela-teks">
+                {decidedBy ?? '(nama tidak tercatat)'}
+                {waktuPutus ? ` · ${waktuPutus}` : ''}
+              </dd>
+            </div>
+            {note && (
+              <div className="grid grid-cols-[180px_1fr] border-b border-jendela-garis-bagian py-2 text-dasar">
+                <dt className="text-isi font-semibold text-jendela-abu">Alasan</dt>
+                <dd className="m-0 text-jendela-teks">{note}</dd>
+              </div>
+            )}
+          </dl>
           {!terkunci && (
-            <div className="mt-3 flex flex-wrap gap-2">
-              <button onClick={() => setUbah(true)} className={kelasTombol('sekunder')}>
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              <button onClick={() => setUbah(true)} className={TOMBOL_KECIL}>
                 Ubah keputusan
               </button>
-              <button onClick={() => setTanyaCabut(true)} disabled={busy} className={kelasTombol('sekunder')}>
+              <button onClick={() => setTanyaCabut(true)} disabled={busy} className={TOMBOL_KECIL}>
                 Cabut
               </button>
             </div>
@@ -222,8 +245,10 @@ export function DecisionPanel({
         </div>
       )}
 
+      {keterangan.length > 0 && <InfoHalaman>{keterangan.join(' ')}</InfoHalaman>}
+
       {adaHasil && ubah && !terkunci && (
-        <div className="mt-4">
+        <div className={decision || keterangan.length > 0 || emailStatus ? 'mt-4' : ''}>
           <fieldset className="space-y-2">
             <legend className="sr-only">Pilih keputusan</legend>
             {tambahTesTeknis && (
@@ -366,6 +391,7 @@ export function DecisionPanel({
           }}
         />
       )}
-    </section>
+    </div>
+    </BagianHalaman>
   );
 }
