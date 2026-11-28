@@ -9,7 +9,7 @@ import {
   type SessionGuardError,
 } from '@/lib/candidate-session';
 import { namaUntukKandidat } from '@/lib/nama-tes';
-import { PESAN_TOLAK_TES_TEKNIS, alurGabung, gerbangTesTeknis, keteranganTesTeknis, psikotesMenungguTesTeknis } from '@/lib/alur-gabung';
+import { PESAN_TOLAK_TES_TEKNIS, alurGabung, gerbangTesTeknis, keteranganTesTeknis } from '@/lib/alur-gabung';
 import { cariTesTeknisSesi } from '@/lib/screening-link';
 import { LogoKandidat } from '@/app/_ui/LogoKandidat';
 import PemberitahuanVersi from '@/app/_ui/PemberitahuanVersi';
@@ -91,10 +91,12 @@ export default async function SessionLandingPage({ params }: { params: { token: 
         sekarang: new Date(),
       })
     : null;
-  const menungguTT = psikotesMenungguTesTeknis(
-    session.attempts,
-    tesTeknis ? { dijawab: tesTeknis.status !== 'MENUNGGU' } : null,
-  );
+  // Psikotes yang tersisa, untuk "N tes lagi" di baris tes teknis (28 November
+  // 2026): psikotes tambahan lewat Ubah tes ikut disebut, nama samaran.
+  const psikotesTersisa = attemptTampil
+    .map((a, i) => ({ a, nama: namaUntukKandidat(a.testDefinition.code, i + 1) }))
+    .filter((x) => !isAttemptFinished(x.a.status))
+    .map((x) => x.nama);
   // Isi panel & teks bawah mengikuti kombinasi sesi (9i butir 27).
   const info = infoPelaksanaan(
     kombinasiSesi({ psikotes: attemptTampil.length > 0, tesTeknis: tesTeknis !== null }),
@@ -149,8 +151,7 @@ export default async function SessionLandingPage({ params }: { params: { token: 
 
         {attemptTampil.map((attempt, i) => {
           const finished = isAttemptFinished(attempt.status);
-          // Tes teknis dulu, psikotes tambahan menyusul (28 November 2026).
-          const izin = bolehBukaAttempt(session, attempt.id, menungguTT);
+          const izin = bolehBukaAttempt(session, attempt.id);
           // Urutan test bebas — yang mengunci hanya formulir yang belum diisi,
           // dan test lain yang timernya sedang berjalan.
           const alasanKunci = !profileDone
@@ -211,7 +212,13 @@ export default async function SessionLandingPage({ params }: { params: { token: 
                 {/* Nama di layar kandidat tetap "Tes teknis" — tidak disamarkan (9i butir 5). */}
                 <p className="font-medium">{attemptTampil.length + 2}. Tes teknis</p>
                 <p className="text-dasar text-tinta-redup">
-                  {tesTeknis.status !== 'MENUNGGU' ? 'Selesai' : gerbangTT.boleh ? 'Terbuka' : 'Belum dimulai'}
+                  {tesTeknis.status !== 'MENUNGGU'
+                    ? 'Selesai'
+                    : gerbangTT.boleh
+                      ? 'Terbuka'
+                      : gerbangTT.alasan === 'PSIKOTES_BERJALAN'
+                        ? 'Menunggu'
+                        : 'Belum dimulai'}
                 </p>
               </div>
               {gerbangTT.boleh && (
@@ -221,7 +228,7 @@ export default async function SessionLandingPage({ params }: { params: { token: 
               )}
             </div>
             {gerbangTT.boleh ? (
-              <p className="mt-2 rounded-lg bg-brand-50 p-2.5 text-meta text-tinta">{keteranganTesTeknis()}</p>
+              <p className="mt-2 rounded-lg bg-brand-50 p-2.5 text-meta text-tinta">{keteranganTesTeknis(psikotesTersisa)}</p>
             ) : gerbangTT.alasan !== 'SUDAH_DIJAWAB' ? (
               <p className="mt-2 rounded-lg bg-zinc-50 p-2.5 text-meta text-tinta-redup">
                 {PESAN_TOLAK_TES_TEKNIS[gerbangTT.alasan]}

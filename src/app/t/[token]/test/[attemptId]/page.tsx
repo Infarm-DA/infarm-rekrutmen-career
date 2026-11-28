@@ -3,7 +3,6 @@ import { redirect } from 'next/navigation';
 import { AttemptStatus, ScoringMethod, TestType } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { assertAttemptOpen, bolehBukaAttempt, resolveCandidateSession, timeState } from '@/lib/candidate-session';
-import { menungguTesTeknisSesi } from '@/lib/tes-teknis-kandidat';
 import { AlihWaktuHabis } from './kirim-jawaban';
 import { bacaBagianCfit } from '@/lib/cfit';
 import { namaUntukKandidat } from '@/lib/nama-tes';
@@ -42,7 +41,7 @@ export default async function TestPage({
 
   // Urutan bebas; yang ditolak hanya test yang sudah selesai, dan berpindah
   // meninggalkan test yang timernya sedang berjalan. Lihat bolehBukaAttempt().
-  if (!bolehBukaAttempt(guard.session, params.attemptId, await menungguTesTeknisSesi(guard.session)).boleh) {
+  if (!bolehBukaAttempt(guard.session, params.attemptId).boleh) {
     redirect(`/t/${params.token}`);
   }
 

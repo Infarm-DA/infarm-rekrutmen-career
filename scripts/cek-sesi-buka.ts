@@ -57,7 +57,7 @@ import { buatTiket, KELONGGARAN_TIKET_MS, periksaTiket } from '../src/lib/tiket-
 import { isAttemptFinished } from '../src/lib/attempt-status';
 import { KEJADIAN_KANDIDAT, tulisOleh } from '../src/lib/label-riwayat';
 import { KEADAAN_RIWAYAT } from '../src/lib/riwayat-aturan';
-import { gerbangTesTeknis, isianBakuDariDataDiri, keteranganTesTeknis, psikotesMenungguTesTeknis, sesiSelesai } from '../src/lib/alur-gabung';
+import { gerbangTesTeknis, isianBakuDariDataDiri, keteranganTesTeknis, PESAN_TOLAK_TES_TEKNIS, sesiSelesai } from '../src/lib/alur-gabung';
 import {
   BATAS_JENDELA_MENIT,
   kalimatDuaHrd,
@@ -995,7 +995,8 @@ void ujiAntreanSimpan().then(ujiAntreanUrut).then(ujiKirimSesudahAntrean).then((
   sama('gerbang: sudah dijawab → satu kali kirim', gerbangTesTeknis({ ...dasar, tautan: { dijawab: true }, attempts: [] }), { boleh: false, alasan: 'SUDAH_DIJAWAB' });
   sama('gerbang: tanpa tautan', gerbangTesTeknis({ ...dasar, tautan: null, attempts: [] }), { boleh: false, alasan: 'TIDAK_ADA' });
 
-  // 28 Nov 2026 (keputusan pemilik): tes teknis dulu, psikotes TAMBAHAN menyusul.
+  // 28 Nov 2026 sore (keputusan pemilik, menggantikan "tes teknis dulu, psikotes
+  // menyusul"): tes teknis TETAP terbuka, psikotes tambahan LANGSUNG bisa dimulai.
   console.log('\nAlur gabung: psikotes ditambah sesudah tes teknis terbuka');
   const jam = (h: number, m = 0) => new Date(Date.UTC(2026, 10, 1, h, m));
   const awal = [
@@ -1004,30 +1005,45 @@ void ujiAntreanSimpan().then(ujiAntreanUrut).then(ujiKirimSesudahAntrean).then((
   ];
   const tambah = { status: A.NOT_STARTED, createdAt: jam(5), submittedAt: null };
   sama('psikotes awal selesai, lalu ditambah → tes teknis TETAP terbuka', gerbangTesTeknis({ ...dasar, attempts: [...awal, tambah] }), { boleh: true });
-  benar('… dan psikotes tambahan MENUNGGU tes teknis', psikotesMenungguTesTeknis([...awal, tambah], { dijawab: false }));
-  benar('tes teknis sudah dikirim → psikotes tambahan boleh dikerjakan', !psikotesMenungguTesTeknis([...awal, tambah], { dijawab: true }));
+  sama(
+    'psikotes tambahan SEDANG DIKERJAKAN → tes teknis menunggu (aturan psikotes biasa: satu tes berwaktu berjalan)',
+    gerbangTesTeknis({ ...dasar, attempts: [...awal, { ...tambah, status: A.IN_PROGRESS }] }),
+    { boleh: false, alasan: 'PSIKOTES_BERJALAN' },
+  );
+  sama(
+    'psikotes tambahan selesai, tes teknis belum → tes teknis terbuka lagi',
+    gerbangTesTeknis({ ...dasar, attempts: [...awal, { ...tambah, status: A.SUBMITTED, submittedAt: jam(6) }] }),
+    { boleh: true },
+  );
+  benar('kalimat PSIKOTES_BERJALAN = kalimat penolakan psikotes biasa (tanpa nama tes)', PESAN_TOLAK_TES_TEKNIS.PSIKOTES_BERJALAN.includes('Waktunya sedang berjalan dan tetap habis walau Anda tinggalkan.') && readFileSync('src/lib/candidate-session.ts', 'utf8').includes("'Waktunya sedang berjalan dan tetap habis walau Anda tinggalkan.'"));
   const belumAwal = [
     { status: A.SUBMITTED, createdAt: jam(1), submittedAt: jam(2) },
     { status: A.NOT_STARTED, createdAt: jam(1), submittedAt: null },
   ];
-  sama('psikotes AWAL belum selesai → tes teknis tetap terkunci', gerbangTesTeknis({ ...dasar, attempts: belumAwal }), { boleh: false, alasan: 'PSIKOTES_BELUM_SELESAI' });
-  benar('… dan psikotes itu TIDAK menunggu tes teknis (dikerjakan dulu)', !psikotesMenungguTesTeknis(belumAwal, { dijawab: false }));
+  sama('psikotes AWAL belum selesai → tes teknis tetap terkunci (kandidat biasa tidak berubah)', gerbangTesTeknis({ ...dasar, attempts: belumAwal }), { boleh: false, alasan: 'PSIKOTES_BELUM_SELESAI' });
+  sama(
+    'psikotes AWAL sedang dikerjakan → tetap "belum selesai", bukan pesan baru',
+    gerbangTesTeknis({ ...dasar, attempts: [{ status: A.IN_PROGRESS, createdAt: jam(1), submittedAt: null }] }),
+    { boleh: false, alasan: 'PSIKOTES_BELUM_SELESAI' },
+  );
   sama(
     'ditambah SEBELUM psikotes awal selesai → tes teknis terkunci',
     gerbangTesTeknis({ ...dasar, attempts: [...awal, { status: A.NOT_STARTED, createdAt: jam(2, 30), submittedAt: null }] }),
     { boleh: false, alasan: 'PSIKOTES_BELUM_SELESAI' },
   );
   sama('waktu tidak terbaca → gerbang lama (terkunci)', gerbangTesTeknis({ ...dasar, attempts: [...awal, { status: A.NOT_STARTED }] }), { boleh: false, alasan: 'PSIKOTES_BELUM_SELESAI' });
-  benar('tanpa tes teknis → tidak ada yang menunggu', !psikotesMenungguTesTeknis([...awal, tambah], null));
-  benar(
-    'psikotes tambahan yang sudah DIMULAI tidak ikut dikunci (bolehBukaAttempt: hanya NOT_STARTED)',
-    readFileSync('src/lib/candidate-session.ts', 'utf8').includes('if (menungguTesTeknis && attempt.status === AttemptStatus.NOT_STARTED) {'),
-  );
-  benar('daftar tes, halaman tes, & route start memakai kunci yang sama', [
-    readFileSync('src/app/t/[token]/page.tsx', 'utf8').includes('bolehBukaAttempt(session, attempt.id, menungguTT)'),
-    readFileSync('src/app/t/[token]/test/[attemptId]/page.tsx', 'utf8').includes('bolehBukaAttempt(guard.session, params.attemptId, await menungguTesTeknisSesi(guard.session))'),
-    readFileSync('src/app/api/candidate/[token]/attempt/[attemptId]/start/route.ts', 'utf8').includes('bolehBukaAttempt(guard.session, attempt.id, await menungguTesTeknisSesi(guard.session))'),
+  const cs9 = readFileSync('src/lib/candidate-session.ts', 'utf8');
+  benar('kunci "tes ini terbuka setelah tes teknis dikirim" sudah dibuang (layar & server)', !cs9.includes('TUNGGU_TES_TEKNIS') && !cs9.includes('terbuka setelah tes teknis dikirim'));
+  benar('daftar tes, halaman tes, & route start memakai bolehBukaAttempt biasa (2 argumen)', [
+    readFileSync('src/app/t/[token]/page.tsx', 'utf8').includes('bolehBukaAttempt(session, attempt.id)'),
+    readFileSync('src/app/t/[token]/test/[attemptId]/page.tsx', 'utf8').includes('bolehBukaAttempt(guard.session, params.attemptId)'),
+    readFileSync('src/app/api/candidate/[token]/attempt/[attemptId]/start/route.ts', 'utf8').includes('bolehBukaAttempt(guard.session, attempt.id)'),
   ].every(Boolean));
+  sama('keterangan: satu psikotes tersisa → "2 tes lagi"', keteranganTesTeknis(['Tes B']), '2 tes lagi: Tes B dan Tes teknis. Selesaikan sebelum masa berlaku link habis.');
+  sama('keterangan: dua psikotes tersisa', keteranganTesTeknis(['Tes B', 'Tes C']), '3 tes lagi: Tes B, Tes C dan Tes teknis. Selesaikan sebelum masa berlaku link habis.');
+  benar('daftar tes menghitung psikotes yang benar-benar tersisa', readFileSync('src/app/t/[token]/page.tsx', 'utf8').includes('{keteranganTesTeknis(psikotesTersisa)}'));
+  const rtt = readFileSync('src/app/api/candidate/[token]/tes-teknis/route.ts', 'utf8');
+  benar('tes teknis terkirim, masih ada psikotes → pesan menyebut "Masih ada tes lain di daftar tes."', rtt.includes("hasil.selesai\n        ? 'Terima kasih. Jawaban tes teknis Anda sudah kami terima.'\n        : 'Terima kasih. Jawaban tes teknis Anda sudah kami terima. Masih ada tes lain di daftar tes.'"));
   console.log('\nAlur gabung: sesi selesai');
   sama('selesai: gabung, psikotes selesai, tes teknis belum → BELUM', sesiSelesai({ gabung: true, attempts: [{ status: A.SUBMITTED }], tesTeknis: { dijawab: false } }), false);
   sama('selesai: gabung, keduanya selesai → selesai', sesiSelesai({ gabung: true, attempts: [{ status: A.EXPIRED }], tesTeknis: { dijawab: true } }), true);

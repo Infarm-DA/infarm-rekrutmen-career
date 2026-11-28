@@ -46,7 +46,11 @@ export async function POST(req: Request, { params }: { params: { token: string }
     return NextResponse.json({
       ok: true,
       selesai: hasil.selesai,
-      pesanSelesai: 'Terima kasih. Jawaban tes teknis Anda sudah kami terima.',
+      // Psikotes tambahan yang belum dikerjakan (28 November 2026): kandidat boleh
+      // mengirim tes teknis lebih dulu, jadi pesannya menyebut sisa tesnya.
+      pesanSelesai: hasil.selesai
+        ? 'Terima kasih. Jawaban tes teknis Anda sudah kami terima.'
+        : 'Terima kasih. Jawaban tes teknis Anda sudah kami terima. Masih ada tes lain di daftar tes.',
     });
   } catch (error) {
     if (error instanceof JawabanError) {

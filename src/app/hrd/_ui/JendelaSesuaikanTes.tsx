@@ -49,11 +49,12 @@ type Pratinjau = {
 };
 
 /**
- * P6 — keputusan pemilik 28 November 2026 ("tes teknis dulu, psikotes menyusul"):
- * tes teknis yang sudah terbuka TIDAK dikunci lagi; tes baru terbuka setelah tes teknis
- * dikirim (`psikotesMenungguTesTeknis()`). Keterangan, bukan peringatan.
+ * P6 — keputusan pemilik 28 November 2026 sore (menggantikan "tes teknis dulu,
+ * psikotes menyusul"): tes teknis yang sudah terbuka TIDAK dikunci lagi, dan tes baru
+ * LANGSUNG bisa dikerjakan. Layar kandidat tidak menyebut apa-apa soal ini — HRD yang
+ * mengabari. Keterangan, bukan peringatan.
  */
-export const KALIMAT_PSIKOTES_MENYUSUL = 'Tes teknis kandidat ini tetap bisa dilanjutkan. Tes baru terbuka setelah tes teknis dikirim.';
+export const KALIMAT_TES_BARU_LANGSUNG = 'Tes teknis kandidat ini tetap bisa dilanjutkan. Tes baru langsung bisa dikerjakan — kabari kandidat.';
 
 async function minta(sesiId: string, body: unknown) {
   const res = await fetch(`/api/hrd/sessions/${sesiId}`, {
@@ -346,7 +347,7 @@ export default function JendelaSesuaikanTes({
             {/* P6 (keputusan pemilik 28 November 2026): kandidat yang sudah di tes teknis
                 tidak diinterupsi — tes baru menyusul sesudah tes teknis dikirim. Tampil hanya
                 selama ada tes BARU yang dicentang. */}
-            {data.tesTeknisMenunggu && pilih.some((k) => !data.kini.includes(k)) && <Info>{KALIMAT_PSIKOTES_MENYUSUL}</Info>}
+            {data.tesTeknisMenunggu && pilih.some((k) => !data.kini.includes(k)) && <Info>{KALIMAT_TES_BARU_LANGSUNG}</Info>}
             {rencana && rencana.tertahan.length > 0 && (
               <p className="mt-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-jendela-merah">
                 {rencana.tertahan.join(', ')} sudah dikerjakan, jadi tidak bisa dikeluarkan.

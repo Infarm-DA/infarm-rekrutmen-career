@@ -7,7 +7,6 @@ import {
   startAttempt,
   timeState,
 } from '@/lib/candidate-session';
-import { menungguTesTeknisSesi } from '@/lib/tes-teknis-kandidat';
 
 /** Server yang menetapkan startedAt & deadlineAt. Client tidak mengirim durasi apa pun. */
 export async function POST(
@@ -36,7 +35,7 @@ export async function POST(
    * layar bukan pengamanan, dan memulai test kedua lewat permintaan langsung
    * akan membuat waktu test pertama habis tanpa ada yang mengerjakannya.
    */
-  const izin = bolehBukaAttempt(guard.session, attempt.id, await menungguTesTeknisSesi(guard.session));
+  const izin = bolehBukaAttempt(guard.session, attempt.id);
   if (!izin.boleh) {
     return NextResponse.json({ message: izin.pesan, code: izin.sebab }, { status: 409 });
   }

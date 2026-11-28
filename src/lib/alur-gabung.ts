@@ -58,21 +58,11 @@ export function tesTeknisSudahTerbuka(
   });
 }
 
-/**
- * Psikotes TAMBAHAN menunggu tes teknis (keputusan pemilik 28 November 2026: "tes
- * teknis dulu, psikotes menyusul"). Benar kalau tes teknisnya ada dan belum dijawab,
- * dan tes teknis itu SUDAH TERBUKA walau masih ada psikotes yang belum selesai
- * (`tesTeknisSudahTerbuka()`) — artinya psikotes yang belum selesai itu ditambahkan
- * sesudah kandidat sampai di tes teknis. Psikotes itu baru bisa dimulai setelah tes
- * teknis dikirim, supaya kandidat mengerjakan satu hal pada satu waktu.
- */
-export function psikotesMenungguTesTeknis(
-  attempts: readonly { status: AttemptStatus; createdAt?: Date | null; submittedAt?: Date | null }[],
-  tesTeknis: { dijawab: boolean } | null,
-): boolean {
-  if (!tesTeknis || tesTeknis.dijawab) return false;
-  return !psikotesSelesaiSemua(attempts) && tesTeknisSudahTerbuka(attempts);
-}
+// Psikotes TAMBAHAN (lewat Ubah tes, sesudah tes teknis terbuka) LANGSUNG bisa
+// dimulai — keputusan pemilik 28 November 2026 sore, menggantikan "tes teknis
+// dulu, psikotes menyusul" (Putaran 7). Kandidat bebas memilih urutannya; yang
+// tetap dijaga hanya aturan psikotes biasa: satu tes berwaktu yang sedang berjalan
+// mengunci yang lain, termasuk tes teknis (`gerbangTesTeknis()`, PSIKOTES_BERJALAN).
 
 /**
  * Sesi SELESAI (status COMPLETED) — untuk sesi gabung baru kalau psikotes selesai
@@ -96,6 +86,7 @@ export type TolakTesTeknis =
   | 'TIDAK_ADA'
   | 'BELUM_DATA_DIRI'
   | 'PSIKOTES_BELUM_SELESAI'
+  | 'PSIKOTES_BERJALAN'
   | 'SUDAH_DIJAWAB'
   | 'KEDALUWARSA'
   | 'DIBATALKAN';
@@ -122,6 +113,10 @@ export function gerbangTesTeknis(d: {
   }
   if (!d.dataDiri) return { boleh: false, alasan: 'BELUM_DATA_DIRI' };
   if (!tesTeknisSudahTerbuka(d.attempts)) return { boleh: false, alasan: 'PSIKOTES_BELUM_SELESAI' };
+  // Psikotes tambahan yang sedang dikerjakan (28 November 2026): aturan yang sama
+  // dengan psikotes biasa (`bolehBukaAttempt`, ADA_YANG_BERJALAN) — waktunya tetap
+  // berjalan walau ditinggalkan, jadi tes lain menunggu sampai ia selesai.
+  if (d.attempts.some((a) => a.status === AttemptStatus.IN_PROGRESS)) return { boleh: false, alasan: 'PSIKOTES_BERJALAN' };
   return { boleh: true };
 }
 
@@ -130,6 +125,8 @@ export const PESAN_TOLAK_TES_TEKNIS: Record<TolakTesTeknis, string> = {
   // Disamakan dengan baris tes lain di daftar tes (9i butir 27).
   BELUM_DATA_DIRI: KUNCI_DATA_DIRI,
   PSIKOTES_BELUM_SELESAI: 'Tes teknis terbuka setelah semua tes sebelumnya selesai.',
+  // Kalimat yang sama dengan penolakan psikotes biasa (`bolehBukaAttempt`), tanpa nama tes.
+  PSIKOTES_BERJALAN: 'Selesaikan dulu tes yang sedang dikerjakan. Waktunya sedang berjalan dan tetap habis walau Anda tinggalkan.',
   SUDAH_DIJAWAB: 'Tes teknis sudah dikirim. Terima kasih.',
   KEDALUWARSA: 'Masa berlaku link ini sudah habis. Hubungi tim rekrutmen kalau Anda masih ingin melanjutkan.',
   DIBATALKAN: 'Link ini sudah tidak berlaku.',
@@ -140,8 +137,13 @@ export const PESAN_TOLAK_TES_TEKNIS: Record<TolakTesTeknis, string> = {
  * (31 Oktober 2026, keputusan user): email menyebut "24 jam" berapa pun masa
  * berlaku sebenarnya, jadi tanggal di layar kandidat akan membantahnya.
  */
-export function keteranganTesTeknis(): string {
-  return 'Satu tes lagi: Tes teknis. Selesaikan sebelum masa berlaku link habis.';
+export function keteranganTesTeknis(psikotesTersisa: readonly string[] = []): string {
+  // Menghitung tes yang BENAR-BENAR tersisa (28 November 2026): psikotes yang
+  // ditambahkan lewat Ubah tes ikut disebut. Tanpa sisa = kalimat lama apa adanya.
+  if (psikotesTersisa.length === 0) return 'Satu tes lagi: Tes teknis. Selesaikan sebelum masa berlaku link habis.';
+  const semua = [...psikotesTersisa, 'Tes teknis'];
+  const daftar = `${semua.slice(0, -1).join(', ')} dan ${semua[semua.length - 1]}`;
+  return `${semua.length} tes lagi: ${daftar}. Selesaikan sebelum masa berlaku link habis.`;
 }
 
 /**
