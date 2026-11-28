@@ -3482,8 +3482,10 @@ lama kerja, peringkat per HRD), BUKAN nama pelaku satu kejadian. Bacaan lama di
 berkas ini ("tidak pernah ditampilkan per HRD") lebih ketat dari keputusannya dan
 sudah dicabut. Garis waktu Detail kandidat (`lamaran/[id]/riwayat`) dan rincian
 riwayat halaman Kandidat (`pipeline-kandidat.ts`) menulis **"oleh {nama}"** lewat
-`tulisOleh()` (`label-riwayat.ts`, nama dari `namaPengguna()`); baris `perkiraan`,
-kandidat/sistem, dan akun terhapus tetap "oleh HRD" / "oleh kandidat / sistem".
+`tulisOleh()` (`label-riwayat.ts`, nama dari `namaPengguna()`); baris `perkiraan` dan
+akun terhapus "oleh HRD". Tanpa pelaku (28 November 2026): tindakan kandidat
+(`KEJADIAN_KANDIDAT`: menjawab, mulai, selesai, penawaran_dijawab, mundur) "oleh
+kandidat", selebihnya "oleh sistem".
 Fungsi durasi, statistik waktu, dan halaman Kandidat **tetap tidak boleh**
 mengelompokkan atau menghitung per `oleh_id`. `cek:sesi` menguncinya.
 

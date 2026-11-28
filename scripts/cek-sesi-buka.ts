@@ -55,7 +55,8 @@ import {
 import { susunRiwayatSesi, teksPerpanjang } from '../src/lib/riwayat-sesi';
 import { buatTiket, KELONGGARAN_TIKET_MS, periksaTiket } from '../src/lib/tiket-jawaban';
 import { isAttemptFinished } from '../src/lib/attempt-status';
-import { tulisOleh } from '../src/lib/label-riwayat';
+import { KEJADIAN_KANDIDAT, tulisOleh } from '../src/lib/label-riwayat';
+import { KEADAAN_RIWAYAT } from '../src/lib/riwayat-aturan';
 import { gerbangTesTeknis, isianBakuDariDataDiri, keteranganTesTeknis, sesiSelesai } from '../src/lib/alur-gabung';
 import {
   BATAS_JENDELA_MENIT,
@@ -666,9 +667,18 @@ console.log('\nPerpanjang link (9h):');
     benar('garis waktu: route mengirim nama lewat namaPengguna(), baris perkiraan tanpa nama', rr.includes('await namaPengguna(') && rr.includes("oleh: r.sumber !== 'perkiraan' && r.olehId ? (nama.get(r.olehId) ?? null) : null"));
     benar('halaman Kandidat: rincian riwayat ikut mengirim nama (perkiraan tanpa nama)', pk.includes("oleh: r.sumber !== 'perkiraan' && r.olehId ? (namaHrd.get(r.olehId) ?? null) : null"));
     benar('garis waktu & halaman Kandidat menulis pelaku lewat tulisOleh() yang sama', gw.includes('{tulisOleh(b)}') && pl.includes('{tulisOleh(x)}'));
-    benar('tulisOleh: nama → "oleh {nama}"', tulisOleh({ olehHrd: true, oleh: 'Ulfa' }) === 'oleh Ulfa');
-    benar('tulisOleh: HRD tanpa nama (akun terhapus) → "oleh HRD"', tulisOleh({ olehHrd: true, oleh: null }) === 'oleh HRD');
-    benar('tulisOleh: kandidat / sistem tetap', tulisOleh({ olehHrd: false, oleh: null }) === 'oleh kandidat / sistem');
+    benar('tulisOleh: nama → "oleh {nama}"', tulisOleh({ keadaan: 'diterima', olehHrd: true, oleh: 'Ulfa' }) === 'oleh Ulfa');
+    benar('tulisOleh: HRD tanpa nama (akun terhapus) → "oleh HRD"', tulisOleh({ keadaan: 'lolos_cv', olehHrd: true, oleh: null }) === 'oleh HRD');
+    // 28 Nov 2026 (keputusan pemilik): "kandidat / sistem" dipisah per jenis kejadian.
+    for (const k of ['menjawab', 'mulai', 'selesai', 'penawaran_dijawab', 'mundur']) {
+      benar(`tulisOleh: ${k} tanpa pelaku → "oleh kandidat"`, tulisOleh({ keadaan: k, olehHrd: false, oleh: null }) === 'oleh kandidat');
+    }
+    for (const k of ['diterima', 'link_terbit', 'link_terkirim', 'pemetaan_berubah', 'tidak_hadir', 'diputuskan']) {
+      benar(`tulisOleh: ${k} tanpa pelaku → "oleh sistem"`, tulisOleh({ keadaan: k, olehHrd: false, oleh: null }) === 'oleh sistem');
+    }
+    benar('tulisOleh: kejadian kandidat yang ADA pelaku HRD tetap menyebut HRD', tulisOleh({ keadaan: 'mundur', olehHrd: true, oleh: 'Ulfa' }) === 'oleh Ulfa');
+    benar('KEJADIAN_KANDIDAT hanya berisi jenis kejadian yang dikenal (KEADAAN_RIWAYAT)', KEJADIAN_KANDIDAT.every((k) => (KEADAAN_RIWAYAT as readonly string[]).includes(k)));
+    benar('tidak ada lagi tulisan gabungan "kandidat / sistem" di garis waktu', !/kandidat \/ sistem/.test(readFileSync('src/lib/label-riwayat.ts', 'utf8').replace(/^\s*(\/\/|\*).*$/gm, '')));
     benar('tidak ada hitungan per HRD (groupBy olehId) di route & rincian', !/groupBy[\s\S]{0,80}olehId/.test(rr + pk));
     benar('garis waktu: baris "menjawab" ber-oleh tetap disembunyikan', rr.includes("NOT: { keadaan: 'menjawab', olehId: { not: null } }"));
     benar('halaman Kandidat: baris "menjawab" ber-oleh ikut disembunyikan (saringan yang sama)', pk.includes("where: { NOT: { keadaan: 'menjawab', olehId: { not: null } } }"));

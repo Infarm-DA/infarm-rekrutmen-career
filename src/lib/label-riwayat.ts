@@ -66,13 +66,27 @@ export function labelRiwayat(x: { keadaan: string; asal: string | null; tujuan: 
 }
 
 /**
- * Pelaku satu kejadian: "oleh {nama HRD}" (keputusan pemilik 27 November 2026 —
- * keputusan 9d hanya melarang ANGKA per HRD, bukan nama di satu kejadian). Tanpa
- * nama (kandidat/sistem, baris "perkiraan" dari data lama, akun terhapus): tulisan
- * lama "oleh HRD" / "oleh kandidat / sistem". Dipakai garis waktu Detail kandidat
- * DAN rincian riwayat halaman Kandidat. Tidak ada hitungan per HRD di mana pun.
+ * Kejadian yang memang TINDAKAN KANDIDAT (28 November 2026, keputusan pemilik) — tanpa
+ * pelaku HRD, ditulis "oleh kandidat". Kejadian tanpa pelaku lain (lamaran masuk dari
+ * email, link sampai, kedaluwarsa, otomatis) "oleh sistem". Yang ragu sengaja TIDAK
+ * dimasukkan (jadi "oleh sistem"): `link_terkirim` (dicatat otomatis saat surat sampai)
+ * dan `tidak_hadir` tanpa pelaku (bisa dari penilai, bukan kandidat). SATU daftar,
+ * dikunci `cek:sesi` terhadap `KEADAAN_RIWAYAT`.
  */
-export function tulisOleh(x: { olehHrd: boolean; oleh?: string | null }): string {
+export const KEJADIAN_KANDIDAT: readonly string[] = ['menjawab', 'mulai', 'selesai', 'penawaran_dijawab', 'mundur'];
+
+/**
+ * Pelaku satu kejadian (keputusan pemilik 27–28 November 2026 — keputusan 9d hanya
+ * melarang ANGKA per HRD, bukan nama di satu kejadian):
+ *  - ada nama → "oleh {nama}";
+ *  - pelaku HRD tanpa nama (baris "perkiraan", akun terhapus) → "oleh HRD";
+ *  - tanpa pelaku: tindakan kandidat (`KEJADIAN_KANDIDAT`) → "oleh kandidat", selebihnya
+ *    → "oleh sistem".
+ * Dipakai garis waktu Detail kandidat DAN rincian riwayat halaman Kandidat. Tidak ada
+ * hitungan per HRD di mana pun.
+ */
+export function tulisOleh(x: { keadaan: string; olehHrd: boolean; oleh?: string | null }): string {
   if (x.oleh) return `oleh ${x.oleh}`;
-  return x.olehHrd ? 'oleh HRD' : 'oleh kandidat / sistem';
+  if (x.olehHrd) return 'oleh HRD';
+  return KEJADIAN_KANDIDAT.includes(x.keadaan) ? 'oleh kandidat' : 'oleh sistem';
 }
