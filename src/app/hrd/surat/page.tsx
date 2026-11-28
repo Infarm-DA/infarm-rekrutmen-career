@@ -6,6 +6,7 @@ import { statusPengiriman } from '@/lib/mailer';
 import { formatDateTime } from '@/lib/labels';
 import SuratList, { type BarisSurat } from './SuratList';
 import { PageHeader } from '../_ui/StatTile';
+import InfoTekan from '../_ui/InfoTekan';
 
 export const dynamic = 'force-dynamic';
 
@@ -70,7 +71,17 @@ export default async function SuratPage() {
           dibanding halaman lain — terasa melompat saat berpindah menu. */}
       <PageHeader
         judul="Surat belum terkirim"
-        keterangan="Surat yang gagal terkirim tercatat di sini sampai berhasil dikirim ulang."
+        keterangan={
+          <>
+            Surat yang gagal terkirim tercatat di sini sampai berhasil dikirim ulang.
+            {/* Satu kalimat + ⓘ (mockup H-04, 28 November 2026). Kalimat "Terkirim ≠ sampai"
+                WAJIB tetap terbaca — dipindah ke ⓘ, bukan dibuang (lihat catatan di bawah). */}
+            <InfoTekan label="Arti terkirim">
+              “Terkirim” berarti diterima server email, belum tentu sampai. Kalau kandidat diam, periksa ejaan
+              alamatnya lewat <strong>Detail kandidat → Edit</strong>.
+            </InfoTekan>
+          </>
+        }
       />
 
       {/**
@@ -89,10 +100,6 @@ export default async function SuratPage() {
        */}
       {/* Selebar konten halaman (26 Oktober 2026) — kotak sempit memanjang ke bawah
           dan mendorong "Tidak ada surat yang tertinggal" jauh dari judulnya. */}
-      <p className="mt-2 text-meta text-tinta-redup">
-        “Terkirim” berarti diterima server email, belum tentu sampai. Kalau kandidat diam,
-        periksa ejaan alamatnya lewat <strong>Detail kandidat → Edit</strong>.
-      </p>
 
       {!kirim.smtpSiap && (
         <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-isi text-amber-900">
