@@ -17,10 +17,13 @@ export default function SubTabHalaman<K extends string>({
   butir,
   aktif,
   label,
+  pola = false,
 }: {
   butir: (ButirTab<K> & { href: string })[];
   aktif: K;
   label: string;
+  /** Bentuk pola halaman 28 November 2026 — lihat `BilahTab`. */
+  pola?: boolean;
 }) {
-  return <BilahTab<K> butir={butir} aktif={aktif} onPilih={() => {}} label={label} />;
+  return <BilahTab<K> butir={butir} aktif={aktif} onPilih={() => {}} label={label} pola={pola} />;
 }

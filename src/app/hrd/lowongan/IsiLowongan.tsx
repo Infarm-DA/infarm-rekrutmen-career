@@ -6,7 +6,6 @@ import { pilihanPustaka, ringkasSemuaLowongan } from '@/lib/screening-paket';
 import { hitungBerjalanPerLowongan } from '@/lib/hitung-tab';
 import { memakaiPrescreening } from '@/lib/tahap';
 import { daftarDepartemen } from '@/lib/departemen-store';
-import { Peringatan } from '../_ui/Rincian';
 import CaraKerja from '../_ui/CaraKerja';
 import LowonganManager, { type BarisLowongan } from './LowonganManager';
 
@@ -145,43 +144,19 @@ export default async function IsiLowongan() {
   });
 
   const belumRinci = baris.filter((b) => b.aktif && (!b.jabatan || !b.posisi)).length;
-  // Lowongan mode WhatsApp yang SUDAH memasang soal prescreening tapi belum punya
-  // template. Sejak H7b (21 Oktober 2026) pelamarnya TERTAHAN di Lolos CV —
-  // dulu langsung ke Psikotes tanpa ada yang memutuskannya begitu.
-  const soalTanpaTemplate = baris.filter(
-    (b) => b.aktif && b.prescreening.tanpaTemplate && b.prescreening.judul.length > 0,
-  );
+  // Lowongan yang punya soal prescreening tapi belum punya template WhatsApp
+  // (pelamarnya tertahan di Lolos CV, H7b) tidak lagi ditandai kotak kuning di
+  // atas: sejak 28 November 2026 (mockup H-06 Pilihan A) ia kelompok
+  // "Perlu dilengkapi" di LowonganManager, dengan kalimat sebabnya di kartunya.
 
   return (
     <div>
-      {/* Kotaknya hanya ada kalau ada peringatan — div kosong bermargin cuma
-          menyisakan celah di atas daftar lowongan. */}
-      {(belumRinci > 0 || soalTanpaTemplate.length > 0) && (
-        <div className="mt-3 space-y-3">
-          {belumRinci > 0 && (
-            // Tidak menahan pelamar mana pun, jadi cukup baris abu. Kotak satu-satunya
-            // di tab ini untuk soal tanpa template di bawah.
-            <p className="text-meta text-tinta-redup">
-              {belumRinci} lowongan yang dibuka belum punya jenjang dan posisi. Isi lewat{' '}
-              <strong>Rincian lowongan</strong>.
-            </p>
-          )}
-
-          {soalTanpaTemplate.length > 0 && (
-            <Peringatan
-              ringkas={
-                <strong>
-                  {soalTanpaTemplate.length} lowongan punya soal prescreening tapi belum punya template
-                  WhatsApp.
-                </strong>
-              }
-            >
-              Pelamarnya tertahan di tab Lolos CV: {soalTanpaTemplate.map((b) => b.nama).join(', ')}.
-              Tulis templatenya di <strong>Template pesan</strong>, atau pilih “Lewat aplikasi” di
-              Rincian lowongan.
-            </Peringatan>
-          )}
-        </div>
+      {belumRinci > 0 && (
+        // Tidak menahan pelamar mana pun, jadi cukup baris abu.
+        <p className="mb-3 text-meta text-jendela-abu">
+          {belumRinci} lowongan yang dibuka belum punya jenjang dan posisi. Isi lewat{' '}
+          <strong>Rincian lowongan</strong>.
+        </p>
       )}
 
       <LowonganManager

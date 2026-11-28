@@ -77,10 +77,17 @@ export function BilahTab<K extends string>({
   aktif,
   onPilih,
   label,
+  pola = false,
 }: {
   butir: ButirTab<K>[];
   aktif: K;
   onPilih: (kunci: K) => void;
+  /**
+   * Bentuk pola halaman (mockup halaman 28 November 2026): teks 14px, hijau &
+   * abu token jendela, angka berlencana hijau/abu muda. Dipakai Pengaturan
+   * lowongan & Psikotes; bilah lain tetap bentuk lama.
+   */
+  pola?: boolean;
   /** Nama bilahnya untuk pembaca layar — "Sub-tab dokumen", misalnya. */
   label: string;
 }) {
@@ -105,10 +112,14 @@ export function BilahTab<K extends string>({
     >
       {butir.map((b) => {
         const dipilih = b.kunci === aktif;
-        const gaya = `flex shrink-0 items-center gap-1.5 border-b-2 px-0.5 py-2.5 text-isi transition ${
+        const gaya = `flex shrink-0 items-center gap-1.5 border-b-2 px-0.5 py-2.5 ${pola ? 'text-dasar' : 'text-isi'} transition ${
           dipilih
-            ? 'border-brand-600 font-semibold text-brand-600 hover:text-brand-600'
-            : 'border-transparent font-medium text-zinc-600 hover:text-tinta'
+            ? pola
+              ? 'border-jendela-hijau font-semibold text-jendela-hijau hover:text-jendela-hijau'
+              : 'border-brand-600 font-semibold text-brand-600 hover:text-brand-600'
+            : pola
+              ? 'border-transparent font-medium text-jendela-abu hover:text-jendela-teks'
+              : 'border-transparent font-medium text-zinc-600 hover:text-tinta'
         }`;
         /**
          * Tautan atau tombol — bentuknya sama persis, yang berbeda cuma
@@ -162,10 +173,14 @@ export function BilahTab<K extends string>({
               <span
                 className={`rounded-full px-[7px] text-label font-semibold tabular-nums ${
                   dipilih
-                    ? 'bg-brand-100 text-brand-800'
+                    ? pola
+                      ? 'bg-jendela-hijau-muda text-jendela-hijau'
+                      : 'bg-brand-100 text-brand-800'
                     : b.perhatian
                       ? 'bg-amber-100 text-amber-800'
-                      : 'bg-zinc-100 text-zinc-600'
+                      : pola
+                        ? 'bg-jendela-garis-bagian text-jendela-isi'
+                        : 'bg-zinc-100 text-zinc-600'
                 }`}
               >
                 {b.jumlah}

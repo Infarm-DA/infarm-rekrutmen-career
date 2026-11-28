@@ -3,7 +3,6 @@ import { prisma } from '@/lib/prisma';
 import { KUERI_LOWONGAN_DIBUKA } from '@/lib/lowongan-pilihan';
 import { PageHeader } from '../_ui/StatTile';
 import SubTabHalaman from '../_ui/SubTabHalaman';
-import { IconLowongan, IconPerjanjian } from '../_ui/Icons';
 import IsiLowongan, { CaraKerjaLowongan } from '../lowongan/IsiLowongan';
 import IsiDokumen, { CaraKerjaDokumen } from '../screening/IsiDokumen';
 
@@ -61,6 +60,7 @@ export default async function PengaturanLowonganPage({
       <div className="mt-4">
         <SubTabHalaman<Tab>
           label="Sub-tab pengaturan lowongan"
+          pola
           aktif={tab}
           butir={[
             {
@@ -68,14 +68,12 @@ export default async function PengaturanLowonganPage({
               teks: 'Lowongan',
               jumlah: jumlahLowongan,
               href: '/hrd/pengaturan-lowongan?tab=lowongan',
-              ikon: <IconLowongan className="h-4 w-4" />,
             },
             {
               kunci: 'dokumen',
               teks: 'Dokumen',
               jumlah: jumlahDokumen,
               href: '/hrd/pengaturan-lowongan?tab=dokumen',
-              ikon: <IconPerjanjian className="h-4 w-4" />,
             },
           ]}
         />

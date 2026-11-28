@@ -26,20 +26,29 @@ export function BagianHalaman({
   kanan,
   children,
   className = 'mt-8',
+  skala = 'lama',
 }: {
-  judul: string;
+  judul: React.ReactNode;
   /** Paling banyak SATU kalimat. Penjelasan lain lewat `InfoHalaman`. */
   inti?: React.ReactNode;
   /** Ringkasan pendek atau kendali sebaris dengan judul, rata kanan. */
   kanan?: React.ReactNode;
   children?: React.ReactNode;
   className?: string;
+  /**
+   * 'lama' = 17/600 Geist (halaman Kandidat & Pengguna, 23 Nov). 's05' = aturan
+   * skala huruf terbaru (mockup S-05, 27 November 2026): judul bagian
+   * Montserrat 16/700 — dipakai halaman yang diterapkan 28 November 2026.
+   */
+  skala?: 'lama' | 's05';
 }) {
   return (
     <section className={className}>
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
         {/* font-sans: h2 di globals.css otomatis Montserrat; judul bagian memakai Geist seperti popup. */}
-        <h2 className="m-0 font-sans text-[17px] font-semibold leading-6 text-jendela-teks">{judul}</h2>
+        <h2 className={skala === 's05' ? KELAS_JUDUL_BAGIAN_S05 : 'm-0 font-sans text-[17px] font-semibold leading-6 text-jendela-teks'}>
+          {judul}
+        </h2>
         {kanan && <div className="flex flex-wrap items-center gap-3 text-isi text-jendela-abu">{kanan}</div>}
       </div>
       {inti && <p className="m-0 mt-1 text-isi text-jendela-abu">{inti}</p>}
@@ -47,6 +56,9 @@ export function BagianHalaman({
     </section>
   );
 }
+
+/** Judul bagian menurut S-05 (27 Nov 2026): Montserrat 16/700 hitam. */
+export const KELAS_JUDUL_BAGIAN_S05 = 'm-0 font-judul text-[16px] font-bold leading-6 text-jendela-teks';
 
 /** Kartu putih satu bagian (sudut 12, garis kartu jendela, tanpa bayangan tebal). */
 export const KELAS_KARTU_HALAMAN = 'rounded-xl border border-jendela-garis-kartu bg-white';

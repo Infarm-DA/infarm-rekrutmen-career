@@ -1,9 +1,10 @@
 'use client';
 
-import { tombolJendelaKecil, KELAS_ISIAN_JENDELA, KELAS_LABEL_JENDELA } from '@/app/hrd/_ui/PolaJendela';
+import { tombolJendela, tombolJendelaKecil, KELAS_ISIAN_JENDELA, KELAS_LABEL_JENDELA } from '@/app/hrd/_ui/PolaJendela';
+import { BagianHalaman, KELAS_KARTU_HALAMAN, KosongHalaman } from '@/app/hrd/_ui/PolaHalaman';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Fragment, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { PESAN_KONEKSI_SIMPAN } from '@/lib/galat-klien';
 import { fetchAman } from '@/lib/fetch-aman';
 import { pisahLowongan } from '@/lib/lowongan-pilihan';
@@ -62,7 +63,11 @@ function tanggalTampil(iso: string | null): string {
   return `${Number(h)} ${bulan} ${t}`;
 }
 
-const chip = 'inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-label font-semibold';
+/** Lencana kartu: 11px, 600, padding 2×9 (mockup H-06 `.lc`). */
+const chip = 'inline-flex items-center whitespace-nowrap rounded-full px-[9px] py-0.5 text-label leading-[18px] font-semibold';
+const CHIP_HIJAU = 'bg-jendela-hijau-muda text-jendela-hijau';
+const CHIP_ABU = 'bg-jendela-garis-bagian text-jendela-isi';
+const CHIP_AMBER = 'bg-jendela-amber-muda text-jendela-amber-tua';
 
 /**
  * Daftar lowongan: kartu ringkas + "Buka lowongan baru" (M1b, 24 Oktober 2026,
@@ -93,6 +98,7 @@ export default function LowonganManager({
   const [cari, setCari] = useState('');
   const [tampilDitutup, setTampilDitutup] = useState(false);
   const [baru, setBaru] = useState(false);
+  const [bukaTanpa, setBukaTanpa] = useState(false);
 
   const tersaring = useMemo(() => {
     const k = cari.trim().toLowerCase();
@@ -109,68 +115,121 @@ export default function LowonganManager({
   // Lowongan ditutup disembunyikan secara bawaan (M1) — aturan bersama `pisahLowongan()`.
   const { dibuka, ditutup } = pisahLowongan(tersaring);
 
+  // Tiga kelompok (mockup H-06 Pilihan A, 28 November 2026). Hanya mengelompokkan
+  // angka yang sudah dihitung server — tidak ada aturan baru.
+  // "Perlu dilengkapi" = aturan yang sama dengan kotak lama "punya soal
+  // prescreening tapi belum punya template WhatsApp" (pelamarnya tertahan di Lolos CV).
+  const perluLengkap = (b: BarisLowongan) => b.prescreening.tanpaTemplate && b.prescreening.judul.length > 0;
+  const perlu = dibuka.filter(perluLengkap);
+  // Urut kandidat berjalan terbanyak; yang sama tetap dalam urutan nama (sort stabil).
+  const berjalan = dibuka.filter((b) => !perluLengkap(b) && b.berjalan > 0).sort((x, y) => y.berjalan - x.berjalan);
+  const tanpa = dibuka.filter((b) => !perluLengkap(b) && b.berjalan === 0);
+  // Kelompok terlipat ikut terbuka selama ada pencarian — yang cocok tidak boleh tersembunyi.
+  const mencari = cari.trim() !== '';
+  const tanpaTerbuka = bukaTanpa || mencari;
+
   return (
     <>
-      <div className="mt-5 flex flex-wrap items-center gap-3">
-        <div className="relative min-w-[14rem] flex-1">
-          <IconCari className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-zinc-400" />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="relative w-full max-w-[520px]">
+          <IconCari className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-jendela-samar" />
           <input
             value={cari}
             onChange={(e) => setCari(e.target.value)}
             placeholder="Cari lowongan, jenjang, posisi, atau departemen…"
             aria-label="Cari lowongan"
-            className={`${KELAS_ISIAN} w-full pl-9`}
+            className={`${KELAS_ISIAN_JENDELA} w-full pl-9`}
           />
         </div>
-        <button type="button" onClick={() => setBaru(true)} className={kelasTombol('utama', 'sedang')}>
+        <button type="button" onClick={() => setBaru(true)} className={tombolJendela('utama')}>
           Buka lowongan baru
         </button>
       </div>
 
       {baris.length === 0 ? (
-        <div className="mt-4 rounded-xl border border-zinc-200 bg-white p-12 text-center text-meta text-tinta-redup">
-          Belum ada lowongan. Buka satu lewat tombol “Buka lowongan baru”.
+        <div className={`${KELAS_KARTU_HALAMAN} mt-6`}>
+          <KosongHalaman>Belum ada lowongan. Buka satu lewat tombol “Buka lowongan baru”.</KosongHalaman>
         </div>
       ) : tersaring.length === 0 ? (
-        <div className="mt-4 rounded-xl border border-zinc-200 bg-white p-12 text-center text-meta text-tinta-redup">
-          Tidak ada lowongan yang cocok dengan “{cari}”.
+        <div className={`${KELAS_KARTU_HALAMAN} mt-6`}>
+          <KosongHalaman>Tidak ada lowongan yang cocok dengan “{cari}”.</KosongHalaman>
         </div>
       ) : (
-        <div className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-4">
-          {[...dibuka, ...(tampilDitutup ? ditutup : [])].map((b, i) => (
-            <Fragment key={b.id}>
-              {tampilDitutup && i === dibuka.length && (
-                <div className="col-span-full mt-2 flex flex-wrap items-baseline gap-x-2">
-                  <span className="text-meta font-medium text-tinta-redup">Lowongan ditutup</span>
-                  <span className="text-meta text-tinta-redup">
-                    Tidak muncul di pilihan posisi, saringan, maupun daftar Dokumen.
-                  </span>
+        <>
+          {perlu.length > 0 && (
+            <BagianHalaman
+              skala="s05"
+              judul="Perlu dilengkapi"
+              kanan={
+                <span>
+                  <b className="font-bold text-jendela-kurang">{perlu.length}</b> lowongan
+                </span>
+              }
+            >
+              <KisiKartu daftar={perlu} perlu />
+            </BagianHalaman>
+          )}
+          {berjalan.length > 0 && (
+            <BagianHalaman
+              skala="s05"
+              judul="Berjalan"
+              kanan={
+                <span>
+                  <b className="font-bold text-jendela-teks">{berjalan.length}</b> lowongan · urut menurut kandidat berjalan
+                </span>
+              }
+            >
+              <KisiKartu daftar={berjalan} />
+            </BagianHalaman>
+          )}
+          {tanpa.length > 0 && (
+            <BagianHalaman skala="s05" judul="Tanpa kandidat berjalan" kanan={<span>{tanpa.length} lowongan</span>}>
+              {tanpaTerbuka ? (
+                <>
+                  {!mencari && (
+                    <button type="button" onClick={() => setBukaTanpa(false)} aria-expanded className={`${tombolJendela('sekunder')} mb-3`}>
+                      ▾ Sembunyikan {tanpa.length} lowongan
+                    </button>
+                  )}
+                  <KisiKartu daftar={tanpa} />
+                </>
+              ) : (
+                <div className={`${KELAS_KARTU_HALAMAN} px-6 py-5`}>
+                  <button type="button" onClick={() => setBukaTanpa(true)} aria-expanded={false} className={tombolJendela('sekunder')}>
+                    ▸ Tampilkan {tanpa.length} lowongan
+                  </button>
                 </div>
               )}
-              <KartuLowongan b={b} />
-            </Fragment>
-          ))}
-        </div>
+            </BagianHalaman>
+          )}
+          {tampilDitutup && ditutup.length > 0 && (
+            <BagianHalaman
+              skala="s05"
+              judul="Lowongan ditutup"
+              inti="Tidak muncul di pilihan posisi, saringan, maupun daftar Dokumen."
+              kanan={<span>{ditutup.length} lowongan</span>}
+            >
+              <KisiKartu daftar={ditutup} />
+            </BagianHalaman>
+          )}
+        </>
       )}
 
       {ditutup.length > 0 && (
-        <div className="mt-4 text-center">
-          <button
-            type="button"
-            onClick={() => setTampilDitutup((v) => !v)}
-            aria-expanded={tampilDitutup}
-            className="rounded-lg px-3 py-1.5 text-meta text-zinc-600 hover:bg-zinc-100"
-          >
-            {tampilDitutup ? (
-              <span className="font-medium text-brand-700">Sembunyikan lowongan ditutup</span>
-            ) : (
-              <>
-                {ditutup.length} lowongan ditutup tidak ditampilkan ·{' '}
-                <span className="font-medium text-brand-700">Tampilkan</span>
-              </>
-            )}
-          </button>
-        </div>
+        <p className="m-0 mt-5 text-meta text-jendela-abu">
+          {tampilDitutup ? (
+            <button type="button" onClick={() => setTampilDitutup(false)} aria-expanded className="text-jendela-hijau hover:underline">
+              Sembunyikan lowongan ditutup
+            </button>
+          ) : (
+            <>
+              {ditutup.length} lowongan ditutup tidak ditampilkan ·{' '}
+              <button type="button" onClick={() => setTampilDitutup(true)} aria-expanded={false} className="text-jendela-hijau hover:underline">
+                Tampilkan
+              </button>
+            </>
+          )}
+        </p>
       )}
 
       {/* Lamaran tanpa lowongan (26 Oktober 2026, keputusan A3) — satu baris
@@ -179,10 +238,9 @@ export default function LowonganManager({
           `posisi:rapikan` di terminal — perintah yang membuat lowongan dari
           ketikan, bertentangan dengan keputusan 31 Agustus 2026. */}
       {jumlahBelumDipetakan > 0 && (
-        <p className="mt-5 text-meta text-tinta-redup">
-          <span className="tabular-nums font-semibold text-tinta">{jumlahBelumDipetakan}</span> lamaran belum dipetakan ke
-          lowongan ·{' '}
-          <Link href={`/hrd/lamaran?posisi=${POSISI_BELUM_DIPETAKAN}`} className={KELAS_TAUTAN}>
+        <p className="m-0 mt-4 text-meta text-jendela-abu">
+          <span className="tabular-nums">{jumlahBelumDipetakan}</span> lamaran belum dipetakan ke lowongan ·{' '}
+          <Link href={`/hrd/lamaran?posisi=${POSISI_BELUM_DIPETAKAN}`} className="text-jendela-hijau underline hover:text-jendela-hijau-sentuh">
             Lihat di Progress rekrutmen
           </Link>
         </p>
@@ -199,73 +257,93 @@ export default function LowonganManager({
   );
 }
 
-/** Satu lowongan sebagai kartu ringkas (mockup `PL-Lowongan-Ditutup`). */
-function KartuLowongan({ b }: { b: BarisLowongan }) {
+/** Kisi kartu satu kelompok: empat kolom di 1440, celah 14px (mockup H-06). */
+function KisiKartu({ daftar, perlu = false }: { daftar: BarisLowongan[]; perlu?: boolean }) {
+  return (
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-3.5">
+      {daftar.map((b) => (
+        <KartuLowongan key={b.id} b={b} perlu={perlu} />
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Satu lowongan sebagai kartu ringkas (mockup H-06, 28 November 2026 — dulu
+ * `PL-Lowongan-Ditutup`). Isinya tidak berubah; yang berubah bentuknya.
+ * `perlu` = kelompok "Perlu dilengkapi": garis kiri jingga + satu kalimat sebabnya.
+ */
+function KartuLowongan({ b, perlu }: { b: BarisLowongan; perlu: boolean }) {
   const ditutup = b.status === 'DITUTUP';
   const tesMati = b.paket.some((p) => !p.aktif);
   return (
     <div
-      className={`flex flex-col gap-2.5 rounded-xl border p-4 ${
-        ditutup ? 'border-zinc-200 bg-zinc-50' : 'border-zinc-200 bg-white shadow-kartu'
-      }`}
+      className={`flex flex-col rounded-xl border border-jendela-garis-kartu px-4 py-3.5 ${
+        ditutup ? 'bg-jendela-panel' : 'bg-white'
+      } ${perlu ? 'border-l-[3px] border-l-jendela-kurang' : ''}`}
     >
-      <div>
-        <h3 className={`text-dasar font-semibold leading-snug ${ditutup ? 'text-zinc-700' : 'text-tinta'}`}>{b.nama}</h3>
-        <p className="mt-0.5 text-meta text-tinta-redup">
-          {[
-            b.departemen ?? 'departemen belum dipilih',
-            ditutup
-              ? b.closeAt
-                ? `ditutup ${tanggalTampil(b.closeAt)}`
-                : 'ditutup'
-              : b.openAt
-                ? `dibuka sejak ${tanggalTampil(b.openAt)}`
-                : 'tanpa tanggal buka',
-          ].join(' · ')}
-        </p>
-      </div>
+      <h3 className="m-0 font-sans text-dasar font-semibold leading-5 text-jendela-teks">{b.nama}</h3>
+      <p className="m-0 text-meta text-jendela-abu">
+        {[
+          b.departemen ?? 'departemen belum dipilih',
+          ditutup
+            ? b.closeAt
+              ? `ditutup ${tanggalTampil(b.closeAt)}`
+              : 'ditutup'
+            : b.openAt
+              ? `dibuka sejak ${tanggalTampil(b.openAt)}`
+              : 'tanpa tanggal buka',
+        ].join(' · ')}
+      </p>
 
       {!ditutup && (
-        <div className="flex flex-wrap gap-1.5">
+        <div className="mt-2 flex flex-wrap gap-1.5">
           {b.status !== 'BUKA' && (
-            <span className={`${chip} ${b.status === 'LEWAT_TANGGAL' ? 'bg-amber-100 text-amber-800' : 'bg-zinc-100 text-zinc-600'}`}>
+            <span className={`${chip} ${b.status === 'LEWAT_TANGGAL' ? CHIP_AMBER : CHIP_ABU}`}>
               {LABEL_STATUS_LOWONGAN[b.status]}
             </span>
           )}
           {b.prescreening.dipakai && (
-            <span className={`${chip} bg-brand-100 text-brand-800`}>
+            <span className={`${chip} ${CHIP_HIJAU}`}>
               Prescreening lewat {b.prescreening.mode === 'WHATSAPP' ? 'WA' : 'aplikasi'}
             </span>
           )}
           {b.prescreening.dipakai && b.prescreening.tanpaTemplate && (
-            <span className={`${chip} bg-amber-100 text-amber-800`}>template WA belum ada</span>
+            <span className={`${chip} ${CHIP_AMBER}`}>template WA belum ada</span>
           )}
-          <span className={`${chip} ${b.paket.length ? 'bg-brand-100 text-brand-800' : 'bg-zinc-100 text-zinc-600'}`}>
+          <span className={`${chip} ${b.paket.length ? CHIP_HIJAU : CHIP_ABU}`}>
             {b.paket.length ? `Psikotes ${b.paket.length} tes` : 'Tanpa psikotes'}
           </span>
-          {tesMati && <span className={`${chip} bg-amber-100 text-amber-800`}>ada tes dimatikan</span>}
-          {b.ujian.length > 0 && <span className={`${chip} bg-brand-100 text-brand-800`}>Tes teknis</span>}
+          {tesMati && <span className={`${chip} ${CHIP_AMBER}`}>ada tes dimatikan</span>}
+          {b.ujian.length > 0 && <span className={`${chip} ${CHIP_HIJAU}`}>Tes teknis</span>}
         </div>
       )}
 
-      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-2.5">
+      {perlu && (
+        <p className="m-0 mt-1.5 text-meta text-jendela-kurang">Punya soal prescreening tapi belum punya template WhatsApp.</p>
+      )}
+
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-3">
         {ditutup ? (
           b.berjalan > 0 ? (
             <span className="flex flex-wrap items-center gap-2">
-              <span className={`${chip} bg-amber-100 text-amber-800`}>{b.berjalan} kandidat masih berjalan</span>
+              <span className={`${chip} ${CHIP_AMBER}`}>{b.berjalan} kandidat masih berjalan</span>
               <Link href={`/hrd/lamaran?posisi=${encodeURIComponent(b.id)}`} className={`text-meta ${KELAS_TAUTAN}`}>
                 Lihat di Progress rekrutmen
               </Link>
             </span>
           ) : (
-            <span className="text-meta text-tinta-redup">Tidak ada kandidat berjalan</span>
+            <span className="text-meta text-jendela-samar">Tidak ada kandidat berjalan</span>
           )
         ) : (
-          <span className="text-meta text-tinta-redup">
+          <span className={`text-meta ${b.berjalan > 0 ? 'text-jendela-abu' : 'text-jendela-samar'}`}>
             <span className="tabular-nums">{b.berjalan}</span> kandidat berjalan
           </span>
         )}
-        <Link href={`/hrd/pengaturan-lowongan/${b.id}`} className={kelasTombol('sekunder')}>
+        <Link
+          href={`/hrd/pengaturan-lowongan/${b.id}`}
+          className="inline-flex items-center whitespace-nowrap rounded-lg border border-jendela-garis-isian bg-white px-2.5 py-[5px] text-isi font-semibold text-jendela-teks transition hover:bg-jendela-panel"
+        >
           Rincian lowongan
         </Link>
       </div>

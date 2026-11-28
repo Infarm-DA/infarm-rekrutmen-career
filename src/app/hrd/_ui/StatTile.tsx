@@ -62,7 +62,7 @@ export function PageHeader({
   penanda,
 }: {
   judul: string;
-  keterangan?: string;
+  keterangan?: React.ReactNode;
   /**
    * Kata kecil di samping judul, misalnya "penyiapan".
    *
@@ -100,9 +100,10 @@ export function PageHeader({
           <h1 className="m-0 flex flex-wrap items-center gap-2 font-judul text-judul font-bold text-tinta">
             {/* Judul halaman lebih tebal (Montserrat 900, permintaan pemilik 23 November 2026). */}
             <span className="font-black">{judul}</span>
+            {/* Lencana huruf biasa, bukan kapital (mockup halaman 28 November 2026: "Penyiapan"). */}
             {lencana && (
-              <span className="rounded-full bg-brand-100 px-2 py-0.5 font-sans text-label font-semibold uppercase tracking-label text-brand-800">
-                {lencana}
+              <span className="rounded-full bg-jendela-hijau-muda px-[9px] py-0.5 font-sans text-meta font-semibold leading-[18px] text-jendela-hijau">
+                {lencana.charAt(0).toUpperCase() + lencana.slice(1)}
               </span>
             )}
           </h1>
