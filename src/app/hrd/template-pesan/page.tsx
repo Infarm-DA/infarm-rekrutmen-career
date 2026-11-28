@@ -22,6 +22,7 @@ import { Kartu } from '../_ui/Kartu';
 import { Lencana } from '../_ui/Lencana';
 import PenyuntingTemplate, { type TersimpanTampil, type VersiTampil } from './PenyuntingTemplate';
 import type { SumberSalin } from './SalinVersi';
+import DaftarLowonganTemplate, { type ButirLowonganTemplate } from './DaftarLowonganTemplate';
 import { KartuUmum } from './KartuUmum';
 import PenyuntingInterview from './PenyuntingInterview';
 import { naskahEmailInterview } from '@/lib/naskah-interview';
@@ -118,20 +119,22 @@ export default async function TemplatePesanPage({
         lencana="penyiapan"
         keterangan="Bunyi bawaan setiap pesan yang dikirim ke kandidat. Saat mengirim, HRD masih bisa menyunting untuk pengiriman itu saja."
       />
-      <div className="mt-5 grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
-        <nav aria-label="Jenis pesan" className="flex flex-col gap-1">
-          <span className="px-3 pb-1 text-meta font-medium text-tinta-redup">Jenis pesan</span>
+      {/* items-start: tanpa itu kolom kanan ikut setinggi kolom terpanjang dan
+          kartu penyunting meregang, mendorong pratinjau jauh ke bawah (H-10). */}
+      <div className="mt-5 grid items-start gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
+        <nav aria-label="Jenis pesan" className="flex flex-col">
+          <span className="mb-2 text-meta font-semibold text-jendela-abu">Jenis pesan</span>
           {jenisTampil.map((j) => (
             <Link
               key={j.kunci}
               href={`/hrd/template-pesan?tab=${j.kunci}`}
               aria-current={j.kunci === tab ? 'page' : undefined}
-              className={`flex flex-col gap-0.5 rounded-[10px] border px-3 py-2.5 text-tinta no-underline hover:bg-zinc-50 hover:text-tinta ${
-                j.kunci === tab ? 'border-brand-600 bg-white' : 'border-transparent'
+              className={`flex flex-col rounded-xl border p-3 text-jendela-teks no-underline hover:text-jendela-teks ${
+                j.kunci === tab ? 'border-jendela-hijau bg-jendela-kartu-aktif' : 'border-transparent hover:bg-jendela-panel'
               }`}
             >
-              <strong className="text-isi">{j.judul}</strong>
-              <span className="text-meta text-tinta-redup">{j.keterangan}</span>
+              <strong className="text-dasar font-bold">{j.judul}</strong>
+              <span className="text-meta text-jendela-abu">{j.keterangan}</span>
             </Link>
           ))}
         </nav>
@@ -204,74 +207,58 @@ async function TabPrescreening({ pilih, tampilDitutup }: { pilih?: string; tampi
     }));
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[260px_minmax(0,1fr)]">
+    <div className="grid items-start gap-4 xl:grid-cols-[250px_minmax(0,1fr)]">
       <Kartu className="h-fit p-3">
-        <p className="px-1 pb-2 text-meta font-medium text-tinta-redup">Template prescreening</p>
+        <p className="m-0 text-meta font-semibold text-jendela-abu">Template prescreening</p>
         {lowongan.length === 0 ? (
-          <p className="px-1 text-meta text-tinta-redup">
+          <p className="mt-2 text-meta text-tinta-redup">
             Belum ada lowongan dengan prescreening lewat WhatsApp. Mode prescreening dipilih di Pengaturan lowongan →
             Rincian lowongan.
           </p>
         ) : (
-          <ul className="flex flex-col gap-1.5">
-            {lowongan.map((l) => {
+          <DaftarLowonganTemplate
+            terpilihId={terpilih?.id ?? null}
+            butir={lowongan.map((l): ButirLowonganTemplate => {
               const versi = versiPer.get(l.id) ?? [];
               const aktif = versi.filter((v) => v.aktif).length;
               const ada = aktif > 0;
               const tutup = ditutup.includes(l);
               const diLolosCv = lolosCvPer.get(l.id) ?? 0;
               // Uji akhir 21 Nov 2026 (T03): lowongan tanpa form prescreening dan tanpa template memang
-              // TIDAK memakai prescreening — label netral, bukan amber "belum bisa dikirimi".
+              // TIDAK memakai prescreening — label netral, bukan "belum bisa dikirimi".
               const tanpaPrescreening = versi.length === 0 && !(ringkasPer.get(l.id)?.prescreening.length ?? 0);
-              return (
-                <li key={l.id}>
-                  <Link
-                    href={`/hrd/template-pesan?tab=prescreening&lowongan=${l.id}`}
-                    aria-current={terpilih?.id === l.id ? 'true' : undefined}
-                    className={`flex items-start justify-between gap-2 rounded-[10px] border px-3 py-2.5 text-isi text-tinta no-underline hover:text-tinta ${
-                      terpilih?.id === l.id ? 'border-brand-600 bg-brand-50' : 'border-zinc-200 bg-white hover:bg-zinc-50'
-                    }`}
-                  >
-                    <span className="min-w-0">
-                      <strong className="block">{sebutanLowongan(l)}</strong>
-                      <span className={`block text-meta ${ada || tanpaPrescreening ? 'text-tinta-redup' : 'text-amber-800'}`}>
-                        {ada
-                          ? `${aktif} versi aktif${versi.length > aktif ? ` · ${versi.length - aktif} nonaktif` : ''}`
-                          : tanpaPrescreening
-                            ? 'tidak memakai prescreening (template baru membuatnya memakai)'
-                            : versi.length > 0
-                              ? 'tidak ada versi aktif, belum bisa dikirimi prescreening'
-                              : 'belum ada template, belum bisa dikirimi prescreening'}
-                      </span>
-                      {tutup && (
-                        <span className="block text-meta text-tinta-redup">
-                          {diLolosCv > 0 ? `${diLolosCv} kandidat masih di Lolos CV` : 'tidak ada kandidat di Lolos CV'}
-                        </span>
-                      )}
-                    </span>
-                    {tutup && <Lencana nada="netral">ditutup</Lencana>}
-                  </Link>
-                </li>
-              );
+              return {
+                id: l.id,
+                nama: sebutanLowongan(l),
+                keadaan: ada
+                  ? `${aktif} versi aktif${versi.length > aktif ? ` · ${versi.length - aktif} nonaktif` : ''}`
+                  : tanpaPrescreening
+                    ? 'tidak memakai prescreening (template baru membuatnya memakai)'
+                    : versi.length > 0
+                      ? 'tidak ada versi aktif, belum bisa dikirimi prescreening'
+                      : 'belum ada template, belum bisa dikirimi prescreening',
+                kurang: !ada && !tanpaPrescreening,
+                ditutup: tutup ? (diLolosCv > 0 ? `${diLolosCv} kandidat masih di Lolos CV` : 'tidak ada kandidat di Lolos CV') : null,
+              };
             })}
-          </ul>
+          />
         )}
         {(tampilDitutup ? ditutup.length > 0 : tersembunyi > 0) && (
           <Link
             href={`/hrd/template-pesan?tab=prescreening${pilih ? `&lowongan=${encodeURIComponent(pilih)}` : ''}${tampilDitutup ? '' : '&ditutup=1'}`}
-            className="mt-2 block rounded-lg px-1 py-1 text-meta text-zinc-600 no-underline hover:bg-zinc-50"
+            className="mt-2 block text-meta text-jendela-abu no-underline hover:text-jendela-abu"
           >
             {tampilDitutup ? (
-              <span className="font-medium text-brand-700">Sembunyikan lowongan ditutup</span>
+              <span className="text-jendela-hijau underline">Sembunyikan lowongan ditutup</span>
             ) : (
               <>
                 {tersembunyi} lowongan ditutup tanpa kandidat di Lolos CV tidak ditampilkan ·{' '}
-                <span className="font-medium text-brand-700">Tampilkan</span>
+                <span className="text-jendela-hijau underline">Tampilkan</span>
               </>
             )}
           </Link>
         )}
-        <p className="mt-2 px-1 text-meta text-tinta-redup">
+        <p className="m-0 mt-1 text-meta text-jendela-samar">
           Tidak ada template umum. Lowongan lewat aplikasi tidak tampil di sini.
         </p>
       </Kartu>
@@ -324,7 +311,7 @@ async function TabUmum({ jenis }: { jenis: 'PSIKOTES' | 'PENOLAKAN' | 'UJIAN' })
   };
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[260px_minmax(0,1fr)]">
+    <div className="grid items-start gap-4 xl:grid-cols-[250px_minmax(0,1fr)]">
       <KartuUmum
         judul={
           jenis === 'PSIKOTES'

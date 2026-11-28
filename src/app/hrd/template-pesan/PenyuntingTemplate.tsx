@@ -3,6 +3,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { Kartu } from '../_ui/Kartu';
+import { KELAS_JUDUL_BAGIAN_S05 } from '../_ui/PolaHalaman';
 import { Lencana } from '../_ui/Lencana';
 import { SaklarSegmen } from '../_ui/SaklarSegmen';
 import { kelasTombol } from '../_ui/Tombol';
@@ -95,7 +96,8 @@ const fmtWaktu = (iso: string) =>
     timeZone: 'Asia/Jakarta',
   }).format(new Date(iso));
 
-const labelBagian = 'text-meta font-medium text-tinta-redup';
+/** Label bagian 12/600 abu (pola halaman, mockup H-10). */
+const labelBagian = 'text-meta font-semibold text-jendela-abu';
 
 /** Versi yang sedang dibuka: id tersimpan, atau draf versi baru. */
 type PilihVersi = string | 'BARU';
@@ -402,13 +404,13 @@ export default function PenyuntingTemplate({
       : 'kandidat barunya melewati prescreening ke tahap berikutnya';
 
   return (
-    <div className="grid gap-4 2xl:grid-cols-[minmax(0,1fr)_minmax(0,360px)]">
+    <div className="grid items-start gap-4 2xl:grid-cols-[minmax(0,1fr)_minmax(0,360px)]">
       <Kartu className="p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="m-0 font-judul text-judul-modal font-bold text-tinta">
+          <h2 className={KELAS_JUDUL_BAGIAN_S05}>
             {JUDUL_JENIS[jenis]} — {sasaran}
             {pakaiVersi && mulai && (
-              <span className="font-normal text-tinta-redup">
+              <span className="font-sans font-medium text-jendela-abu">
                 {' '}
                 · {versi ? sebutanVersi(versi) : `Versi ${hurufBaru} (baru)`}
               </span>
@@ -821,7 +823,7 @@ export default function PenyuntingTemplate({
         )}
       </Kartu>
 
-      <Kartu className="h-fit p-5 2xl:sticky 2xl:top-20">
+      <Kartu className="h-fit !bg-jendela-hijau-muda p-5 2xl:sticky 2xl:top-20">
         <p className={labelBagian}>Pratinjau · kandidat contoh</p>
         {mulai ? (
           <>

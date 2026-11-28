@@ -98,7 +98,7 @@ export default function PenyuntingInterview({
 
   return (
     <>
-      <div className={kanal === 'EMAIL' ? 'grid gap-4 xl:grid-cols-[260px_minmax(0,1fr)]' : 'hidden'}>
+      <div className={kanal === 'EMAIL' ? 'grid items-start gap-4 xl:grid-cols-[250px_minmax(0,1fr)]' : 'hidden'}>
         <KartuUmum
           judul="Template undangan interview"
           dipakai="dipakai semua lowongan"
@@ -117,7 +117,7 @@ export default function PenyuntingInterview({
           saklar={saklar}
         />
       </div>
-      <div className={kanal === 'WHATSAPP' ? 'grid gap-4 xl:grid-cols-[260px_minmax(0,1fr)]' : 'hidden'}>
+      <div className={kanal === 'WHATSAPP' ? 'grid items-start gap-4 xl:grid-cols-[250px_minmax(0,1fr)]' : 'hidden'}>
         <KartuUmum
           judul="Template undangan interview"
           dipakai="dipakai semua lowongan"

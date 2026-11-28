@@ -21,7 +21,7 @@ export function KartuUmum({
 }) {
   return (
     <Kartu className="h-fit p-3">
-      <p className="px-1 pb-2 text-meta font-medium text-tinta-redup">{judul}</p>
+      <p className="m-0 px-1 pb-2 text-meta font-semibold text-jendela-abu">{judul}</p>
       <div className="flex items-start justify-between gap-2 rounded-[10px] border border-brand-600 bg-brand-50 px-3 py-2.5 text-isi">
         <span>
           <strong className="block">Umum</strong>
