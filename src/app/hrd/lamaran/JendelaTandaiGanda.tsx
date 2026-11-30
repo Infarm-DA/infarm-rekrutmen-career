@@ -119,7 +119,7 @@ export function JendelaTandaiGanda({
         <p className="m-0 rounded-[10px] bg-zinc-50 px-4 py-3.5 text-justify text-[13.5px] leading-relaxed text-zinc-700">
           Lamaran {tgl(it.receivedAt)} disimpan utuh, tetapi hilang dari tab kerja dan dari semua angka statistik.
           {adaLink ? ' Link yang masih hidup di lamaran ini dibuat kedaluwarsa.' : ''} Tidak ada pesan yang dikirim ke kandidat.
-          Tanda ini bisa dibatalkan kapan saja dari daftar &ldquo;Lamaran lain&rdquo; di Detail kandidat lamaran utama.
+          Tanda ini bisa dibatalkan kapan saja dari bagian &ldquo;Riwayat lamaran kandidat ini&rdquo; di Detail kandidat lamaran utama.
         </p>
 
         {galat && <p className="m-0 rounded-[10px] bg-rose-50 p-3 text-[13px] text-rose-700">{galat}</p>}

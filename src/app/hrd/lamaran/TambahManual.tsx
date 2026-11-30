@@ -944,10 +944,15 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
               </li>
             ))}
           </ul>
-          <p className="mt-2">
-            “Pakai lamaran ini” meneruskan lamaran yang sudah ada ke tahap yang dipilih. Nama dan
-            email yang baru diketik diabaikan, dan catatan lamanya tidak dihapus.
-          </p>
+          {/* Penjelasnya ikut syarat tombolnya (30 November 2026): di tahap Inbox tombol
+              "Pakai lamaran ini" tidak ada, dan kalimat tentang tombol yang tidak tampil
+              membuat orang mencarinya. */}
+          {tahap !== 'BELUM_SCREENING' && (
+            <p className="mt-2">
+              “Pakai lamaran ini” meneruskan lamaran yang sudah ada ke tahap yang dipilih. Nama dan
+              email yang baru diketik diabaikan, dan catatan lamanya tidak dihapus.
+            </p>
+          )}
           <button
             onClick={() => mintaSimpan({ paksa: true })}
             disabled={busy}

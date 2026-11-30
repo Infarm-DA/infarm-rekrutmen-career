@@ -332,7 +332,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   if (!lamaran) return NextResponse.json({ message: 'Lamaran tidak ditemukan.' }, { status: 404 });
   // Lamaran GANDA tidak bisa diproses apa pun selain dibatalkan tandanya (27 Nov 2026).
   if (lamaran.status === ApplicationStatus.GANDA && body.action !== 'BATAL_GANDA') {
-    return NextResponse.json({ message: 'Lamaran ini bertanda ganda. Batalkan tandanya dulu (Detail kandidat lamaran utama → Lamaran lain).' }, { status: 409 });
+    return NextResponse.json({ message: 'Lamaran ini bertanda ganda. Batalkan tandanya dulu (Detail kandidat lamaran utama → Riwayat lamaran kandidat ini → Batalkan tanda ganda).' }, { status: 409 });
   }
 
   /**

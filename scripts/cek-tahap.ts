@@ -2881,6 +2881,10 @@ console.log('\nLamaran ganda — calon utama, syarat, pernah melamar:');
   // Bagian "Lamaran lain dari kandidat ini" DIBUANG — satu bagian saja, tindakannya di baris tautan.
   const llR = readFileSync('src/app/hrd/lamaran/LamaranList.tsx', 'utf8');
   sesuai('Detail kandidat: bagian "Lamaran lain" tidak ada lagi', llR.includes('Lamaran lain dari kandidat ini') || llR.includes('Satu orang boleh melamar beberapa posisi'), false);
+  // Uji tangan 28 Nov 2026: jendela tandai & pesan server masih menyebut "Lamaran lain".
+  const jtg = readFileSync('src/app/hrd/lamaran/JendelaTandaiGanda.tsx', 'utf8');
+  const rlg = readFileSync('src/app/api/hrd/lamaran/[id]/route.ts', 'utf8');
+  sesuai('pembatalan ganda menyebut "Riwayat lamaran kandidat ini", bukan "Lamaran lain"', [jtg, rlg].every((t) => t.includes('Riwayat lamaran kandidat ini') && !t.includes('Lamaran lain&rdquo;') && !t.includes('→ Lamaran lain)')), true);
   // U1: link psikotes kedua — orang sama + posisi sama + lamaran lain berjalan & memegang sesi.
   const psi = { sesiId: 's1', selesai: 0, total: 3, pada: null };
   sesuai('U1: posisi sama, lamaran lain di Psikotes memegang link → ditolak', lamaranPemegangLink(kData, [l('a', 'PSIKOTES', a.receivedAt, { psikotes: psi })])?.id, 'a');
