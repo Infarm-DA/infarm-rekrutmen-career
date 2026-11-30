@@ -24,8 +24,11 @@ import { resolve } from 'node:path';
 import { chromium, type Page } from 'playwright-core';
 
 const TAB = ['BELUM_SCREENING', 'LOLOS_CV', 'PSIKOTES', 'INTERVIEW', 'OFFERING', 'BERGABUNG', 'CADANGAN', 'MENGUNDURKAN_DIRI', 'TIDAK_LOLOS'];
-/** Butir yang LANGSUNG bertindak (menulis) — tidak pernah diklik di uji ini. */
-const JANGAN = /Lihat link|Batalkan|Buat link|Tandai tidak hadir|Cek balasan|Buka antrean|Hitung ulang|Hapus|Buka lamaran|Buka sesi|Buka di tab|Unduh|Salin/i;
+/**
+ * Butir yang LANGSUNG bertindak (menulis) — tidak pernah diklik di uji ini. "Link tes…"
+ * ikut: jendelanya mencatat LIHAT_LINK di review_logs begitu dibuka (30 Nov 2026).
+ */
+const JANGAN = /Lihat link|Link tes|Batalkan|Buat link|Tandai tidak hadir|Cek balasan|Buka antrean|Hitung ulang|Hapus|Buka lamaran|Buka sesi|Buka di tab|Unduh|Salin/i;
 
 type Catat = { langkah: string; ok: boolean; ket?: string };
 const catat: Catat[] = [];
