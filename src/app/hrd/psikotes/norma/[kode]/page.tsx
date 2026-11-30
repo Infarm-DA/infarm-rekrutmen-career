@@ -22,7 +22,9 @@ import { Kartu } from '../../../_ui/Kartu';
 import { Lencana } from '../../../_ui/Lencana';
 import { ChipSaring } from '../../../_ui/Chip';
 import { polaDiscTanpaRumus } from '@/lib/kelengkapan-psikotes';
-import { KELAS_TABEL } from '../../../_ui/Tabel';
+import { KELAS_KEPALA_POLA, KELAS_TABEL } from '../../../_ui/Tabel';
+import { KELAS_JUDUL_BAGIAN_S05 } from '../../../_ui/PolaHalaman';
+import InfoTekan from '../../../_ui/InfoTekan';
 import { KELAS_TAUTAN } from '../../../_ui/Isian';
 import SubTabHalaman from '../../../_ui/SubTabHalaman';
 import NormaPanel from './NormaPanel';
@@ -130,16 +132,20 @@ export default async function NormaPage({
     });
   const jumlahBerkas = kodeNorma ? SPEK_NORMA[kodeNorma].berkas.length : 0;
 
+  // Pola halaman (mockup H-12, 30 November 2026): baris "Berlaku" dipendekkan ke versi & tanggal;
+  // asal versi dan status tinjauan psikolog pindah ke ⓘ — isinya sama, tidak ada yang dibuang.
   const keteranganVersi = [
     aktif
-      ? `norma versi ${aktif.version} · ${formatDateTime(aktif.effectiveFrom ?? aktif.createdAt)} WIB · ${sebutanAsal(aktif.asal)} · ${sebutanTinjauan(aktif)}`
+      ? `norma versi ${aktif.version} · ${formatDateTime(aktif.effectiveFrom ?? aktif.createdAt)} WIB`
       : kodeNorma
         ? 'belum ada norma berlaku'
         : 'tanpa tabel norma (ipsatif)',
-    tafsirAktif
-      ? `tafsir versi ${tafsirAktif.versi} · ${formatDateTime(tafsirAktif.createdAt)} WIB · ${sebutanAsalTafsir(tafsirAktif.asal)} · ${sebutanTinjauan(tafsirAktif)}`
-      : 'belum ada versi tafsir',
-  ].join('  —  ');
+    tafsirAktif ? `tafsir versi ${tafsirAktif.versi} · ${formatDateTime(tafsirAktif.createdAt)} WIB` : 'belum ada versi tafsir',
+  ].join(' · ');
+  const rincianVersi = [
+    aktif ? `Norma versi ${aktif.version}: ${sebutanAsal(aktif.asal)} · ${sebutanTinjauan(aktif)}.` : null,
+    tafsirAktif ? `Tafsir versi ${tafsirAktif.versi}: ${sebutanAsalTafsir(tafsirAktif.asal)} · ${sebutanTinjauan(tafsirAktif)}.` : null,
+  ].filter((x): x is string => x !== null);
 
   return (
     <div className="space-y-4">
@@ -149,7 +155,23 @@ export default async function NormaPage({
         </Link>{' '}
         / {def.name} / Norma & tafsir
       </p>
-      <PageHeader judul={`Norma & tafsir ${def.name}`} keterangan={`Berlaku: ${keteranganVersi}`} />
+      <PageHeader
+        judul={`Norma & tafsir ${def.name}`}
+        keterangan={
+          <>
+            Berlaku: {keteranganVersi}
+            {rincianVersi.length > 0 && (
+              <InfoTekan label="Asal & tinjauan versi">
+                {rincianVersi.map((r) => (
+                  <span key={r} className="block">
+                    {r}
+                  </span>
+                ))}
+              </InfoTekan>
+            )}
+          </>
+        }
+      />
 
       {jalan && jalan.sisa > 0 && (
         <JalanHitungUlang
@@ -289,7 +311,7 @@ export default async function NormaPage({
                 <thead>
                   <tr>
                     {['Hitung ulang', 'Oleh · kapan', 'Versi asal → baru', 'Rentang selesai dikerjakan', 'Jumlah', 'Hasil yang sudah dikirim ke user'].map((k) => (
-                      <th key={k} className={KELAS_TABEL.kepala}>
+                      <th key={k} className={`${KELAS_KEPALA_POLA} px-3`}>
                         {k}
                       </th>
                     ))}
@@ -331,7 +353,7 @@ export default async function NormaPage({
             </Kartu>
           )}
 
-          <h2 className="text-dasar font-semibold text-tinta">Versi tafsir</h2>
+          <h2 className={KELAS_JUDUL_BAGIAN_S05}>Versi tafsir</h2>
           {tafsir.length === 0 ? (
             <Kartu className="p-4 text-isi text-tinta-redup">
               Belum ada versi tafsir. Jalankan <code>npm run tafsir:awal</code>.
@@ -342,7 +364,7 @@ export default async function NormaPage({
                 <thead>
                   <tr>
                     {['Versi', 'Asal', 'Oleh · kapan', 'Alasan', 'Ditinjau psikolog', 'Dipakai hasil', 'Berkas repo', ...(bolehUbah ? ['Unduh'] : [])].map((k) => (
-                      <th key={k} className={KELAS_TABEL.kepala}>
+                      <th key={k} className={`${KELAS_KEPALA_POLA} px-3`}>
                         {k}
                       </th>
                     ))}
@@ -398,14 +420,14 @@ export default async function NormaPage({
 
           {kodeNorma && (
             <>
-              <h2 className="text-dasar font-semibold text-tinta">Versi norma</h2>
+              <h2 className={KELAS_JUDUL_BAGIAN_S05}>Versi norma</h2>
               <Kartu className="overflow-x-auto">
                 <table className={`${KELAS_TABEL.tabel} min-w-[900px]`}>
                   <thead>
                     <tr>
                       {/* Kolom Unduh hanya untuk admin (K5, 22 Oktober 2026) — route-nya juga. */}
                       {['Versi', 'Asal', 'Oleh · kapan', 'Alasan', 'Ditinjau psikolog', 'Dipakai hasil', 'Berkas repo', ...(bolehUbah ? ['Unduh'] : [])].map((k) => (
-                        <th key={k} className={KELAS_TABEL.kepala}>
+                        <th key={k} className={`${KELAS_KEPALA_POLA} px-3`}>
                           {k}
                         </th>
                       ))}

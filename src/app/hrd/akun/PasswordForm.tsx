@@ -6,6 +6,7 @@ import { kelasTombol } from '../_ui/Tombol';
 import { KELAS_ISIAN, KELAS_LABEL } from '../_ui/Isian';
 import { useSiap } from '@/app/_ui/useSiap';
 import { fetchAtauGagal } from '@/lib/fetch-aman';
+import { KELAS_KARTU_HALAMAN } from '../_ui/pola-kelas';
 
 /** Ganti password sendiri. Password lama wajib diisi dan diperiksa di server. */
 export default function PasswordForm() {
@@ -59,7 +60,8 @@ export default function PasswordForm() {
     <form
       method="post"
       onSubmit={submit}
-      className="max-w-md space-y-4 rounded-xl border border-zinc-100 bg-white shadow-kartu p-5"
+      // Kartu pola halaman (mockup H-17, 30 November 2026).
+      className={`${KELAS_KARTU_HALAMAN} max-w-md space-y-4 px-6 py-5`}
     >
       <div>
         <label className={label} htmlFor="currentPassword">Password sekarang</label>

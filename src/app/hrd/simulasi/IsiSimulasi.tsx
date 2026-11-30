@@ -9,6 +9,7 @@ import {
   periksaKodeSimulasi,
 } from '@/lib/simulasi-soal';
 import SimulasiPanel from './SimulasiPanel';
+import InfoTekan from '../_ui/InfoTekan';
 
 
 /**
@@ -82,9 +83,10 @@ export default async function IsiSimulasi() {
     <div>
       {/* Judulnya dari halaman Psikotes (Tahap H4) — judul kedua di sini membuat
           halaman berjudul dua kali. */}
+      {/* Pola halaman (mockup H-15, 30 November 2026): satu kalimat, sisanya di ⓘ. */}
       <p className="max-w-baca text-isi text-tinta-redup">
-        Kerjakan tesnya sendiri, persis seperti kandidat. Tidak ada yang dikirim ke siapa pun, dan hasilnya
-        tidak dinilai.
+        Kerjakan tesnya sendiri, persis seperti kandidat.
+        <InfoTekan label="Tentang simulasi">Tidak ada yang dikirim ke siapa pun, dan hasilnya tidak dinilai.</InfoTekan>
       </p>
 
       <SimulasiPanel

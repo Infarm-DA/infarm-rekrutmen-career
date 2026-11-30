@@ -5,6 +5,7 @@ import UserManager from './UserManager';
 import { KontakHrdKartu } from './KontakHrdKartu';
 import { PageHeader } from '../_ui/StatTile';
 import { BagianHalaman, KELAS_KARTU_HALAMAN } from '../_ui/PolaHalaman';
+import InfoTekan from '../_ui/InfoTekan';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,22 +24,28 @@ export default async function PenggunaPage() {
 
   return (
     <div>
+      {/* Pola halaman (mockup H-16, 30 November 2026): kepala satu kalimat; sisanya di ⓘ —
+          dipindah, bukan dibuang. */}
       <PageHeader
         judul="Pengguna"
-        keterangan="Akun yang bisa masuk ke dashboard HRD. Kandidat tidak punya akun."
+        keterangan={
+          <>
+            Akun yang bisa masuk ke dashboard HRD.
+            <InfoTekan label="Tentang akun">
+              Kandidat tidak punya akun. Menonaktifkan akun berlaku seketika, termasuk untuk orang yang
+              sedang membuka aplikasi. Mengganti password tidak memutus sesi yang sedang berjalan.
+            </InfoTekan>
+          </>
+        }
       />
 
-      <div className="mt-6">
+      <div className="mt-8">
         <UserManager users={users} currentUserId={admin.id} />
       </div>
 
-      <p className="mt-6 text-meta text-tinta-redup">
-        Menonaktifkan akun berlaku seketika, termasuk untuk orang yang sedang membuka aplikasi.
-        Mengganti password tidak memutus sesi yang sedang berjalan.
-      </p>
-
       {/* Kontak tim rekrutmen (25 November 2026) — admin saja, seperti seluruh halaman ini. */}
       <BagianHalaman
+        skala="s05"
         judul="Kontak tim rekrutmen"
         inti="Tampil untuk kandidat dan user di halaman link yang sudah tidak berlaku atau tidak bisa dibuka."
       >

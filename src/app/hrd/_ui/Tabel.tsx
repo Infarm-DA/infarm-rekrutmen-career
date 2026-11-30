@@ -26,6 +26,15 @@ export const KELAS_TABEL = {
   selPakem: 'border-b border-zinc-100 px-3 py-3.5 align-top text-dasar',
 } as const;
 
+/**
+ * Kepala kolom POLA HALAMAN (28–30 November 2026): huruf biasa 12/600 abu, tanpa latar — sama
+ * dengan kepala tabel Psikotes · Tes (H-11). Jarak kiri-kanan ditambah pemakainya menurut sel
+ * tabelnya sendiri. Konstanta tersendiri (bukan kunci KELAS_TABEL) supaya tidak ikut terbawa
+ * ke halaman yang tidak memakainya.
+ */
+export const KELAS_KEPALA_POLA =
+  'whitespace-nowrap border-b border-jendela-garis-kepala py-3 text-left text-meta font-semibold text-jendela-abu';
+
 export function KepalaKolom({
   children,
   className = '',

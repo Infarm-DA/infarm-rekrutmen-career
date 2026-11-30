@@ -15,7 +15,8 @@ import { Tombol } from '../../_ui/Tombol';
 import { Lencana } from '../../_ui/Lencana';
 import { KotakPeringatan } from '../../_ui/KotakPeringatan';
 import { KELAS_ISIAN, KELAS_LABEL } from '../../_ui/Isian';
-import { KELAS_KARTU } from '../../_ui/Kartu';
+import { KELAS_JUDUL_BAGIAN_S05, KELAS_KARTU_HALAMAN } from '../../_ui/pola-kelas';
+import InfoTekan from '../../_ui/InfoTekan';
 import { GambarDiperbesar } from '../../_ui/GambarDiperbesar';
 
 /**
@@ -136,8 +137,12 @@ export default function BankSoalCfit({
     <div className="flex flex-col gap-3.5">
       {/* Kepala: judul + lencana · saklar kunci · versi baru (dikunci) */}
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="m-0 font-judul text-judul font-black text-tinta">{judul}</h1>
+        {/* Pola halaman (mockup H-13, 30 November 2026): judul 24/700; catatan di bawah judul pindah ke ⓘ. */}
+        <h1 className="m-0 font-judul text-judul font-bold text-tinta">{judul}</h1>
         <Lencana nada="hijau">{ringkas}</Lencana>
+        <InfoTekan label="Yang bisa diubah">
+          Soal tidak bisa ditambah atau diubah sampai ada tabel IQ baru dari psikolog. Yang bisa diganti hanya gambarnya.
+        </InfoTekan>
         <span className="flex-auto" />
         {bank === 'ASLI' && (
           <button
@@ -179,10 +184,6 @@ export default function BankSoalCfit({
       </div>
       {kunciGalat && <p className="m-0 text-meta text-rose-700">{kunciGalat}</p>}
       {kabar && <p className="m-0 text-isi text-brand-800">{kabar}</p>}
-
-      <p className="m-0 text-meta text-tinta-redup">
-        Soal tidak bisa ditambah atau diubah sampai ada tabel IQ baru dari psikolog. Yang bisa diganti hanya gambarnya.
-      </p>
 
       {!tabelSiap ? (
         <KotakPeringatan className="px-3.5 py-3 text-isi">
@@ -241,9 +242,9 @@ export default function BankSoalCfit({
       {kelompok.map((b) => {
         const isi = soal.filter((s) => s.bagian === b.nomor);
         return (
-          <section key={b.nomor} className={`${KELAS_KARTU} flex flex-col gap-3 p-[18px]`}>
+          <section key={b.nomor} className={`${KELAS_KARTU_HALAMAN} flex flex-col gap-3 p-[18px]`}>
             <div className="flex flex-wrap items-center gap-2.5">
-              <h2 className="m-0 flex-auto font-judul text-[16px] font-bold text-tinta">
+              <h2 className={`${KELAS_JUDUL_BAGIAN_S05} flex-auto`}>
                 Bagian {b.nomor} · {b.label}
                 {bank === 'CONTOH' && <span className="font-normal text-tinta-redup"> — soal contoh</span>}
               </h2>

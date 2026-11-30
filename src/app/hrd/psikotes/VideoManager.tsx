@@ -6,10 +6,13 @@ import { useRouter } from 'next/navigation';
 import type { NadaLencana } from '@/lib/lencana';
 import type { KunciVideo } from '@/lib/video-instruksi';
 import { periksaTautanVideo } from '@/lib/video-youtube';
-import { Kartu } from '../_ui/Kartu';
+import { KELAS_JUDUL_BAGIAN_S05, KELAS_KARTU_HALAMAN } from '../_ui/pola-kelas';
 import { Lencana } from '../_ui/Lencana';
 import { Tombol } from '../_ui/Tombol';
-import { KELAS_ISIAN, KELAS_LABEL } from '../_ui/Isian';
+import { KELAS_ISIAN } from '../_ui/Isian';
+
+/** Kepala kolom pola halaman: huruf biasa 12/600 abu (sama dengan tabel Psikotes · Tes). */
+const KEPALA = 'text-meta font-semibold text-jendela-abu';
 
 export type BarisVideo = {
   kunci: KunciVideo;
@@ -77,11 +80,12 @@ export default function VideoManager({ baris, bolehUbah }: { baris: BarisVideo[]
 
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
-      <Kartu className="overflow-hidden">
-        <div className="hidden gap-3.5 border-b border-zinc-200 bg-zinc-50 px-4 py-2.5 md:grid md:grid-cols-[minmax(180px,240px)_minmax(0,1fr)_minmax(180px,260px)]">
-          <span className={KELAS_LABEL}>Video</span>
-          <span className={KELAS_LABEL}>Link YouTube</span>
-          <span className={KELAS_LABEL}>Yang diputar sekarang</span>
+      {/* Pola halaman (mockup H-14, 30 November 2026): kartu & kepala kolom huruf biasa tanpa latar. */}
+      <div className={`${KELAS_KARTU_HALAMAN} overflow-hidden`}>
+        <div className="hidden gap-3.5 border-b border-jendela-garis-kepala px-4 py-3 md:grid md:grid-cols-[minmax(180px,240px)_minmax(0,1fr)_minmax(180px,260px)]">
+          <span className={KEPALA}>Video</span>
+          <span className={KEPALA}>Link YouTube</span>
+          <span className={KEPALA}>Yang diputar sekarang</span>
         </div>
         {baris.map((b) => {
           const h = periksaTautanVideo(isian[b.kunci]);
@@ -151,10 +155,10 @@ export default function VideoManager({ baris, bolehUbah }: { baris: BarisVideo[]
             </>
           )}
         </div>
-      </Kartu>
+      </div>
       <aside>
-        <Kartu className="p-4 text-isi text-tinta">
-          <span className={KELAS_LABEL}>Syarat video</span>
+        <div className={`${KELAS_KARTU_HALAMAN} px-5 py-4 text-isi text-tinta`}>
+          <h3 className={KELAS_JUDUL_BAGIAN_S05}>Syarat video</h3>
           <ul className="mt-2 list-disc space-y-1.5 pl-5">
             <li>
               Diunggah di <strong>channel khusus rekrutmen</strong> dengan status <strong>&quot;Tidak publik&quot;</strong>.
@@ -166,7 +170,7 @@ export default function VideoManager({ baris, bolehUbah }: { baris: BarisVideo[]
             <li>Link Google Drive ditolak.</li>
             <li>Kosong = diputar dari berkas Supabase kalau ada, dan itu memakan kuota pengiriman data.</li>
           </ul>
-        </Kartu>
+        </div>
       </aside>
     </div>
   );

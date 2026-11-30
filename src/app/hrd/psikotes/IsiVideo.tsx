@@ -6,6 +6,7 @@ import { daftarTautanVideo } from '@/lib/video-tautan';
 import { idYoutubeDari, pilihSumberVideo } from '@/lib/video-youtube';
 import { KotakPeringatan } from '../_ui/KotakPeringatan';
 import VideoManager, { type BarisVideo } from './VideoManager';
+import { BagianHalaman } from '../_ui/PolaHalaman';
 
 /**
  * Psikotes → Video instruksi (Tahap H4, 25 Oktober 2026; mockup `PS-Video`).
@@ -69,7 +70,10 @@ export default async function IsiVideo({ bolehUbah }: { bolehUbah: boolean }) {
           Penyimpanan Supabase belum diatur di server ini, jadi video tanpa link YouTube tampil tanpa video.
         </p>
       )}
-      <VideoManager baris={data} bolehUbah={bolehUbah && terbaca} />
+      {/* Pola halaman (mockup H-14, 30 November 2026): judul bagian skala S-05. */}
+      <BagianHalaman skala="s05" className="" judul="Link video">
+        <VideoManager baris={data} bolehUbah={bolehUbah && terbaca} />
+      </BagianHalaman>
     </div>
   );
 }

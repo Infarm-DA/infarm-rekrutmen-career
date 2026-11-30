@@ -5,6 +5,8 @@ import { useState } from 'react';
 import { kelasTombol } from '../_ui/Tombol';
 import Penegasan from '../_ui/Penegasan';
 import { fetchAtauGagal } from '@/lib/fetch-aman';
+import InfoTekan from '../_ui/InfoTekan';
+import { KELAS_JUDUL_BAGIAN_S05, KELAS_KARTU_HALAMAN } from '../_ui/pola-kelas';
 
 type Mode = 'SAMA_PERSIS' | 'REKAM_VIDEO';
 
@@ -167,8 +169,8 @@ export default function SimulasiPanel({
     // Dua kolom di layar lebar (area kerja 1600px): menyusun simulasi di kiri,
     // daftar simulasi yang sudah dibuat di kanan. Di layar sempit tetap bertumpuk.
     <div className="mt-6 grid gap-6 xl:grid-cols-2 xl:items-start">
-      <section className="rounded-xl border border-zinc-100 bg-white p-5 shadow-kartu">
-        <h2 className="m-0 text-dasar font-bold text-tinta">1. Cara mencoba</h2>
+      <section className={`${KELAS_KARTU_HALAMAN} px-6 py-5`}>
+        <h2 className={KELAS_JUDUL_BAGIAN_S05}>1. Cara mencoba</h2>
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
           <Pilihan
             aktif={mode === 'SAMA_PERSIS'}
@@ -185,7 +187,7 @@ export default function SimulasiPanel({
           />
         </div>
 
-        <h2 className="m-0 mt-6 text-dasar font-bold text-tinta">2. Formulir data diri</h2>
+        <h2 className={`${KELAS_JUDUL_BAGIAN_S05} mt-6`}>2. Formulir data diri</h2>
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
           <Pilihan
             aktif={isiFormulir}
@@ -201,7 +203,7 @@ export default function SimulasiPanel({
           />
         </div>
 
-        <h2 className="m-0 mt-6 text-dasar font-bold text-tinta">3. Tes yang ingin dicoba</h2>
+        <h2 className={`${KELAS_JUDUL_BAGIAN_S05} mt-6`}>3. Tes yang ingin dicoba</h2>
         <p className="mt-1 text-meta text-tinta-redup">
           Boleh lebih dari satu. Urutannya bebas, sama seperti kandidat.
         </p>
@@ -283,16 +285,21 @@ export default function SimulasiPanel({
         )}
       </section>
 
-      <section className="rounded-xl border border-zinc-100 bg-white p-5 shadow-kartu">
-        <h2 className="m-0 text-dasar font-bold text-tinta">Simulasi Anda</h2>
+      <section className={`${KELAS_KARTU_HALAMAN} px-6 py-5`}>
+        <h2 className={KELAS_JUDUL_BAGIAN_S05}>Simulasi Anda</h2>
+        {/* Pola halaman (mockup H-15, 30 November 2026): satu kalimat, sisanya di ⓘ. */}
         <p className="mt-1 text-meta text-tinta-redup">
-          Tidak dihitung sebagai pelamar, dan tidak muncul di halaman Kandidat. Simulasi beserta
-          jawabannya terhapus otomatis 24 jam setelah terakhir dipakai. Hapus lebih awal kalau
-          sudah tidak dipakai.
+          Tidak dihitung sebagai pelamar, dan tidak muncul di halaman Kandidat.
+          <InfoTekan label="Kapan simulasi terhapus">
+            Simulasi beserta jawabannya terhapus otomatis 24 jam setelah terakhir dipakai. Hapus lebih awal
+            kalau sudah tidak dipakai.
+          </InfoTekan>
         </p>
 
         {simulasi.length === 0 ? (
-          <p className="mt-4 text-isi text-tinta-redup">Belum ada.</p>
+          <p className="mt-4 text-isi text-tinta-redup">
+            Belum ada simulasi. Simulasi terhapus sendiri 24 jam setelah terakhir dipakai.
+          </p>
         ) : (
           <ul className="mt-4 space-y-2">
             {simulasi.map((s) => (

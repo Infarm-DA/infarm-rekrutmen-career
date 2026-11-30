@@ -1,4 +1,7 @@
 import Link from 'next/link';
+import { KELAS_JUDUL_BAGIAN_S05, KELAS_KARTU_HALAMAN } from './pola-kelas';
+
+export { KELAS_JUDUL_BAGIAN_S05, KELAS_KARTU_HALAMAN };
 
 /**
  * POLA HALAMAN (usulan 23 November 2026, contoh — belum disetujui pemilik).
@@ -56,12 +59,6 @@ export function BagianHalaman({
     </section>
   );
 }
-
-/** Judul bagian menurut S-05 (27 Nov 2026): Montserrat 16/700 hitam. */
-export const KELAS_JUDUL_BAGIAN_S05 = 'm-0 font-judul text-[16px] font-bold leading-6 text-jendela-teks';
-
-/** Kartu putih satu bagian (sudut 12, garis kartu jendela, tanpa bayangan tebal). */
-export const KELAS_KARTU_HALAMAN = 'rounded-xl border border-jendela-garis-kartu bg-white';
 
 /** Keterangan tambahan bertanda ⓘ — sama dengan `Info` di popup. */
 export function InfoHalaman({ children, className = 'mt-2' }: { children: React.ReactNode; className?: string }) {

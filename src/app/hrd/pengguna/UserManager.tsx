@@ -7,7 +7,10 @@ import { useSiap } from '@/app/_ui/useSiap';
 import type { HrdUserRow } from '@/lib/users';
 import { MIN_PASSWORD_LENGTH } from '@/lib/validation';
 import { roleLabel } from '@/lib/labels';
-import { Inisial, Panel, PanelHead, Pil, TableHead, selIsi, selKepala } from '../_ui/Panel';
+import { Inisial, Pil, selIsi } from '../_ui/Panel';
+import { BagianHalaman } from '../_ui/PolaHalaman';
+import { KELAS_JUDUL_BAGIAN_S05, KELAS_KARTU_HALAMAN } from '../_ui/pola-kelas';
+import { KELAS_KEPALA_POLA } from '../_ui/Tabel';
 import { kelasTombol } from '../_ui/Tombol';
 import { KELAS_ISIAN, KELAS_LABEL } from '../_ui/Isian';
 import { Pilihan } from '@/app/hrd/_ui/Pilihan';
@@ -86,27 +89,38 @@ export default function UserManager({
         />
       )}
 
-      <Panel>
-        <PanelHead judul="Akun dashboard" hitung={`${users.length} akun`}>
-          <button
-            onClick={() => setShowAdd((v) => !v)}
-            className={kelasTombol('utama', 'sedang')}
-          >
-            {showAdd ? 'Tutup' : 'Tambah pengguna'}
-          </button>
-        </PanelHead>
-
+      {/* Pola halaman (mockup H-16, 30 November 2026): judul bagian skala S-05 + jumlah akun di
+          kanan, kartu tanpa kepala abu, kepala kolom huruf biasa. Isi & tombolnya tidak berubah. */}
+      <BagianHalaman
+        skala="s05"
+        className=""
+        judul="Akun dashboard"
+        kanan={
+          <>
+            <span>
+              <b className="font-semibold text-jendela-teks">{users.length}</b> akun
+            </span>
+            <button
+              onClick={() => setShowAdd((v) => !v)}
+              className={kelasTombol('utama', 'sedang')}
+            >
+              {showAdd ? 'Tutup' : 'Tambah pengguna'}
+            </button>
+          </>
+        }
+      >
+      <div className={`${KELAS_KARTU_HALAMAN} overflow-hidden`}>
         <div className="overflow-x-auto">
         <table className="w-full text-isi">
-          <TableHead>
+          <thead>
             <tr>
-              <th className={selKepala}>Nama</th>
-              <th className={selKepala}>Peran</th>
-              <th className={selKepala}>Status</th>
-              <th className={selKepala}>Login terakhir</th>
-              <th className={selKepala} />
+              <th className={`${KELAS_KEPALA_POLA} px-5`}>Nama</th>
+              <th className={`${KELAS_KEPALA_POLA} px-5`}>Peran</th>
+              <th className={`${KELAS_KEPALA_POLA} px-5`}>Status</th>
+              <th className={`${KELAS_KEPALA_POLA} px-5`}>Login terakhir</th>
+              <th className={`${KELAS_KEPALA_POLA} px-5`} />
             </tr>
-          </TableHead>
+          </thead>
           <tbody>
             {users.map((u) => {
               const saya = u.id === currentUserId;
@@ -239,7 +253,8 @@ export default function UserManager({
           </tbody>
         </table>
         </div>
-      </Panel>
+      </div>
+      </BagianHalaman>
 
       {tanyaNonaktif && (
         <Penegasan
@@ -316,8 +331,8 @@ function AddUserForm({
   // sesudah tombol diklik, jadi selalu sudah siap; tapi kalau sampai terkirim
   // dengan cara bawaan peramban, password awal tidak boleh masuk ke alamat.
   return (
-    <form method="post" onSubmit={submit} className="rounded-xl border border-zinc-100 bg-white shadow-kartu p-5">
-      <h2 className="mb-3 text-meta font-medium text-tinta-redup">
+    <form method="post" onSubmit={submit} className={`${KELAS_KARTU_HALAMAN} px-6 py-5`}>
+      <h2 className={`${KELAS_JUDUL_BAGIAN_S05} mb-3`}>
         Tambah pengguna
       </h2>
       <div className="grid gap-4 sm:grid-cols-2">
