@@ -479,14 +479,21 @@ export default async function LamaranPage({
    * saringan posisi. Kebalikan `KUERI_LOWONGAN_DIBUKA`, satu aturan dengan
    * `lowonganDitutup()` (`lowongan-pilihan.ts`, dikunci `cek:lowongan`).
    */
-  const idDitutup = (
-    await prisma.position.findMany({ where: { NOT: KUERI_LOWONGAN_DIBUKA }, select: { id: true } })
-  ).map((p) => p.id);
+  const kataCari = bacaKataCari(searchParams?.cari);
+  // Tiga bacaan yang tidak saling bergantung — lowongan ditutup, keberadaan posisi yang
+  // diminta, dan hasil pencarian — dijalankan BERSAMAAN (optimasi #3, 30 Nov 2026).
+  const [barisDitutup, posisiAda, idCari] = await Promise.all([
+    prisma.position.findMany({ where: { NOT: KUERI_LOWONGAN_DIBUKA }, select: { id: true } }),
+    posisiDiminta && posisiDiminta !== POSISI_BELUM_DIPETAKAN && posisiDiminta !== POSISI_DITUTUP
+      ? prisma.position.findUnique({ where: { id: posisiDiminta }, select: { id: true } })
+      : Promise.resolve(null),
+    kataCari ? idLamaranCocok(kataCari) : Promise.resolve(null),
+  ]);
+  const idDitutup = barisDitutup.map((p) => p.id);
   const saringPosisi: string | null =
     posisiDiminta === POSISI_BELUM_DIPETAKAN || posisiDiminta === POSISI_DITUTUP
       ? posisiDiminta
-      : posisiDiminta &&
-          (await prisma.position.findUnique({ where: { id: posisiDiminta }, select: { id: true } }))
+      : posisiDiminta && posisiAda
         ? posisiDiminta
         : null;
   const bagianPosisi: { positionId?: string | null | { in: string[] } } =
@@ -501,9 +508,8 @@ export default async function LamaranPage({
    * keempat kueri penentu isi halaman), jadi angka SETIAP tab ikut menghitung
    * hasil pencarian — HRD langsung melihat di tab mana orangnya — dan
    * pemeriksaan diri (jumlah tab = total) tetap membandingkan hal yang sama.
+   * (`kataCari` & `idCari` dibaca bersama lowongan ditutup di atas.)
    */
-  const kataCari = bacaKataCari(searchParams?.cari);
-  const idCari = kataCari ? await idLamaranCocok(kataCari) : null;
   // Lamaran GANDA tidak punya tab, tapi tetap bisa DICARI (keputusan pemilik 27 Nov 2026):
   // yang cocok disebut di atas tabel, berlabel "lamaran ganda dari …".
   const gandaCocok =
@@ -951,15 +957,99 @@ export default async function LamaranPage({
    * tes".
    */
   const idSesi = applications.map((a) => a.testSessionId).filter((id): id is string => Boolean(id));
-  const suratUndangan =
+  /**
+   * "Pilihan ganda X/Y" untuk prescreening yang sudah dijawab (20 Oktober 2026)
+   * — HANYA baris di halaman ini. Kuncinya dibaca server dan tidak pernah sampai
+   * ke halaman kandidat.
+   */
+  const idPre = applications
+    .map((a) => a.screenings.find((s) => s.jenis === JenisTautan.PRESCREENING))
+    .filter((s): s is NonNullable<typeof s> => Boolean(s))
+    .map((s) => s.id);
+  const bacaKirimanTab = applications.length > 0 && (tab === 'LOLOS_CV' || tab === 'PSIKOTES' || tab === 'TES_TEKNIS');
+
+  /**
+   * Bacaan untuk baris di halaman ini — DIJALANKAN BERSAMAAN (optimasi #3, 30 November
+   * 2026). Kedelapannya hanya bergantung pada baris halaman yang sudah dibaca di atas, tidak
+   * pada satu sama lain; dulu ditunggu satu per satu. Pengolahan hasilnya di bawah tetap.
+   */
+  const [
+    suratUndangan,
+    bacaanUndangan,
+    barisNilaiPre,
+    barisKirimanTab,
+    dibukaTerakhir,
+    ringkasPenilaian,
+    [lamaranLain, nomorSama],
+    namaTidakHadir,
+  ] = await Promise.all([
     idSesi.length === 0
-      ? []
-      : await prisma.mailDelivery.findMany({
+      ? Promise.resolve([])
+      : prisma.mailDelivery.findMany({
           where: { jenis: JenisSurat.UNDANGAN_TEST, testSessionId: { in: idSesi } },
           // `tujuan` ikut dibaca supaya bisa disebut kalau suatu saat layar
           // perlu menampilkannya; `status` = saluran email di kolom Progres tes.
           select: { testSessionId: true, tujuan: true, status: true, percobaan: true, terkirimPada: true },
-        });
+        }),
+    idSesi.length === 0
+      ? Promise.resolve(null)
+      : Promise.all([
+          prisma.kirimanKandidat.findMany({
+            where: {
+              testSessionId: { in: idSesi },
+              jenis: { in: ['PSIKOTES', 'UJIAN'] },
+              status: { in: ['TERKIRIM', 'GAGAL', 'DIMATIKAN', 'DIBUKA_WA'] },
+            },
+            select: { testSessionId: true, jenis: true, pada: true },
+          }),
+          prisma.screeningSubmission.findMany({
+            where: { testSessionId: { in: idSesi }, jenis: 'UJIAN' },
+            orderBy: { createdAt: 'desc' },
+            select: { testSessionId: true, createdAt: true },
+          }),
+        ]),
+    idPre.length === 0
+      ? Promise.resolve([])
+      : prisma.screeningSubmission.findMany({
+          where: { id: { in: idPre } },
+          select: {
+            id: true,
+            jawaban: true,
+            forms: { select: { form: { select: { pertanyaan: { select: { id: true, bentuk: true, kunci: true } } } } } },
+          },
+        }),
+    !bacaKirimanTab
+      ? Promise.resolve([])
+      : prisma.kirimanKandidat.findMany({
+          where: {
+            applicationId: { in: applications.map((a) => a.id) },
+            status: { in: ['DIBUKA_WA', 'TERKIRIM', 'DISIAPKAN_WA', 'GAGAL'] },
+            jenis:
+              tab === 'LOLOS_CV' ? { in: ['PRESCREENING', 'PRESCREENING_WA'] } : tab === 'PSIKOTES' ? 'PSIKOTES' : 'UJIAN',
+          },
+          orderBy: { pada: 'desc' },
+          select: { applicationId: true, pada: true, status: true, saluran: true },
+        }),
+    // Penanda "✓ dibuka" di kolom CV (15 September 2026): hanya untuk baris di
+    // halaman ini, hanya yang dibuka akun ini. Tanggal ikut ditulis kalau bukan
+    // hari ini — tanpa itu urutan "paling lama dibuka" tidak terbaca alasannya.
+    bacaDibukaTerakhir(
+      pengguna.id,
+      applications.map((a) => a.id),
+    ),
+    // Lembar Kandidat: ringkasan penilaian penilai, hanya sesi di halaman ini.
+    ringkasPenilaianSesi(idSesi),
+    // Lamaran lain dari email yang sama (13 November 2026) — hanya baris di
+    // halaman ini, tapi kembarannya dicari di SELURUH tabel dan tab mana pun.
+    // T05 (23 November 2026): nomor WhatsApp sama dengan lamaran AKTIF orang lain —
+    // sekali untuk seluruh baris halaman ini, pasangannya dicari di seluruh tabel.
+    Promise.all([
+      bacaLamaranLain(applications, paketPer, sekarang, corongPenuh),
+      nomorSamaUntuk(applications.map((a) => a.id), paketPer, sekarang, corongPenuh),
+    ]),
+    // Tab Interview (9j): siapa yang menandai tidak hadir — hanya tab ini yang menampilkannya.
+    tab === 'INTERVIEW' ? namaTidakHadirSesi(idSesi) : Promise.resolve(new Map<string, string>()),
+  ]);
   // T007: berapa kali undangan tes sudah dikirim & kapan terakhir sampai ke server email.
   const riwayatUndangan = new Map(
     suratUndangan.map((m) => [m.testSessionId ?? '', { kali: m.percobaan, terakhir: m.terkirimPada?.toISOString() ?? null }]),
@@ -980,22 +1070,8 @@ export default async function LamaranPage({
    * (`undanganSesudahTesTeknis()`, waktu baris tes teknis sesi itu dibuat).
    */
   const undanganTerakhir = new Map<string, 'PSIKOTES' | 'UJIAN'>();
-  if (idSesi.length > 0) {
-    const [baris, tesTeknisSesi] = await Promise.all([
-      prisma.kirimanKandidat.findMany({
-        where: {
-          testSessionId: { in: idSesi },
-          jenis: { in: ['PSIKOTES', 'UJIAN'] },
-          status: { in: ['TERKIRIM', 'GAGAL', 'DIMATIKAN', 'DIBUKA_WA'] },
-        },
-        select: { testSessionId: true, jenis: true, pada: true },
-      }),
-      prisma.screeningSubmission.findMany({
-        where: { testSessionId: { in: idSesi }, jenis: 'UJIAN' },
-        orderBy: { createdAt: 'desc' },
-        select: { testSessionId: true, createdAt: true },
-      }),
-    ]);
+  if (bacaanUndangan) {
+    const [baris, tesTeknisSesi] = bacaanUndangan;
     const sejak = new Map<string, Date>();
     for (const t of tesTeknisSesi) if (t.testSessionId && !sejak.has(t.testSessionId)) sejak.set(t.testSessionId, t.createdAt);
     const perSesi = new Map<string, { jenis: 'PSIKOTES' | 'UJIAN'; pada: Date }[]>();
@@ -1026,26 +1102,10 @@ export default async function LamaranPage({
    */
   const idKotakMasuk = new Set(lamaranKotak.map((a) => a.id));
 
-  /**
-   * "Pilihan ganda X/Y" untuk prescreening yang sudah dijawab (20 Oktober 2026)
-   * — HANYA baris di halaman ini. Kuncinya dibaca server dan tidak pernah sampai
-   * ke halaman kandidat.
-   */
-  const idPre = applications
-    .map((a) => a.screenings.find((s) => s.jenis === JenisTautan.PRESCREENING))
-    .filter((s): s is NonNullable<typeof s> => Boolean(s))
-    .map((s) => s.id);
+  // "Pilihan ganda X/Y" (20 Oktober 2026) — barisnya dibaca bersama di atas (`barisNilaiPre`).
   const nilaiPre = new Map<string, { benar: number; dari: number }>();
-  if (idPre.length > 0) {
-    const baris = await prisma.screeningSubmission.findMany({
-      where: { id: { in: idPre } },
-      select: {
-        id: true,
-        jawaban: true,
-        forms: { select: { form: { select: { pertanyaan: { select: { id: true, bentuk: true, kunci: true } } } } } },
-      },
-    });
-    for (const b of baris) {
+  {
+    for (const b of barisNilaiPre) {
       const soal = b.forms.flatMap((f) => f.form.pertanyaan);
       const jawab = Array.isArray(b.jawaban)
         ? (b.jawaban as { questionId?: unknown; nilai?: unknown }[])
@@ -1069,18 +1129,8 @@ export default async function LamaranPage({
   // belum dibuka dan tidak ada email; juga dasar "Form · WA" di kolom khusus.
   const waDisiapkan = new Set<string>();
   const emailGagal = new Set<string>();
-  if (applications.length > 0 && (tab === 'LOLOS_CV' || tab === 'PSIKOTES' || tab === 'TES_TEKNIS')) {
-    const baris = await prisma.kirimanKandidat.findMany({
-      where: {
-        applicationId: { in: applications.map((a) => a.id) },
-        status: { in: ['DIBUKA_WA', 'TERKIRIM', 'DISIAPKAN_WA', 'GAGAL'] },
-        jenis:
-          tab === 'LOLOS_CV' ? { in: ['PRESCREENING', 'PRESCREENING_WA'] } : tab === 'PSIKOTES' ? 'PSIKOTES' : 'UJIAN',
-      },
-      orderBy: { pada: 'desc' },
-      select: { applicationId: true, pada: true, status: true, saluran: true },
-    });
-    for (const b of baris) {
+  if (bacaKirimanTab) {
+    for (const b of barisKirimanTab) {
       if (b.status === 'DIBUKA_WA' && !waDibuka.has(b.applicationId)) waDibuka.set(b.applicationId, b.pada);
       if (b.status === 'TERKIRIM' && b.saluran === 'EMAIL') emailTerkirim.add(b.applicationId);
       if (b.status === 'DISIAPKAN_WA') waDisiapkan.add(b.applicationId);
@@ -1104,28 +1154,6 @@ export default async function LamaranPage({
     emailGagal: emailGagal.has(id) && !emailTerkirim.has(id),
   });
   const lowonganPer = new Map(lowongan.map((l) => [l.id, l]));
-
-  // Penanda "✓ dibuka" di kolom CV (15 September 2026): hanya untuk baris di
-  // halaman ini, hanya yang dibuka akun ini. Tanggal ikut ditulis kalau bukan
-  // hari ini — tanpa itu urutan "paling lama dibuka" tidak terbaca alasannya.
-  const dibukaTerakhir = await bacaDibukaTerakhir(
-    pengguna.id,
-    applications.map((a) => a.id),
-  );
-
-  // Lembar Kandidat: ringkasan penilaian penilai, hanya sesi di halaman ini.
-  const ringkasPenilaian = await ringkasPenilaianSesi(idSesi);
-
-  // Lamaran lain dari email yang sama (13 November 2026) — hanya baris di
-  // halaman ini, tapi kembarannya dicari di SELURUH tabel dan tab mana pun.
-  // T05 (23 November 2026): nomor WhatsApp sama dengan lamaran AKTIF orang lain —
-  // sekali untuk seluruh baris halaman ini, pasangannya dicari di seluruh tabel.
-  const [lamaranLain, nomorSama] = await Promise.all([
-    bacaLamaranLain(applications, paketPer, sekarang, corongPenuh),
-    nomorSamaUntuk(applications.map((a) => a.id), paketPer, sekarang, corongPenuh),
-  ]);
-  // Tab Interview (9j): siapa yang menandai tidak hadir — hanya tab ini yang menampilkannya.
-  const namaTidakHadir = tab === 'INTERVIEW' ? await namaTidakHadirSesi(idSesi) : new Map<string, string>();
 
   const items: LamaranItem[] = applications.map((a) => {
     // TERBARU per jenis. Tautan yang diterbitkan ulang membuat beberapa baris

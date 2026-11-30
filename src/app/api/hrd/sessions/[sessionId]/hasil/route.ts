@@ -191,37 +191,63 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
   // satu tempat, supaya seluruh baris di bawah tetap membaca `a.result`.
   const sesi = { ...mentah, attempts: mentah.attempts.map((a) => ({ ...a, result: hasilAttempt(a) })) };
 
-  // Kalimat Kraepelin & CFIT dari versi tafsir yang dipakai tiap hasil.
-  const isiTafsir = await tafsirUntukHasil(
-    sesi.attempts.map((a) => ({
-      tafsirVersiId: a.result?.tafsirVersiId ?? null,
-      testDefinitionId: a.testDefinitionId,
-      scoringMethod: a.testDefinition.scoringMethod,
-    })),
-  );
+  const sasaranAttempt = sesi.attempts.map((a) => `attempt:${a.id}`);
+  const lamaranId = sesi.applications[0]?.id ?? null;
+  /**
+   * Seluruh bacaan sesudah sesi diketahui DIJALANKAN BERSAMAAN (optimasi #3, 30 November
+   * 2026) — keenamnya hanya bergantung pada sesi, tidak pada satu sama lain. Pemeriksaan
+   * izin dan pembacaan sesi tetap paling depan. Penjelasan tiap bacaan ada di tempat hasilnya
+   * dipakai di bawah.
+   */
+  const [isiTafsir, laporanTidakTerkirim, barisTanpaCadangan, laporanTerputus, catatanPerangkat, keputusanSegar] = await Promise.all([
+    // Kalimat Kraepelin & CFIT dari versi tafsir yang dipakai tiap hasil.
+    tafsirUntukHasil(
+      sesi.attempts.map((a) => ({
+        tafsirVersiId: a.result?.tafsirVersiId ?? null,
+        testDefinitionId: a.testDefinitionId,
+        scoringMethod: a.testDefinition.scoringMethod,
+      })),
+    ),
+    prisma.catatanPengaturan
+      .findMany({
+        where: { jenis: 'JAWABAN_TIDAK_TERKIRIM', sasaran: { in: sasaranAttempt } },
+        select: { sasaran: true, sesudah: true },
+      })
+      .catch(() => []),
+    prisma.catatanPengaturan
+      .findMany({
+        where: { jenis: 'CADANGAN_PERANGKAT_DITOLAK', sasaran: { in: sasaranAttempt } },
+        select: { sasaran: true },
+      })
+      .catch(() => []),
+    prisma.catatanPengaturan
+      .findMany({
+        where: { jenis: 'KONEKSI_TERPUTUS', sasaran: { in: sasaranAttempt } },
+        select: { sasaran: true, sesudah: true },
+      })
+      .catch(() => []),
+    bacaCatatanPerangkat(sesi.attempts.map((a) => a.id)),
+    lamaranId
+      ? bacaTabSatuLamaran(lamaranId)
+          .then((p) => {
+            if (!p) return null;
+            const dasar = dasarTidakLolos(p.lamaran, p.tab, p.keadaan, sesi.candidate !== null);
+            // "Tambahkan tes teknis ke link" di tab Psikotes (24 November 2026 sore).
+            const tambahTesTeknis = bolehTambahTesTeknisDiPsikotes(p.lamaran, p.tab, new Date());
+            return { tes: keputusanHasilTes(dasar, { tambahTesTeknis }), tidakLolos: pilihTidakLolos(dasar), tambahTesTeknis };
+          })
+          .catch(() => null)
+      : Promise.resolve(null),
+  ]);
   const tafsirCfitOf = (a: (typeof sesi.attempts)[number]) => {
     const t = isiTafsir.get(kunciTafsir({ tafsirVersiId: a.result?.tafsirVersiId ?? null, testDefinitionId: a.testDefinitionId }));
     return t?.kode === 'CFIT' ? t : undefined;
   };
   // K05 (17 November 2026): laporan peramban kandidat, jawaban yang tidak sampai
   // ke server. KETERANGAN untuk HRD — skornya tidak berubah. Tidak pernah ke /u.
-  const laporanTidakTerkirim = await prisma.catatanPengaturan
-    .findMany({
-      where: { jenis: 'JAWABAN_TIDAK_TERKIRIM', sasaran: { in: sesi.attempts.map((a) => `attempt:${a.id}`) } },
-      select: { sasaran: true, sesudah: true },
-    })
-    .catch(() => []);
+  // (`laporanTidakTerkirim` dibaca bersama di atas.)
   // J1 (audit 18 November 2026): perangkat kandidat menolak salinan jawaban.
-  const tanpaCadangan = new Set(
-    (
-      await prisma.catatanPengaturan
-        .findMany({
-          where: { jenis: 'CADANGAN_PERANGKAT_DITOLAK', sasaran: { in: sesi.attempts.map((a) => `attempt:${a.id}`) } },
-          select: { sasaran: true },
-        })
-        .catch(() => [])
-    ).map((c) => c.sasaran),
-  );
+  const tanpaCadangan = new Set(barisTanpaCadangan.map((c) => c.sasaran));
   const tidakTerkirimOf = (attemptId: string) =>
     Math.max(
       0,
@@ -230,12 +256,7 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
         .map((c) => Number((c.sesudah as { jumlah?: unknown } | null)?.jumlah) || 0),
     );
   // T048 (18 November 2026): Kraepelin kotak — koneksi terputus ≥15 dtk. HRD saja.
-  const laporanTerputus = await prisma.catatanPengaturan
-    .findMany({
-      where: { jenis: 'KONEKSI_TERPUTUS', sasaran: { in: sesi.attempts.map((a) => `attempt:${a.id}`) } },
-      select: { sasaran: true, sesudah: true },
-    })
-    .catch(() => []);
+  // (`laporanTerputus` dibaca bersama di atas.)
   const terputusOf = (attemptId: string) => {
     const r = ringkasTerputus(
       laporanTerputus.filter((c) => c.sasaran === `attempt:${attemptId}`).map((c) => detikDariCatatan(c.sesudah)),
@@ -244,7 +265,7 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
   };
   // A1 & A7 (uji manual 20 November 2026): gambar CFIT yang tidak termuat dan
   // tes yang dikerjakan dari lebih dari satu perangkat. Keterangan HRD saja.
-  const catatanPerangkat = await bacaCatatanPerangkat(sesi.attempts.map((a) => a.id));
+  // (`catatanPerangkat` dibaca bersama di atas.)
   /**
    * Aturan keputusan dihitung SEGAR di server (20 November 2026) — sumber yang
    * sama dengan baris Progress rekrutmen (`dasarTidakLolos()` →
@@ -252,18 +273,7 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
    * tidak memakai aturan yang basi dari daftar yang dimuat sebelumnya. Null kalau
    * sesi ini tidak bertaut ke lamaran, atau gagal dibaca.
    */
-  const lamaranId = sesi.applications[0]?.id ?? null;
-  const keputusanSegar = lamaranId
-    ? await bacaTabSatuLamaran(lamaranId)
-        .then((p) => {
-          if (!p) return null;
-          const dasar = dasarTidakLolos(p.lamaran, p.tab, p.keadaan, sesi.candidate !== null);
-          // "Tambahkan tes teknis ke link" di tab Psikotes (24 November 2026 sore).
-          const tambahTesTeknis = bolehTambahTesTeknisDiPsikotes(p.lamaran, p.tab, new Date());
-          return { tes: keputusanHasilTes(dasar, { tambahTesTeknis }), tidakLolos: pilihTidakLolos(dasar), tambahTesTeknis };
-        })
-        .catch(() => null)
-    : null;
+  // (`keputusanSegar` dibaca bersama di atas.)
   const tes = sesi.attempts.map((a) => {
     const hasilSiap =
       a.result !== null &&

@@ -102,7 +102,9 @@ export async function bacaRingkasanKandidat(s: SaringKandidat, sekarang: Date = 
     ],
   };
 
-  const [corong, kotak, lowongan, surat] = await Promise.all([
+  // Optimasi #3 (30 Nov 2026): bacaan yang hanya bergantung pada SARINGAN ikut gelombang
+  // pertama; yang bergantung pada tab digabung jadi gelombang kedua. Dulu ±10 langkah berurutan.
+  const [corong, kotak, lowongan, surat, aktifDalamPeriode, emailHrd, lamaranPertama, posisiBuka] = await Promise.all([
     // Tanpa saringan lowongan/departemen = corong penuh yang juga dibaca layout (optimasi #1).
     // Corong memang sudah menolak GANDA, jadi BUKAN_GANDA tidak mengubah isinya.
     !s.positionId && !s.departemenId ? corongPenuhSekali() : bacaCorongRingkas(where),
@@ -112,6 +114,22 @@ export async function bacaRingkasanKandidat(s: SaringKandidat, sekarang: Date = 
     }),
     ringkasLowonganSekali(),
     suratGagalSekali(),
+    // Waktu per tahap: lamaran yang punya kejadian dalam periode.
+    prisma.riwayatTahap.groupBy({
+      by: ['applicationId'],
+      where: { terjadiPada: { gte: dari }, application: where },
+    }),
+    prisma.application.count({
+      where: { ...where, applicantEmail: { equals: 'hrd@infarm.co.id', mode: 'insensitive' } },
+    }),
+    // 'Semua periode' berawal 1970 — rentang libur dibatasi ke tahun lamaran pertama yang ada.
+    s.periode === 'SEMUA'
+      ? prisma.application.findFirst({ where, orderBy: { receivedAt: 'asc' }, select: { receivedAt: true } })
+      : Promise.resolve(null),
+    // Tanggal buka lowongan — dipakai hanya kalau ada yang bergabung (lihat di bawah).
+    s.positionId
+      ? prisma.position.findUnique({ where: { id: s.positionId }, select: { openAt: true, createdAt: true } })
+      : Promise.resolve(null),
   ]);
   const paketPer = new Map(lowongan.map((l) => [l.id, l.memakai]));
   const ringkas = ringkasTabCorong(corong, paketPer, sekarang);
@@ -130,7 +148,10 @@ export async function bacaRingkasanKandidat(s: SaringKandidat, sekarang: Date = 
   // Tab Hasil interview digabung (9j): yang menunggu keputusan = keadaan Perlu keputusan.
   const idHasil = idKeadaan('INTERVIEW', 'PERLU_KEPUTUSAN');
   const idInboxCorong = id('BELUM_SCREENING');
-  const [waRows, sesiRows, inboxCorong] = await Promise.all([
+  const idBerjalan = TAB_PERJALANAN.filter((t) => t !== 'BELUM_SCREENING').flatMap((t) => id(t));
+  const idKeluar = [...id('TIDAK_LOLOS'), ...id('MENGUNDURKAN_DIRI'), ...id('CADANGAN')];
+  const idWaktu = aktifDalamPeriode.map((x) => x.applicationId);
+  const [waRows, sesiRows, inboxCorong, masukTab, keluarRows, barisWaktu, infoWaktu] = await Promise.all([
     idWa.length
       ? prisma.screeningSubmission.findMany({
           where: { applicationId: { in: idWa }, jenis: 'PRESCREENING_WA' },
@@ -149,20 +170,58 @@ export async function bacaRingkasanKandidat(s: SaringKandidat, sekarang: Date = 
     idInboxCorong.length
       ? prisma.application.findMany({ where: { id: { in: idInboxCorong } }, select: { receivedAt: true } })
       : [],
+    // Posisi sekarang: tertua per tab, dari riwayat (DB: MAX per lamaran × tab).
+    idBerjalan.length
+      ? prisma.riwayatTahap.groupBy({
+          by: ['applicationId', 'tahapTujuan'],
+          where: { applicationId: { in: idBerjalan } },
+          _max: { terjadiPada: true },
+        })
+      : Promise.resolve([]),
+    // Keluar dari proses.
+    prisma.application.findMany({
+      where: {
+        OR: [{ id: { in: idKeluar } }, { ...KOTAK_MASUK, ...where, status: ApplicationStatus.IGNORED }],
+      },
+      select: {
+        id: true,
+        tahapKeluar: true,
+        tahapCadangan: true,
+        alasanTidakLolos: true,
+        alasanMundur: true,
+        testSession: { select: { status: true, progress: { select: { offerStatus: true, offerDeclineReason: true } } } },
+        applicantName: true,
+        applicantEmail: true,
+        position: { select: { name: true } },
+      },
+    }),
+    // Waktu per tahap: seluruh riwayat lamaran yang aktif dalam periode.
+    idWaktu.length
+      ? prisma.riwayatTahap.findMany({
+          where: { applicationId: { in: idWaktu } },
+          orderBy: [{ applicationId: 'asc' }, { terjadiPada: 'asc' }, { dicatatPada: 'asc' }],
+          select: { applicationId: true, keadaan: true, tahapAsal: true, tahapTujuan: true, terjadiPada: true, jadwalPada: true },
+        })
+      : Promise.resolve([]),
+    idWaktu.length
+      ? prisma.application.findMany({
+          where: { id: { in: idWaktu } },
+          select: {
+            id: true,
+            applicantName: true,
+            applicantEmail: true,
+            position: { select: { name: true } },
+            // Lowongan tes teknis saja (9i Tahap 10): bagian waktunya dibaca dari sesinya.
+            testSession: { select: { alur: true, _count: { select: { attempts: true } } } },
+          },
+        })
+      : Promise.resolve([]),
   ]);
   const lewatHari = (t: Date | null | undefined, batas: number) => (t ? hariKerjaSejak(t, sekarang) > batas : false);
   const sesiPer = new Map(sesiRows.map((r) => [r.id, r.testSession]));
   const inboxJam = [...kotakNew.map((k) => k.receivedAt), ...inboxCorong.map((k) => k.receivedAt)];
 
-  // ---------- Posisi sekarang: tertua per tab, dari riwayat (DB: MAX per lamaran × tab) ----------
-  const idBerjalan = TAB_PERJALANAN.filter((t) => t !== 'BELUM_SCREENING').flatMap((t) => id(t));
-  const masukTab = idBerjalan.length
-    ? await prisma.riwayatTahap.groupBy({
-        by: ['applicationId', 'tahapTujuan'],
-        where: { applicationId: { in: idBerjalan } },
-        _max: { terjadiPada: true },
-      })
-    : [];
+  // ---------- Posisi sekarang: tertua per tab, dari riwayat (`masukTab`, dibaca di atas) ----------
   const masukPer = new Map(masukTab.map((m) => [`${m.applicationId}|${m.tahapTujuan}`, m._max.terjadiPada]));
   const tertuaJam = (tab: TabLamaran): number | null => {
     if (tab === 'BELUM_SCREENING') {
@@ -176,24 +235,7 @@ export async function bacaRingkasanKandidat(s: SaringKandidat, sekarang: Date = 
     return jam.length ? Math.max(...jam) : null;
   };
 
-  // ---------- Keluar dari proses (data uji disaring) ----------
-  const idKeluar = [...id('TIDAK_LOLOS'), ...id('MENGUNDURKAN_DIRI'), ...id('CADANGAN')];
-  const keluarRows = await prisma.application.findMany({
-    where: {
-      OR: [{ id: { in: idKeluar } }, { ...KOTAK_MASUK, ...where, status: ApplicationStatus.IGNORED }],
-    },
-    select: {
-      id: true,
-      tahapKeluar: true,
-      tahapCadangan: true,
-      alasanTidakLolos: true,
-      alasanMundur: true,
-      testSession: { select: { status: true, progress: { select: { offerStatus: true, offerDeclineReason: true } } } },
-      applicantName: true,
-      applicantEmail: true,
-      position: { select: { name: true } },
-    },
-  });
+  // ---------- Keluar dari proses (data uji disaring; `keluarRows` dibaca di atas) ----------
   const tabPer = new Map<string, 'TIDAK_LOLOS' | 'MENGUNDURKAN_DIRI' | 'CADANGAN'>();
   for (const t of ['TIDAK_LOLOS', 'MENGUNDURKAN_DIRI', 'CADANGAN'] as const) for (const x of id(t)) tabPer.set(x, t);
   for (const k of kotakIgnored) tabPer.set(k.id, 'TIDAK_LOLOS');
@@ -253,31 +295,7 @@ export async function bacaRingkasanKandidat(s: SaringKandidat, sekarang: Date = 
   });
 
   // ---------- Waktu per tahap ----------
-  const aktifDalamPeriode = await prisma.riwayatTahap.groupBy({
-    by: ['applicationId'],
-    where: { terjadiPada: { gte: dari }, application: where },
-  });
-  const idWaktu = aktifDalamPeriode.map((x) => x.applicationId);
-  const [barisWaktu, infoWaktu] = idWaktu.length
-    ? await Promise.all([
-        prisma.riwayatTahap.findMany({
-          where: { applicationId: { in: idWaktu } },
-          orderBy: [{ applicationId: 'asc' }, { terjadiPada: 'asc' }, { dicatatPada: 'asc' }],
-          select: { applicationId: true, keadaan: true, tahapAsal: true, tahapTujuan: true, terjadiPada: true, jadwalPada: true },
-        }),
-        prisma.application.findMany({
-          where: { id: { in: idWaktu } },
-          select: {
-            id: true,
-            applicantName: true,
-            applicantEmail: true,
-            position: { select: { name: true } },
-            // Lowongan tes teknis saja (9i Tahap 10): bagian waktunya dibaca dari sesinya.
-            testSession: { select: { alur: true, _count: { select: { attempts: true } } } },
-          },
-        }),
-      ])
-    : [[], []];
+  // (`aktifDalamPeriode`, `barisWaktu`, `infoWaktu` dibaca di atas.)
   const ujiWaktu = new Set(
     infoWaktu.filter((a) => dataUji({ nama: a.applicantName, email: a.applicantEmail, lowongan: a.position?.name ?? null })).map((a) => a.id),
   );
@@ -309,14 +327,10 @@ export async function bacaRingkasanKandidat(s: SaringKandidat, sekarang: Date = 
   }
   let dibukaSampaiBergabungPertama: number | null = null;
   if (s.positionId && bergabungPertama !== null) {
-    const p = await prisma.position.findUnique({ where: { id: s.positionId }, select: { openAt: true, createdAt: true } });
-    const buka = p?.openAt ?? p?.createdAt ?? null;
+    const buka = posisiBuka?.openAt ?? posisiBuka?.createdAt ?? null;
     if (buka) dibukaSampaiBergabungPertama = Math.max(0, (bergabungPertama - buka.getTime()) / JAM_MS);
   }
 
-  const emailHrd = await prisma.application.count({
-    where: { ...where, applicantEmail: { equals: 'hrd@infarm.co.id', mode: 'insensitive' } },
-  });
 
   const posisi = TAB_PERJALANAN.map((tab) => ({ tab, jumlah: jumlahTab(tab), tertuaJam: tab === 'BERGABUNG' ? null : tertuaJam(tab) }));
 
@@ -357,7 +371,7 @@ export async function bacaRingkasanKandidat(s: SaringKandidat, sekarang: Date = 
     dataUjiDisaring: dataUjiDisaring + ujiWaktu.size,
     emailTerusanHrd: emailHrd,
     // 'Semua periode' berawal 1970 — rentang libur dibatasi ke tahun lamaran pertama yang ada.
-    tahunTanpaLibur: tahunTanpaLibur(s.periode === 'SEMUA' ? ((await prisma.application.findFirst({ where, orderBy: { receivedAt: 'asc' }, select: { receivedAt: true } }))?.receivedAt ?? sekarang) : dari, sekarang),
+    tahunTanpaLibur: tahunTanpaLibur(s.periode === 'SEMUA' ? (lamaranPertama?.receivedAt ?? sekarang) : dari, sekarang),
   };
 }
 
