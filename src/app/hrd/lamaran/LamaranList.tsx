@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { PESAN_GAGAL_TINDAKAN, PESAN_KONEKSI_PUTUS } from '@/lib/galat-klien';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -9,22 +10,16 @@ import { KELAS_LENCANA, type NadaLencana } from '@/lib/lencana';
 import { IconCari, IconCatatan, IconGanda, IconUnduh } from '../_ui/Icons';
 import { lainBerjalan, lamaranSebelumnya, type LamaranLain } from '@/lib/lamaran-ganda';
 import { JARAK, LEBAR_STATUS, lebarLencana, susunPenanda, type Penanda } from '@/lib/penanda-status';
-import JendelaJadwal, { type SasaranJadwal } from '../_ui/JendelaJadwal';
-import JendelaJadwalUlang from '../_ui/JendelaJadwalUlang';
-import JendelaKirimUlang from '../_ui/JendelaKirimUlang';
+import type { SasaranJadwal } from '../_ui/JendelaJadwal';
 import { teksSaluran } from '@/lib/jadwal-massal';
 import Modal, { KakiModal } from '../_ui/Modal';
-import { GantiLink } from '../_ui/GantiLink';
-import { RiwayatSesi } from '../_ui/RiwayatSesi';
-import TinjauJawaban from '../_ui/TinjauJawaban';
-import TinjauHasilTes, { type HasilSesi } from '../_ui/TinjauHasilTes';
-import KonfirmasiKirim, { type PenerimaSurat } from '../_ui/KonfirmasiKirim';
+import type { HasilSesi } from '../_ui/TinjauHasilTes';
+import type { PenerimaSurat } from '../_ui/KonfirmasiKirim';
 import Penegasan from '../_ui/Penegasan';
 import { DaftarNamaMassal } from '../_ui/DaftarNamaMassal';
 import { KELAS_PERINGATAN } from '../_ui/KotakPeringatan';
 import { PeringatanDuaHrd } from '../_ui/PeringatanDuaHrd';
-import KirimHasilMassal from '../_ui/KirimHasilMassal';
-import PindahLolosCv, { type KandidatPindah } from '../_ui/PindahLolosCv';
+import type { KandidatPindah } from '../_ui/PindahLolosCv';
 import type { KandidatPemetaan } from '../_ui/PemilihLowonganKandidat';
 import { alasanCekNama, perluCekNama } from '@/lib/cek-nama';
 import { PeringatanCekNama } from '../_ui/PeringatanCekNama';
@@ -45,13 +40,6 @@ import {
   majukanLacak,
   mulaiLacak,
 } from '../_ui/kiriman-berjalan';
-import JendelaSesuaikanTes from '../_ui/JendelaSesuaikanTes';
-import JendelaTidakLolos, {
-  JendelaBatalTolakTawaran,
-  JendelaCadangan,
-  JendelaMundur,
-  JendelaTolakTawaran,
-} from '../_ui/JendelaKeluar';
 import { mundurLewatTolakTawaran } from '@/lib/interview-aksi';
 import { bolehBatalMundur, type BolehKeputusan, type PilihanPindahPsikotes, type PilihanTidakLolos } from '@/lib/tidak-lolos';
 import type { ButirAntreanTersimpan } from '@/lib/kiriman';
@@ -71,8 +59,7 @@ import {
   type PaketTahap,
   type TabLamaran,
 } from '@/lib/tahap';
-import JendelaPerpanjang, { type SasaranPerpanjang } from '../_ui/JendelaPerpanjang';
-import JendelaPenawaran from '../_ui/JendelaPenawaran';
+import type { SasaranPerpanjang } from '../_ui/JendelaPerpanjang';
 import { JendelaKerja, sebutanPesan } from '../_ui/JendelaKerja';
 import { Bagian, KELAS_ISI_BERBAGIAN, KELAS_ISIAN_JENDELA, SebabMati, YangAkanTerjadi, tombolJendela, tombolJendelaKecil } from '../_ui/PolaJendela';
 import { kanalKirim, LABEL_LENCANA, LENCANA_BERCHIP, lencanaPsikotes, lencanaTautan, type LencanaPsikotes } from '@/lib/lencana-tes';
@@ -88,17 +75,12 @@ import {
   type StatusLowongan,
 } from '@/lib/lowongan';
 import { POSISI_DITUTUP, lowonganDitutup, opsiLowongan } from '@/lib/lowongan-pilihan';
-import { SuntingLamaran } from './SuntingLamaran';
 import { LABEL_SUMBER, sebutanSumber, type SumberLamaran } from '@/lib/sumber-lamaran';
 import { kelasTombol } from '../_ui/Tombol';
 import { BilahTindakanMassal, kelasTombolBilah } from '../_ui/BilahTindakanMassal';
 import { JUDUL_KHUSUS, KOLOM_PAKEM, LEBAR_TABEL_CSS, kolomTab, lebarCss, tambahLebarStatus, TAB_TANPA_KHUSUS, type IsiKolomKhusus } from '@/lib/kerangka-tabel';
 import { Lencana } from '../_ui/Lencana';
-import { DetailKandidat } from './DetailKandidat';
-import { JendelaTandaiGanda } from './JendelaTandaiGanda';
-import { RiwayatLamaranKandidat } from './RiwayatLamaranKandidat';
 import { TOMBOL_BARIS, TOMBOL_STATUS, TOMBOL_STATUS_SEKUNDER } from '../_ui/SkalaHuruf';
-import { JendelaLinkTes } from '../_ui/JendelaLinkTes';
 import { ChipSaring } from '../_ui/Chip';
 import { KELAS_KARTU } from '../_ui/Kartu';
 import { KELAS_TABEL } from '../_ui/Tabel';
@@ -110,6 +92,63 @@ import { isiTemplateKiriman, tulisGagalKirim } from '@/lib/template-kiriman';
 import { useSiap } from '@/app/_ui/useSiap';
 import type { NomorSama } from '@/lib/nomor-sama';
 import { fetchAtauGagal } from '@/lib/fetch-aman';
+
+/**
+ * JENDELA DIMUAT SAAT PERTAMA DIBUKA (optimasi kecepatan #5, 30 November 2026).
+ *
+ * Seluruh jendela di bawah hanya digambar selagi terbuka (`{xFor && <X …/>}`), jadi kodenya
+ * tidak perlu ikut JS pertama halaman ini. `next/dynamic` memecahnya jadi potongan sendiri;
+ * `pemuatJendela` memuat seluruh potongan itu di LATAR begitu peramban menganggur sesudah
+ * halaman tampil (lihat efek di LamaranList), jadi pembukaan pertama biasanya tetap seketika.
+ * Urutan JSX (= urutan tumpukan jendela & pengaman Esc) tidak berubah.
+ *
+ * Yang sengaja TETAP statis: JendelaKirim (modulnya juga memberi AntreanWa & pembantu yang
+ * dipakai di luar jendela), JendelaKerja (`sebutanPesan`), Penegasan & DaftarNamaMassal (kecil).
+ */
+const pemuatJendela = {
+  jadwal: () => import('../_ui/JendelaJadwal'),
+  jadwalUlang: () => import('../_ui/JendelaJadwalUlang'),
+  kirimUlang: () => import('../_ui/JendelaKirimUlang'),
+  gantiLink: () => import('../_ui/GantiLink'),
+  riwayatSesi: () => import('../_ui/RiwayatSesi'),
+  tinjauJawaban: () => import('../_ui/TinjauJawaban'),
+  tinjauHasil: () => import('../_ui/TinjauHasilTes'),
+  konfirmasiKirim: () => import('../_ui/KonfirmasiKirim'),
+  kirimHasilMassal: () => import('../_ui/KirimHasilMassal'),
+  pindahLolosCv: () => import('../_ui/PindahLolosCv'),
+  sesuaikanTes: () => import('../_ui/JendelaSesuaikanTes'),
+  keluar: () => import('../_ui/JendelaKeluar'),
+  perpanjang: () => import('../_ui/JendelaPerpanjang'),
+  penawaran: () => import('../_ui/JendelaPenawaran'),
+  sunting: () => import('./SuntingLamaran'),
+  detail: () => import('./DetailKandidat'),
+  tandaiGanda: () => import('./JendelaTandaiGanda'),
+  riwayatLamaran: () => import('./RiwayatLamaranKandidat'),
+  linkTes: () => import('../_ui/JendelaLinkTes'),
+};
+const JendelaJadwal = dynamic(() => import('../_ui/JendelaJadwal'));
+const JendelaJadwalUlang = dynamic(() => import('../_ui/JendelaJadwalUlang'));
+const JendelaKirimUlang = dynamic(() => import('../_ui/JendelaKirimUlang'));
+const GantiLink = dynamic(() => import('../_ui/GantiLink').then((m) => m.GantiLink));
+const RiwayatSesi = dynamic(() => import('../_ui/RiwayatSesi').then((m) => m.RiwayatSesi));
+const TinjauJawaban = dynamic(() => import('../_ui/TinjauJawaban'));
+const TinjauHasilTes = dynamic(() => import('../_ui/TinjauHasilTes'));
+const KonfirmasiKirim = dynamic(() => import('../_ui/KonfirmasiKirim'));
+const KirimHasilMassal = dynamic(() => import('../_ui/KirimHasilMassal'));
+const PindahLolosCv = dynamic(() => import('../_ui/PindahLolosCv'));
+const JendelaSesuaikanTes = dynamic(() => import('../_ui/JendelaSesuaikanTes'));
+const JendelaTidakLolos = dynamic(() => import('../_ui/JendelaKeluar'));
+const JendelaBatalTolakTawaran = dynamic(() => import('../_ui/JendelaKeluar').then((m) => m.JendelaBatalTolakTawaran));
+const JendelaCadangan = dynamic(() => import('../_ui/JendelaKeluar').then((m) => m.JendelaCadangan));
+const JendelaMundur = dynamic(() => import('../_ui/JendelaKeluar').then((m) => m.JendelaMundur));
+const JendelaTolakTawaran = dynamic(() => import('../_ui/JendelaKeluar').then((m) => m.JendelaTolakTawaran));
+const JendelaPerpanjang = dynamic(() => import('../_ui/JendelaPerpanjang'));
+const JendelaPenawaran = dynamic(() => import('../_ui/JendelaPenawaran'));
+const SuntingLamaran = dynamic(() => import('./SuntingLamaran').then((m) => m.SuntingLamaran));
+const DetailKandidat = dynamic(() => import('./DetailKandidat').then((m) => m.DetailKandidat));
+const JendelaTandaiGanda = dynamic(() => import('./JendelaTandaiGanda').then((m) => m.JendelaTandaiGanda));
+const RiwayatLamaranKandidat = dynamic(() => import('./RiwayatLamaranKandidat').then((m) => m.RiwayatLamaranKandidat));
+const JendelaLinkTes = dynamic(() => import('../_ui/JendelaLinkTes').then((m) => m.JendelaLinkTes));
 
 export type LamaranItem = {
   id: string;
@@ -1120,6 +1159,25 @@ export default function LamaranList({
   dariTab: TabLamaran | null;
 }) {
   const router = useRouter();
+
+  // Optimasi #5: potongan JS jendela dimuat di LATAR saat peramban menganggur sesudah halaman
+  // tampil, supaya pembukaan pertama tetap seketika. Gagal memuat diabaikan — jendelanya
+  // tetap dimuat sendiri saat dibuka.
+  useEffect(() => {
+    const muat = () => {
+      for (const f of Object.values(pemuatJendela)) void f().catch(() => {});
+    };
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (w.requestIdleCallback) {
+      const id = w.requestIdleCallback(muat, { timeout: 4000 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const t = window.setTimeout(muat, 1500);
+    return () => window.clearTimeout(t);
+  }, []);
   /**
    * Tombol baris & kotak centang mati sampai halaman siap (17 November 2026, uji
    * klik di HP lambat). Halaman ini paling lama hidupnya (±4–5 dtk di HP murah):
