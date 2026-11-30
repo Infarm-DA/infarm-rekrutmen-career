@@ -5,7 +5,7 @@
  */
 import { ApplicationStatus, Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
-import { KOTAK_MASUK, bacaCorongRingkas, dasarTidakLolos, ringkasTabCorong, untukTab } from '@/lib/hitung-tab';
+import { KOTAK_MASUK, bacaCorongRingkas, dasarTidakLolos, ringkasTabCorong, untukTab, type CorongRingkas } from '@/lib/hitung-tab';
 import { keadaanBaris, tahapLamaran, type PaketTahap, type TabLamaran } from '@/lib/tahap';
 import { adaHasilDitinjau } from '@/lib/tidak-lolos';
 import { kunciEmail, kunciNomorPendek, kunciPosisi, lamaranPemegangLink, pesanLinkKembar, type LamaranLain } from '@/lib/lamaran-ganda';
@@ -30,10 +30,14 @@ async function tabUntuk(
   ids: string[],
   paketPer: ReadonlyMap<string, PaketTahap>,
   sekarang: Date,
+  corongPenuh?: CorongRingkas,
 ): Promise<Map<string, { tab: TabLamaran; adaHasil: boolean }>> {
   const hasil = new Map<string, { tab: TabLamaran; adaHasil: boolean }>();
   if (ids.length === 0) return hasil;
-  const corong = await bacaCorongRingkas({ id: { in: ids } });
+  // Corong yang sudah dibaca permintaan ini (optimasi #1): disaring di memori — sama dengan
+  // `bacaCorongRingkas({ id: { in: ids } })`.
+  const cari = new Set(ids);
+  const corong = corongPenuh ? corongPenuh.filter((a) => cari.has(a.id)) : await bacaCorongRingkas({ id: { in: ids } });
   for (const a of corong) {
     const l = untukTab(a, paketPer);
     const tab = tahapLamaran(l, sekarang);
@@ -55,6 +59,8 @@ export async function bacaLamaranLain(
   baris: readonly { id: string }[],
   paketPer: ReadonlyMap<string, PaketTahap>,
   sekarang: Date,
+  /** Corong penuh yang sudah dibaca permintaan ini (optimasi #1) — tanpanya dibaca sendiri. */
+  corongPenuh?: CorongRingkas,
 ): Promise<Map<string, LamaranLain[]>> {
   const hasil = new Map<string, LamaranLain[]>();
   if (baris.length === 0) return hasil;
@@ -114,7 +120,7 @@ export async function bacaLamaranLain(
         testSession: { select: { id: true, attempts: { select: { status: true, startedAt: true } } } },
       },
     }),
-    tabUntuk(idCalon, paketPer, sekarang),
+    tabUntuk(idCalon, paketPer, sekarang, corongPenuh),
   ]);
   const orangPer = new Map(orang.map((o) => [o.id, keOrang(o)]));
   // Nama HRD yang menandai ganda — untuk kalimat "… oleh {nama}" di Riwayat lamaran.

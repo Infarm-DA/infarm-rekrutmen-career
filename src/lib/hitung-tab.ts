@@ -242,6 +242,9 @@ export async function bacaCorongRingkas(
   return baris.filter(bukanGanda);
 }
 
+/** Baris corong yang dikembalikan `bacaCorongRingkas()` — untuk menyaring corong yang sudah dibaca. */
+export type CorongRingkas = Awaited<ReturnType<typeof bacaCorongRingkas>>;
+
 /**
  * Tab SATU lamaran, dibaca server (20 Oktober 2026).
  *
@@ -340,12 +343,20 @@ export async function hitungBerjalanPerLowongan(
   positionIds: string[],
   paketPer: ReadonlyMap<string, PaketTahap>,
   sekarang = new Date(),
+  /**
+   * Corong PENUH yang sudah dibaca permintaan ini (optimasi #1, 30 Nov 2026) — kalau ada,
+   * disaring di memori; hasilnya sama dengan `bacaCorongRingkas({ positionId: { in } })`.
+   */
+  corongPenuh?: CorongRingkas,
 ): Promise<Map<string, number>> {
   const hasil = new Map<string, number>(positionIds.map((id) => [id, 0]));
   if (positionIds.length === 0) return hasil;
 
+  const ids = new Set(positionIds);
   const [corong, inbox] = await Promise.all([
-    bacaCorongRingkas({ positionId: { in: positionIds } }),
+    corongPenuh
+      ? corongPenuh.filter((a) => a.positionId !== null && ids.has(a.positionId))
+      : bacaCorongRingkas({ positionId: { in: positionIds } }),
     prisma.application.groupBy({
       by: ['positionId'],
       where: {

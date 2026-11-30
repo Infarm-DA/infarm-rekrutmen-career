@@ -19,13 +19,13 @@
  *
  * Tidak ada metrik per HRD di mana pun — `oleh_id` tidak dibaca.
  */
-import { ApplicationStatus, StatusKirim, type Prisma } from '@prisma/client';
-import { BUKAN_GANDA, SURAT_BUKAN_GANDA } from './ganda-saring';
+import { ApplicationStatus, type Prisma } from '@prisma/client';
+import { BUKAN_GANDA } from './ganda-saring';
 import { SARING_ALASAN, golonganAlasan, type SaringAlasan } from './alasan-tidak-lolos';
 import { prisma } from './prisma';
 import { bacaCorongRingkas, KOTAK_MASUK, ringkasTabCorong } from './hitung-tab';
 import { perluDitinjauDari, type PerluDitinjau } from './perlu-ditinjau';
-import { ringkasSemuaLowongan } from './screening-paket';
+import { corongPenuhSekali, ringkasLowonganSekali, suratGagalSekali } from './baca-sekali';
 import { TAB_PERJALANAN, type KeadaanBaris, type TabLamaran } from './tahap';
 import { dataUji, emailTerusanHrd } from './data-uji';
 import { alasanMundur } from './alasan-mundur';
@@ -103,13 +103,15 @@ export async function bacaRingkasanKandidat(s: SaringKandidat, sekarang: Date = 
   };
 
   const [corong, kotak, lowongan, surat] = await Promise.all([
-    bacaCorongRingkas(where),
+    // Tanpa saringan lowongan/departemen = corong penuh yang juga dibaca layout (optimasi #1).
+    // Corong memang sudah menolak GANDA, jadi BUKAN_GANDA tidak mengubah isinya.
+    !s.positionId && !s.departemenId ? corongPenuhSekali() : bacaCorongRingkas(where),
     prisma.application.findMany({
       where: { ...KOTAK_MASUK, ...where },
       select: { id: true, status: true, receivedAt: true },
     }),
-    ringkasSemuaLowongan(),
-    prisma.mailDelivery.count({ where: { status: StatusKirim.GAGAL, ...SURAT_BUKAN_GANDA } }),
+    ringkasLowonganSekali(),
+    suratGagalSekali(),
   ]);
   const paketPer = new Map(lowongan.map((l) => [l.id, l.memakai]));
   const ringkas = ringkasTabCorong(corong, paketPer, sekarang);

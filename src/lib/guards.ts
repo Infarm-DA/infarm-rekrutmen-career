@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { UserRole } from '@prisma/client';
 import { authOptions } from './auth';
 import { prisma } from './prisma';
+import { sekaliPerPermintaan } from './sekali-per-permintaan';
 
 /**
  * NextAuth memakai strategi JWT: setelah login, isi token tidak pernah
@@ -14,13 +15,15 @@ import { prisma } from './prisma';
  * satu query per request — tidak masalah untuk dashboard internal yang
  * halamannya memang sudah `force-dynamic`.
  */
-async function loadActiveUser(userId: string) {
+// Sekali per permintaan halaman (optimasi #1, 30 Nov 2026): layout dan halaman sama-sama
+// memeriksa akun — satu kueri cukup. Di route handler tetap dibaca tiap panggilan.
+const loadActiveUser = sekaliPerPermintaan(async (userId: string) => {
   const user = await prisma.hrdUser.findUnique({
     where: { id: userId },
     select: { id: true, email: true, name: true, role: true, isActive: true },
   });
   return user && user.isActive ? user : null;
-}
+});
 
 export type HrdUserContext = NonNullable<Awaited<ReturnType<typeof loadActiveUser>>>;
 

@@ -18,7 +18,7 @@
  */
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
-import { bacaCorongRingkas, untukTab } from '@/lib/hitung-tab';
+import { bacaCorongRingkas, untukTab, type CorongRingkas } from '@/lib/hitung-tab';
 import { masihBerjalan, tahapLamaran, type PaketTahap } from '@/lib/tahap';
 import { nomorKandidat } from '@/lib/profil-kandidat';
 import { ringkasSemuaLowongan } from '@/lib/screening-paket';
@@ -31,6 +31,8 @@ export async function nomorSamaUntuk(
   /** Pemetaan paket per lowongan kalau pemanggil sudah punya (halaman Progress). */
   paketPer?: ReadonlyMap<string, PaketTahap>,
   sekarang: Date = new Date(),
+  /** Corong penuh yang sudah dibaca permintaan ini (optimasi #1) — disaring di memori. */
+  corongPenuh?: CorongRingkas,
 ): Promise<Record<string, NomorSama>> {
   try {
     if (sasaranIds.length === 0) return {};
@@ -68,7 +70,9 @@ export async function nomorSamaUntuk(
 
     const [rinci, corong, paket] = await Promise.all([
       prisma.application.findMany({ where: { id: { in: idCalon } }, select: pilih }),
-      bacaCorongRingkas({ id: { in: idCalon } }),
+      corongPenuh
+        ? Promise.resolve(corongPenuh.filter((a) => idCalon.includes(a.id)))
+        : bacaCorongRingkas({ id: { in: idCalon } }),
       paketPer ? Promise.resolve(paketPer) : ringkasSemuaLowongan().then((l) => new Map(l.map((x) => [x.id, x.memakai]))),
     ]);
     const tab = new Map(corong.map((a) => [a.id, tahapLamaran(untukTab(a, paket), sekarang)]));

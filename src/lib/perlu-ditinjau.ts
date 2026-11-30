@@ -20,8 +20,8 @@
  * menu akan berhenti dibaca. WhatsApp yang menunggu jawaban juga tidak:
  * bolanya di tangan kandidat.
  */
-import { bacaCorongRingkas, ringkasTabCorong, type RingkasTab } from './hitung-tab';
-import { ringkasSemuaLowongan } from './screening-paket';
+import { ringkasTabCorong, type RingkasTab } from './hitung-tab';
+import { corongPenuhSekali, ringkasLowonganSekali } from './baca-sekali';
 
 export type PerluDitinjau = {
   /** Lolos CV — jawaban prescreening lewat aplikasi sudah masuk. */
@@ -52,7 +52,8 @@ export function perluDitinjauDari(perKeadaan: Partial<RingkasTab['perKeadaan']>)
  */
 export async function hitungPerluDitinjau(sekarang: Date = new Date()): Promise<number> {
   try {
-    const [corong, lowongan] = await Promise.all([bacaCorongRingkas({}), ringkasSemuaLowongan()]);
+    // Dibagi dengan halaman yang sedang digambar (optimasi #1) — satu bacaan per permintaan.
+    const [corong, lowongan] = await Promise.all([corongPenuhSekali(), ringkasLowonganSekali()]);
     const ringkas = ringkasTabCorong(corong, new Map(lowongan.map((l) => [l.id, l.memakai])), sekarang);
     return perluDitinjauDari(ringkas.perKeadaan).total;
   } catch (e) {

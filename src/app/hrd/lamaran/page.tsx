@@ -60,7 +60,7 @@ function sebutanTesPendek(kode: string): string {
 }
 import { POSISI_BELUM_DIPETAKAN } from '@/lib/lowongan';
 import { bacaDibukaTerakhir, urutkanMenurutDibuka } from '@/lib/lamaran-dibuka';
-import { ringkasSemuaLowongan } from '@/lib/screening-paket';
+import { corongPenuhSekali, ringkasLowonganSekali } from '@/lib/baca-sekali';
 import { daftarPosisi } from '@/lib/posisi';
 import LamaranList, { type LamaranItem } from './LamaranList';
 import InputLamaran from './InputLamaran';
@@ -434,7 +434,7 @@ export default async function LamaranPage({
    */
   const dariTab = bacaTabTersimpan(searchParams?.dari);
   if (searchParams?.ke) {
-    const paketKe = new Map((await ringkasSemuaLowongan()).map((l) => [l.id, l.memakai]));
+    const paketKe = new Map((await ringkasLowonganSekali()).map((l) => [l.id, l.memakai]));
     const letak = await bacaLetakLamaran(searchParams.ke, paketKe, new Date(), ukuranHalaman);
     const q = new URLSearchParams();
     const tabKe = letak?.tab ?? dariTab;
@@ -602,6 +602,7 @@ export default async function LamaranPage({
     posisi,
     lowongan,
     corongRingkas,
+    corongPenuh,
   ] = await Promise.all([
     /**
      * (1) Kotak masuk — HANYA SATU HALAMAN (11 September 2026).
@@ -692,7 +693,7 @@ export default async function LamaranPage({
     // naskah, form, dan paket tesnya. Dibaca sekali di sini supaya jendela
     // "Tandai lolos CV" bisa menampilkannya seketika, tanpa satu perjalanan
     // ke server tiap kali dropdownnya digeser.
-    ringkasSemuaLowongan(),
+    ringkasLowonganSekali(),
     /**
      * Bahan HITUNGAN BARU — baris corong ringkas, TANPA BATAS.
      *
@@ -702,7 +703,11 @@ export default async function LamaranPage({
      * supaya angkanya bisa dibandingkan di layar sebelum yang lama dilepas —
      * lihat `hitunganBaru` di bawah.
      */
-    bacaCorongRingkas(wherePosisi),
+    // Tanpa saringan posisi & cari = corong penuh yang juga dibaca layout (lencana menu):
+    // satu bacaan dibagi (optimasi #1, 30 Nov 2026). Dengan saringan tetap kueri sendiri.
+    saringPosisi === null && idCari === null ? corongPenuhSekali() : bacaCorongRingkas(wherePosisi),
+    // Corong penuh untuk "lowongan ditutup", "lamaran lain", dan "Nomor sama" — disaring di memori.
+    corongPenuhSekali(),
   ]);
 
   /**
@@ -726,7 +731,7 @@ export default async function LamaranPage({
   const berjalanDitutup =
     idDitutup.length === 0
       ? 0
-      : [...(await hitungBerjalanPerLowongan(idDitutup, paketPer, sekarang)).values()].reduce((a, b) => a + b, 0);
+      : [...(await hitungBerjalanPerLowongan(idDitutup, paketPer, sekarang, corongPenuh)).values()].reduce((a, b) => a + b, 0);
 
   /**
    * SELURUH yang sudah diproses, dibaca ringkas lalu dipilah di sini.
@@ -1116,8 +1121,8 @@ export default async function LamaranPage({
   // T05 (23 November 2026): nomor WhatsApp sama dengan lamaran AKTIF orang lain —
   // sekali untuk seluruh baris halaman ini, pasangannya dicari di seluruh tabel.
   const [lamaranLain, nomorSama] = await Promise.all([
-    bacaLamaranLain(applications, paketPer, sekarang),
-    nomorSamaUntuk(applications.map((a) => a.id), paketPer, sekarang),
+    bacaLamaranLain(applications, paketPer, sekarang, corongPenuh),
+    nomorSamaUntuk(applications.map((a) => a.id), paketPer, sekarang, corongPenuh),
   ]);
   // Tab Interview (9j): siapa yang menandai tidak hadir — hanya tab ini yang menampilkannya.
   const namaTidakHadir = tab === 'INTERVIEW' ? await namaTidakHadirSesi(idSesi) : new Map<string, string>();
