@@ -29,6 +29,38 @@ disusun 31 Oktober 2026).
 > Sebagian gambar di panduan ini masih menunjukkan layar sebelum rilis; yang sudah tidak
 > berlaku dibuang, dan gambar baru menyusul.
 
+> **Pembaruan 30 November 2026 — rilis 3 + versi kecepatan.** Panduan lengkap yang
+> diperbarui ada di Notion: "Panduan HRD — Rekrutmen Infarm" (bagian 00–18, 98, 99).
+> Ringkasnya:
+>
+> - **Lamaran ganda.** Kapsul kuning **Lamaran ganda** muncul di kedua lamaran orang yang
+>   sama di posisi yang sama; tekan kapsulnya untuk pindah ke pasangannya. Tandai lamaran
+>   yang **tertinggal** lewat **⋯ → Tandai sebagai ganda** (2 klik). Lamaran itu hilang dari
+>   tab, tidak dihapus, linknya dimatikan, kandidat tidak diberi tahu. Batalkan lewat
+>   **Detail kandidat** lamaran utama → **Riwayat lamaran kandidat ini** → **Batalkan tanda
+>   ganda**. Lamaran yang sedang mengerjakan tes tidak bisa ditandai.
+> - **Pernah melamar … lalu** (kapsul cokelat muda) + bagian **Riwayat lamaran kandidat
+>   ini** di Detail kandidat. HRD yang memutuskan; kandidat tidak diberi tahu.
+> - **Pakai hasil psikotes lama** atau **Psikotes ulang** — ditanyakan di jendela Kirim link
+>   psikotes untuk orang yang pernah ikut psikotes. **Minta psikotes ulang** di Tinjau hasil
+>   menerbitkan link baru (link lama mati).
+> - **Link psikotes kedua ditolak** untuk orang yang sama di posisi yang sama. **Input
+>   lamaran** mencocokkan **nomor HP** juga, bukan hanya email.
+> - Tombol **Loloskan ke Psikotes** (dulu Pindahkan ke Psikotes). Garis waktu menulis
+>   pelakunya: **oleh {nama HRD}**, **oleh kandidat**, atau **oleh sistem**.
+> - **Ubah tes / Tambah tes** saat tes teknis sudah terbuka: tes teknis tetap jalan, tes baru
+>   langsung bisa dikerjakan, kandidat bebas urutan. **HRD wajib mengabari kandidat sendiri**
+>   (WhatsApp/email).
+> - **⋯ → Link tes…** menggantikan Perpanjang link · Salin link · Kirim ulang undangan di tab
+>   Psikotes & Tes teknis (link kedaluwarsa: tombol **Perpanjang link** di baris).
+> - Template pesan tidak lagi menawarkan `{{tenggat}}` (Tes teknis, Tidak lolos) dan
+>   `{{link}}` (Tidak lolos).
+> - Tampilan baru: Pengaturan lowongan (tiga kelompok), Dokumen (maks. 3 lowongan + "dan N
+>   lowongan lainnya"), Template pesan, Surat belum terkirim, Psikotes → Tes, halaman sesi.
+>   Keterangan panjang di tanda **ⓘ**.
+> - Versi kecepatan: kadang muncul **Memuat…** sebentar. Jendela tidak muncul → muat ulang
+>   halaman (F5).
+
 ---
 
 ## Daftar isi
@@ -296,10 +328,8 @@ Tes teknis saja) untuk melihat bunyi ketiganya.
 > pratinjau ketiga kombinasi; simpan. **Kirim ulang undangan** untuk kandidat lama tetap
 > memakai bunyi surat yang dulu terkirim.
 
-> **Perlu diingat — tombol {{tenggat}} jangan dipakai.** Di template undangan
-> masih ada tombol sisipan `{{tenggat}}`, tetapi template yang memakainya akan
-> ditolak saat disimpan.
-> **Cara mengatasi:** tulis "24 jam" sebagai kalimat biasa.
+> **Perlu diingat — jangan menulis `{{tenggat}}`.** Tombol sisipannya sudah tidak
+> ditawarkan (30 November 2026). Tulis "24 jam" sebagai kalimat biasa.
 
 ![Template Tidak lolos](panduan/gambar/03-template-tidak-lolos.png)
 *Template Tidak lolos: satu bunyi untuk semua tahap.*
@@ -413,7 +443,7 @@ Setelah WhatsApp dibuka, barisnya berbunyi "Dikirim lewat WA · menunggu
 jawaban". Baca jawaban kandidat di WhatsApp, lalu putuskan langsung dari barisnya
 — atau centang banyak kandidat dan pakai bilah tindakan:
 
-- **Pindahkan ke Psikotes** — kandidat pindah ke tab **Psikotes & Tes teknis**. Tidak
+- **Loloskan ke Psikotes** — kandidat pindah ke tab **Psikotes & Tes teknis**. Tidak
   mengirim apa pun.
 - **Cadangkan** — ditahan dulu (bagian 8).
 - **Tidak lolos** — alasan dari daftar, cara mengabari, lalu konfirmasi akhir (bagian 8).
@@ -510,9 +540,9 @@ link baru, Batalkan sesi, dan Tambah waktu **tidak ada lagi** di tab ini.
 
 | Masalah | Tombol | Yang terjadi |
 |---|---|---|
-| Kandidat kehilangan pesannya | **Perpanjang link** → **Salin** | Link yang **sama** ditampilkan untuk dikirim ulang lewat WhatsApp. Pembukaannya tercatat atas nama Anda |
+| Kandidat kehilangan pesannya | **⋯ → Link tes…** → **Salin link** | Link yang **sama** ditampilkan untuk dikirim ulang lewat WhatsApp. Pembukaannya tercatat atas nama Anda |
 | Link hampir/sudah kedaluwarsa, tes belum selesai | **Perpanjang link** | Pilih tanggal + jam baru (bawaan 23.59 WIB), alasan boleh kosong. Psikotes dan tes teknis diperpanjang sekaligus, linknya tetap sama. Tidak ada surat — kabari kandidat sendiri |
-| Email tidak sampai / alamat salah ketik | **Detail kandidat** → **Edit** (betulkan alamat), lalu **Kirim ulang undangan** | Email dikirim ulang dengan link yang sama dan bunyi surat yang dulu |
+| Email tidak sampai / alamat salah ketik | **Detail kandidat** → **Edit** (betulkan alamat), lalu **⋯ → Link tes…** → **Email** | Email dikirim ulang dengan link yang sama dan bunyi surat yang dulu |
 | Link diduga bocor ke orang lain | **Ganti link** di **Detail kandidat** — **khusus administrator**, alasan wajib | Link lama **langsung mati**; link baru ditampilkan dengan **Salin** dan pilihan kirim ulang |
 
 > **Perlu diingat — Perpanjang link hanya untuk yang belum selesai.** Tes yang sudah
@@ -1046,8 +1076,8 @@ lalu tekan **Kirim ulang**. Lencananya hilang sendiri begitu suratnya terkirim.
 **Kandidat bilang tidak menerima link, padahal tercatat terkirim.**
 "Terkirim" artinya diterima server email tujuan, belum tentu dibaca. Alamat
 salah ketik dengan domain yang benar (mis. `budii@gmail.com`) tetap tercatat
-terkirim. Periksa ejaan alamat lewat **Detail kandidat** → **Edit**, lalu **Kirim
-ulang undangan**. Atau **Perpanjang link** → **Salin**, kirim lewat WhatsApp.
+terkirim. Periksa ejaan alamat lewat **Detail kandidat** → **Edit**, lalu **⋯ → Link tes…** →
+**Email**. Atau **⋯ → Link tes…** → **Salin link**, kirim lewat WhatsApp.
 
 **Kandidat tertahan di Lolos CV dengan tanda "template prescreening belum
 ada".**
