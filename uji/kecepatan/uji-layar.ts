@@ -50,6 +50,45 @@ async function tutupSemuaDialog(page: Page) {
   }
 }
 
+/** Riwayat lamaran di Detail kandidat yang SEDANG terbuka: lipatan + jendela Tandai ganda (tanpa simpan). */
+async function ujiRiwayat(page: Page, label: string, jendela: Set<string>) {
+  // Bagian Riwayat dimuat lewat next/dynamic (optimasi #5) — tunggu potongannya.
+  const ada = await page
+    .getByText('Riwayat lamaran kandidat ini')
+    .first()
+    .waitFor({ timeout: 10_000 })
+    .then(() => true)
+    .catch(() => false);
+  if (!ada) {
+    tulis(`  [${label}] Riwayat lamaran`, true, 'tidak ada lamaran lain');
+    return;
+  }
+  const buka = page.getByRole('link', { name: 'Buka lamaran' });
+  const lipat = page.getByRole('button', { name: /Tampilkan \d+ lamaran lainnya/ });
+  if ((await lipat.count()) > 0) {
+    const n = Number(((await lipat.first().innerText()).match(/\d+/) ?? ['0'])[0]);
+    const sebelum = await buka.count();
+    await lipat.first().click();
+    await page.getByRole('button', { name: 'Sembunyikan' }).waitFor({ timeout: 30_000 }).catch(() => {});
+    const sesudah = await buka.count();
+    const gagalMuat = await page.getByText('Daftar lengkap gagal dimuat').count();
+    tulis(`  [${label}] Riwayat lamaran → Tampilkan ${n} lainnya`, sesudah === sebelum + n && gagalMuat === 0, `${sebelum} → ${sesudah} lamaran`);
+  } else tulis(`  [${label}] Riwayat lamaran`, true, `tanpa lipatan, ${await buka.count()} lamaran`);
+  const tandai = page.getByRole('button', { name: 'Tandai lamaran ini sebagai ganda' }).first();
+  if ((await tandai.count()) > 0 && (await tandai.isEnabled())) {
+    // Detail kandidat ditutup lalu jendela "Tandai sebagai ganda" dibuka (dimuat next/dynamic).
+    await tandai.click();
+    const t = await page
+      .locator('[role="dialog"][aria-modal="true"]', { hasText: 'Tandai sebagai ganda' })
+      .last()
+      .waitFor({ timeout: 15_000 })
+      .then(() => true)
+      .catch(() => false);
+    if (t) jendela.add('Tandai sebagai ganda (dari Riwayat)');
+    tulis(`  [${label}] Tandai lamaran ini sebagai ganda`, t, t ? 'jendela terbuka (tidak disimpan)' : 'tidak terbuka');
+  }
+}
+
 async function main() {
   await pastikanStaging({ server: BASE });
   const tanpaTes = await prisma.testSession.findFirst({
@@ -130,31 +169,16 @@ async function main() {
         if (buka) jendelaDibuka.add(nama);
         tulis(`  [${tab}] menu "${nama}"`, buka, buka ? 'jendela terbuka' : 'TIDAK ada jendela');
 
-        // Detail kandidat: Riwayat lamaran + lipatannya.
+        // Detail kandidat: Edit (tanpa simpan). Riwayat lamaran diuji di bawah, di baris berkapsul.
         if (buka && /Detail kandidat/i.test(nama)) {
-          const riwayat = page.getByText('Riwayat lamaran kandidat ini');
-          if ((await riwayat.count()) > 0) {
-            const lipat = page.getByRole('button', { name: /Tampilkan \d+ lamaran lainnya/ });
-            if ((await lipat.count()) > 0) {
-              const sebelum = await page.getByRole('link', { name: 'Buka lamaran' }).count();
-              await lipat.first().click();
-              await page.getByRole('button', { name: 'Sembunyikan' }).waitFor({ timeout: 30_000 }).catch(() => {});
-              const sesudah = await page.getByRole('link', { name: 'Buka lamaran' }).count();
-              const gagalMuat = await page.getByText('Daftar lengkap gagal dimuat').count();
-              tulis(`  [${tab}] Riwayat lamaran → Tampilkan lainnya`, sesudah > sebelum && gagalMuat === 0, `${sebelum} → ${sesudah} lamaran`);
-            } else tulis(`  [${tab}] Riwayat lamaran`, true, 'tanpa lipatan (≤ 3 sebelumnya)');
-            const tandai = page.getByRole('button', { name: 'Tandai lamaran ini sebagai ganda' }).first();
-            if ((await tandai.count()) > 0 && (await tandai.isEnabled())) {
-              await tandai.click();
-              const t = await dialogTerbuka(page);
-              if (t) jendelaDibuka.add('Tandai sebagai ganda (dari Riwayat)');
-              tulis(`  [${tab}] Tandai lamaran ini sebagai ganda`, t, t ? 'jendela terbuka (tidak disimpan)' : 'tidak terbuka');
-            }
-          }
           const edit = page.getByRole('button', { name: /^Edit$/ }).first();
           if ((await edit.count()) > 0) {
             await edit.click();
-            const ubah = await page.getByText(/Simpan perubahan|Batal/).first().isVisible().catch(() => false);
+            const ubah = await page
+              .getByRole('button', { name: 'Simpan perubahan' })
+              .waitFor({ timeout: 15_000 })
+              .then(() => true)
+              .catch(() => false);
             if (ubah) jendelaDibuka.add('Ubah data (Detail kandidat)');
             tulis(`  [${tab}] Detail kandidat → Edit`, ubah);
           }
@@ -162,6 +186,73 @@ async function main() {
         await tutupSemuaDialog(page);
       }
     }
+  }
+
+  // Riwayat lamaran pada baris BERKAPSUL — membuka Detail kandidat hanya membaca, jadi boleh baris mana pun.
+  for (const tab of ['PSIKOTES', 'TIDAK_LOLOS', 'LOLOS_CV', 'INTERVIEW']) {
+    await page.goto(`${BASE}/hrd/lamaran?tab=${tab}`, { waitUntil: 'networkidle', timeout: 180_000 });
+    for (const kapsul of ['Pernah melamar', 'Lamaran ganda']) {
+      const baris = page.locator('tbody tr').filter({ hasText: kapsul }).first();
+      if ((await baris.count()) === 0) continue;
+      await baris.getByRole('button', { name: /Tindakan lain untuk/ }).click();
+      await page.locator('[role="menu"] button').filter({ hasText: 'Detail kandidat' }).first().click();
+      if (await dialogTerbuka(page)) await ujiRiwayat(page, `${tab} · ${kapsul}`, jendelaDibuka);
+      await tutupSemuaDialog(page);
+    }
+  }
+
+  // Tab TANPA baris Samaran: jendela yang tidak menulis apa pun saat dibuka boleh di baris mana pun.
+  // Jendela yang mencatat `jendela_dibuka` (peringatan dua HRD) tetap dilewati di sini.
+  const MENULIS_SAAT_DIBUKA = /Tidak lolos|Tinjau|Kirim|Ubah tes|Sesuaikan/i;
+  for (const tab of TAB.filter((t) => !samaranDibuka.includes(t))) {
+    const q = tab === 'BELUM_SCREENING' ? '' : `?tab=${tab}`;
+    await page.goto(`${BASE}/hrd/lamaran${q}`, { waitUntil: 'networkidle', timeout: 180_000 });
+    const baris = page.locator('tbody tr').first();
+    if ((await baris.count()) === 0) continue;
+    const utama = baris.locator('td').last().locator('button').first();
+    const namaUtama = ((await utama.innerText().catch(() => '')) || '').trim();
+    if (namaUtama && !JANGAN.test(namaUtama) && !MENULIS_SAAT_DIBUKA.test(namaUtama) && (await utama.isEnabled().catch(() => false))) {
+      await utama.click();
+      const buka = await dialogTerbuka(page);
+      if (buka) jendelaDibuka.add(namaUtama);
+      tulis(`  [${tab}] tombol utama "${namaUtama}" (baris biasa)`, buka, buka ? 'jendela terbuka' : 'tanpa jendela');
+      await tutupSemuaDialog(page);
+    }
+    const pemicu = baris.getByRole('button', { name: /Tindakan lain untuk/ });
+    if ((await pemicu.count()) === 0) continue;
+    await pemicu.click();
+    const butir = (await page.locator('[role="menu"] button').allInnerTexts()).map((t) => t.trim()).filter(Boolean);
+    await page.keyboard.press('Escape');
+    for (const nama of butir) {
+      if (JANGAN.test(nama) || MENULIS_SAAT_DIBUKA.test(nama)) continue;
+      await pemicu.click();
+      const tombol = page.locator('[role="menu"] button').filter({ hasText: nama }).first();
+      if (!(await tombol.isEnabled().catch(() => false))) {
+        await page.keyboard.press('Escape');
+        continue;
+      }
+      await tombol.click();
+      const buka = await dialogTerbuka(page);
+      if (buka) jendelaDibuka.add(nama);
+      tulis(`  [${tab}] menu "${nama}" (baris biasa)`, buka, buka ? 'jendela terbuka' : 'TIDAK ada jendela');
+      await tutupSemuaDialog(page);
+    }
+  }
+
+  // Tindakan massal "Kirim hasil ke user…" (tab Psikotes) — jendelanya hanya membaca ringkasan.
+  await page.goto(`${BASE}/hrd/lamaran?tab=PSIKOTES`, { waitUntil: 'networkidle', timeout: 180_000 });
+  const centang = page.locator('tbody tr input[type="checkbox"]').first();
+  if ((await centang.count()) > 0) {
+    await centang.check();
+    const kirimHasil = page.getByRole('button', { name: /Kirim hasil ke user/ }).first();
+    if ((await kirimHasil.count()) > 0) {
+      await kirimHasil.click();
+      const buka = await dialogTerbuka(page);
+      if (buka) jendelaDibuka.add('Kirim hasil ke user (massal)');
+      tulis('  [PSIKOTES] massal "Kirim hasil ke user…"', buka);
+      await tutupSemuaDialog(page);
+    }
+    await centang.uncheck().catch(() => {});
   }
 
   // Dokumen → pratinjau WhatsApp.
