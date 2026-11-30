@@ -138,7 +138,9 @@ async function main() {
       kapsulPernah += await page.getByText('Pernah melamar', { exact: false }).count();
 
       // Baris SAMARAN pertama di tab ini.
-      const baris = page.locator('tbody tr').filter({ hasText: /samaran/i }).first();
+      // NAMA berawalan "Samaran —", bukan sekadar kata "samaran": sebagian data uji lain (mis. UJI-GANDA)
+      // memakai email samaran-…@contoh.test, dan jendela yang mencatat saat dibuka tidak boleh mengenai mereka.
+      const baris = page.locator('tbody tr').filter({ hasText: /Samaran —/ }).first();
       if ((await baris.count()) === 0) {
         tulis(`  jendela tab ${tab}`, true, 'tidak ada baris Samaran — dilewati');
         continue;
