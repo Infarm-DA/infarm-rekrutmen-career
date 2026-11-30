@@ -1,9 +1,8 @@
 import Link from 'next/link';
-import { SURAT_BUKAN_GANDA } from '@/lib/ganda-saring';
-import { StatusKirim, UserRole } from '@prisma/client';
+import { UserRole } from '@prisma/client';
 import { penggunaSesiAktif } from '@/lib/guards';
-import { prisma } from '@/lib/prisma';
 import { hitungPerluDitinjau } from '@/lib/perlu-ditinjau';
+import { suratGagalSekali } from '@/lib/baca-sekali';
 import { roleLabel } from '@/lib/labels';
 import { suratDitahan } from '@/lib/env';
 import { keteranganLencanaUji, lingkunganUji } from '@/lib/lingkungan';
@@ -31,9 +30,9 @@ export default async function HrdLayout({ children }: { children: React.ReactNod
    * sedang berada — bukan hanya saat kebetulan membuka halamannya. Satu
    * penghitungan ringan per pemuatan halaman; layout hanya digambar sekali.
    */
-  const suratGagal = pengguna
-    ? await prisma.mailDelivery.count({ where: { status: StatusKirim.GAGAL, ...SURAT_BUKAN_GANDA } })
-    : 0;
+  //
+  // Dihitung BERSAMAAN dengan angka "perlu ditinjau" di bawah (optimasi #2, 30 Nov 2026) —
+  // keduanya tidak saling bergantung. Hitungannya dibagi dengan halaman Kandidat (#1).
 
   /**
    * Yang menunggu dibaca/diputuskan HRD di Progress rekrutmen: jawaban
@@ -42,7 +41,7 @@ export default async function HrdLayout({ children }: { children: React.ReactNod
    * "Perlu tindakan" di halaman Kandidat (`perlu-ditinjau.ts`) — dulu menu
    * menghitung baris jawaban screening sendiri dan angkanya berselisih.
    */
-  const perluDitinjau = pengguna ? await hitungPerluDitinjau() : 0;
+  const [suratGagal, perluDitinjau] = pengguna ? await Promise.all([suratGagalSekali(), hitungPerluDitinjau()]) : [0, 0];
 
   /**
    * Menu disusun di sini, bukan di dalam komponen Nav, supaya menu khusus admin
