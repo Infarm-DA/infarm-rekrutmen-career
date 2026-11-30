@@ -41,7 +41,9 @@ async function menu(page: Page, baris: Locator, butir: string | RegExp) {
 async function dialogTeratas(page: Page, berisi?: string | RegExp): Promise<Locator> {
   const d = berisi ? page.locator(DIALOG, { hasText: berisi }).last() : page.locator(DIALOG).last();
   await d.waitFor({ state: 'visible', timeout: 20_000 });
-  await page.waitForTimeout(800); // isi yang dimuat sesudah jendela terbuka
+  // Isi yang dibaca SESUDAH jendela terbuka ("Membaca jawabannya…", "Membaca jadwal…").
+  for (let i = 0; i < 40 && /Membaca|Memuat/.test(await d.innerText()); i++) await page.waitForTimeout(500);
+  await page.waitForTimeout(500);
   return d;
 }
 async function tutupSemua(page: Page) {
@@ -51,7 +53,14 @@ async function tutupSemua(page: Page) {
   }
 }
 
-export async function ujiDelapanJendela(page: Page, fase: 'A' | 'B', folderPotret: string | null, label: string): Promise<HasilJendela[]> {
+export async function ujiDelapanJendela(
+  page: Page,
+  fase: 'A' | 'B',
+  folderPotret: string | null,
+  label: string,
+  /** Dari uji-layar: baris yang keadaannya belum disiapkan = "dilewati", bukan gagal. */
+  opsi: { lewatiBilaTidakAda?: boolean } = {},
+): Promise<HasilJendela[]> {
   const hasil: HasilJendela[] = [];
   const GALAT = /Application error|Terjadi kesalahan|Gagal memuat|gagal dibaca|tidak ditemukan/i;
   const potret = async (l: Locator, nomor: string, nama: string) => {
@@ -69,7 +78,12 @@ export async function ujiDelapanJendela(page: Page, fase: 'A' | 'B', folderPotre
       const p = await potret(l, nomor, jendela.toLowerCase().replace(/[^a-z0-9]+/g, '-'));
       hasil.push({ jendela, keadaan, tampil: masalah === null, ket: masalah ?? `${teks.length} huruf`, teks, potret: p });
     } catch (e) {
-      hasil.push({ jendela, keadaan, tampil: false, ket: `gagal dibuka: ${(e as Error).message.split('\n')[0]}`, teks: '', potret: null });
+      const pesan = (e as Error).message.split('\n')[0];
+      // Baris Samaran yang keadaannya belum disiapkan: `bukaBaris()` tidak menemukannya.
+      const tidakAda = (e as Error).message.includes('tbody tr');
+      if (opsi.lewatiBilaTidakAda && tidakAda) {
+        hasil.push({ jendela, keadaan, tampil: true, ket: 'dilewati: keadaan Samaran belum disiapkan', teks: '', potret: null });
+      } else hasil.push({ jendela, keadaan, tampil: false, ket: `gagal dibuka: ${pesan}`, teks: '', potret: null });
     }
     await tutupSemua(page);
     console.log(`${hasil[hasil.length - 1].tampil ? '✓' : '✗'} ${jendela} — ${hasil[hasil.length - 1].ket}`);
@@ -85,8 +99,12 @@ export async function ujiDelapanJendela(page: Page, fase: 'A' | 'B', folderPotre
     await coba('2', 'Jadwal ulang', 'Interview · terjadwal besok 10.00 — "Samaran — Interview 02"', async () => {
       const b = await bukaBaris(page, 'INTERVIEW', 'Samaran — Interview 02');
       await b.getByRole('button', { name: 'Jadwalkan ulang' }).click();
-      return dialogTeratas(page);
-    }, (t) => (/10[.:]00/.test(t) ? null : 'jam jadwal lama tidak terbaca'));
+      const d = await dialogTeratas(page);
+      // Jadwal lama ada di kotak isian (nilainya tidak ikut innerText) — dibaca dari nilainya.
+      const nilai = (await d.locator('input, select').evaluateAll((el) => el.map((e) => (e as HTMLInputElement).value))).join(' ');
+      if (!/10/.test(nilai)) throw new Error(`jam jadwal lama (10.00) tidak terisi: ${nilai.slice(0, 80)}`);
+      return d;
+    }, (t) => (/Interview 02/.test(t) ? null : 'nama kandidat tidak terbaca'));
 
     await coba('3', 'Kirim ulang undangan', 'Interview · terjadwal — "Samaran — Interview 02"', async () => {
       const b = await bukaBaris(page, 'INTERVIEW', 'Samaran — Interview 02');
@@ -100,16 +118,16 @@ export async function ujiDelapanJendela(page: Page, fase: 'A' | 'B', folderPotre
       return dialogTeratas(page);
     }, (t) => (/Interview 03/.test(t) && /alasan/i.test(t) ? null : 'nama/pilihan alasan tidak terbaca'));
 
-    await coba('6', 'Konfirmasi kirim', 'Psikotes · jendela "Link tes…" → Kirim ulang ke kandidat → Email — Samaran', async () => {
-      const b = await bukaBaris(page, 'PSIKOTES', 'Samaran');
+    await coba('6', 'Konfirmasi kirim', 'Psikotes · undangan terkirim, menunggu kandidat → jendela "Link tes…" → Kirim ulang ke kandidat → Email — "Samaran — Kandidat 24"', async () => {
+      const b = await bukaBaris(page, 'PSIKOTES', 'Samaran — Kandidat 24');
       await menu(page, b, 'Link tes');
       const lt = await dialogTeratas(page);
       await lt.getByRole('button', { name: /^Email$/ }).click();
       return dialogTeratas(page, /Kirim/);
     }, (t) => (/@contoh\.test/.test(t) ? null : 'alamat tujuan tidak terbaca'));
 
-    await coba('7', 'Ganti link', 'Psikotes · Detail kandidat (admin) → Riwayat & lainnya → Ganti link psikotes — Samaran', async () => {
-      const b = await bukaBaris(page, 'PSIKOTES', 'Samaran');
+    await coba('7', 'Ganti link', 'Psikotes · Detail kandidat (admin) → Riwayat & lainnya → Ganti link psikotes — "Samaran — Kandidat 24"', async () => {
+      const b = await bukaBaris(page, 'PSIKOTES', 'Samaran — Kandidat 24');
       await menu(page, b, 'Detail kandidat');
       const d = await dialogTeratas(page);
       await d.getByRole('button', { name: /Riwayat & lainnya/ }).click();
@@ -120,8 +138,8 @@ export async function ujiDelapanJendela(page: Page, fase: 'A' | 'B', folderPotre
       return kotak;
     }, (t) => (/alasan/i.test(t) ? null : 'kotak isian alasan tidak terbaca'));
 
-    await coba('8', 'Riwayat sesi', 'Psikotes · Detail kandidat → Riwayat & lainnya → Catatan tindakan — Samaran', async () => {
-      const b = await bukaBaris(page, 'PSIKOTES', 'Samaran');
+    await coba('8', 'Riwayat sesi', 'Psikotes · Detail kandidat → Riwayat & lainnya → Catatan tindakan — "Samaran — Kandidat 24"', async () => {
+      const b = await bukaBaris(page, 'PSIKOTES', 'Samaran — Kandidat 24');
       await menu(page, b, 'Detail kandidat');
       const d = await dialogTeratas(page);
       await d.getByRole('button', { name: /Riwayat & lainnya/ }).click();

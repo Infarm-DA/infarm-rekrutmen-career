@@ -1,7 +1,7 @@
 /**
  * UJI LAYAR sesudah optimasi kecepatan (30 November 2026) — STAGING, surat DITAHAN.
  *
- *   UJI_BASE=http://127.0.0.1:3600 STAGING_ENV_BERKAS=.env.staging.tahan npx tsx uji/kecepatan/uji-layar.ts
+ *   UJI_BASE=http://127.0.0.1:3600 STAGING_ENV_BERKAS=.env.staging.tahan npx tsx uji/kecepatan/uji-layar.ts [--8-jendela]
  *
  * Yang diperiksa (tanpa menyimpan apa pun):
  *  - setiap tab Progress rekrutmen (+ kata cari) terbuka tanpa galat, ada tabelnya;
@@ -22,6 +22,7 @@ import { BASE } from './server';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { chromium, type Page } from 'playwright-core';
+import { ujiDelapanJendela } from './uji-8-jendela';
 
 const TAB = ['BELUM_SCREENING', 'LOLOS_CV', 'PSIKOTES', 'INTERVIEW', 'OFFERING', 'BERGABUNG', 'CADANGAN', 'MENGUNDURKAN_DIRI', 'TIDAK_LOLOS'];
 /**
@@ -276,6 +277,18 @@ async function main() {
   if (bertes) {
     const r = await page.goto(`${BASE}/hrd/sessions/${bertes.id}`, { waitUntil: 'networkidle' });
     tulis('Sesi bertes terbuka', r?.status() === 200 && (await page.getByText('Keputusan setelah tes').count()) > 0);
+  }
+
+  // Putaran 2 (opsional, `--8-jendela`): delapan jendela yang keadaannya disiapkan
+  // `siapkan-8-jendela.ts`. Bukan bawaan: jalan ke Konfirmasi kirim membuka "Link tes…", yang
+  // mencatat LIHAT_LINK pada sesi Samaran itu.
+  if (process.argv.includes('--8-jendela')) {
+    for (const fase of ['A', 'B'] as const) {
+      for (const h of await ujiDelapanJendela(page, fase, null, 'uji-layar', { lewatiBilaTidakAda: true })) {
+        if (h.tampil && !h.ket.startsWith('dilewati')) jendelaDibuka.add(h.jendela);
+        tulis(`  [8 jendela] ${h.jendela}`, h.tampil, h.ket);
+      }
+    }
   }
 
   tulis('kapsul "Lamaran ganda" tergambar', kapsulGanda > 0, `${kapsulGanda}`);
