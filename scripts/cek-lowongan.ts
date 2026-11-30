@@ -494,8 +494,8 @@ console.log('\nLowongan ditutup disembunyikan dari daftar pilihan (M1)');
     ['src/app/hrd/lowongan/LowonganManager.tsx', /pisahLowongan\(/],
     // Gabungkan pindah ke Rincian lowongan (M1b, K-L).
     ['src/app/hrd/pengaturan-lowongan/[id]/page.tsx', /daftarLain=\{opsiLowongan\(/],
-    ['src/app/hrd/lamaran/LamaranList.tsx', /opsiLowongan\(lowonganTerurut, \[posisiDipilih\]\)/],
-    ['src/app/hrd/lamaran/LamaranList.tsx', /lowongan=\{opsiLowongan\(\s*lowonganTerurut,/],
+    ['src/app/hrd/lamaran/BagianKepala.tsx', /opsiLowongan\(lowonganTerurut, \[posisiDipilih\]\)/],
+    ['src/app/hrd/lamaran/JendelaTindakan.tsx', /lowongan=\{opsiLowongan\(\s*lowonganTerurut,/],
     ['src/app/hrd/lamaran/SuntingLamaran.tsx', /opsiLowongan\(lowongan, \[lamaran\.positionId\]\)/],
     ['src/app/hrd/lamaran/TambahManual.tsx', /opsiLowongan\(lowongan\)/],
     ['src/app/hrd/template-pesan/page.tsx', /opsiLowongan\(berstatus/],
