@@ -1,0 +1,205 @@
+/**
+ * UJI LAYAR sesudah optimasi kecepatan (30 November 2026) — STAGING, surat DITAHAN.
+ *
+ *   UJI_BASE=http://127.0.0.1:3600 STAGING_ENV_BERKAS=.env.staging.tahan npx tsx uji/kecepatan/uji-layar.ts
+ *
+ * Yang diperiksa (tanpa menyimpan apa pun):
+ *  - setiap tab Progress rekrutmen (+ kata cari) terbuka tanpa galat, ada tabelnya;
+ *  - kapsul "Lamaran ganda" / "Pernah melamar" tergambar;
+ *  - setiap jendela yang bisa dibuka dari menu ⋯ / tombol utama baris SAMARAN tiap tab terbuka
+ *    (potongan JS `next/dynamic` termuat) lalu ditutup Esc — tidak ada tombol simpan yang ditekan;
+ *  - Detail kandidat → Riwayat lamaran → "Tampilkan N lamaran lainnya" memuat daftar lengkap;
+ *  - Dokumen → pratinjau WhatsApp termuat ("Memuat…" lalu teks);
+ *  - Halaman sesi Offering tanpa tes TIDAK memuat "Belum ada tes yang selesai", sesi bertes tetap terbuka.
+ *
+ * Tulisan ke staging: cap login akun uji, dan `jendela_dibuka` (peringatan dua HRD) untuk
+ * baris SAMARAN yang jendelanya dibuka — karena itu jendela hanya dibuka di baris Samaran.
+ * Hasil: `uji/hasil/kecepatan/uji-layar.json`.
+ */
+import { pastikanStaging } from '../audit/_pengaman';
+import { prisma } from '../../src/lib/prisma';
+import { BASE } from './server';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { chromium, type Page } from 'playwright-core';
+
+const TAB = ['BELUM_SCREENING', 'LOLOS_CV', 'PSIKOTES', 'INTERVIEW', 'OFFERING', 'BERGABUNG', 'CADANGAN', 'MENGUNDURKAN_DIRI', 'TIDAK_LOLOS'];
+/** Butir yang LANGSUNG bertindak (menulis) — tidak pernah diklik di uji ini. */
+const JANGAN = /Lihat link|Batalkan|Buat link|Tandai tidak hadir|Cek balasan|Buka antrean|Hitung ulang|Hapus|Buka lamaran|Buka sesi|Buka di tab|Unduh|Salin/i;
+
+type Catat = { langkah: string; ok: boolean; ket?: string };
+const catat: Catat[] = [];
+const tulis = (langkah: string, ok: boolean, ket?: string) => {
+  catat.push({ langkah, ok, ket });
+  console.log(`${ok ? '✓' : '✗'} ${langkah}${ket ? ` — ${ket}` : ''}`);
+};
+
+async function dialogTerbuka(page: Page, ms = 15_000): Promise<boolean> {
+  return page
+    .locator('[role="dialog"][aria-modal="true"]')
+    .last()
+    .waitFor({ state: 'visible', timeout: ms })
+    .then(() => true)
+    .catch(() => false);
+}
+async function tutupSemuaDialog(page: Page) {
+  for (let i = 0; i < 4; i++) {
+    if ((await page.locator('[role="dialog"][aria-modal="true"]').count()) === 0) return;
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(300);
+  }
+}
+
+async function main() {
+  await pastikanStaging({ server: BASE });
+  const tanpaTes = await prisma.testSession.findFirst({
+    where: { simulasi: false, attempts: { none: {} }, progress: { offerStatus: { not: null } }, hiringDecision: { not: null } },
+    select: { id: true },
+  });
+  const bertes = await prisma.testSession.findFirst({
+    where: { simulasi: false, attempts: { some: { result: { isNot: null } } }, applications: { some: {} } },
+    orderBy: { createdAt: 'desc' },
+    select: { id: true },
+  });
+  await prisma.$disconnect();
+
+  const browser = await chromium.launch();
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'id-ID', timezoneId: 'Asia/Jakarta' });
+  const csrf = (await (await ctx.request.get(`${BASE}/api/auth/csrf`)).json()) as { csrfToken: string };
+  await ctx.request.post(`${BASE}/api/auth/callback/credentials`, {
+    form: { email: 'uji.admin@contoh.test', password: process.env.UJI_PASSWORD ?? '', csrfToken: csrf.csrfToken, callbackUrl: `${BASE}/hrd`, json: 'true' },
+  });
+  const page = await ctx.newPage();
+  const galat: string[] = [];
+  page.on('pageerror', (e) => galat.push(`pageerror: ${e.message}`));
+  page.on('console', (m) => {
+    if (m.type() === 'error' && /chunk|Loading|dynamic|Failed to fetch/i.test(m.text())) galat.push(`console: ${m.text().slice(0, 160)}`);
+  });
+
+  const jendelaDibuka = new Set<string>();
+  let kapsulGanda = 0;
+  let kapsulPernah = 0;
+  const samaranDibuka: string[] = [];
+
+  for (const tab of TAB) {
+    for (const cari of ['', 'an']) {
+      const q = new URLSearchParams();
+      if (tab !== 'BELUM_SCREENING') q.set('tab', tab);
+      if (cari) q.set('cari', cari);
+      const res = await page.goto(`${BASE}/hrd/lamaran${q.size ? `?${q}` : ''}`, { waitUntil: 'networkidle', timeout: 180_000 });
+      const teks = await page.locator('main').innerText().catch(() => '');
+      const ok = res?.status() === 200 && !/Application error|Terjadi kesalahan/i.test(teks) && (await page.locator('table').count()) > 0;
+      tulis(`Progress ${tab}${cari ? ` cari "${cari}"` : ''}`, ok, `${await page.locator('tbody tr').count()} baris`);
+      if (cari) continue;
+      kapsulGanda += await page.getByText('Lamaran ganda', { exact: false }).count();
+      kapsulPernah += await page.getByText('Pernah melamar', { exact: false }).count();
+
+      // Baris SAMARAN pertama di tab ini.
+      const baris = page.locator('tbody tr').filter({ hasText: /samaran/i }).first();
+      if ((await baris.count()) === 0) {
+        tulis(`  jendela tab ${tab}`, true, 'tidak ada baris Samaran — dilewati');
+        continue;
+      }
+      samaranDibuka.push(tab);
+      // Tombol utama baris.
+      const utama = baris.locator('td').last().locator('button').first();
+      const namaUtama = ((await utama.innerText().catch(() => '')) || '').trim();
+      if (namaUtama && !JANGAN.test(namaUtama) && (await utama.isEnabled().catch(() => false))) {
+        await utama.click();
+        const buka = await dialogTerbuka(page);
+        if (buka) jendelaDibuka.add(namaUtama);
+        tulis(`  [${tab}] tombol utama "${namaUtama}"`, buka || !(await page.locator('[role="dialog"]').count()), buka ? 'jendela terbuka' : 'tanpa jendela');
+        await tutupSemuaDialog(page);
+      }
+      // Seluruh butir menu ⋯.
+      const pemicu = baris.getByRole('button', { name: /Tindakan lain untuk/ });
+      if ((await pemicu.count()) === 0) continue;
+      await pemicu.click();
+      const butir = (await page.locator('[role="menu"] button').allInnerTexts()).map((t) => t.trim()).filter(Boolean);
+      await page.keyboard.press('Escape');
+      for (const nama of butir) {
+        if (JANGAN.test(nama)) continue;
+        await pemicu.click();
+        const tombol = page.locator('[role="menu"] button').filter({ hasText: nama }).first();
+        if (!(await tombol.isEnabled().catch(() => false))) {
+          await page.keyboard.press('Escape');
+          continue;
+        }
+        await tombol.click();
+        const buka = await dialogTerbuka(page);
+        if (buka) jendelaDibuka.add(nama);
+        tulis(`  [${tab}] menu "${nama}"`, buka, buka ? 'jendela terbuka' : 'TIDAK ada jendela');
+
+        // Detail kandidat: Riwayat lamaran + lipatannya.
+        if (buka && /Detail kandidat/i.test(nama)) {
+          const riwayat = page.getByText('Riwayat lamaran kandidat ini');
+          if ((await riwayat.count()) > 0) {
+            const lipat = page.getByRole('button', { name: /Tampilkan \d+ lamaran lainnya/ });
+            if ((await lipat.count()) > 0) {
+              const sebelum = await page.getByRole('link', { name: 'Buka lamaran' }).count();
+              await lipat.first().click();
+              await page.getByRole('button', { name: 'Sembunyikan' }).waitFor({ timeout: 30_000 }).catch(() => {});
+              const sesudah = await page.getByRole('link', { name: 'Buka lamaran' }).count();
+              const gagalMuat = await page.getByText('Daftar lengkap gagal dimuat').count();
+              tulis(`  [${tab}] Riwayat lamaran → Tampilkan lainnya`, sesudah > sebelum && gagalMuat === 0, `${sebelum} → ${sesudah} lamaran`);
+            } else tulis(`  [${tab}] Riwayat lamaran`, true, 'tanpa lipatan (≤ 3 sebelumnya)');
+            const tandai = page.getByRole('button', { name: 'Tandai lamaran ini sebagai ganda' }).first();
+            if ((await tandai.count()) > 0 && (await tandai.isEnabled())) {
+              await tandai.click();
+              const t = await dialogTerbuka(page);
+              if (t) jendelaDibuka.add('Tandai sebagai ganda (dari Riwayat)');
+              tulis(`  [${tab}] Tandai lamaran ini sebagai ganda`, t, t ? 'jendela terbuka (tidak disimpan)' : 'tidak terbuka');
+            }
+          }
+          const edit = page.getByRole('button', { name: /^Edit$/ }).first();
+          if ((await edit.count()) > 0) {
+            await edit.click();
+            const ubah = await page.getByText(/Simpan perubahan|Batal/).first().isVisible().catch(() => false);
+            if (ubah) jendelaDibuka.add('Ubah data (Detail kandidat)');
+            tulis(`  [${tab}] Detail kandidat → Edit`, ubah);
+          }
+        }
+        await tutupSemuaDialog(page);
+      }
+    }
+  }
+
+  // Dokumen → pratinjau WhatsApp.
+  await page.goto(`${BASE}/hrd/pengaturan-lowongan?tab=dokumen&jenis=prescreening`, { waitUntil: 'networkidle' });
+  const pre = page.locator('aside pre').first();
+  await page.waitForFunction(() => !document.querySelector('aside pre')?.textContent?.includes('Memuat…'), null, { timeout: 30_000 }).catch(() => {});
+  const isiPre = (await pre.innerText().catch(() => '')).trim();
+  tulis('Dokumen → pratinjau WhatsApp termuat', isiPre.length > 0 && !isiPre.includes('Memuat…') && !isiPre.includes('gagal dimuat'), `${isiPre.length} huruf`);
+  const salin = page.getByRole('button', { name: /Salin/ }).first();
+  tulis('Dokumen → tombol Salin aktif', (await salin.count()) > 0 && (await salin.isEnabled()));
+
+  // Halaman sesi.
+  if (tanpaTes) {
+    await page.goto(`${BASE}/hrd/sessions/${tanpaTes.id}`, { waitUntil: 'networkidle' });
+    const t = await page.locator('main').innerText();
+    tulis('Sesi Offering tanpa tes: "Belum ada tes yang selesai" TIDAK tampil', t.includes('Diputuskan') && !t.includes('Belum ada tes yang selesai'));
+  }
+  if (bertes) {
+    const r = await page.goto(`${BASE}/hrd/sessions/${bertes.id}`, { waitUntil: 'networkidle' });
+    tulis('Sesi bertes terbuka', r?.status() === 200 && (await page.getByText('Keputusan setelah tes').count()) > 0);
+  }
+
+  tulis('kapsul "Lamaran ganda" tergambar', kapsulGanda > 0, `${kapsulGanda}`);
+  tulis('kapsul "Pernah melamar" tergambar', kapsulPernah > 0, `${kapsulPernah}`);
+  tulis('tidak ada galat peramban / potongan JS gagal', galat.length === 0, galat.slice(0, 5).join(' | '));
+  await browser.close();
+
+  mkdirSync(resolve('uji', 'hasil', 'kecepatan'), { recursive: true });
+  writeFileSync(
+    resolve('uji', 'hasil', 'kecepatan', 'uji-layar.json'),
+    JSON.stringify({ pada: new Date().toISOString(), jendelaDibuka: [...jendelaDibuka], samaranDibuka, galat, catat }, null, 1),
+  );
+  const gagal = catat.filter((c) => !c.ok).length;
+  console.log(`\n${catat.length - gagal} lolos, ${gagal} gagal. Jendela terbuka: ${jendelaDibuka.size} jenis.`);
+  if (gagal) process.exitCode = 1;
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

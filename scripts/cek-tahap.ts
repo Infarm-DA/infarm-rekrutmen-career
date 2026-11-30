@@ -2877,7 +2877,13 @@ console.log('\nLamaran ganda — calon utama, syarat, pernah melamar:');
     'z,p0,p1,p2,y|2',
   );
   const rlk = readFileSync('src/app/hrd/lamaran/RiwayatLamaranKandidat.tsx', 'utf8');
-  sesuai('riwayat batas 3: tautan "Tampilkan N lamaran lainnya" ↔ "Sembunyikan", kepala tetap jumlah total', rlk.includes('`Tampilkan ${sembunyi.length} lamaran lainnya`') && rlk.includes("'Sembunyikan'") && rlk.includes('`${sebelum} lamaran sebelumnya`'), true);
+  sesuai('riwayat batas 3: tautan "Tampilkan N lamaran lainnya" ↔ "Sembunyikan", kepala tetap jumlah total', rlk.includes('`Tampilkan ${jumlahSembunyi} lamaran lainnya`') && rlk.includes("'Sembunyikan'") && rlk.includes('`${sebelum} lamaran sebelumnya`'), true);
+  // Optimasi #6 (30 Nov 2026): halaman hanya mengirim butir yang TAMPIL (pilahRiwayat yang sama) +
+  // jumlah lengkap; lipatan mengambil sisanya. Kapsul & Tandai ganda tetap dari daftar lengkap di server.
+  const halR = readFileSync('src/app/hrd/lamaran/page.tsx', 'utf8');
+  sesuai('riwayat (#6): server memotong lewat pilahRiwayat() + mengirim jumlah lengkap', halR.includes('pilahRiwayat(baris)') && halR.includes('riwayatLain: { sebelum, lainnya: baris.length - sebelum, sembunyi: sembunyi.length }'), true);
+  sesuai('riwayat (#6): kapsul & Tandai ganda tetap dari daftar LENGKAP', halR.includes('const utama = calonUtama(ini, lain);') && halR.includes('const lain = lamaranLain.get(a.id) ?? [];'), true);
+  sesuai('riwayat (#6): lipatan mengambil daftar lengkap sekali (muatSemua) dengan "Memuat…"', rlk.includes('await muatSemua()') && rlk.includes("'Memuat…'") && readFileSync('src/app/api/hrd/lamaran/[id]/lain/route.ts', 'utf8').includes('bacaLamaranLain('), true);
   // Bagian "Lamaran lain dari kandidat ini" DIBUANG — satu bagian saja, tindakannya di baris tautan.
   const llR = readFileSync('src/app/hrd/lamaran/LamaranList.tsx', 'utf8');
   sesuai('Detail kandidat: bagian "Lamaran lain" tidak ada lagi', llR.includes('Lamaran lain dari kandidat ini') || llR.includes('Satu orang boleh melamar beberapa posisi'), false);
@@ -2907,7 +2913,8 @@ console.log('\nLamaran GANDA di luar tab, statistik, ekspor:');
   sesuai('total lamaran (pemeriksaan diri) tanpa GANDA', pg.includes('{status:{not:ApplicationStatus.GANDA}}') || pg.includes('{ status: { not: ApplicationStatus.GANDA } }'), true);
   sesuai('statistik Kandidat tanpa GANDA', baca('src/lib/ringkasan-kandidat.ts').includes('BUKAN_GANDA'), true);
   sesuai('ekspor lama proses tanpa GANDA', baca('src/lib/laporan-lama-proses.ts').includes('BUKAN_GANDA'), true);
-  sesuai('Surat belum terkirim (daftar & angka) tanpa GANDA', baca('src/lib/pengiriman.ts').includes('SURAT_BUKAN_GANDA') && baca('src/app/hrd/layout.tsx').includes('SURAT_BUKAN_GANDA'), true);
+  // Angka menu dihitung `suratGagalSekali()` (baca-sekali.ts) sejak optimasi #1/#2 (30 Nov 2026).
+  sesuai('Surat belum terkirim (daftar & angka) tanpa GANDA', baca('src/lib/pengiriman.ts').includes('SURAT_BUKAN_GANDA') && baca('src/lib/baca-sekali.ts').includes('SURAT_BUKAN_GANDA') && baca('src/app/hrd/layout.tsx').includes('suratGagalSekali()'), true);
   sesuai('Pakai lamaran ini tidak menawarkan GANDA', baca('src/lib/applications.ts').includes('notIn: [ApplicationStatus.IGNORED, ApplicationStatus.GANDA]'), true);
 }
 
