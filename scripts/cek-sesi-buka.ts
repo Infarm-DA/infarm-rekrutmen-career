@@ -16,7 +16,8 @@
  *    linknya di hari yang disebutkan HRD.
  */
 
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
+import { readFileSync } from './_baca-sumber';
 import { execSync } from 'node:child_process';
 import { kalimatTerputus, layakDicatat, ringkasTerputus } from '../src/lib/koneksi-terputus';
 import { AttemptStatus, ScoringMethod, SessionStatus, TestType } from '@prisma/client';

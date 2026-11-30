@@ -59,7 +59,7 @@ import { bolehHapusTidakHadir, bolehHasilInterview, bolehPindahOffering, bolehTa
 import { isiKolomKhusus, JUDUL_KHUSUS, KOLOM_PAKEM, kolomTab, LEBAR_DASAR, TAB_TANPA_KHUSUS, TINGGI_BARIS, TINGGI_BILAH, type BahanKolomKhusus } from '../src/lib/kerangka-tabel';
 import { dasarTidakLolos } from '../src/lib/hitung-tab';
 import { bolehKirimTesTeknisLama, bolehTambahTesTeknis, bunyiUndanganTesTeknis, linkBaruBerbunyiTesTeknis, tesTeknisLamaMenungguKeputusan, tinggalTesTeknis, undanganSesudahTesTeknis } from '../src/lib/alur-gabung';
-import { readFileSync } from 'node:fs';
+import { readFileSync } from './_baca-sumber';
 /** Isi berkas sumber — pengunci susunan (27 Nov 2026). */
 function baca(f: string): string {
   return readFileSync(f, 'utf8');

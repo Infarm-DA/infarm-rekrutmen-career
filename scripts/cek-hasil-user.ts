@@ -19,7 +19,7 @@
  *      yang paling mungkin menjajarkan dua kandidat.
  */
 
-import { readFileSync } from 'node:fs';
+import { readFileSync } from './_baca-sumber';
 import {
   bagianBawaanUser,
   bagianIzin,
