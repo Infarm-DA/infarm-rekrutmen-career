@@ -347,6 +347,12 @@ export type LamaranItem = {
    */
   lamaranLain: LamaranLain[];
   /**
+   * Optimasi #6 (30 Nov 2026): `lamaranLain` di atas hanya butir yang TAMPIL di awal Riwayat
+   * lamaran (+ lamaran utama yang disebut kalimat ganda). Jumlah sebenarnya di sini; sisanya
+   * diambil `GET /api/hrd/lamaran/[id]/lain` saat lipatan "Tampilkan N lainnya" dibuka.
+   */
+  riwayatLain: { sebelum: number; lainnya: number; sembunyi: number };
+  /**
    * Lamaran ganda (27 November 2026). `utama` = calon lamaran utama (posisi sama, masih
    * berjalan, tahap paling jauh) — tidak kosong = kapsul kuning "Lamaran ganda" + butir
    * menu "Tandai sebagai ganda". Lebih dari satu = sama jauh, HRD memilih. `sebab` = kenapa
@@ -5233,6 +5239,12 @@ export default function LamaranList({
                       nama={(it.applicantName ?? it.applicantEmail ?? 'Kandidat').trim().split(/\s+/)[0]}
                       ini={{ id: it.id, receivedAt: it.receivedAt }}
                       lain={it.lamaranLain}
+                      jumlah={it.riwayatLain}
+                      muatSemua={async () => {
+                        const r = await fetch(`/api/hrd/lamaran/${it.id}/lain`).catch(() => null);
+                        const j = r?.ok ? ((await r.json().catch(() => null)) as { lain?: LamaranLain[] } | null) : null;
+                        return Array.isArray(j?.lain) ? j.lain : null;
+                      }}
                       alamat={(id) => alamatKe(id, it.tab)}
                       tutup={tutup}
                       lihatHasil={(l) => {

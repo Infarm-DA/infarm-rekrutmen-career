@@ -2,7 +2,7 @@ import { ApplicationStatus, JenisSurat, JenisTautan, Prisma, SessionStatus } fro
 import { redirect } from 'next/navigation';
 import { prisma } from '@/lib/prisma';
 import { bacaLamaranLain, bacaLetakLamaran } from '@/lib/lamaran-ganda-baca';
-import { bunyiPernahMelamar, calonUtama, catatanGanda, kunciPosisi, pasanganGanda, pernahMelamar, sebabTidakBolehGanda, type LamaranIni } from '@/lib/lamaran-ganda';
+import { bunyiPernahMelamar, calonUtama, catatanGanda, kunciPosisi, pasanganGanda, pernahMelamar, pilahRiwayat, sebabTidakBolehGanda, susunRiwayatLamaran, type LamaranIni } from '@/lib/lamaran-ganda';
 import { nomorSamaUntuk } from '@/lib/nomor-sama-db';
 import { bacaKataCari } from '@/lib/cari-lamaran';
 import { idLamaranCocok } from '@/lib/cari-lamaran-db';
@@ -1453,7 +1453,22 @@ export default async function LamaranPage({
         }
       : null,
     penilaian: (a.testSessionId && ringkasPenilaian.get(a.testSessionId)) || null,
-    lamaranLain: lamaranLain.get(a.id) ?? [],
+    // Optimasi #6 (30 Nov 2026): ke peramban hanya butir yang TAMPIL di awal Riwayat lamaran
+    // (`pilahRiwayat()`, aturan yang sama dengan komponennya) + lamaran utama yang disebut
+    // kalimat ganda; jumlah lengkapnya ikut. Kapsul & "Tandai ganda" tetap dihitung di bawah
+    // dari daftar LENGKAP. Sisanya diambil saat lipatan dibuka (`/api/hrd/lamaran/[id]/lain`).
+    ...(() => {
+      const lain = lamaranLain.get(a.id) ?? [];
+      const baris = susunRiwayatLamaran({ id: a.id, receivedAt: a.receivedAt.toISOString() }, lain);
+      const { tampil, sembunyi } = pilahRiwayat(baris);
+      const kirim = new Set(tampil.map((b) => b.l.id));
+      for (const b of tampil) if (b.l.gandaDariId) kirim.add(b.l.gandaDariId);
+      const sebelum = baris.filter((b) => b.jenis === 'sebelum').length;
+      return {
+        lamaranLain: lain.filter((l) => kirim.has(l.id)),
+        riwayatLain: { sebelum, lainnya: baris.length - sebelum, sembunyi: sembunyi.length },
+      };
+    })(),
     // Lamaran ganda & pernah melamar (27 Nov 2026) — aturan murni `lamaran-ganda.ts`, sama dengan server.
     ...(() => {
       const lain = lamaranLain.get(a.id) ?? [];

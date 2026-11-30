@@ -26,6 +26,8 @@ export function RiwayatLamaranKandidat({
   nama,
   ini,
   lain,
+  jumlah,
+  muatSemua,
   alamat,
   lihatHasil,
   tutup,
@@ -37,8 +39,15 @@ export function RiwayatLamaranKandidat({
   nama: string;
   /** Lamaran yang sedang dibuka. */
   ini: { id: string; receivedAt: string };
-  /** Seluruh lamaran lain dari orang yang sama (termasuk GANDA). */
+  /**
+   * Lamaran lain dari orang yang sama (termasuk GANDA). Sejak optimasi #6 (30 Nov 2026) hanya
+   * butir yang tampil di awal — lengkapnya diambil `muatSemua` saat lipatan dibuka.
+   */
   lain: readonly LamaranLain[];
+  /** Jumlah lengkap dari server: lamaran sebelumnya, lainnya, dan yang tersembunyi di lipatan. */
+  jumlah?: { sebelum: number; lainnya: number; sembunyi: number };
+  /** Mengambil SELURUH lamaran lain (null = gagal). Tanpa ini `lain` dianggap sudah lengkap. */
+  muatSemua?: () => Promise<LamaranLain[] | null>;
   alamat: (id: string) => string;
   lihatHasil: (l: LamaranLain) => void;
   tutup: () => void;
@@ -52,23 +61,31 @@ export function RiwayatLamaranKandidat({
   tandai: { utama: readonly string[]; sebab: string | null; buka: (utamaId: string) => void };
 }) {
   const [semua, setSemua] = useState(false);
-  const baris = susunRiwayatLamaran(ini, lain);
+  const [lengkap, setLengkap] = useState<readonly LamaranLain[] | null>(null);
+  const [memuat, setMemuat] = useState(false);
+  const [gagal, setGagal] = useState(false);
+  // `jumlah` + `muatSemua` = daftar dari server belum lengkap (optimasi #6).
+  const sebagian = Boolean(jumlah && muatSemua) && lengkap === null;
+  const sumber = lengkap ?? lain;
+  const baris = susunRiwayatLamaran(ini, sumber);
   if (baris.length === 0) return null;
   // Hanya 3 lamaran sebelumnya terbaru yang tampil (putaran 4) — `pilahRiwayat()`, `cek:tahap`.
   // Server tetap mengirim semuanya: daftar ini sudah termuat bersama barisnya.
   const { tampil, sembunyi } = pilahRiwayat(baris);
   const daftar = semua ? baris : tampil;
-  const sebelum = baris.filter((b) => b.jenis === 'sebelum').length;
+  const sebelum = sebagian && jumlah ? jumlah.sebelum : baris.filter((b) => b.jenis === 'sebelum').length;
+  const lainnya = sebagian && jumlah ? jumlah.lainnya : baris.length - sebelum;
+  const jumlahSembunyi = sebagian && jumlah ? jumlah.sembunyi : sembunyi.length;
   const ringkas = [
     sebelum > 0 ? `${sebelum} lamaran sebelumnya` : null,
-    baris.length - sebelum > 0 ? `${baris.length - sebelum} lainnya` : null,
+    lainnya > 0 ? `${lainnya} lainnya` : null,
   ]
     .filter(Boolean)
     .join(' · ');
   const utamaDari = (id: string | null) => {
     if (!id) return null;
     if (id === ini.id) return 'ini' as const;
-    const u = lain.find((x) => x.id === id);
+    const u = sumber.find((x) => x.id === id);
     return u ? { receivedAt: u.receivedAt } : null;
   };
 
@@ -122,17 +139,31 @@ export function RiwayatLamaranKandidat({
           </Fragment>
         );
       })}
-      {sembunyi.length > 0 && (
+      {jumlahSembunyi > 0 && (
         <>
           <div className="my-3.5 h-px bg-soil-200" />
           <button
             type="button"
-            onClick={() => setSemua((v) => !v)}
+            disabled={memuat}
+            onClick={async () => {
+              if (semua) return setSemua(false);
+              // Daftar lengkap diambil sekali, saat lipatan pertama kali dibuka (optimasi #6).
+              if (sebagian && muatSemua) {
+                setMemuat(true);
+                setGagal(false);
+                const isi = await muatSemua();
+                setMemuat(false);
+                if (!isi) return setGagal(true);
+                setLengkap(isi);
+              }
+              setSemua(true);
+            }}
             aria-expanded={semua}
-            className="text-[13.5px] font-semibold text-brand-600 hover:text-brand-700"
+            className="text-[13.5px] font-semibold text-brand-600 hover:text-brand-700 disabled:opacity-60"
           >
-            {semua ? 'Sembunyikan' : `Tampilkan ${sembunyi.length} lamaran lainnya`}
+            {memuat ? 'Memuat…' : semua ? 'Sembunyikan' : `Tampilkan ${jumlahSembunyi} lamaran lainnya`}
           </button>
+          {gagal && <p className="m-0 mt-1 text-[12.5px] text-rose-700">Daftar lengkap gagal dimuat. Coba lagi.</p>}
         </>
       )}
     </section>
