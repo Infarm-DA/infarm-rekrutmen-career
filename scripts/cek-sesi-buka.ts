@@ -56,6 +56,7 @@ import { susunRiwayatSesi, teksPerpanjang } from '../src/lib/riwayat-sesi';
 import { buatTiket, KELONGGARAN_TIKET_MS, periksaTiket } from '../src/lib/tiket-jawaban';
 import { isAttemptFinished } from '../src/lib/attempt-status';
 import { KEJADIAN_KANDIDAT, tulisOleh } from '../src/lib/label-riwayat';
+import { KALIMAT_BELUM_ADA_TES, keteranganKeputusan } from '../src/lib/keterangan-keputusan';
 import { KEADAAN_RIWAYAT } from '../src/lib/riwayat-aturan';
 import { gerbangTesTeknis, isianBakuDariDataDiri, keteranganTesTeknis, PESAN_TOLAK_TES_TEKNIS, sesiSelesai } from '../src/lib/alur-gabung';
 import {
@@ -1230,6 +1231,20 @@ console.log('\n== K05: antrean jawaban di perangkat & laporan tidak terkirim =='
   benar('tidak pernah ke /u', !up.includes('KONEKSI_TERPUTUS') && !up.includes('koneksi-terputus'));
   const rn = readFileSync('src/app/t/[token]/test/[attemptId]/KraepelinGridRunner.tsx', 'utf8');
   benar('runner melapor saat pulih, bukan di tiap kegagalan', rn.includes('padaPulih: () => {') && rn.includes('/terputus`'));
+}
+
+// Keterangan ⓘ "Keputusan setelah tes" di halaman sesi (30 November 2026, keputusan pemilik).
+console.log('\nKeterangan ⓘ "Keputusan setelah tes" di halaman sesi:');
+{
+  const KUNCI = 'Kandidat ini sudah di tahap Interview.';
+  sama('belum diputuskan, tanpa hasil → kalimat "belum ada tes" tampil', keteranganKeputusan({ adaHasil: false, adaKeputusan: false, terkunci: null }), [KALIMAT_BELUM_ADA_TES]);
+  sama('SUDAH diputuskan, tanpa hasil (sesi tanpa tes) → kalimat itu disembunyikan', keteranganKeputusan({ adaHasil: false, adaKeputusan: true, terkunci: null }), []);
+  sama('sudah diputuskan + terkunci → hanya kalimat terkunci yang tetap', keteranganKeputusan({ adaHasil: false, adaKeputusan: true, terkunci: KUNCI }), [KUNCI]);
+  sama('belum diputuskan + terkunci → keduanya, urutan tetap', keteranganKeputusan({ adaHasil: false, adaKeputusan: false, terkunci: KUNCI }), [KALIMAT_BELUM_ADA_TES, KUNCI]);
+  sama('ada hasil → tidak pernah kalimat "belum ada tes"', keteranganKeputusan({ adaHasil: true, adaKeputusan: true, terkunci: null }), []);
+  sama('bunyi kalimat tidak berubah', KALIMAT_BELUM_ADA_TES, 'Belum ada tes yang selesai, jadi keputusan belum bisa dicatat.');
+  const dp = readFileSync('src/app/hrd/sessions/[sessionId]/DecisionPanel.tsx', 'utf8');
+  benar('DecisionPanel memakai keteranganKeputusan(), bukan kalimat ketikan sendiri', dp.includes('keteranganKeputusan(') && !dp.includes("'Belum ada tes yang selesai"));
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);

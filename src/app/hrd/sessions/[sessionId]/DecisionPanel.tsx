@@ -13,6 +13,7 @@ import type { KodeAlasanTidakLolos } from '@/lib/alasan-tidak-lolos';
 import { BagianHalaman, InfoHalaman, KELAS_KARTU_HALAMAN } from '../../_ui/PolaHalaman';
 import InfoTekan from '../../_ui/InfoTekan';
 import { fetchAtauGagal } from '@/lib/fetch-aman';
+import { keteranganKeputusan } from '@/lib/keterangan-keputusan';
 
 /** Kelas tombol kecil mockup (`tb kecil`). */
 const TOMBOL_KECIL =
@@ -164,10 +165,9 @@ export function DecisionPanel({
 
   // Keterangan yang dulu kotak-kotak berturut-turut jadi SATU baris ⓘ di dalam
   // kartu (mockup H-03, 28 November 2026). Kalimatnya tetap, tidak dikarang.
-  const keterangan = [
-    !adaHasil ? 'Belum ada tes yang selesai, jadi keputusan belum bisa dicatat.' : null,
-    terkunci,
-  ].filter(Boolean);
+  // 30 Nov 2026: "Belum ada tes yang selesai…" tidak tampil kalau keputusan sudah tercatat
+  // (`keteranganKeputusan()`, dikunci cek:sesi) — dulu ia membantah "Diputuskan … Alasan …".
+  const keterangan = keteranganKeputusan({ adaHasil, adaKeputusan: Boolean(decision), terkunci: terkunci ?? null });
   const waktuPutus = decidedAt
     ? new Date(decidedAt).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' })
     : null;
