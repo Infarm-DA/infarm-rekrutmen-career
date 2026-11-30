@@ -35,6 +35,12 @@ export type VersiForm = {
   /** Petunjuk pengerjaan tes teknis (M1). */
   petunjuk: string | null;
   pertanyaan: PertanyaanDraf[];
+  /**
+   * Jumlah judul bagian & soal bernomor (optimasi #4, 30 Nov 2026). Diisi tab Dokumen,
+   * yang mengirim daftar TANPA `pertanyaan` ke peramban — isinya diambil saat pratinjau
+   * WhatsApp satu dokumen dibuka (`GET /api/hrd/screening/form/[id]`).
+   */
+  isi?: { bagian: number; soal: number };
 };
 
 /** Lowongan DIBUKA yang memasang satu dokumen — kolom "Dipakai di lowongan" (M1). */

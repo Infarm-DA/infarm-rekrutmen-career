@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { galatKlien, PESAN_GALAT_SERVER, PESAN_SESI_HABIS, PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
 import { z } from 'zod';
 import { getApiHrdUser } from '@/lib/guards';
+import { prisma } from '@/lib/prisma';
 import {
   ScreeningError,
   aktifkanForm,
@@ -124,6 +125,23 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     const galat = galatKlien(error, PESAN_GALAT_SERVER);
     return NextResponse.json({ message: galat.pesan }, { status: galat.internal ? 500 : 400 });
   }
+}
+
+/**
+ * Pertanyaan SATU versi form — bahan pratinjau WhatsApp di tab Dokumen (optimasi #4,
+ * 30 November 2026). Daftar dokumen tidak lagi membawa seluruh pertanyaan ke peramban;
+ * pratinjau mengambilnya saat satu dokumen dibuka. Hanya membaca; urutannya sama dengan
+ * pustaka (`sequence`), kolomnya hanya yang dibaca `teksPertanyaanWa()`.
+ */
+export async function GET(_req: Request, { params }: { params: { id: string } }) {
+  const user = await getApiHrdUser();
+  if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
+  const pertanyaan = await prisma.screeningQuestion.findMany({
+    where: { formId: params.id },
+    orderBy: { sequence: 'asc' },
+    select: { label: true, bentuk: true, pilihan: true },
+  });
+  return NextResponse.json({ pertanyaan });
 }
 
 /** Lihat catatan yang sama pada route naskah — aturannya disamakan dengan sengaja. */

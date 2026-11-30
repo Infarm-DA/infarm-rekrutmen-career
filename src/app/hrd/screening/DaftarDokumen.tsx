@@ -139,6 +139,9 @@ const SEBUTAN: Record<JenisDokumen, { teks: string; buat: string; ini: string }>
 
 type Saring = 'SEMUA' | 'DIPAKAI' | 'BELUM';
 
+/** Penanda pratinjau WhatsApp yang gagal dimuat (optimasi #4). */
+const GAGAL_PRATINJAU = '__PRATINJAU_GAGAL__';
+
 /** Versi yang dibaca di daftar: yang berlaku, kalau belum ada yang terbit draf. */
 function versiTampil(k: KeluargaForm): VersiForm | null {
   return k.versi.find((v) => v.dipakai && v.versi !== null) ?? k.versi.find((v) => v.versi === null) ?? k.versi[0] ?? null;
@@ -151,6 +154,8 @@ function terakhirDiubah(k: KeluargaForm): VersiForm | null {
 
 function hitungIsi(v: VersiForm | null): { bagian: number; soal: number } {
   if (!v) return { bagian: 0, soal: 0 };
+  // Tab Dokumen mengirim jumlahnya dari server, tanpa pertanyaan (optimasi #4).
+  if (v.isi) return v.isi;
   return {
     bagian: v.pertanyaan.filter((p) => adalahJudul(p.bentuk)).length,
     soal: nomorPertanyaan(v.pertanyaan).filter((n) => n !== null).length,
@@ -233,7 +238,37 @@ export default function DaftarDokumen({
   const jumlahDipakai = daftar.filter((d) => d.dipakaiDi.length > 0).length;
   const dipilih = tersaring.find((d) => d.akarId === pilih) ?? tersaring[0] ?? null;
   const pratinjauWa = jenisDok === 'prescreening' && dipilih ? versiTampil(dipilih) : null;
-  const teksWa = pratinjauWa ? teksPertanyaanWa(pratinjauWa.pertanyaan) : '';
+  /**
+   * Teks pratinjau WhatsApp (optimasi #4, 30 Nov 2026): daftar dari server tidak membawa
+   * pertanyaan, jadi isinya diambil saat satu dokumen dipilih — sekali per versi, disimpan
+   * selama halaman terbuka. Penyusunnya tetap `teksPertanyaanWa()`, sama dengan yang dikirim.
+   * `null` = sedang dimuat; GAGAL_PRATINJAU = gagal dimuat.
+   */
+  const [teksPerVersi, setTeksPerVersi] = useState<Record<string, string>>({});
+  const idPratinjau = pratinjauWa && pratinjauWa.isi ? pratinjauWa.id : null;
+  useEffect(() => {
+    if (!idPratinjau || teksPerVersi[idPratinjau] !== undefined) return;
+    let batal = false;
+    fetch(`/api/hrd/screening/form/${idPratinjau}`)
+      .then((r) => (r.ok ? (r.json() as Promise<{ pertanyaan?: Parameters<typeof teksPertanyaanWa>[0] }>) : null))
+      .catch(() => null)
+      .then((j) => {
+        if (batal) return;
+        setTeksPerVersi((t) => ({
+          ...t,
+          [idPratinjau]: j && Array.isArray(j.pertanyaan) ? teksPertanyaanWa(j.pertanyaan) : GAGAL_PRATINJAU,
+        }));
+      });
+    return () => {
+      batal = true;
+    };
+  }, [idPratinjau, teksPerVersi]);
+  const teksWa: string | null = !pratinjauWa
+    ? ''
+    : idPratinjau
+      ? (teksPerVersi[idPratinjau] ?? null)
+      : teksPertanyaanWa(pratinjauWa.pertanyaan);
+  const teksSiap = teksWa !== null && teksWa !== GAGAL_PRATINJAU;
 
   async function panggil(url: string, init: RequestInit, tag: string) {
     setBusy(tag);
@@ -278,6 +313,7 @@ export default function DaftarDokumen({
 
   async function salinTeks() {
     try {
+      if (!teksSiap || teksWa === null) return;
       await navigator.clipboard.writeText(teksWa);
       setKabar('Teks pertanyaan disalin.');
     } catch {
@@ -514,14 +550,18 @@ export default function DaftarDokumen({
                 Isi penanda <code>{'{{pertanyaan}}'}</code> persis seperti yang dikirim.
               </p>
               <pre className="mt-2 max-h-[28rem] overflow-auto whitespace-pre-wrap rounded-[10px] bg-jendela-latar p-3 font-sans text-isi text-jendela-teks">
-                {teksWa || '(belum ada pertanyaan)'}
+                {teksWa === null
+                  ? 'Memuat…'
+                  : teksWa === GAGAL_PRATINJAU
+                    ? 'Pratinjau gagal dimuat. Muat ulang halaman untuk mencoba lagi.'
+                    : teksWa || '(belum ada pertanyaan)'}
               </pre>
               <div className="mt-2.5 flex items-center justify-between gap-2">
                 <span className="text-meta text-jendela-abu">Judul bagian tidak dinomori.</span>
                 <button
                   type="button"
                   onClick={salinTeks}
-                  disabled={teksWa === ''}
+                  disabled={!teksSiap || teksWa === ''}
                   className={tombolKecilDok}
                 >
                   Salin teks

@@ -1,8 +1,8 @@
 import { requireHrd } from '@/lib/guards';
-import { ISIAN_BAKU } from '@/lib/screening';
+import { ISIAN_BAKU, adalahJudul, nomorPertanyaan } from '@/lib/screening';
 import CaraKerja from '../_ui/CaraKerja';
 import DaftarDokumen, { type JenisDokumen } from './DaftarDokumen';
-import { susunPustakaDokumen } from './pustaka-dokumen';
+import { susunPustakaDokumen, type KeluargaForm } from './pustaka-dokumen';
 
 const JENIS: JenisDokumen[] = ['prescreening', 'tes-teknis', 'data-diri'];
 
@@ -34,6 +34,20 @@ export default async function IsiDokumen({ jenis }: { jenis?: string }) {
   await requireHrd();
 
   const pustaka = await susunPustakaDokumen();
+  // Optimasi #4 (30 Nov 2026): daftar hanya memakai JUMLAH bagian & soal — seluruh pertanyaan
+  // semua versi tidak ikut dikirim ke peramban. Pratinjau WhatsApp mengambil isinya saat dibuka.
+  const ringkas = (daftar: KeluargaForm[]): KeluargaForm[] =>
+    daftar.map((k) => ({
+      ...k,
+      versi: k.versi.map((v) => ({
+        ...v,
+        isi: {
+          bagian: v.pertanyaan.filter((p) => adalahJudul(p.bentuk)).length,
+          soal: nomorPertanyaan(v.pertanyaan).filter((n) => n !== null).length,
+        },
+        pertanyaan: [],
+      })),
+    }));
   const jenisAwal = JENIS.includes(jenis as JenisDokumen) ? (jenis as JenisDokumen) : 'prescreening';
 
   return (
@@ -41,9 +55,9 @@ export default async function IsiDokumen({ jenis }: { jenis?: string }) {
       <DaftarDokumen
         jenisAwal={jenisAwal}
         naskah={pustaka.keluargaNaskah}
-        form={pustaka.keluargaFormBiasa}
-        ujian={pustaka.keluargaUjian}
-        prescreening={pustaka.keluargaPrescreening}
+        form={ringkas(pustaka.keluargaFormBiasa)}
+        ujian={ringkas(pustaka.keluargaUjian)}
+        prescreening={ringkas(pustaka.keluargaPrescreening)}
         jenis={pustaka.pilihanJenis}
         isianBaku={ISIAN_BAKU.map((i) => ({ label: i.label, keterangan: i.keterangan }))}
       />
