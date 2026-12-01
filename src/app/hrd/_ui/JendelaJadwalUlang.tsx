@@ -1,6 +1,7 @@
 'use client';
 
 import { IsianTanggal } from '@/app/_ui/IsianTanggal';
+import { KALIMAT_JAM_LAMPAU, periksaJamInterview } from '@/lib/jadwal-lampau';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { MASA_FORMULIR_HARI, PILIHAN_MENIT, periksaTempat, ringkasJatah, type JenisInterview, type SaluranUndangan } from '@/lib/jadwal-massal';
 import { hariIniWib, hariKerjaSesudah, ringkasWaktu, sebutJam, tanggalCepat } from '@/lib/tanggal-cepat';
@@ -135,7 +136,18 @@ export default function JendelaJadwalUlang({
   const penilai = (bahan?.users ?? []).filter((u) => userIds.includes(u.id));
   const cekTempat = periksaTempat(jenis, tempat);
   const mulai = tanggal && jam ? `${tanggal}T${jam}` : '';
-  const sudahLewat = lewatWaktu(mulai);
+  // Jam lampau (review HRD #2): boleh hanya dengan "Sudah dikabari di luar
+  // aplikasi" — aturan yang sama dengan server. Pilihan itu di sini selalu
+  // mengirim link formulir lewat antrean WhatsApp, jadi tidak ada email.
+  const cekJam = mulai
+    ? periksaJamInterview({
+        mulai: new Date(`${mulai}:00+07:00`),
+        sekarang: new Date(),
+        kabar: saluran,
+        diterima: bahan?.diterima ? new Date(bahan.diterima) : null,
+      })
+    : { ok: true as const };
+  const sudahLewat = !cekJam.ok;
   const lewatEmail = saluran === 'EMAIL';
   const emailMati = !bahan?.templateEmailSiap || !bahan?.tujuan;
   const bisa =
@@ -333,7 +345,8 @@ export default function JendelaJadwalUlang({
                     }}
                   />
                 </div>
-                {diubah && sudahLewat && <p className="mt-2 text-meta font-medium text-jendela-amber-teks">Waktunya sudah lewat.</p>}
+                {diubah && !cekJam.ok && <p className="mt-2 text-meta font-medium text-jendela-amber-teks">{cekJam.sebab}</p>}
+                <p className="mt-2 text-meta text-jendela-abu">{KALIMAT_JAM_LAMPAU}</p>
                 <div className="flex flex-wrap items-start gap-3">
                   <SegmenJendela
                     label="Jenis interview"

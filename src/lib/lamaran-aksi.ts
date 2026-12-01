@@ -723,6 +723,8 @@ export async function jadwalkanInterviewLangsung(args: {
   formValidForDays?: number;
   /** Tidak disebut = jangan disentuh; lihat `tandaiLolosCv()`. */
   telepon?: string | null;
+  /** Jam lampau boleh — lihat `setJadwalInterview` (review HRD #2). */
+  bolehLampau?: boolean;
 }): Promise<HasilInterviewLangsung> {
   const lamaran = await siapkanPindahInterview(args.lamaranId);
 
@@ -737,7 +739,7 @@ export async function jadwalkanInterviewLangsung(args: {
   if (args.menit < 15 || args.menit > 480) {
     throw new AksiLamaranError('Perkiraan durasi interview antara 15 dan 480 menit.', 400);
   }
-  if (args.mulai.getTime() <= Date.now()) {
+  if (!args.bolehLampau && args.mulai.getTime() <= Date.now()) {
     throw new AksiLamaranError('Waktu interview harus setelah saat ini.', 400);
   }
 
@@ -793,6 +795,7 @@ export async function jadwalkanInterviewLangsung(args: {
     await setJadwalInterview({
       sessionId: sesi.id,
       olehId: args.olehId,
+      bolehLampau: args.bolehLampau,
       jadwal: {
         mulai: args.mulai,
         menit: args.menit,

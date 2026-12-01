@@ -13,6 +13,7 @@ import {
   type JenisInterview,
 } from '@/lib/jadwal-massal';
 import { tanggalCepat } from '@/lib/tanggal-cepat';
+import { KALIMAT_JAM_LAMPAU, periksaJamInterview } from '@/lib/jadwal-lampau';
 import type { JadwalSesi } from './jadwal-sesi';
 import { SEBAB_JATAH, tulisGagalKirim } from '@/lib/template-kiriman';
 import Modal from './Modal';
@@ -245,12 +246,31 @@ export default function JendelaJadwal({
   const sekarang = Date.now();
   const waktuDari = (b: Baris | undefined) => (b && b.tanggal && b.jam ? `${b.tanggal}T${b.jam}` : '');
   const belumLengkap = jalan.filter((b) => waktuDari(jadwal[b.sasaran.id]) === '');
-  const sudahLewat = jalan.filter((b) => {
+  // Jam lampau (review HRD 1 Desember 2026, #2): boleh HANYA dengan "Sudah dikabari
+  // di luar aplikasi", tidak sebelum tanggal lamaran masuk — aturan yang sama
+  // dengan server (`periksaJamInterview`). Tanpa email ke kandidat: link formulir
+  // hanya lewat antrean WhatsApp.
+  const jamSalah = jalan
+    .map((b) => {
+      const w = waktuDari(jadwal[b.sasaran.id]);
+      if (w === '') return null;
+      const cek = periksaJamInterview({
+        mulai: new Date(`${w}:00+07:00`),
+        sekarang: new Date(sekarang),
+        kabar: saluran,
+        diterima: b.diterima ? new Date(b.diterima) : null,
+      });
+      return cek.ok ? null : { id: b.sasaran.id, nama: b.nama, sebab: cek.sebab };
+    })
+    .filter((x): x is { id: string; nama: string; sebab: string } => x !== null);
+  const sudahLewat = jamSalah;
+  const adaLampau = jalan.some((b) => {
     const w = waktuDari(jadwal[b.sasaran.id]);
     return w !== '' && new Date(`${w}:00+07:00`).getTime() <= sekarang;
   });
-  const kandidatEmail = saluran === 'EMAIL' || (saluran === 'LUAR' && formLewat === 'EMAIL');
-  const lewatWa = saluran === 'WHATSAPP' || (saluran === 'LUAR' && formLewat === 'WHATSAPP');
+  const formLewatBerlaku: 'WHATSAPP' | 'EMAIL' = adaLampau ? 'WHATSAPP' : formLewat;
+  const kandidatEmail = saluran === 'EMAIL' || (saluran === 'LUAR' && formLewatBerlaku === 'EMAIL');
+  const lewatWa = saluran === 'WHATSAPP' || (saluran === 'LUAR' && formLewatBerlaku === 'WHATSAPP');
   const templateEmailSiap = jalan.every((b) => b.templateEmailSiap);
   const tanpaEmail = kandidatEmail ? jalan.filter((b) => !b.tujuan) : [];
   const nomorSalah = lewatWa ? jalan.filter((b) => !b.telepon || !bacaNomor(b.telepon).ok) : [];
@@ -275,7 +295,7 @@ export default function JendelaJadwal({
         ? `Simpan dan kirim email${ekorJumlah}`
         : saluran === 'WHATSAPP'
           ? `Simpan${kePenilai} dan buka antrean WhatsApp${ekorJumlah}`
-          : formLewat === 'EMAIL'
+          : formLewatBerlaku === 'EMAIL'
             ? `Simpan${kePenilai} dan email link formulir${ekorJumlah}`
             : `Simpan${kePenilai} dan buka antrean WhatsApp formulir${ekorJumlah}`;
 
@@ -338,7 +358,7 @@ export default function JendelaJadwal({
         lokasi,
         catatan: catatan.trim() || undefined,
         kabar: simpanSaja ? 'SIMPAN' : saluran,
-        ...(saluran === 'LUAR' && !simpanSaja ? { keteranganLuar: keteranganLuar.trim(), formLewat } : {}),
+        ...(saluran === 'LUAR' && !simpanSaja ? { keteranganLuar: keteranganLuar.trim(), formLewat: formLewatBerlaku } : {}),
         sertakanForm: true,
         formValidForDays: MASA_FORMULIR_HARI,
       };
@@ -402,7 +422,9 @@ export default function JendelaJadwal({
           ? 'Isi tanggal dan jam mulai dulu.'
           : `Isi tanggal dan jam untuk ${belumLengkap.length} kandidat lagi.`
         : sudahLewat.length > 0
-          ? `Jam ${sudahLewat.map((b) => b.nama).join(', ')} sudah lewat.`
+          ? satu
+            ? sudahLewat[0].sebab
+            : `${sudahLewat.map((b) => b.nama).join(', ')}: ${sudahLewat[0].sebab.charAt(0).toLowerCase()}${sudahLewat[0].sebab.slice(1)}`
           : tempatSalah.length > 0
             ? `Isi ${kataTempat.toLowerCase()} dulu.`
             : kandidatEmail && !templateEmailSiap
@@ -488,7 +510,8 @@ export default function JendelaJadwal({
                         onPilih={(k) => ubahBaris(satu.sasaran.id, { tanggal: k.slice(0, 10), jam: k.slice(11, 16) })}
                       />
                     </div>
-                    {sudahLewat.length > 0 && <p className="mt-2 text-meta text-jendela-merah">Jam itu sudah lewat.</p>}
+                    {sudahLewat.length > 0 && <p className="mt-2 text-meta text-jendela-merah">{sudahLewat[0].sebab}</p>}
+                    <p className="mt-2 text-meta text-jendela-abu">{KALIMAT_JAM_LAMPAU}</p>
                   </>
                 ) : (
                   <>
@@ -539,15 +562,16 @@ export default function JendelaJadwal({
                       />
                     </div>
                     {otoGalat && <p className="mt-1.5 text-meta text-jendela-merah">{otoGalat}</p>}
+                    <p className="mt-1.5 text-meta text-jendela-abu">{KALIMAT_JAM_LAMPAU}</p>
                     <table className="mt-3 w-full border-collapse text-isi">
                       <tbody>
                         {jalan.map((b) => {
                           const r = jadwal[b.sasaran.id] ?? { tanggal: '', jam: '' };
                           const w = waktuDari(r);
-                          const lewatJam = w !== '' && new Date(`${w}:00+07:00`).getTime() <= sekarang;
+                          const salahJam = jamSalah.find((x) => x.id === b.sasaran.id);
                           // Peringatan data di BARIS kandidatnya, bukan pita di atas jendela.
                           const catatanBaris = [
-                            lewatJam ? { teks: 'Jamnya sudah lewat', nada: 'text-jendela-merah' } : null,
+                            salahJam ? { teks: salahJam.sebab, nada: 'text-jendela-merah' } : null,
                             kandidatEmail && !b.tujuan ? { teks: 'Tanpa alamat email', nada: 'text-jendela-merah' } : null,
                             lewatWa && (!b.telepon || !bacaNomor(b.telepon).ok)
                               ? { teks: 'Nomor WhatsApp belum terbaca — betulkan lewat Detail kandidat', nada: 'text-jendela-amber-teks' }
@@ -777,13 +801,16 @@ export default function JendelaJadwal({
                       <span className={LABEL}>Link formulir data diri dikirim lewat</span>
                       <SegmenJendela
                         label="Kirim link formulir lewat"
-                        nilai={formLewat}
+                        nilai={formLewatBerlaku}
                         onPilih={setFormLewat}
                         pilihan={[
                           { kunci: 'WHATSAPP', teks: 'WhatsApp' },
-                          { kunci: 'EMAIL', teks: 'Email', mati: !templateEmailSiap },
+                          { kunci: 'EMAIL', teks: 'Email', mati: !templateEmailSiap || adaLampau },
                         ]}
                       />
+                      {adaLampau && (
+                        <p className="mt-1.5 text-meta text-jendela-abu">Interview sudah terjadi: aplikasi tidak mengirim email ke kandidat.</p>
+                      )}
                     </div>
                   </div>
                 )}

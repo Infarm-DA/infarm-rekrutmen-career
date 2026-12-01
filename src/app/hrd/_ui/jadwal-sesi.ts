@@ -11,6 +11,8 @@ export type JadwalSesi = {
   /** null = kandidat belum punya sesi; menyimpan membuat sesi tanpa tes. */
   sesiId: string | null;
   lamaranId: string | null;
+  /** Tanggal lamaran masuk (ISO) — jam interview lampau tidak boleh sebelum tanggal ini (review HRD #2). */
+  diterima?: string | null;
   nama: string;
   tujuan: string | null;
   posisi: string | null;

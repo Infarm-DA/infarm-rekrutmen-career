@@ -1157,6 +1157,11 @@ export async function setJadwalInterview(
      * kandidat.
      */
     alasanUlang?: string | null;
+    /**
+     * Jam lampau boleh (review HRD 1 Desember 2026, #2) — HANYA diberikan route
+     * sesudah `periksaJamInterview()` lolos dengan kabar "di luar aplikasi".
+     */
+    bolehLampau?: boolean;
   },
   /**
    * Transaksi pemanggil (M2a) — dipakai jalur interview langsung yang mencatat
@@ -1205,7 +1210,9 @@ export async function setJadwalInterview(
 
   // Jadwal di masa lalu ditolak: undangannya akan sampai ke kalender kandidat
   // sebagai acara yang sudah lewat, dan tidak ada yang melihatnya.
-  if (jadwal.mulai.getTime() <= Date.now()) {
+  // Kecuali interview yang sudah terjadi dicatat lewat "Sudah dikabari di luar
+  // aplikasi" (`bolehLampau`, review HRD #2) — di situ tidak ada undangan ke kandidat.
+  if (!args.bolehLampau && jadwal.mulai.getTime() <= Date.now()) {
     throw new SessionActionError('Waktu interview harus setelah saat ini.');
   }
 

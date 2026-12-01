@@ -1,3 +1,4 @@
+import { jamLampau, periksaJamInterview, PESAN_LAMPAU_TANPA_EMAIL } from '@/lib/jadwal-lampau';
 import { NextResponse } from 'next/server';
 import { batalGanda, tandaiGanda } from '@/lib/lamaran-ganda-aksi';
 import { catatSaluranUndangan } from '@/lib/undangan-interview';
@@ -1355,6 +1356,12 @@ export async function POST(req: Request, props: { params: Promise<{ id: string }
         if (!mulai) {
           return NextResponse.json({ message: 'Tanggal atau jam interview tidak terbaca.' }, { status: 400 });
         }
+        // Jam lampau (review HRD #2) — aturan yang sama dengan route sesi.
+        const cekJam = periksaJamInterview({ mulai, sekarang: new Date(), kabar: body.kabar, diterima: lamaran.receivedAt });
+        if (!cekJam.ok) return NextResponse.json({ message: cekJam.sebab }, { status: 400 });
+        if (jamLampau(mulai, new Date()) && body.formLewat === 'EMAIL') {
+          return NextResponse.json({ message: PESAN_LAMPAU_TANPA_EMAIL }, { status: 400 });
+        }
         // Keterangan "dikabari di luar aplikasi" BOLEH kosong (keputusan pemilik
         // 20 November 2026, B2). Yang kosong tetap meninggalkan jejak bahwa
         // kandidat dinyatakan sudah tahu — riwayatnya berbunyi "(tanpa keterangan)".
@@ -1384,6 +1391,8 @@ export async function POST(req: Request, props: { params: Promise<{ id: string }
           sertakanForm: body.sertakanForm,
           formValidForDays: body.formValidForDays,
           telepon: body.telepon,
+          // Sudah lolos `periksaJamInterview()` di atas: lampau hanya dengan kabar LUAR.
+          bolehLampau: body.kabar === 'LUAR',
         });
         // Saluran LUAR (B4) — sesudah pengiriman formulir, sama dengan route sesi.
         if (body.kabar === 'LUAR') await catatSaluranUndangan(hasil.sessionId, 'LUAR');

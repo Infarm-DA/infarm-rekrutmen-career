@@ -32,6 +32,7 @@ export async function GET(_req: Request, props: { params: Promise<{ id: string }
       applicantName: true,
       applicantEmail: true,
       phone: true,
+      receivedAt: true,
       positionApplied: true,
       positionId: true,
       testSessionId: true,
@@ -62,6 +63,7 @@ export async function GET(_req: Request, props: { params: Promise<{ id: string }
     jadwal: {
       sesiId: null,
       lamaranId: lamaran.id,
+      diterima: lamaran.receivedAt.toISOString(),
       positionId: lamaran.positionId,
       nama: lamaran.applicantName ?? lamaran.applicantEmail,
       tujuan: lamaran.applicantEmail,

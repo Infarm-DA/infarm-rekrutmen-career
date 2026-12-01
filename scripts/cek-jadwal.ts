@@ -1,5 +1,6 @@
 import { bacaWaktuWib, buatIcs, uidInterview, untukKotakIsian, tulisWaktuWib } from '../src/lib/kalender';
 import { periksaTempat, ringkasJatah, susunJamBerurutan, teksSaluran } from '../src/lib/jadwal-massal';
+import { KALIMAT_JAM_LAMPAU, PESAN_JAM_LEWAT, periksaJamInterview } from '../src/lib/jadwal-lampau';
 
 /**
  * Memeriksa pembuat undangan kalender.
@@ -248,6 +249,46 @@ console.log(
   const rs2 = readFileSync('src/app/api/hrd/sessions/[sessionId]/route.ts', 'utf8');
   periksa('Kirim ulang undangan hanya ke kandidat (E2E 5 Nov 2026)', ku.includes('hanyaKandidat: true') && rs2.includes('...(body.hanyaKandidat ? { kirimInternal: false } : {})'));
   periksa('pembatalan: bisa dikirim ulang dari Surat belum terkirim', pg.includes('await kirimUlangPembatalan(sesi.id, baris.tujuan)') && !pg.includes('Kirim ulang pembatalan interview belum tersedia'));
+}
+
+// --- Jam interview lampau (review HRD 1 Desember 2026, #2) ---
+{
+  console.log('\nJam interview lampau: hanya "Sudah dikabari di luar aplikasi"');
+  const { readFileSync } = require('node:fs') as typeof import('node:fs');
+  const kini = new Date('2026-12-01T09:00:00Z'); // 16.00 WIB
+  const pagiIni = new Date('2026-12-01T02:00:00Z'); // 09.00 WIB
+  const besok = new Date('2026-12-02T02:00:00Z');
+  const masuk = new Date('2026-11-28T07:00:00Z');
+  for (const kabar of ['EMAIL', 'WHATSAPP', 'SIMPAN', 'TIDAK', undefined]) {
+    const c = periksaJamInterview({ mulai: pagiIni, sekarang: kini, kabar, diterima: masuk });
+    periksa(`lampau + kabar ${kabar ?? "(kosong)"} → ditolak "Jam itu sudah lewat."`, !c.ok && c.sebab === PESAN_JAM_LEWAT);
+  }
+  periksa('lampau + LUAR → boleh', periksaJamInterview({ mulai: pagiIni, sekarang: kini, kabar: 'LUAR', diterima: masuk }).ok);
+  const sblm = periksaJamInterview({ mulai: new Date('2026-11-27T03:00:00Z'), sekarang: kini, kabar: 'LUAR', diterima: masuk });
+  periksa('lampau + LUAR, sebelum tanggal lamaran masuk → ditolak', !sblm.ok && sblm.sebab.includes('sebelum lamaran masuk'));
+  periksa('hari yang sama dengan lamaran masuk (lebih pagi) → boleh (dibanding per tanggal)',
+    periksaJamInterview({ mulai: new Date('2026-11-28T01:00:00Z'), sekarang: kini, kabar: 'LUAR', diterima: masuk }).ok);
+  for (const kabar of ['EMAIL', 'WHATSAPP', 'LUAR', 'SIMPAN']) {
+    periksa(`jam yang akan datang + ${kabar} → boleh (aturan lama)`, periksaJamInterview({ mulai: besok, sekarang: kini, kabar, diterima: masuk }).ok);
+  }
+  periksa('kalimat di jendela sesuai permintaan', KALIMAT_JAM_LAMPAU === "Interview sudah terjadi? Pilih 'Sudah dikabari di luar aplikasi' untuk mencatat jam yang sudah lewat.");
+  const rs = readFileSync('src/app/api/hrd/sessions/[sessionId]/route.ts', 'utf8');
+  const rl = readFileSync('src/app/api/hrd/lamaran/[id]/route.ts', 'utf8');
+  periksa('server menjaga di kedua jalur (sesi & lamaran)', rs.includes('periksaJamInterview(') && rl.includes('periksaJamInterview('));
+  periksa('server menolak email ke kandidat untuk jam lampau', rs.includes('PESAN_LAMPAU_TANPA_EMAIL') && rl.includes('PESAN_LAMPAU_TANPA_EMAIL'));
+  const ss = readFileSync('src/lib/sessions.ts', 'utf8');
+  const la = readFileSync('src/lib/lamaran-aksi.ts', 'utf8');
+  periksa(
+    'penjaga "harus setelah saat ini" di pustaka hanya dilonggarkan bolehLampau, dan route memberinya hanya untuk LUAR',
+    ss.includes('if (!args.bolehLampau && jadwal.mulai.getTime() <= Date.now())') &&
+      la.includes('if (!args.bolehLampau && args.mulai.getTime() <= Date.now())') &&
+      rs.includes("bolehLampau: body.kabar === 'LUAR'") &&
+      rl.includes("bolehLampau: body.kabar === 'LUAR'"),
+  );
+  const j1 = readFileSync('src/app/hrd/_ui/JendelaJadwal.tsx', 'utf8');
+  const j2 = readFileSync('src/app/hrd/_ui/JendelaJadwalUlang.tsx', 'utf8');
+  periksa('layar memakai aturan & kalimat yang sama (Jadwalkan & Jadwalkan ulang)',
+    [j1, j2].every((x) => x.includes('periksaJamInterview(') && x.includes('{KALIMAT_JAM_LAMPAU}')));
 }
 
 if (gagal > 0) {

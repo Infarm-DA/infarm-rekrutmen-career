@@ -47,6 +47,7 @@ import { isiTemplateKiriman, naskahPenolakan } from '@/lib/template-kiriman';
 import { naskahEmailInterview, PESAN_TEMPLATE_EMAIL_BELUM } from '@/lib/naskah-interview';
 import { POLA_JAM, POLA_TANGGAL, periksaGantiLink, periksaSesuaikanTes, periksaAlasanBuka } from '@/lib/sesi-buka';
 import { isAttemptFinished } from '@/lib/attempt-status';
+import { jamLampau, periksaJamInterview, PESAN_LAMPAU_TANPA_EMAIL } from '@/lib/jadwal-lampau';
 
 // Pengiriman surat: satu surat paling lama 45 dtk (BATAS_SMTP, smtp-ulang.ts) — 60 dtk sah di Vercel Hobby.
 export const maxDuration = 60;
@@ -1080,9 +1081,22 @@ export async function POST(req: Request, props: { params: Promise<{ sessionId: s
             interviewAt: true,
             undanganSaluran: true,
             candidate: { select: { phone: true } },
-            applications: { select: { id: true }, take: 1 },
+            applications: { select: { id: true, receivedAt: true }, take: 1 },
           },
         });
+        // Jam lampau (review HRD #2): hanya "Sudah dikabari di luar aplikasi", tidak
+        // sebelum tanggal lamaran masuk, dan tanpa email ke kandidat. Dulu server
+        // tidak memeriksa jam sama sekali — yang menolak hanya layar.
+        const cekJam = periksaJamInterview({
+          mulai,
+          sekarang: new Date(),
+          kabar: body.kabar,
+          diterima: sebelum?.applications[0]?.receivedAt ?? null,
+        });
+        if (!cekJam.ok) return NextResponse.json({ message: cekJam.sebab }, { status: 400 });
+        if (jamLampau(mulai, new Date()) && body.formLewat === 'EMAIL') {
+          return NextResponse.json({ message: PESAN_LAMPAU_TANPA_EMAIL }, { status: 400 });
+        }
         // Temuan 5.1: bukan cuma email kandidat — kabar WhatsApp / di luar aplikasi
         // dan surat kalender penilai juga membuat jadwal lama "sudah diketahui".
         const perubahan = await jadwalPernahDikabarkan(params.sessionId, sebelum);
@@ -1109,6 +1123,8 @@ export async function POST(req: Request, props: { params: Promise<{ sessionId: s
         const session = await setJadwalInterview({
           sessionId: params.sessionId,
           alasanUlang: body.alasanUlang ?? null,
+          // Sudah lolos `periksaJamInterview()` di atas: lampau hanya dengan kabar LUAR.
+          bolehLampau: body.kabar === 'LUAR',
           jadwal: {
             mulai,
             menit: body.menit,

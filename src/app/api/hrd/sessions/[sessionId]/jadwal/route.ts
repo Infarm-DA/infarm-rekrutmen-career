@@ -54,6 +54,7 @@ const isiJadwal = {
     select: {
       id: true,
       phone: true,
+      receivedAt: true,
       screenings: {
         where: { jenis: 'FORM' },
         orderBy: { createdAt: 'desc' },
@@ -130,6 +131,7 @@ export async function GET(_req: Request, props: { params: Promise<{ sessionId: s
           }
         : null,
       lamaranId: sesi.applications[0]?.id ?? null,
+      diterima: sesi.applications[0]?.receivedAt.toISOString() ?? null,
       users,
       tamuLain,
       // Nomor yang DIPAKAI pesan WA (`nomorKandidat()`). Kalau datangnya dari
