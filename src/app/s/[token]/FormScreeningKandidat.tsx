@@ -192,6 +192,9 @@ export default function FormScreeningKandidat({
   const [kabar, setKabar] = useState<string | null>(null);
   const [selesai, setSelesai] = useState<string | null>(null);
   const [menolak, setMenolak] = useState(false);
+  // Tes teknis hanya bisa dikirim sekali (review HRD 1 Desember 2026, #6):
+  // penekanan pertama "Kirim jawaban" membuka penegasan, bukan mengirim.
+  const [tanyaKirim, setTanyaKirim] = useState(false);
   const [alasan, setAlasan] = useState('');
   const [sibuk, setSibuk] = useState(false);
   const [simpanKabar, setSimpanKabar] = useState<string | null>(null);
@@ -709,14 +712,39 @@ export default function FormScreeningKandidat({
                   Kembali
                 </button>
               )}
-              <button
-                onClick={kirim}
-                disabled={sibuk}
-                aria-busy={!siap || sibuk}
-                className={kelasTombol('utama', 'besar', 'w-full text-dasar')}
-              >
-                {!siap ? 'Memuat…' : sibuk ? 'Mengirim…' : (naskah?.labelSetuju ?? TANPA_NASKAH.labelSetuju)}
-              </button>
+              {tesTeknis && tanyaKirim ? (
+                <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-4">
+                  <p className="text-dasar font-medium text-tinta">Kirim sekarang? Jawaban tidak bisa diubah lagi.</p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setTanyaKirim(false)}
+                      disabled={sibuk}
+                      className={kelasTombol('sekunder', 'sedang')}
+                    >
+                      Batal
+                    </button>
+                    <button
+                      type="button"
+                      onClick={kirim}
+                      disabled={sibuk}
+                      aria-busy={sibuk || undefined}
+                      className={kelasTombol('utama', 'sedang')}
+                    >
+                      {sibuk ? 'Mengirim…' : 'Kirim'}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  onClick={tesTeknis ? () => { if (periksaDulu()) setTanyaKirim(true); } : kirim}
+                  disabled={sibuk}
+                  aria-busy={!siap || sibuk}
+                  className={kelasTombol('utama', 'besar', 'w-full text-dasar')}
+                >
+                  {!siap ? 'Memuat…' : sibuk ? 'Mengirim…' : (naskah?.labelSetuju ?? TANPA_NASKAH.labelSetuju)}
+                </button>
+              )}
             </>
           )}
 
