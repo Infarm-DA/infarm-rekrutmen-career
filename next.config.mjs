@@ -119,104 +119,120 @@ const nextConfig = {
     // Body kecil saja — semua submit test berupa JSON ringkas.
     serverActions: { bodySizeLimit: '1mb' },
     /**
-     * Berkas `prisma/data/` yang dibaca saat berjalan ikut terkirim ke Vercel.
+     * Cache router peramban untuk halaman dinamis: 30 detik, bawaan Next 14
+     * (keputusan pemilik 1 Desember 2026, upgrade ke Next 15 — Next 15
+     * menurunkannya jadi 0).
      *
-     * Next hanya menyertakan berkas yang bisa ia lacak dari kode. Nama berkasnya
-     * di sini dirangkai saat berjalan, jadi tidak ada yang bisa dilacak — tanpa
-     * baris ini, berkasnya ada saat `npm run dev` dan HILANG di produksi.
-     *
-     * Gambar soal CFIT TIDAK disebut lagi (Deploy 2 Tahap H6): produksi
-     * melayaninya dari bucket privat Supabase `soal-cfit`; berkas repo hanya
-     * dibaca di lingkungan uji (`lingkunganUji()`) di laptop. Preview Vercel juga
-     * lingkungan uji: tanpa pengecualian di bawah, gambar CFIT di sana 404.
-     *
-     * KECUALI build PREVIEW (20 November 2026, temuan uji manual A1): Preview
-     * memakai database staging, yang barisnya menunjuk berkas bucket PRODUKSI
-     * (staging:salin-psikotes tidak menyalin berkasnya), jadi satu-satunya
-     * sumber gambar di sana berkas repo. `GAMBAR_CFIT_PREVIEW` kosong di build
-     * Production — paket function produksi tidak berubah.
+     * DIUKUR TIDAK BERPENGARUH di Progress rekrutmen (build produksi, 1 Desember
+     * 2026): kembali ke tab dalam < 30 detik tetap memuat ulang dari server di
+     * Next 15, sedangkan Next 14 memakai cache. Angkanya masuk bundel klien;
+     * penyebabnya belum ditelusuri (dugaan: `force-dynamic` + cara tab
+     * melakukan prefetch). Pemilik menerima perilaku Next 15 (data selalu
+     * segar). Dibiarkan karena tidak merugikan — jangan dikira sudah bekerja.
      */
-    outputFileTracingIncludes: {
-      ...GAMBAR_CFIT_PREVIEW,
-      // Video instruksi TIDAK disertakan lagi (14 September 2026): pindah ke
-      // Supabase Storage, dan route videonya cuma mengarahkan ke sana. Lihat
-      // `src/lib/video-instruksi.ts`.
-      // Psikotes → Tes: panel Kelengkapan membandingkan norma aktif dengan berkas
-      // repo ("norma ≠ berkas repo", 22 Okt 2026) — tanpa ini sidiknya tak terbaca
-      // di produksi dan butirnya diam.
-      '/hrd/psikotes': [
-        './prisma/data/papi-norms.csv',
-        './prisma/data/disc-norms-conversion.csv',
-        './prisma/data/disc-norms-line3.csv',
-        './prisma/data/kraepelin-norma.csv',
-        './prisma/data/cfit-norma.csv',
-        // Tafsir berversi (1 November 2026): sidik berkas tafsir repo — "tafsir ≠
-        // berkas repo" dan kotak sama/berbeda di halaman Norma & tafsir.
-        './prisma/data/papi-factors.txt',
-        './prisma/data/belbin-roles.txt',
-        './prisma/data/disc-profile-rules.json',
-        './prisma/data/disc-profiles.txt',
-        './prisma/data/kraepelin-interpretasi.json',
-        './prisma/data/cfit-kategori.json',
-      ],
-      // Psikotes → Norma membandingkan sidik versi berlaku dengan berkas norma di
-      // repo (Tahap H5). Tanpa baris ini produksi tidak bisa membacanya, dan
-      // layar berbunyi "tidak terbaca" — bukan "sama" atau "berbeda".
-      '/hrd/psikotes/norma/[kode]': [
-        './prisma/data/papi-norms.csv',
-        './prisma/data/disc-norms-conversion.csv',
-        './prisma/data/disc-norms-line3.csv',
-        './prisma/data/kraepelin-norma.csv',
-        './prisma/data/cfit-norma.csv',
-        // Tafsir berversi (1 November 2026): sidik berkas tafsir repo — "tafsir ≠
-        // berkas repo" dan kotak sama/berbeda di halaman Norma & tafsir.
-        './prisma/data/papi-factors.txt',
-        './prisma/data/belbin-roles.txt',
-        './prisma/data/disc-profile-rules.json',
-        './prisma/data/disc-profiles.txt',
-        './prisma/data/kraepelin-interpretasi.json',
-        './prisma/data/cfit-kategori.json',
-      ],
-    },
-    /**
-     * Yang TIDAK boleh ikut ke function mana pun (23 Oktober 2026).
-     *
-     * `cfit-gambar.ts` membaca `join(process.cwd(), …)` dengan nama yang
-     * dirangkai saat berjalan. Pelacak berkas Next tidak bisa menebaknya, lalu
-     * menyeret SELURUH folder proyek ke function yang memakainya (halaman Bank
-     * soal CFIT, Psikotes, dan route gambar & kunci CFIT) — `docs/`, `src/`,
-     * `scripts/`, dan cache build `.next/cache` yang dipulihkan Vercel sebelum
-     * build. Diukur di build lokal dengan cache: ±269 MB per function, padahal
-     * yang lain ±0,2–3 MB, dan itu tersimpan di setiap deployment (Functions
-     * Storage). Yang benar-benar dibaca saat berjalan sudah disebut tegas di
-     * `outputFileTracingIncludes`, jadi tidak ada yang hilang.
-     *
-     * Jangan menambahkan `prisma/data/**` ke sini — norma & tafsir dibaca saat
-     * berjalan. Sejak "Deploy 2" Tahap H6 produksi tidak membaca gambar CFIT
-     * dari disk, tapi `join(process.cwd(), …)` itu MASIH ada di `cfit-gambar.ts`
-     * untuk lingkungan uji, jadi pengecualian ini tetap perlu sampai jalur itu
-     * dibuang.
-     */
-    outputFileTracingExcludes: {
-      // '**', bukan '*': kuncinya dicocokkan dengan alamat route, dan '*' tidak
-      // melewati garis miring — sempat dipasang begitu dan tidak berakibat apa pun.
-      '**': [
-        './.git/**',
-        // Hanya cache — kode function sendiri ada di .next/server.
-        './.next/cache/**',
-        './.next-*/**',
-        './.vercel/**',
-        './src/**',
-        './scripts/**',
-        './uji/**',
-        './docs/**',
-        './ui-reference/**',
-        './prisma/migrations/**',
-        './**/*.md',
-        './**/*.tsbuildinfo',
-        './package-lock.json',
-      ],
-    },
+    staleTimes: { dynamic: 30 },
+  },
+  // Next 15: kedua kunci tracing pindah dari `experimental` ke tingkat atas. Di
+  // dalam `experimental` keduanya DIABAIKAN (peringatan "Unrecognized key") —
+  // dan berkas norma/tafsir tidak ikut terbit.
+  /**
+   * Berkas `prisma/data/` yang dibaca saat berjalan ikut terkirim ke Vercel.
+   *
+   * Next hanya menyertakan berkas yang bisa ia lacak dari kode. Nama berkasnya
+   * di sini dirangkai saat berjalan, jadi tidak ada yang bisa dilacak — tanpa
+   * baris ini, berkasnya ada saat `npm run dev` dan HILANG di produksi.
+   *
+   * Gambar soal CFIT TIDAK disebut lagi (Deploy 2 Tahap H6): produksi
+   * melayaninya dari bucket privat Supabase `soal-cfit`; berkas repo hanya
+   * dibaca di lingkungan uji (`lingkunganUji()`) di laptop. Preview Vercel juga
+   * lingkungan uji: tanpa pengecualian di bawah, gambar CFIT di sana 404.
+   *
+   * KECUALI build PREVIEW (20 November 2026, temuan uji manual A1): Preview
+   * memakai database staging, yang barisnya menunjuk berkas bucket PRODUKSI
+   * (staging:salin-psikotes tidak menyalin berkasnya), jadi satu-satunya
+   * sumber gambar di sana berkas repo. `GAMBAR_CFIT_PREVIEW` kosong di build
+   * Production — paket function produksi tidak berubah.
+   */
+  outputFileTracingIncludes: {
+    ...GAMBAR_CFIT_PREVIEW,
+    // Video instruksi TIDAK disertakan lagi (14 September 2026): pindah ke
+    // Supabase Storage, dan route videonya cuma mengarahkan ke sana. Lihat
+    // `src/lib/video-instruksi.ts`.
+    // Psikotes → Tes: panel Kelengkapan membandingkan norma aktif dengan berkas
+    // repo ("norma ≠ berkas repo", 22 Okt 2026) — tanpa ini sidiknya tak terbaca
+    // di produksi dan butirnya diam.
+    '/hrd/psikotes': [
+      './prisma/data/papi-norms.csv',
+      './prisma/data/disc-norms-conversion.csv',
+      './prisma/data/disc-norms-line3.csv',
+      './prisma/data/kraepelin-norma.csv',
+      './prisma/data/cfit-norma.csv',
+      // Tafsir berversi (1 November 2026): sidik berkas tafsir repo — "tafsir ≠
+      // berkas repo" dan kotak sama/berbeda di halaman Norma & tafsir.
+      './prisma/data/papi-factors.txt',
+      './prisma/data/belbin-roles.txt',
+      './prisma/data/disc-profile-rules.json',
+      './prisma/data/disc-profiles.txt',
+      './prisma/data/kraepelin-interpretasi.json',
+      './prisma/data/cfit-kategori.json',
+    ],
+    // Psikotes → Norma membandingkan sidik versi berlaku dengan berkas norma di
+    // repo (Tahap H5). Tanpa baris ini produksi tidak bisa membacanya, dan
+    // layar berbunyi "tidak terbaca" — bukan "sama" atau "berbeda".
+    '/hrd/psikotes/norma/[kode]': [
+      './prisma/data/papi-norms.csv',
+      './prisma/data/disc-norms-conversion.csv',
+      './prisma/data/disc-norms-line3.csv',
+      './prisma/data/kraepelin-norma.csv',
+      './prisma/data/cfit-norma.csv',
+      // Tafsir berversi (1 November 2026): sidik berkas tafsir repo — "tafsir ≠
+      // berkas repo" dan kotak sama/berbeda di halaman Norma & tafsir.
+      './prisma/data/papi-factors.txt',
+      './prisma/data/belbin-roles.txt',
+      './prisma/data/disc-profile-rules.json',
+      './prisma/data/disc-profiles.txt',
+      './prisma/data/kraepelin-interpretasi.json',
+      './prisma/data/cfit-kategori.json',
+    ],
+  },
+  /**
+   * Yang TIDAK boleh ikut ke function mana pun (23 Oktober 2026).
+   *
+   * `cfit-gambar.ts` membaca `join(process.cwd(), …)` dengan nama yang
+   * dirangkai saat berjalan. Pelacak berkas Next tidak bisa menebaknya, lalu
+   * menyeret SELURUH folder proyek ke function yang memakainya (halaman Bank
+   * soal CFIT, Psikotes, dan route gambar & kunci CFIT) — `docs/`, `src/`,
+   * `scripts/`, dan cache build `.next/cache` yang dipulihkan Vercel sebelum
+   * build. Diukur di build lokal dengan cache: ±269 MB per function, padahal
+   * yang lain ±0,2–3 MB, dan itu tersimpan di setiap deployment (Functions
+   * Storage). Yang benar-benar dibaca saat berjalan sudah disebut tegas di
+   * `outputFileTracingIncludes`, jadi tidak ada yang hilang.
+   *
+   * Jangan menambahkan `prisma/data/**` ke sini — norma & tafsir dibaca saat
+   * berjalan. Sejak "Deploy 2" Tahap H6 produksi tidak membaca gambar CFIT
+   * dari disk, tapi `join(process.cwd(), …)` itu MASIH ada di `cfit-gambar.ts`
+   * untuk lingkungan uji, jadi pengecualian ini tetap perlu sampai jalur itu
+   * dibuang.
+   */
+  outputFileTracingExcludes: {
+    // '**', bukan '*': kuncinya dicocokkan dengan alamat route, dan '*' tidak
+    // melewati garis miring — sempat dipasang begitu dan tidak berakibat apa pun.
+    '**': [
+      './.git/**',
+      // Hanya cache — kode function sendiri ada di .next/server.
+      './.next/cache/**',
+      './.next-*/**',
+      './.vercel/**',
+      './src/**',
+      './scripts/**',
+      './uji/**',
+      './docs/**',
+      './ui-reference/**',
+      './prisma/migrations/**',
+      './**/*.md',
+      './**/*.tsbuildinfo',
+      './package-lock.json',
+    ],
   },
   async headers() {
     return [

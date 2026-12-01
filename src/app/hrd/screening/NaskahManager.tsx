@@ -1007,7 +1007,7 @@ function BilahNaskah({
   kotak,
   ubah,
 }: {
-  kotak: React.RefObject<HTMLTextAreaElement>;
+  kotak: React.RefObject<HTMLTextAreaElement | null>;
   ubah: (naskah: string) => void;
 }) {
   function terapkan(olah: (teks: string, mulai: number, selesai: number) => HasilSunting) {
