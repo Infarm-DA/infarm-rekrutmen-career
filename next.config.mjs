@@ -221,6 +221,10 @@ const nextConfig = {
       './.git/**',
       // Hanya cache — kode function sendiri ada di .next/server.
       './.next/cache/**',
+      // Next 16 (1 Desember 2026): berkas kunci build, dihapus sendiri di akhir
+      // `next build`. Route CFIT yang menjejak seluruh proyek ikut mencatatnya,
+      // lalu build Vercel gagal "ENOENT … lstat '/vercel/path0/.next/lock'".
+      './.next/lock',
       './.next-*/**',
       './.vercel/**',
       './src/**',
