@@ -52,13 +52,14 @@ type Tab = 'norma' | 'tafsir' | 'aturan' | 'riwayat';
  * repo = repo perlu disamakan (unduh berkas versi itu, lalu commit); versi
  * buatan layar memang boleh berbeda.
  */
-export default async function NormaPage({
-  params,
-  searchParams,
-}: {
-  params: { kode: string };
-  searchParams?: { tab?: string; saring?: string };
-}) {
+export default async function NormaPage(
+  props: {
+    params: Promise<{ kode: string }>;
+    searchParams?: Promise<{ tab?: string; saring?: string }>;
+  }
+) {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
   const kode = kodeTafsirDariSlug(params.kode);
   if (!kode) notFound();
   const kodeNorma: KodeNorma | null = (KODE_NORMA as readonly string[]).includes(kode) ? (kode as KodeNorma) : null;

@@ -29,7 +29,11 @@ const badan = z.union([
 /** Paling banyak sekian laporan per attempt — peramban yang macet tidak memenuhi tabel. */
 const BATAS_LAPORAN = 5;
 
-export async function POST(req: Request, { params }: { params: { token: string; attemptId: string } }) {
+export async function POST(
+  req: Request,
+  props: { params: Promise<{ token: string; attemptId: string }> }
+) {
+  const params = await props.params;
   const parsed = badan.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ message: 'Payload tidak valid.' }, { status: 400 });
 

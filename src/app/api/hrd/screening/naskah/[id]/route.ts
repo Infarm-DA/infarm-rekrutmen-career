@@ -29,7 +29,8 @@ const schema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('PAKAI') }),
 ]);
 
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const user = await getApiHrdUser();
   if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
 
@@ -96,7 +97,8 @@ export async function POST(req: Request, { params }: { params: { id: string } })
  * dihapus. Semuanya ditegakkan di `screening-store.ts`, bukan di sini, supaya
  * jalan mana pun yang dipakai tetap kena aturan yang sama.
  */
-export async function DELETE(req: Request, { params }: { params: { id: string } }) {
+export async function DELETE(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const user = await getApiHrdUser();
   if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
 

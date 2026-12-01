@@ -20,7 +20,8 @@ export const dynamic = 'force-dynamic';
  * Rincian lowongan, supaya "dipakai di lowongan" di sini tidak berselisih
  * dengan yang tertulis di daftar.
  */
-export default async function HalamanPenyuntingDokumen({ params }: { params: { akarId: string } }) {
+export default async function HalamanPenyuntingDokumen(props: { params: Promise<{ akarId: string }> }) {
+  const params = await props.params;
   const user = await requireHrd();
 
   const pustaka = await susunPustakaDokumen();

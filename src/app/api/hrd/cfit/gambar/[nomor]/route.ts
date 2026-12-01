@@ -25,7 +25,8 @@ export const runtime = 'nodejs';
  * diulang di sini lewat `getApiHrdUser()` — peran dan status akun dibaca dari
  * database, bukan dari isi token.
  */
-export async function GET(req: Request, { params }: { params: { nomor: string } }) {
+export async function GET(req: Request, props: { params: Promise<{ nomor: string }> }) {
+  const params = await props.params;
   const user = await getApiHrdUser();
   if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
 

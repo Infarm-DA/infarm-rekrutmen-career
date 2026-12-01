@@ -19,7 +19,8 @@ export const dynamic = 'force-dynamic';
  * menyebut jam berbeda dari yang tersimpan membuat kandidat datang di jam yang
  * salah, dan email ke user menyebut jam yang benar.
  */
-export async function GET(_req: Request, { params }: { params: { sessionId: string } }) {
+export async function GET(_req: Request, props: { params: Promise<{ sessionId: string }> }) {
+  const params = await props.params;
   const user = await getApiHrdUser();
   if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
 
@@ -92,7 +93,8 @@ const catatSchema = z.object({
   nomor: z.string().max(40),
 });
 
-export async function POST(req: Request, { params }: { params: { sessionId: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ sessionId: string }> }) {
+  const params = await props.params;
   const user = await getApiHrdUser();
   if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
   const parsed = catatSchema.safeParse(await req.json().catch(() => null));

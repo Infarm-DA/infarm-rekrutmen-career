@@ -274,7 +274,8 @@ function bidangAturUser(b: {
   });
 }
 
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const mentah: unknown = await req.json().catch(() => null);
   const parsed = schema.safeParse(mentah);
   if (!parsed.success) return NextResponse.json({ message: pesanIsian(parsed.error, PESAN_GAGAL_MENYIMPAN, z.defaultErrorMap) }, { status: 400 });
@@ -661,7 +662,8 @@ export async function POST(req: Request, { params }: { params: { id: string } })
  * periode itu langsung berubah. Untuk yang sudah terpakai, yang benar adalah
  * menutupnya (nonaktif) atau menggabungkannya.
  */
-export async function DELETE(_req: Request, { params }: { params: { id: string } }) {
+export async function DELETE(_req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const cekAdmin = await cekApiAdmin();
   if (!cekAdmin.ok) {
     const message = cekAdmin.status === 401 ? PESAN_SESI_HABIS : 'Hanya admin yang bisa menghapus lowongan.';

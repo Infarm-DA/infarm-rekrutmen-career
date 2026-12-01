@@ -20,7 +20,8 @@ const bodySchema = z.object({
   alasan: z.string().max(1000),
 });
 
-export async function POST(req: Request, { params }: { params: { resultId: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ resultId: string }> }) {
+  const params = await props.params;
   const cekAdmin = await cekApiAdmin();
   if (!cekAdmin.ok) {
     const message = cekAdmin.status === 401 ? PESAN_SESI_HABIS : 'Hanya admin yang bisa menghitung ulang hasil.';

@@ -35,7 +35,8 @@ const messages: Record<SessionGuardError, string> = {
   ALREADY_COMPLETED: 'Tes Anda sudah selesai. Terima kasih.',
 };
 
-export default async function SessionLandingPage({ params }: { params: { token: string } }) {
+export default async function SessionLandingPage(props: { params: Promise<{ token: string }> }) {
+  const params = await props.params;
   const guard = await resolveCandidateSession(params.token);
 
   // Sesi yang sudah selesai bukan kegagalan — judul "Tidak dapat melanjutkan"
@@ -70,7 +71,7 @@ export default async function SessionLandingPage({ params }: { params: { token: 
   }
 
   const { session } = guard;
-  const h = headers();
+  const h = await headers();
   await touchAccess(session.id, h.get('x-forwarded-for'), h.get('user-agent'));
 
   const profileDone = Boolean(session.candidateId);

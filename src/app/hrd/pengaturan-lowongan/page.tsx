@@ -26,11 +26,12 @@ type Tab = 'lowongan' | 'dokumen';
  * Tab tinggal di alamat (`?tab=`), dan nilai yang tidak dikenal jatuh ke tab
  * pertama, bukan halaman kosong.
  */
-export default async function PengaturanLowonganPage({
-  searchParams,
-}: {
-  searchParams: { tab?: string; jenis?: string };
-}) {
+export default async function PengaturanLowonganPage(
+  props: {
+    searchParams: Promise<{ tab?: string; jenis?: string }>;
+  }
+) {
+  const searchParams = await props.searchParams;
   const user = await requireHrd();
   const tab: Tab = searchParams.tab === 'dokumen' ? 'dokumen' : 'lowongan';
 

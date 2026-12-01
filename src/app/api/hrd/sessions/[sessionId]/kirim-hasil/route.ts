@@ -59,7 +59,8 @@ const schema = z.object({
 // Pengiriman surat: satu surat paling lama 45 dtk (BATAS_SMTP, smtp-ulang.ts) — 60 dtk sah di Vercel Hobby.
 export const maxDuration = 60;
 
-export async function GET(_req: Request, { params }: { params: { sessionId: string } }) {
+export async function GET(_req: Request, props: { params: Promise<{ sessionId: string }> }) {
+  const params = await props.params;
   const hrd = await getApiHrdUser();
   if (!hrd) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
 
@@ -172,7 +173,8 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
   });
 }
 
-export async function POST(req: Request, { params }: { params: { sessionId: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ sessionId: string }> }) {
+  const params = await props.params;
   const hrd = await getApiHrdUser();
   if (!hrd) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
 

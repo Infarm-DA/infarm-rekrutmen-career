@@ -13,7 +13,11 @@ import { BATAS_LAPORAN_TERPUTUS, layakDicatat } from '@/lib/koneksi-terputus';
  */
 const badan = z.object({ detik: z.number().int().min(1).max(3600) });
 
-export async function POST(req: Request, { params }: { params: { token: string; attemptId: string } }) {
+export async function POST(
+  req: Request,
+  props: { params: Promise<{ token: string; attemptId: string }> }
+) {
+  const params = await props.params;
   const parsed = badan.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ message: 'Payload tidak valid.' }, { status: 400 });
 

@@ -33,7 +33,8 @@ export const dynamic = 'force-dynamic';
  * Tidak ada perhitungan apa pun di halaman ini. Semua angka dibaca apa adanya
  * dari `test_results.summary` yang sudah dihasilkan engine scoring.
  */
-export default async function HasilGabunganPage({ params }: { params: { sessionId: string } }) {
+export default async function HasilGabunganPage(props: { params: Promise<{ sessionId: string }> }) {
+  const params = await props.params;
   await requireHrd();
 
   const sesiMentah = await prisma.testSession.findUnique({

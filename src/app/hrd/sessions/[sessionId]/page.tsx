@@ -35,7 +35,8 @@ import LipatTombol from '../../_ui/LipatTombol';
 
 export const dynamic = 'force-dynamic';
 
-export default async function SessionDetailPage({ params }: { params: { sessionId: string } }) {
+export default async function SessionDetailPage(props: { params: Promise<{ sessionId: string }> }) {
+  const params = await props.params;
   const user = await requireHrd();
 
   const sesiMentah = await prisma.testSession.findUnique({

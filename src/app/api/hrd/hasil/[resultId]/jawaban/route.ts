@@ -26,7 +26,8 @@ export const dynamic = 'force-dynamic';
  *
  * TIDAK PERNAH MENULIS. Engine dijalankan ulang lewat `hitungUlangAudit()`.
  */
-export async function GET(req: Request, { params }: { params: { resultId: string } }) {
+export async function GET(req: Request, props: { params: Promise<{ resultId: string }> }) {
+  const params = await props.params;
   const user = await getApiHrdUser();
   if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
 

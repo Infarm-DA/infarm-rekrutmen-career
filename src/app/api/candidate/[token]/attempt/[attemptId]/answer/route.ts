@@ -64,8 +64,9 @@ async function sudahTersimpan(attemptId: string, testItemId: string, jawaban: un
 
 export async function POST(
   req: Request,
-  { params }: { params: { token: string; attemptId: string } },
+  props: { params: Promise<{ token: string; attemptId: string }> }
 ) {
+  const params = await props.params;
   // Jam TIBA permintaan ini — dasar `isLate`, `answeredAt`, dan tiket (17 November 2026).
   const tibaMs = Date.now();
 

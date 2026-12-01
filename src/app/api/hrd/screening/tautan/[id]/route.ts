@@ -65,7 +65,8 @@ const schemaPerpanjang = z.object({
   alasan: z.string().max(2000).optional(),
 });
 
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const user = await getApiHrdUser();
   if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
 

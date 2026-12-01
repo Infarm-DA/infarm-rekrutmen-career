@@ -44,13 +44,14 @@ const LINES = [
  * Lapis (b) dan (c) sengaja tertutup secara default: yang paling sering dibaca
  * hanya ringkasan, sisanya dibuka saat HRD ingin menelusuri angkanya.
  */
-export default async function ResultDetailPage({
-  params,
-  searchParams,
-}: {
-  params: { resultId: string };
-  searchParams?: { banding?: string };
-}) {
+export default async function ResultDetailPage(
+  props: {
+    params: Promise<{ resultId: string }>;
+    searchParams?: Promise<{ banding?: string }>;
+  }
+) {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
   // Peran dari HASIL GUARD (database), bukan dari JWT — "Hitung ulang" hanya
   // untuk admin sejak H7b (temuan I1); route-nya yang benar-benar menjaga.
   const pengguna = await requireHrd();

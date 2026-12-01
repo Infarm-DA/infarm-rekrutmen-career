@@ -43,8 +43,9 @@ const TIDAK_ADA = () => NextResponse.json({ message: 'Soal tidak ditemukan.' }, 
 
 export async function GET(
   _req: Request,
-  { params }: { params: { token: string; attemptId: string; nomor: string } },
+  props: { params: Promise<{ token: string; attemptId: string; nomor: string }> }
 ) {
+  const params = await props.params;
   const guard = await resolveCandidateSession(params.token);
   if (!guard.ok) {
     return NextResponse.json({ message: 'Sesi tidak valid.', code: guard.error }, { status: 403 });

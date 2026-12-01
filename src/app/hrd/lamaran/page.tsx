@@ -37,29 +37,30 @@ import { sebutanTesPendek, HALAMAN_AWAL, ISI_LAMARAN, barisTautan } from './isi-
 
 export const dynamic = 'force-dynamic';
 
-export default async function LamaranPage({
-  searchParams,
-}: {
-  searchParams?: {
-    tab?: string;
-    ukuran?: string;
-    hal?: string;
-    urut?: string;
-    posisi?: string;
-    /** Pencarian nama / email / nomor HP (F1, 23 November 2026). */
-    cari?: string;
-    dibuka?: string;
-    keadaan?: string;
-    lencana?: string;
-    alasan?: string;
-    /** Lompat ke lamaran ini (13 November 2026) — server mencari tab & halamannya lalu mengalihkan. */
-    ke?: string;
-    /** Baris yang disorot sesudah lompatan. */
-    sorot?: string;
-    /** Tab asal lompatan — untuk tautan "kembali". */
-    dari?: string;
-  };
-}) {
+export default async function LamaranPage(
+  props: {
+    searchParams?: Promise<{
+      tab?: string;
+      ukuran?: string;
+      hal?: string;
+      urut?: string;
+      posisi?: string;
+      /** Pencarian nama / email / nomor HP (F1, 23 November 2026). */
+      cari?: string;
+      dibuka?: string;
+      keadaan?: string;
+      lencana?: string;
+      alasan?: string;
+      /** Lompat ke lamaran ini (13 November 2026) — server mencari tab & halamannya lalu mengalihkan. */
+      ke?: string;
+      /** Baris yang disorot sesudah lompatan. */
+      sorot?: string;
+      /** Tab asal lompatan — untuk tautan "kembali". */
+      dari?: string;
+    }>;
+  }
+) {
+  const searchParams = await props.searchParams;
   // Akunnya disimpan: "Baru saja Anda buka" dibaca per akun.
   const pengguna = await requireHrd();
 

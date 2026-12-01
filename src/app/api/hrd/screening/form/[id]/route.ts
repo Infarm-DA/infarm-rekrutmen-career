@@ -69,7 +69,8 @@ const schema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('PAKAI') }),
 ]);
 
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const user = await getApiHrdUser();
   if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
 
@@ -133,7 +134,8 @@ export async function POST(req: Request, { params }: { params: { id: string } })
  * pratinjau mengambilnya saat satu dokumen dibuka. Hanya membaca; urutannya sama dengan
  * pustaka (`sequence`), kolomnya hanya yang dibaca `teksPertanyaanWa()`.
  */
-export async function GET(_req: Request, { params }: { params: { id: string } }) {
+export async function GET(_req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const user = await getApiHrdUser();
   if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
   const pertanyaan = await prisma.screeningQuestion.findMany({
@@ -145,7 +147,8 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
 }
 
 /** Lihat catatan yang sama pada route naskah — aturannya disamakan dengan sengaja. */
-export async function DELETE(req: Request, { params }: { params: { id: string } }) {
+export async function DELETE(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const user = await getApiHrdUser();
   if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
 

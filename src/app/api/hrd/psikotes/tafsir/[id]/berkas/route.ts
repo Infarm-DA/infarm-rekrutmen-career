@@ -13,7 +13,8 @@ import { kodeTafsirUntukDef, sebutanAsalTafsir, tulisBerkasTafsir, type IsiTafsi
  *
  * HANYA ADMIN, aturan yang sama dengan unduh CSV norma (K5).
  */
-export async function GET(req: Request, { params }: { params: { id: string } }) {
+export async function GET(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const cekAdmin = await cekApiAdmin();
   if (!cekAdmin.ok) {
     const message = cekAdmin.status === 401 ? PESAN_SESI_HABIS : 'Unduh berkas tafsir khusus admin.';

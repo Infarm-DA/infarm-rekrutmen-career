@@ -81,7 +81,8 @@ const ISI_RINCIAN = {
  * di sana. Alamat lama `/hrd/lowongan` dialihkan permanen, tapi `/hrd/lowongan/[id]`
  * tidak pernah ada — tidak ada yang perlu dialihkan untuk halaman ini.
  */
-export default async function RincianLowonganPage({ params }: { params: { id: string } }) {
+export default async function RincianLowonganPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const user = await requireHrd();
 
   const [p, departemen, pustaka, sesiBerjalan, tanpaJejak, paket, tautanBerlaku, tautanBelumDicabut, semuaLowongan, penerimaLink] = await Promise.all([

@@ -11,7 +11,8 @@ import { candidateProfileSchema } from '@/lib/validation';
 /** Penanda pembatal transaksi: sesi ini sudah punya data diri dari kiriman lain. */
 class SudahDikirim extends Error {}
 
-export async function POST(req: Request, { params }: { params: { token: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ token: string }> }) {
+  const params = await props.params;
   const guard = await resolveCandidateSession(params.token);
   if (!guard.ok) {
     return NextResponse.json({ message: 'Link ini sudah tidak berlaku. Muat ulang halaman untuk melihat keterangannya.', code: guard.error }, { status: 403 });

@@ -43,11 +43,12 @@ const GAMBAR_SELECT = {
   createdAt: true,
 } satisfies Prisma.GambarSoalCfitSelect;
 
-export default async function BankSoalCfitPage({
-  searchParams,
-}: {
-  searchParams: { bank?: string; bagian?: string };
-}) {
+export default async function BankSoalCfitPage(
+  props: {
+    searchParams: Promise<{ bank?: string; bagian?: string }>;
+  }
+) {
+  const searchParams = await props.searchParams;
   const user = await requireHrd();
   const admin = user.role === UserRole.ADMIN;
   const bank: SumberGambarCfit = searchParams.bank === 'contoh' ? 'CONTOH' : 'ASLI';

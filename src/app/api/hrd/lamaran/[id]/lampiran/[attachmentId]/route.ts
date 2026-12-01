@@ -36,8 +36,9 @@ export const dynamic = 'force-dynamic';
  */
 export async function GET(
   req: Request,
-  { params }: { params: { id: string; attachmentId: string } },
+  props: { params: Promise<{ id: string; attachmentId: string }> }
 ) {
+  const params = await props.params;
   const user = await getApiHrdUser();
   if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
 

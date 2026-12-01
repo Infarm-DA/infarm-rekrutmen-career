@@ -8,13 +8,14 @@ import { LaporTidakTerkirim } from './LaporTidakTerkirim';
 
 export const dynamic = 'force-dynamic';
 
-export default async function DonePage({
-  params,
-  searchParams,
-}: {
-  params: { token: string };
-  searchParams: { reason?: string; a?: string; tt?: string };
-}) {
+export default async function DonePage(
+  props: {
+    params: Promise<{ token: string }>;
+    searchParams: Promise<{ reason?: string; a?: string; tt?: string }>;
+  }
+) {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
   // Halaman ini tetap harus bisa dibuka walau sesi sudah COMPLETED, jadi
   // tidak memakai resolveCandidateSession (yang menolak sesi selesai).
   const parsed = parsePublicToken(params.token);

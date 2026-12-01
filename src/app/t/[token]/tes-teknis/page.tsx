@@ -16,7 +16,8 @@ export const dynamic = 'force-dynamic';
  * Membuka halaman ini TIDAK mengubah apa pun — alasan yang sama dengan `/s/`.
  * Isian baku tidak ditampilkan: diisi server dari data diri.
  */
-export default async function HalamanTesTeknis({ params }: { params: { token: string } }) {
+export default async function HalamanTesTeknis(props: { params: Promise<{ token: string }> }) {
+  const params = await props.params;
   const buka = await bukaTesTeknisKandidat(params.token);
   const kembali = `/t/${params.token}`;
 

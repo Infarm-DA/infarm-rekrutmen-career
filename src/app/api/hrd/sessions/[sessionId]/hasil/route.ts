@@ -178,7 +178,8 @@ function jawabanTerakhir(
   );
 }
 
-export async function GET(_req: Request, { params }: { params: { sessionId: string } }) {
+export async function GET(_req: Request, props: { params: Promise<{ sessionId: string }> }) {
+  const params = await props.params;
   const user = await getApiHrdUser();
   if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
 

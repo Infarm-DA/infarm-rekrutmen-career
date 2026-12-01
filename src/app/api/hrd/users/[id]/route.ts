@@ -13,7 +13,8 @@ const bodySchema = z.discriminatedUnion('action', [
 ]);
 
 /** Tindakan admin atas satu akun HRD. */
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const cekAdmin = await cekApiAdmin();
   if (!cekAdmin.ok) {
     const message = cekAdmin.status === 401 ? PESAN_SESI_HABIS : 'Hanya admin yang bisa mengelola akun pengguna.';

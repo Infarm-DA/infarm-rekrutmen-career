@@ -25,8 +25,9 @@ import { DURASI_SIMULASI_DETIK, simulasiRekamVideo } from '@/lib/simulasi-soal';
  */
 export async function POST(
   req: Request,
-  { params }: { params: { token: string; attemptId: string; nomor: string } },
+  props: { params: Promise<{ token: string; attemptId: string; nomor: string }> }
 ) {
+  const params = await props.params;
   /**
    * `lanjut: true` berarti "tutup bagian yang sedang berjalan, lalu buka yang
    * ini" — ditekan kandidat dari dalam bagian yang sedang berjalan.

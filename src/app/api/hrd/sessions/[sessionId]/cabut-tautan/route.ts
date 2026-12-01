@@ -13,7 +13,8 @@ export const dynamic = 'force-dynamic';
 
 const schema = z.object({ positionUserId: z.string().min(1).max(60) });
 
-export async function POST(req: Request, { params }: { params: { sessionId: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ sessionId: string }> }) {
+  const params = await props.params;
   const user = await getApiHrdUser();
   if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
   const parsed = schema.safeParse(await req.json().catch(() => null));

@@ -24,11 +24,12 @@ import PemberitahuanVersi from '@/app/_ui/PemberitahuanVersi';
 
 export const dynamic = 'force-dynamic';
 
-export default async function TestPage({
-  params,
-}: {
-  params: { token: string; attemptId: string };
-}) {
+export default async function TestPage(
+  props: {
+    params: Promise<{ token: string; attemptId: string }>;
+  }
+) {
+  const params = await props.params;
   const guard = await resolveCandidateSession(params.token);
   if (!guard.ok) redirect(`/t/${params.token}`);
   if (!guard.session.candidateId) redirect(`/t/${params.token}/profile`);

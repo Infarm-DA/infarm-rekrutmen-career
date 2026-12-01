@@ -18,7 +18,8 @@ export const dynamic = 'force-dynamic';
  * menjawab" yang diketik HRD (baris `menjawab` ber-`oleh`) tetap disembunyikan
  * sejak 9g — saringan yang sama dengan `riwayatLamaran()`.
  */
-export async function GET(_req: Request, { params }: { params: { id: string } }) {
+export async function GET(_req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const user = await getApiHrdUser();
   if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
 

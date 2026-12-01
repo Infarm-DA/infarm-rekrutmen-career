@@ -18,7 +18,8 @@ import { bacaVersiNorma, sidikTersimpan } from '@/lib/norma-simpan';
  * datanya; versi & sidiknya ditulis sebagai komentar baru (kecuali DISC, yang
  * pembacanya tidak menerima komentar).
  */
-export async function GET(req: Request, { params }: { params: { id: string } }) {
+export async function GET(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const cekAdmin = await cekApiAdmin();
   if (!cekAdmin.ok) {
     const message = cekAdmin.status === 401 ? PESAN_SESI_HABIS : 'Unduh CSV norma khusus admin.';

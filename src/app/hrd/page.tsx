@@ -23,11 +23,12 @@ export const dynamic = 'force-dynamic';
  *
  * Halaman ini tetap HANYA MEMANTAU — tidak ada tombol yang mengubah keadaan.
  */
-export default async function HrdDashboardPage({
-  searchParams,
-}: {
-  searchParams?: { periode?: string; posisi?: string; departemen?: string; tampil?: string; tahap?: string; cari?: string; kandidat?: string; uji?: string };
-}) {
+export default async function HrdDashboardPage(
+  props: {
+    searchParams?: Promise<{ periode?: string; posisi?: string; departemen?: string; tampil?: string; tahap?: string; cari?: string; kandidat?: string; uji?: string }>;
+  }
+) {
+  const searchParams = await props.searchParams;
   // Dua tab (23 November 2026, keputusan pemilik — mockup D-02): Pipeline (bawaan) dan Laporan.
   const laporan = searchParams?.tampil === 'laporan';
   const pengguna = await requireHrd();

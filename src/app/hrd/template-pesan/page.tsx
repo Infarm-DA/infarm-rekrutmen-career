@@ -98,11 +98,12 @@ function versiDari(templates: TemplatePesanTersimpan[]): VersiTampil[] {
  * diikuti: lowongan tanpa template DAN tanpa soal prescreening dipasang = tanpa
  * prescreening (Revisi A, diubah H7b 21 Oktober 2026).
  */
-export default async function TemplatePesanPage({
-  searchParams,
-}: {
-  searchParams: { tab?: string; lowongan?: string; ditutup?: string; kanal?: string };
-}) {
+export default async function TemplatePesanPage(
+  props: {
+    searchParams: Promise<{ tab?: string; lowongan?: string; ditutup?: string; kanal?: string }>;
+  }
+) {
+  const searchParams = await props.searchParams;
   await requireHrd();
   const tab: Tab = JENIS_PESAN.some((j) => j.kunci === searchParams.tab) ? (searchParams.tab as Tab) : 'prescreening';
   // T033: template "Tes teknis (alur lama)" hanya tampil di daftar selama masih

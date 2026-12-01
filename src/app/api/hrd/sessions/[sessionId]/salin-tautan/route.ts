@@ -15,7 +15,8 @@ export const dynamic = 'force-dynamic';
 
 const schema = z.object({ positionUserId: z.string().min(1).max(60) });
 
-export async function POST(req: Request, { params }: { params: { sessionId: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ sessionId: string }> }) {
+  const params = await props.params;
   if (!lingkunganUji()) return NextResponse.json({ message: 'Tidak ditemukan.' }, { status: 404 });
   const user = await getApiHrdUser();
   if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });

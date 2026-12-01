@@ -27,7 +27,8 @@ export const dynamic = 'force-dynamic';
  * orangnya sempat membaca; kalau membuka saja sudah berakibat, satu klik mesin
  * bisa mematikan lamaran orang tanpa ada yang tahu.
  */
-export default async function HalamanScreening({ params }: { params: { token: string } }) {
+export default async function HalamanScreening(props: { params: Promise<{ token: string }> }) {
+  const params = await props.params;
   const hasil = await bukaTautan(params.token);
 
   if (!hasil.ok) {

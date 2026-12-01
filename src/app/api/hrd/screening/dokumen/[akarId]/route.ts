@@ -54,7 +54,8 @@ const schema = z.object({
   darurat: z.object({ alasan: z.string().max(2000) }).optional(),
 });
 
-export async function POST(req: Request, { params }: { params: { akarId: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ akarId: string }> }) {
+  const params = await props.params;
   const user = await getApiHrdUser();
   if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
 

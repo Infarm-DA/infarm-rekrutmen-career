@@ -399,7 +399,8 @@ function rupiah(n: number) {
  * isinya bergantung pada jam, jadi angka yang dimuat di awal halaman bisa sudah
  * tidak berlaku saat tombolnya ditekan.
  */
-export async function GET(_req: Request, { params }: { params: { sessionId: string } }) {
+export async function GET(_req: Request, props: { params: Promise<{ sessionId: string }> }) {
+  const params = await props.params;
   const user = await getApiHrdUser();
   if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
 
@@ -419,7 +420,8 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
   }
 }
 
-export async function POST(req: Request, { params }: { params: { sessionId: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ sessionId: string }> }) {
+  const params = await props.params;
   const user = await getApiHrdUser();
   if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
 
@@ -775,7 +777,7 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
           };
         }
 
-        const hasil = (await jatahEmailHabis(namaUlang ?? tujuan)) ?? await kirimUndanganTest({
+        const hasil = (await jatahEmailHabis(namaUlang ?? tujuan)) ?? (await kirimUndanganTest({
           ke: tujuan,
           nama: namaUlang,
           // Link LAMA disusun ulang — tidak ada yang diterbitkan, tidak ada
@@ -786,7 +788,7 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
           isiTes: isiTesUlang,
           teks: naskahUlang.isi,
           perihal: naskahUlang.perihal || null,
-        });
+        }));
 
         /**
          * Dicatat lewat `catatKirim()` yang sama dengan pengiriman pertama.

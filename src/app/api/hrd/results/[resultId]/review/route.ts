@@ -11,7 +11,8 @@ const bodySchema = z.object({
 });
 
 /** Aksi review HRD. Setiap aksi tercatat di review_logs (append-only). */
-export async function POST(req: Request, { params }: { params: { resultId: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ resultId: string }> }) {
+  const params = await props.params;
   const user = await getApiHrdUser();
   if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
 

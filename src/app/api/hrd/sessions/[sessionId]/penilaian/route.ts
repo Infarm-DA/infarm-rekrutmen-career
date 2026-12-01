@@ -23,7 +23,8 @@ import { PESAN_SESI_HABIS, PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
  */
 export const dynamic = 'force-dynamic';
 
-export async function GET(_req: Request, { params }: { params: { sessionId: string } }) {
+export async function GET(_req: Request, props: { params: Promise<{ sessionId: string }> }) {
+  const params = await props.params;
   const user = await getApiHrdUser();
   if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
   const sesi = await prisma.testSession.findUnique({
@@ -70,7 +71,8 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
 
 const schema = z.object({ action: z.literal('TANDAI_DILIHAT') });
 
-export async function POST(req: Request, { params }: { params: { sessionId: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ sessionId: string }> }) {
+  const params = await props.params;
   const user = await getApiHrdUser();
   if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
   const parsed = schema.safeParse(await req.json().catch(() => null));

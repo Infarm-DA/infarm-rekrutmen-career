@@ -47,7 +47,8 @@ const schema = z.object({
  * lihat catatan pada `jawabanSatu()`. Pemetaannya lewat `susunBarisJawaban()`
  * yang sama dengan yang dipakai layar mana pun, supaya tidak ada dua versi.
  */
-export async function GET(_req: Request, { params }: { params: { id: string } }) {
+export async function GET(_req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const user = await getApiHrdUser();
   if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
 
@@ -81,7 +82,8 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
   return NextResponse.json({ ok: true, baris: { ...susunBarisJawaban({ ...baris, jenis: baris.jenis }, new Date()), keutuhan } });
 }
 
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const user = await getApiHrdUser();
   if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
 

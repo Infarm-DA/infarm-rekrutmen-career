@@ -34,7 +34,8 @@ type Tab = 'tes' | 'video' | 'simulasi';
  * Alamat lama `/hrd/tes` dan `/hrd/simulasi` dialihkan permanen (308) ke sini
  * lewat `next.config.mjs`.
  */
-export default async function PsikotesPage({ searchParams }: { searchParams: { tab?: string } }) {
+export default async function PsikotesPage(props: { searchParams: Promise<{ tab?: string }> }) {
+  const searchParams = await props.searchParams;
   const user = await requireHrd();
   const bolehUbah = user.role === UserRole.ADMIN;
   const tab: Tab = searchParams.tab === 'video' || searchParams.tab === 'simulasi' ? searchParams.tab : 'tes';

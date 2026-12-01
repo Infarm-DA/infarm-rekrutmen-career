@@ -23,7 +23,8 @@ const schema = z.object({
 
 const tidakBerlaku = () => NextResponse.json({ message: 'Link ini sudah tidak berlaku.' }, { status: 403 });
 
-export async function POST(req: Request, { params }: { params: { token: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ token: string }> }) {
+  const params = await props.params;
   const parsed = parseResultToken(params.token);
   if (!parsed || !verifyResultSignature(parsed.tokenId, parsed.signature)) return tidakBerlaku();
 

@@ -20,7 +20,8 @@ const schema = z.discriminatedUnion('aksi', [
   z.object({ aksi: z.literal('SIMPAN_SEMENTARA'), langkah: z.number().int().min(0).max(500), isian: z.object(isianSchema) }),
 ]);
 
-export async function POST(req: Request, { params }: { params: { token: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ token: string }> }) {
+  const params = await props.params;
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ message: 'Data yang dikirim tidak dikenali.' }, { status: 400 });
 

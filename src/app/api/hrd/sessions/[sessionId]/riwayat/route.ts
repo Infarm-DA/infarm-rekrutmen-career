@@ -10,7 +10,8 @@ export const dynamic = 'force-dynamic';
  * Riwayat tindakan satu sesi untuk Detail kandidat (9i butir 10) — BACA saja,
  * semua HRD. Dibaca saat bagiannya dibuka, bukan ikut dimuat bersama daftar.
  */
-export async function GET(_req: Request, { params }: { params: { sessionId: string } }) {
+export async function GET(_req: Request, props: { params: Promise<{ sessionId: string }> }) {
+  const params = await props.params;
   const user = await getApiHrdUser();
   if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
 

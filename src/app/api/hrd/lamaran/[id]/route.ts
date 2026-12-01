@@ -306,7 +306,8 @@ const bodySchema = z.discriminatedUnion('action', [
  * ikut dimuat bersama daftar Progress rekrutmen (Optimasi V10/S11). `rawData`
  * tidak dikirim: tidak ada layar yang menampilkannya.
  */
-export async function GET(_req: Request, { params }: { params: { id: string } }) {
+export async function GET(_req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const user = await getApiHrdUser();
   if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
 
@@ -318,7 +319,8 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
   return NextResponse.json({ bodyText: lamaran.bodyText });
 }
 
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const user = await getApiHrdUser();
   if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
 

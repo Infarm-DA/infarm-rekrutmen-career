@@ -19,7 +19,8 @@ export const maxDuration = 60;
  * layar — satu permintaan per baris, berurutan — sehingga sebanyak apa pun
  * antreannya tidak pernah terpotong di tengah jalan.
  */
-export async function POST(_req: Request, { params }: { params: { id: string } }) {
+export async function POST(_req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const user = await getApiHrdUser();
   if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
 

@@ -9,7 +9,8 @@ import PemberitahuanVersi from '@/app/_ui/PemberitahuanVersi';
 
 export const dynamic = 'force-dynamic';
 
-export default async function ProfilePage({ params }: { params: { token: string } }) {
+export default async function ProfilePage(props: { params: Promise<{ token: string }> }) {
+  const params = await props.params;
   const guard = await resolveCandidateSession(params.token);
   if (!guard.ok) redirect(`/t/${params.token}`);
   if (guard.session.candidateId) redirect(`/t/${params.token}`);

@@ -23,8 +23,9 @@ import { periksaPerangkat } from '@/lib/perangkat-ganda-simpan';
  */
 export async function GET(
   req: Request,
-  { params }: { params: { token: string; attemptId: string } },
+  props: { params: Promise<{ token: string; attemptId: string }> }
 ) {
+  const params = await props.params;
   const guard = await bacaWaktuAttempt(params.token, params.attemptId);
   if (!guard.ok) {
     return NextResponse.json({ message: 'Sesi tidak valid.', code: guard.error }, { status: 403 });

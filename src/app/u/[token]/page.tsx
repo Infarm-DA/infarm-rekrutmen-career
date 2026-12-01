@@ -154,7 +154,8 @@ function Pesan({ judul, children }: { judul: string; children: React.ReactNode }
   );
 }
 
-export default async function HalamanHasilUser({ params }: { params: { token: string } }) {
+export default async function HalamanHasilUser(props: { params: Promise<{ token: string }> }) {
+  const params = await props.params;
   const parsed = parseResultToken(params.token);
   /**
    * Tanda tangan diperiksa SEBELUM menyentuh database. Tautan yang dikarang

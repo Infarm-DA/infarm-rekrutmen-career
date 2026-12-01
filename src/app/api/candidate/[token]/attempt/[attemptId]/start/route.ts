@@ -11,8 +11,9 @@ import {
 /** Server yang menetapkan startedAt & deadlineAt. Client tidak mengirim durasi apa pun. */
 export async function POST(
   _req: Request,
-  { params }: { params: { token: string; attemptId: string } },
+  props: { params: Promise<{ token: string; attemptId: string }> }
 ) {
+  const params = await props.params;
   const guard = await resolveCandidateSession(params.token);
   if (!guard.ok) {
     return NextResponse.json({ message: 'Link ini sudah tidak berlaku. Muat ulang halaman untuk melihat keterangannya.', code: guard.error }, { status: 403 });
