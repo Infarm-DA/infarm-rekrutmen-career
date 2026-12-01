@@ -551,7 +551,7 @@ function daftarDokumen(it: LamaranItem, aksi: DokumenAksi): Dok[] {
     d.push({
       kunci: 'form',
       ikon: ik(IconCentang),
-      judul: 'Formulir data diri',
+      judul: 'Formulir data diri (interview)',
       ket: diisi && f.agreedAt ? `Dikirim ${tglJam(f.agreedAt)}` : f.firstAccessAt ? 'dibuka kandidat, belum dikirim' : 'belum diisi kandidat',
       redup: !diisi,
       tombol:

@@ -188,7 +188,7 @@ export default function PanelPenilaian({
         )}
         {data.formulir && (
           <Lencana nada={data.formulir === 'DIISI' ? 'hijau' : 'amber'}>
-            {data.formulir === 'DIISI' ? 'formulir data diri diisi' : 'formulir data diri belum diisi'}
+            {data.formulir === 'DIISI' ? 'formulir data diri (interview) diisi' : 'formulir data diri (interview) belum diisi'}
           </Lencana>
         )}
         {data.tidakHadirOleh && <Lencana nada="bata">Tidak hadir · ditandai {data.tidakHadirOleh}</Lencana>}

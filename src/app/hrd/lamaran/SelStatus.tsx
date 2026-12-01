@@ -79,19 +79,27 @@ export function susunStatus(it: LamaranItem, beda: string[], kini: number, baruT
     const lbl = LABEL_KEADAAN_INTERVIEW[k] ?? null;
     const iv = it.interview;
     if (lbl) tetap1.push({ kunci: 'utama', teks: lbl.teks, kelas: nadaKelas(lbl.nada) });
+    // Review HRD 1 Desember 2026 (#8, keputusan pemilik): "Formulir belum diisi"
+    // dikira formulir data diri SINGKAT di link psikotes, yang sudah diisi. Yang
+    // dimaksud formulir yang ikut undangan interview — sebutannya kini menyebut
+    // itu, di barisnya sendiri (teks lengkapnya tidak muat di kolom 222 px; lengkap
+    // di tooltip). Keterangan undangan turun jadi tulisan kecil di bawahnya;
+    // "Undangan belum dikirim" tetap lencana amber supaya peringatannya terlihat.
     if (k === 'TERJADWAL' && it.screening) {
       const belum = it.screening.status === 'MENUNGGU';
-      tetap1.push({
+      tetap2.push({
         kunci: 'formulir',
-        teks: belum ? 'Formulir belum diisi' : 'Formulir diisi',
+        teks: belum ? 'Formulir interview belum diisi' : 'Formulir interview diisi',
         kelas: nadaKelas(belum ? 'amber' : 'hijauGaris'),
+        judul: belum ? 'Formulir data diri (interview) belum diisi kandidat' : 'Formulir data diri (interview) sudah diisi kandidat',
       });
     }
     if (k === 'SURAT_TERTAHAN') sub = { teks: 'Kirim dari Surat belum terkirim' };
     if (k === 'TIDAK_HADIR' && iv?.tidakHadirOleh) sub = { teks: `Ditandai ${iv.tidakHadirOleh}` };
     if (k === 'TERJADWAL') {
       const und = sebutanUndangan(iv?.saluran ?? null);
-      tetap2.push({ kunci: 'undangan', teks: und.teks, kelas: nadaKelas(und.nada) });
+      if (und.nada === 'amber') tetap2.push({ kunci: 'undangan', teks: und.teks, kelas: nadaKelas(und.nada) });
+      else sub = { teks: und.teks };
     }
     const p = it.penilaian;
     if (k === 'PERLU_KEPUTUSAN' && p) {

@@ -2953,7 +2953,7 @@ console.log('\nKolom Status: tidak ada penanda yang hilang diam-diam:');
   const kasus: [string, Parameters<typeof susunPenanda>[0]][] = [
     ['Psikotes mengerjakan + diam + cek nama', { baris1: lebarDeret(['Mengerjakan psikotes']), baris2: 0, sub: false, penanda: [p('Diam 3 hari'), p('Cek nama')] }],
     ['Lolos CV terkirim dua saluran + diam + cek nama', { baris1: lebarDeret(['Terkirim · Email & WhatsApp']), baris2: 0, sub: true, penanda: [p('Diam 8 hari'), p('Cek nama')] }],
-    ['Interview terjadwal + berubah + cek nama', { baris1: lebarDeret(['Terjadwal', 'Formulir belum diisi']), baris2: lebarDeret(['Undangan dibuka · WhatsApp']), sub: false, penanda: [p('Penilaian berubah'), p('Nama & email berbeda'), p('Cek nama')] }],
+    ['Interview terjadwal + berubah + cek nama', { baris1: lebarDeret(['Terjadwal']), baris2: lebarDeret(['Formulir interview belum diisi']), sub: true, penanda: [p('Penilaian berubah'), p('Nama & email berbeda'), p('Cek nama')] }],
   ];
   for (const [judul, o] of kasus) {
     const s = susunPenanda(o);
@@ -2964,7 +2964,7 @@ console.log('\nKolom Status: tidak ada penanda yang hilang diam-diam:');
   const ukur: [string, number][] = [
     ['Menunggu balasan WA', 149.0], ['Terkirim · WhatsApp', 132.4], ['Terkirim · Email & WhatsApp', 177.7], ['Mengerjakan psikotes', 144.7],
     ['Dijawab · SoW tidak disetujui', 183.8], ['Diam 8 hari', 82.6], ['Cek nama', 75.5], ['Nama & email berbeda', 146.5],
-    ['Penilai 1/2 · berubah', 133.5], ['Formulir belum diisi', 130.4], ['Undangan dibuka · WhatsApp', 185.7],
+    ['Penilai 1/2 · berubah', 133.5], ['Formulir belum diisi', 130.4], ['Formulir interview belum diisi', 186.7], ['Undangan dibuka · WhatsApp', 185.7],
     ['Menunggu jawaban kandidat', 183.0], ['Kedaluwarsa', 91.7], ['+1', 29.9],
   ];
   for (const [t, nyata] of ukur) sesuai(`perkiraan lebar "${t}" ≥ ${nyata}px`, lebarLencana(t) >= nyata - 1, true);
