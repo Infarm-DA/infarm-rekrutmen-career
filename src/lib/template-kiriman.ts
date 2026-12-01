@@ -690,11 +690,36 @@ function buangBarisKosongDisengaja(isi: string, data: DataKiriman): string {
     : null;
   const polaDimuat = dimuat.length ? new RegExp(`\\{\\{\\s*(?:${dimuat.join('|')})\\s*\\}\\}`) : null;
   const pola = { test: (b: string) => Boolean(polaSendiri?.test(b) || polaDimuat?.test(b)) };
+  // Penanda yang berdiri sendiri di barisnya biasanya diantar kalimat di baris
+  // tepat di atasnya ("…mohon baca ketentuan kerja (SoW) berikut:"). Perbaikan
+  // review HRD 1 Desember 2026: tanpa tautannya kalimat itu menggantung, jadi
+  // kalimat terakhir yang berakhir titik dua ikut dibuang — kalimat sebelumnya
+  // di baris yang sama tetap ("…lolos seleksi berkas.").
+  const polaDimuatSendiri = dimuat.length
+    ? new RegExp(`^[ \\t]*\\{\\{\\s*(?:${dimuat.join('|')})\\s*\\}\\}[ \\t]*$`)
+    : null;
+  /** `'potong'` = kalimat lain di baris itu tetap; `'hapus'` = barisnya habis. */
+  const buangPengantar = (h: string[]): 'potong' | 'hapus' | null => {
+    const i = h.length - 1;
+    if (i < 0) return null;
+    const b = h[i].replace(/[ \t]+$/, '');
+    if (!b.endsWith(':')) return null;
+    const batas = Math.max(b.lastIndexOf('. '), b.lastIndexOf('! '), b.lastIndexOf('? '));
+    if (batas < 0) {
+      h.pop();
+      return 'hapus';
+    }
+    h[i] = b.slice(0, batas + 1);
+    return 'potong';
+  };
   const baris = isi.split(/\r?\n/);
   const hasil: string[] = [];
   let buangKosongBerikut = false;
   for (const b of baris) {
     if (pola.test(b)) {
+      // Baris pengantarnya tersisa kalimat lain ("…lolos seleksi berkas.") →
+      // baris kosong sesudahnya tetap jadi pemisah paragraf.
+      if (polaDimuatSendiri?.test(b) && buangPengantar(hasil) === 'potong') continue;
       // Baris kosong sebelumnya (atau sesudahnya) jadi berlebih — buang satu.
       if (hasil.length > 0 && hasil[hasil.length - 1].trim() === '') hasil.pop();
       else buangKosongBerikut = true;

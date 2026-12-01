@@ -474,6 +474,32 @@ sama(
   [memakaiSow(CONTOH_PRESCREENING_WA), CONTOH_PRESCREENING_WA.includes('tempel tautan')],
   [true, false],
 );
+// Review HRD 1 Desember 2026 (#1): {{sow}} di barisnya sendiri diantar kalimat
+// berakhir ":" di baris atasnya — tanpa SoW kalimat pengantar itu ikut dibuang.
+const contohTanpaSow = isiTemplateKiriman(CONTOH_PRESCREENING_WA, { nama: 'Andi', posisi: 'Staf Gudang', pertanyaan: '1. Soal', sow: null }).teks;
+sama(
+  'contoh awal tanpa SoW: kalimat pengantar SoW ikut dibuang, kalimat lain di baris itu tetap',
+  contohTanpaSow,
+  'Halo Andi, ini Tim Rekrutmen Infarm.\n\nLamaran Anda untuk posisi Staf Gudang lolos seleksi berkas.\n\nLalu jawab pertanyaan di bawah ini dengan membalas pesan ini:\n\n1. Soal\n\nTerima kasih.',
+);
+sama('tanpa SoW: tidak ada sebutan SoW tersisa', /sow|ketentuan kerja/i.test(contohTanpaSow), false);
+sama(
+  'contoh awal DENGAN SoW tetap utuh',
+  isiTemplateKiriman(CONTOH_PRESCREENING_WA, { nama: 'Andi', posisi: 'Staf Gudang', pertanyaan: '1. Soal', sow: DOC }).teks.includes(
+    `mohon baca ketentuan kerja (SoW) berikut:\n${DOC}`,
+  ),
+  true,
+);
+sama(
+  'baris pengantar yang hanya berisi pengantar ikut hilang seluruhnya',
+  isiTemplateKiriman('Halo.\n\nBaca SoW berikut:\n{{sow}}\n\nTerima kasih.', { sow: null }).teks,
+  'Halo.\n\nTerima kasih.',
+);
+sama(
+  'baris atas tanpa titik dua tidak disentuh',
+  isiTemplateKiriman('Halo.\nSalam hangat\n{{sow}}\n\nTerima kasih.', { sow: null }).teks,
+  'Halo.\nSalam hangat\nTerima kasih.',
+);
 console.log('');
 
 // T044: kontak HRD di halaman link mati (/t, /u, /s) — dari prisma/data/kontak-hrd.json.
