@@ -28,7 +28,7 @@ export type InfoPelaksanaan = {
   judul: string;
   /** Naskah psikotes HRD (batas waktu & tombol Mulai) ditampilkan? */
   naskahPsikotes: boolean;
-  /** Poin batas waktu & tombol Mulai diberi keterangan "untuk tes psikotes". */
+  /** Bagian psikotes diberi judul "Tes psikotes" (lowongan dengan tes teknis). */
   tandaiUntukPsikotes: boolean;
   /** Poin tes teknis (kosong = tidak ada tes teknis). */
   poinTesTeknis: string[];

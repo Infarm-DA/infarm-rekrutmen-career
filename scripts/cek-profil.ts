@@ -216,7 +216,7 @@ console.log('\n== Halaman daftar tes /t: menurut kombinasi sesi (9i butir 27) ==
 
   const k = infoPelaksanaan('KEDUANYA');
   sama('keduanya: judul', k.judul, 'Informasi penting pelaksanaan tes');
-  benar('keduanya: naskah psikotes tampil & ditandai "untuk tes psikotes"', k.naskahPsikotes && k.tandaiUntukPsikotes);
+  benar('keduanya: naskah psikotes tampil & berjudul bagian "Tes psikotes"', k.naskahPsikotes && k.tandaiUntukPsikotes);
   benar('keduanya: poin tes teknis menyebut terbuka setelah psikotes', k.poinTesTeknis.some((x) => x.includes('terbuka setelah semua tes psikotes selesai')));
   // Putaran 5: kalimat "Tes teknis terbuka setelah …" muncul TEPAT SEKALI di halaman (poin panel), tidak diulang di teks bawah.
   sama(

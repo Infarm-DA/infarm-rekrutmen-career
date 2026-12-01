@@ -291,9 +291,9 @@ function JudulBagianInfo({ children }: { children: string }) {
 }
 
 function InfoPelaksanaan({ info }: { info: InfoPelaksanaanTes }) {
-  // Keduanya (9i butir 27): poin batas waktu & tombol Mulai naskah HRD diberi
-  // keterangan "untuk tes psikotes"; naskahnya sendiri tidak diubah.
-  const psi = info.tandaiUntukPsikotes ? ' (untuk tes psikotes)' : '';
+  // Keterangan "(untuk tes psikotes)" di dua butir DIBUANG (review HRD 1 Desember
+  // 2026, #14): butirnya sudah berada di bawah judul bagian "Tes psikotes", jadi
+  // tambahan dalam kurung hanya mengulang. Penandanya tetap dipakai judul bagian.
   return (
     <aside
       aria-labelledby="info-psikotes"
@@ -331,11 +331,11 @@ function InfoPelaksanaan({ info }: { info: InfoPelaksanaanTes }) {
               keluar-masuk aplikasi — keduanya permintaan. */}
           <ol className="mt-2 list-decimal space-y-1.5 pl-5">
             <li>
-              Setiap tes punya batas waktu{psi}, tapi sisa waktunya tidak ditampilkan selama tes
+              Setiap tes punya batas waktu, tapi sisa waktunya tidak ditampilkan selama tes
               berlangsung.
             </li>
             <li>
-              Begitu tombol <strong>“Mulai tes sekarang” / “Mulai bagian 1”</strong> ditekan{psi},{' '}
+              Begitu tombol <strong>“Mulai tes sekarang” / “Mulai bagian 1”</strong> ditekan,{' '}
               <strong>waktu langsung berjalan dan tidak bisa dihentikan.</strong> Tes yang sudah
               dimulai tidak bisa diulang.
             </li>
