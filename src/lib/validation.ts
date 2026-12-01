@@ -49,8 +49,27 @@ export const discAnswerSchema = z
  * Total 10 divalidasi terpisah di route, karena kandidat boleh menyimpan
  * pembagian yang belum genap selagi masih mengerjakan.
  */
+/**
+ * Paling banyak pilihan dalam SATU soal Belbin: 9 — satu pernyataan per peran
+ * (`PERAN_BELBIN` di tafsir.ts, 9 kode), dan `prisma/data/belbin-items.csv`
+ * memang 7 soal × 9 pilihan (A–I).
+ *
+ * Diperiksa SEBELUM isi tiap kunci dibaca (1 Desember 2026, tambal
+ * pilah-advisory GHSA-mrhx-c7xc-m3w5): zod@3 menumpuk satu galat per kunci yang
+ * salah, jadi objek ribuan kunci bisa menghabiskan memori. Kunci yang bukan
+ * pilihan soal itu tetap ditolak route seperti sebelumnya.
+ */
+export const BELBIN_PILIHAN_PER_SOAL = 9;
+
 export const belbinAnswerSchema = z.object({
-  allocations: z.record(z.string().min(1).max(4, PESAN_JAWABAN), z.number().int().min(0).max(10, PESAN_JAWABAN)),
+  allocations: z
+    .unknown()
+    .refine(
+      (v) =>
+        typeof v === 'object' && v !== null && !Array.isArray(v) && Object.keys(v).length <= BELBIN_PILIHAN_PER_SOAL,
+      `Jawaban tidak terbaca: paling banyak ${BELBIN_PILIHAN_PER_SOAL} pilihan per soal. Muat ulang halaman, lalu jawab lagi.`,
+    )
+    .pipe(z.record(z.string().min(1).max(4, PESAN_JAWABAN), z.number().int().min(0).max(10, PESAN_JAWABAN))),
 });
 
 export const BELBIN_POINTS_PER_ITEM = 10;

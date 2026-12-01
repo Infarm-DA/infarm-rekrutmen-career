@@ -47,7 +47,11 @@ const TAB_KIRIM_LINK_TES: readonly TabLamaran[] = ['PSIKOTES', 'TES_TEKNIS'];
 /** Bentuk hasil pengiriman dari `src/lib/mailer.ts`. */
 type HasilKirim =
   | { terkirim: true }
-  | { terkirim: false; alasan: string; sebab: 'BELUM_DIATUR' | 'DIMATIKAN' | 'GAGAL' | 'JATAH' | 'DITAHAN_UJI' };
+  | {
+      terkirim: false;
+      alasan: string;
+      sebab: 'BELUM_DIATUR' | 'DIMATIKAN' | 'GAGAL' | 'JATAH' | 'DITAHAN_UJI' | 'ALAMAT_TIDAK_AMAN';
+    };
 
 /**
  * Kesalahan yang MEMBAWA kode statusnya sendiri.

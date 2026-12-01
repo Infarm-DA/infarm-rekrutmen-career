@@ -184,7 +184,10 @@ export async function POST(
   if (attempt.testDefinition.type === TestType.BELBIN) {
     const belbin = belbinAnswerSchema.safeParse(answer);
     if (!belbin.success) {
-      return NextResponse.json({ message: 'Jawaban tidak valid.' }, { status: 400 });
+      // Pesan aplikasi (berawalan "Jawaban …") diteruskan apa adanya; pesan
+      // bawaan zod (bahasa Inggris) tetap jadi kalimat umum.
+      const pesan = belbin.error.issues.find((i) => i.message.startsWith('Jawaban'))?.message;
+      return NextResponse.json({ message: pesan ?? 'Jawaban tidak valid.' }, { status: 400 });
     }
 
     const keys = new Set(item.options.map((o) => o.optionKey));

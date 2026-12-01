@@ -13,6 +13,7 @@ import { alasanDitahanUji, alihkanSurat, pesertaKalender, type SuratUji } from '
 import { naskahPenolakan, naskahScreeningEmail } from './template-kiriman';
 import { buatIcs, tulisWaktuWib } from './kalender';
 import { suratHtml } from './surat-html';
+import { alasanTujuanTidakAman } from './alamat-email';
 import { PESAN_TEMPLATE_EMAIL_BELUM, suratUndanganInterview } from './surat-interview';
 
 /**
@@ -38,7 +39,11 @@ import { PESAN_TEMPLATE_EMAIL_BELUM, suratUndanganInterview } from './surat-inte
 
 export type HasilKirim =
   | { terkirim: true }
-  | { terkirim: false; alasan: string; sebab: 'BELUM_DIATUR' | 'DIMATIKAN' | 'GAGAL' | 'JATAH' | 'DITAHAN_UJI' };
+  | {
+      terkirim: false;
+      alasan: string;
+      sebab: 'BELUM_DIATUR' | 'DIMATIKAN' | 'GAGAL' | 'JATAH' | 'DITAHAN_UJI' | 'ALAMAT_TIDAK_AMAN';
+    };
 
 type SmtpEnv = NonNullable<ReturnType<typeof readSmtpEnv>>;
 
@@ -220,6 +225,20 @@ async function kirim(args: {
   /** Lampiran undangan kalender, kalau suratnya membawa jadwal. */
   ics?: { isi: string; metode: 'REQUEST' | 'CANCEL' };
 }): Promise<HasilKirim> {
+  /**
+   * Penahan alamat tidak aman (1 Desember 2026, tambal pilah-advisory): pengurai
+   * alamat nodemailer@7 bisa membaca tujuan yang berbeda dari yang terlihat, atau
+   * macet pada alamat rakitan yang panjang. Semua jalur masuk sudah menolaknya,
+   * kecuali lamaran IMAP — yang sengaja tetap dicatat (`alamatPengirimLamaran()`).
+   * Diperiksa SEBELUM apa pun, jadi juga berlaku di lingkungan uji. Sebabnya
+   * sendiri: bukan 'GAGAL' (tidak ada server yang menolak), tidak memakan jatah.
+   */
+  const tidakAman = alasanTujuanTidakAman(args.ke, args.tembusan);
+  if (tidakAman) {
+    console.warn('[mailer] surat ditahan: alamat tujuan tidak aman');
+    return { terkirim: false, sebab: 'ALAMAT_TIDAK_AMAN', alasan: tidakAman };
+  }
+
   const t = transporter();
   if (!t) {
     return {

@@ -6,6 +6,7 @@ import { cocokkanPosisi } from './posisi';
 import { riwayatDiterima } from './riwayat-tahap';
 import { readMailEnv, type MailEnv } from './env';
 import { isiDariSubjek, subjekLamaranDikenali } from './subjek-lamaran';
+import { alamatPengirimLamaran } from './alamat-email';
 
 /**
  * Penarikan lamaran dari mailbox lewat IMAP.
@@ -188,11 +189,15 @@ export { bacaSubjekLamaran, subjekLamaranDikenali } from './subjek-lamaran';
 
 function alamatPengirim(msg: FetchMessageObject) {
   const from = msg.envelope?.from?.[0];
-  return {
-    email: (from?.address ?? '').toLowerCase().trim(),
-    nama: from?.name?.trim() || null,
-  };
+  // Lewat `alamatEmailAman()` seperti jalur masuk lain (tambal 1 Desember
+  // 2026); yang tidak aman tetap dicatat — lihat `alamatPengirimLamaran()`.
+  const { email, aman } = alamatPengirimLamaran(from?.address);
+  return { email, aman, nama: from?.name?.trim() || null };
 }
+
+/** Catatan lamaran yang alamat pengirimnya ditahan; dibaca HRD di Rincian lamaran. */
+const CATATAN_ALAMAT_TIDAK_AMAN =
+  'Alamat email pengirim memuat karakter yang tidak aman untuk pengirim surat. Surat ke alamat ini ditahan aplikasi — betulkan lewat "Ubah data" sebelum mengirim apa pun.';
 
 /**
  * Menarik pesan baru. Aman dipanggil berkali-kali: pesan yang sudah tercatat
@@ -426,10 +431,13 @@ export async function syncMailbox(olehId?: string | null): Promise<SyncOutcome> 
           continue;
         }
 
-        const { email, nama } = alamatPengirim(msg);
+        const { email, aman, nama } = alamatPengirim(msg);
         if (!email) {
           dilewati += 1;
           continue;
+        }
+        if (!aman) {
+          console.warn(`[mailbox] UID ${msg.uid}: alamat pengirim tidak aman — lamaran dicatat, surat ke alamat ini ditahan.`);
         }
 
         const struktur = msg.bodyStructure as MessageStructureObject | undefined;
@@ -450,6 +458,7 @@ export async function syncMailbox(olehId?: string | null): Promise<SyncOutcome> 
             imapUid: msg.uid,
             uidValidity,
             applicantEmail: email,
+            note: aman ? undefined : CATATAN_ALAMAT_TIDAK_AMAN,
             // Subjek SESUAI aturan (tiga bagian) → nama dari subjek, membalik
             // "nama pengirim didahulukan" (26 Oktober 2026, keputusan HRD):
             // nama tampilan akun email sering nama orang lain atau kosong.
