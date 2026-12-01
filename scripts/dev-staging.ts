@@ -72,7 +72,7 @@ async function main() {
 
   // -H 127.0.0.1: GHSA-p293-qw3h-jr36 (RCE next@14 di server Windows) — server di
   // laptop tidak boleh terjangkau perangkat lain di jaringan yang sama.
-  const server = spawn(`npx next dev -H 127.0.0.1 -p ${PORT}`, { shell: true, env, stdio: 'inherit' });
+  const server = spawn(`npx next dev --webpack -H 127.0.0.1 -p ${PORT}`, { shell: true, env, stdio: 'inherit' });
   server.on('exit', (kode) => process.exit(kode ?? 0));
 }
 

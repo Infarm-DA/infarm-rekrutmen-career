@@ -40,7 +40,7 @@ function main() {
   };
   const mode = process.argv[2];
   if (mode === 'build') {
-    const r = spawnSync('npx next build', { shell: true, env: { ...env, NODE_ENV: 'production' }, stdio: 'inherit' });
+    const r = spawnSync('npx next build --webpack', { shell: true, env: { ...env, NODE_ENV: 'production' }, stdio: 'inherit' });
     process.exit(r.status ?? 1);
   }
   if (mode === 'start') {

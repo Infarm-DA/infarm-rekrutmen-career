@@ -5,11 +5,17 @@
   "engines": {
     "node": "24.x"
   },
+  "browserslist": [
+    "chrome 64",
+    "edge 79",
+    "firefox 67",
+    "opera 51",
+    "safari 12"
+  ],
   "scripts": {
-    "dev": "next dev -H 127.0.0.1",
-    "build": "prisma generate && next build",
+    "dev": "next dev --webpack -H 127.0.0.1",
+    "build": "prisma generate && next build --webpack",
     "start": "next start -H 127.0.0.1",
-    "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
@@ -124,8 +130,6 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.4.20",
-    "eslint": "^8.57.1",
-    "eslint-config-next": "^15.5.29",
     "postcss": "^8.5.32",
     "prisma": "^5.22.0",
     "tailwindcss": "^3.4.13",
