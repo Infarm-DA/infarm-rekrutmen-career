@@ -188,7 +188,19 @@ async function TabPrescreening({ pilih, tampilDitutup }: { pilih?: string; tampi
   const masihDipakai = ditutup.filter((l) => (lolosCvPer.get(l.id) ?? 0) > 0).map((l) => l.id);
   const lowongan = tampilDitutup ? berstatus : opsiLowongan(berstatus, [pilih, ...masihDipakai]);
   const tersembunyi = ditutup.filter((l) => !lowongan.includes(l)).length;
-  const terpilih = lowongan.find((l) => l.id === pilih) ?? lowongan[0] ?? null;
+  // Lowongan yang memakai prescreening tapi belum punya versi aktif — sama dengan
+  // tanda "belum bisa dikirimi" di daftar. Lowongan tanpa soal & tanpa template
+  // memang tidak memakai prescreening, jadi tidak dihitung kurang (T03).
+  const perluTemplate = (id: string) => {
+    const versi = versiPer.get(id) ?? [];
+    const tanpaPrescreening = versi.length === 0 && !(ringkasPer.get(id)?.prescreening.length ?? 0);
+    return !versi.some((v) => v.aktif) && !tanpaPrescreening;
+  };
+  // Review HRD 1 Desember 2026 (#11): dibuka tanpa memilih lowongan → lowongan
+  // pertama yang BELUM punya template, supaya yang perlu dikerjakan langsung
+  // terbuka. Semua sudah punya → lowongan pertama, seperti dulu.
+  const terpilih =
+    lowongan.find((l) => l.id === pilih) ?? (pilih ? null : lowongan.find((l) => perluTemplate(l.id))) ?? lowongan[0] ?? null;
   const bahan = terpilih ? await bahanPesanWa(terpilih.id) : null;
   const terpilihDitutup = terpilih ? ditutup.some((l) => l.id === terpilih.id) : false;
   // Sumber "Salin dari lowongan lain": lowongan mode WA lain yang punya versi
@@ -228,6 +240,7 @@ async function TabPrescreening({ pilih, tampilDitutup }: { pilih?: string; tampi
               // Uji akhir 21 Nov 2026 (T03): lowongan tanpa form prescreening dan tanpa template memang
               // TIDAK memakai prescreening — label netral, bukan "belum bisa dikirimi".
               const tanpaPrescreening = versi.length === 0 && !(ringkasPer.get(l.id)?.prescreening.length ?? 0);
+              // `kurang` = perluTemplate() — satu aturan dengan pilihan bawaan di atas.
               return {
                 id: l.id,
                 nama: sebutanLowongan(l),
@@ -238,7 +251,7 @@ async function TabPrescreening({ pilih, tampilDitutup }: { pilih?: string; tampi
                     : versi.length > 0
                       ? 'tidak ada versi aktif, belum bisa dikirimi prescreening'
                       : 'belum ada template, belum bisa dikirimi prescreening',
-                kurang: !ada && !tanpaPrescreening,
+                kurang: perluTemplate(l.id),
                 ditutup: tutup ? (diLolosCv > 0 ? `${diLolosCv} kandidat masih di Lolos CV` : 'tidak ada kandidat di Lolos CV') : null,
               };
             })}
