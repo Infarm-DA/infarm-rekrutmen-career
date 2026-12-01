@@ -29,3 +29,7 @@ docs/panduan/gambar/*.png
 docs/referensi/*.png
 prisma/data/cfit/*.jpg
 prisma/data/cfit-contoh/*.jpg
+
+# Next 16: `next dev` membuat AGENTS.md sendiri kalau dijalankan lewat asisten AI
+# (keputusan pemilik 1 Desember 2026: tidak di-commit).
+/AGENTS.md
