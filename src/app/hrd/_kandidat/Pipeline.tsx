@@ -117,9 +117,13 @@ export async function Pipeline({
     INTERVIEW: t.hasilInterview.jumlah > 0 ? `${t.hasilInterview.jumlah} menunggu keputusan` : '',
   };
 
-  const kpi: { judul: string; n: number; ikon: string; gaya: string }[] = [
+  // Review HRD 1 Desember 2026 (#10): kartu ini dulu "Sedang diproses 215" sementara
+  // chip daftar di bawah "Semua berjalan 217" — dua sebutan untuk isi yang beda dua
+  // orang (chip ikut menghitung Bergabung). Sebutannya kini satu: "Sedang diproses"
+  // = Inbox s.d. Offering; chip menyebut Bergabung terang-terangan.
+  const kpi: { judul: string; n: number; ikon: string; gaya: string; ket?: string }[] = [
     { judul: 'Total pelamar', n: total, ikon: 'orang', gaya: 'border-brand-200 bg-brand-50 text-brand-700' },
-    { judul: 'Sedang diproses', n: diproses, ikon: 'jalan', gaya: 'border-brand-600 bg-brand-600 text-white' },
+    { judul: 'Sedang diproses', n: diproses, ikon: 'jalan', gaya: 'border-brand-600 bg-brand-600 text-white', ket: 'tanpa Bergabung' },
     { judul: 'Bergabung', n: j.BERGABUNG, ikon: 'gabung', gaya: 'border-brand-200 bg-brand-50 text-brand-700' },
     { judul: 'Tidak lolos', n: j.TIDAK_LOLOS, ikon: 'silang', gaya: 'border-rose-200 bg-rose-50 text-rose-700' },
     { judul: 'Mengundurkan diri', n: j.MENGUNDURKAN_DIRI, ikon: 'mundur', gaya: 'border-zinc-200 bg-zinc-100 text-zinc-700' },
@@ -130,7 +134,10 @@ export async function Pipeline({
       <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-5">
         {kpi.map((k) => (
           <div key={k.judul} className={`${KELAS_KARTU_HALAMAN} px-5 py-4`}>
-            <p className="m-0 text-meta font-semibold text-jendela-abu">{k.judul}</p>
+            <p className="m-0 text-meta font-semibold text-jendela-abu">
+              {k.judul}
+              {k.ket && <span className="font-normal"> · {k.ket}</span>}
+            </p>
             <div className="mt-2.5 flex items-center gap-3.5">
               <span className={`inline-flex h-11 w-11 items-center justify-center rounded-[10px] border ${k.gaya}`}>
                 <Ikon k={k.ikon} />
@@ -240,14 +247,14 @@ export async function Pipeline({
                       aktif ? 'border-brand-600 bg-jendela-kartu-aktif text-brand-700' : 'border-jendela-garis-isian bg-white text-jendela-abu hover:text-jendela-teks'
                     }`}
                   >
-                    {k ? (k === 'PSIKOTES' ? 'Psikotes' : tabLamaranLabel[k].text) : 'Semua berjalan'} <span className="tabular-nums">{k ? j[k] : diproses + j.BERGABUNG}</span>
+                    {k ? (k === 'PSIKOTES' ? 'Psikotes' : tabLamaranLabel[k].text) : 'Sedang diproses & Bergabung'} <span className="tabular-nums">{k ? j[k] : diproses + j.BERGABUNG}</span>
                   </Link>
                 );
               })}
             </div>
             <div className="mt-2.5 flex items-center justify-between gap-2 text-meta">
               <span className="font-semibold text-jendela-abu">
-                {tahap ? labelTahap(tahap) : 'Semua tahap berjalan'} · {p.cocok} kandidat
+                {tahap ? labelTahap(tahap) : 'Sedang diproses & Bergabung'} · {p.cocok} kandidat
               </span>
               {(tahap || kataCari) && (
                 <Link href={alamat({ tahap: null, cari: null, kandidat: null })} className="font-medium text-brand-700">
