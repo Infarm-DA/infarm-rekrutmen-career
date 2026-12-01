@@ -14,7 +14,7 @@ import {
 import type { RingkasanKandidat } from '@/lib/ringkasan-kandidat';
 import { kelasTombol } from '../_ui/Tombol';
 import { KELAS_ISIAN } from '../_ui/Isian';
-import { KELAS_KARTU_HALAMAN } from '../_ui/PolaHalaman';
+import { KELAS_JUDUL_BAGIAN_S05, KELAS_KARTU_HALAMAN } from '../_ui/PolaHalaman';
 
 /**
  * Tab "Pipeline" halaman Kandidat (23 November 2026, referensi pemilik —
@@ -144,7 +144,7 @@ export async function Pipeline({
       <section className={`${KELAS_KARTU_HALAMAN} mt-6 p-6`}>
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
-            <h2 className="m-0 font-sans text-[17px] font-semibold leading-6 text-jendela-teks">Alur rekrutmen</h2>
+            <h2 className={KELAS_JUDUL_BAGIAN_S05}>Alur rekrutmen</h2>
             <p className="m-0 mt-1 text-isi text-jendela-abu">
               Klik tahap untuk membukanya di Progress rekrutmen. Angka = kandidat yang sekarang di tahap itu.
             </p>

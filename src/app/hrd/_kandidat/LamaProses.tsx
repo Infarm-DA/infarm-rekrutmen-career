@@ -44,6 +44,7 @@ export async function LamaProses({
 
   return (
     <BagianHalaman
+      skala="s05"
       className="mt-6"
       judul="Lama proses per kandidat"
       inti="Berapa menit tiap kandidat berada di setiap tahap, dari masuk ke tahap itu sampai pindah ke tahap berikutnya."

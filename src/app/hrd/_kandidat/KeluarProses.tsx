@@ -168,6 +168,7 @@ export function KeluarProses({
 
   return (
     <BagianHalaman
+      skala="s05"
       judul="Keluar dari proses"
       inti="Di tahap mana kandidat berhenti, dan kenapa — untuk melihat di mana rekrutmen paling banyak kehilangan kandidat."
       kanan={<span>semua waktu</span>}
