@@ -633,13 +633,19 @@ export function gambarBagianKepala(k: KonteksLamaran) {
                 type="search"
                 value={teksCari}
                 onChange={(e) => setTeksCari(e.target.value)}
-                placeholder="Cari nama, email, HP"
+                // Review HRD 1 Desember 2026 (#3): mengetik saja tidak menyaring apa pun,
+                // dan petunjuk Enter dulu hanya di tooltip. Sekarang terbaca di kotaknya,
+                // lalu diulang di sampingnya selama ketikan belum dicari.
+                placeholder="Cari nama/email/HP, lalu Enter"
                 aria-label="Cari kandidat (nama, email, atau nomor HP) — tekan Enter"
                 title="Tekan Enter untuk mencari di semua tab"
                 maxLength={80}
-                className={`${KELAS_ISIAN} w-52 py-1.5 pl-8 ${cariDipilih ? 'border-brand-600 bg-brand-100' : ''}`}
+                className={`${KELAS_ISIAN} w-60 py-1.5 pl-8 ${cariDipilih ? 'border-brand-600 bg-brand-100' : ''}`}
               />
             </label>
+            {teksCari.trim() !== '' && teksCari.trim() !== (cariDipilih ?? '') && (
+              <span className="whitespace-nowrap text-meta text-tinta-redup">tekan Enter</span>
+            )}
             {cariDipilih && (
               <button
                 type="button"
