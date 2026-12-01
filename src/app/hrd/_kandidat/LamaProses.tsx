@@ -4,7 +4,7 @@ import {
   bacaLamaProses,
   JUDUL_TAHAP_LAPORAN,
   ringkasPerTahap,
-  tulisMenit,
+  tulisJamKerja,
 } from '@/lib/laporan-lama-proses';
 import { kelasTombol } from '../_ui/Tombol';
 import { BagianHalaman, InfoHalaman, KELAS_KARTU_HALAMAN } from '../_ui/PolaHalaman';
@@ -12,12 +12,13 @@ import { BagianHalaman, InfoHalaman, KELAS_KARTU_HALAMAN } from '../_ui/PolaHala
 /**
  * Kandidat → Laporan → "Lama proses per kandidat" (23 November 2026, permintaan
  * pemilik): tabel bergaya spreadsheet + unduh Excel (admin). Pembacanya SATU
- * dengan berkas Excel (`bacaLamaProses`). Satuan menit; di layar angka menit
- * diberi padanan "x hari y jam" sebagai tooltip.
+ * dengan berkas Excel (`bacaLamaProses`). Satuan JAM KERJA (review HRD 1 Desember
+ * 2026, #7 — dulu menit): di layar "2 hari 3 jam kerja", angka jamnya di tooltip.
  */
 
 const BATAS_LAYAR = 300;
-const angka = (m: number | null) => (m === null ? '' : m.toLocaleString('id-ID'));
+/** Angka jam kerja untuk tooltip — sama dengan kolom Excel. */
+const angkaJam = (j: number) => `${j.toLocaleString('id-ID', { maximumFractionDigits: 1 })} jam kerja`;
 
 export async function LamaProses({
   where,
@@ -47,7 +48,7 @@ export async function LamaProses({
       skala="s05"
       className="mt-6"
       judul="Lama proses per kandidat"
-      inti="Berapa menit tiap kandidat berada di setiap tahap, dari masuk ke tahap itu sampai pindah ke tahap berikutnya."
+      inti="Berapa lama tiap kandidat berada di setiap tahap, dalam jam kerja, dari masuk ke tahap itu sampai pindah ke tahap berikutnya."
       kanan={
         <>
           <Link href={alamat(!sertakanUji)} className="text-isi font-medium text-brand-700">
@@ -78,12 +79,8 @@ export async function LamaProses({
                 <td className="border-b border-jendela-garis-bagian px-4 py-2 font-semibold text-jendela-teks">{r.judul}</td>
                 <td className="border-b border-jendela-garis-bagian px-4 py-2 tabular-nums">{r.n}</td>
                 {[r.median, r.rata, r.terlama].map((m, i) => (
-                  <td key={i} className="border-b border-jendela-garis-bagian px-4 py-2 tabular-nums">
-                    {m === null ? <span className="text-jendela-samar">—</span> : (
-                      <>
-                        {angka(m)} menit <span className="text-meta text-jendela-abu">({tulisMenit(m)})</span>
-                      </>
-                    )}
+                  <td key={i} title={m === null ? undefined : angkaJam(m)} className="border-b border-jendela-garis-bagian px-4 py-2 tabular-nums">
+                    {m === null ? <span className="text-jendela-samar">—</span> : tulisJamKerja(m)}
                   </td>
                 ))}
               </tr>
@@ -103,7 +100,7 @@ export async function LamaProses({
           // Berkas Excel tetap memuat setiap kolom terpisah.
           <table className="w-full table-fixed border-collapse">
             {/* Lebar kolom tetap (24 November 2026): tanpa ini kolom Kandidat mengambil sisa ruang
-                dan angka menit terdorong jauh ke kanan. */}
+                dan angka terdorong jauh ke kanan. */}
             <colgroup>
               <col className="w-[24%]" />
               <col className="w-[9%]" />
@@ -145,9 +142,9 @@ export async function LamaProses({
                     </span>
                     <span className="block text-meta text-jendela-abu">{b.sumber}</span>
                   </td>
-                  {[...b.menit, b.total].map((m, i) => (
-                    <td key={i} title={m === null ? undefined : tulisMenit(m)} className={`${td} text-right tabular-nums ${i === 5 ? 'font-semibold' : ''}`}>
-                      {angka(m)}
+                  {[...b.jam, b.total].map((m, i) => (
+                    <td key={i} title={m === null ? undefined : angkaJam(m)} className={`${td} whitespace-normal text-right text-meta ${i === 5 ? 'font-semibold' : ''}`}>
+                      {m === null ? '' : tulisJamKerja(m)}
                     </td>
                   ))}
                   <td className={`${td} whitespace-normal`}>
@@ -158,11 +155,11 @@ export async function LamaProses({
                           ? 'Bergabung'
                           : b.tahapSekarang}
                     </span>
-                    {(b.alasan || b.jam !== 'Tercatat') && (
+                    {(b.alasan || b.riwayatJam !== 'Tercatat') && (
                       <span className="block text-meta text-jendela-abu">
                         {b.alasan}
-                        {b.alasan && b.jam !== 'Tercatat' ? ' · ' : ''}
-                        {b.jam !== 'Tercatat' && <span className="text-amber-800">jam {b.jam.toLowerCase()}</span>}
+                        {b.alasan && b.riwayatJam !== 'Tercatat' ? ' · ' : ''}
+                        {b.riwayatJam !== 'Tercatat' && <span className="text-amber-800">jam {b.riwayatJam.toLowerCase()}</span>}
                       </span>
                     )}
                   </td>
@@ -174,7 +171,7 @@ export async function LamaProses({
       </div>
       <InfoHalaman>
         {baris.length > BATAS_LAYAR ? `Menampilkan ${BATAS_LAYAR} lamaran terbaru dari ${baris.length}; berkas Excel memuat semuanya. ` : ''}
-        Kolom tahap dan Total dalam menit. Periode menurut tanggal lamaran masuk. 1 hari = 1.440 menit; arahkan tetikus ke angka untuk padanan hari & jam. Total proses bisa lebih panjang dari jumlah kolom tahap (waktu di Cadangan).
+        Kolom tahap dan Total dalam jam kerja: Senin–Jumat 08.00–17.00 WIB, istirahat 12.00–13.00, akhir pekan, dan hari libur di daftar aplikasi tidak dihitung; 1 hari kerja = 8 jam. Periode menurut tanggal lamaran masuk. Arahkan tetikus ke angka untuk jam kerjanya. Total proses bisa lebih panjang dari jumlah kolom tahap (waktu di Cadangan).
         {!admin && ' Unduh Excel khusus admin.'}
       </InfoHalaman>
     </BagianHalaman>

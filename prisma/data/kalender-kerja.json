@@ -6,7 +6,8 @@
     "mulai": "08:00",
     "selesai": "17:00",
     "zona": "Asia/Jakarta (WIB)",
-    "potonganIstirahat": false
+    "potonganIstirahat": true,
+    "istirahat": { "mulai": "12:00", "selesai": "13:00", "sumber": "Review HRD 1 Desember 2026 (#7): istirahat tidak dihitung, 1 hari kerja = 8 jam." }
   },
   "libur": {
     "2026": {

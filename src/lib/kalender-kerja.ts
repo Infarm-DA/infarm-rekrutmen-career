@@ -5,7 +5,8 @@
  * bersama per tahun, K-E batas diam), diuji `npm run cek:durasi`.
  *
  * Waktu HRD dihitung DALAM JAM KERJA (Senin–Jumat 08.00–17.00 WIB, di luar hari
- * libur); waktu kandidat & jadwal dalam jam kalender. Zona WIB tetap +7 jam —
+ * libur; istirahat 12.00–13.00 tidak dihitung sejak review HRD 1 Desember 2026,
+ * jadi 1 hari kerja = 8 jam); waktu kandidat & jadwal dalam jam kalender. Zona WIB tetap +7 jam —
  * Indonesia tanpa jam musim panas, jadi tidak ada yang perlu ditebak.
  *
  * Tahun yang belum ada di berkasnya dihitung TANPA hari libur (hanya akhir
@@ -17,6 +18,8 @@ export type KalenderKerja = {
   hari: number[];
   mulaiMenit: number;
   selesaiMenit: number;
+  /** Istirahat yang tidak dihitung (menit sejak tengah malam WIB); null = tanpa potongan. */
+  istirahat: { mulaiMenit: number; selesaiMenit: number } | null;
   libur: ReadonlySet<string>;
   tahun: ReadonlySet<string>;
 };
@@ -31,7 +34,7 @@ function menit(teks: string): number {
 }
 
 export function kalenderDari(d: {
-  jamKerja: { hari: number[]; mulai: string; selesai: string };
+  jamKerja: { hari: number[]; mulai: string; selesai: string; potonganIstirahat?: boolean; istirahat?: { mulai: string; selesai: string } };
   libur: Record<string, { nasional: string[]; cutiBersama: string[] }>;
 }): KalenderKerja {
   const libur = new Set<string>();
@@ -40,6 +43,10 @@ export function kalenderDari(d: {
     hari: d.jamKerja.hari,
     mulaiMenit: menit(d.jamKerja.mulai),
     selesaiMenit: menit(d.jamKerja.selesai),
+    istirahat:
+      d.jamKerja.potonganIstirahat && d.jamKerja.istirahat
+        ? { mulaiMenit: menit(d.jamKerja.istirahat.mulai), selesaiMenit: menit(d.jamKerja.istirahat.selesai) }
+        : null,
     libur,
     tahun: new Set(Object.keys(d.libur)),
   };
@@ -63,7 +70,8 @@ export const BATAS_DIAM: {
 
 /** Jam kerja per hari — "1 hari kerja" di layar. */
 export function jamPerHari(k: KalenderKerja = KALENDER_BAWAAN): number {
-  return (k.selesaiMenit - k.mulaiMenit) / 60;
+  const rehat = k.istirahat ? k.istirahat.selesaiMenit - k.istirahat.mulaiMenit : 0;
+  return (k.selesaiMenit - k.mulaiMenit - rehat) / 60;
 }
 
 /** `YYYY-MM-DD` menurut WIB. */
@@ -96,6 +104,11 @@ export function jamKerjaAntara(a: Date, b: Date, k: KalenderKerja = KALENDER_BAW
     const x0 = Math.max(buka, t0);
     const x1 = Math.min(tutup, t1);
     if (x1 > x0) ms += x1 - x0;
+    if (k.istirahat) {
+      const r0 = Math.max(hari + k.istirahat.mulaiMenit * 60_000, x0);
+      const r1 = Math.min(hari + k.istirahat.selesaiMenit * 60_000, x1);
+      if (r1 > r0) ms -= r1 - r0;
+    }
   }
   return ms / JAM_MS;
 }

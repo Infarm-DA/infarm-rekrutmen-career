@@ -21,6 +21,7 @@ import {
   type BarisRiwayat,
 } from '../src/lib/durasi-tahap';
 import { dataUji, emailTerusanHrd } from '../src/lib/data-uji';
+import { tulisJamKerja } from '../src/lib/laporan-lama-proses';
 
 let lolos = 0;
 let gagal = 0;
@@ -44,10 +45,17 @@ const r = (keadaan: string, asal: string | null, tujuan: string | null, jam: str
 const SEKARANG = wib('2026-11-30T12:00');
 const satu = (baris: BarisRiwayat[], kunci: string) => selangLamaran(baris, SEKARANG).selang.find((s) => s.kunci === kunci);
 
-console.log('Jam kerja (Senin–Jumat 08.00–17.00 WIB, di luar libur):');
+console.log('Jam kerja (Senin–Jumat 08.00–17.00 WIB, istirahat 12.00–13.00 tidak dihitung, di luar libur):');
 // Jumat 30 Okt 2026 16.00 → Senin 2 Nov 2026 10.00 = 1 jam (Jum) + 2 jam (Sen).
 sama('akhir pekan dilewati', jamKerjaAntara(wib('2026-10-30T16:00'), wib('2026-11-02T10:00')), 3);
-sama('satu hari kerja penuh = 9 jam', jamKerjaAntara(wib('2026-11-03T07:00'), wib('2026-11-03T18:00')), 9);
+// Review HRD 1 Desember 2026 (#7): istirahat 12.00–13.00 tidak dihitung → 8 jam.
+sama('satu hari kerja penuh = 8 jam (istirahat tidak dihitung)', jamKerjaAntara(wib('2026-11-03T07:00'), wib('2026-11-03T18:00')), 8);
+sama('istirahat saja = 0', jamKerjaAntara(wib('2026-11-03T12:00'), wib('2026-11-03T13:00')), 0);
+sama('melewati istirahat: 11.30 → 13.30 = 1 jam', jamKerjaAntara(wib('2026-11-03T11:30'), wib('2026-11-03T13:30')), 1);
+// Melewati malam: Selasa 16.00 → Rabu 09.00 = 1 + 1.
+sama('melewati malam: 16.00 → besok 09.00 = 2 jam', jamKerjaAntara(wib('2026-11-03T16:00'), wib('2026-11-04T09:00')), 2);
+// Melewati akhir pekan: Jumat 15.00 → Senin 14.00 = 2 + (4 + 1).
+sama('melewati akhir pekan: Jum 15.00 → Sen 14.00 = 7 jam', jamKerjaAntara(wib('2026-11-06T15:00'), wib('2026-11-09T14:00')), 7);
 sama('di luar jam kerja = 0', jamKerjaAntara(wib('2026-11-03T18:00'), wib('2026-11-04T07:30')), 0);
 // 24 Des 2026 (cuti bersama) & 25 Des (Natal): Rabu 23 Des 16.00 → Senin 28 Des 09.00 = 1 + 1.
 sama('cuti bersama & hari libur dilewati', jamKerjaAntara(wib('2026-12-23T16:00'), wib('2026-12-28T09:00')), 2);
@@ -72,7 +80,7 @@ console.log('\nSelang dari riwayat:');
   sama('masuk → link terbit (HRD, jam kerja)', satu(b, 'PSIKOTES_TERBIT')?.jam, 2);
   sama('link diganti tidak memulai selang baru (dari link pertama)', satu(b, 'PSIKOTES_MULAI')?.jam, 48);
   sama('mulai → selesai (kalender)', satu(b, 'PSIKOTES_SELESAI')?.jam, 1);
-  sama('selesai → ditinjau (HRD, jam kerja; 4 jam Rabu + 2 jam Kamis)', satu(b, 'PSIKOTES_TINJAU')?.jam, 7);
+  sama('selesai → ditinjau (HRD, jam kerja; Rabu 13.00–17.00 = 4 jam + Kamis 08.00–10.00 = 2 jam)', satu(b, 'PSIKOTES_TINJAU')?.jam, 6);
   sama('tahap yang DILEWATI tidak punya selang (bukan nol)', satu(b, 'TEKNIS_TERBIT'), undefined);
   sama('bagian Lolos CV tidak ada → tidak ada', satu(b, 'LOLOSCV_KIRIM'), undefined);
 }
@@ -110,7 +118,7 @@ console.log('\nSelang dari riwayat:');
     r('lolos_cv', 'BELUM_SCREENING', null, '2026-11-03T09:00'),
     r('diterima', null, 'BELUM_SCREENING', '2026-11-02T09:00'),
   ];
-  sama('perkiraan (tujuan kosong) + aksi, diurutkan terjadi_pada', satu(b, 'INBOX_KEPUTUSAN')?.jam, 9);
+  sama('perkiraan (tujuan kosong) + aksi, diurutkan terjadi_pada', satu(b, 'INBOX_KEPUTUSAN')?.jam, 8);
 }
 {
   // Jam terbalik: jadwal interview dicatat mundur — dilaporkan, tidak dihitung.
@@ -141,7 +149,7 @@ console.log('\nSelang dari riwayat:');
     r('diputuskan', 'HASIL_INTERVIEW', 'OFFERING', '2026-11-06T15:00'),
   ];
   sama('dijadwalkan → hari interview (jadwal terakhir)', satu(b, 'INTERVIEW_TUNGGU')?.jam, 96);
-  sama('interview → hasil (HRD)', satu(b, 'INTERVIEW_PUTUS')?.jam, 5);
+  sama('interview → hasil (HRD)', satu(b, 'INTERVIEW_PUTUS')?.jam, 4);
 }
 
 console.log('\nRingkasan & tampilan:');
@@ -149,7 +157,7 @@ sama('persentil = percentile_cont', [persentil([1, 2, 3, 4], 0.5), persentil([1,
 sama('n < 5 → data belum cukup', statistik([1, 2, 3, 4]).median, null);
 sama('jam kalender < 24 → jam', tulisDurasi(6, 'KANDIDAT'), '6 jam');
 sama('kalender ≥ 24 → hari, koma', tulisDurasi(36, 'KANDIDAT'), '1,5 hari');
-sama('HRD ≥ 9 jam kerja → hari kerja', tulisDurasi(13.5, 'HRD'), '1,5 hari kerja');
+sama('HRD ≥ 8 jam kerja → hari kerja', tulisDurasi(12, 'HRD'), '1,5 hari kerja');
 {
   const h = selangLamaran(
     [r('diterima', null, 'BELUM_SCREENING', '2026-11-02T09:00'), r('lolos_cv', 'BELUM_SCREENING', 'LOLOS_CV', '2026-11-02T12:00')],
@@ -199,6 +207,17 @@ sama('hrd@infarm.co.id = pelamar sungguhan', dataUji({ nama: 'Christo', email: '
 sama('… dan dikenali sebagai CV terusan', emailTerusanHrd(' HRD@infarm.co.id '), true);
 sama('alamat infarm lain tetap data uji', dataUji({ nama: 'Tim', email: 'dataanalyst@infarm.co.id', lowongan: null }), true);
 sama('nama Uji … data uji', dataUji({ nama: 'Uji Coba', email: 'a@b.com', lowongan: null }), true);
+
+console.log('\nLaporan lama proses dalam jam kerja (review HRD #7):');
+sama('di bawah 1 jam → kurang dari 1 jam kerja', tulisJamKerja(0.5), 'kurang dari 1 jam kerja');
+sama('0 jam → kurang dari 1 jam kerja', tulisJamKerja(0), 'kurang dari 1 jam kerja');
+sama('3 jam', tulisJamKerja(3), '3 jam kerja');
+sama('8 jam = 1 hari kerja', tulisJamKerja(8), '1 hari kerja');
+sama('19 jam = 2 hari 3 jam kerja', tulisJamKerja(19), '2 hari 3 jam kerja');
+sama('18,6 jam dibulatkan → 2 hari 3 jam kerja', tulisJamKerja(18.6), '2 hari 3 jam kerja');
+// Kamis 16.00 → Senin 10.30 (melewati malam & akhir pekan) = 1 + 8 + 2,5 = 11,5.
+sama('Kam 16.00 → Sen 10.30 = 11,5 jam kerja', jamKerjaAntara(wib('2026-11-05T16:00'), wib('2026-11-09T10:30')), 11.5);
+sama('… tampil "1 hari 4 jam kerja"', tulisJamKerja(jamKerjaAntara(wib('2026-11-05T16:00'), wib('2026-11-09T10:30'))), '1 hari 4 jam kerja');
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
 if (gagal > 0) process.exitCode = 1;
