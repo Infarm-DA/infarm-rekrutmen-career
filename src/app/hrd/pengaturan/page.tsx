@@ -65,7 +65,10 @@ export default async function PengaturanPage({
         </nav>
       </div>
       <div className="mt-4">
+        {/* `key` dari alamat: tombol pengingat "Isi hari libur {tahun}" yang ditekan DI halaman
+            ini juga harus memilih tahunnya & membuka jendela (state awal dipasang ulang). */}
         <HariLiburManager
+          key={`${tahunMinta ?? ''}|${searchParams.tambah ?? ''}`}
           baris={baris}
           bolehUbah={bolehUbah}
           hariIni={hariIni}
