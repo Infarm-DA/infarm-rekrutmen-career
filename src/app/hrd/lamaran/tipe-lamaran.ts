@@ -256,6 +256,11 @@ export type LamaranItem = {
    */
   screening: TautanBaris | null;
   /**
+   * Tab Interview: link formulir (undangan interview) masih di antrean WhatsApp,
+   * belum dibuka (review lanjutan 2 Desember 2026, #1). `false` di tab lain.
+   */
+  formulirDiAntreanWa: boolean;
+  /**
    * Tautan UJIAN terakhir, kalau ada (29 Agustus 2026).
    *
    * Dipisah dari `screening` — bukan satu bidang yang isinya bergantung tab —

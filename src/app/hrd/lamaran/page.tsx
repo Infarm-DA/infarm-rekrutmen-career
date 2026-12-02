@@ -661,6 +661,7 @@ export default async function LamaranPage(
     ringkasPenilaian,
     [lamaranLain, nomorSama],
     namaTidakHadir,
+    barisAntreanInterview,
   ] = await Promise.all([
     idSesi.length === 0
       ? Promise.resolve([])
@@ -728,12 +729,34 @@ export default async function LamaranPage(
     ]),
     // Tab Interview (9j): siapa yang menandai tidak hadir — hanya tab ini yang menampilkannya.
     tab === 'INTERVIEW' ? namaTidakHadirSesi(idSesi) : Promise.resolve(new Map<string, string>()),
+    // Review lanjutan 2 Desember 2026 (#1): link formulir (undangan interview) yang
+    // masih DISIAPKAN di antrean WA dan belum dibuka — disebut di penegasan Offering.
+    tab === 'INTERVIEW' && applications.length > 0
+      ? prisma.kirimanKandidat.findMany({
+          where: {
+            applicationId: { in: applications.map((a) => a.id) },
+            jenis: 'UNDANGAN_INTERVIEW',
+            status: { in: ['DISIAPKAN_WA', 'DIBUKA_WA', 'TERKIRIM'] },
+          },
+          orderBy: { pada: 'desc' },
+          select: { applicationId: true, status: true, pada: true },
+        })
+      : Promise.resolve([]),
   ]);
   // T007: berapa kali undangan tes sudah dikirim & kapan terakhir sampai ke server email.
   const riwayatUndangan = new Map(
     suratUndangan.map((m) => [m.testSessionId ?? '', { kali: m.percobaan, terakhir: m.terkirimPada?.toISOString() ?? null }]),
   );
   const undanganTerkirim = new Map(suratUndangan.map((m) => [m.testSessionId ?? '', { tujuan: m.tujuan }]));
+  // #1: kiriman undangan interview TERAKHIR per lamaran masih DISIAPKAN_WA, dan masih
+  // dalam umur antrean (7 hari, `UMUR_ANTREAN_HARI`) — butir lebih tua tidak tampil di antrean.
+  const formulirDiAntrean = new Set<string>();
+  {
+    const terakhir = new Map<string, { status: string; pada: Date }>();
+    for (const b of barisAntreanInterview) if (!terakhir.has(b.applicationId)) terakhir.set(b.applicationId, b);
+    const batas = sekarang.getTime() - 7 * 24 * 60 * 60 * 1000;
+    for (const [id, b] of terakhir) if (b.status === 'DISIAPKAN_WA' && b.pada.getTime() >= batas) formulirDiAntrean.add(id);
+  }
   /**
    * Sesi yang undangan tesnya pernah BENAR-BENAR terkirim lewat email, menurut
    * catatan surat (13 November 2026). Sebagian jalur kirim (Input lamaran,
@@ -1112,6 +1135,7 @@ export default async function LamaranPage(
     // Perhitungannya di keadaanScreening(), satu tempat, supaya layar HRD dan
     // pemeriksaan otomatis membaca aturan yang sama.
     screening: barisTautan(screening),
+    formulirDiAntreanWa: formulirDiAntrean.has(a.id),
     // Dipisah dari `screening`: satu orang bisa memegang keduanya sekaligus,
     // dan satu bidang berarti salah satunya hilang dari layar tanpa error.
     ujian: barisTautan(tautanUjian),

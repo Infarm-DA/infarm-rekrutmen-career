@@ -107,6 +107,11 @@ export type AksiInterviewTinjau = {
   tidakLolos: () => void;
   cadangkan: () => void;
   pindahOffering: () => Promise<string | null>;
+  /**
+   * Formulir data diri (interview) — review lanjutan 2 Desember 2026 (#1): disebut
+   * di penegasan "Pindahkan ke Offering", tidak memblokir. null = tidak ada link formulir.
+   */
+  formulir?: { belumDiisi: boolean; diAntreanWa: boolean } | null;
 };
 
 export type HasilSesi = {
@@ -1430,6 +1435,12 @@ function KakiInterview({ aksi, nama }: { aksi: AksiInterviewTinjau; nama: string
             Penilaian penilai yang belum masuk tidak ditunggu, dan penilai tidak bisa mengubah komentarnya lagi. Tidak
             ada pesan yang dikirim.
           </p>
+          {aksi.formulir?.belumDiisi && (
+            <p className="m-0 text-meta text-jendela-amber-teks">
+              Formulir data diri (interview) belum diisi kandidat.
+              {aksi.formulir.diAntreanWa ? ' Link formulir masih di antrean WA.' : ''}
+            </p>
+          )}
         </Penegasan>
       )}
     </div>

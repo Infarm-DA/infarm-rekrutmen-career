@@ -704,6 +704,9 @@ export function gambarJendelaBaris(k: KonteksLamaran) {
                 return {
                   jadwalTersimpan: Boolean(it.sesudahTes?.interviewAt),
                   tidakHadir: it.keadaan === 'TIDAK_HADIR',
+                  formulir: it.screening
+                    ? { belumDiisi: it.screening.status === 'MENUNGGU', diAntreanWa: it.formulirDiAntreanWa }
+                    : null,
                   tandai: it.interview?.tandaiTidakHadir ?? belumJadwal,
                   offering: it.interview?.pindahOffering ?? belumJadwal,
                   tolak: (() => {

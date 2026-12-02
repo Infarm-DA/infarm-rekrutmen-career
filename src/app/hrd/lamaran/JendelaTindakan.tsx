@@ -745,6 +745,23 @@ export function gambarJendelaTindakan(k: KonteksLamaran) {
               Dicatat sebagai lolos interview, lalu pindah ke tab Offering. Penilaian penilai yang
               belum masuk tidak ditunggu. Tidak ada pesan yang dikirim.
             </p>
+            {/* #1 (review lanjutan 2 Des 2026): formulir yang belum diisi disebut, tidak memblokir. */}
+            {(() => {
+              const belum = jalan.filter((i) => i.screening?.status === 'MENUNGGU');
+              if (belum.length === 0) return null;
+              const nama = (i: LamaranItem) => i.applicantName ?? i.applicantEmail;
+              const diAntrean = belum.filter((i) => i.formulirDiAntreanWa);
+              return (
+                <p className="m-0 text-meta text-jendela-amber-teks">
+                  Formulir data diri (interview) belum diisi kandidat: {belum.map(nama).join(', ')}.
+                  {diAntrean.length > 0
+                    ? diAntrean.length === belum.length
+                      ? ' Link formulir masih di antrean WA.'
+                      : ` Link formulir masih di antrean WA: ${diAntrean.map(nama).join(', ')}.`
+                    : ''}
+                </p>
+              );
+            })()}
           </Penegasan>
         );
       })()}
