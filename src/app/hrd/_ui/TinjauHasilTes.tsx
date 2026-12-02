@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import Modal, { KepalaModal } from './Modal';
 import { Lencana } from './Lencana';
 import { PeringatanDuaHrd } from './PeringatanDuaHrd';
+import { KotakPeringatan } from './KotakPeringatan';
 import { Pil } from './Panel';
 import { BilahTab, type ButirTab } from './Tab';
 import PanelPenilaian from './PanelPenilaian';
@@ -1405,11 +1406,11 @@ function KakiInterview({ aksi, nama }: { aksi: AksiInterviewTinjau; nama: string
           onClick={aksi.tidakLolos}
           disabled={sibuk || !aksi.tolak.boleh}
           title={aksi.tolak.boleh ? undefined : aksi.tolak.sebab}
-          className={tombolJendela('bahayaGaris')}
+          className={tombolJendela('bahaya')}
         >
           Tidak lolos…
         </button>
-        <button type="button" onClick={aksi.cadangkan} disabled={sibuk} className={tombolJendela('cadanganGaris')}>
+        <button type="button" onClick={aksi.cadangkan} disabled={sibuk} className={tombolJendela('cadangan')}>
           Cadangkan
         </button>
         <button
@@ -1460,10 +1461,12 @@ function KakiInterview({ aksi, nama }: { aksi: AksiInterviewTinjau; nama: string
             ada pesan yang dikirim.
           </p>
           {aksi.formulir?.belumDiisi && (
-            <p className="m-0 text-meta text-jendela-amber-teks">
-              Formulir data diri (interview) belum diisi kandidat.
-              {aksi.formulir.diAntreanWa ? ' Link formulir masih di antrean WA.' : ''}
-            </p>
+            <KotakPeringatan>
+              <p className="m-0">
+                <strong>Formulir data diri (interview) belum diisi kandidat.</strong>
+                {aksi.formulir.diAntreanWa ? ' Link formulir masih di antrean WA.' : ''}
+              </p>
+            </KotakPeringatan>
           )}
         </Penegasan>
       )}

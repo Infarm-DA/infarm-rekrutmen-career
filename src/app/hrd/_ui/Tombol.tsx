@@ -12,7 +12,7 @@
  *   bahaya       merah isi — keputusan yang mengirim surat penolakan, dsb.
  *   bahayaGaris  merah bergaris — tindakan merah yang bukan tujuan utama layar
  *   cadangan     oranye isi (amber-500, tulisan gelap) — satu warna dengan lencana Cadangan (23 November 2026)
- *   cadanganGaris oranye bergaris — Cadangkan yang bukan tindakan utama (kaki Tinjau hasil Interview, papan 4)
+ *   cadanganGaris oranye bergaris — Cadangkan yang bukan tindakan utama (kaki Tinjau hasil Interview berlatar penuh sejak 2 Des 2026, permintaan HRD)
  *
  * Tanpa 'use client' dan tanpa state: aman di server component.
  */

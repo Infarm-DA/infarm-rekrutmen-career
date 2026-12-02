@@ -4,6 +4,7 @@ import Modal, { KakiModal } from '../_ui/Modal';
 import Penegasan from '../_ui/Penegasan';
 import { DaftarNamaMassal } from '../_ui/DaftarNamaMassal';
 import { PeringatanDuaHrd } from '../_ui/PeringatanDuaHrd';
+import { KotakPeringatan } from '../_ui/KotakPeringatan';
 import type { KandidatPindah } from '../_ui/PindahLolosCv';
 import JendelaKirim, { AntreanWa } from '../_ui/JendelaKirim';
 import { JendelaKerja } from '../_ui/JendelaKerja';
@@ -752,7 +753,8 @@ export function gambarJendelaTindakan(k: KonteksLamaran) {
               const nama = (i: LamaranItem) => i.applicantName ?? i.applicantEmail;
               const diAntrean = belum.filter((i) => i.formulirDiAntreanWa);
               return (
-                <p className="m-0 text-meta text-jendela-amber-teks">
+                <KotakPeringatan>
+                <p className="m-0">
                   Formulir data diri (interview) belum diisi kandidat: {belum.map(nama).join(', ')}.
                   {diAntrean.length > 0
                     ? diAntrean.length === belum.length
@@ -760,6 +762,7 @@ export function gambarJendelaTindakan(k: KonteksLamaran) {
                       : ` Link formulir masih di antrean WA: ${diAntrean.map(nama).join(', ')}.`
                     : ''}
                 </p>
+                </KotakPeringatan>
               );
             })()}
           </Penegasan>
