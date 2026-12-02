@@ -14,6 +14,14 @@
 import { bacaTabTersimpan, type TabLamaran } from './tahap';
 import type { JenisKiriman } from './template-kiriman';
 
+/**
+ * Alasan butir yang DIGANTIKAN butir lebih baru untuk lamaran × jenis yang sama.
+ * Satu bunyi untuk server (`antreanTersimpan()`) dan layar: layar tidak lagi
+ * menampilkan butir ini sebagai "Dilewati" (review HRD 2 Desember 2026, #4) —
+ * orangnya sama, dan butir penggantinya sudah ada di antrean.
+ */
+export const ALASAN_TERGANTIKAN = 'Sudah digantikan butir yang lebih baru.';
+
 export function tabAntrean(jenis: JenisKiriman, tahap: string | null | undefined): TabLamaran {
   switch (jenis) {
     case 'PRESCREENING':

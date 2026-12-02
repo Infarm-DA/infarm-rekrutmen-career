@@ -131,10 +131,14 @@ export function lencanaKeadaan(it: LamaranItem): {
         judul: `Link kedaluwarsa${t ? ` · habis ${tgl(t.expiresAt)}` : ''} · belum dijawab — buka lagi atau kirim ulang`,
       };
     }
-    if (l === 'BELUM_DIKIRIM') return { teks: LABEL_LENCANA.BELUM_DIKIRIM, nada: 'netral', sub: null };
+    // Antrean tertunda DIPERIKSA SEBELUM "belum dikirim" (review HRD 2 Desember
+    // 2026, #4): prescreening WA tetap "belum dikirim" sampai WhatsApp dibuka,
+    // jadi dulu antrean yang ditutup tanpa dikirim tidak meninggalkan tanda di
+    // baris. Sesudah WhatsApp dibuka, keadaannya MENUNGGU_WA ("Cek balasan WA").
     if (antreanTertunda) {
-      return { teks: 'Buka antrean WA', nada: 'amber', sub: null, judul: 'Link sudah disiapkan di antrean WhatsApp tapi belum dibuka — lanjutkan antreannya' };
+      return { teks: 'Buka antrean WA', nada: 'amber', sub: null, judul: 'Pesan sudah disiapkan di antrean WhatsApp tapi belum dibuka — lanjutkan antreannya' };
     }
+    if (l === 'BELUM_DIKIRIM') return { teks: LABEL_LENCANA.BELUM_DIKIRIM, nada: 'netral', sub: null };
     if (emailGagalSaja) return lencanaEmailGagal;
     // Akses halaman tidak dihitung (jawaban 9) — "belum dibuka" dan "masih
     // mengisi" tidak bisa dibedakan, jadi satu kata; "Diam N hari" menandai

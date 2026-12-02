@@ -24,7 +24,7 @@ import { adaKirimanTersimpan, akhiriLacak, bacaKiriman, harusBerhentiLacak, maju
 import { mundurLewatTolakTawaran } from '@/lib/interview-aksi';
 import { bolehBatalMundur, type BolehKeputusan, type PilihanTidakLolos } from '@/lib/tidak-lolos';
 import type { ButirAntreanTersimpan } from '@/lib/kiriman';
-import { tabAntrean } from '@/lib/antrean-tab';
+import { ALASAN_TERGANTIKAN, tabAntrean } from '@/lib/antrean-tab';
 import { bedakanNamaKembar } from '@/lib/hasil-user';
 import type { BarisJawaban } from '@/lib/screening-tampil';
 import { TAB_BERCHIP, type KeadaanBaris, type TabLamaran } from '@/lib/tahap';
@@ -1791,6 +1791,10 @@ export function useLamaranList(props: PropsLamaranList) {
         // keadaan kandidat bisa berubah sejak ia disusun.
         hasil.push({ ...b, e164: s.e164, tampil: s.tampil, teks: null, alasan: null, tab: tabAntrean(s.jenis, s.tahap) });
         dariServer.delete(b.kirimanId);
+      } else if (dilewati.get(b.kirimanId) === ALASAN_TERGANTIKAN) {
+        // Digantikan butir yang lebih baru untuk orang yang sama: tidak ditampilkan
+        // (review HRD #4) — penggantinya ikut termuat dari server di bawah.
+        continue;
       } else {
         hasil.push({ ...b, teks: null, alasan: dilewati.get(b.kirimanId) ?? 'Sudah tidak ada di antrean.' });
       }

@@ -7,6 +7,7 @@
  * ulang berbunyi persis seperti yang dulu ditinjau HRD, bukan naskah bawaan.
  */
 
+import { ALASAN_TERGANTIKAN } from './antrean-tab';
 import {
   JenisSurat,
   ApplicationStatus,
@@ -989,7 +990,7 @@ export async function antreanTersimpan(
     const kenalSet = new Set(kenal);
     for (const b of tergantikan) {
       if (kenalSet.has(b.id)) {
-        dilewati.push({ kirimanId: b.id, nama: namaButir(b), alasan: 'Sudah digantikan butir yang lebih baru.' });
+        dilewati.push({ kirimanId: b.id, nama: namaButir(b), alasan: ALASAN_TERGANTIKAN });
       }
     }
     // Yang sudah dibuka tidak dimuat lebih jauh, kecuali yang dipegang layar.

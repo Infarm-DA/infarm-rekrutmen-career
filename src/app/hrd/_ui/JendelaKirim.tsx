@@ -2344,7 +2344,9 @@ export function AntreanWa({
       lebar="kerja"
       tinggiTetap
       judul={antrean.judul}
-      keterangan={`${antrean.butir.length} kandidat · antrean WhatsApp`}
+      // Hanya yang masih bisa dibuka atau sudah dibuka (review HRD #4) — butir yang
+      // dilewati tidak dihitung sebagai kandidat antrean.
+      keterangan={`${antrean.butir.filter((b) => b.dibukaPada || !b.alasan).length} kandidat · antrean WhatsApp`}
       keteranganKaki="Jendela ini aman ditutup. Antreannya bisa dilanjutkan nanti."
       kaki={
         <button onClick={tutup} className={tombolJendela('sekunder')}>
