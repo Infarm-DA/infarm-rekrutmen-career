@@ -63,8 +63,16 @@ export function NotifikasiKirim() {
   }, [selesaiLanjutan, router]);
 
   if (daftar.length === 0) return null;
+  // Selama ada jendela terbuka, notifikasi pindah ke pojok KIRI bawah (backlog
+  // 2 Desember 2026): tombol kirim di kaki jendela & antrean WhatsApp rata kanan,
+  // dan notifikasi di kanan menutupinya. Cukup CSS (`:has`), tanpa state; peramban
+  // tanpa `:has` tetap di kanan seperti dulu. Lebarnya ikut menyempit (240 px)
+  // supaya muat di celah kiri jendela biasa dan tidak menutup keterangan kakinya.
   return (
-    <div className="fixed bottom-4 right-4 z-[60] flex w-[22rem] max-w-[calc(100vw-2rem)] flex-col gap-2" aria-live="polite">
+    <div
+      className="fixed bottom-4 right-4 z-[60] flex w-[22rem] max-w-[calc(100vw-2rem)] flex-col gap-2 [body:has([role=dialog][aria-modal=true])_&]:left-4 [body:has([role=dialog][aria-modal=true])_&]:right-auto [body:has([role=dialog][aria-modal=true])_&]:w-60"
+      aria-live="polite"
+    >
       {daftar.map((k) => (
         <div key={k.id} className="rounded-xl border border-zinc-200 bg-white p-3 text-isi text-tinta shadow-lg">
           {k.hasil ? (
