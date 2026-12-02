@@ -247,6 +247,8 @@ export default function Modal({
       ref={lapisRef}
       role="dialog"
       aria-modal="true"
+      // Penanda jendela LEBAR (≥ 1024 px) — dibaca `NotifikasiKirim` lewat `:has` (backlog b).
+      data-lebar={lebar === 'hasil' || lebar === 'luas' || lebar === 'pratinjau' || lebar === 'sedang' || lebar === true ? 'lebar' : undefined}
       aria-label={label ?? (typeof judul === 'string' ? judul : undefined)}
       // Tanpa nama teks, dialog dinamai judul `KepalaModal`-nya (BUG-013).
       aria-labelledby={label ?? (typeof judul === 'string' ? judul : undefined) ? undefined : idJudul}

@@ -68,9 +68,12 @@ export function NotifikasiKirim() {
   // dan notifikasi di kanan menutupinya. Cukup CSS (`:has`), tanpa state; peramban
   // tanpa `:has` tetap di kanan seperti dulu. Lebarnya ikut menyempit (240 px)
   // supaya muat di celah kiri jendela biasa dan tidak menutup keterangan kakinya.
+  // Jendela LEBAR (`data-lebar="lebar"`, ≥ 1024 px — Tinjau hasil dll.) tidak menyisakan
+  // celah kiri: "+ Tambah catatan" di kakinya tertutup. Di sana notifikasi pindah ke
+  // TENGAH ATAS, tempat kepala jendela biasanya kosong (backlog b, 2 Des 2026 sore).
   return (
     <div
-      className="fixed bottom-4 right-4 z-[60] flex w-[22rem] max-w-[calc(100vw-2rem)] flex-col gap-2 [body:has([role=dialog][aria-modal=true])_&]:left-4 [body:has([role=dialog][aria-modal=true])_&]:right-auto [body:has([role=dialog][aria-modal=true])_&]:w-60"
+      className="fixed bottom-4 right-4 z-[60] flex w-[22rem] max-w-[calc(100vw-2rem)] flex-col gap-2 [body:has([role=dialog][aria-modal=true]):not(:has([data-lebar=lebar]))_&]:left-4 [body:has([role=dialog][aria-modal=true]):not(:has([data-lebar=lebar]))_&]:right-auto [body:has([role=dialog][aria-modal=true])_&]:w-60 [body:has([data-lebar=lebar])_&]:bottom-auto [body:has([data-lebar=lebar])_&]:top-4 [body:has([data-lebar=lebar])_&]:right-auto [body:has([data-lebar=lebar])_&]:left-1/2 [body:has([data-lebar=lebar])_&]:-translate-x-1/2"
       aria-live="polite"
     >
       {daftar.map((k) => (
