@@ -125,7 +125,7 @@ pemilih **Posisi** di atas tabel (mis. "Staff Uji Manual – C4 Surat").
 | 2.7 | HRD · laptop | Tab Psikotes → baris Contoh 01 → **Kirim link psikotes** → **Email** | Terkirim ke `+kandidat02` | — | **ya**, 1 |
 | 2.8 | Kandidat · HP-3 | Gmail → surat undangan tes → buka link → isi data diri → kerjakan **Tes A** dan **Tes B** | Tombol **Mulai tes sekarang** menulis "Memuat…" sampai siap. Selesai: **Jawaban terkirim** | T052 | tidak |
 | 2.9 | HRD · laptop | Tab Psikotes → **Tinjau hasil** | Tab pertama di jendela = **tes pertama** (bukan Prescreening) | T088 | tidak |
-| 2.10 | HRD · laptop | Di jendela itu tekan **Pindahkan ke Interview** | Langsung pindah, kabar menyebut tujuannya, **tanpa** penegasan kedua | T086 | tidak |
+| 2.10 | HRD · laptop | Di jendela itu tekan **Pindahkan ke Interview** | Penegasan **Pindahkan ke Interview?** ("… dicatat lolos tes dan pindah ke tab Interview. Tidak ada pesan yang dikirim.") → **Ya, pindahkan** → pindah, kabar menyebut tujuannya (T086 dibalik 2 Des 2026, review lanjutan #9) | T086 | tidak |
 | 2.11 | HRD · laptop | Tab **Interview** → **Atur jadwal & kirim** → jam **±10 menit dari sekarang** → **Email** → kirim | Undangan + tautan **formulir data diri** | — | **ya**, 1 |
 | 2.12 | Kandidat · HP-3 | Gmail → undangan interview → isi formulir data diri | Tersimpan | — | tidak |
 | 2.13 | HRD · laptop | Tunggu jam interview lewat → baris berbunyi **Perlu keputusan** → **Tinjau hasil** → **Pindahkan ke Offering** | Pindah ke tab **Offering** | — | tidak |
