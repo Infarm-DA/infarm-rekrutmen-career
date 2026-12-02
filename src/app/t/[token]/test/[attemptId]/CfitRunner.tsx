@@ -833,29 +833,11 @@ export default function CfitRunner({
         </div>
       </header>
 
-      {/* Kotak bagian HANYA di soal PERTAMA tiap bagian (20 November 2026).
-          Dulu tampil di atas SETIAP soal — di HP 360 px ia mendorong gambar
-          soal ke bawah dan, karena isinya selalu sama, berhenti dibaca setelah
-          soal kedua. Nomor dan nama bagian tetap ada di kepala halaman.
-
-          Petunjuk menjawab bagian satu-huruf ikut pindah ke sini (sebelumnya
-          satu kalimat di atas pilihan huruf pada setiap soal). Kalimatnya dari
-          HRD (14 September / 12 November 2026); yang dibuang dari bentuk 12
-          November hanya "Tekan pilihan yang sama untuk membatalkan, atau pilih
-          huruf lain untuk mengganti" — cara kerjanya tetap sama (`pilih()`).
-          Bagian dua huruf tetap TANPA kalimat menjawab (keputusan HRD). */}
-      {index === 0 && (
-        <p className="mb-3 rounded border border-brand-300 bg-brand-50 p-3 text-sm text-brand-800">
-          <strong>
-            Bagian {berjalan.nomor} · {berjalan.label}
-          </strong>{' '}
-          — {soalBagian.length} soal.{' '}
-          {perluHuruf > 1 ? '' : 'Pilih satu jawaban sesuai huruf yang tergambar. '}
-          {tanpaWaktu
-            ? 'Waktunya tidak berjalan di latihan. Tekan "Lanjut" di bawah kalau bagian ini sudah selesai direkam.'
-            : 'Begitu waktunya habis, bagian ini tertutup dan tidak bisa dibuka lagi.'}
-        </p>
-      )}
+      {/* Kotak bagian di soal pertama tiap bagian DIBUANG (2 Desember 2026,
+          permintaan HRD). Nomor & nama bagian tetap di kepala halaman; aturan
+          "bagian tertutup saat waktunya habis" tetap di layar instruksi sebelum
+          bagian dimulai. Sebelumnya (20 November 2026) kotak ini sudah dibatasi
+          ke soal pertama saja. */}
 
       <figure className="rounded-lg border border-zinc-200 bg-white p-3">
         <div
