@@ -799,17 +799,22 @@ export default function JendelaJadwal({
                     </label>
                     <div>
                       <span className={LABEL}>Link formulir data diri dikirim lewat</span>
-                      <SegmenJendela
-                        label="Kirim link formulir lewat"
-                        nilai={formLewatBerlaku}
-                        onPilih={setFormLewat}
-                        pilihan={[
-                          { kunci: 'WHATSAPP', teks: 'WhatsApp' },
-                          { kunci: 'EMAIL', teks: 'Email', mati: !templateEmailSiap || adaLampau },
-                        ]}
-                      />
-                      {adaLampau && (
-                        <p className="mt-1.5 text-meta text-jendela-abu">Interview sudah terjadi: aplikasi tidak mengirim email ke kandidat.</p>
+                      {/* Review lanjutan 2 Desember 2026 (#3): jam lampau = hanya WhatsApp,
+                          jadi pilihan Email yang mati tidak digambar sama sekali. */}
+                      {adaLampau ? (
+                        <p className="mt-1.5 text-meta text-jendela-abu">
+                          Antrean WhatsApp. Interview sudah terjadi: aplikasi tidak mengirim email ke kandidat.
+                        </p>
+                      ) : (
+                        <SegmenJendela
+                          label="Kirim link formulir lewat"
+                          nilai={formLewatBerlaku}
+                          onPilih={setFormLewat}
+                          pilihan={[
+                            { kunci: 'WHATSAPP', teks: 'WhatsApp' },
+                            { kunci: 'EMAIL', teks: 'Email', mati: !templateEmailSiap },
+                          ]}
+                        />
                       )}
                     </div>
                   </div>
@@ -866,7 +871,9 @@ export default function JendelaJadwal({
                     {penilai.length > 0 ? (
                       <li className="break-words">
                         {sebutNama(penilai.map((u) => u.nama))} menerima email + undangan kalender
-                        {n > 1 ? ` untuk tiap kandidat (${n} undangan per orang)` : ''}, berisi Lembar Kandidat.
+                        {n > 1 ? ` untuk tiap kandidat (${n} undangan per orang)` : ''}
+                        {/* #3: server tidak membedakan jam lampau — surat & kalender tetap berangkat. */}
+                        {adaLampau ? ' untuk jam yang sudah lewat, berisi Lembar Kandidat untuk mengisi penilaian.' : ', berisi Lembar Kandidat.'}
                       </li>
                     ) : (
                       <li>Belum ada penilai, jadi tidak ada undangan kalender untuk penilai.</li>
