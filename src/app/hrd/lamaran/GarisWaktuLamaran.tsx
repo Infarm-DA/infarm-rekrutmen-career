@@ -37,6 +37,8 @@ const hariJam = (iso: string) =>
   `${fmt({ weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(iso))} · ${fmt({ hour: '2-digit', minute: '2-digit' }).format(new Date(iso))}`;
 const lengkap = (iso: string) =>
   `${fmt({ weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(iso))}, ${fmt({ hour: '2-digit', minute: '2-digit' }).format(new Date(iso))}`;
+/** Bergabung hanya mencatat TANGGAL — jamnya (00.00) bukan jam sungguhan (review lanjutan #8). */
+const tanggalSaja = (iso: string) => fmt({ weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(iso));
 
 /** Nama tab untuk lencana perpindahan; kunci lama yang sudah tidak ada (HASIL_INTERVIEW) tidak dilencanai. */
 function namaTab(t: string | null): string | null {
@@ -112,7 +114,8 @@ export function GarisWaktuLamaran({
                       )}
                     </p>
                     <p className={`${HURUF.keterangan} mt-0.5`}>
-                      {b.jadwal && (b.keadaan === 'dijadwalkan' || b.keadaan.startsWith('bergabung')) && <>{lengkap(b.jadwal)} · </>}
+                      {b.jadwal && b.keadaan === 'dijadwalkan' && <>{lengkap(b.jadwal)} · </>}
+                      {b.jadwal && b.keadaan.startsWith('bergabung') && <>{tanggalSaja(b.jadwal)} · </>}
                       {tulisOleh(b)}
                       {b.perkiraan && ' · jam dari data lama'}
                     </p>
