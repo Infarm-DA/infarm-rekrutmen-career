@@ -68,7 +68,12 @@ const ALASAN_TOLAK: OfferDeclineReason[] = [
 /** T084: "2026-12-01" → "01/12/2026". */
 function tanggalLayar(iso: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
-  return m ? `${m[3]}/${m[2]}/${m[1]}` : iso;
+  if (!m) return iso;
+  // "2 Des 2026" seperti layar lain (review lanjutan 2 Des 2026, #11). Tanggal tanpa
+  // jam: dibaca dan ditulis dalam UTC, supaya tidak bergeser hari.
+  return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(
+    new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])),
+  );
 }
 
 const STATUS_ONBOARDING: { key: OnboardingStatus; label: string }[] = [
