@@ -16,8 +16,9 @@ kepadatan dan gayanya.
 
 | Bagian | Yang dipakai | Catatan |
 |---|---|---|
-| Framework | **Next.js 14.2** (App Router) | Halaman HRD = server component (`force-dynamic`); hanya runner tes & panel interaktif yang `'use client'` |
-| UI | **React 18.3** + **Tailwind 3.4** | Tanpa component library. Token warna di `tailwind.config.ts`, nilainya dari `src/lib/warna.ts` — lihat "UI mengikuti mockup Oktober 2026" |
+| Framework | **Next.js 16.4.6** (App Router), Node **24.x** | Halaman HRD = server component (`force-dynamic`); hanya runner tes & panel interaktif yang `'use client'`. `dev` & `build` WAJIB `--webpack` (bukan Turbopack). `src/middleware.ts` tetap dipakai (peringatan "middleware" saat build itu wajar) — pindah ke `proxy.ts` dikerjakan nanti, terpisah |
+| Target peramban | `browserslist` di `package.json` = daftar bawaan Next 15.5 (Chrome 64, Edge 79, Firefox 67, Opera 51, Safari 12) | Halaman kandidat `/t`, `/s`, `/u` WAJIB tetap ES2020 (ponsel lama pelamar); satu-satunya pengecualian ES2021 = bundel Progress rekrutmen (`/hrd/lamaran`). Periksa bundel hasil build dengan es-check sebelum rilis |
+| UI | **React 19.3** + **Tailwind 3.4** | Tanpa component library. Token warna di `tailwind.config.ts`, nilainya dari `src/lib/warna.ts` — lihat "UI mengikuti mockup Oktober 2026" |
 | Identitas | Hijau **#00843b** (`brand-600`), muda **#96d296** (`brand-300`), latar **#f5ffef** (`brand-50`); skala lengkap mockup Oktober 2026 (`brand-25`…`brand-950`), cokelat tanah **#6b4e3d** (`soil`), netral `zinc`, merah `rose`, amber | Tiga hijau pertama ditetapkan perusahaan; sisanya dari mockup. **Tanpa biru** dan **tanpa hex mentah** di komponen |
 | Font | **Geist** (teks dasar, paket `geist` lewat `next/font/local`) + **Montserrat** (judul & wordmark, `next/font/google`) | Keduanya self-hosted — bukan `<link>` ke Google. `next/font/google` di Next 14.2 belum mengenal Geist; paketnya butuh `transpilePackages` |
 | Bahasa | **TypeScript 5.9**, strict | Tanpa `any` di kode yang ada — pertahankan |
@@ -198,7 +199,7 @@ dicatat hanya UID + nomor part, lalu berkasnya diambil dari IMAP saat diunduh.
   **`uji:alur` (Playwright) untuk alur ujung ke ujung, HANYA ke staging**. Lihat
   "Staging & uji alur". Logika di luar ketiganya belum punya pengaman
   otomatis — hati-hati ekstra saat mengubahnya.
-- **ESLint terpasang tapi belum dikonfigurasi** (tidak ada `.eslintrc*`).
+- **ESLint DIBUANG** saat naik ke Next 16 (1 Desember 2026) — `next lint` tidak ada lagi. Pemeriksa utama `npm run typecheck`.
 
 ## ⚠ Rilis yang sedang disiapkan (4 November 2026) — baca sebelum deploy apa pun
 
@@ -345,8 +346,8 @@ npm run tes:aktif -- --kode KRAEPELIN                    # nyalakan (versi terti
 npm run tes:aktif -- --kode KRAEPELIN --versi 1 --matikan # matikan versi tertentu
 ```
 
-**`npm run lint` belum dikonfigurasi** — memanggilnya memunculkan wizard
-interaktif yang menggantung. Pakai `npm run typecheck` sebagai gantinya.
+**Tidak ada `npm run lint`** — ESLint dibuang saat naik ke Next 16 (1 Desember
+2026). Pakai `npm run typecheck`.
 
 Tidak ada test runner (Jest/Vitest). Yang menggantikannya adalah keenam
 `verify:*` — skrip mandiri yang membaca berkas di `prisma/data/` dan menjalankan
@@ -9135,7 +9136,9 @@ db:deploy` DAN `npm run staging:migrasi` SEBELUM deploy**, bersama
   `src/lib/kalender-kerja.ts` (murni). Tahun tanpa daftar libur disebut di layar.
 - **`src/lib/durasi-tahap.ts`** (murni, `cek:durasi`): 17 bagian, selang dari
   `riwayat_tahap` (Cadangan dipotong, jadwal pakai yang terakhir), median/P90,
-  minimal 5 data. Waktu HRD dalam **hari kerja** (9 jam), waktu kandidat/jadwal
+  minimal 5 data. Waktu HRD dalam **hari kerja** (8 jam — sejak 2 Desember 2026:
+  Senin–Jumat 08.00–17.00 WIB, istirahat 12.00–13.00 tidak dihitung, libur dari
+  `kalender-kerja.json`; Laporan lama proses & Excel-nya ditulis "… jam kerja"), waktu kandidat/jadwal
   dalam jam/hari kalender. `riwayat:isi-awal` memakai definisi yang sama.
 - **`src/lib/data-uji.ts`** — satu pengenal data uji; `hrd@infarm.co.id` BUKAN
   data uji (K-F). Data uji dibuang dari Waktu & Keluar, tetap ikut Perlu
