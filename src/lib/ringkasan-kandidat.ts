@@ -31,6 +31,7 @@ import { dataUji, emailTerusanHrd } from './data-uji';
 import { alasanMundur } from './alasan-mundur';
 import { offerDeclineReasonLabel } from './labels';
 import { BATAS_DIAM, hariKerjaSejak, tahunTanpaLibur } from './kalender-kerja';
+import { muatKalender } from './kalender-db';
 import { ringkasWaktu, selangLamaran, sesiTesTeknisSaja, statistik, type BarisRiwayat, type RingkasTahap, type Statistik } from './durasi-tahap';
 
 /** 'SEMUA' = sejak awal pencatatan (23 November 2026, laporan lama proses). */
@@ -92,6 +93,8 @@ const JAM_MS = 3_600_000;
 
 export async function bacaRingkasanKandidat(s: SaringKandidat, sekarang: Date = new Date()): Promise<RingkasanKandidat> {
   const dari = awalPeriode(s.periode, sekarang);
+  // Hari libur yang BERLAKU (database menang, berkas cadangan) — fitur #8.
+  const kalender = (await muatKalender()).k;
   // Saringan lowongan/departemen untuk SELURUH bagian.
   // Lamaran GANDA (27 Nov 2026) tidak dihitung di bagian mana pun — saringan ini dibawa
   // `where` ke seluruh kueri di bawah.
@@ -217,7 +220,7 @@ export async function bacaRingkasanKandidat(s: SaringKandidat, sekarang: Date = 
         })
       : Promise.resolve([]),
   ]);
-  const lewatHari = (t: Date | null | undefined, batas: number) => (t ? hariKerjaSejak(t, sekarang) > batas : false);
+  const lewatHari = (t: Date | null | undefined, batas: number) => (t ? hariKerjaSejak(t, sekarang, kalender) > batas : false);
   const sesiPer = new Map(sesiRows.map((r) => [r.id, r.testSession]));
   const inboxJam = [...kotakNew.map((k) => k.receivedAt), ...inboxCorong.map((k) => k.receivedAt)];
 
@@ -310,7 +313,7 @@ export async function bacaRingkasanKandidat(s: SaringKandidat, sekarang: Date = 
       .map((a) => a.id),
   );
   const hasilSelang = [...perLamaran.entries()].map(([id, b]) =>
-    selangLamaran(b, sekarang, undefined, { tesTeknisSaja: teknisSaja.has(id) }),
+    selangLamaran(b, sekarang, kalender, { tesTeknisSaja: teknisSaja.has(id) }),
   );
   const waktu = ringkasWaktu(hasilSelang, dari, sekarang);
 
@@ -371,7 +374,7 @@ export async function bacaRingkasanKandidat(s: SaringKandidat, sekarang: Date = 
     dataUjiDisaring: dataUjiDisaring + ujiWaktu.size,
     emailTerusanHrd: emailHrd,
     // 'Semua periode' berawal 1970 — rentang libur dibatasi ke tahun lamaran pertama yang ada.
-    tahunTanpaLibur: tahunTanpaLibur(s.periode === 'SEMUA' ? (lamaranPertama?.receivedAt ?? sekarang) : dari, sekarang),
+    tahunTanpaLibur: tahunTanpaLibur(s.periode === 'SEMUA' ? (lamaranPertama?.receivedAt ?? sekarang) : dari, sekarang, kalender),
   };
 }
 

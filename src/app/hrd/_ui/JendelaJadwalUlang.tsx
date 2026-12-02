@@ -5,6 +5,9 @@ import { KALIMAT_JAM_LAMPAU, periksaJamInterview } from '@/lib/jadwal-lampau';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { MASA_FORMULIR_HARI, PILIHAN_MENIT, periksaTempat, ringkasJatah, type JenisInterview, type SaluranUndangan } from '@/lib/jadwal-massal';
 import { hariIniWib, hariKerjaSesudah, ringkasWaktu, sebutJam, tanggalCepat } from '@/lib/tanggal-cepat';
+import { kalenderDariDaftar } from '@/lib/kalender-kerja';
+import { peringatanJadwalLibur, type BarisLibur } from '@/lib/hari-libur';
+import { KotakLibur } from './KotakLibur';
 import type { JadwalSesi } from './jadwal-sesi';
 import { tulisGagalKirim } from '@/lib/template-kiriman';
 import Modal from './Modal';
@@ -79,6 +82,8 @@ export default function JendelaJadwalUlang({
   selesai: (kabar: string, bukaAntrean?: boolean) => void;
 }) {
   const [bahan, setBahan] = useState<JadwalSesi | null>(null);
+  // Hari libur dari SERVER (database menang) — fitur #8; dimuat bersama jadwalnya.
+  const [daftarLibur, setDaftarLibur] = useState<BarisLibur[] | null>(null);
   const [galat, setGalat] = useState<string | null>(null);
   const [tanggal, setTanggal] = useState('');
   const [jam, setJam] = useState('');
@@ -106,9 +111,16 @@ export default function JendelaJadwalUlang({
     // Pemuatan yang sudah usang (efek dijalankan ulang) tidak boleh menimpa isian.
     let batal = false;
     void (async () => {
-      const res = await fetch(`/api/hrd/sessions/${sesiId}/jadwal`).catch(() => null);
+      const [res, libur] = await Promise.all([
+        fetch(`/api/hrd/sessions/${sesiId}/jadwal`).catch(() => null),
+        fetch('/api/hrd/hari-libur', { cache: 'no-store' })
+          .then((r) => (r.ok ? r.json() : { daftar: [] }))
+          .then((j: { daftar?: BarisLibur[] }) => (Array.isArray(j.daftar) ? j.daftar : []))
+          .catch(() => [] as BarisLibur[]),
+      ]);
       const json = res ? await res.json().catch(() => ({})) : {};
       if (batal) return;
+      setDaftarLibur(libur);
       if (!res?.ok) {
         setGalat(json.message ?? 'Gagal membaca jadwalnya.');
         return;
@@ -119,7 +131,7 @@ export default function JendelaJadwalUlang({
       if (t) {
         // Jadwal lama yang sudah lewat → hari kerja berikutnya, jam tetap.
         const lama = t.mulai.slice(0, 10);
-        setTanggal(lewatWaktu(t.mulai.slice(0, 16)) ? (hariKerjaSesudah(hariIniWib(new Date()), 1)[0] ?? lama) : lama);
+        setTanggal(lewatWaktu(t.mulai.slice(0, 16)) ? (hariKerjaSesudah(hariIniWib(new Date()), 1, kalenderDariDaftar(libur))[0] ?? lama) : lama);
         setJam(t.mulai.slice(11, 16));
         setMenit(t.menit);
         setJenis(t.jenis === 'ONLINE' ? 'ONLINE' : 'OFFLINE');
@@ -161,7 +173,8 @@ export default function JendelaJadwalUlang({
 
   // Chip: Besok · hari kerja berikut · sesudahnya, semuanya pada jam yang sedang diisi.
   const jamChip = jam || t?.mulai.slice(11, 16) || '09:00';
-  const chip = useMemo(() => tanggalCepat(dibuka, 2), [dibuka]);
+  const chip = useMemo(() => (daftarLibur === null ? [] : tanggalCepat(dibuka, 2, kalenderDariDaftar(daftarLibur))), [dibuka, daftarLibur]);
+  const kalimatLibur = peringatanJadwalLibur(tanggal, daftarLibur ?? []);
 
   async function minta() {
     setGalat(null);
@@ -345,6 +358,12 @@ export default function JendelaJadwalUlang({
                     }}
                   />
                 </div>
+                {/* Kotak kuning hari libur (mockup PeringatanJadwal): hanya memberi tahu, tidak menahan tombol. */}
+                {kalimatLibur && (
+                  <div className="mb-4">
+                    <KotakLibur kalimat={kalimatLibur} />
+                  </div>
+                )}
                 {diubah && !cekJam.ok && <p className="mt-2 text-meta font-medium text-jendela-amber-teks">{cekJam.sebab}</p>}
                 <p className="mt-2 text-meta text-jendela-abu">{KALIMAT_JAM_LAMPAU}</p>
                 <div className="flex flex-wrap items-start gap-3">

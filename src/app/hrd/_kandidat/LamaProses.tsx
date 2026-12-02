@@ -37,7 +37,7 @@ export async function LamaProses({
   /** Alamat unduh Excel dengan saringan yang sama. */
   unduh: string;
 }) {
-  const { baris, ujiDisaring } = await bacaLamaProses({ where, dari, sertakanUji });
+  const { baris, ujiDisaring, kalimatLibur } = await bacaLamaProses({ where, dari, sertakanUji });
   const ringkas = ringkasPerTahap(baris);
   const tampil = baris.slice(0, BATAS_LAYAR);
   const th = 'sticky top-0 z-10 whitespace-nowrap border-b border-r border-jendela-garis-kartu bg-jendela-latar px-2.5 py-2 text-left text-meta font-semibold text-jendela-abu';
@@ -175,7 +175,7 @@ export async function LamaProses({
       </div>
       <InfoHalaman>
         {baris.length > BATAS_LAYAR ? `Menampilkan ${BATAS_LAYAR} lamaran terbaru dari ${baris.length}; berkas Excel memuat semuanya. ` : ''}
-        Kolom tahap dan Total dalam jam kerja: Senin–Jumat 08.00–17.00 WIB, istirahat 12.00–13.00, akhir pekan, dan hari libur di daftar aplikasi tidak dihitung; 1 hari kerja = 8 jam. Periode menurut tanggal lamaran masuk. Arahkan tetikus ke angka untuk jam kerjanya. Total proses bisa lebih panjang dari jumlah kolom tahap (waktu di Cadangan).
+        Kolom tahap dan Total dalam jam kerja: Senin–Jumat 08.00–17.00 WIB, istirahat 12.00–13.00, akhir pekan, dan hari libur di daftar aplikasi tidak dihitung; 1 hari kerja = 8 jam. Periode menurut tanggal lamaran masuk. Arahkan tetikus ke angka untuk jam kerjanya. Total proses bisa lebih panjang dari jumlah kolom tahap (waktu di Cadangan). {kalimatLibur}
         {!admin && ' Unduh Excel khusus admin.'}
       </InfoHalaman>
     </BagianHalaman>

@@ -13,6 +13,7 @@
  * pekan) — dan `tahunTanpaLibur()` menyebutnya supaya layar bisa mengatakannya.
  */
 import data from '../../prisma/data/kalender-kerja.json';
+import { daftarDariBerkas, dihitungLibur, type BarisLibur } from './hari-libur';
 
 export type KalenderKerja = {
   hari: number[];
@@ -52,7 +53,25 @@ export function kalenderDari(d: {
   };
 }
 
-/** Kalender bawaan dari berkas data. */
+/**
+ * Kalender dari DAFTAR libur (fitur #8, 3 Desember 2026) — bentuk yang sama
+ * untuk database dan berkas cadangan. Jam kerja tetap dari berkas. Cuti bersama
+ * "kantor tetap masuk" tidak masuk `libur`, tapi tahunnya tetap terhitung punya
+ * daftar (`tahun`).
+ */
+export function kalenderDariDaftar(daftar: readonly BarisLibur[]): KalenderKerja {
+  const dasar = kalenderDari({ jamKerja: data.jamKerja, libur: {} });
+  return {
+    ...dasar,
+    libur: new Set(daftar.filter(dihitungLibur).map((b) => b.tanggal)),
+    tahun: new Set(daftar.map((b) => b.tanggal.slice(0, 4))),
+  };
+}
+
+/** Daftar libur dari berkas data (cadangan kalau database kosong / gagal dibaca). */
+export const DAFTAR_LIBUR_BERKAS: readonly BarisLibur[] = daftarDariBerkas(data.libur);
+
+/** Kalender bawaan dari berkas data — CADANGAN; server memakai `muatKalender()` (database menang). */
 export const KALENDER_BAWAAN: KalenderKerja = kalenderDari(data);
 
 /** Batas "diam terlalu lama" (K-E), dalam hari kerja. */

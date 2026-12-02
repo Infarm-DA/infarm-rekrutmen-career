@@ -13,6 +13,10 @@ import {
   type JenisInterview,
 } from '@/lib/jadwal-massal';
 import { tanggalCepat } from '@/lib/tanggal-cepat';
+import { kalenderDariDaftar } from '@/lib/kalender-kerja';
+import { peringatanJadwalLibur } from '@/lib/hari-libur';
+import { KotakLibur } from './KotakLibur';
+import { useDaftarLibur } from './useDaftarLibur';
 import { KALIMAT_JAM_LAMPAU, periksaJamInterview } from '@/lib/jadwal-lampau';
 import type { JadwalSesi } from './jadwal-sesi';
 import { SEBAB_JATAH, tulisGagalKirim } from '@/lib/template-kiriman';
@@ -221,14 +225,18 @@ export default function JendelaJadwal({
   // Chip cepat dihitung sekali saat jendela dibuka: "Besok" yang berganti arti
   // di tengah pengisian (lewat tengah malam) lebih membingungkan daripada basi.
   const dibuka = useMemo(() => new Date(), []);
+  // Hari libur dari SERVER (database menang) — fitur #8. Chip baru muncul setelah
+  // daftarnya termuat, supaya "hari kerja berikut" tidak jatuh di hari libur.
+  const daftarLibur = useDaftarLibur();
   const chip = useMemo(() => {
-    const [besok, hk] = tanggalCepat(dibuka, 1);
+    if (daftarLibur === null) return [];
+    const [besok, hk] = tanggalCepat(dibuka, 1, kalenderDariDaftar(daftarLibur));
     return [
       { tanggal: besok.tanggal, jam: '09:00', teks: `${besok.sebutan}, 09.00` },
       { tanggal: besok.tanggal, jam: '13:00', teks: `${besok.sebutan}, 13.00` },
       ...(hk ? [{ tanggal: hk.tanggal, jam: '09:00', teks: `${hk.sebutan}, 09.00` }] : []),
     ];
-  }, [dibuka]);
+  }, [dibuka, daftarLibur]);
 
   const sentuh = (kunci: string) => setDisentuh((s) => (s.has(kunci) ? s : new Set([...s, kunci])));
 
@@ -510,6 +518,15 @@ export default function JendelaJadwal({
                         onPilih={(k) => ubahBaris(satu.sasaran.id, { tanggal: k.slice(0, 10), jam: k.slice(11, 16) })}
                       />
                     </div>
+                    {/* Kotak kuning hari libur (mockup PeringatanJadwal): hanya memberi tahu, tidak menahan tombol. */}
+                    {(() => {
+                      const k = peringatanJadwalLibur(jadwal[satu.sasaran.id]?.tanggal ?? '', daftarLibur ?? []);
+                      return k ? (
+                        <div className="mb-4">
+                          <KotakLibur kalimat={k} />
+                        </div>
+                      ) : null;
+                    })()}
                     {sudahLewat.length > 0 && <p className="mt-2 text-meta text-jendela-merah">{sudahLewat[0].sebab}</p>}
                     <p className="mt-2 text-meta text-jendela-abu">{KALIMAT_JAM_LAMPAU}</p>
                   </>
@@ -620,6 +637,16 @@ export default function JendelaJadwal({
                         ))}
                       </tbody>
                     </table>
+                    {/* Banyak kandidat: satu kotak kuning per tanggal libur yang dipakai, di bawah tabel (keputusan pemilik 3 Des 2026). */}
+                    {[...new Set(jalan.map((b) => jadwal[b.sasaran.id]?.tanggal ?? '').filter(Boolean))]
+                      .sort()
+                      .map((t) => peringatanJadwalLibur(t, daftarLibur ?? []))
+                      .filter((k): k is string => k !== null)
+                      .map((k) => (
+                        <div key={k} className="mt-3">
+                          <KotakLibur kalimat={k} />
+                        </div>
+                      ))}
                   </>
                 )}
 
