@@ -21,6 +21,7 @@ import { KELAS_ISIAN, KELAS_TAUTAN } from '../_ui/Isian';
 import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 import { KonteksLamaran } from './useLamaranList';
 import { LABEL_CHIP, SaringPilihan, chipTampil } from './bantu-baris';
+import { hitungAntrean } from '@/lib/antrean-tab';
 import { LABEL_KEADAAN_INTERVIEW, tanggalPendekWib } from './SelStatus';
 import { MASSAL_TAB, TABS, TERTUTUP, gabungTujuan, kataPindah, prescreeningLewatWa, tujuanLanjut, tujuanLolosTes } from './aturan-baris';
 
@@ -791,8 +792,7 @@ export function gambarBagianKepala(k: KonteksLamaran) {
                 }}
                 className={kelasTombol('sekunder', 'kecil')}
               >
-                Antrean WA: {antreanTab.butir.filter((b) => b.dibukaPada).length}/
-                {antreanTab.butir.filter((b) => b.kirimanId && (b.dibukaPada || !b.alasan)).length} dibuka — lanjutkan
+                Antrean WA: {hitungAntrean(antreanTab.butir).dibuka}/{hitungAntrean(antreanTab.butir).total} dibuka — lanjutkan
               </button>
             </>
           )}

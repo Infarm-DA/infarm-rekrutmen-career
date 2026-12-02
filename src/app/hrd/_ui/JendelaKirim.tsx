@@ -43,6 +43,7 @@ import { PESAN_GAGAL_MEMUAT, PESAN_KONEKSI_PUTUS } from '@/lib/galat-klien';
 import { fetchAtauGagal } from '@/lib/fetch-aman';
 import { Bagian, Info, Kaki, KartuPilih, Kepala, KELAS_ISIAN_JENDELA, Lipat, SebabMati, YangAkanTerjadi, tombolJendela, SegmenJendela, KELAS_TAUTAN_JENDELA, tombolJendelaKecil, KELAS_AREA_JENDELA, KELAS_PIL_JENDELA, KELAS_PIL_AMBER_JENDELA, KELAS_PIL_NETRAL_JENDELA } from './PolaJendela';
 import { sebutanPesan } from './JendelaKerja';
+import { hitungAntrean } from '@/lib/antrean-tab';
 
 /**
  * Jendela kirim — satu untuk 1 atau banyak kandidat (20 Oktober 2026,
@@ -2240,7 +2241,6 @@ export function AntreanWa({
   /** Butir yang sedang menunggu server — kuncinya terkunci sampai jawabannya datang. */
   const [sibuk, setSibuk] = useState<Record<string, 'siapkan' | 'catat'>>({});
   const kunciButir = (b: ButirAntrean) => b.kirimanId ?? `${b.jenis}|${b.lamaranId}`;
-  const dibuka = antrean.butir.filter((b) => b.dibukaPada).length;
   /** T018: ada butir dari halaman ini DAN dari antrean sebelumnya. */
   const campur = antrean.butir.some((b) => b.baru) && antrean.butir.some((b) => !b.baru);
   const bisaWa = antrean.butir.filter((b) => b.kirimanId && !b.alasan);
@@ -2362,7 +2362,7 @@ export function AntreanWa({
           judul="Buka WhatsApp satu per satu"
           kanan={
             <span className="text-isi text-jendela-abu">
-              {dibuka} dari {bisaWa.length} dibuka · boleh tidak berurutan
+              {hitungAntrean(antrean.butir).dibuka} dari {hitungAntrean(antrean.butir).total} dibuka · boleh tidak berurutan
             </span>
           }
         >

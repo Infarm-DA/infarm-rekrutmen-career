@@ -555,3 +555,18 @@ console.log('');
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
 if (gagal > 0) process.exitCode = 1;
+
+// Review lanjutan 2 Desember 2026 (#4): satu rumus "x/y dibuka" untuk jendela dan bilah.
+{
+  const b = (kirimanId: string | null, dibukaPada: string | null, alasan: string | null) => ({ kirimanId, dibukaPada, alasan });
+  sama('antrean 2, satu dibuka = 1/2', hitungAntrean([b('a', '2026-12-02T03:34:00Z', null), b('b', null, null)]), { dibuka: 1, total: 2 });
+  sama('butir dilewati tidak dihitung', hitungAntrean([b('a', null, 'Nomor tidak terbaca.'), b('b', null, null)]), { dibuka: 0, total: 1 });
+  sama('butir tanpa kiriman tidak dihitung', hitungAntrean([b(null, null, null)]), { dibuka: 0, total: 0 });
+  const kepala = readFileSync('src/app/hrd/lamaran/BagianKepala.tsx', 'utf8');
+  const jendela = readFileSync('src/app/hrd/_ui/JendelaKirim.tsx', 'utf8');
+  sama('bilah & jendela antrean memakai hitungAntrean()', kepala.includes('hitungAntrean(antreanTab.butir)') && jendela.includes('hitungAntrean(antrean.butir)'), true);
+  console.log(`(#4 antrean) ${lolos} lolos, ${gagal} gagal.`);
+  if (gagal > 0) process.exitCode = 1;
+}
+import { readFileSync } from 'node:fs';
+import { hitungAntrean } from '../src/lib/antrean-tab';
