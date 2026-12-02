@@ -22,6 +22,19 @@ import {
 } from '../src/lib/durasi-tahap';
 import { dataUji, emailTerusanHrd } from '../src/lib/data-uji';
 import { tulisJamKerja } from '../src/lib/laporan-lama-proses';
+import { DAFTAR_LIBUR_BERKAS, hariKerja as hariKerjaK, kalenderDariDaftar } from '../src/lib/kalender-kerja';
+import {
+  dihitungLibur,
+  periksaIsianLibur,
+  peringatanJadwalLibur,
+  ringkasanIsianLibur,
+  sebutanSumber,
+  tahunPengingat,
+  tanggalSah,
+  type BarisLibur,
+} from '../src/lib/hari-libur';
+import { hariKerjaSesudah, tanggalCepat } from '../src/lib/tanggal-cepat';
+import { readFileSync } from 'node:fs';
 
 let lolos = 0;
 let gagal = 0;
@@ -218,6 +231,73 @@ sama('18,6 jam dibulatkan → 2 hari 3 jam kerja', tulisJamKerja(18.6), '2 hari 
 // Kamis 16.00 → Senin 10.30 (melewati malam & akhir pekan) = 1 + 8 + 2,5 = 11,5.
 sama('Kam 16.00 → Sen 10.30 = 11,5 jam kerja', jamKerjaAntara(wib('2026-11-05T16:00'), wib('2026-11-09T10:30')), 11.5);
 sama('… tampil "1 hari 4 jam kerja"', tulisJamKerja(jamKerjaAntara(wib('2026-11-05T16:00'), wib('2026-11-09T10:30'))), '1 hari 4 jam kerja');
+
+console.log('\nHari libur dari database (fitur #8, 3 Desember 2026):');
+// DB vs JSON: daftar berkas lewat jalur DATABASE (kalenderDariDaftar) = kalender berkas lama.
+const dariDaftar = kalenderDariDaftar(DAFTAR_LIBUR_BERKAS);
+sama('berkas → 51 baris (isi awal)', DAFTAR_LIBUR_BERKAS.length, 51);
+sama('jalur daftar = jalur berkas: libur sama', [...dariDaftar.libur].sort(), [...KALENDER_BAWAAN.libur].sort());
+sama('jalur daftar = jalur berkas: tahun sama', [...dariDaftar.tahun].sort(), [...KALENDER_BAWAAN.tahun].sort());
+sama(
+  'jalur daftar = jalur berkas: jam kerja 21–31 Des 2026 sama',
+  jamKerjaAntara(wib('2026-12-21T08:00'), wib('2026-12-31T17:00'), dariDaftar),
+  jamKerjaAntara(wib('2026-12-21T08:00'), wib('2026-12-31T17:00')),
+);
+sama('jam kerja tetap dari berkas (08–17, istirahat 12–13)', [dariDaftar.mulaiMenit, dariDaftar.selesaiMenit, dariDaftar.istirahat], [
+  480,
+  1020,
+  { mulaiMenit: 720, selesaiMenit: 780 },
+]);
+sama('berkas cadangan masih punya 2026 & 2027', Object.keys(JSON.parse(readFileSync('prisma/data/kalender-kerja.json', 'utf8')).libur).sort(), [
+  '2026',
+  '2027',
+]);
+// kantor_masuk: cuti bersama 24 Des 2026 jadi hari kerja; nasional tidak terpengaruh.
+const masuk: BarisLibur[] = DAFTAR_LIBUR_BERKAS.map((b) => (b.tanggal === '2026-12-24' ? { ...b, kantorMasuk: true } : b));
+const kMasuk = kalenderDariDaftar(masuk);
+sama('cuti bersama 24 Des 2026 = libur (bawaan)', hariKerjaK('2026-12-24', dariDaftar), false);
+sama('… "Kantor tetap masuk" → hari kerja', hariKerjaK('2026-12-24', kMasuk), true);
+sama('… tahunnya tetap terhitung punya daftar', kMasuk.tahun.has('2026'), true);
+sama('… jam kerja 24 Des 08–17 = 8 jam', jamKerjaAntara(wib('2026-12-24T08:00'), wib('2026-12-24T17:00'), kMasuk), 8);
+sama('kantor_masuk diabaikan untuk NASIONAL', dihitungLibur({ jenis: 'NASIONAL', kantorMasuk: true }), true);
+const kKantor = kalenderDariDaftar([...DAFTAR_LIBUR_BERKAS, { tanggal: '2031-03-03', jenis: 'LIBUR_KANTOR', nama: null, kantorMasuk: false }]);
+sama('libur kantor (Senin 3 Mar 2031) bukan hari kerja', hariKerjaK('2031-03-03', kKantor), false);
+sama('daftar kosong: hanya akhir pekan', hariKerjaK('2026-12-25', kalenderDariDaftar([])), true);
+// Chip & jadwal ulang melewati libur dari DAFTAR.
+sama('hari kerja sesudah Rabu 23 Des 2026 = Senin 28 Des', hariKerjaSesudah('2026-12-23', 1, dariDaftar), ['2026-12-28']);
+sama('… kalau 24 Des kantor masuk = Kamis 24 Des', hariKerjaSesudah('2026-12-23', 1, kMasuk), ['2026-12-24']);
+sama('chip Selasa 22 Des: Besok lalu Senin 28', tanggalCepat(wib('2026-12-22T10:00'), 1, dariDaftar).map((c) => c.tanggal), ['2026-12-23', '2026-12-28']);
+// Kotak kuning & kaki jendela (kalimat mockup).
+const contoh: BarisLibur[] = [{ tanggal: '2027-08-17', jenis: 'NASIONAL', nama: 'Hari Kemerdekaan RI', kantorMasuk: false }];
+sama('kotak kuning = kalimat mockup', peringatanJadwalLibur('2027-08-17', contoh), 'Sel, 17 Agu 2027 hari libur (Nasional · Hari Kemerdekaan RI). Jadwal tetap bisa disimpan.');
+sama('kotak kuning tanpa nama', peringatanJadwalLibur('2026-12-25', DAFTAR_LIBUR_BERKAS), 'Jum, 25 Des 2026 hari libur (Nasional). Jadwal tetap bisa disimpan.');
+sama('kotak kuning: kantor masuk = tanpa kotak', peringatanJadwalLibur('2026-12-24', masuk), null);
+sama('kotak kuning: hari kerja = tanpa kotak', peringatanJadwalLibur('2026-12-22', DAFTAR_LIBUR_BERKAS), null);
+sama(
+  'kaki jendela = kalimat mockup',
+  ringkasanIsianLibur({ tanggal: '2027-12-24', jenis: 'CUTI_BERSAMA', kantorMasuk: false, hariIni: '2026-12-03' }),
+  'Jum, 24 Des 2027 jadi hari libur. Tombol cepat jadwal dan hitungan jam kerja melewati tanggal ini.',
+);
+sama(
+  'kaki jendela: tanggal sudah lewat',
+  ringkasanIsianLibur({ tanggal: '2026-01-01', jenis: 'NASIONAL', kantorMasuk: false, hariIni: '2026-12-03' }),
+  'Kam, 1 Jan 2026 jadi hari libur. Tombol cepat jadwal dan hitungan jam kerja melewati tanggal ini. Angka waktu periode itu ikut berubah.',
+);
+sama(
+  'kaki jendela: kantor tetap masuk',
+  ringkasanIsianLibur({ tanggal: '2027-12-24', jenis: 'CUTI_BERSAMA', kantorMasuk: true, hariIni: '2026-12-03' }),
+  'Jum, 24 Des 2027 tetap dihitung hari kerja (kantor masuk).',
+);
+sama('tanggal 2031-02-31 ditolak', tanggalSah('2031-02-31'), false);
+sama('jenis karangan ditolak', periksaIsianLibur({ tanggal: '2031-01-02', jenis: 'X' }).ok, false);
+const v = periksaIsianLibur({ tanggal: '2031-01-02', jenis: 'NASIONAL', kantorMasuk: true });
+sama('kantorMasuk dipaksa false selain cuti bersama', v.ok && v.nilai.kantorMasuk, false);
+sama('sumber isi awal = "SKB (isi awal)"', sebutanSumber({ asal: 'ISI_AWAL', sumber: 'SKB 3 Menteri 19 September 2025 — …' }), 'SKB (isi awal)');
+sama('sumber admin kosong = "Ditambah admin"', sebutanSumber({ asal: 'ADMIN', sumber: null }), 'Ditambah admin');
+sama('pengingat 2 Des 2026 (2027 ada) = tidak', tahunPengingat('2026-12-02', new Set(['2026', '2027'])), null);
+sama('pengingat 5 Des 2027 (2028 belum) = 2028', tahunPengingat('2027-12-05', new Set(['2026', '2027'])), '2028');
+sama('pengingat 10 Jan 2028 (2028 belum) = 2028', tahunPengingat('2028-01-10', new Set(['2027'])), '2028');
+sama('pengingat Februari = tidak', tahunPengingat('2028-02-01', new Set([])), null);
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
 if (gagal > 0) process.exitCode = 1;
