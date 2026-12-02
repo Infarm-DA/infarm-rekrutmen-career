@@ -119,6 +119,18 @@ export function susunStatus(it: LamaranItem, beda: string[], kini: number, baruT
         judul: `${p.berubah} penilaian berubah — tandai sudah dilihat di Tinjau hasil`,
       });
     }
+    // Review lanjutan 2 Desember 2026 (#2): formulir juga di "Perlu keputusan" —
+    // interview yang dicatat sudah terjadi tidak pernah Terjadwal. Bunyi PENDEK
+    // (keputusan pemilik): di samping "Penilai x/y" bunyi lengkapnya tidak muat.
+    if (k === 'PERLU_KEPUTUSAN' && it.screening) {
+      const belum = it.screening.status === 'MENUNGGU';
+      tetap2.push({
+        kunci: 'formulir',
+        teks: belum ? 'Formulir belum diisi' : 'Formulir diisi',
+        kelas: nadaKelas(belum ? 'amber' : 'hijauGaris'),
+        judul: belum ? 'Formulir data diri (interview) belum diisi kandidat' : 'Formulir data diri (interview) sudah diisi kandidat',
+      });
+    }
     // T101 (18 November 2026): siapa yang mengubah ditulis di baris, bukan cuma tooltip.
     if (p && p.berubah > 0 && !sub && p.olehBerubah.length > 0) {
       sub = { teks: `${p.olehBerubah.join(', ')} mengubah penilaian.` };

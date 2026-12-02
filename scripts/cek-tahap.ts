@@ -15,7 +15,7 @@
  */
 
 import { bunyiPernahMelamar, calonUtama, kalimatGanda, kalimatRiwayatLamaran, pilahRiwayat, susunRiwayatLamaran, lamaranPemegangLink, lamaranSebelumnya, kunciEmail, kunciNomorPendek, kunciPosisi, lainBerjalan, pasanganGanda, catatanGanda, pernahMelamar, posisiSama, sebabTidakBolehGanda, type LamaranIni, type LamaranLain } from '../src/lib/lamaran-ganda';
-import { LEBAR_STATUS, lebarDeret, lebarLencana, susunPenanda, type Penanda as PenandaStatus } from '../src/lib/penanda-status';
+import { JARAK, LEBAR_STATUS, lebarDeret, lebarLencana, susunPenanda, type Penanda as PenandaStatus } from '../src/lib/penanda-status';
 import { kalimatSudahDiputuskan } from '../src/lib/sudah-diputuskan';
 import { keadaanBarisLabel } from '../src/lib/labels';
 import {
@@ -2974,6 +2974,20 @@ console.log('\nKolom Status: tidak ada penanda yang hilang diam-diam:');
   // Yang perkiraannya melewati batas tapi lebar SEBENARNYA muat (diukur): lencana
   // utama boleh mengalah "…", jadi perkiraan yang kelebihan tidak memotong apa pun.
   sesuai('lencana "Psikotes selesai, tes teknis belum" muat (212,3px nyata)', 212.3 <= LEBAR_STATUS, true);
+  // Review lanjutan 2 Desember 2026 (#2): "Perlu keputusan" memuat penilai + formulir
+  // bunyi pendek di baris 2 — keduanya harus muat tanpa "…".
+  // Diukur Chromium 2 Desember 2026: "Penilai 0/2" 80,9 px, "Formulir belum diisi" 130,4 px.
+  // (Perkiraan `lebarLencana()` sengaja di atas lebar nyata, jadi yang dipakai angka ukur.)
+  // "Penilai 1/2 · berubah" + formulir tidak muat — keping formulir mengalah "…" (tooltip lengkap).
+  sesuai('Perlu keputusan: "Penilai 0/2" + "Formulir belum diisi" muat satu baris (217,3 px nyata)', 80.9 + JARAK + 130.4 <= LEBAR_STATUS, true);
+  for (const [t, nyata] of [['Penilai 0/2', 80.9], ['Formulir diisi', 91.9]] as const) {
+    sesuai(`perkiraan lebar "${t}" ≥ ${nyata}px`, lebarLencana(t) >= nyata - 1, true);
+  }
+  sesuai(
+    'Perlu keputusan menampilkan lencana formulir',
+    baca('src/app/hrd/lamaran/SelStatus.tsx').includes("if (k === 'PERLU_KEPUTUSAN' && it.screening)"),
+    true,
+  );
 }
 
 // --- Perbaikan B untuk rilis 27 November 2026 (P1–P4, 24 November 2026) ---
