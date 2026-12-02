@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { IconAkun, IconKeluar, IconPanahBawah, IconPengguna } from './Icons';
+import { IconAkun, IconKeluar, IconPanahBawah, IconPengaturan, IconPengguna } from './Icons';
 import { KELAS_PANEL_MENU, PemisahMenu, kelasButirMenu } from './MenuBaris';
 
 /**
@@ -98,6 +98,11 @@ export function MenuPengguna({
               Pengguna
             </Link>
           )}
+          {/* Pengaturan (3 Desember 2026): semua HRD melihat, hanya admin mengubah. */}
+          <Link href="/hrd/pengaturan" role="menuitem" className={`${kelasButirMenu()} flex items-center gap-2`}>
+            <IconPengaturan className="h-4 w-4 text-tinta-redup" />
+            Pengaturan
+          </Link>
           <Link href="/hrd/akun" role="menuitem" className={`${kelasButirMenu()} flex items-center gap-2`}>
             <IconAkun className="h-4 w-4 text-tinta-redup" />
             Akun saya

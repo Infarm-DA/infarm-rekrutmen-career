@@ -62,3 +62,17 @@ export function kalimatPerHariLibur(kal: Pick<KalenderBerlaku, 'perubahanTerakhi
   const w = new Date(t.getTime() + 7 * 3600_000);
   return `Hari libur menurut daftar aplikasi per ${w.getUTCDate()} ${BULAN[w.getUTCMonth()]} ${w.getUTCFullYear()}.`;
 }
+
+/**
+ * Tahun yang sudah punya daftar libur — dasar pengingat Desember (layout HRD).
+ * Satu kueri kecil; database kosong / gagal → tahun di berkas cadangan.
+ */
+export async function tahunPunyaLibur(): Promise<string[]> {
+  try {
+    const r = await prisma.$queryRaw<{ tahun: string }[]>`SELECT DISTINCT to_char("tanggal", 'YYYY') AS tahun FROM "hari_libur"`;
+    if (r.length > 0) return r.map((x) => x.tahun).sort();
+  } catch (e) {
+    console.error('[kalender] tahun hari libur gagal dibaca, memakai berkas cadangan:', e);
+  }
+  return [...new Set(DAFTAR_LIBUR_BERKAS.map((b) => b.tanggal.slice(0, 4)))].sort();
+}
