@@ -85,7 +85,9 @@ export async function Pipeline({
   const semuaTahap: readonly string[] = [...TAHAP_PIPELINE, ...TERTUTUP_PIPELINE];
   const tahap = semuaTahap.includes(sp.tahap ?? '') ? (sp.tahap as TahapPipeline) : null;
   const kataCari = bacaKataCari(sp.cari);
-  const p = await bacaPipeline({ where, tahap, cari: kataCari, batas: BATAS });
+  // #6 (review lanjutan 2 Des 2026): saat mencari tanpa tahap terpilih, daftar = SEMUA tahap.
+  const semua = Boolean(kataCari) && !tahap;
+  const p = await bacaPipeline({ where, tahap, semua, cari: kataCari, batas: BATAS });
   const pilihId = sp.kandidat && p.baris.some((b) => b.id === sp.kandidat) ? sp.kandidat : (sp.kandidat ?? p.baris[0]?.id ?? null);
   const rincian = pilihId ? await bacaRincianPipeline(pilihId) : null;
 
@@ -228,13 +230,15 @@ export async function Pipeline({
               <input
                 name="cari"
                 defaultValue={kataCari?.teks ?? ''}
-                placeholder="Cari nama, email, atau No. HP"
-                aria-label="Cari kandidat"
+                placeholder="Cari nama, email, atau No. HP, lalu Enter"
+                aria-label="Cari kandidat — tekan Enter"
+                title="Tekan Enter untuk mencari di semua tahap"
                 className={`${KELAS_ISIAN} w-full`}
               />
             </form>
             {/* Saringan tahap daftar ini — kartu Alur rekrutmen di atas membuka Progress rekrutmen. */}
             <div className="mt-2.5 flex flex-wrap gap-1.5">
+              {/* Saat mencari, chip pertama = "Semua" (seluruh tahap); kotak cari kosong = normal. */}
               {[null, ...TAHAP_PIPELINE, ...TERTUTUP_PIPELINE].map((k) => {
                 const aktif = tahap === k;
                 return (
@@ -247,14 +251,17 @@ export async function Pipeline({
                       aktif ? 'border-brand-600 bg-jendela-kartu-aktif text-brand-700' : 'border-jendela-garis-isian bg-white text-jendela-abu hover:text-jendela-teks'
                     }`}
                   >
-                    {k ? (k === 'PSIKOTES' ? 'Psikotes' : tabLamaranLabel[k].text) : 'Sedang diproses & Bergabung'} <span className="tabular-nums">{k ? j[k] : diproses + j.BERGABUNG}</span>
+                    {k ? (k === 'PSIKOTES' ? 'Psikotes' : tabLamaranLabel[k].text) : kataCari ? 'Semua' : 'Sedang diproses & Bergabung'}{' '}
+                    <span className="tabular-nums">
+                      {k ? j[k] : kataCari ? semuaTahap.reduce((n, t) => n + j[t as TahapPipeline], 0) : diproses + j.BERGABUNG}
+                    </span>
                   </Link>
                 );
               })}
             </div>
             <div className="mt-2.5 flex items-center justify-between gap-2 text-meta">
               <span className="font-semibold text-jendela-abu">
-                {tahap ? labelTahap(tahap) : 'Sedang diproses & Bergabung'} · {p.cocok} kandidat
+                {tahap ? labelTahap(tahap) : semua ? 'Semua' : 'Sedang diproses & Bergabung'} · {p.cocok} kandidat
               </span>
               {(tahap || kataCari) && (
                 <Link href={alamat({ tahap: null, cari: null, kandidat: null })} className="font-medium text-brand-700">

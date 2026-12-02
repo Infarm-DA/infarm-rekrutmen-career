@@ -55,6 +55,11 @@ export async function bacaPipeline(opsi: {
   where: Prisma.ApplicationWhereInput;
   /** null = semua tahap perjalanan (bawaan). */
   tahap: TahapPipeline | null;
+  /**
+   * `tahap` null + `semua` = SELURUH tahap, termasuk Tidak lolos, Mengundurkan diri,
+   * Cadangan (review lanjutan 2 Des 2026, #6: saat mencari). Tanpa `semua`: perjalanan saja.
+   */
+  semua?: boolean;
   cari: KataCari | null;
   batas: number;
   sekarang?: Date;
@@ -88,7 +93,7 @@ export async function bacaPipeline(opsi: {
   for (const tab of tabs) perluTinjau[kartuDari(tab)] += ringkas.perluTinjau[tab] ?? 0;
 
   // Urutan daftar: per kartu tahap (urut alur), di dalamnya urutan Progress (yang menuntut tindakan dulu).
-  const urutKartu = opsi.tahap ? [opsi.tahap] : [...TAHAP_PIPELINE];
+  const urutKartu = opsi.tahap ? [opsi.tahap] : opsi.semua ? [...TAHAP_PIPELINE, ...TERTUTUP_PIPELINE] : [...TAHAP_PIPELINE];
   for (const kartu of urutKartu) {
     const tabKartu = kartu === 'PSIKOTES' ? (['PSIKOTES', 'TES_TEKNIS'] as TabLamaran[]) : [kartu as TabLamaran];
     for (const tab of tabKartu) urut.push(...(ringkas.idPerTab[tab] ?? []));
