@@ -155,7 +155,9 @@ export function susunStatus(it: LamaranItem, beda: string[], kini: number, baruT
     // kolom itu — cara kirim + tanggal & jam dikirim — pindah ke baris kedua Status.
     if (!sub && it.tab === 'LOLOS_CV' && it.khusus.baris1 !== 'Belum dikirim') {
       const cara = it.khusus.baris1.startsWith('Template') ? 'Template WA' : 'Form';
-      const kapan = it.khusus.baris2 === 'belum dikirim' ? 'belum dikirim' : it.khusus.baris2 ? `dikirim ${it.khusus.baris2}` : null;
+      // #5 (review lanjutan 2 Des 2026): lewat WhatsApp aplikasi hanya tahu jam DIBUKA.
+      const kata = cara === 'Template WA' || it.khusus.baris1 === 'Form · WA' ? 'dibuka' : 'dikirim';
+      const kapan = it.khusus.baris2 === 'belum dikirim' ? 'belum dikirim' : it.khusus.baris2 ? `${kata} ${it.khusus.baris2}` : null;
       sub = { teks: [cara, kapan].filter(Boolean).join(' · '), judul: it.khusus.sorot ?? undefined };
     }
     for (const x of k.penanda ?? []) penanda.push({ kunci: x.kunci, teks: x.teks, kelas: nadaKelas(x.nada), judul: x.judul });

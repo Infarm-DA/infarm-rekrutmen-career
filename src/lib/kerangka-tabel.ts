@@ -217,7 +217,9 @@ export function isiKolomKhusus(
       const s = p.saluran;
       const belumSampai = p.kanal === 'APLIKASI' && s && s.antrean && !s.wa && !s.email;
       const kapan = belumSampai ? 'belum dikirim' : tanggalJam(p.pada);
-      return isi(cara, kapan, `${cara} · ${belumSampai ? 'disiapkan di antrean WA, belum dikirim' : `dikirim ${tanggalJam(p.pada)}`}`);
+      // #5: lewat WhatsApp yang tercatat hanya jam DIBUKA, bukan terkirim.
+      const lewatWa = p.kanal === 'WHATSAPP' || Boolean(s && s.wa && !s.email);
+      return isi(cara, kapan, `${cara} · ${belumSampai ? 'disiapkan di antrean WA, belum dikirim' : `${lewatWa ? 'dibuka' : 'dikirim'} ${tanggalJam(p.pada)}`}`);
     }
     case 'PSIKOTES':
     case 'TES_TEKNIS': {
@@ -230,7 +232,9 @@ export function isiKolomKhusus(
         // 2026) di SEMUA baris — tanpa catatan saluran tertulis "Form" saja (tidak
         // ditebak), bukan berganti jadi tanggal. Tanggal kirim ada di tooltip.
         baris2: sebutanForm(t.saluran),
-        sorot: t.linkDikirimPada ? `${sebutanForm(t.saluran)} · dikirim ${tanggal(t.linkDikirimPada)}` : null,
+        sorot: t.linkDikirimPada
+          ? `${sebutanForm(t.saluran)} · ${sebutanForm(t.saluran) === 'Form · WA' ? 'dibuka' : 'dikirim'} ${tanggal(t.linkDikirimPada)}`
+          : null,
         titik: { selesai: t.selesai, total: t.total },
       };
     }

@@ -2687,7 +2687,7 @@ console.log('\nTombol yang dibuang dari tab Psikotes & Tes teknis (9h butir 2):'
   };
   sesuai('kolom khusus Inbox: sumber · tanggal email, subjek saat disorot', ks('BELUM_SCREENING'), 'Email | 5 Nov 2026 | Lamaran - Admin Gudang - Rina');
   sesuai('kolom khusus Lolos CV: belum dikirim', ks('LOLOS_CV'), 'Belum dikirim |  | ');
-  sesuai('kolom khusus Lolos CV: template WA', ks('LOLOS_CV', { prescreening: { kanal: 'WHATSAPP', pada: '2026-11-05T03:32:00.000Z' } }), 'Template WA | 5 Nov 2026, 10.32 | Template WA · dikirim 5 Nov 2026, 10.32');
+  sesuai('kolom khusus Lolos CV: template WA', ks('LOLOS_CV', { prescreening: { kanal: 'WHATSAPP', pada: '2026-11-05T03:32:00.000Z' } }), 'Template WA | 5 Nov 2026, 10.32 | Template WA · dibuka 5 Nov 2026, 10.32'); // #5: WA = jam dibuka
   sesuai('kolom khusus Lolos CV: form lewat email', ks('LOLOS_CV', { prescreening: { kanal: 'APLIKASI', pada: '2026-11-05T03:32:00.000Z', saluran: { email: true, wa: false, antrean: false } } }).split(' | ')[0], 'Form · Email');
   sesuai('kolom khusus Lolos CV: form lewat WA', ks('LOLOS_CV', { prescreening: { kanal: 'APLIKASI', pada: '2026-11-05T03:32:00.000Z', saluran: { email: false, wa: true, antrean: false } } }).split(' | ')[0], 'Form · WA');
   sesuai('kolom khusus Lolos CV: form di antrean WA = belum dikirim', ks('LOLOS_CV', { prescreening: { kanal: 'APLIKASI', pada: '2026-11-05T03:32:00.000Z', saluran: { email: false, wa: false, antrean: true } } }).split(' | ').slice(0, 2).join(' | '), 'Form · WA | belum dikirim');

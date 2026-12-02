@@ -154,7 +154,7 @@ export function lencanaKeadaan(it: LamaranItem): {
         teks: 'Cek balasan WA',
         nada: 'netral',
         sub: null,
-        judul: 'Template prescreening dikirim lewat WhatsApp — balasannya ada di WhatsApp, tidak tercatat di aplikasi. Baca, lalu Pindahkan atau Tidak lolos.',
+        judul: 'Template prescreening dibuka di WhatsApp — balasannya ada di WhatsApp, tidak tercatat di aplikasi. Baca, lalu Pindahkan atau Tidak lolos.',
       };
     }
     return tautan(p, () => {
