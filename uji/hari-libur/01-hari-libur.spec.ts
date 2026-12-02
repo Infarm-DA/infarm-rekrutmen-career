@@ -188,10 +188,10 @@ test('5b · tambah libur → chip langsung melewatinya', async ({ admin }) => {
   const p = admin.page;
   // Jumat 7 Mar 2031 jadi libur kantor; dari Kamis 6 Mar, hari kerja berikut = Senin 10 Mar.
   await kirim(admin.api, '/api/hrd/hari-libur', { action: 'TAMBAH', tanggal: '2031-03-07', jenis: 'LIBUR_KANTOR', nama: 'Libur Uji — Jumat' });
-  const sesi = await prisma.application.findFirstOrThrow({ where: { applicantName: { startsWith: 'Libur Uji — Kandidat' } }, select: { applicantName: true } });
+  const sesi = await prisma.application.findFirstOrThrow({ where: { applicantName: { startsWith: 'Libur Uji — Kandidat' } }, orderBy: { receivedAt: 'desc' }, select: { applicantName: true } });
   await p.clock.install({ time: new Date('2031-03-05T10:00:00+07:00') });
   await p.goto('/hrd/lamaran?tab=INTERVIEW&ukuran=100');
-  await p.getByRole('row').filter({ hasText: sesi.applicantName }).getByRole('button', { name: 'Jadwalkan ulang' }).first().click();
+  await p.getByRole('row').filter({ hasText: sesi.applicantName ?? '' }).getByRole('button', { name: 'Jadwalkan ulang' }).first().click();
   const u = dlg(p);
   // Dari Rabu 5 Mar: Besok = Kamis 6 (kantor masuk → "Besok"), lalu Senin 10 & Selasa 11 (Jumat 7 libur).
   await expect(u.getByRole('button', { name: /^Besok, / })).toBeVisible();

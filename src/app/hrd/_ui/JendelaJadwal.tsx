@@ -15,7 +15,7 @@ import {
 import { tanggalCepat } from '@/lib/tanggal-cepat';
 import { kalenderDariDaftar } from '@/lib/kalender-kerja';
 import { peringatanJadwalLibur } from '@/lib/hari-libur';
-import { KotakLibur } from './KotakLibur';
+import { KELAS_ISIAN_LIBUR, KotakLibur } from './KotakLibur';
 import { useDaftarLibur } from './useDaftarLibur';
 import { KALIMAT_JAM_LAMPAU, periksaJamInterview } from '@/lib/jadwal-lampau';
 import type { JadwalSesi } from './jadwal-sesi';
@@ -483,7 +483,7 @@ export default function JendelaJadwal({
                           onChange={(v) => ubahBaris(satu.sasaran.id, { tanggal: v })}
                           className={`${KELAS_ISIAN_JENDELA} w-full ${
                             disentuh.has(`${satu.sasaran.id}:tanggal`) && !jadwal[satu.sasaran.id]?.tanggal ? KELAS_ISIAN_KURANG : ''
-                          }`}
+                          } ${peringatanJadwalLibur(jadwal[satu.sasaran.id]?.tanggal ?? '', daftarLibur ?? []) ? KELAS_ISIAN_LIBUR : ''}`}
                         />
                       </div>
                       <div>
@@ -604,7 +604,7 @@ export default function JendelaJadwal({
                                   onChange={(v) => ubahBaris(b.sasaran.id, { tanggal: v })}
                                   className={`${KELAS_ISIAN_JENDELA} w-full ${
                                     disentuh.has(`${b.sasaran.id}:tanggal`) && !r.tanggal ? KELAS_ISIAN_KURANG : ''
-                                  }`}
+                                  } ${peringatanJadwalLibur(r.tanggal, daftarLibur ?? []) ? KELAS_ISIAN_LIBUR : ''}`}
                                 />
                               </td>
                               <td className="w-[150px] py-2">

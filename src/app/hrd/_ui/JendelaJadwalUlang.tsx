@@ -7,7 +7,7 @@ import { MASA_FORMULIR_HARI, PILIHAN_MENIT, periksaTempat, ringkasJatah, type Je
 import { hariIniWib, hariKerjaSesudah, ringkasWaktu, sebutJam, tanggalCepat } from '@/lib/tanggal-cepat';
 import { kalenderDariDaftar } from '@/lib/kalender-kerja';
 import { peringatanJadwalLibur, type BarisLibur } from '@/lib/hari-libur';
-import { KotakLibur } from './KotakLibur';
+import { KELAS_ISIAN_LIBUR, KotakLibur } from './KotakLibur';
 import type { JadwalSesi } from './jadwal-sesi';
 import { tulisGagalKirim } from '@/lib/template-kiriman';
 import Modal from './Modal';
@@ -316,7 +316,7 @@ export default function JendelaJadwalUlang({
                         setTanggal(v);
                         setDiubah(true);
                       }}
-                      className={`${KELAS_ISIAN_JENDELA} w-full ${disentuh.tanggal && !tanggal ? KELAS_ISIAN_KURANG : ''}`}
+                      className={`${KELAS_ISIAN_JENDELA} w-full ${disentuh.tanggal && !tanggal ? KELAS_ISIAN_KURANG : ''} ${kalimatLibur ? KELAS_ISIAN_LIBUR : ''}`}
                     />
                   </div>
                   <div>

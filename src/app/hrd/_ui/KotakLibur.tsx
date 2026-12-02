@@ -13,3 +13,6 @@ export function KotakLibur({ kalimat }: { kalimat: string }) {
     </div>
   );
 }
+
+/** Garis amber kotak Tanggal yang jatuh di hari libur (mockup PeringatanJadwal: #f59e0b = amber-500). */
+export const KELAS_ISIAN_LIBUR = '!border-amber-500';
