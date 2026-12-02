@@ -41,7 +41,11 @@ export async function LamaProses({
   const ringkas = ringkasPerTahap(baris);
   const tampil = baris.slice(0, BATAS_LAYAR);
   const th = 'sticky top-0 z-10 whitespace-nowrap border-b border-r border-jendela-garis-kartu bg-jendela-latar px-2.5 py-2 text-left text-meta font-semibold text-jendela-abu';
-  const td = 'whitespace-nowrap border-b border-r border-jendela-garis-bagian px-2.5 py-1.5 text-isi';
+  // Sel yang boleh turun baris memakai `tdBungkus`, bukan `${tdBungkus}`: di Tailwind
+  // `whitespace-nowrap` ditulis sesudah `whitespace-normal`, jadi yang kedua kalah dan "kurang dari 1
+  // jam kerja" meluber ke kolom Status (temuan pemilik di produksi, 2 Desember 2026).
+  const tdBungkus = 'border-b border-r border-jendela-garis-bagian px-2.5 py-1.5 text-isi';
+  const td = `whitespace-nowrap ${tdBungkus}`;
 
   return (
     <BagianHalaman
@@ -126,7 +130,7 @@ export async function LamaProses({
             <tbody>
               {tampil.map((b) => (
                 <tr key={b.id} className="align-top hover:bg-jendela-panel">
-                  <td className={`${td} whitespace-normal`}>
+                  <td className={`${tdBungkus}`}>
                     <span className="block font-semibold text-jendela-teks">
                       {b.nama}
                       {b.uji && <span className="ml-1.5 rounded bg-zinc-100 px-1.5 text-label font-semibold text-zinc-600">uji</span>}
@@ -143,11 +147,11 @@ export async function LamaProses({
                     <span className="block text-meta text-jendela-abu">{b.sumber}</span>
                   </td>
                   {[...b.jam, b.total].map((m, i) => (
-                    <td key={i} title={m === null ? undefined : angkaJam(m)} className={`${td} whitespace-normal text-right text-meta ${i === 5 ? 'font-semibold' : ''}`}>
+                    <td key={i} title={m === null ? undefined : angkaJam(m)} className={`${tdBungkus} text-right text-meta ${i === 5 ? 'font-semibold' : ''}`}>
                       {m === null ? '' : tulisJamKerja(m)}
                     </td>
                   ))}
-                  <td className={`${td} whitespace-normal`}>
+                  <td className={`${tdBungkus}`}>
                     <span className="block">
                       {b.hasil === 'Keluar'
                         ? `Keluar${b.keluarDi ? ` di ${b.keluarDi}` : ''}`
