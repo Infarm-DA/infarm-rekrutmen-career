@@ -708,7 +708,7 @@ export default async function LamaranPage(
               tab === 'LOLOS_CV' ? { in: ['PRESCREENING', 'PRESCREENING_WA'] } : tab === 'PSIKOTES' ? 'PSIKOTES' : 'UJIAN',
           },
           orderBy: { pada: 'desc' },
-          select: { applicationId: true, pada: true, status: true, saluran: true },
+          select: { applicationId: true, pada: true, status: true, saluran: true, olehId: true },
         }),
     // Penanda "✓ dibuka" di kolom CV (15 September 2026): hanya untuk baris di
     // halaman ini, hanya yang dibuka akun ini. Tanggal ikut ditulis kalau bukan
@@ -830,12 +830,18 @@ export default async function LamaranPage(
   // Pernah disiapkan di antrean WA (13 November 2026) — "Buka antrean WA" kalau
   // belum dibuka dan tidak ada email; juga dasar "Form · WA" di kolom khusus.
   const waDisiapkan = new Set<string>();
+  // Backlog a (2 Des 2026): lencana "Buka antrean WA" hanya kalau antrean AKUN INI memang
+  // memuat butirnya — milik akun ini dan ≤ 7 hari (`antreanTersimpan()`). Tanpa itu lencana
+  // mengajak membuka antrean yang ternyata kosong. `waDisiapkan` di atas tetap untuk "Form · WA".
+  const antreanAkun = new Set<string>();
+  const batasAntrean = sekarang.getTime() - 7 * 24 * 60 * 60 * 1000;
   const emailGagal = new Set<string>();
   if (bacaKirimanTab) {
     for (const b of barisKirimanTab) {
       if (b.status === 'DIBUKA_WA' && !waDibuka.has(b.applicationId)) waDibuka.set(b.applicationId, b.pada);
       if (b.status === 'TERKIRIM' && b.saluran === 'EMAIL') emailTerkirim.add(b.applicationId);
       if (b.status === 'DISIAPKAN_WA') waDisiapkan.add(b.applicationId);
+      if (b.status === 'DISIAPKAN_WA' && b.olehId === pengguna.id && b.pada.getTime() >= batasAntrean) antreanAkun.add(b.applicationId);
       if (b.status === 'GAGAL' && b.saluran === 'EMAIL') emailGagal.add(b.applicationId);
     }
   }
@@ -953,7 +959,7 @@ export default async function LamaranPage(
     emailTerkirim: emailTerkirim.has(a.id),
     // T003: email link gagal dan belum ada yang terkirim.
     emailGagal: emailGagal.has(a.id) && !emailTerkirim.has(a.id),
-    waDisiapkan: waDisiapkan.has(a.id),
+    waDisiapkan: antreanAkun.has(a.id),
     // "Dibuka" psikotes = data diri sudah diisi (9h jawaban 4); "Mengerjakan" =
     // ada tes yang sudah dimulai.
     dataDiriDiisi: Boolean(a.testSession?.candidate),
