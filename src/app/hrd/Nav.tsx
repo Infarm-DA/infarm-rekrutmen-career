@@ -87,8 +87,13 @@ export default function Nav({ items }: { items: NavItem[] }) {
 
   // Menu yang paling spesifik menang, supaya "/hrd" tidak ikut menyala saat
   // yang dibuka sebenarnya "/hrd/lamaran".
+  //
+  // "/hrd" (Kandidat) hanya cocok PERSIS (3 Desember 2026): sebagai awalan ia cocok
+  // dengan SEMUA alamat /hrd/…, jadi halaman di luar deretan menu — Pengaturan,
+  // Pengguna, Akun saya — ikut menyalakan pil Kandidat. Sesi & hasil tetap lewat
+  // `match` Kandidat sendiri ('/hrd/sessions', '/hrd/results').
   const aktifMenurutAlamat = items
-    .filter((item) => item.match.some((m) => pathname === m || pathname.startsWith(`${m}/`)))
+    .filter((item) => item.match.some((m) => pathname === m || (m !== '/hrd' && pathname.startsWith(`${m}/`))))
     .sort((a, b) => b.href.length - a.href.length)[0]?.href;
 
   /**
