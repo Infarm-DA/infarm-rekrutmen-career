@@ -849,7 +849,7 @@ export default function RincianLowongan({
             </Langkah>
 
             {/* 4 · Tes teknis */}
-            <Langkah nomor={4} judul="Tes teknis · sesudah lolos psikotes">
+            <Langkah nomor={4} judul="Tes teknis · terbuka sesudah psikotes selesai">
               {pilihanUjian.length === 0 ? (
                 <p className={kotakKosong}>
                   Pustaka tes teknis masih kosong. Susun di tab <strong>Dokumen</strong> kalau
