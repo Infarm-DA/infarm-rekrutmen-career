@@ -3167,6 +3167,31 @@ model CatatanPengaturan {
   @@map("catatan_pengaturan")
 }
 
+/// Hari libur (fitur #8, 3 Desember 2026) — sumber utama daftar libur untuk jam
+/// kerja, chip jadwal, halaman Kandidat, dan Laporan lama proses. Database MENANG;
+/// kosong / gagal dibaca → `prisma/data/kalender-kerja.json` (cadangan).
+/// `tanggal` DATE dibandingkan sebagai teks `YYYY-MM-DD` — jangan digeser WIB.
+/// Riwayat perubahan ke `catatan_pengaturan` jenis HARI_LIBUR.
+model HariLibur {
+  id          String   @id @default(cuid())
+  tanggal     DateTime @unique @db.Date
+  /// NASIONAL | CUTI_BERSAMA | LIBUR_KANTOR (`hari-libur.ts`).
+  jenis       String
+  nama        String?
+  /// Cuti bersama yang tidak diikuti kantor: tetap hari kerja, baris tetap tersimpan.
+  kantorMasuk Boolean  @default(false) @map("kantor_masuk")
+  sumber      String?
+  /// ISI_AWAL (skrip) | ADMIN (layar) — dasar tulisan "SKB (isi awal)" / "Ditambah admin".
+  asal        String   @default("ADMIN")
+
+  dibuatOlehId String?  @map("dibuat_oleh_id")
+  diubahOlehId String?  @map("diubah_oleh_id")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@map("hari_libur")
+}
+
 /// Satu VERSI gambar soal CFIT (Tahap H6, 27 Oktober 2026) — berkasnya di bucket
 /// PRIVAT Supabase Storage `soal-cfit`, bukan di repo maupun `public/`.
 ///

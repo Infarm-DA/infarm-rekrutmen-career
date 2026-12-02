@@ -49,6 +49,7 @@
     "cek:rls": "tsx scripts/cek-rls.ts",
     "cek:konsistensi": "tsx scripts/cek-konsistensi.ts",
     "riwayat:isi-awal": "tsx scripts/riwayat-isi-awal.ts",
+    "libur:isi-awal": "tsx scripts/libur-isi-awal.ts",
     "cek:checksum-migrasi": "tsx scripts/cek-checksum-migrasi.ts",
     "cek:lingkungan": "tsx scripts/cek-lingkungan.ts",
     "cek:pembaruan": "tsx scripts/cek-pembaruan.ts",

@@ -78,7 +78,13 @@ export type JenisCatatan =
    * Sasaran `kontak-hrd`; `sesudah: { email }` baris TERBARU = yang berlaku
    * (`kontak-hrd-simpan.ts`). Admin saja.
    */
-  | 'KONTAK_HRD';
+  | 'KONTAK_HRD'
+  /**
+   * Pengaturan → Hari libur (fitur #8, 3 Desember 2026). Sasaran `libur:YYYY-MM-DD`
+   * (tambah/ubah/hapus, `sebelum`/`sesudah` = isi baris) atau `isi-awal`
+   * (`npm run libur:isi-awal`). Baris terbaru ikut menentukan "per {tanggal}" di Laporan.
+   */
+  | 'HARI_LIBUR';
 
 export async function catatPengaturan(
   tx: Prisma.TransactionClient,
