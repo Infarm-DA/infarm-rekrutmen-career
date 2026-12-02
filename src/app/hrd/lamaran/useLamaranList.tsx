@@ -249,7 +249,20 @@ export function useLamaranList(props: PropsLamaranList) {
   };
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  /**
+   * Pita kabar (mis. "1 jadwal tersimpan…") MENEMPEL pada tab tempat ia muncul
+   * (backlog 2 Desember 2026). Berpindah tab tidak memasang ulang komponen ini,
+   * jadi tanpa itu pita dari tab Interview ikut terpampang di tab lain. Kembali
+   * ke tabnya = pita muncul lagi, sampai kabar berikutnya menggantikannya.
+   */
+  const [pita, setPita] = useState<{ teks: string; tab: TabLamaran } | null>(null);
+  const tabSekarang = useRef(tab);
+  tabSekarang.current = tab;
+  const setNotice = useCallback(
+    (teks: string | null) => setPita(teks ? { teks, tab: tabSekarang.current } : null),
+    [],
+  );
+  const notice = pita && pita.tab === tab ? pita.teks : null;
 
   /**
    * Lompatan ke lamaran lain dari email yang sama (13 November 2026).
