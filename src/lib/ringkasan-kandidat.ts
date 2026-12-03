@@ -21,15 +21,14 @@
  */
 import { ApplicationStatus, type Prisma } from '@prisma/client';
 import { BUKAN_GANDA } from './ganda-saring';
-import { SARING_ALASAN, golonganAlasan, type SaringAlasan } from './alasan-tidak-lolos';
+import { cariAlasan, golonganTidakLolos, golonganUrut, kodeTidakLolos, labelAlasan } from './alasan-aturan';
+import { muatAlasan } from './alasan-db';
 import { prisma } from './prisma';
 import { bacaCorongRingkas, KOTAK_MASUK, ringkasTabCorong } from './hitung-tab';
 import { perluDitinjauDari, type PerluDitinjau } from './perlu-ditinjau';
 import { corongPenuhSekali, ringkasLowonganSekali, suratGagalSekali } from './baca-sekali';
 import { TAB_PERJALANAN, type KeadaanBaris, type TabLamaran } from './tahap';
 import { dataUji, emailTerusanHrd } from './data-uji';
-import { alasanMundur } from './alasan-mundur';
-import { offerDeclineReasonLabel } from './labels';
 import { hariKerjaSejak, tahunTanpaLibur } from './kalender-kerja';
 import { muatKalender } from './kalender-db';
 import { muatSatu } from './pengaturan-db';
@@ -73,7 +72,8 @@ export type RingkasanKandidat = {
      * digolongkan `golonganAlasan()` (sama dengan chip Progress rekrutmen).
      * Kosong untuk kelompok lain.
      */
-    perAlasan: { alasan: SaringAlasan; jumlah: number }[];
+    /** `label` = tulisan lengkap dari Pengaturan → Alasan (TANPA / SESI_DIBATALKAN: tulisan tetap). */
+    perAlasan: { alasan: string; label: string; jumlah: number }[];
     /**
      * E1 (audit 18 November 2026) — hanya kelompok MENGUNDURKAN_DIRI: "Menolak
      * tawaran" (penawaran DECLINED, T065) dipisah dari yang mengundurkan diri,
@@ -99,7 +99,7 @@ export async function bacaRingkasanKandidat(s: SaringKandidat, sekarang: Date = 
   const dari = awalPeriode(s.periode, sekarang);
   // Hari libur yang BERLAKU (database menang, berkas cadangan) — fitur #8.
   // Jam kerja & batas "diam" dari Pengaturan (3 Desember 2026); gagal dibaca = bawaan.
-  const [kalender, BATAS_DIAM] = await Promise.all([muatKalender().then((k) => k.k), muatSatu('BATAS_DIAM')]);
+  const [kalender, BATAS_DIAM, daftarAlasan] = await Promise.all([muatKalender().then((k) => k.k), muatSatu('BATAS_DIAM'), muatAlasan()]);
   // Saringan lowongan/departemen untuk SELURUH bagian.
   // Lamaran GANDA (27 Nov 2026) tidak dihitung di bagian mana pun — saringan ini dibawa
   // `where` ke seluruh kueri di bawah.
@@ -196,6 +196,7 @@ export async function bacaRingkasanKandidat(s: SaringKandidat, sekarang: Date = 
         tahapKeluar: true,
         tahapCadangan: true,
         alasanTidakLolos: true,
+        alasanTidakLolosKode: true,
         alasanMundur: true,
         testSession: { select: { status: true, progress: { select: { offerStatus: true, offerDeclineReason: true } } } },
         applicantName: true,
@@ -249,7 +250,7 @@ export async function bacaRingkasanKandidat(s: SaringKandidat, sekarang: Date = 
   for (const k of kotakIgnored) tabPer.set(k.id, 'TIDAK_LOLOS');
   let dataUjiDisaring = 0;
   const keluarHitung = new Map<string, Map<string | null, number>>();
-  const alasanHitung = new Map<SaringAlasan, number>();
+  const alasanHitung = new Map<string, number>();
   const mundurHitung = { MENOLAK_TAWARAN: new Map<string | null, number>(), MUNDUR: new Map<string | null, number>() };
   for (const r of keluarRows) {
     if (!s.sertakanUji && dataUji({ nama: r.applicantName, email: r.applicantEmail, lowongan: r.position?.name ?? null })) {
@@ -263,7 +264,7 @@ export async function bacaRingkasanKandidat(s: SaringKandidat, sekarang: Date = 
     m.set(tahap ?? null, (m.get(tahap ?? null) ?? 0) + 1);
     keluarHitung.set(k, m);
     if (k === 'TIDAK_LOLOS') {
-      const g = golonganAlasan(r.alasanTidakLolos, r.testSession?.status);
+      const g = golonganTidakLolos(kodeTidakLolos(r), r.testSession?.status);
       alasanHitung.set(g, (alasanHitung.get(g) ?? 0) + 1);
     }
     if (k === 'MENGUNDURKAN_DIRI') {
@@ -271,9 +272,9 @@ export async function bacaRingkasanKandidat(s: SaringKandidat, sekarang: Date = 
       const tolak = p?.offerStatus === 'DECLINED';
       const label = tolak
         ? p?.offerDeclineReason
-          ? offerDeclineReasonLabel[p.offerDeclineReason]
+          ? labelAlasan(daftarAlasan, 'TOLAK_TAWARAN', p.offerDeclineReason)
           : null
-        : (alasanMundur(r.alasanMundur)?.label ?? null);
+        : (cariAlasan(daftarAlasan, 'MUNDUR', r.alasanMundur)?.label ?? null);
       const m = mundurHitung[tolak ? 'MENOLAK_TAWARAN' : 'MUNDUR'];
       m.set(label, (m.get(label) ?? 0) + 1);
     }
@@ -285,7 +286,12 @@ export async function bacaRingkasanKandidat(s: SaringKandidat, sekarang: Date = 
       .sort((a, b) => (TAB_PERJALANAN.indexOf(a.tahap as never) + 99 * Number(a.tahap === null)) - (TAB_PERJALANAN.indexOf(b.tahap as never) + 99 * Number(b.tahap === null)));
     const perAlasan =
       kelompok === 'TIDAK_LOLOS'
-        ? SARING_ALASAN.map((alasan) => ({ alasan, jumlah: alasanHitung.get(alasan) ?? 0 }))
+        ? [...new Set([...golonganUrut(daftarAlasan), ...alasanHitung.keys()])]
+            .map((alasan) => ({
+              alasan,
+              label: alasan === 'TANPA' ? 'alasan tidak tercatat' : alasan === 'SESI_DIBATALKAN' ? 'Sesi dibatalkan' : (labelAlasan(daftarAlasan, 'TIDAK_LOLOS', alasan) ?? alasan),
+              jumlah: alasanHitung.get(alasan) ?? 0,
+            }))
             .filter((x) => x.jumlah > 0)
         : [];
     const rincianMundur =

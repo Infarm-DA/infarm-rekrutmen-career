@@ -2807,6 +2807,9 @@ model Application {
   /// pada yang mengundurkan diri; teks bebas lama tetap di `keluarAlasan`.
   /// Internal: tidak pernah masuk pesan ke kandidat.
   alasanTidakLolos    AlasanTidakLolos?  @map("alasan_tidak_lolos")
+  /// Kode Tidak lolos yang BUKAN nilai enum lama — alasan baru dari Pengaturan → Alasan
+  /// (3 Desember 2026). Dibaca `alasanTidakLolosKode ?? alasanTidakLolos` (`alasan-aturan.ts`).
+  alasanTidakLolosKode String?           @map("alasan_tidak_lolos_kode")
   /// Alasan MENGUNDURKAN DIRI sebagai kode (30 Oktober 2026, keputusan HRD 9h) —
   /// dari dropdown; daftarnya berkas `prisma/data/alasan-mundur.json`, jadi
   /// teks, bukan enum. Kosong pada baris lama; teks bebas lama tetap di
@@ -3196,6 +3199,26 @@ model HariLibur {
 /// (JAM_KERJA · BATAS_WAKTU · BATAS_DIAM), nilai JSONB diperiksa
 /// `src/lib/pengaturan-aturan.ts`. Tidak ada baris = nilai bawaan kode. Riwayat di
 /// `catatan_pengaturan` jenis PENGATURAN. Disunting admin di Pengaturan.
+/// Pengaturan → Alasan (3 Desember 2026): label diubah, alasan baru, atau nonaktif untuk
+/// satu (jenis, kode). Tanpa baris = daftar bawaan di kode. Kode tidak pernah dihapus.
+model AlasanPilihan {
+  id           String   @id @default(cuid())
+  /// TIDAK_LOLOS | MUNDUR | TOLAK_TAWARAN (`alasan-aturan.ts`).
+  jenis        String
+  kode         String
+  label        String
+  labelPendek  String?  @map("label_pendek")
+  catatanWajib Boolean  @default(false) @map("catatan_wajib")
+  aktif        Boolean  @default(true)
+  urut         Int      @default(0)
+  diubahOlehId String?  @map("diubah_oleh_id")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@unique([jenis, kode])
+  @@map("alasan_pilihan")
+}
+
 model Pengaturan {
   id           String   @id @default(cuid())
   kunci        String   @unique

@@ -2,12 +2,9 @@
 
 import { KELAS_ISIAN, KELAS_LABEL } from './Isian';
 import { KELAS_ISIAN_JENDELA, KELAS_ISIAN_KURANG } from './PolaJendela';
-import {
-  KODE_ALASAN_TIDAK_LOLOS,
-  LABEL_ALASAN_TIDAK_LOLOS,
-  type KodeAlasanTidakLolos,
-} from '@/lib/alasan-tidak-lolos';
+import { cariAlasan, pilihanAlasan } from '@/lib/alasan-aturan';
 import { Pilihan } from './Pilihan';
+import { useAlasan } from './AlasanKonteks';
 
 /**
  * Dropdown alasan tidak lolos (26 Oktober 2026, keputusan HRD) — SATU
@@ -25,6 +22,10 @@ import { Pilihan } from './Pilihan';
  * nama aksesibelnya (baris "Untuk semua kandidat" di tabel — judul kolomnya
  * sudah menyebut "Alasan"); `tanpaBantuan` = kalimat "Hanya untuk HRD" sudah
  * ditulis di kalimat inti bagiannya, jadi tidak diulang di bawah kotak.
+ *
+ * Sejak 3 Desember 2026 pilihannya dari Pengaturan → Alasan (`useAlasan()`): yang
+ * aktif saja; alasan bercatatan wajib menyebutnya di bawah kotak (server menolak
+ * tanpa catatan — `periksaPilihAlasan()`).
  */
 export function PilihAlasanTidakLolos({
   nilai,
@@ -34,14 +35,16 @@ export function PilihAlasanTidakLolos({
   tanpaLabel,
   tanpaBantuan,
 }: {
-  nilai: KodeAlasanTidakLolos | '';
-  ubah: (kode: KodeAlasanTidakLolos | '') => void;
+  nilai: string;
+  ubah: (kode: string) => void;
   id?: string;
   label?: string;
   tanpaLabel?: boolean;
   tanpaBantuan?: boolean;
 }) {
   const pola = Boolean(label);
+  const daftar = useAlasan();
+  const wajibCatatan = cariAlasan(daftar, 'TIDAK_LOLOS', nilai)?.catatanWajib ?? false;
   return (
     <div>
       {!tanpaLabel && (
@@ -53,7 +56,7 @@ export function PilihAlasanTidakLolos({
         id={id}
         value={nilai}
         aria-label={tanpaLabel ? label : undefined}
-        onChange={(e) => ubah(e.target.value as KodeAlasanTidakLolos | '')}
+        onChange={(e) => ubah(e.target.value)}
         className={
           pola
             ? `${KELAS_ISIAN_JENDELA} w-full ${tanpaLabel ? '' : 'mt-1'} ${nilai ? '' : KELAS_ISIAN_KURANG}`
@@ -61,13 +64,14 @@ export function PilihAlasanTidakLolos({
         }
       >
         <option value="">— Pilih alasan —</option>
-        {KODE_ALASAN_TIDAK_LOLOS.map((k) => (
-          <option key={k} value={k}>
-            {LABEL_ALASAN_TIDAK_LOLOS[k]}
+        {pilihanAlasan(daftar, 'TIDAK_LOLOS', nilai).map((a) => (
+          <option key={a.kode} value={a.kode}>
+            {a.label}
           </option>
         ))}
       </Pilihan>
       {!tanpaBantuan && <p className="mt-1 text-meta text-jendela-abu">Hanya untuk HRD. Tidak ikut ke pesan kandidat.</p>}
+      {wajibCatatan && <p className="mt-1 text-meta text-jendela-kurang">Alasan ini wajib disertai catatan.</p>}
     </div>
   );
 }

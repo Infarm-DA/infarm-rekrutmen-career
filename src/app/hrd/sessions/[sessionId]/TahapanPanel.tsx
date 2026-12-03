@@ -12,10 +12,11 @@ import type {
 import {
   formatRupiah,
   interviewOutcomeLabel,
-  offerDeclineReasonLabel,
   offerStatusLabel,
   onboardingStatusLabel,
 } from '@/lib/labels';
+import { labelAlasan } from '@/lib/alasan-aturan';
+import { useAlasan } from '../../_ui/AlasanKonteks';
 import { BagianHalaman, KELAS_KARTU_HALAMAN } from '../../_ui/PolaHalaman';
 import InfoTekan from '../../_ui/InfoTekan';
 import { kelasTombol } from '../../_ui/Tombol';
@@ -112,6 +113,7 @@ export type TahapanProps = {
 };
 
 export function TahapanPanel(p: TahapanProps) {
+  const daftarAlasan = useAlasan();
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -251,7 +253,7 @@ export function TahapanPanel(p: TahapanProps) {
                 ['Dijawab', p.offerRespondedAt],
                 [
                   'Alasan menolak',
-                  p.offerDeclineReason ? offerDeclineReasonLabel[p.offerDeclineReason] : null,
+                  p.offerDeclineReason ? labelAlasan(daftarAlasan, 'TOLAK_TAWARAN', p.offerDeclineReason) : null,
                 ],
                 ['Catatan', p.offerNote],
               ]}
@@ -336,7 +338,7 @@ export function TahapanPanel(p: TahapanProps) {
                     <option value="">— pilih —</option>
                     {ALASAN_TOLAK.map((a) => (
                       <option key={a} value={a}>
-                        {offerDeclineReasonLabel[a]}
+                        {labelAlasan(daftarAlasan, 'TOLAK_TAWARAN', a)}
                       </option>
                     ))}
                   </Pilihan>

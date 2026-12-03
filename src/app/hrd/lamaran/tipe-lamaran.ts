@@ -1,6 +1,5 @@
 // Pecahan dari LamaranList.tsx (30 November 2026) — isi dipindah apa adanya.
 import { type LamaranLain } from '@/lib/lamaran-ganda';
-import { type KodeAlasanTidakLolos, type SaringAlasan } from '@/lib/alasan-tidak-lolos';
 import { type BolehKeputusan, type PilihanPindahPsikotes, type PilihanTidakLolos } from '@/lib/tidak-lolos';
 import { type KeadaanBaris, type PaketTahap, type TabLamaran } from '@/lib/tahap';
 import { type LencanaPsikotes } from '@/lib/lencana-tes';
@@ -84,9 +83,9 @@ export type LamaranItem = {
   tahapKeluar: TabLamaran | null;
   keluarAlasan: string | null;
   /** Kode alasan tidak lolos (26 Oktober 2026); null pada baris lama. */
-  alasanTidakLolos: KodeAlasanTidakLolos | null;
+  alasanTidakLolos: string | null;
   /** Golongan untuk chip & Rincian — `golonganAlasan()`, sama dengan saringan server. */
-  golonganAlasan: SaringAlasan;
+  golonganAlasan: string;
   /** HRD sudah menyimpan Ubah data — tanda "cek nama" padam (26 Oktober 2026). */
   namaDicek: boolean;
   /** T05: nomor WhatsApp sama dengan lamaran aktif orang lain — peringatan, tidak memblokir. */

@@ -1,3 +1,4 @@
+import { LABEL_TOLAK_TAWARAN_BAWAAN } from './alasan-aturan';
 import type {
   AttemptStatus,
   HiringDecision,
@@ -73,14 +74,12 @@ export const offerStatusLabel: Record<OfferStatus, { text: string; cls: string }
   WITHDRAWN: { text: 'Penawaran ditarik', cls: 'bg-zinc-100 text-zinc-600' },
 };
 
-export const offerDeclineReasonLabel: Record<OfferDeclineReason, string> = {
-  SALARY: 'Gaji tidak sesuai',
-  LOCATION: 'Lokasi kerja',
-  OTHER_OFFER: 'Menerima tawaran lain',
-  FAMILY: 'Alasan keluarga',
-  ROLE_MISMATCH: 'Lingkup pekerjaan tidak sesuai',
-  OTHER: 'Lainnya',
-};
+/**
+ * Label BAWAAN menolak tawaran. Sejak 3 Desember 2026 yang tampil di layar dibaca
+ * dari Pengaturan → Alasan (`labelAlasan(daftar, 'TOLAK_TAWARAN', kode)`); satu
+ * sumber teks: `LABEL_TOLAK_TAWARAN_BAWAAN` di `alasan-aturan.ts`.
+ */
+export const offerDeclineReasonLabel = LABEL_TOLAK_TAWARAN_BAWAAN as Record<OfferDeclineReason, string>;
 
 export const onboardingStatusLabel: Record<OnboardingStatus, { text: string; cls: string }> = {
   SCHEDULED: { text: 'Tanggal masuk disepakati', cls: 'bg-zinc-100 text-zinc-600' },

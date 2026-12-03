@@ -90,7 +90,18 @@ export type JenisCatatan =
    * kunci (`JAM_KERJA`, `BATAS_WAKTU`, `BATAS_DIAM`); `sebelum`/`sesudah` = nilai utuh
    * (perubahan pertama: `sebelum` = nilai bawaan kode). Admin saja (`pengaturan-db.ts`).
    */
-  | 'PENGATURAN';
+  | 'PENGATURAN'
+  /**
+   * Pengaturan → Alasan (3 Desember 2026). Sasaran `JENIS:KODE`; `sebelum`/`sesudah` =
+   * isi alasan (label, label pendek, catatan wajib, aktif); tambah: `sebelum` null.
+   */
+  | 'ALASAN'
+  /**
+   * Template pesan → Surat internal (3 Desember 2026). Sasaran = jenis surat
+   * (JADWAL_INTERNAL, PEMBATALAN_INTERVIEW, HASIL_KE_USER); `sebelum`/`sesudah` = isi
+   * template (`sebelum` null = bawaan aplikasi).
+   */
+  | 'SURAT_INTERNAL';
 
 export async function catatPengaturan(
   tx: Prisma.TransactionClient,

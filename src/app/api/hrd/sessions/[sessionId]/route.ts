@@ -36,7 +36,8 @@ import { denganRiwayat } from '@/lib/riwayat-tahap';
 import { aturJejakKeputusan } from '@/lib/jejak-keluar';
 import { bolehTambahTesTeknisDiPsikotes, pesanKeputusanTerkunci, TAB_BOLEH_PUTUSKAN } from '@/lib/tahap';
 import { tabLamaranLabel } from '@/lib/labels';
-import { KODE_ALASAN_TIDAK_LOLOS, teksAlasanTidakLolos } from '@/lib/alasan-tidak-lolos';
+import { periksaPilihAlasan, teksAlasan } from '@/lib/alasan-aturan';
+import { muatAlasan } from '@/lib/alasan-db';
 import { keputusanHasilTes, PESAN_LOLOS_TES_TEKNIS, pilihTidakLolos } from '@/lib/tidak-lolos';
 import { bacaTabSatuLamaran, dasarTidakLolos } from '@/lib/hitung-tab';
 import { rebuildCandidateLink } from '@/lib/candidate-token';
@@ -172,8 +173,8 @@ const bodySchema = z.discriminatedUnion('action', [
     // null = mencabut keputusan yang sudah tercatat.
     decision: z.enum(['INTERVIEW', 'REJECTED', 'RESERVE']).nullable(),
     note: z.string().max(2000).optional(),
-    /** Wajib untuk REJECTED (26 Oktober 2026); `note` jadi catatan tambahan. */
-    alasanKode: z.enum(KODE_ALASAN_TIDAK_LOLOS).nullish(),
+    /** Wajib untuk REJECTED (26 Oktober 2026); `note` jadi catatan tambahan. Diperiksa terhadap Pengaturan → Alasan. */
+    alasanKode: z.string().min(1).max(60).nullish(),
   }),
   z.object({
     action: z.literal('SCHEDULE_INTERVIEW'),
@@ -291,7 +292,7 @@ const bodySchema = z.discriminatedUnion('action', [
     hasil: z.enum(['PASSED', 'FAILED', 'NEXT_ROUND', 'NO_SHOW']).nullable(),
     catatan: z.string().max(4000).optional(),
     /** Wajib untuk FAILED (26 Oktober 2026), bersama catatan pewawancara (`setHasilInterview`). */
-    alasanKode: z.enum(KODE_ALASAN_TIDAK_LOLOS).nullish(),
+    alasanKode: z.string().min(1).max(60).nullish(),
   }),
   /**
    * Tab Interview (9j, Tahap 4): tanda tidak hadir (bukan keputusan) dan
@@ -897,8 +898,13 @@ export async function POST(req: Request, props: { params: Promise<{ sessionId: s
         if (body.decision === 'REJECTED' && !body.alasanKode) {
           return NextResponse.json({ message: 'Alasan tidak lolos wajib dipilih.' }, { status: 400 });
         }
+        const daftarAlasan = await muatAlasan();
+        if (body.decision === 'REJECTED') {
+          const salah = periksaPilihAlasan(daftarAlasan, 'TIDAK_LOLOS', body.alasanKode, body.note);
+          if (salah) return NextResponse.json({ message: salah }, { status: 400 });
+        }
         const catatanKeputusan =
-          body.decision === 'REJECTED' && body.alasanKode ? teksAlasanTidakLolos(body.alasanKode, body.note) : body.note;
+          body.decision === 'REJECTED' && body.alasanKode ? teksAlasan(daftarAlasan, 'TIDAK_LOLOS', body.alasanKode, body.note) : body.note;
         // Riwayat tahap (M2a): keputusan dan tahap keluarnya satu transaksi
         // dengan barisnya. Surat penolakan menyusul sesudahnya.
         const session = await denganRiwayat({ sessionId: params.sessionId }, async (tx, riwayat) => {
@@ -1275,6 +1281,11 @@ export async function POST(req: Request, props: { params: Promise<{ sessionId: s
       }
 
       case 'INTERVIEW_OUTCOME': {
+        const daftarAlasanHasil = await muatAlasan();
+        if (body.hasil === 'FAILED') {
+          const salah = periksaPilihAlasan(daftarAlasanHasil, 'TIDAK_LOLOS', body.alasanKode, body.catatan);
+          if (salah) return NextResponse.json({ message: salah }, { status: 400 });
+        }
         await setHasilInterview({
           sessionId: params.sessionId,
           hasil: body.hasil,
@@ -1284,7 +1295,7 @@ export async function POST(req: Request, props: { params: Promise<{ sessionId: s
         });
         note = body.hasil
           ? `Hasil wawancara: ${hasilInterviewLabel[body.hasil]}.` +
-            (body.hasil === 'FAILED' && body.alasanKode ? ` Alasan: ${teksAlasanTidakLolos(body.alasanKode)}.` : '') +
+            (body.hasil === 'FAILED' && body.alasanKode ? ` Alasan: ${teksAlasan(daftarAlasanHasil, 'TIDAK_LOLOS', body.alasanKode)}.` : '') +
             (body.catatan?.trim() ? ` Catatan: ${body.catatan.trim()}` : '')
           : 'Mencabut catatan hasil wawancara.';
         payload = { interviewOutcome: body.hasil };

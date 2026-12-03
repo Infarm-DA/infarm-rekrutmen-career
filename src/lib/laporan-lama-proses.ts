@@ -7,8 +7,8 @@ import { dataUji } from './data-uji';
 import { sebutanLowongan } from './lowongan';
 import { tabLamaranLabel } from './labels';
 import { LABEL_SUMBER, type SumberLamaran } from './sumber-lamaran';
-import { LABEL_ALASAN_TIDAK_LOLOS } from './alasan-tidak-lolos';
-import { alasanMundur } from './alasan-mundur';
+import { cariAlasan, kodeTidakLolos, labelAlasan } from './alasan-aturan';
+import { muatAlasan } from './alasan-db';
 import type { TabLamaran } from './tahap';
 import { buatXlsx, type SelXlsx } from './xlsx-sederhana';
 import { jamKerjaAntara } from './kalender-kerja';
@@ -70,7 +70,7 @@ export async function bacaLamaProses(opsi: {
   const sekarang = opsi.sekarang ?? new Date();
   // Daftar libur yang BERLAKU (database menang, berkas cadangan) — dihitung ulang
   // setiap dibuka; kalimat "per {tanggal}" menyebut versi daftarnya.
-  const kal = await muatKalender();
+  const [kal, daftarAlasan] = await Promise.all([muatKalender(), muatAlasan()]);
   const k = kal.k;
   const apps = await prisma.application.findMany({
     // Lamaran GANDA tidak masuk laporan maupun Excel (27 Nov 2026).
@@ -78,7 +78,7 @@ export async function bacaLamaProses(opsi: {
     orderBy: { receivedAt: 'desc' },
     select: {
       id: true, applicantName: true, applicantEmail: true, source: true, receivedAt: true,
-      tahapKeluar: true, keluarPada: true, alasanTidakLolos: true, alasanMundur: true,
+      tahapKeluar: true, keluarPada: true, alasanTidakLolos: true, alasanTidakLolosKode: true, alasanMundur: true,
       position: { select: { name: true, jabatan: true, posisi: true, departemen: { select: { nama: true } } } },
       testSession: { select: { progress: { select: { onboardingJoinedOn: true } } } },
       riwayat: { where: { sumber: 'perkiraan' }, select: { id: true }, take: 1 },
@@ -135,7 +135,7 @@ export async function bacaLamaProses(opsi: {
       total: akhir ? satuDesimal(jamKerjaAntara(a.receivedAt, akhir, k)) : null,
       tahapSekarang,
       keluarDi: hasil === 'Keluar' && a.tahapKeluar ? (tabLamaranLabel[a.tahapKeluar as TabLamaran]?.text ?? a.tahapKeluar) : '',
-      alasan: hasil === 'Keluar' ? (a.alasanTidakLolos ? LABEL_ALASAN_TIDAK_LOLOS[a.alasanTidakLolos] : (alasanMundur(a.alasanMundur)?.label ?? a.alasanMundur ?? '')) : '',
+      alasan: hasil === 'Keluar' ? (kodeTidakLolos(a) ? (labelAlasan(daftarAlasan, 'TIDAK_LOLOS', kodeTidakLolos(a)) ?? '') : (cariAlasan(daftarAlasan, 'MUNDUR', a.alasanMundur)?.label ?? a.alasanMundur ?? '')) : '',
       hasil,
       riwayatJam: rw.length === 0 ? 'Tidak ada riwayat' : a.riwayat.length > 0 ? 'Perkiraan' : 'Tercatat',
       uji,

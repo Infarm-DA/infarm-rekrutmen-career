@@ -126,7 +126,7 @@ export function DecisionPanel({
    */
   const [tanyaCabut, setTanyaCabut] = useState(false);
   /** Alasan tidak lolos dari dropdown — wajib untuk "tidak lolos" (26 Oktober 2026). */
-  const [alasanKode, setAlasanKode] = useState<KodeAlasanTidakLolos | ''>('');
+  const [alasanKode, setAlasanKode] = useState<string>('');
   // Hasil pengiriman surat pemberitahuan, kalau keputusannya "tidak lolos".
   const [emailStatus, setEmailStatus] = useState<HasilKirim | null>(null);
 

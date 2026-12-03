@@ -118,6 +118,7 @@ export const ISI_LAMARAN = {
   keluarPada: true,
   keluarAlasan: true,
   alasanTidakLolos: true,
+  alasanTidakLolosKode: true,
   namaDicekPada: true,
   tahapCadangan: true,
   deliveries: SURAT_TERTAHAN_SELECT,

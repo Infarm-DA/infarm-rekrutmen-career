@@ -459,7 +459,7 @@ export default function TinjauHasilTes({
    * tanpa jendela kabar (sesi tanpa lamaran → DECIDE langsung). Kalau ada
    * jendela kabar (`tidakLolos`), alasannya dipilih di sana.
    */
-  const [alasanKode, setAlasanKode] = useState<KodeAlasanTidakLolos | ''>('');
+  const [alasanKode, setAlasanKode] = useState<string>('');
   /** Konfirmasi akhir "tidak lolos" jalur lama — yang sama dengan jendela Tidak lolos (9h). */
   const [tanyaTolak, setTanyaTolak] = useState(false);
   /** #9 (review lanjutan 2 Des 2026): penegasan "Pindahkan ke Interview", pola Offering. */

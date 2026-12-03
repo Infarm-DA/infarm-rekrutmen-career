@@ -15,9 +15,9 @@ import {
   type KandidatPemetaan,
   type OpsiLowongan,
 } from './PemilihLowonganKandidat';
-import { KODE_ALASAN_TIDAK_LOLOS, LABEL_ALASAN_TIDAK_LOLOS, type KodeAlasanTidakLolos } from '@/lib/alasan-tidak-lolos';
-import { alasanMundur, DAFTAR_ALASAN_MUNDUR, periksaAlasanMundur } from '@/lib/alasan-mundur';
-import { offerDeclineReasonLabel, tabLamaranLabel } from '@/lib/labels';
+import { cariAlasan, labelAlasan, periksaPilihAlasan, pilihanAlasan } from '@/lib/alasan-aturan';
+import { useAlasan } from './AlasanKonteks';
+import { tabLamaranLabel } from '@/lib/labels';
 import type { OfferDeclineReason } from '@prisma/client';
 import { bagiVersi, BATAS_EMAIL_SEKALI, pesanBatasEmail, periksaTemplateKiriman } from '@/lib/template-kiriman';
 import type { TabLamaran } from '@/lib/tahap';
@@ -102,15 +102,18 @@ export default function JendelaTidakLolos({
   /** Butir antrean WhatsApp — pemanggil memuat ulang antrean dari server (H7b). */
   onAntrean: (butir: ButirAntrean[]) => void;
 }) {
+  const daftarAlasan = useAlasan();
+  /** Catatan untuk alasan bercatatan wajib (Pengaturan → Alasan). */
+  const [catatanAlasan, setCatatanAlasan] = useState('');
   const [kabar, setKabar] = useState<'EMAIL' | 'WHATSAPP' | 'TIDAK'>(penolakanMenyala ? 'EMAIL' : 'TIDAK');
-  const [alasanKode, setAlasanKode] = useState<KodeAlasanTidakLolos | ''>('');
+  const [alasanKode, setAlasanKode] = useState<string>('');
   /**
    * Alasan per kandidat (keputusan 9g, 30 Oktober 2026): satu alasan untuk
    * semua, atau ditentukan per kandidat — yang diisi di baris kandidat menang
    * atas alasan untuk semua.
    */
-  const [alasanPer, setAlasanPer] = useState<Record<string, KodeAlasanTidakLolos | ''>>({});
-  const alasanUntuk = (id: string): KodeAlasanTidakLolos | '' => alasanPer[id] || alasanKode;
+  const [alasanPer, setAlasanPer] = useState<Record<string, string>>({});
+  const alasanUntuk = (id: string): string => alasanPer[id] || alasanKode;
   /**
    * T020: kandidat yang dikeluarkan di langkah "Periksa daftar" — tanpa kembali
    * dan mengisi ulang alasan & saluran. Aturan massal tetap mengikuti pilihan
@@ -243,7 +246,11 @@ export default function JendelaTidakLolos({
       : { tolak: [] as string[], peringatan: [] as string[] };
 
   const tanpaAlasan = kandidat.filter((k) => alasanUntuk(k.id) === '');
-  const alasanKosong = tanpaAlasan.length > 0 || belumDipetakan.length > 0;
+  // Alasan bercatatan wajib (Pengaturan → Alasan, 3 Desember 2026): isian catatan muncul,
+  // dan tanpa catatan tombolnya mati — server menolak juga (`periksaPilihAlasan`).
+  const perluCatatan = kandidat.some((k) => cariAlasan(daftarAlasan, 'TIDAK_LOLOS', alasanUntuk(k.id))?.catatanWajib);
+  const catatanGabung = [catatanTambahan, catatanAlasan.trim()].filter(Boolean).join(' — ');
+  const alasanKosong = tanpaAlasan.length > 0 || belumDipetakan.length > 0 || (perluCatatan && !catatanGabung);
   /** Hanya kalau surat benar-benar berangkat — yang dimatikan tidak memakan jatah. */
   const lewatBatasEmail = kabar === 'EMAIL' && penolakanMenyala && kandidat.length > BATAS_EMAIL_SEKALI;
 
@@ -300,7 +307,7 @@ export default function JendelaTidakLolos({
           alasanKode: alasanUntuk(k.id),
           // Server memeriksa aturan massal untuk permintaan bertanda ini (9g).
           ...(banyak ? { massal: true } : {}),
-          note: catatanTambahan || undefined,
+          note: catatanGabung || undefined,
           ...(pemetaan ? { positionId: posisiUntuk(k.id) || null } : {}),
           kabar,
           perihal: kabar === 'EMAIL' ? (p?.perihal ?? null) : null,
@@ -652,7 +659,7 @@ export default function JendelaTidakLolos({
                         value={alasanSendiri}
                         autoFocus={!alasanSendiri}
                         onChange={(e) => {
-                          const v = e.target.value as KodeAlasanTidakLolos | '';
+                          const v = e.target.value as string;
                           setAlasanPer((s) => ({ ...s, [k.id]: v }));
                           // Pilihan kosong = kembali ke "Sama seperti semua".
                           buka('alasan', k.id, Boolean(v));
@@ -662,9 +669,9 @@ export default function JendelaTidakLolos({
                         className={`${KELAS_ISIAN_JENDELA} w-full ${alasanUntuk(k.id) === '' ? KELAS_ISIAN_KURANG : ''}`}
                       >
                         <option value="">Sama seperti semua</option>
-                        {KODE_ALASAN_TIDAK_LOLOS.map((kode) => (
-                          <option key={kode} value={kode}>
-                            {LABEL_ALASAN_TIDAK_LOLOS[kode]}
+                        {pilihanAlasan(daftarAlasan, 'TIDAK_LOLOS', alasanSendiri).map((a) => (
+                          <option key={a.kode} value={a.kode}>
+                            {a.label}
                           </option>
                         ))}
                       </Pilihan>
@@ -715,6 +722,21 @@ export default function JendelaTidakLolos({
                 <PilihAlasanTidakLolos nilai={alasanKode} ubah={setAlasanKode} label="Alasan tidak lolos" tanpaBantuan />
               </div>
             </>
+          )}
+          {perluCatatan && (
+            <label className="mt-3 block">
+              <span className="text-isi font-medium text-jendela-teks">
+                Catatan {catatanTambahan ? '(tambahan)' : ''} <span className="text-jendela-merah">*</span>
+              </span>
+              <textarea
+                value={catatanAlasan}
+                onChange={(e) => setCatatanAlasan(e.target.value)}
+                rows={2}
+                disabled={sibuk}
+                className={`${KELAS_AREA_JENDELA} mt-1 w-full ${catatanGabung ? '' : KELAS_ISIAN_KURANG}`}
+              />
+              <Info className="m-0 mt-1">Alasan yang dipilih wajib disertai catatan. Tidak dikirim ke kandidat.</Info>
+            </label>
           )}
           {catatanTambahan && (
             <div className="mt-3 rounded-xl bg-jendela-latar px-3 py-2.5 text-isi text-jendela-isi">
@@ -877,7 +899,7 @@ export function KonfirmasiTidakLolos({
   /** T020: keluarkan satu kandidat dari daftar (hanya kalau lebih dari satu). */
   keluarkan?: (id: string) => void;
   kandidat: { id: string; nama: string; email: string | null }[];
-  alasanUntuk: (id: string) => KodeAlasanTidakLolos | '';
+  alasanUntuk: (id: string) => string;
   kabar: KabarTidakLolos;
   penolakanMenyala: boolean;
   /** Tab kandidatnya; kosong = tidak diketahui (sesi tanpa lamaran). */
@@ -889,6 +911,7 @@ export function KonfirmasiTidakLolos({
   error: string | null;
   tanyaHentikan?: React.ReactNode;
 }) {
+  const daftarAlasan = useAlasan();
   const n = kandidat.length;
   const saluranUntuk = (k: { email: string | null }) => kabarTidakLolosUntuk(kabar, penolakanMenyala, Boolean(k.email));
   const kelompok = peringatanTidakLolos({
@@ -967,7 +990,7 @@ export function KonfirmasiTidakLolos({
                       </span>
                     )}
                   </td>
-                  <td className="px-3 py-2 text-jendela-teks">{kode ? LABEL_ALASAN_TIDAK_LOLOS[kode] : '—'}</td>
+                  <td className="px-3 py-2 text-jendela-teks">{kode ? labelAlasan(daftarAlasan, 'TIDAK_LOLOS', kode) : '—'}</td>
                   <td className="px-3 py-2 text-jendela-teks">{sebutanKabar(k)}</td>
                 </tr>
               );
@@ -1014,7 +1037,7 @@ export function JendelaKonfirmasiTidakLolos({
   onLanjut,
 }: {
   kandidat: { id: string; nama: string; email: string | null };
-  alasanKode: KodeAlasanTidakLolos | '';
+  alasanKode: string;
   tahap: TabLamaran | null;
   penolakanMenyala: boolean;
   catatanTambahan: string;
@@ -1083,8 +1106,9 @@ export function JendelaMundur({
   const label = tabLamaranLabel[tahap as keyof typeof tabLamaranLabel]?.text ?? tahap;
   // Alasan dropdown wajib (keputusan 9h, 30 Oktober 2026) — pemeriksa yang SAMA
   // dengan server; "Lainnya" wajib catatan.
-  const salah = periksaAlasanMundur(alasanKode, alasan);
-  const catatanWajib = alasanMundur(alasanKode)?.catatanWajib ?? false;
+  const daftarAlasan = useAlasan();
+  const salah = periksaPilihAlasan(daftarAlasan, 'MUNDUR', alasanKode, alasan);
+  const catatanWajib = cariAlasan(daftarAlasan, 'MUNDUR', alasanKode)?.catatanWajib ?? false;
 
   async function jalankan() {
     setSibuk(true);
@@ -1150,7 +1174,7 @@ export function JendelaMundur({
             className={`${KELAS_ISIAN_JENDELA} mt-1.5 w-full ${alasanKode ? '' : KELAS_ISIAN_KURANG}`}
           >
             <option value="">— Pilih alasan —</option>
-            {DAFTAR_ALASAN_MUNDUR.map((a) => (
+            {pilihanAlasan(daftarAlasan, 'MUNDUR', alasanKode).map((a) => (
               <option key={a.kode} value={a.kode}>
                 {a.label}
               </option>
@@ -1197,6 +1221,7 @@ export function JendelaTolakTawaran({
   tutup: () => void;
   selesai: (kabar: string) => void;
 }) {
+  const daftarAlasan = useAlasan();
   const [alasanTolak, setAlasanTolak] = useState<OfferDeclineReason | ''>('');
   const [catatan, setCatatan] = useState('');
   const [sibuk, setSibuk] = useState(false);
@@ -1256,7 +1281,7 @@ export function JendelaTolakTawaran({
             <option value="">— Pilih alasan —</option>
             {ALASAN_TOLAK_TAWARAN.map((a) => (
               <option key={a} value={a}>
-                {offerDeclineReasonLabel[a]}
+                {labelAlasan(daftarAlasan, 'TOLAK_TAWARAN', a)}
               </option>
             ))}
           </select>

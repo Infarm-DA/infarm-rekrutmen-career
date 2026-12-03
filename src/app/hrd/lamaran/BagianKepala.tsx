@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { IconCari } from '../_ui/Icons';
 import { KELAS_PERINGATAN } from '../_ui/KotakPeringatan';
-import { LABEL_SARING_ALASAN, SARING_ALASAN } from '@/lib/alasan-tidak-lolos';
+import { golonganUrut, labelGolongan } from '@/lib/alasan-aturan';
+import { useAlasan } from '../_ui/AlasanKonteks';
 import { hapusCatatanKirim } from '../_ui/catatan-kirim';
 import { satuLowonganSaja } from '@/lib/hasil-user';
 import { KEADAAN_BERCHIP, KEADAAN_BERCHIP_INTERVIEW, PESAN_TAUTAN_TEKNIS_LAMA, type TabLamaran } from '@/lib/tahap';
@@ -26,6 +27,8 @@ import { LABEL_KEADAAN_INTERVIEW, tanggalPendekWib } from './SelStatus';
 import { MASSAL_TAB, TABS, TERTUTUP, gabungTujuan, kataPindah, prescreeningLewatWa, tujuanLanjut, tujuanLolosTes } from './aturan-baris';
 
 export function gambarBagianKepala(k: KonteksLamaran) {
+  // Dipanggil tanpa syarat di setiap render LamaranList, jadi hook di sini aman (urutan tetap).
+  const daftarAlasan = useAlasan();
   // Posisi = urutan tuple di useLamaranList(); yang bertanda komentar tidak dipakai bagian ini.
   const [
     posisiTersedia,
@@ -766,10 +769,12 @@ export function gambarBagianKepala(k: KonteksLamaran) {
               label="Alasan"
               nilai={alasanDipilih}
               semua={`Semua alasan ${jumlah(tab)}`}
-              opsi={SARING_ALASAN.filter((k) => perAlasan[k] > 0 || alasanDipilih === k).map((k) => ({
-                nilai: k,
-                teks: `${LABEL_SARING_ALASAN[k]} ${perAlasan[k]}`,
-              }))}
+              opsi={golonganUrut(daftarAlasan)
+                .filter((k) => (perAlasan[k] ?? 0) > 0 || alasanDipilih === k)
+                .map((k) => ({
+                  nilai: k,
+                  teks: `${labelGolongan(daftarAlasan, k)} ${perAlasan[k] ?? 0}`,
+                }))}
               onUbah={(v) => {
                 setPilih([]);
                 pindah(alamatDengan({ alasan: v, hal: 1 }));

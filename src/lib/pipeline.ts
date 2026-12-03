@@ -14,7 +14,8 @@ import { bersihkanKeluarSesi, catatKeluarSesi } from './jejak-keluar';
 import { awalHariWib } from './kalender';
 import type { KeadaanRiwayat } from './riwayat-aturan';
 import type { TabLamaran } from './tahap';
-import { teksAlasanTidakLolos } from './alasan-tidak-lolos';
+import { teksAlasan } from './alasan-aturan';
+import { muatAlasan } from './alasan-db';
 import { SELECT_TIDAK_HADIR, tidakHadirSesi } from './hitung-tab';
 import {
   PESAN_TAWARAN_BELUM_DIKIRIM,
@@ -45,7 +46,7 @@ function tulisProgress<T>(
     keluar: boolean;
     alasan?: string | null;
     /** Kode alasan tidak lolos (26 Oktober 2026) — hanya untuk hasil interview "tidak lolos". */
-    kode?: AlasanTidakLolos | null;
+    kode?: string | null;
     /** Dijalankan DI BAWAH kunci baris lamaran, sebelum apa pun ditulis. */
     syarat?: (tx: Prisma.TransactionClient, sebelum: ReadonlyMap<string, { tab: TabLamaran }>) => Promise<void>;
   },
@@ -135,7 +136,7 @@ export async function setHasilInterview(args: {
    * Alasan tidak lolos dari dropdown — WAJIB untuk FAILED (26 Oktober 2026,
    * keputusan HRD), DI SAMPING catatan pewawancara yang juga tetap wajib.
    */
-  alasanKode?: AlasanTidakLolos | null;
+  alasanKode?: string | null;
   olehId: string;
   syarat?: (tx: Prisma.TransactionClient, sebelum: ReadonlyMap<string, { tab: TabLamaran }>) => Promise<void>;
 }) {
@@ -192,7 +193,7 @@ export async function setHasilInterview(args: {
       olehId,
       statusSama: (sesi.progress?.interviewOutcome ?? null) === hasil,
       keluar: keadaan === 'tidak_lolos',
-      alasan: kode ? teksAlasanTidakLolos(kode, alasan) : alasan,
+      alasan: kode ? teksAlasan(await muatAlasan(), 'TIDAK_LOLOS', kode, alasan) : alasan,
       kode,
       syarat: args.syarat,
     },

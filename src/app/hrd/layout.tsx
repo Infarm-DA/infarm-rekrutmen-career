@@ -18,6 +18,9 @@ import { tahunPunyaLibur } from '@/lib/kalender-db';
 import { muatPengaturan } from '@/lib/pengaturan-db';
 import { BAWAAN } from '@/lib/pengaturan-aturan';
 import { PemasokBatasWaktu } from './_ui/BatasWaktuKonteks';
+import { PemasokAlasan } from './_ui/AlasanKonteks';
+import { muatAlasan } from '@/lib/alasan-db';
+import { BAWAAN_ALASAN } from '@/lib/alasan-aturan';
 
 export default async function HrdLayout({ children }: { children: React.ReactNode }) {
   /**
@@ -48,9 +51,10 @@ export default async function HrdLayout({ children }: { children: React.ReactNod
    */
   // Ketiganya bersamaan; `tahunLibur` = tahun yang sudah punya daftar hari libur (pengingat Desember, fitur #8).
   // `batasWaktu` = Pengaturan → Batas waktu (angka pertama di jendela kirim); gagal dibaca = bawaan.
-  const [suratGagal, perluDitinjau, tahunLibur, batasWaktu] = pengguna
-    ? await Promise.all([suratGagalSekali(), hitungPerluDitinjau(), tahunPunyaLibur(), muatPengaturan().then((p) => p.BATAS_WAKTU)])
-    : [0, 0, [] as string[], BAWAAN.BATAS_WAKTU];
+  // `daftarAlasan` = Pengaturan → Alasan (dropdown & label di peramban); gagal dibaca = bawaan.
+  const [suratGagal, perluDitinjau, tahunLibur, batasWaktu, daftarAlasan] = pengguna
+    ? await Promise.all([suratGagalSekali(), hitungPerluDitinjau(), tahunPunyaLibur(), muatPengaturan().then((p) => p.BATAS_WAKTU), muatAlasan()])
+    : [0, 0, [] as string[], BAWAAN.BATAS_WAKTU, BAWAAN_ALASAN];
 
   /**
    * Menu disusun di sini, bukan di dalam komponen Nav, supaya menu khusus admin
@@ -210,7 +214,9 @@ export default async function HrdLayout({ children }: { children: React.ReactNod
         <PengingatLibur tahunAda={tahunLibur} admin={pengguna.role === UserRole.ADMIN} />
       </div>
       <main className={`${KELAS_WADAH} pb-10 pt-6`}>
-        <PemasokBatasWaktu nilai={batasWaktu}>{children}</PemasokBatasWaktu>
+        <PemasokBatasWaktu nilai={batasWaktu}>
+          <PemasokAlasan nilai={daftarAlasan}>{children}</PemasokAlasan>
+        </PemasokBatasWaktu>
       </main>
       <NotifikasiKirim />
     </div>

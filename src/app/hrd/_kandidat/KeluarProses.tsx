@@ -1,4 +1,3 @@
-import { LABEL_ALASAN_TIDAK_LOLOS } from '@/lib/alasan-tidak-lolos';
 import { tabLamaranLabel } from '@/lib/labels';
 import type { RingkasanKandidat } from '@/lib/ringkasan-kandidat';
 import type { TabLamaran } from '@/lib/tahap';
@@ -44,8 +43,9 @@ const GAYA = {
   CADANGAN: { kotak: 'border-soil-100 bg-soil-100 text-soil-700', bilah: 'bg-soil-600', judul: 'Cadangan', ket: 'ditahan untuk dipertimbangkan lagi' },
 } as const;
 
-function labelAlasanTidakLolos(a: Keluar['perAlasan'][number]['alasan']): string {
-  return a === 'TANPA' ? 'alasan tidak tercatat' : a === 'SESI_DIBATALKAN' ? 'Sesi dibatalkan' : LABEL_ALASAN_TIDAK_LOLOS[a];
+/** Tulisan alasan dari server (Pengaturan → Alasan, 3 Desember 2026). */
+function labelAlasanTidakLolos(a: Keluar['perAlasan'][number]): string {
+  return a.label;
 }
 
 /** Daftar berperingkat: label · jumlah · persen, dengan bilah tipis. */
@@ -125,7 +125,7 @@ function Kartu({ k, totalKeluar }: { k: Keluar; totalKeluar: number }) {
               judul="Alasan"
               total={k.total}
               bilah={g.bilah}
-              baris={k.perAlasan.map((x) => ({ label: labelAlasanTidakLolos(x.alasan), jumlah: x.jumlah, redup: x.alasan === 'TANPA' }))}
+              baris={k.perAlasan.map((x) => ({ label: labelAlasanTidakLolos(x), jumlah: x.jumlah, redup: x.alasan === 'TANPA' }))}
             />
           )}
           {k.kelompok === 'MENGUNDURKAN_DIRI' &&
@@ -189,7 +189,7 @@ export function KeluarProses({
             )}
             {alasanTeratas && (
               <>
-                {' '}Alasan tidak lolos terbanyak: <strong>{labelAlasanTidakLolos(alasanTeratas.alasan)}</strong> ({alasanTeratas.jumlah}).
+                {' '}Alasan tidak lolos terbanyak: <strong>{labelAlasanTidakLolos(alasanTeratas)}</strong> ({alasanTeratas.jumlah}).
               </>
             )}
           </p>

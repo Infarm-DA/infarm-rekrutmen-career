@@ -17,7 +17,6 @@ import type { PenerimaSurat } from '../_ui/KonfirmasiKirim';
 import type { KandidatPemetaan } from '../_ui/PemilihLowonganKandidat';
 import { perluCekNama } from '@/lib/cek-nama';
 import { PeringatanCekNama } from '../_ui/PeringatanCekNama';
-import { type SaringAlasan } from '@/lib/alasan-tidak-lolos';
 import { type Antrean, type ButirAntrean } from '../_ui/JendelaKirim';
 import { bacaCatatanKirim, type CatatanKirim } from '../_ui/catatan-kirim';
 import { adaKirimanTersimpan, akhiriLacak, bacaKiriman, harusBerhentiLacak, majukanLacak, mulaiLacak } from '../_ui/kiriman-berjalan';
@@ -154,9 +153,9 @@ export type PropsLamaranList = {
   perLencana?: Record<LencanaPsikotes, number> | null;
   lencanaDipilih?: LencanaPsikotes | null;
   /** Angka per alasan tidak lolos (26 Oktober 2026) — tab Tidak lolos saja, dari server. */
-  perAlasan: Record<SaringAlasan, number> | null;
+  perAlasan: Record<string, number> | null;
   /** Saringan alasan yang sedang dipilih, dari alamat `?alasan=`. */
-  alasanDipilih: SaringAlasan | null;
+  alasanDipilih: string | null;
   /**
    * Sesi tes yang tidak punya lamaran sama sekali — dibuat langsung dari halaman
    * Kandidat. Orang-orang itu tidak muncul di halaman ini, dan itu harus
@@ -665,7 +664,7 @@ export function useLamaranList(props: PropsLamaranList) {
     /** Chip lencana tab "Psikotes & Tes teknis" (9i Tahap 7). `null` = Semua. */
     lencana?: LencanaPsikotes | null;
     /** Saringan alasan tidak lolos (26 Oktober 2026). `null` = Semua. */
-    alasan?: SaringAlasan | null;
+    alasan?: string | null;
   }) => {
     const q = new URLSearchParams();
     /**

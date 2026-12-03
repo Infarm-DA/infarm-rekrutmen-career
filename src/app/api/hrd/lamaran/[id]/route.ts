@@ -43,8 +43,8 @@ import { periksaAlasan } from '@/lib/norma';
 import { tinjauJawaban } from '@/lib/screening-link';
 import { ScreeningError } from '@/lib/screening-store';
 import { bolehBatalMundur, bolehCadangan, bolehPindahPsikotes, bolehTidakLolosMassal, pilihTidakLolos } from '@/lib/tidak-lolos';
-import { KODE_ALASAN_TIDAK_LOLOS, teksAlasanTidakLolos } from '@/lib/alasan-tidak-lolos';
-import { periksaAlasanMundur, teksAlasanMundur } from '@/lib/alasan-mundur';
+import { kolomAlasanTidakLolos, periksaPilihAlasan, teksAlasan } from '@/lib/alasan-aturan';
+import { muatAlasan } from '@/lib/alasan-db';
 import { putuskanPrescreeningWa, PrescreeningWaError } from '@/lib/prescreening-wa';
 import type { HasilKirim } from '@/lib/mailer';
 import { emailKandidat } from '@/lib/profil-kandidat';
@@ -77,7 +77,9 @@ const kabarPenolakan = {
    * keputusan HRD). `note` sekarang catatan TAMBAHAN — dari kotak catatan
    * jendela tinjauan — dan boleh kosong.
    */
-  alasanKode: z.enum(KODE_ALASAN_TIDAK_LOLOS),
+  // Kode dari Pengaturan → Alasan (3 Desember 2026): diperiksa terhadap daftar gabungan
+  // (aktif, catatan wajib) di handler — `periksaPilihAlasan()`, sama dengan layar.
+  alasanKode: z.string().min(1).max(60),
   /**
    * Bagian dari aksi massal (keputusan 9g, 30 Oktober 2026). Server memeriksa
    * aturan massal (`bolehTidakLolosMassal()`) — panggilan langsung tidak
@@ -560,7 +562,10 @@ export async function POST(req: Request, props: { params: Promise<{ id: string }
         // Alasan = KODE dari dropdown, wajib di semua jalur (26 Oktober 2026,
         // keputusan HRD — dijaga zod). Teks yang diteruskan ke kolom catatan
         // lama = label + catatan tambahan, jadi tidak pernah kosong.
-        const alasan = teksAlasanTidakLolos(body.alasanKode, body.note);
+        const daftarAlasan = await muatAlasan();
+        const salahAlasanTl = periksaPilihAlasan(daftarAlasan, 'TIDAK_LOLOS', body.alasanKode, body.note);
+        if (salahAlasanTl) return NextResponse.json({ message: salahAlasanTl }, { status: 400 });
+        const alasan = teksAlasan(daftarAlasan, 'TIDAK_LOLOS', body.alasanKode, body.note);
 
         // Yang gugur di Inbox WAJIB dipetakan ke lowongan (26 Oktober 2026),
         // sama seperti Lolos CV — dijaga di sini juga, bukan cuma di layar.
@@ -664,7 +669,7 @@ export async function POST(req: Request, props: { params: Promise<{ id: string }
           }
           await tx.application.update({
             where: { id: lamaran.id },
-            data: { tahapKeluar, keluarPada: new Date(), keluarAlasan: alasan, alasanTidakLolos: body.alasanKode },
+            data: { tahapKeluar, keluarPada: new Date(), keluarAlasan: alasan, ...kolomAlasanTidakLolos(body.alasanKode) },
           });
           await riwayat.catat({ keadaan: 'tidak_lolos', olehId: user.id, testSessionId: lamaran.testSessionId });
         });
@@ -982,9 +987,10 @@ export async function POST(req: Request, props: { params: Promise<{ id: string }
           }
         }
         // Alasan dropdown wajib (9h) — aturan yang sama dengan layar.
-        const salahAlasan = periksaAlasanMundur(body.alasanKode, body.alasan);
+        const daftarMundur = await muatAlasan();
+        const salahAlasan = periksaPilihAlasan(daftarMundur, 'MUNDUR', body.alasanKode, body.alasan);
         if (salahAlasan) return NextResponse.json({ message: salahAlasan }, { status: 400 });
-        const alasanMundurTeks = teksAlasanMundur(body.alasanKode, body.alasan);
+        const alasanMundurTeks = teksAlasan(daftarMundur, 'MUNDUR', body.alasanKode, body.alasan);
         await denganRiwayat({ lamaranId: lamaran.id }, async (tx, riwayat) => {
           await jagaDariTab(tx, riwayat.sebelum);
           await tx.application.update({

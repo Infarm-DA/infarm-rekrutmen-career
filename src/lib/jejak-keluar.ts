@@ -19,7 +19,8 @@
  *   `tahapCadangan` bersama status ON_HOLD. Jadi menulisnya tidak menggeser
  *   baris riwayat.
  */
-import { ApplicationStatus, type AlasanTidakLolos } from '@prisma/client';
+import { ApplicationStatus } from '@prisma/client';
+import { kolomAlasanTidakLolos } from './alasan-aturan';
 import type { Pencatat, Tx } from './riwayat-tahap';
 
 type Sebelum = Pencatat['sebelum'];
@@ -35,14 +36,14 @@ export async function catatKeluarSesi(
   tx: Tx,
   sebelum: Sebelum,
   alasan: string | null,
-  kode: AlasanTidakLolos | null = null,
+  kode: string | null = null,
 ): Promise<void> {
   const pada = new Date();
   for (const [id, asal] of sebelum) {
     if (TAB_TERTUTUP.has(asal.tab)) continue;
     await tx.application.updateMany({
       where: { id, status: ApplicationStatus.LINKED },
-      data: { tahapKeluar: asal.tab, keluarPada: pada, keluarAlasan: alasan?.trim() || null, alasanTidakLolos: kode },
+      data: { tahapKeluar: asal.tab, keluarPada: pada, keluarAlasan: alasan?.trim() || null, ...kolomAlasanTidakLolos(kode) },
     });
   }
 }
@@ -53,7 +54,7 @@ export async function bersihkanKeluarSesi(tx: Tx, sebelum: Sebelum): Promise<voi
   if (!ids.length) return;
   await tx.application.updateMany({
     where: { id: { in: ids }, status: ApplicationStatus.LINKED, tahapKeluar: { not: null } },
-    data: { tahapKeluar: null, keluarPada: null, keluarAlasan: null, alasanTidakLolos: null },
+    data: { tahapKeluar: null, keluarPada: null, keluarAlasan: null, ...kolomAlasanTidakLolos(null) },
   });
 }
 
@@ -87,7 +88,7 @@ export async function aturJejakKeputusan(
   sebelum: Sebelum,
   keputusan: 'INTERVIEW' | 'RESERVE' | 'REJECTED' | null,
   alasan: string | null,
-  kode: AlasanTidakLolos | null = null,
+  kode: string | null = null,
 ): Promise<void> {
   const ids = [...sebelum.keys()];
   if (keputusan === 'REJECTED') {

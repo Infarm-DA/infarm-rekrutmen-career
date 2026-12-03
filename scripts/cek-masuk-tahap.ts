@@ -37,6 +37,22 @@ import { BATAS_GAGAL_EMAIL, BATAS_GAGAL_IP, ipKlien, loginDitahan, PESAN_LOGIN_D
 import { catatanSunting, periksaSunting, ringkasPerubahan } from '../src/lib/lamaran-sunting';
 import { bacaKataCari } from '../src/lib/cari-lamaran';
 import { DAFTAR_ALASAN_MUNDUR, periksaAlasanMundur, teksAlasanMundur } from '../src/lib/alasan-mundur';
+import { teksAlasanTidakLolos } from '../src/lib/alasan-tidak-lolos';
+import {
+  gabungAlasan,
+  golonganUrut,
+  kodeBaru,
+  kodeTidakLolos,
+  kolomAlasanTidakLolos,
+  labelAlasan,
+  labelGolongan,
+  periksaIsianAlasan,
+  periksaPilihAlasan,
+  pilihanAlasan,
+  ringkasUbahAlasan,
+  teksAlasan,
+  type BarisAlasan,
+} from '../src/lib/alasan-aturan';
 import {
   LABEL_SUMBER,
   SUMBER_PILIHAN,
@@ -601,6 +617,50 @@ console.log('\nPencarian kandidat (F1)');
   sama('nomor +62 813 2222 → 8132222', bacaKataCari('+62 813 2222')?.angka, '8132222');
   sama('nomor terlalu pendek (3 angka) tidak dicari sebagai nomor', bacaKataCari('081')?.angka, null);
   sama('email tetap pencarian teks', bacaKataCari('budi@contoh')?.angka, null);
+}
+
+console.log('\nPengaturan → Alasan (3 Desember 2026):');
+{
+  const bawaan = gabungAlasan([]);
+  // Tanpa baris = daftar sekarang, apa adanya.
+  sama('bawaan Tidak lolos = 3 alasan lama', bawaan.TIDAK_LOLOS.map((a) => [a.kode, a.label, a.labelPendek, a.catatanWajib, a.aktif]), [
+    ['TEKNIS_BELUM_SESUAI', 'Teknis atau pengalaman belum sesuai kebutuhan', 'Teknis/pengalaman', false, true],
+    ['PERNAH_MENDAFTAR', 'Pernah mendaftar dan belum sesuai kebutuhan', 'Pernah mendaftar', false, true],
+    ['BERKAS_TIDAK_LENGKAP', 'Berkas tidak lengkap', 'Berkas tidak lengkap', false, true],
+  ]);
+  sama('bawaan Mundur = berkas JSON', bawaan.MUNDUR.map((a) => [a.kode, a.label, a.catatanWajib]), DAFTAR_ALASAN_MUNDUR.map((a) => [a.kode, a.label, a.catatanWajib]));
+  sama('bawaan Menolak tawaran = label lama', bawaan.TOLAK_TAWARAN.map((a) => a.label), ['Gaji tidak sesuai', 'Lokasi kerja', 'Menerima tawaran lain', 'Alasan keluarga', 'Lingkup pekerjaan tidak sesuai', 'Lainnya']);
+  sama('teks alasan bawaan = teks lama (Tidak lolos)', teksAlasan(bawaan, 'TIDAK_LOLOS', 'BERKAS_TIDAK_LENGKAP', 'kurang KTP'), teksAlasanTidakLolos('BERKAS_TIDAK_LENGKAP', 'kurang KTP'));
+  sama('teks alasan bawaan = teks lama (Mundur)', teksAlasan(bawaan, 'MUNDUR', 'JADWAL', 'shift'), teksAlasanMundur('JADWAL', 'shift'));
+  const b = (x: Partial<BarisAlasan> & { kode: string }): BarisAlasan => ({ jenis: 'TIDAK_LOLOS', label: x.kode, labelPendek: null, catatanWajib: false, aktif: true, urut: 0, ...x });
+  const d = gabungAlasan([
+    b({ kode: 'BERKAS_TIDAK_LENGKAP', label: 'Berkas tidak lengkap atau tidak sesuai syarat', labelPendek: 'Berkas tidak lengkap' }),
+    b({ kode: 'TIDAK_SESUAI_BUDAYA', label: 'Tidak sesuai budaya kerja', labelPendek: 'Budaya kerja', catatanWajib: true, urut: 3 }),
+    b({ kode: 'PERNAH_MENDAFTAR', label: 'Pernah mendaftar dan belum sesuai kebutuhan', labelPendek: 'Pernah mendaftar', aktif: false }),
+    { jenis: 'TOLAK_TAWARAN', kode: 'SALARY', label: 'Gaji kurang', labelPendek: 'x', catatanWajib: true, aktif: false, urut: 0 },
+  ]);
+  sama('label diubah menimpa bawaan, urutan tetap', d.TIDAK_LOLOS.map((a) => a.kode), ['TEKNIS_BELUM_SESUAI', 'PERNAH_MENDAFTAR', 'BERKAS_TIDAK_LENGKAP', 'TIDAK_SESUAI_BUDAYA']);
+  sama('lamaran lama ikut label baru', labelAlasan(d, 'TIDAK_LOLOS', 'BERKAS_TIDAK_LENGKAP'), 'Berkas tidak lengkap atau tidak sesuai syarat');
+  sama('nonaktif hilang dari pilihan', pilihanAlasan(d, 'TIDAK_LOLOS').map((a) => a.kode), ['TEKNIS_BELUM_SESUAI', 'BERKAS_TIDAK_LENGKAP', 'TIDAK_SESUAI_BUDAYA']);
+  sama('… kecuali yang sedang terpilih', pilihanAlasan(d, 'TIDAK_LOLOS', 'PERNAH_MENDAFTAR').length, 4);
+  sama('nonaktif: baris lama tetap tampil label', labelAlasan(d, 'TIDAK_LOLOS', 'PERNAH_MENDAFTAR'), 'Pernah mendaftar dan belum sesuai kebutuhan');
+  benar('nonaktif ditolak sebagai pilihan baru (server)', periksaPilihAlasan(d, 'TIDAK_LOLOS', 'PERNAH_MENDAFTAR', null) !== null);
+  benar('alasan baru catatan wajib: tanpa catatan ditolak', periksaPilihAlasan(d, 'TIDAK_LOLOS', 'TIDAK_SESUAI_BUDAYA', '  ') !== null);
+  benar('… dengan catatan sah', periksaPilihAlasan(d, 'TIDAK_LOLOS', 'TIDAK_SESUAI_BUDAYA', 'ok') === null);
+  benar('kode karangan ditolak', periksaPilihAlasan(d, 'TIDAK_LOLOS', 'KARANGAN', 'x') !== null);
+  sama('kode tak dikenal tampil mentah', labelAlasan(d, 'TIDAK_LOLOS', 'LAMA_DIBUANG'), 'LAMA_DIBUANG');
+  sama('menolak tawaran: hanya label (catatan/aktif diabaikan)', [d.TOLAK_TAWARAN[0].label, d.TOLAK_TAWARAN[0].aktif, d.TOLAK_TAWARAN[0].catatanWajib], ['Gaji kurang', true, false]);
+  sama('chip: label pendek alasan baru', labelGolongan(d, 'TIDAK_SESUAI_BUDAYA'), 'Budaya kerja');
+  sama('chip urut: kode lalu Sesi dibatalkan lalu Tanpa', golonganUrut(d).slice(-3), ['TIDAK_SESUAI_BUDAYA', 'SESI_DIBATALKAN', 'TANPA']);
+  // Kolom: bawaan ke enum lama (kode lama tetap terbaca), kode baru ke kolom teks baru.
+  sama('kolom: kode bawaan → enum', kolomAlasanTidakLolos('PERNAH_MENDAFTAR'), { alasanTidakLolos: 'PERNAH_MENDAFTAR', alasanTidakLolosKode: null });
+  sama('kolom: kode baru → kolom teks', kolomAlasanTidakLolos('TIDAK_SESUAI_BUDAYA'), { alasanTidakLolos: null, alasanTidakLolosKode: 'TIDAK_SESUAI_BUDAYA' });
+  sama('baca: kolom baru dulu, lalu enum', [kodeTidakLolos({ alasanTidakLolos: 'PERNAH_MENDAFTAR', alasanTidakLolosKode: null }), kodeTidakLolos({ alasanTidakLolos: null, alasanTidakLolosKode: 'X' })], ['PERNAH_MENDAFTAR', 'X']);
+  sama('kode baru dibuat aplikasi dari tulisan', kodeBaru('Tidak sesuai budaya kerja', []), 'TIDAK_SESUAI_BUDAYA_KERJA');
+  sama('kode baru tidak bentrok dengan enum/kode ada', [kodeBaru('Berkas tidak lengkap', []), kodeBaru('X', ['X'])], ['BERKAS_TIDAK_LENGKAP_2', 'X_2']);
+  sama('ringkasan Ubah = kalimat mockup', ringkasUbahAlasan('Berkas tidak lengkap', 'Berkas tidak lengkap atau tidak sesuai syarat', 4), '"Berkas tidak lengkap" → "Berkas tidak lengkap atau tidak sesuai syarat". 4 lamaran lama ikut tampil dengan label baru.');
+  benar('isian: label pendek wajib untuk Tidak lolos', !periksaIsianAlasan('TIDAK_LOLOS', { label: 'A', labelPendek: ' ', catatanWajib: false }, [], null).ok);
+  benar('isian: label kembar ditolak', !periksaIsianAlasan('MUNDUR', { label: 'lainnya', labelPendek: '', catatanWajib: false }, bawaan.MUNDUR, null).ok);
 }
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
 if (gagal > 0) process.exitCode = 1;

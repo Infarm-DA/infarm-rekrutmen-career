@@ -20,13 +20,14 @@
 import Link from 'next/link';
 import { Fragment, useEffect, useState } from 'react';
 import { tabLamaranLabel } from '@/lib/labels';
-import { LABEL_ALASAN_TIDAK_LOLOS } from '@/lib/alasan-tidak-lolos';
 import { LABEL_SUMBER, sebutanSumber } from '@/lib/sumber-lamaran';
 import { LABEL_LENCANA } from '@/lib/lencana-tes';
 import { IconCentang, IconJam, IconLamaran, IconSurat, IconTes, IconUnduh, IconPeringatan, IconKeluar } from '../_ui/Icons';
 import { GARIS_BAGIAN, HURUF, KARTU_STATUS, TOMBOL_BARIS, type NadaKartuStatus } from '../_ui/SkalaHuruf';
 import { GarisWaktuLamaran, type ButirRiwayatLamaran } from './GarisWaktuLamaran';
 import type { LamaranItem } from './LamaranList';
+import { useAlasan } from '../_ui/AlasanKonteks';
+import { labelAlasan, type DaftarAlasan } from '@/lib/alasan-aturan';
 
 const WIB = 'Asia/Jakarta';
 const tgl = (s: string) => new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeZone: WIB }).format(new Date(s));
@@ -79,7 +80,8 @@ export function DetailKandidat({
   const emailDiAtas = awalProses && it.source === 'EMAIL';
   const [buka, setBuka] = useState(false);
   const garis = useRiwayatLamaran(it.id);
-  const status = kartuStatus(it);
+  const daftarAlasan = useAlasan();
+  const status = kartuStatus(it, daftarAlasan);
   const pendamping = blokPendamping(it, aksi);
   // Catatan HRD yang isinya sama dengan keterangan kartu status tidak diulang.
   const catatan = it.note && !(status.isi ?? '').includes(it.note.trim()) ? it.note : null;
@@ -295,7 +297,7 @@ function penilai(it: LamaranItem): string | null {
   return it.penilaian && it.penilaian.total > 0 ? `${it.penilaian.isi} dari ${it.penilaian.total} penilai mengisi` : null;
 }
 
-function kartuStatus(it: LamaranItem): Kartu {
+function kartuStatus(it: LamaranItem, daftarAlasan: DaftarAlasan): Kartu {
   const ik = (I: (p: { className?: string }) => React.ReactNode) => <I className="h-5 w-5" />;
   const gugur = it.tahapKeluar ? ` di tahap ${tabLamaranLabel[it.tahapKeluar].text}` : '';
   const st = it.sesudahTes;
@@ -425,7 +427,7 @@ function kartuStatus(it: LamaranItem): Kartu {
       };
     }
     case 'TIDAK_LOLOS': {
-      const alasan = it.alasanTidakLolos ? LABEL_ALASAN_TIDAK_LOLOS[it.alasanTidakLolos] : (it.keluarAlasan ?? it.note ?? null);
+      const alasan = it.alasanTidakLolos ? labelAlasan(daftarAlasan, 'TIDAK_LOLOS', it.alasanTidakLolos) : (it.keluarAlasan ?? it.note ?? null);
       return {
         nada: 'merah',
         ikon: ik(IconPeringatan),

@@ -12,7 +12,8 @@ import { kunciEmail, kunciNomorPendek, kunciPosisi, lamaranPemegangLink, pesanLi
 import { sebutanSumber } from '@/lib/sumber-lamaran';
 import { isAttemptFinished } from '@/lib/attempt-status';
 import { sebutanPosisi } from '@/lib/lowongan';
-import { LABEL_ALASAN_TIDAK_LOLOS } from '@/lib/alasan-tidak-lolos';
+import { kodeTidakLolos, labelAlasan } from '@/lib/alasan-aturan';
+import { muatAlasan } from '@/lib/alasan-db';
 
 /**
  * Tab tiap lamaran dalam `ids`, dengan aturan yang SAMA dengan angka tab.
@@ -64,6 +65,7 @@ export async function bacaLamaranLain(
 ): Promise<Map<string, LamaranLain[]>> {
   const hasil = new Map<string, LamaranLain[]>();
   if (baris.length === 0) return hasil;
+  const daftarAlasan = await muatAlasan();
 
   const PILIH_ORANG = {
     id: true,
@@ -112,6 +114,7 @@ export async function bacaLamaranLain(
         keluarPada: true,
         tahapCadangan: true,
         alasanTidakLolos: true,
+        alasanTidakLolosKode: true,
         gandaDariId: true,
         gandaPada: true,
         gandaOlehId: true,
@@ -143,7 +146,7 @@ export async function bacaLamaranLain(
           posisi: s.teks,
           dipetakan: s.dipetakan,
           tahapKeluar: (r.tahapKeluar as TabLamaran | null) ?? null,
-          alasan: r.alasanTidakLolos ? LABEL_ALASAN_TIDAK_LOLOS[r.alasanTidakLolos] : null,
+          alasan: labelAlasan(daftarAlasan, 'TIDAK_LOLOS', kodeTidakLolos(r)),
           ganda: r.status === ApplicationStatus.GANDA,
           gandaDariId: r.gandaDariId,
           gandaPada: r.gandaPada ? r.gandaPada.toISOString() : null,

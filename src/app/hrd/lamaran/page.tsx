@@ -9,7 +9,8 @@ import { idLamaranCocok } from '@/lib/cari-lamaran-db';
 import { LENCANA_BERCHIP, lencanaPsikotesLamaran, type LencanaPsikotes } from '@/lib/lencana-tes';
 import { namaTidakHadirSesi, ringkasPenilaianSesi } from '@/lib/lembar-kandidat';
 import { bolehPindahOffering, bolehTandaiTidakHadir } from '@/lib/interview-aksi';
-import { LABEL_SARING_ALASAN, SARING_ALASAN, golonganAlasan, type SaringAlasan, type KodeAlasanTidakLolos } from '@/lib/alasan-tidak-lolos';
+import { golonganTidakLolos, golonganUrut, kodeTidakLolos, labelGolongan, saringKodeTidakLolos } from '@/lib/alasan-aturan';
+import { muatAlasan } from '@/lib/alasan-db';
 import { requireHrd } from '@/lib/guards';
 import { readMailEnv } from '@/lib/env';
 import { statusPengiriman } from '@/lib/mailer';
@@ -266,21 +267,23 @@ export default async function LamaranPage(
    * dengan `golonganAlasan()`. Nilai lain diabaikan: saringan atas nilai
    * karangan mengosongkan tab.
    */
-  const alasanDipilih: SaringAlasan | null =
-    tab === 'TIDAK_LOLOS' && (SARING_ALASAN as readonly string[]).includes(searchParams?.alasan ?? '')
-      ? (searchParams!.alasan as SaringAlasan)
-      : null;
+  // Daftar alasan gabungan (Pengaturan → Alasan, 3 Desember 2026): chip, label, Rincian.
+  const daftarAlasan = await muatAlasan();
+  const alasanDipilih: string | null =
+    tab === 'TIDAK_LOLOS' && golonganUrut(daftarAlasan).includes(searchParams?.alasan ?? '') ? (searchParams!.alasan as string) : null;
   const SESI_BATAL = { testSession: { status: SessionStatus.CANCELLED } } satisfies Prisma.ApplicationWhereInput;
+  // "Tanpa kode" = kedua kolom kosong (enum lama & kode baru).
+  const TANPA_KODE = { alasanTidakLolos: null, alasanTidakLolosKode: null } satisfies Prisma.ApplicationWhereInput;
   const whereAlasan: Prisma.ApplicationWhereInput = !alasanDipilih
     ? {}
     : alasanDipilih === 'SESI_DIBATALKAN'
-      ? { alasanTidakLolos: null, ...SESI_BATAL }
+      ? { ...TANPA_KODE, ...SESI_BATAL }
       : alasanDipilih === 'TANPA'
         ? {
-            alasanTidakLolos: null,
+            ...TANPA_KODE,
             OR: [{ testSessionId: null }, { testSession: { status: { not: SessionStatus.CANCELLED } } }],
           }
-        : { alasanTidakLolos: alasanDipilih as KodeAlasanTidakLolos };
+        : saringKodeTidakLolos(alasanDipilih);
 
   const [
     lamaranKotak,
@@ -507,7 +510,7 @@ export default async function LamaranPage(
    * Angka chip alasan — kotak masuk IGNORED + yang gugur sesudah corong, dari
    * database (bukan dari baris yang dimuat).
    */
-  const perAlasan: Record<SaringAlasan, number> | null =
+  const perAlasan: Record<string, number> | null =
     tab === 'TIDAK_LOLOS'
       ? await (async () => {
           const lingkup: Prisma.ApplicationWhereInput = {
@@ -521,12 +524,19 @@ export default async function LamaranPage(
               },
             ],
           };
-          const [g, sesiBatal] = await Promise.all([
+          const [g, gKode, sesiBatal] = await Promise.all([
             prisma.application.groupBy({ by: ['alasanTidakLolos'], where: lingkup, _count: { _all: true } }),
-            prisma.application.count({ where: { AND: [lingkup, { alasanTidakLolos: null, ...SESI_BATAL }] } }),
+            prisma.application.groupBy({ by: ['alasanTidakLolosKode'], where: { AND: [lingkup, { alasanTidakLolosKode: { not: null } }] }, _count: { _all: true } }),
+            prisma.application.count({ where: { AND: [lingkup, { ...TANPA_KODE, ...SESI_BATAL }] } }),
           ]);
-          const hasil = Object.fromEntries(SARING_ALASAN.map((k) => [k, 0])) as Record<SaringAlasan, number>;
-          for (const x of g) hasil[x.alasanTidakLolos ?? 'TANPA'] += x._count._all;
+          const hasil: Record<string, number> = Object.fromEntries(golonganUrut(daftarAlasan).map((k) => [k, 0]));
+          for (const x of g) hasil[x.alasanTidakLolos ?? 'TANPA'] = (hasil[x.alasanTidakLolos ?? 'TANPA'] ?? 0) + x._count._all;
+          // Baris berkode baru (kolom enum kosong) ikut terhitung "TANPA" di atas — dipindah ke kodenya.
+          for (const x of gKode) {
+            if (!x.alasanTidakLolosKode) continue;
+            hasil[x.alasanTidakLolosKode] = (hasil[x.alasanTidakLolosKode] ?? 0) + x._count._all;
+            hasil.TANPA -= x._count._all;
+          }
           // Yang tanpa kode dipecah: sesi dibatalkan vs alasan tidak tercatat.
           hasil.SESI_DIBATALKAN = sesiBatal;
           hasil.TANPA -= sesiBatal;
@@ -989,8 +999,8 @@ export default async function LamaranPage(
     linkDikirimPada: a.testSession?.invitedAt?.toISOString() ?? null,
     tahapKeluar: (a.tahapKeluar as TabLamaran | null) ?? null,
     keluarAlasan: a.keluarAlasan,
-    alasanTidakLolos: a.alasanTidakLolos,
-    golonganAlasan: golonganAlasan(a.alasanTidakLolos, a.testSession?.status),
+    alasanTidakLolos: kodeTidakLolos(a),
+    golonganAlasan: golonganTidakLolos(kodeTidakLolos(a), a.testSession?.status),
     namaDicek: a.namaDicekPada !== null,
     nomorSama: nomorSama[a.id] ?? null,
     tabSesudahLanjut,
@@ -1285,7 +1295,7 @@ export default async function LamaranPage(
         tahapKeluar: a.tahapKeluar,
         keluarPada: a.keluarPada?.toISOString() ?? null,
         keluarAlasan: a.keluarAlasan,
-        alasan: LABEL_SARING_ALASAN[golonganAlasan(a.alasanTidakLolos, a.testSession?.status)],
+        alasan: labelGolongan(daftarAlasan, golonganTidakLolos(kodeTidakLolos(a), a.testSession?.status)),
       },
       (t) => tabLamaranLabel[t as TabLamaran]?.text ?? t,
     ),

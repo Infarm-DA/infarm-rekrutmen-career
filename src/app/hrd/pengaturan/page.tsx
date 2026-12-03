@@ -6,6 +6,8 @@ import { PageHeader } from '../_ui/StatTile';
 import { HariLiburManager, type BarisHariLibur } from './HariLiburManager';
 import { BatasDiamManager, BatasWaktuManager, JamKerjaManager } from './PengaturanAngka';
 import { muatPengaturan, namaPengubah } from '@/lib/pengaturan-db';
+import { AlasanManager } from './AlasanManager';
+import { hitungDipakai, muatAlasan, perubahanTerakhirAlasan } from '@/lib/alasan-db';
 import type { KunciPengaturan } from '@/lib/pengaturan-aturan';
 
 /** Tab sesudah Hari libur (3 Desember 2026, mockup `mockup-jam-kerja`). Tanpa `?tab=` = Hari libur. */
@@ -14,6 +16,7 @@ const TAB = [
   { kunci: 'jam-kerja', teks: 'Jam kerja' },
   { kunci: 'batas-waktu', teks: 'Batas waktu' },
   { kunci: 'batas-diam', teks: 'Batas "diam"' },
+  { kunci: 'alasan', teks: 'Alasan' },
 ] as const;
 type KunciTab = (typeof TAB)[number]['kunci'];
 
@@ -45,6 +48,7 @@ export default async function PengaturanPage({
   const [user, searchParams] = await Promise.all([requireHrd(), sp]);
   const bolehUbah = user.role === UserRole.ADMIN;
   const tab: KunciTab = TAB.find((t) => t.kunci !== null && t.kunci === searchParams.tab)?.kunci ?? null;
+  if (tab === 'alasan') return <HalamanAlasan bolehUbah={bolehUbah} />;
   if (tab !== null) return <HalamanAngka tab={tab} bolehUbah={bolehUbah} />;
   // Tabel belum ada (migrasi belum jalan) → daftar kosong, halaman tetap terbuka.
   const [daftar, terakhir] = await Promise.all([
@@ -116,7 +120,32 @@ function BilahTabPengaturan({ aktif }: { aktif: KunciTab }) {
 }
 
 /** Tab Jam kerja · Batas waktu · Batas "diam" — nilai dari `pengaturan` (gagal dibaca = bawaan). */
-async function HalamanAngka({ tab, bolehUbah }: { tab: Exclude<KunciTab, null>; bolehUbah: boolean }) {
+/** Tab Alasan (3 Desember 2026) — daftar gabungan (bawaan + `alasan_pilihan`), "Dipakai" per kode. */
+async function HalamanAlasan({ bolehUbah }: { bolehUbah: boolean }) {
+  const [daftar, dipakai, terakhir] = await Promise.all([
+    muatAlasan(),
+    hitungDipakai().catch(() => ({ TIDAK_LOLOS: {}, MUNDUR: {}, TOLAK_TAWARAN: {} })),
+    perubahanTerakhirAlasan(),
+  ]);
+  return (
+    <div>
+      <PageHeader judul="Pengaturan" keterangan="Semua HRD bisa melihat. Hanya admin yang bisa mengubah." />
+      <div className="mt-4">
+        <BilahTabPengaturan aktif="alasan" />
+      </div>
+      <div className="mt-4">
+        <AlasanManager
+          daftar={daftar}
+          dipakai={dipakai}
+          bolehUbah={bolehUbah}
+          terakhir={terakhir ? `${terakhir.nama ?? 'admin'} · ${WAKTU.format(terakhir.pada)} WIB` : null}
+        />
+      </div>
+    </div>
+  );
+}
+
+async function HalamanAngka({ tab, bolehUbah }: { tab: Exclude<KunciTab, null | 'alasan'>; bolehUbah: boolean }) {
   const p = await muatPengaturan();
   const pengubah = await namaPengubah(p);
   const terakhir = (k: KunciPengaturan) => {
