@@ -119,6 +119,10 @@ function daftarNama(xs: readonly string[]): string {
  * menerima, lalu "Surat yang sudah terkirim tidak bisa ditarik." + sisa jatah.
  * Jatah tidak cukup → kalimat merah LAMA (`ringkasJatah`), tombol mati — tidak berubah.
  * Hitungan surat tetap `jumlahSurat` jendela (tidak diubah).
+ *
+ * Jadwalkan ulang (putaran 3, 3 Desember 2026) memakai kalimat yang SAMA; yang
+ * berbeda hanya nama suratnya (`surat: 'perubahan'` → "Email perubahan jadwal"),
+ * karena yang berangkat memang surat "Perubahan jadwal interview", bukan undangan.
  */
 export function kalimatKirimSekarang(a: {
   kandidat: readonly string[];
@@ -128,6 +132,8 @@ export function kalimatKirimSekarang(a: {
   penilai: readonly string[];
   jumlahSurat: number;
   sisa: number;
+  /** Bawaan "undangan" (Jadwalkan interview); "perubahan" = Jadwalkan ulang. */
+  surat?: 'undangan' | 'perubahan';
 }): { boleh: true; tebal: string; baris1: string; baris2: string } | { boleh: false; teks: string } {
   const jatah = ringkasJatah(a.jumlahSurat, a.sisa);
   if (!jatah.boleh) return { boleh: false, teks: jatah.teks };
@@ -135,7 +141,8 @@ export function kalimatKirimSekarang(a: {
   const siapa = banyak ? `${a.kandidat.length} kandidat` : (a.kandidat[0] ?? 'kandidat');
   const email = a.saluran === 'EMAIL' || (a.saluran === 'LUAR' && a.formLewat === 'EMAIL');
   const wa = a.saluran === 'WHATSAPP' || (a.saluran === 'LUAR' && a.formLewat === 'WHATSAPP');
-  const surat = a.saluran === 'EMAIL' ? 'Email undangan' : 'Email link formulir';
+  const surat =
+    a.saluran === 'EMAIL' ? (a.surat === 'perubahan' ? 'Email perubahan jadwal' : 'Email undangan') : 'Email link formulir';
   const bagian: string[] = [];
   if (email) bagian.push(`${surat} ke ${siapa}`);
   if (a.penilai.length > 0) bagian.push(`undangan kalender ke ${daftarNama(a.penilai)}${banyak ? ` (${a.kandidat.length} per orang)` : ''}`);

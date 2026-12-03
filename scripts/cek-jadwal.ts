@@ -196,6 +196,18 @@ console.log(
   const kk = kalimatKirimSekarang({ kandidat: ['A'], saluran: 'EMAIL', formLewat: 'WHATSAPP', penilai: ['B'], jumlahSurat: 160, sisa: 142 });
   periksa('ringkasan: jatah kurang = kalimat lama', !kk.boleh && kk.teks === ringkasJatah(160, 142).teks);
   periksa('jatah: tepat sama boleh', ringkasJatah(5, 5).boleh);
+  // Jadwalkan ulang (putaran 3): kalimat yang sama, nama suratnya "perubahan jadwal".
+  const ku = kalimatKirimSekarang({ kandidat: ['Ani'], saluran: 'EMAIL', formLewat: 'WHATSAPP', penilai: ['Budi'], jumlahSurat: 2, sisa: 142, surat: 'perubahan' });
+  periksa('jadwal ulang: kalimat Kirim sekarang? + perubahan jadwal', JSON.stringify(ku) === JSON.stringify({ boleh: true, tebal: 'Kirim sekarang?', baris1: 'Email perubahan jadwal ke Ani · undangan kalender ke Budi · salinan HRD.', baris2: 'Surat yang sudah terkirim tidak bisa ditarik. Sisa jatah 142 per jam.' }));
+  const kul = kalimatKirimSekarang({ kandidat: ['Ani'], saluran: 'LUAR', formLewat: 'WHATSAPP', penilai: ['Budi'], jumlahSurat: 1, sisa: 142, surat: 'perubahan' });
+  periksa('jadwal ulang: di luar aplikasi → link formulir lewat antrean WhatsApp', kul.boleh && kul.baris1 === 'Undangan kalender ke Budi · salinan HRD. Pesan link formulir untuk Ani masuk antrean WhatsApp.');
+  const kuk = kalimatKirimSekarang({ kandidat: ['Ani'], saluran: 'EMAIL', formLewat: 'WHATSAPP', penilai: ['Budi'], jumlahSurat: 2, sisa: 1, surat: 'perubahan' });
+  periksa('jadwal ulang: jatah kurang = kalimat lama', !kuk.boleh && kuk.teks === ringkasJatah(2, 1).teks);
+  // Kaki jendela jadwal ulang memakai fungsi itu (bukan ringkasJatah langsung).
+  {
+    const src = (require('node:fs') as typeof import('node:fs')).readFileSync('src/app/hrd/_ui/JendelaJadwalUlang.tsx', 'utf8');
+    periksa('jadwal ulang: kaki memakai kalimatKirimSekarang + "Ya, kirim"', src.includes("surat: 'perubahan'") && src.includes('Ya, kirim') && !src.includes('Ya, lanjutkan'));
+  }
 
   periksa('saluran: tiga keterangan baris', [teksSaluran('EMAIL'), teksSaluran('WHATSAPP'), teksSaluran('LUAR'), teksSaluran(null)].join('|') ===
     'Undangan terkirim · Email|Undangan dibuka · WhatsApp|Dikabari di luar aplikasi|');

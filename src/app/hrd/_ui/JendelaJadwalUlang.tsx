@@ -3,7 +3,7 @@
 import { IsianTanggal } from '@/app/_ui/IsianTanggal';
 import { KALIMAT_JAM_LAMPAU, periksaJamInterview } from '@/lib/jadwal-lampau';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { PILIHAN_MENIT, periksaTempat, ringkasJatah, type JenisInterview, type SaluranUndangan } from '@/lib/jadwal-massal';
+import { PILIHAN_MENIT, kalimatKirimSekarang, periksaTempat, type JenisInterview, type SaluranUndangan } from '@/lib/jadwal-massal';
 import { hariIniWib, hariKerjaSesudah, ringkasWaktu, sebutJam, tanggalCepat } from '@/lib/tanggal-cepat';
 import { kalenderDariDaftar } from '@/lib/kalender-kerja';
 import { peringatanJadwalLibur, type BarisLibur } from '@/lib/hari-libur';
@@ -535,17 +535,36 @@ export default function JendelaJadwalUlang({
         {!galat && <SebabMati>{sebabMati}</SebabMati>}
         {tanya ? (
           (() => {
-            const r = ringkasJatah(jumlahSurat, tanya.sisa);
+            // Putaran 3: kalimat yang SAMA dengan Jadwalkan interview (`kalimatKirimSekarang`,
+            // mockup RingkasanPenerima). Jatah kurang: kalimat merah lama, tombol mati.
+            // "Sudah dikabari di luar aplikasi" di sini selalu lewat antrean WhatsApp.
+            const r = kalimatKirimSekarang({
+              kandidat: [nama],
+              saluran,
+              formLewat: 'WHATSAPP',
+              penilai: penilai.map((u) => u.nama),
+              jumlahSurat,
+              sisa: tanya.sisa,
+              surat: 'perubahan',
+            });
             return (
               <>
-                <span className={`mr-auto text-isi ${r.boleh ? 'text-jendela-teks' : 'text-jendela-merah'}`} role="status">
-                  {r.teks}
-                </span>
+                {r.boleh ? (
+                  <span className="mr-auto text-isi text-jendela-teks" role="status">
+                    <strong className="font-semibold">{r.tebal}</strong> {r.baris1}
+                    <br />
+                    <span className="text-jendela-abu">{r.baris2}</span>
+                  </span>
+                ) : (
+                  <span className="mr-auto text-isi text-jendela-merah" role="status">
+                    {r.teks}
+                  </span>
+                )}
                 <button type="button" onClick={() => setTanya(null)} className={tombolJendela('sekunder')}>
                   Kembali
                 </button>
                 <button type="button" disabled={!r.boleh || sibuk} onClick={() => void simpan()} className={tombolJendela('utama')}>
-                  Ya, lanjutkan
+                  Ya, kirim
                 </button>
               </>
             );
