@@ -1291,8 +1291,11 @@ export function useLamaranList(props: PropsLamaranList) {
           }}
           disabled={sedang}
           className={kelas}
+          title="Pindahkan ke Lolos CV"
         >
-          Pindahkan ke Lolos CV
+          {/* Baris Inbox "Perlu dicek" (putaran 4, keputusan pemilik 3 Des): tulisan mockup InboxPerluDicek
+              "Lolos CV" supaya Sudah dicek + Lolos CV + ⋯ muat di kolom Tindakan 248 px. Aksinya sama. */}
+          {it.perluDicek && it.tab === 'BELUM_SCREENING' ? 'Lolos CV' : 'Pindahkan ke Lolos CV'}
         </button>
       ));
     }
