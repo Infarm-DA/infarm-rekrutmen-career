@@ -16,7 +16,7 @@ import {
   type KandidatPemetaan,
   type OpsiLowongan,
 } from './PemilihLowonganKandidat';
-import { cariAlasan, labelAlasan, periksaPilihAlasan, pilihanAlasan } from '@/lib/alasan-aturan';
+import { cariAlasan, kurangTidakLolos, labelAlasan, periksaPilihAlasan, pilihanAlasan } from '@/lib/alasan-aturan';
 import { useAlasan } from './AlasanKonteks';
 import { tabLamaranLabel } from '@/lib/labels';
 import type { OfferDeclineReason } from '@prisma/client';
@@ -279,7 +279,7 @@ export default function JendelaTidakLolos({
   // dan tanpa catatan tombolnya mati — server menolak juga (`periksaPilihAlasan`).
   const perluCatatan = kandidat.some((k) => cariAlasan(daftarAlasan, 'TIDAK_LOLOS', alasanUntuk(k.id))?.catatanWajib);
   const catatanGabung = [catatanTambahan, catatanAlasan.trim()].filter(Boolean).join(' — ');
-  const alasanKosong = tanpaAlasan.length > 0 || belumDipetakan.length > 0 || (perluCatatan && !catatanGabung);
+  const kurang = kurangTidakLolos({ belumDipetakan: belumDipetakan.length, tanpaAlasan: tanpaAlasan.length, perluCatatan, catatan: catatanGabung });
   /** Hanya kalau surat benar-benar berangkat — yang dimatikan tidak memakan jatah. */
   const lewatBatasEmail = kabar === 'EMAIL' && penolakanMenyala && kandidat.length > BATAS_EMAIL_SEKALI;
 
@@ -413,19 +413,22 @@ export default function JendelaTidakLolos({
    * sendiri ditandai garis jingga di tabel; namanya juga di tooltip.
    */
   const sebabMati =
-    belumDipetakan.length > 0 ? (
+    kurang === 'POSISI' ? (
       <span title={belumDipetakan.map((k) => k.nama).join(', ')}>
         {/* P2: menyebut AKIBAT kosongnya — posisi wajib di Inbox (keputusan HRD 26 Okt,
             dijaga server di route lamaran): tanpa posisi kandidat tidak bisa ditandai. */}
         {banyak ? `Pilih posisi untuk ${belumDipetakan.length} kandidat dulu` : 'Pilih posisi dulu'} — tanpa posisi, kandidat
         tidak bisa ditandai tidak lolos.
       </span>
-    ) : tanpaAlasan.length > 0 ? (
+    ) : kurang === 'ALASAN' ? (
       <span title={tanpaAlasan.map((k) => k.nama).join(', ')}>
         {banyak && !(alasanKode === '' && tanpaAlasan.length === kandidat.length)
           ? `Pilih alasan untuk ${tanpaAlasan.length} kandidat dulu.`
           : 'Pilih alasan dulu.'}
       </span>
+    ) : kurang === 'CATATAN' ? (
+      // Putaran 5 (keputusan pemilik): alasan bercatatan wajib tanpa catatan → Periksa mati.
+      'Isi catatan dulu — alasan yang dipilih wajib disertai catatan.'
     ) : masalahPesan.tolak.length > 0 ? (
       'Pesan belum bisa dikirim: lihat yang merah di bagian Pesan.'
     ) : lewatBatasEmail ? (

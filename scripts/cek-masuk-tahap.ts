@@ -47,6 +47,7 @@ import {
   labelAlasan,
   labelGolongan,
   periksaIsianAlasan,
+  kurangTidakLolos,
   periksaPilihAlasan,
   pilihanAlasan,
   ringkasUbahAlasan,
@@ -661,6 +662,18 @@ console.log('\nPengaturan → Alasan (3 Desember 2026):');
   sama('ringkasan Ubah = kalimat mockup', ringkasUbahAlasan('Berkas tidak lengkap', 'Berkas tidak lengkap atau tidak sesuai syarat', 4), '"Berkas tidak lengkap" → "Berkas tidak lengkap atau tidak sesuai syarat". 4 lamaran lama ikut tampil dengan label baru.');
   benar('isian: label pendek wajib untuk Tidak lolos', !periksaIsianAlasan('TIDAK_LOLOS', { label: 'A', labelPendek: ' ', catatanWajib: false }, [], null).ok);
   benar('isian: label kembar ditolak', !periksaIsianAlasan('MUNDUR', { label: 'lainnya', labelPendek: '', catatanWajib: false }, bawaan.MUNDUR, null).ok);
+}
+
+// Putaran 5 A — Tidak lolos: alasan bercatatan wajib tanpa catatan MEMATIKAN Periksa.
+{
+  const k = (p: Partial<Parameters<typeof kurangTidakLolos>[0]>) =>
+    kurangTidakLolos({ belumDipetakan: 0, tanpaAlasan: 0, perluCatatan: false, catatan: '', ...p });
+  sama('tidak lolos: lengkap → tombol hidup', k({}), null);
+  sama('tidak lolos: catatan wajib kosong → CATATAN', k({ perluCatatan: true, catatan: '  ' }), 'CATATAN');
+  sama('tidak lolos: catatan wajib terisi → hidup', k({ perluCatatan: true, catatan: 'ada' }), null);
+  sama('tidak lolos: urutan posisi → alasan → catatan', [k({ belumDipetakan: 1, tanpaAlasan: 1, perluCatatan: true }), k({ tanpaAlasan: 1, perluCatatan: true })], ['POSISI', 'ALASAN']);
+  const jk = readFileSync('src/app/hrd/_ui/JendelaKeluar.tsx', 'utf8');
+  benar('JendelaKeluar: sebabMati membaca kurangTidakLolos (cabang CATATAN)', /kurang === 'CATATAN'/.test(jk) && /kurangTidakLolos\(/.test(jk));
 }
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
 if (gagal > 0) process.exitCode = 1;

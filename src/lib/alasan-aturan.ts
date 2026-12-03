@@ -240,3 +240,17 @@ export function ringkasUbahAlasan(lama: string, baru: string, dipakai: number): 
   if (lama === baru) return null;
   return `"${lama}" → "${baru}". ${dipakai} lamaran lama ikut tampil dengan label baru.`;
 }
+
+/**
+ * Sebab tombol "Periksa sebelum menandai" (jendela Tidak lolos) MATI — SATU
+ * urutan untuk layar, dikunci `cek:masuk`. Putaran 5 (keputusan pemilik
+ * 3 Desember 2026): alasan bercatatan wajib tanpa catatan dulu cuma memerahkan
+ * kotaknya, tombolnya tetap hidup lalu server menolak di ujung.
+ */
+export type KurangTidakLolos = 'POSISI' | 'ALASAN' | 'CATATAN' | null;
+export function kurangTidakLolos(x: { belumDipetakan: number; tanpaAlasan: number; perluCatatan: boolean; catatan: string }): KurangTidakLolos {
+  if (x.belumDipetakan > 0) return 'POSISI';
+  if (x.tanpaAlasan > 0) return 'ALASAN';
+  if (x.perluCatatan && !x.catatan.trim()) return 'CATATAN';
+  return null;
+}
