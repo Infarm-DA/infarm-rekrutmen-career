@@ -29,10 +29,13 @@ import { naskahEmailInterview } from '@/lib/naskah-interview';
 import { dataUndanganInterview } from '@/lib/template-wa';
 import { rapikanTemplateInterviewLama } from '@/lib/surat-interview';
 import { muatSatu } from '@/lib/pengaturan-db';
+import { UserRole } from '@prisma/client';
+import { SuratInternalManager } from './SuratInternal';
+import { bacaSuratInternalTersimpan } from '@/lib/surat-internal-db';
 
 export const dynamic = 'force-dynamic';
 
-type Tab = 'prescreening' | 'psikotes' | 'tes-teknis' | 'interview' | 'tidak-lolos';
+type Tab = 'prescreening' | 'psikotes' | 'tes-teknis' | 'interview' | 'tidak-lolos' | 'surat-internal';
 
 /**
  * Navigasi tegak "Jenis pesan" (mockup TP-Prescreening / TP-Psikotes). Tinggal
@@ -49,6 +52,8 @@ const JENIS_PESAN: { kunci: Tab; judul: string; keterangan: string }[] = [
   { kunci: 'tes-teknis', judul: 'Tes teknis (alur lama)', keterangan: 'Email · WhatsApp · link ujian alur lama' },
   { kunci: 'interview', judul: 'Undangan interview', keterangan: 'Email · WhatsApp beberapa versi, dirotasi' },
   { kunci: 'tidak-lolos', judul: 'Tidak lolos', keterangan: 'Email · WhatsApp beberapa versi · semua tahap' },
+  // Surat ke penilai, HRD, dan user — bukan ke kandidat (3 Desember 2026). Admin saja mengubah.
+  { kunci: 'surat-internal', judul: 'Surat internal', keterangan: 'Email ke penilai, HRD & user · admin saja' },
 ];
 
 const LOWONGAN_PRESCREENING = {
@@ -101,11 +106,11 @@ function versiDari(templates: TemplatePesanTersimpan[]): VersiTampil[] {
  */
 export default async function TemplatePesanPage(
   props: {
-    searchParams: Promise<{ tab?: string; lowongan?: string; ditutup?: string; kanal?: string }>;
+    searchParams: Promise<{ tab?: string; lowongan?: string; ditutup?: string; kanal?: string; surat?: string }>;
   }
 ) {
   const searchParams = await props.searchParams;
-  await requireHrd();
+  const pengguna = await requireHrd();
   const tab: Tab = JENIS_PESAN.some((j) => j.kunci === searchParams.tab) ? (searchParams.tab as Tab) : 'prescreening';
   // T033: template "Tes teknis (alur lama)" hanya tampil di daftar selama masih
   // ada kandidat di tab itu. Alamat ?tab=tes-teknis tetap bisa dibuka.
@@ -146,10 +151,24 @@ export default async function TemplatePesanPage(
           {tab === 'tidak-lolos' && <TabUmum jenis="PENOLAKAN" />}
           {tab === 'tes-teknis' && <TabUmum jenis="UJIAN" />}
           {tab === 'interview' && <TabInterview kanal={searchParams.kanal === 'wa' ? 'wa' : 'email'} />}
+          {tab === 'surat-internal' && <TabSuratInternal surat={searchParams.surat} bolehUbah={pengguna.role === UserRole.ADMIN} />}
         </div>
       </div>
     </div>
   );
+}
+
+const WAKTU_SURAT = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+/** Surat internal (3 Desember 2026): jadwal untuk penilai & HRD, pembatalan, hasil ke user. */
+async function TabSuratInternal({ surat, bolehUbah }: { surat?: string; bolehUbah: boolean }) {
+  // ?surat=jadwal|batal|hasil — peta yang sama dengan chip di SuratInternal.tsx.
+  const aktif = ({ jadwal: 'JADWAL_INTERNAL', batal: 'PEMBATALAN_INTERVIEW', hasil: 'HASIL_KE_USER' } as const)[surat as 'jadwal'] ?? 'JADWAL_INTERNAL';
+  const baris = await bacaSuratInternalTersimpan();
+  const tersimpan = Object.fromEntries(
+    Object.entries(baris).map(([k, v]) => [k, { template: v.template, terakhir: v.pada ? `${v.oleh ?? 'admin'} · ${WAKTU_SURAT.format(v.pada)} WIB` : null }]),
+  ) as Parameters<typeof SuratInternalManager>[0]['tersimpan'];
+  return <SuratInternalManager aktif={aktif} tersimpan={tersimpan} bolehUbah={bolehUbah} />;
 }
 
 /** Prescreening (WA): satu baris per lowongan bermode WhatsApp. */

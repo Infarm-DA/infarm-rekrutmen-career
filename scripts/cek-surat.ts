@@ -24,6 +24,19 @@ import { formatKeHtml, susunFormat, tanpaFormat, uraiFormat } from '../src/lib/f
 import { SEBAB_SURAT, sebabSuratGagal } from '../src/lib/sebab-surat';
 import { TINTA } from '../src/lib/warna';
 import { BATAS_SMTP, bolehUlangSmtp } from '../src/lib/smtp-ulang';
+import {
+  BAWAAN_SURAT,
+  JENIS_SURAT_INTERNAL,
+  KALIMAT_LEMBAR,
+  KALIMAT_RAHASIA,
+  PENANDA_SURAT,
+  bacaTemplateSurat,
+  periksaTemplateSurat,
+  susunSuratBatal,
+  susunSuratHasil,
+  susunSuratJadwal,
+} from '../src/lib/surat-internal';
+import { blokTautanLama, suratBatalLama, suratHasilLama, suratJadwalInternalLama } from './_surat-internal-lama';
 
 let lolos = 0;
 let gagal = 0;
@@ -325,5 +338,94 @@ console.log('\n== T030: teks polos surat tanpa penanda gaya WhatsApp ==');
   benar('undangan pertama tidak menyebut jadwal sebelumnya', !pertama.includes('Jadwal sebelumnya'));
 }
 
+
+console.log('\nSurat internal (3 Desember 2026): tanpa template = surat lama, BYTE DEMI BYTE');
+{
+  const sama = (nama: string, a: { perihal: string; teks: string }, b: { perihal: string; teks: string }) =>
+    benar(nama, a.perihal === b.perihal && a.teks === b.teks);
+  const waktuContoh = ['Senin, 7 Desember 2026 pukul 09.00 WIB', 'Rabu, 9 Desember 2026 pukul 13.30 WIB'];
+  let n = 0;
+  let cocok = 0;
+  // Jadwal: baru/berubah × jadwal lama ada/tidak × kabari email/WA × catatan ada/tidak (termasuk spasi ujung) ×
+  // posisi/lokasi/pewawancara ada/tidak × penerima penilai/HRD/email bebas × nama kosong.
+  for (const perubahan of [false, true])
+    for (const lama of [null, waktuContoh[1]])
+      for (const keKandidat of [true, false])
+        for (const catatan of [null, 'Bawa laptop', 'Baris satu  \nBaris dua  '])
+          for (const posisi of [null, 'Staff Admin'])
+            for (const lokasi of [null, 'Kantor Infarm, Lt. 2'])
+              for (const pewawancara of [null, 'Budi, Citra'])
+                for (const penerima of ['LEMBAR', 'HRD', 'BEBAS'] as const)
+                  for (const nama of [null, 'Ani Wijaya']) {
+                    const tautan = penerima === 'LEMBAR' ? 'https://contoh.test/u/abc' : 'https://contoh.test/hrd/sessions/x';
+                    const blok = blokTautanLama(penerima, tautan);
+                    const lamaS = suratJadwalInternalLama({ nama, posisi, waktu: waktuContoh[0], menit: 60, lokasi, pewawancara, catatan, perubahan, jadwalLama: lama, keKandidat, blok });
+                    const baru = susunSuratJadwal(
+                      { namaKandidat: nama ?? 'kandidat', posisi, waktu: waktuContoh[0], menit: 60, lokasi, pewawancara, catatan, perubahan, jadwalLama: lama, keKandidat, tautan: blok.slice(0, -1) },
+                      null,
+                    );
+                    n++;
+                    if (lamaS.perihal === baru.perihal && lamaS.teks === baru.teks) cocok++;
+                    else if (n - cocok === 1) console.log('    BEDA jadwal:', JSON.stringify({ lama: lamaS.teks, baru: baru.teks }));
+                  }
+  benar(`jadwal internal: ${cocok}/${n} kombinasi sama persis dengan surat lama`, cocok === n);
+  // Bawaan juga lewat template "tersimpan" yang isinya = bawaan (pratinjau = surat sungguhan).
+  const contohJ = { namaKandidat: 'Ani', posisi: 'Staff', waktu: waktuContoh[0], menit: 45, lokasi: 'Kantor', pewawancara: null, catatan: 'x', perubahan: true, jadwalLama: waktuContoh[1], keKandidat: false, tautan: blokTautanLama('LEMBAR', 'u').slice(0, -1) };
+  sama('jadwal: template tersimpan = bawaan → sama', susunSuratJadwal(contohJ, BAWAAN_SURAT.JADWAL_INTERNAL), susunSuratJadwal(contohJ, null));
+
+  let nb = 0;
+  let cb = 0;
+  for (const nama of [null, 'Ani'])
+    for (const posisi of [null, 'Staff'])
+      for (const lokasi of [null, 'Kantor']) {
+        nb++;
+        const a = suratBatalLama({ nama, posisi, waktu: waktuContoh[0], lokasi });
+        const b = susunSuratBatal({ namaKandidat: nama ?? 'kandidat', posisi, waktu: waktuContoh[0], lokasi }, null);
+        if (a.perihal === b.perihal && a.teks === b.teks) cb++;
+      }
+  benar(`pembatalan: ${cb}/${nb} kombinasi sama persis`, cb === nb);
+
+  let nh = 0;
+  let ch = 0;
+  const peringatanContoh = 'Skor DISC, Belbin, dan PAPI hanya bermakna untuk orang yang sama. IQ CFIT boleh dibandingkan.';
+  for (const nama of [null, '  ', 'Bu Rina'])
+    for (const posisi of [null, ' Staff Gudang '])
+      for (const ikutProses of [false, true])
+        for (const [bagian, bagianBaru] of [
+          [['Hasil psikotes'], []],
+          [['Hasil psikotes', 'Jawaban tes teknis'], ['Jawaban tes teknis']],
+          [['Hasil psikotes', 'Jawaban tes teknis'], ['Hasil psikotes', 'Jawaban tes teknis']],
+        ] as [string[], string[]][]) {
+          nh++;
+          const a = suratHasilLama({ nama, namaKandidat: 'Ani', posisi, link: 'https://contoh.test/u/x', batas: 'Rabu, 6 Januari 2027 pukul 10.00', ikutProses, bagian, bagianBaru, peringatan: peringatanContoh });
+          const b = susunSuratHasil({ namaUser: nama, namaKandidat: 'Ani', posisi, link: 'https://contoh.test/u/x', batas: 'Rabu, 6 Januari 2027 pukul 10.00', ikutProses, bagian, bagianBaru, peringatan: peringatanContoh }, null);
+          if (a.perihal === b.perihal && a.teks === b.teks) ch++;
+        }
+  benar(`hasil ke user (pertama & susulan, ikutProses ya/tidak): ${ch}/${nh} sama persis`, ch === nh);
+
+  // Pemeriksa template: penanda wajib, asing, kosong.
+  const hapus = (t: string | undefined, p: string) => (t ?? '').replace(`{{${p}}}`, '');
+  benar('bawaan ketiga surat lolos pemeriksa', JENIS_SURAT_INTERNAL.every((j) => periksaTemplateSurat(j, BAWAAN_SURAT[j]).ok));
+  for (const j of JENIS_SURAT_INTERNAL)
+    for (const p of PENANDA_SURAT[j].filter((x) => x.wajib)) {
+      const r = periksaTemplateSurat(j, { ...BAWAAN_SURAT[j], isi: hapus(BAWAAN_SURAT[j].isi, p.kunci) });
+      benar(`${j}: tanpa {{${p.kunci}}} ditolak`, !r.ok && (r.galat.isi ?? '').includes(`{{${p.kunci}}}`));
+    }
+  benar('penanda wajib dua kali ditolak', !periksaTemplateSurat('PEMBATALAN_INTERVIEW', { perihal: 'x', isi: '{{rincian}}\n{{rincian}}' }).ok);
+  benar('penanda asing ditolak', !periksaTemplateSurat('PEMBATALAN_INTERVIEW', { perihal: 'x {{alasan}}', isi: '{{rincian}}' }).ok);
+  benar('pembatalan: tidak ada penanda alasan', !PENANDA_SURAT.PEMBATALAN_INTERVIEW.some((p) => p.kunci.includes('alasan')));
+  benar('perihal kosong ditolak', !periksaTemplateSurat('HASIL_KE_USER', { ...BAWAAN_SURAT.HASIL_KE_USER, perihal: '  ' }).ok);
+  // Template diubah: teks baru dipakai, blok tautan & kalimat keamanan tetap dari aplikasi.
+  const ubah = { ...BAWAAN_SURAT.JADWAL_INTERNAL, pembukaBaru: 'Halo, ada interview baru. {{kabar_kandidat}}', isi: '{{rincian}}\n\n{{tautan_lembar}}\n\nTerima kasih.' };
+  const s = susunSuratJadwal({ ...contohJ, perubahan: false, catatan: null }, ubah);
+  benar('template diubah: pembuka baru dipakai', s.teks.startsWith('Halo, ada interview baru. Kandidat dikabari tim rekrutmen secara terpisah.\n\nKandidat: Ani'));
+  benar('template diubah: kalimat "Mohon tidak diteruskan" tetap ada', s.teks.includes(KALIMAT_LEMBAR) && s.teks.endsWith('Terima kasih.'));
+  const h = susunSuratHasil(
+    { namaUser: 'Rina', namaKandidat: 'Ani', posisi: null, link: 'L', batas: 'B', ikutProses: false, bagian: ['A'], bagianBaru: [], peringatan: 'P' },
+    { perihal: 'Hasil {{kandidat}}', isi: 'Halo {{nama_user}}\n{{daftar_hasil}}\n{{tautan}}\n{{peringatan}}\n{{kalimat_rahasia}}' },
+  );
+  benar('hasil diubah: kalimat rahasia tetap', h.perihal === 'Hasil Ani' && h.teks.includes(KALIMAT_RAHASIA) && h.teks.includes('\nP\n'));
+  benar('isi JSON rusak → bawaan (null)', bacaTemplateSurat('JADWAL_INTERNAL', '{rusak') === null && bacaTemplateSurat('JADWAL_INTERNAL', JSON.stringify({ isi: 'tanpa penanda' })) === null);
+}
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
 if (gagal > 0) process.exitCode = 1;

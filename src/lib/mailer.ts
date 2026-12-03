@@ -15,6 +15,23 @@ import { buatIcs, tulisWaktuWib } from './kalender';
 import { suratHtml } from './surat-html';
 import { alasanTujuanTidakAman } from './alamat-email';
 import { PESAN_TEMPLATE_EMAIL_BELUM, suratUndanganInterview } from './surat-interview';
+import { susunSuratBatal, susunSuratHasil, susunSuratJadwal, type JenisSuratInternal, type TemplateSurat } from './surat-internal';
+
+/**
+ * Template surat internal (Template pesan → Surat internal, 3 Desember 2026).
+ * Dimuat lewat import() DINAMIS: modul ini tetap tanpa Prisma saat diimpor (skrip
+ * `cek:*` memakainya tanpa database). Gagal / belum disimpan = null = bawaan,
+ * yang menghasilkan surat lama byte demi byte (`cek:surat`).
+ */
+async function templateSurat(jenis: JenisSuratInternal): Promise<TemplateSurat | null> {
+  try {
+    const { muatTemplateSurat } = await import('./surat-internal-db');
+    return await muatTemplateSurat(jenis);
+  } catch (e) {
+    console.error('[surat-internal] template tidak termuat, memakai bawaan:', e);
+    return null;
+  }
+}
 
 /**
  * Pengiriman email keluar.
@@ -753,17 +770,10 @@ export async function kirimJadwalInterview(args: {
   // ---- Surat 2: untuk pewawancara & HRD ----
 
   // Lembar Kandidat (Oktober 2026): data kandidat cukup nama & posisi — email dan
-  // nomor HP tidak lagi dikirim ke user/pewawancara (aturan E).
+  // nomor HP tidak lagi dikirim ke user/pewawancara (aturan E). Bunyi suratnya dari
+  // Template pesan → Surat internal (`susunSuratJadwal`); tanpa template = surat lama.
   const namaKandidat = args.nama ?? 'kandidat';
-  const rincianInternal = [
-    `Kandidat: ${namaKandidat}`,
-    ...(args.posisi ? [`Posisi: ${args.posisi}`] : []),
-    '',
-    `Hari & waktu: ${waktu}`,
-    `Durasi: ${args.menit} menit`,
-    ...(args.lokasi ? [`Tempat: ${args.lokasi}`] : []),
-    ...(args.pewawancara ? [`Pewawancara: ${args.pewawancara}`] : []),
-  ];
+  const tplJadwal = await templateSurat('JADWAL_INTERNAL');
 
   // SATU PESAN SATU PENERIMA (H7c, temuan P12). Hosting membatasi 20 penerima
   // per pesan, dan daftar tamu bisa memuat seluruh user lowongan (sampai 30)
@@ -797,29 +807,23 @@ export async function kirimJadwalInterview(args: {
     return ['Hasil tes dan penilaian kandidat dibaca tim rekrutmen di aplikasi.', ''];
   };
   const suratInternalUntuk = (ke: string) => ({
-    perihal: args.perubahan
-      ? `Perubahan jadwal interview: ${namaKandidat}`
-      : `Jadwal interview: ${namaKandidat}`,
-    teks: [
-      args.perubahan
-        ? keKandidat
-          ? 'Jadwal interview berikut berubah. Undangan dengan jadwal baru sudah dikirim ke kandidat.'
-          : 'Jadwal interview berikut berubah. Tim rekrutmen mengabari kandidat secara terpisah.'
-        : keKandidat
-          ? 'Anda dijadwalkan mengikuti interview berikut. Undangannya sudah dikirim ke kandidat.'
-          : 'Anda dijadwalkan mengikuti interview berikut. Kandidat dikabari tim rekrutmen secara terpisah.',
-      ...(args.perubahan && args.jadwalLama ? [`Jadwal sebelumnya: ${tulisWaktuWib(args.jadwalLama)}.`] : []),
-      '',
-      ...rincianInternal,
-      '',
-      ...(args.catatan
-        ? [keKandidat ? 'Catatan yang dikirim ke kandidat:' : 'Catatan:', args.catatan, '']
-        : []),
-      ...blokTautan(ke),
-      'Jadwalnya terlampir sebagai undangan kalender. Tambahkan ke kalender Anda lewat tombol di atas pesan ini.',
-      '',
-      'Kalau berhalangan, segera kabari tim rekrutmen supaya dijadwalkan ulang.',
-    ].join('\n'),
+    ...susunSuratJadwal(
+      {
+        namaKandidat,
+        posisi: args.posisi,
+        waktu,
+        menit: args.menit,
+        lokasi: args.lokasi,
+        pewawancara: args.pewawancara,
+        catatan: args.catatan,
+        perubahan: args.perubahan,
+        jadwalLama: args.jadwalLama ? tulisWaktuWib(args.jadwalLama) : null,
+        keKandidat,
+        // Blok tautan per penerima; baris kosong penutupnya dipasang template.
+        tautan: blokTautan(ke).slice(0, -1),
+      },
+      tplJadwal,
+    ),
     ics: lampiran,
   });
   const internalPer: { ke: string; hasil: HasilKirim }[] = [];
@@ -875,24 +879,19 @@ export async function kirimPembatalanInterview(args: {
     dibatalkan: true,
   });
   const namaKandidat = args.nama ?? 'kandidat';
-  const teks = [
-    'Interview berikut DIBATALKAN — kandidat tidak melanjutkan ke tahap ini.',
-    '',
-    `Kandidat: ${namaKandidat}`,
-    ...(args.posisi ? [`Posisi: ${args.posisi}`] : []),
-    `Jadwal semula: ${tulisWaktuWib(args.mulai)}`,
-    ...(args.lokasi ? [`Tempat: ${args.lokasi}`] : []),
-    '',
-    'Acaranya akan terhapus dari kalender Anda lewat berkas pembatalan terlampir. Tidak ada yang perlu Anda lakukan.',
-  ].join('\n');
+  // Template pesan → Surat internal (3 Desember 2026); tanpa template = surat lama.
+  const surat = susunSuratBatal(
+    { namaKandidat, posisi: args.posisi, waktu: tulisWaktuWib(args.mulai), lokasi: args.lokasi },
+    await templateSurat('PEMBATALAN_INTERVIEW'),
+  );
   const hasil: { ke: string; hasil: HasilKirim }[] = [];
   for (const ke of args.ke) {
     hasil.push({
       ke,
       hasil: await kirim({
         ke,
-        perihal: `Interview dibatalkan: ${namaKandidat}`,
-        teks,
+        perihal: surat.perihal,
+        teks: surat.teks,
         ics: { isi: ics, metode: 'CANCEL' as const },
       }),
     });
@@ -1012,53 +1011,30 @@ export async function kirimHasilKeUser(args: {
   /** Peringatan ipsatif, dari `src/lib/hasil-user.ts` — bukan diketik ulang. */
   peringatan: string;
 }): Promise<HasilKirim> {
-  const sapaan = args.nama?.trim() ? `Yth. ${args.nama.trim()},` : 'Yth. Bapak/Ibu,';
-  const posisi = args.posisi?.trim() ? ` untuk posisi ${args.posisi.trim()}` : '';
   const batas = new Intl.DateTimeFormat('id-ID', {
     dateStyle: 'full',
     timeStyle: 'short',
     timeZone: 'Asia/Jakarta',
   }).format(args.berlakuSampai);
 
-  const susulan = args.bagianBaru.length > 0 && args.bagianBaru.length < args.bagian.length;
-
-  return kirim({
-    ke: args.ke,
-    perihal: `Hasil Tes Kandidat: ${args.namaKandidat} — Infarm`,
-    teks: [
-      sapaan,
-      '',
-      susulan
-        ? `Ada hasil tambahan kandidat ${args.namaKandidat}${posisi}:`
-        : `Berikut hasil tes kandidat ${args.namaKandidat}${posisi}:`,
-      '',
-      ...(susulan ? args.bagianBaru : args.bagian).map((b) => `- ${b}`),
-      '',
-      susulan
-        ? 'Linknya sama dengan sebelumnya, dan sekarang memuat semua hasil, termasuk yang lama:'
-        : 'Silakan buka link berikut untuk membacanya:',
-      '',
-      args.link,
-      '',
-      'Link ini bisa dibuka langsung tanpa login.',
-      '',
-      args.ikutProses
-        ? 'Link ini berlaku selama proses kandidat berjalan. Kalau ada hasil tahap berikutnya, kami kirimkan lagi lewat link yang sama.'
-        : `Berlaku sampai ${batas} WIB. Kalau ada hasil tahap berikutnya, kami kirimkan lagi lewat link yang sama.`,
-      '',
-      'Cara membaca angkanya (penting):',
-      '',
-      // Peringatannya TIDAK dipotong-potong lagi. Ia satu paragraf utuh, dan
-      // memotongnya tangan pada 72 huruf membuatnya patah di tengah kalimat
-      // persis di bagian surat yang paling perlu dibaca sampai habis.
-      args.peringatan,
-      '',
-      'Link ini berisi data pribadi pelamar dan khusus untuk Bapak/Ibu. Mohon tidak diteruskan kepada orang lain.',
-      '',
-      'Hormat kami,',
-      'Tim Rekrutmen Infarm',
-    ].join('\n'),
-  });
+  // Template pesan → Surat internal (3 Desember 2026); tanpa template = surat lama.
+  // Peringatan & kalimat rahasia tetap disusun aplikasi (penanda kuning, terkunci);
+  // peringatannya satu paragraf utuh, tidak dipotong-potong.
+  const surat = susunSuratHasil(
+    {
+      namaUser: args.nama,
+      namaKandidat: args.namaKandidat,
+      posisi: args.posisi,
+      link: args.link,
+      batas,
+      ikutProses: Boolean(args.ikutProses),
+      bagian: args.bagian,
+      bagianBaru: args.bagianBaru,
+      peringatan: args.peringatan,
+    },
+    await templateSurat('HASIL_KE_USER'),
+  );
+  return kirim({ ke: args.ke, perihal: surat.perihal, teks: surat.teks });
 }
 
 /**

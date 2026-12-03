@@ -4,7 +4,7 @@ import { susunPaket } from './lowongan';
 import { KODE_CONTOH } from './simulasi-soal';
 import { URUTAN_TES_BAKU } from './sesi-buka';
 import { bentrokTautan, pesanBentrok, rencanaGabungUser, rencanaTemplate } from './gabung-lowongan';
-import { kunciSasaran } from './template-kiriman';
+import { kunciSasaran, type JenisKiriman } from './template-kiriman';
 
 /**
  * Daftar lowongan sebagai data.
@@ -350,7 +350,7 @@ export async function gabungPosisi(
           const t = b.templateAsal.find((x) => x.id === l.asal.id)!;
           await tx.templateKiriman.update({
             where: { id: t.id },
-            data: { positionId: keId, sasaran: kunciSasaran({ jenis: t.jenis, saluran: t.saluran, tahap: t.tahap, positionId: keId, varian: t.varian }) },
+            data: { positionId: keId, sasaran: kunciSasaran({ jenis: t.jenis as JenisKiriman, saluran: t.saluran, tahap: t.tahap, positionId: keId, varian: t.varian }) },
           });
         }
       }

@@ -39,6 +39,7 @@
  * Keluar dengan kode 1 kalau ada temuan bertanda ✗ (kesalahan). Temuan
  * bertanda · adalah informasi: keadaan yang sah tapi perlu dibaca orang.
  */
+import { bacaTemplateSurat, jenisSuratInternal } from '../src/lib/surat-internal';
 import { SURAT_TERTAHAN_SELECT, bukanGanda } from '../src/lib/hitung-tab';
 import { PrismaClient } from '@prisma/client';
 
@@ -439,6 +440,11 @@ async function main() {
     const sowTanpaTautan: string[] = [];
     for (const t of kiriman) {
       const sumber = `${t.jenis}/${t.saluran} · ${t.position?.name ?? 'umum'}`;
+      // Surat internal (3 Desember 2026): JSON bidang template, pemeriksa sendiri.
+      if (jenisSuratInternal(t.jenis)) {
+        if (!bacaTemplateSurat(t.jenis, t.isi)) ditolak.push(`${sumber} — template surat internal rusak (surat memakai bunyi bawaan)`);
+        continue;
+      }
       // Pemeriksa yang SAMA dengan simpan & kirim. Template tersimpan yang
       // sekarang ditolak = tidak bisa dikirim, atau tersimpan sebelum aturannya.
       const hasil = periksaTemplateKiriman(

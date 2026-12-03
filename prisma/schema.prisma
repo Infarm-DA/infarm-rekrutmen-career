@@ -606,6 +606,11 @@ enum JenisKiriman {
   /// Tautan TES TEKNIS (ujian tulis) dari tab Tes teknis (27 Oktober 2026) —
   /// template umum email + versi WhatsApp, wajib {{link}}. Di ekor.
   UJIAN
+  /// Template pesan → Surat internal (3 Desember 2026) — surat ke penilai/HRD/user,
+  /// bukan ke kandidat. Template-nya JSON di `isi` (`surat-internal.ts`). Di ekor.
+  JADWAL_INTERNAL
+  PEMBATALAN_INTERVIEW
+  HASIL_KE_USER
 }
 
 enum SaluranKiriman {

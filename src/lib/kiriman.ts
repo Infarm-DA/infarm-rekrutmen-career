@@ -130,7 +130,8 @@ type BarisVersi = Prisma.TemplateKirimanGetPayload<{ select: typeof selectVersi 
  * 2026) punya kunci yang tidak dicari siapa pun lagi.
  */
 function kunciBerlaku(b: BarisVersi): boolean {
-  return b.sasaran === kunciSasaran({ jenis: b.jenis, saluran: b.saluran, tahap: null, positionId: b.positionId, varian: b.varian });
+  // Surat internal (3 Desember 2026) tidak berversi dan tidak pernah dibaca lewat jalur ini.
+  return b.sasaran === kunciSasaran({ jenis: b.jenis as JenisKiriman, saluran: b.saluran, tahap: null, positionId: b.positionId, varian: b.varian });
 }
 
 function keVersi(b: BarisVersi): VersiWa {
@@ -324,7 +325,7 @@ export async function aturAktifVersi(
         ? ((await db.position.findUnique({ where: { id: b.positionId }, select: { sowUrl: true } }))?.sowUrl ?? null)
         : undefined;
     const hasil = periksaTemplateKiriman(
-      { jenis: b.jenis, saluran: 'WHATSAPP', perihal: null, isi: b.isi },
+      { jenis: b.jenis as JenisKiriman, saluran: 'WHATSAPP', perihal: null, isi: b.isi },
       { tautanSow, namaTesTambahan: await namaTesDb() },
     );
     if (hasil.tolak.length > 0) {
@@ -718,7 +719,8 @@ export const TAHAP_KIRIM_ULANG = 'KIRIM_ULANG';
  * jadi yang ditolak, mengundurkan diri, dicadangkan, atau dibuka lagi sesudah
  * butirnya disiapkan langsung gugur, tanpa daftar status kedua di sini.
  */
-const TAB_BUTIR: Record<JenisKirimanDb, TabLamaran> = {
+// Surat internal (JADWAL_INTERNAL, PEMBATALAN_INTERVIEW, HASIL_KE_USER) tidak pernah jadi butir antrean.
+const TAB_BUTIR: Record<Exclude<JenisKirimanDb, 'JADWAL_INTERNAL' | 'PEMBATALAN_INTERVIEW' | 'HASIL_KE_USER'>, TabLamaran> = {
   PSIKOTES: 'PSIKOTES',
   PRESCREENING: 'LOLOS_CV',
   PRESCREENING_WA: 'LOLOS_CV',
@@ -839,7 +841,7 @@ function nilaiButir(b: BarisAntrean, olehId: string, sekarang: Date, bahan: Baha
 
   const posisiTab = bahan.posisi;
   if (!posisiTab) return { ok: false, alasan: 'Lamarannya sudah tidak ada.' };
-  const harus = TAB_BUTIR[b.jenis];
+  const harus = TAB_BUTIR[b.jenis as keyof typeof TAB_BUTIR];
   if (posisiTab.tab !== harus) {
     return {
       ok: false,
@@ -1016,7 +1018,7 @@ export async function antreanTersimpan(
           lamaranId: b.applicationId,
           nama: namaButir(b),
           posisi: sebutanPosisi(b.application.position, b.application.positionApplied).teks,
-          jenis: b.jenis,
+          jenis: b.jenis as JenisKiriman,
           tahap: b.tahap,
           e164: nomor.e164,
           tampil: nomor.tampil,
