@@ -62,6 +62,11 @@ export default async function LamaranPage(
       sorot?: string;
       /** Tab asal lompatan — untuk tautan "kembali". */
       dari?: string;
+      /**
+       * Bersama `ke`/`sorot`: buka jendela baris itu sesudah lompatan. Hanya `hasil`
+       * (Tinjau hasil — "Tinjau hasil" di halaman Jadwal interview, putaran 3).
+       */
+      buka?: string;
     }>;
   }
 ) {
@@ -127,6 +132,7 @@ export default async function LamaranPage(
     if (ukuranHalaman !== HALAMAN_AWAL) q.set('ukuran', String(ukuranHalaman));
     q.set('sorot', searchParams.ke);
     if (dariTab) q.set('dari', dariTab);
+    if (searchParams.buka === 'hasil') q.set('buka', 'hasil');
     redirect(`/hrd/lamaran?${q.toString()}`);
   }
 
@@ -1489,6 +1495,7 @@ export default async function LamaranPage(
           perAlasan={perAlasan}
           alasanDipilih={alasanDipilih}
           sorot={searchParams?.sorot ?? null}
+          bukaSorot={searchParams?.buka === 'hasil' ? 'hasil' : null}
           dariTab={dariTab}
         />
       </div>

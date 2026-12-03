@@ -166,6 +166,11 @@ export type PropsLamaranList = {
   gandaCocok: { id: string; nama: string; receivedAt: string; posisi: string | null; utama: { id: string; receivedAt: string } | null }[];
   /** Lamaran yang disorot sesudah lompatan `?ke=` (13 November 2026). */
   sorot: string | null;
+  /**
+   * `hasil` = buka Tinjau hasil baris yang disorot (tab Interview: langsung ke
+   * penilaian) — tombol "Tinjau hasil" di halaman Jadwal interview (putaran 3).
+   */
+  bukaSorot?: 'hasil' | null;
   /** Tab asal lompatan — tautan "kembali". */
   dariTab: TabLamaran | null;
 };
@@ -199,6 +204,7 @@ export function useLamaranList(props: PropsLamaranList) {
   alasanDipilih,
   adminSaya = false,
   sorot,
+  bukaSorot = null,
   dariTab,
 } = props;
   const router = useRouter();
@@ -282,6 +288,9 @@ export function useLamaranList(props: PropsLamaranList) {
     if (el) {
       setSorotAktif(sorot);
       el.scrollIntoView({ block: 'center' });
+      // "Tinjau hasil" dari Jadwal interview: jendela yang sama dengan tombol barisnya.
+      const it = bukaSorot === 'hasil' ? items.find((i) => i.id === sorot) : null;
+      if (it?.testSessionId) void bukaHasil(it.testSessionId, it.tab, it.tab === 'INTERVIEW');
     } else {
       setNotice(
         'Lamaran yang dituju tidak ada di halaman ini — mungkin baru saja pindah tahap. Muat ulang, atau cari namanya di tab lain.',

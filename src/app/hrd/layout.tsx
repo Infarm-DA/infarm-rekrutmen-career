@@ -96,6 +96,9 @@ export default async function HrdLayout({ children }: { children: React.ReactNod
       // Pekerjaan yang menunggu, bukan kerusakan: netral, bukan merah.
       lencanaNada: 'pekerjaan',
     },
+    // Jadwal interview (putaran 3, keputusan pemilik 10.00): menu sendiri, BACA SAJA,
+    // semua HRD — mengatur jadwal tetap di Progress rekrutmen → tab Interview.
+    { key: 'jadwal-interview', href: '/hrd/jadwal-interview', label: 'Jadwal interview', match: ['/hrd/jadwal-interview'] },
     {
       key: 'surat',
       href: '/hrd/surat',

@@ -39,6 +39,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 export type NavKey =
   | 'kandidat'
   | 'lamaran'
+  | 'jadwal-interview'
   | 'surat'
   | 'pengaturan-lowongan'
   | 'template-pesan'
