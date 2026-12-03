@@ -1294,6 +1294,9 @@ model ScreeningSubmission {
   /// K-K) — terisi dari `teleponTujuan`, boleh dikoreksi. Data lamaran TIDAK
   /// berubah; HRD yang memakainya lewat "Pakai nomor ini" (jalur Sunting).
   teleponDiisi String? @map("telepon_diisi")
+  /// NIK (16 digit) dari formulir data diri, disalin saat dikirim (putaran 4) — dasar
+  /// pencocokan daftar hitam. Dari pertanyaan berlabel NIK / Nomor KTP (`daftar-hitam.ts`).
+  nik          String? @map("nik")
 
   /// Simpan sementara formulir data diri berlangkah (M1b, K-I). BUKAN jawaban:
   /// `status`, isian baku, dan `jawaban` hanya berubah saat Kirim. Dibaca
@@ -2815,6 +2818,10 @@ model Application {
   /// Kode Tidak lolos yang BUKAN nilai enum lama — alasan baru dari Pengaturan → Alasan
   /// (3 Desember 2026). Dibaca `alasanTidakLolosKode ?? alasanTidakLolos` (`alasan-aturan.ts`).
   alasanTidakLolosKode String?           @map("alasan_tidak_lolos_kode")
+  /// "Sudah dicek" (putaran 4): lamaran ganda / pernah melamar / cocok daftar hitam sudah
+  /// diperiksa orang. Kapsul tetap tampil; yang hilang hanya dari chip "Perlu dicek".
+  dicekPada            DateTime?          @map("dicek_pada")
+  dicekOlehId          String?            @map("dicek_oleh_id")
   /// Alasan MENGUNDURKAN DIRI sebagai kode (30 Oktober 2026, keputusan HRD 9h) —
   /// dari dropdown; daftarnya berkas `prisma/data/alasan-mundur.json`, jadi
   /// teks, bukan enum. Kosong pada baris lama; teks bebas lama tetap di
@@ -3222,6 +3229,39 @@ model AlasanPilihan {
 
   @@unique([jenis, kode])
   @@map("alasan_pilihan")
+}
+
+/// Daftar hitam (putaran 4, keputusan pemilik 3 Desember 2026). Admin saja. Dicocokkan
+/// lewat email / nomor HP (9 digit) / NIK — nama saja tidak. Tidak pernah dihapus:
+/// "Cabut" = `dicabutPada`. `berlakuSampai` kosong = tanpa batas (hanya MANTAN_KARYAWAN).
+/// Aturannya `src/lib/daftar-hitam.ts`.
+model DaftarHitam {
+  id            String    @id @default(cuid())
+  nama          String
+  /// Kunci email (huruf kecil, tanpa spasi).
+  email         String?
+  /// Nomor seperti diketik; `nomorKunci` = 9 digit terakhir.
+  nomor         String?
+  nomorKunci    String?   @map("nomor_kunci")
+  /// 16 digit.
+  nik           String?
+  /// MANTAN_KARYAWAN | KECURANGAN | TIDAK_HADIR | LAINNYA.
+  alasan        String
+  catatan       String?
+  berlakuSampai DateTime? @map("berlaku_sampai")
+  /// Lamaran asal kalau dimasukkan dari Progress rekrutmen.
+  lamaranId     String?   @map("lamaran_id")
+  dibuatOlehId  String?   @map("dibuat_oleh_id")
+  diubahOlehId  String?   @map("diubah_oleh_id")
+  dicabutPada   DateTime? @map("dicabut_pada")
+  dicabutOlehId String?   @map("dicabut_oleh_id")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  @@index([email])
+  @@index([nomorKunci])
+  @@index([nik])
+  @@map("daftar_hitam")
 }
 
 model Pengaturan {

@@ -166,6 +166,10 @@ export type PropsLamaranList = {
   gandaCocok: { id: string; nama: string; receivedAt: string; posisi: string | null; utama: { id: string; receivedAt: string } | null }[];
   /** Lamaran yang disorot sesudah lompatan `?ke=` (13 November 2026). */
   sorot: string | null;
+  /** Angka chip "Perlu dicek" (putaran 4) — null di tab yang tidak punya chipnya. */
+  perluDicekJumlah?: number | null;
+  /** Chip "Perlu dicek" sedang dipilih (`?dicek=perlu`). */
+  dicekDipilih?: boolean;
   /**
    * `hasil` = buka Tinjau hasil baris yang disorot (tab Interview: langsung ke
    * penilaian) — tombol "Tinjau hasil" di halaman Jadwal interview (putaran 3).
@@ -204,6 +208,8 @@ export function useLamaranList(props: PropsLamaranList) {
   alasanDipilih,
   adminSaya = false,
   sorot,
+  perluDicekJumlah = null,
+  dicekDipilih = false,
   bukaSorot = null,
   dariTab,
 } = props;
@@ -491,6 +497,10 @@ export function useLamaranList(props: PropsLamaranList) {
   const [rincianFor, setRincianFor] = useState<string | null>(null);
   /** Jendela "Tandai sebagai ganda" (R-03, 27 Nov 2026). */
   const [gandaFor, setGandaFor] = useState<LamaranItem | null>(null);
+  /** Jendela "Masukkan ke daftar hitam" (putaran 4, admin) — dari menu ⋯ / Detail kandidat. */
+  const [dhFor, setDhFor] = useState<{ lamaranId: string; nama: string } | null>(null);
+  /** "Sudah dicek" yang sedang dikirim — tombolnya mati selama itu. */
+  const [sedangDicek, setSedangDicek] = useState<string | null>(null);
   /** Calon utama yang terpilih lebih dulu (dari Riwayat lamaran di Detail kandidat). */
   const [gandaAwal, setGandaAwal] = useState<string | null>(null);
   /** Isi email jendela Rincian: null / id lain = sedang dimuat, 'GAGAL' = gagal dimuat. */
@@ -674,6 +684,8 @@ export function useLamaranList(props: PropsLamaranList) {
     lencana?: LencanaPsikotes | null;
     /** Saringan alasan tidak lolos (26 Oktober 2026). `null` = Semua. */
     alasan?: string | null;
+    /** Chip "Perlu dicek" (putaran 4). `false` = Semua. */
+    dicek?: boolean;
   }) => {
     const q = new URLSearchParams();
     /**
@@ -738,6 +750,14 @@ export function useLamaranList(props: PropsLamaranList) {
           ? null
           : alasanDipilih;
     if (alasanTujuan && tabTujuan === 'TIDAK_LOLOS') q.set('alasan', alasanTujuan);
+    // Chip "Perlu dicek": aturan yang sama — tidak terbawa ke tab lain, lepas saat posisi/cari diganti.
+    const dicekTujuan =
+      ubah.dicek !== undefined
+        ? ubah.dicek
+        : (ubah.tab && ubah.tab !== tab) || ubah.posisi !== undefined || ubah.cari !== undefined
+          ? false
+          : dicekDipilih;
+    if (dicekTujuan && (tabTujuan === 'BELUM_SCREENING' || tabTujuan === 'INTERVIEW')) q.set('dicek', 'perlu');
     const teks = q.toString();
     return teks ? `/hrd/lamaran?${teks}` : '/hrd/lamaran';
   };
@@ -755,7 +775,9 @@ export function useLamaranList(props: PropsLamaranList) {
    * sedikit, dan kalau ikut dihitung halaman terakhir bisa kosong.
    */
   const jumlahDitampilkan =
-    lencanaDipilih && perLencana
+    dicekDipilih && perluDicekJumlah !== null
+      ? perluDicekJumlah
+      : lencanaDipilih && perLencana
       ? perLencana[lencanaDipilih]
       : keadaanDipilih && perKeadaan
       ? perKeadaan[keadaanDipilih]
@@ -1499,6 +1521,39 @@ export function useLamaranList(props: PropsLamaranList) {
       'rincian',
     );
 
+    /* SUDAH DICEK (putaran 4) — di Inbox tombolnya di samping tombol utama (BagianTabel);
+       di Interview kolom Tindakan tidak cukup lebar, jadi butir menu ⋯ yang pertama. */
+    if (it.perluDicek && it.tab !== 'BELUM_SCREENING') {
+      tambah(
+        'SUDAH_DICEK',
+        false,
+        (kelas) => (
+          <button onClick={() => void sudahDicek(it.id)} disabled={sedangDicek === it.id} className={kelas}>
+            Sudah dicek
+            {it.sebabDicek && <span className="mt-0.5 block text-label font-normal text-tinta-redup">{it.sebabDicek}</span>}
+          </button>
+        ),
+        'biasa',
+        'rincian',
+      );
+    }
+
+    /* MASUKKAN KE DAFTAR HITAM (putaran 4, keputusan pemilik 10.21) — admin, SEMUA tab;
+       jendela terisi otomatis, kandidat TIDAK pindah tab. */
+    if (adminSaya) {
+      tambah(
+        'DAFTAR_HITAM',
+        false,
+        (kelas) => (
+          <button onClick={() => setDhFor({ lamaranId: it.id, nama: it.applicantName ?? it.applicantEmail })} className={kelas}>
+            Masukkan ke daftar hitam
+          </button>
+        ),
+        'biasa',
+        'rincian',
+      );
+    }
+
     /* TANDAI SEBAGAI GANDA (R-01, 27 November 2026) — hanya kalau ada calon lamaran utama
        (posisi sama, masih berjalan, tahap sama jauh/lebih jauh). Keterangan utamanya
        ditulis di bawah tulisannya. Kalau belum boleh (sudah punya hasil / sedang
@@ -1536,6 +1591,25 @@ export function useLamaranList(props: PropsLamaranList) {
     }
 
     return daftar;
+  }
+
+  /** "Sudah dicek" (putaran 4): tercatat siapa & kapan; baris keluar dari chip, kapsul tetap. */
+  async function sudahDicek(id: string) {
+    setSedangDicek(id);
+    setError(null);
+    const res = await fetchAtauGagal(`/api/hrd/lamaran/${id}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'SUDAH_DICEK' }),
+    });
+    setSedangDicek(null);
+    if (!res.ok) {
+      const json = await res.json().catch(() => ({}));
+      setError(json.message ?? 'Tanda "Sudah dicek" gagal disimpan.');
+      return;
+    }
+    setMenuFor(null);
+    router.refresh();
   }
 
   /** Pecahan `tindakanBaris()`: satu tombol utama untuk baris, sisanya ke menu ⋯. */
@@ -2656,6 +2730,8 @@ export function useLamaranList(props: PropsLamaranList) {
     massal, // 198
     kirimFormMassal, // 199
     kirimUndanganMassal, // 200
+    // 201 — Perlu dicek & daftar hitam (putaran 4), satu objek supaya posisi lain tidak bergeser.
+    { perluDicekJumlah, dicekDipilih, dhFor, setDhFor, sudahDicek, sedangDicek },
   ] as const;
 }
 

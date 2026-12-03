@@ -101,7 +101,21 @@ export type JenisCatatan =
    * (JADWAL_INTERNAL, PEMBATALAN_INTERVIEW, HASIL_KE_USER); `sebelum`/`sesudah` = isi
    * template (`sebelum` null = bawaan aplikasi).
    */
-  | 'SURAT_INTERNAL';
+  | 'SURAT_INTERNAL'
+  /**
+   * Daftar hitam (putaran 4): tambah / ubah / cabut entri — sasaran `daftar-hitam:<id>`,
+   * ringkasan tanpa email/nomor/NIK utuh. `SUDAH_DICEK`: tombol "Sudah dicek",
+   * sasaran `lamaran:<id>`.
+   */
+  | 'DAFTAR_HITAM'
+  | 'SUDAH_DICEK'
+  /**
+   * Catatan pengerjaan (putaran 4, pola perangkat ganda, `olehId` kosong): sasaran
+   * `attempt:<id>` / `tes-teknis:<id>`. `KELUAR_HALAMAN` { ms } per kejadian,
+   * `TEMPEL_TEKS` { soal } sekali per soal. Lihat `catatan-pengerjaan.ts`.
+   */
+  | 'KELUAR_HALAMAN'
+  | 'TEMPEL_TEKS';
 
 export async function catatPengaturan(
   tx: Prisma.TransactionClient,

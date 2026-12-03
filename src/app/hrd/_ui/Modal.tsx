@@ -137,7 +137,8 @@ export default function Modal({
   /** 'luas' = 1280px — jendela kirim massal berpratinjau (P1 uji Preview, 20 Nov 2026). */
   /** 'kecil' = 520px — penegasan kecil (putaran 5: kepala & kaki sama dengan jendela kerja). */
   /** 'libur' = 560px — jendela Tambah/Ubah hari libur (mockup TambahHariLibur, 3 Desember 2026). */
-  lebar?: boolean | 'hasil' | 'sedang' | 'jadwal' | 'ulang' | 'kerja' | 'pratinjau' | 'kecil' | 'luas' | 'link' | 'libur';
+  /** 'daftar' = 600px — jendela "Masukkan ke daftar hitam" (mockup TambahDaftarHitam, putaran 4). */
+  lebar?: boolean | 'hasil' | 'sedang' | 'jadwal' | 'ulang' | 'kerja' | 'pratinjau' | 'kecil' | 'luas' | 'link' | 'libur' | 'daftar';
   /**
    * Selama `true`, Esc dan klik di luar kartu TIDAK menutup (H7b, 21 Oktober
    * 2026 — temuan S5). Dipakai selama pengiriman berurutan berjalan: jendela
@@ -287,6 +288,8 @@ export default function Modal({
               ? 'max-w-[520px]'
               : lebar === 'libur'
               ? 'max-w-[560px]'
+              : lebar === 'daftar'
+              ? 'max-w-[600px]'
               : lebar === 'link'
               ? 'max-w-[640px]'
               : lebar === 'ulang'

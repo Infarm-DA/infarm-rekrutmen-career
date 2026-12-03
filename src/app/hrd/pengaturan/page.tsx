@@ -9,6 +9,9 @@ import { muatPengaturan, namaPengubah } from '@/lib/pengaturan-db';
 import { AlasanManager } from './AlasanManager';
 import { hitungDipakai, muatAlasan, perubahanTerakhirAlasan } from '@/lib/alasan-db';
 import type { KunciPengaturan } from '@/lib/pengaturan-aturan';
+import { DaftarHitamManager } from './DaftarHitamManager';
+import { daftarHitamTampil } from '@/lib/daftar-hitam-db';
+import { prisma } from '@/lib/prisma';
 
 /** Tab sesudah Hari libur (3 Desember 2026, mockup `mockup-jam-kerja`). Tanpa `?tab=` = Hari libur. */
 const TAB = [
@@ -17,6 +20,8 @@ const TAB = [
   { kunci: 'batas-waktu', teks: 'Batas waktu' },
   { kunci: 'batas-diam', teks: 'Batas "diam"' },
   { kunci: 'alasan', teks: 'Alasan' },
+  // Putaran 4: ADMIN SAJA — HRD biasa tidak melihat tabnya (hanya kapsul merah di baris kandidat).
+  { kunci: 'daftar-hitam', teks: 'Daftar hitam' },
 ] as const;
 type KunciTab = (typeof TAB)[number]['kunci'];
 
@@ -47,8 +52,11 @@ export default async function PengaturanPage({
 }) {
   const [user, searchParams] = await Promise.all([requireHrd(), sp]);
   const bolehUbah = user.role === UserRole.ADMIN;
-  const tab: KunciTab = TAB.find((t) => t.kunci !== null && t.kunci === searchParams.tab)?.kunci ?? null;
+  const dicari: KunciTab = TAB.find((t) => t.kunci !== null && t.kunci === searchParams.tab)?.kunci ?? null;
+  // Daftar hitam untuk HRD biasa = alamat tidak dikenal → Hari libur (tidak ada isi yang bocor).
+  const tab: KunciTab = dicari === 'daftar-hitam' && !bolehUbah ? null : dicari;
   if (tab === 'alasan') return <HalamanAlasan bolehUbah={bolehUbah} />;
+  if (tab === 'daftar-hitam') return <HalamanDaftarHitam />;
   if (tab !== null) return <HalamanAngka tab={tab} bolehUbah={bolehUbah} />;
   // Tabel belum ada (migrasi belum jalan) → daftar kosong, halaman tetap terbuka.
   const [daftar, terakhir] = await Promise.all([
@@ -74,7 +82,7 @@ export default async function PengaturanPage({
     <div>
       <PageHeader judul="Pengaturan" keterangan="Semua HRD bisa melihat. Hanya admin yang bisa mengubah." />
       <div className="mt-4">
-        <BilahTabPengaturan aktif={null} />
+        <BilahTabPengaturan aktif={null} admin={bolehUbah} />
       </div>
       <div className="mt-4">
         {/* `key` dari alamat: tombol pengingat "Isi hari libur {tahun}" yang ditekan DI halaman
@@ -97,10 +105,10 @@ export default async function PengaturanPage({
  * Bilah tab mockup Main: 13px, hijau jendela, garis bawah 2px. Tautan biasa (`?tab=`) —
  * server component; Alasan, Kontak, dan Riwayat menyusul.
  */
-function BilahTabPengaturan({ aktif }: { aktif: KunciTab }) {
+function BilahTabPengaturan({ aktif, admin = false }: { aktif: KunciTab; admin?: boolean }) {
   return (
     <nav aria-label="Sub-tab pengaturan" className="flex gap-6 border-b border-jendela-garis-kepala">
-      {TAB.map((t) => {
+      {TAB.filter((t) => admin || t.kunci !== 'daftar-hitam').map((t) => {
         const ini = t.kunci === aktif;
         return (
           <a
@@ -131,7 +139,7 @@ async function HalamanAlasan({ bolehUbah }: { bolehUbah: boolean }) {
     <div>
       <PageHeader judul="Pengaturan" keterangan="Semua HRD bisa melihat. Hanya admin yang bisa mengubah." />
       <div className="mt-4">
-        <BilahTabPengaturan aktif="alasan" />
+        <BilahTabPengaturan aktif="alasan" admin={bolehUbah} />
       </div>
       <div className="mt-4">
         <AlasanManager
@@ -145,7 +153,48 @@ async function HalamanAlasan({ bolehUbah }: { bolehUbah: boolean }) {
   );
 }
 
-async function HalamanAngka({ tab, bolehUbah }: { tab: Exclude<KunciTab, null | 'alasan'>; bolehUbah: boolean }) {
+/** Tab Daftar hitam (putaran 4) — admin saja; pemanggil sudah memastikan perannya. */
+async function HalamanDaftarHitam() {
+  const [baris, catatan] = await Promise.all([
+    daftarHitamTampil().catch((e) => {
+      console.error('[pengaturan] daftar hitam gagal dibaca:', e);
+      return [] as Awaited<ReturnType<typeof daftarHitamTampil>>;
+    }),
+    prisma.catatanPengaturan
+      .findFirst({ where: { jenis: 'DAFTAR_HITAM' }, orderBy: { createdAt: 'desc' }, select: { createdAt: true, olehId: true } })
+      .catch(() => null),
+  ]);
+  const oleh = catatan?.olehId ? await prisma.hrdUser.findUnique({ where: { id: catatan.olehId }, select: { name: true } }).catch(() => null) : null;
+  return (
+    <div>
+      <PageHeader judul="Pengaturan" keterangan="Semua HRD bisa melihat. Hanya admin yang bisa mengubah." />
+      <div className="mt-4">
+        <BilahTabPengaturan aktif="daftar-hitam" admin />
+      </div>
+      <div className="mt-4">
+        <DaftarHitamManager
+          sekarangIso={new Date().toISOString()}
+          terakhir={catatan ? `${oleh?.name ?? 'admin'} · ${WAKTU.format(catatan.createdAt)} WIB` : null}
+          baris={baris.map((b) => ({
+            id: b.id,
+            nama: b.nama,
+            email: b.email,
+            nomor: b.nomor,
+            nik: b.nik,
+            alasan: b.alasan,
+            catatan: b.catatan,
+            berlakuSampai: b.berlakuSampai?.toISOString() ?? null,
+            dicabutPada: b.dicabutPada?.toISOString() ?? null,
+            createdAt: b.createdAt.toISOString(),
+            dibuatOleh: b.dibuatOleh,
+          }))}
+        />
+      </div>
+    </div>
+  );
+}
+
+async function HalamanAngka({ tab, bolehUbah }: { tab: Exclude<KunciTab, null | 'alasan' | 'daftar-hitam'>; bolehUbah: boolean }) {
   const p = await muatPengaturan();
   const pengubah = await namaPengubah(p);
   const terakhir = (k: KunciPengaturan) => {
@@ -157,7 +206,7 @@ async function HalamanAngka({ tab, bolehUbah }: { tab: Exclude<KunciTab, null | 
     <div>
       <PageHeader judul="Pengaturan" keterangan="Semua HRD bisa melihat. Hanya admin yang bisa mengubah." />
       <div className="mt-4">
-        <BilahTabPengaturan aktif={tab} />
+        <BilahTabPengaturan aktif={tab} admin={bolehUbah} />
       </div>
       <div className="mt-4">
         {tab === 'jam-kerja' && (

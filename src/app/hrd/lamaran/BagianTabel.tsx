@@ -1,5 +1,6 @@
 // Pecahan dari LamaranList.tsx (30 November 2026): satu bagian JSX halaman Progress rekrutmen,
 // dipindah apa adanya. Dipanggil sebagai fungsi (bukan komponen) supaya pohon React sama persis.
+import { DICEK } from './tipe-lamaran';
 import { Fragment } from 'react';
 import { IconCatatan } from '../_ui/Icons';
 import { tabLamaranLabel } from '@/lib/labels';
@@ -124,6 +125,8 @@ export function gambarBagianTabel(k: KonteksLamaran) {
     setPerpanjangFor,
     sebutanUntuk,
   ] = k;
+  // Posisi 201 — Perlu dicek & daftar hitam (putaran 4).
+  const dicek = k[DICEK];
   return (
     <>
 
@@ -610,6 +613,19 @@ export function gambarBagianTabel(k: KonteksLamaran) {
                       aria-busy={!siap || undefined}
                       title={siap ? undefined : 'Memuat…'}
                     >
+                      {/* "Sudah dicek" (putaran 4, mockup InboxPerluDicek) — Inbox saja; di tab
+                          lain kolom ini tidak cukup lebar, tombolnya di menu ⋯. */}
+                      {it.perluDicek && it.tab === 'BELUM_SCREENING' && (
+                        <button
+                          type="button"
+                          onClick={() => void dicek.sudahDicek(it.id)}
+                          disabled={dicek.sedangDicek === it.id}
+                          title={it.sebabDicek ? `Belum dicek: ${it.sebabDicek}. Tercatat siapa & kapan; kapsulnya tetap tampil.` : undefined}
+                          className={kelasTombol('sekunder', 'kecil', '!px-2')}
+                        >
+                          Sudah dicek
+                        </button>
+                      )}
                       {utama?.gambar(kelasTombol('utama', 'baris'))}
                       {lain.length > 0 && (
                 <TombolTitikTiga

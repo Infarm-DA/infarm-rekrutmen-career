@@ -327,7 +327,7 @@ export function sebutLamaranLain(l: LamaranLain): string {
 export function KapsulOrang({ it, buka, lompat }: { it: LamaranItem; buka: () => void; lompat: (id: string) => void }) {
   const { pasangan, lebihMaju } = it.ganda;
   const ganda = pasangan.length > 0;
-  if (!ganda && !it.pernahMelamar) return null;
+  if (!ganda && !it.pernahMelamar && !it.daftarHitam) return null;
   const kelas = 'inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2 py-px text-[11.5px] font-semibold transition';
   const daftar = pasangan.map((l) => `• ${sebutLamaranLain(l)}`).join('\n');
   const arah = lebihMaju
@@ -335,6 +335,16 @@ export function KapsulOrang({ it, buka, lompat }: { it: LamaranItem; buka: () =>
     : `Lamaran lain orang ini di posisi yang sama lebih maju${pasangan.length > 1 ? ' (setara)' : ''}:\n${daftar}\nTandai lamaran INI lewat menu ⋯ → Tandai sebagai ganda.`;
   return (
     <>
+      {/* Daftar hitam (putaran 4) — merah, paling depan. Hanya peringatan: tidak ditolak
+          otomatis, kandidat tidak diberi tahu. Daftarnya sendiri hanya untuk admin. */}
+      {it.daftarHitam && (
+        <span
+          className={`${kelas} bg-rose-100 text-rose-800`}
+          title={`${it.daftarHitam}. Hanya peringatan — tidak ditolak otomatis, dan kandidat tidak diberi tahu.${it.dicekPada ? '' : ' Tandai "Sudah dicek" sesudah diperiksa.'}`}
+        >
+          {it.daftarHitam}
+        </span>
+      )}
       {ganda && (
         <button
           type="button"

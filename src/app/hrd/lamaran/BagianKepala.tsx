@@ -1,5 +1,7 @@
 // Pecahan dari LamaranList.tsx (30 November 2026): satu bagian JSX halaman Progress rekrutmen,
 // dipindah apa adanya. Dipanggil sebagai fungsi (bukan komponen) supaya pohon React sama persis.
+import { DICEK } from './tipe-lamaran';
+import { KETERANGAN_PERLU_DICEK } from '@/lib/daftar-hitam';
 import Link from 'next/link';
 import { IconCari } from '../_ui/Icons';
 import { KELAS_PERINGATAN } from '../_ui/KotakPeringatan';
@@ -91,6 +93,8 @@ export function gambarBagianKepala(k: KonteksLamaran) {
     setHasilMassalFor,
     lowonganTerurut,
   ] = k;
+  // Posisi 201 — Perlu dicek & daftar hitam (putaran 4).
+  const dicek = k[DICEK];
   return (
     <>
       {/* Satu daftar usulan untuk seluruh halaman, bukan satu per kartu lamaran.
@@ -876,6 +880,21 @@ export function gambarBagianKepala(k: KonteksLamaran) {
           )}
       </div>
       )}
+      {/* PERLU DICEK (putaran 4, mockup InboxPerluDicek): Semua · Perlu dicek + kalimatnya.
+          Inbox selalu; Interview hanya kalau ada kecocokan daftar hitam (NIK formulir data
+          diri) yang belum dicek. Angkanya dihitung server atas SELURUH tab. */}
+      {dicek.perluDicekJumlah !== null &&
+        (tab === 'BELUM_SCREENING' || dicek.perluDicekJumlah > 0 || dicek.dicekDipilih) && (
+          <div className="flex flex-wrap items-center gap-2" data-chip-dicek>
+            <ChipSaring aktif={!dicek.dicekDipilih} href={alamatDengan({ dicek: false, hal: 1 })} onClick={() => setPilih([])}>
+              Semua · {jumlah(tab)}
+            </ChipSaring>
+            <ChipSaring aktif={dicek.dicekDipilih} href={alamatDengan({ dicek: true, hal: 1 })} onClick={() => setPilih([])}>
+              Perlu dicek · {dicek.perluDicekJumlah}
+            </ChipSaring>
+            <span className="text-meta text-tinta-redup">{KETERANGAN_PERLU_DICEK}</span>
+          </div>
+        )}
     </>
   );
 }

@@ -1,3 +1,4 @@
+import { nikDariJawaban } from './daftar-hitam';
 import {
   HasilTinjauanScreening,
   JenisTautan,
@@ -890,6 +891,8 @@ export async function simpanPersetujuan(
         jawaban: bersih.jawaban,
         // Salinan sementara tidak diperlukan lagi sesudah jawaban masuk.
         isianSementara: Prisma.DbNull,
+        // Daftar hitam (putaran 4): NIK formulir data diri disalin untuk dicocokkan.
+        ...(dataDiri ? { nik: nikDariJawaban(pertanyaan, bersih.jawaban) } : {}),
         agreedAt: dikirimPada,
         agreedIp: jejak.ip?.slice(0, 100) ?? null,
         agreedUserAgent: jejak.userAgent?.slice(0, 300) ?? null,

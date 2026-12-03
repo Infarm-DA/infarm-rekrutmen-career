@@ -9,6 +9,7 @@ import { PilihPosisiKandidat, TerapkanPosisiSemua, posisiAwal, type KandidatPeme
 import { bacaNomor } from '@/lib/whatsapp';
 import { tujuanSetelahLolosCv, type PaketTahap } from '@/lib/tahap';
 import { tabLamaranLabel } from '@/lib/labels';
+import { kalimatBelumDicek } from '@/lib/daftar-hitam';
 
 /**
  * Pop-up "Pindahkan ke Lolos CV" (20 Oktober 2026, mockup
@@ -58,7 +59,13 @@ export default function PindahLolosCv({
   lowongan,
   tutup,
   simpan,
+  belumDicek = [],
 }: {
+  /**
+   * Kandidat yang masih "Perlu dicek" (putaran 4, mockup LolosCvPeringatan): kotak kuning
+   * di ujung isi — PERINGATAN saja, tombol Pindahkan tetap bisa ditekan.
+   */
+  belumDicek?: { nama: string; sebab: string }[];
   kandidat: KandidatPindah[];
   lowongan: LowonganPindah[];
   tutup: () => void;
@@ -260,6 +267,20 @@ export default function PindahLolosCv({
               );
             })}
         </YangAkanTerjadi>
+        {(() => {
+          const k = kalimatBelumDicek(belumDicek);
+          return k ? (
+            <div className="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-3 text-isi text-amber-900" role="note" data-belum-dicek>
+              <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="mt-px shrink-0 text-amber-700">
+                <path d="M12 9v4M12 17h.01" />
+                <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />
+              </svg>
+              <span>
+                <strong className="font-semibold">{k.tebal}</strong> {k.sisa}
+              </span>
+            </div>
+          ) : null;
+        })()}
       </div>
     </JendelaKerja>
   );

@@ -17,11 +17,17 @@ import { gambarBagianKepala } from './BagianKepala';
 import { gambarBagianTabel } from './BagianTabel';
 import { gambarJendelaBaris } from './JendelaBaris';
 import { gambarJendelaTindakan } from './JendelaTindakan';
+import JendelaDaftarHitam from '../_ui/JendelaDaftarHitam';
+import { useRouter } from 'next/navigation';
+import { DICEK } from './tipe-lamaran';
 
 export type { LamaranItem, LowonganPilihan } from './tipe-lamaran';
 
 export default function LamaranList(props: PropsLamaranList) {
   const k = useLamaranList(props);
+  const router = useRouter();
+  // Posisi 201 tuple — Perlu dicek & daftar hitam (putaran 4).
+  const dicek = k[DICEK];
   return (
     // Jarak antar-blok 14px, seperti mockup Oktober 2026.
     <div className="flex flex-col gap-3.5">
@@ -29,6 +35,17 @@ export default function LamaranList(props: PropsLamaranList) {
       {gambarBagianTabel(k)}
       {gambarJendelaBaris(k)}
       {gambarJendelaTindakan(k)}
+      {/* Paling akhir = paling atas: bisa dibuka dari dalam Detail kandidat. */}
+      {dicek.dhFor && (
+        <JendelaDaftarHitam
+          lamaranId={dicek.dhFor.lamaranId}
+          tutup={() => dicek.setDhFor(null)}
+          selesai={() => {
+            dicek.setDhFor(null);
+            router.refresh();
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -334,6 +334,10 @@ export function gambarJendelaTindakan(k: KonteksLamaran) {
 
       {pindahFor && (
         <PindahLolosCv
+          belumDicek={pindahFor
+            .map((id) => items.find((i) => i.id === id))
+            .filter((i): i is LamaranItem => Boolean(i?.perluDicek && i.sebabDicek))
+            .map((i) => ({ nama: i.applicantName ?? i.applicantEmail, sebab: i.sebabDicek! }))}
           kandidat={pindahFor
             .map((id) => items.find((i) => i.id === id))
             .filter((i): i is LamaranItem => Boolean(i))

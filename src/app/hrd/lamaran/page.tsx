@@ -1,3 +1,5 @@
+import { cocokDaftarHitamLamaran, idPerluDicekInbox, keadaanDicek } from '@/lib/daftar-hitam-db';
+import { kapsulDaftarHitam, perluDicek, sebabDaftarHitam } from '@/lib/daftar-hitam';
 import { ApplicationStatus, JenisSurat, JenisTautan, Prisma, SessionStatus } from '@prisma/client';
 import { redirect } from 'next/navigation';
 import { prisma } from '@/lib/prisma';
@@ -67,6 +69,8 @@ export default async function LamaranPage(
        * (Tinjau hasil — "Tinjau hasil" di halaman Jadwal interview, putaran 3).
        */
       buka?: string;
+      /** `perlu` = chip "Perlu dicek" (putaran 4) — Inbox & Interview saja. */
+      dicek?: string;
     }>;
   }
 ) {
@@ -265,6 +269,12 @@ export default async function LamaranPage(
    * dikerjakan `ringkasTabCorong()`.
    */
   const tabKotakMasuk = tab === 'BELUM_SCREENING' || tab === 'TIDAK_LOLOS';
+  /**
+   * Chip "Perlu dicek" (putaran 4, mockup InboxPerluDicek) — Inbox dan Interview.
+   * Di Inbox kueri kotak masuk biasa DILEWATI: barisnya diambil sesudah daftar id
+   * "perlu dicek" dihitung (butuh paket lowongan, yang baru terbaca di bawah).
+   */
+  const dicekDipilih = searchParams?.dicek === 'perlu' && (tab === 'BELUM_SCREENING' || tab === 'INTERVIEW');
 
   /**
    * Saringan ALASAN tidak lolos (26 Oktober 2026) — hanya tab Tidak lolos.
@@ -333,7 +343,7 @@ export default async function LamaranPage(
      * dan itu selalu kecil. Seribu orang di tab Interview berarti seribu orang
      * yang benar-benar diwawancarai.
      */
-    tabKotakMasuk
+    tabKotakMasuk && !(dicekDipilih && tab === 'BELUM_SCREENING')
       ? prisma.application.findMany({
           where: {
             ...KOTAK_MASUK,
@@ -441,6 +451,33 @@ export default async function LamaranPage(
   const ringkas = ringkasTabCorong(corongRingkas, paketPer, sekarang);
 
   /**
+   * "Perlu dicek" (putaran 4). Inbox: lamaran ganda + pernah melamar + cocok daftar
+   * hitam, dihitung atas SELURUH kotak masuk (saringan posisi ikut). Interview: cocok
+   * daftar hitam (termasuk NIK formulir data diri). Aturan kapsulnya sama dengan baris.
+   */
+  const idPerluDicek: string[] | null =
+    tab === 'BELUM_SCREENING'
+      ? await idPerluDicekInbox({ where: { ...KOTAK_MASUK, ...wherePosisi }, paketPer, sekarang, corongPenuh })
+      : tab === 'INTERVIEW'
+        ? await (async () => {
+            const k = await keadaanDicek({ ids: ringkas.idPerTab.INTERVIEW, tab, paketPer, sekarang, corongPenuh });
+            return ringkas.idPerTab.INTERVIEW.filter((id) => k.get(id)?.perlu);
+          })()
+        : null;
+  const kotakPerluDicek =
+    dicekDipilih && tab === 'BELUM_SCREENING' && idPerluDicek
+      ? (
+          await prisma.application.findMany({
+            where: { id: { in: idPerluDicek } },
+            orderBy: { receivedAt: urutKotak },
+            skip: (halaman - 1) * ukuranHalaman,
+            take: ukuranHalaman,
+            select: ISI_LAMARAN,
+          })
+        )
+      : null;
+
+  /**
    * Chip keadaan (20 Oktober 2026) — hanya di tab Lolos CV & Psikotes, dan
    * hanya nilai yang memang punya chip. Yang lain diabaikan, bukan dipakai
    * menyaring: saringan atas nilai karangan mengosongkan tabnya.
@@ -489,11 +526,16 @@ export default async function LamaranPage(
       : null;
   // Saringan chip dipotong dari daftar id SEBELUM dibagi per halaman — sama
   // seperti urutan "terakhir dibuka".
-  const idDasar = lencanaDipilih
+  const idDasarChip = lencanaDipilih
     ? (ringkas.idPerLencana[lencanaDipilih] ?? [])
     : keadaanDipilih
       ? (ringkas.idPerKeadaan[tab][keadaanDipilih] ?? [])
       : ringkas.idPerTab[tab];
+  // Chip "Perlu dicek" di tab Interview — dipotong dari daftar id, urutan tetap.
+  const idDasar =
+    dicekDipilih && tab === 'INTERVIEW' && idPerluDicek
+      ? idDasarChip.filter((id) => new Set(idPerluDicek).has(id))
+      : idDasarChip;
   // Saringan alasan juga SEBELUM dipotong per halaman; urutannya tetap urutan
   // `ringkasTabCorong()`.
   const idLolosAlasan =
@@ -550,7 +592,7 @@ export default async function LamaranPage(
         })()
       : null;
   const idDiambil = tabKotakMasuk
-    ? halaman === 1
+    ? halaman === 1 && !dicekDipilih
       ? idTab
       : []
     : idTab.slice((halaman - 1) * ukuranHalaman, halaman * ukuranHalaman);
@@ -588,7 +630,7 @@ export default async function LamaranPage(
    */
   const applications = (
     tabKotakMasuk
-      ? [...lamaranKotak, ...diproses].sort((a, b) =>
+      ? [...(kotakPerluDicek ?? lamaranKotak), ...diproses].sort((a, b) =>
           urutKotak === 'asc'
             ? a.receivedAt.getTime() - b.receivedAt.getTime()
             : b.receivedAt.getTime() - a.receivedAt.getTime(),
@@ -684,6 +726,7 @@ export default async function LamaranPage(
     barisAntreanInterview,
     kalenderDiam,
     batasDiam,
+    cocokDaftarHitam,
   ] = await Promise.all([
     idSesi.length === 0
       ? Promise.resolve([])
@@ -768,6 +811,8 @@ export default async function LamaranPage(
     // batasnya Pengaturan → Batas "diam" (Progress rekrutmen). Keduanya tidak pernah melempar.
     muatKalender().then((k) => k.k),
     muatSatu('BATAS_DIAM').then((b) => b.progress),
+    // Daftar hitam (putaran 4): kapsul merah di baris mana pun yang cocok. Tidak pernah melempar.
+    cocokDaftarHitamLamaran(applications.map((a) => a.id), sekarang),
   ]);
   // T007: berapa kali undangan tes sudah dikirim & kapan terakhir sampai ke server email.
   const riwayatUndangan = new Map(
@@ -1233,6 +1278,21 @@ export default async function LamaranPage(
           lebihMaju: pasangan.lebihMaju,
         },
         pernahMelamar: dulu ? { bunyi: bunyiPernahMelamar(dulu.receivedAt, sekarang), lamaranId: dulu.id } : null,
+        // Perlu dicek (putaran 4): Inbox = ganda + pernah melamar + daftar hitam; tab lain = daftar hitam.
+        ...(() => {
+          const cocok = cocokDaftarHitam.get(a.id) ?? [];
+          const inbox = tab === 'BELUM_SCREENING';
+          return {
+            daftarHitam: kapsulDaftarHitam(cocok),
+            sebabDicek: [sebabDaftarHitam(cocok), pasangan.pasangan.length ? 'Lamaran ganda' : null, dulu ? bunyiPernahMelamar(dulu.receivedAt, sekarang) : null]
+              .filter(Boolean)
+              .join(', ') || null,
+            perluDicek:
+              (inbox || tab === 'INTERVIEW') &&
+              perluDicek({ dicekPada: a.dicekPada, ganda: inbox && pasangan.pasangan.length > 0, pernahMelamar: inbox && dulu !== null, cocok }),
+            dicekPada: a.dicekPada?.toISOString() ?? null,
+          };
+        })(),
       };
     })(),
     interview:
@@ -1495,6 +1555,8 @@ export default async function LamaranPage(
           perAlasan={perAlasan}
           alasanDipilih={alasanDipilih}
           sorot={searchParams?.sorot ?? null}
+          perluDicekJumlah={idPerluDicek ? idPerluDicek.length : null}
+          dicekDipilih={dicekDipilih}
           bukaSorot={searchParams?.buka === 'hasil' ? 'hasil' : null}
           dariTab={dariTab}
         />

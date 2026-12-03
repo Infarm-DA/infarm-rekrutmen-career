@@ -235,6 +235,13 @@ export type LamaranItem = {
   };
   /** Kapsul cokelat muda "Pernah melamar … lalu" — lamaran sebelumnya (posisi apa pun), bukan GANDA. */
   pernahMelamar: { bunyi: string; lamaranId: string } | null;
+  /** Kapsul merah "Daftar hitam · cocok …" (putaran 4) — null kalau tidak cocok entri aktif. */
+  daftarHitam: string | null;
+  /** Sebab peringatan untuk kotak kuning Lolos CV: "Daftar hitam (cocok nomor HP), Lamaran ganda". */
+  sebabDicek: string | null;
+  /** Masuk chip "Perlu dicek" (Inbox & Interview) — tombol "Sudah dicek". */
+  perluDicek: boolean;
+  dicekPada: string | null;
   /**
    * Tab Interview (9j, Tahap 4): kolom "Jadwal interview", keterangan undangan,
    * tanda tidak hadir, dan boleh-tidaknya aksi barunya — semua dihitung server
@@ -331,3 +338,6 @@ export type LowonganPilihan = {
 export type HasilKirim =
   | { terkirim: true }
   | { terkirim: false; alasan: string; sebab: 'BELUM_DIATUR' | 'DIMATIKAN' | 'GAGAL' | 'JATAH' };
+
+/** Posisi objek "Perlu dicek & daftar hitam" di tuple `useLamaranList()` (putaran 4). */
+export const DICEK = 201;

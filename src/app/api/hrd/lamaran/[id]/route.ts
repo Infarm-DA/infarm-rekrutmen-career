@@ -1,3 +1,4 @@
+import { tandaiSudahDicek } from '@/lib/daftar-hitam-db';
 import { jamLampau, periksaJamInterview, PESAN_LAMPAU_TANPA_EMAIL } from '@/lib/jadwal-lampau';
 import { NextResponse } from 'next/server';
 import { batalGanda, tandaiGanda } from '@/lib/lamaran-ganda-aksi';
@@ -170,6 +171,8 @@ const bodySchema = z.discriminatedUnion('action', [
    * ke kandidat. Syaratnya `sebabTidakBolehGanda()` — satu aturan dengan layar.
    */
   z.object({ action: z.literal('TANDAI_GANDA'), utamaId: z.string().min(1).max(60) }),
+  /** "Sudah dicek" (putaran 4) — semua HRD; kapsul tetap, hanya keluar dari chip Perlu dicek. */
+  z.object({ action: z.literal('SUDAH_DICEK') }),
   z.object({ action: z.literal('BATAL_GANDA') }),
   /**
    * "Tambahkan tes teknis ke link" (keputusan pemilik 24 November 2026): kandidat
@@ -787,6 +790,11 @@ export async function POST(req: Request, props: { params: Promise<{ id: string }
           });
         }
         return NextResponse.json({ ok: true, tahapCadangan, pembatalan: batal });
+      }
+
+      case 'SUDAH_DICEK': {
+        const pada = await tandaiSudahDicek(lamaran.id, user.id);
+        return NextResponse.json({ ok: true, dicekPada: pada.toISOString() });
       }
 
       case 'TANDAI_GANDA': {

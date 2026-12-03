@@ -1,5 +1,6 @@
 // Pecahan dari LamaranList.tsx (30 November 2026): satu bagian JSX halaman Progress rekrutmen,
 // dipindah apa adanya. Dipanggil sebagai fungsi (bukan komponen) supaya pohon React sama persis.
+import { DICEK } from './tipe-lamaran';
 import { PESAN_GAGAL_TINDAKAN } from '@/lib/galat-klien';
 import { Fragment } from 'react';
 import { type LamaranLain } from '@/lib/lamaran-ganda';
@@ -438,6 +439,9 @@ export function gambarJendelaBaris(k: KonteksLamaran) {
                     />
                   }
                   riwayat={sesi ? <RiwayatSesi key={`riwayat-${sesi}`} sesiId={sesi} polos /> : null}
+                  masukDaftarHitam={
+                    adminSaya ? () => k[DICEK].setDhFor({ lamaranId: it.id, nama: it.applicantName ?? it.applicantEmail }) : undefined
+                  }
                   gantiLink={
                     adminSaya && sesi ? (
                       <section>

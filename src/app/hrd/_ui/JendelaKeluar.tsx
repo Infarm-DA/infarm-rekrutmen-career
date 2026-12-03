@@ -24,7 +24,9 @@ import { bagiVersi, BATAS_EMAIL_SEKALI, pesanBatasEmail, periksaTemplateKiriman 
 import type { TabLamaran } from '@/lib/tahap';
 import { bolehBatalMundur, kabarTidakLolosUntuk, peringatanTidakLolos, type JalurTidakLolos, type KabarTidakLolos } from '@/lib/tidak-lolos';
 import { PESAN_GAGAL_MEMUAT, PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
-import { Bagian, Info, KartuPilih, KELAS_ISIAN_JENDELA, KELAS_ISIAN_KURANG, Lipat, SebabMati, YangAkanTerjadi, tombolJendela, DaftarBagian, KELAS_AREA_JENDELA } from './PolaJendela';
+import { Bagian, Info, KartuPilih, KELAS_ISIAN_JENDELA, KELAS_ISIAN_KURANG, Lipat, SebabMati, YangAkanTerjadi, tombolJendela, DaftarBagian, KELAS_AREA_JENDELA, KELAS_CENTANG_JENDELA } from './PolaJendela';
+import { IsianAlasanDaftarHitam, type IsianAlasanDh } from './JendelaDaftarHitam';
+import { BERLAKU_BAWAAN, periksaIsianDaftarHitam } from '@/lib/daftar-hitam';
 import { JendelaKerja, sebutanPesan } from './JendelaKerja';
 
 /**
@@ -158,6 +160,29 @@ export default function JendelaTidakLolos({
    */
   const [periksa, setPeriksa] = useState(false);
   const [sudahDiperiksa, setSudahDiperiksa] = useState(false);
+  /**
+   * "Masukkan juga ke daftar hitam" (putaran 4, mockup TidakLolosDaftarHitam) — admin,
+   * SATU kandidat saja (tidak ada di Tidak lolos massal: cegah salah tandai banyak orang).
+   * Identitasnya dibaca server saat dicentang; entri baru disimpan SESUDAH tanda Tidak
+   * lolos berhasil.
+   */
+  const [dhCentang, setDhCentang] = useState(false);
+  const [dhIsian, setDhIsian] = useState<IsianAlasanDh>({ alasan: 'KECURANGAN', catatan: '', berlaku: BERLAKU_BAWAAN });
+  const [dhData, setDhData] = useState<{ isian: { nama: string; email: string; nomor: string; nik: string }; samar: { nomor: string | null; nik: string | null } } | null>(null);
+  const bolehDh = admin && !banyak;
+  useEffect(() => {
+    if (!dhCentang || dhData || kandidatAwal.length !== 1) return;
+    void fetch(`/api/hrd/daftar-hitam?lamaran=${encodeURIComponent(kandidatAwal[0].id)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => j && setDhData(j))
+      .catch(() => {});
+  }, [dhCentang, dhData, kandidatAwal]);
+  const dhMasalah =
+    bolehDh && dhCentang
+      ? dhData
+        ? periksaIsianDaftarHitam({ ...dhData.isian, ...dhIsian })
+        : ['Membaca data kandidat…']
+      : [];
   const [error, setError] = useState<string | null>(null);
   /** Boleh ditutup selama berjalan: kemajuan & tombol Hentikan ada di notifikasi (12 November 2026). */
   function mintaTutup() {
@@ -357,11 +382,24 @@ export default function JendelaTidakLolos({
       },
     );
     setMaju(null);
+    let ringkas = hasil.ringkas;
+    // Daftar hitam SESUDAH tidak lolos tersimpan — satu kandidat, tidak gagal, tidak dilewati.
+    if (bolehDh && dhCentang && dhData && hasil.gagal.length === 0 && (hasil.dilewati?.length ?? 0) === 0) {
+      const r = await fetch('/api/hrd/daftar-hitam', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'TAMBAH', ...dhData.isian, ...dhIsian, lamaranId: kandidat[0].id }),
+      }).catch(() => null);
+      const j = r ? await r.json().catch(() => ({})) : {};
+      ringkas = r?.ok
+        ? `${ringkas} ${dhData.isian.nama} dimasukkan ke daftar hitam.`
+        : `${ringkas} Daftar hitam BELUM tersimpan: ${j.message ?? 'jaringan terputus'} — masukkan lewat menu ⋯ kandidat.`;
+    }
     setSibuk(false);
     if (antrean.length > 0) {
       onAntrean(antrean);
     }
-    selesai(hasil.ringkas, hasil.gagal, hasil.dilewati);
+    selesai(ringkas, hasil.gagal, hasil.dilewati);
   }
 
   const lowonganDipakai = lowongan ?? [];
@@ -401,7 +439,9 @@ export default function JendelaTidakLolos({
    */
   const awalTandai = banyak ? `Tandai ${kandidat.length} tidak lolos` : 'Tandai tidak lolos';
   const labelTandai =
-    kabar === 'WHATSAPP'
+    bolehDh && dhCentang
+      ? 'Tidak lolos + daftar hitam'
+      : kabar === 'WHATSAPP'
       ? `${awalTandai} & buka antrean WhatsApp`
       : jumlahEmail > 0
         ? `${awalTandai} & kirim ${jumlahEmail === 1 && !banyak ? 'email' : `${jumlahEmail} email`}`
@@ -486,12 +526,17 @@ export default function JendelaTidakLolos({
       kaki={
         periksa ? (
           <>
+            {bolehDh && dhCentang && (
+              <span className="mr-auto text-meta text-jendela-abu">
+                {dhMasalah[0] && dhData ? <span className="text-jendela-merah">{dhMasalah[0]}</span> : 'Kandidat tidak diberi tahu soal daftar hitam.'}
+              </span>
+            )}
             <button onClick={() => setPeriksa(false)} disabled={sibuk} className={tombolJendela('sekunder')}>
               Kembali
             </button>
             <button
               onClick={() => void jalankan()}
-              disabled={sibuk || !sudahDiperiksa}
+              disabled={sibuk || !sudahDiperiksa || dhMasalah.length > 0}
               className={tombolJendela('bahaya')}
             >
               {sibuk ? `Mengerjakan${maju ? ` ${maju.selesai}/${maju.total}` : ''}…` : labelTandai}
@@ -556,7 +601,45 @@ export default function JendelaTidakLolos({
               : undefined
           }
         />
-      ) : (
+      ) : null}
+      {periksa && bolehDh && (
+        <div className="rounded-xl border border-zinc-200 p-4" data-daftar-hitam>
+          <label className="flex items-start gap-2.5 text-dasar">
+            <input type="checkbox" checked={dhCentang} onChange={(e) => setDhCentang(e.target.checked)} className={`${KELAS_CENTANG_JENDELA} mt-px`} />
+            <span>
+              <strong className="font-semibold">Masukkan juga ke daftar hitam</strong>
+              <br />
+              <span className="text-meta text-jendela-abu">
+                Hanya admin. Lamaran berikutnya dari email / nomor HP / NIK kandidat ini diberi kapsul merah.
+              </span>
+            </span>
+          </label>
+          {dhCentang && (
+            <div className="mt-3.5 flex flex-col gap-3.5 pl-7">
+              <IsianAlasanDaftarHitam
+                x={dhIsian}
+                ubah={setDhIsian}
+                idAwal="tl-dh"
+                labelAlasan="Alasan daftar hitam"
+                placeholderCatatan="mis. jawaban tes teknis sama persis dengan kandidat lain"
+                urutAlasan={['KECURANGAN', 'MANTAN_KARYAWAN', 'TIDAK_HADIR', 'LAINNYA']}
+              />
+              <p className="m-0 text-meta text-jendela-abu">
+                {dhData
+                  ? `Dicocokkan lewat: ${[
+                      dhData.isian.email || null,
+                      dhData.samar.nomor,
+                      dhData.samar.nik ? `NIK ${dhData.samar.nik}` : 'NIK belum ada (formulir belum diisi)',
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}`
+                  : 'Membaca data kandidat…'}
+              </p>
+            </div>
+          )}
+        </div>
+      )}
+      {periksa ? null : (
       <>
         <PeringatanDuaHrd
           lamaranIds={kandidat.map((k) => k.id)}

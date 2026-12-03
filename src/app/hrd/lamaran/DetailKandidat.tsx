@@ -60,7 +60,10 @@ export function DetailKandidat({
   riwayat,
   gantiLink,
   riwayatLamaran,
+  masukDaftarHitam,
 }: {
+  /** Admin saja (putaran 4): buka jendela "Masukkan ke daftar hitam" — kandidat tidak pindah tab. */
+  masukDaftarHitam?: () => void;
   it: LamaranItem;
   /** undefined = sedang dimuat; 'GAGAL'; null = tanpa isi; teks. */
   isiEmail: string | null | 'GAGAL' | undefined;
@@ -104,7 +107,17 @@ export function DetailKandidat({
     kunci: 'kontak',
     isi: (
       <section>
-        <h3 className={`${HURUF.judulBagian} mb-3`}>Kontak</h3>
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <h3 className={`${HURUF.judulBagian} m-0`}>Kontak</h3>
+          {it.daftarHitam && (
+            <span className="rounded-full bg-rose-100 px-2 py-px text-[11.5px] font-semibold text-rose-800">{it.daftarHitam}</span>
+          )}
+          {masukDaftarHitam && (
+            <button type="button" onClick={masukDaftarHitam} className="ml-auto text-isi text-jendela-hijau underline hover:text-jendela-hijau-sentuh">
+              Masukkan ke daftar hitam
+            </button>
+          )}
+        </div>
         <dl className="m-0 grid gap-4 sm:grid-cols-3">
           <Isian label="Email">
             <span className="block truncate" title={it.applicantEmail}>
