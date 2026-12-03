@@ -3,6 +3,7 @@
 import { Fragment, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { KotakHanyaAdmin } from './TemplateBacaSaja';
 import {
   BAWAAN_SURAT,
   BIDANG,
@@ -207,6 +208,8 @@ function KartuSurat({
 
   return (
     <section className="flex flex-col gap-4 rounded-xl border border-jendela-garis-kepala bg-white px-6 py-5 shadow">
+      {/* HRD biasa (putaran 3, mockup TemplateHrdBiasa): kotak bergembok yang sama dengan jenis admin lain. */}
+      {!bolehUbah && <KotakHanyaAdmin />}
       <div className="flex items-start gap-3">
         <div className="flex-1">
           <p className="m-0 text-meta text-jendela-abu">Template pesan → Surat internal</p>

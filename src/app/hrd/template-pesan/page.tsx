@@ -32,6 +32,8 @@ import { muatSatu } from '@/lib/pengaturan-db';
 import { UserRole } from '@prisma/client';
 import { SuratInternalManager } from './SuratInternal';
 import { bacaSuratInternalTersimpan } from '@/lib/surat-internal-db';
+import { bolehUbahTemplate, type JenisTemplateHak } from '@/lib/hak-template';
+import { TemplateBacaSaja, type BagianBacaSaja } from './TemplateBacaSaja';
 
 export const dynamic = 'force-dynamic';
 
@@ -55,6 +57,19 @@ const JENIS_PESAN: { kunci: Tab; judul: string; keterangan: string }[] = [
   // Surat ke penilai, HRD, dan user — bukan ke kandidat (3 Desember 2026). Admin saja mengubah.
   { kunci: 'surat-internal', judul: 'Surat internal', keterangan: 'Email ke penilai, HRD & user · admin saja' },
 ];
+
+/**
+ * Jenis template tiap tab — dasar hak ubah (putaran 3, keputusan #10). HRD biasa
+ * melihat lencana "Admin" dan isi baca saja pada tab yang bukan prescreening.
+ */
+const JENIS_TAB: Record<Tab, JenisTemplateHak> = {
+  prescreening: 'PRESCREENING_WA',
+  psikotes: 'PSIKOTES',
+  'tes-teknis': 'UJIAN',
+  interview: 'UNDANGAN_INTERVIEW',
+  'tidak-lolos': 'PENOLAKAN',
+  'surat-internal': 'SURAT_INTERNAL',
+};
 
 const LOWONGAN_PRESCREENING = {
   id: true,
@@ -118,6 +133,9 @@ export default async function TemplatePesanPage(
     tab === 'tes-teknis' ||
     (await hitungTesTeknisLama(new Map((await ringkasSemuaLowongan()).map((l) => [l.id, l.memakai]))).catch(() => 1)) > 0;
   const jenisTampil = JENIS_PESAN.filter((j) => j.kunci !== 'tes-teknis' || adaAlurLama);
+  const admin = pengguna.role === UserRole.ADMIN;
+  /** Tab ini boleh diubah akun yang sedang masuk? Layar saja — route-nya yang menjaga. */
+  const boleh = (t: Tab) => bolehUbahTemplate(pengguna.role, JENIS_TAB[t]);
 
   return (
     <div>
@@ -131,7 +149,9 @@ export default async function TemplatePesanPage(
       <div className="mt-5 grid items-start gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
         <nav aria-label="Jenis pesan" className="flex flex-col">
           <span className="mb-2 text-meta font-semibold text-jendela-abu">Jenis pesan</span>
-          {jenisTampil.map((j) => (
+          {jenisTampil.map((j) => {
+            const kunciAdmin = !boleh(j.kunci);
+            return (
             <Link
               key={j.kunci}
               href={`/hrd/template-pesan?tab=${j.kunci}`}
@@ -140,18 +160,32 @@ export default async function TemplatePesanPage(
                 j.kunci === tab ? 'border-jendela-hijau bg-jendela-kartu-aktif' : 'border-transparent hover:bg-jendela-panel'
               }`}
             >
-              <strong className="text-dasar font-bold">{j.judul}</strong>
-              <span className="text-meta text-jendela-abu">{j.keterangan}</span>
+              <span>
+                <strong className="text-dasar font-bold">{j.judul}</strong>
+                {/* Lencana "Admin" (mockup TemplateHrdBiasa) — hanya untuk HRD biasa. */}
+                {kunciAdmin && (
+                  <span className="ml-1.5 inline-block rounded-full bg-zinc-100 px-2 py-0.5 align-[1px] text-label font-semibold text-zinc-600">
+                    Admin
+                  </span>
+                )}
+              </span>
+              <span className="text-meta text-jendela-abu">
+                {/* "· admin saja" tidak diulang di samping lencananya. */}
+                {kunciAdmin ? j.keterangan.replace(/ · admin saja$/, '') : j.keterangan}
+              </span>
             </Link>
-          ))}
+            );
+          })}
         </nav>
         <div className="min-w-0">
           {tab === 'prescreening' && <TabPrescreening pilih={searchParams.lowongan} tampilDitutup={searchParams.ditutup === '1'} />}
-          {tab === 'psikotes' && <TabUmum jenis="PSIKOTES" />}
-          {tab === 'tidak-lolos' && <TabUmum jenis="PENOLAKAN" />}
-          {tab === 'tes-teknis' && <TabUmum jenis="UJIAN" />}
-          {tab === 'interview' && <TabInterview kanal={searchParams.kanal === 'wa' ? 'wa' : 'email'} />}
-          {tab === 'surat-internal' && <TabSuratInternal surat={searchParams.surat} bolehUbah={pengguna.role === UserRole.ADMIN} />}
+          {tab === 'psikotes' && <TabUmum jenis="PSIKOTES" bacaSaja={!boleh('psikotes')} />}
+          {tab === 'tidak-lolos' && <TabUmum jenis="PENOLAKAN" bacaSaja={!boleh('tidak-lolos')} />}
+          {tab === 'tes-teknis' && <TabUmum jenis="UJIAN" bacaSaja={!boleh('tes-teknis')} />}
+          {tab === 'interview' && (
+            <TabInterview kanal={searchParams.kanal === 'wa' ? 'wa' : 'email'} bacaSaja={!boleh('interview')} />
+          )}
+          {tab === 'surat-internal' && <TabSuratInternal surat={searchParams.surat} bolehUbah={admin && boleh('surat-internal')} />}
         </div>
       </div>
     </div>
@@ -323,8 +357,29 @@ async function TabPrescreening({ pilih, tampilDitutup }: { pilih?: string; tampi
   );
 }
 
+/**
+ * Isi baca-saja satu jenis template umum (putaran 3): email yang berlaku, lalu
+ * setiap versi WhatsApp (nonaktif ditandai). Belum pernah disimpan = bawaan.
+ */
+function bagianBacaSaja(
+  jenis: 'PSIKOTES' | 'PENOLAKAN' | 'UJIAN',
+  email: TersimpanTampil | null,
+  versi: VersiTampil[],
+): BagianBacaSaja[] {
+  const bawaanEmail = naskahBawaan({ jenis, saluran: 'EMAIL' });
+  const bawaanWa = naskahBawaan({ jenis, saluran: 'WHATSAPP' });
+  return [
+    email
+      ? { saluran: 'Email', perihal: email.perihal, isi: email.isi }
+      : { saluran: 'Email', perihal: bawaanEmail.perihal, isi: bawaanEmail.isi, catatan: 'bawaan aplikasi' },
+    ...(versi.length > 0
+      ? versi.map((v) => ({ saluran: `WhatsApp · ${sebutanVersi(v)}`, isi: v.isi, catatan: v.aktif ? null : 'nonaktif' }))
+      : [{ saluran: 'WhatsApp', isi: bawaanWa.isi, catatan: 'bawaan aplikasi' }]),
+  ];
+}
+
 /** Undangan psikotes & tidak lolos: satu template umum per saluran. */
-async function TabUmum({ jenis }: { jenis: 'PSIKOTES' | 'PENOLAKAN' | 'UJIAN' }) {
+async function TabUmum({ jenis, bacaSaja }: { jenis: 'PSIKOTES' | 'PENOLAKAN' | 'UJIAN'; bacaSaja: boolean }) {
   const batasWaktu = await muatSatu('BATAS_WAKTU');
   const [templates, namaTes, contohLowongan] = await Promise.all([
     daftarTemplatePesan(jenis),
@@ -344,6 +399,12 @@ async function TabUmum({ jenis }: { jenis: 'PSIKOTES' | 'PENOLAKAN' | 'UJIAN' })
     posisi: contohLowongan ? sebutanLowongan(contohLowongan) : null,
     tenggat: tenggatContoh(jenis === 'PSIKOTES' ? batasWaktu.linkTes : batasWaktu.linkAplikasi),
   };
+
+  if (bacaSaja) {
+    // HRD biasa (putaran 3): isi yang BERLAKU apa adanya — tersimpan, atau bawaan aplikasi.
+    const judul = jenis === 'PSIKOTES' ? 'Undangan psikotes & tes teknis' : jenis === 'UJIAN' ? 'Tes teknis (alur lama)' : 'Tidak lolos';
+    return <TemplateBacaSaja judul={judul} bagian={bagianBacaSaja(jenis, tersimpan.EMAIL ?? null, versiDari(templates))} />;
+  }
 
   return (
     <div className="grid items-start gap-4 xl:grid-cols-[250px_minmax(0,1fr)]">
@@ -390,7 +451,7 @@ async function TabUmum({ jenis }: { jenis: 'PSIKOTES' | 'PENOLAKAN' | 'UJIAN' })
  * WhatsApp = pustaka variasi `wa_templates`. Bawaannya Email; `?kanal=wa`
  * membuka WhatsApp.
  */
-async function TabInterview({ kanal }: { kanal: 'email' | 'wa' }) {
+async function TabInterview({ kanal, bacaSaja }: { kanal: 'email' | 'wa'; bacaSaja: boolean }) {
   // Kalau tabelnya/kolom barunya belum ada (migrasi belum jalan), sisi
   // WhatsApp menyebutkannya alih-alih gagal.
   const [templates, namaTes, contohLowongan, naskah, waTemplates] = await Promise.all([
@@ -406,6 +467,21 @@ async function TabInterview({ kanal }: { kanal: 'email' | 'wa' }) {
   ]);
   const tersimpan: Partial<Record<'EMAIL', TersimpanTampil>> = {};
   for (const t of templates) if (t.saluran === 'EMAIL') tersimpan.EMAIL = { ...tampil(t), isi: rapikanTemplateInterviewLama(t.isi) };
+  if (bacaSaja) {
+    // HRD biasa (putaran 3): email yang berlaku + variasi WhatsApp (`wa_templates`), baca saja.
+    const bagian: BagianBacaSaja[] = [
+      tersimpan.EMAIL
+        ? { saluran: 'Email', perihal: tersimpan.EMAIL.perihal, isi: tersimpan.EMAIL.isi }
+        : { saluran: 'Email', perihal: naskah.perihal, isi: naskah.isi, catatan: 'bawaan aplikasi' },
+      ...(waTemplates ?? []).map((t, i) => {
+        // Judul "Versi B" yang disimpan layar = tanpa judul (lihat PenyuntingInterview).
+        const huruf = String.fromCharCode(65 + i);
+        const judul = /^Versi [A-Z]$/.test(t.judul.trim()) ? '' : t.judul.trim();
+        return { saluran: `WhatsApp · Versi ${huruf}${judul ? ` · ${judul}` : ''}`, isi: t.isi, catatan: t.aktif ? null : 'nonaktif' };
+      }),
+    ];
+    return <TemplateBacaSaja judul="Undangan interview" bagian={bagian} />;
+  }
   // Jadwal contoh: besok pukul 09.00 WIB.
   const besok = new Date(Date.now() + 24 * 3600_000);
   besok.setUTCHours(2, 0, 0, 0);

@@ -45,6 +45,7 @@ import { Bagian, Info, Kaki, KartuPilih, Kepala, KELAS_ISIAN_JENDELA, Lipat, Seb
 import { sebutanPesan } from './JendelaKerja';
 import { hitungAntrean } from '@/lib/antrean-tab';
 import { useBatasWaktu } from './BatasWaktuKonteks';
+import { bolehUbahTemplate, KALIMAT_SUNTINGAN_SEKALI } from '@/lib/hak-template';
 
 /**
  * Jendela kirim — satu untuk 1 atau banyak kandidat (20 Oktober 2026,
@@ -259,6 +260,19 @@ const JUDUL: Record<'PRESCREENING' | 'PSIKOTES' | 'PRESCREENING_WA' | 'UJIAN', s
 };
 
 
+/**
+ * Pengganti fieldset "Suntingan ini berlaku untuk" untuk HRD biasa pada template
+ * selain prescreening (putaran 3, mockup KirimHrdBiasa) — suntingan sekali pakai
+ * tetap boleh; memperbarui template admin saja (route menolak 403).
+ */
+export function KalimatSuntinganSekali({ className = 'mt-4' }: { className?: string }) {
+  return (
+    <p className={`m-0 ${className} text-isi text-zinc-700`}>
+      <strong className="font-semibold">{KALIMAT_SUNTINGAN_SEKALI.tebal}</strong> {KALIMAT_SUNTINGAN_SEKALI.sisa}
+    </p>
+  );
+}
+
 async function panggil(body: unknown): Promise<{ ok: boolean; json: Record<string, unknown> }> {
   const res = await fetch('/api/hrd/kiriman', {
     method: 'POST',
@@ -341,6 +355,9 @@ export default function JendelaKirim({
   const [tanya, setTanya] = useState(false);
   const [pesan, setPesan] = useState<Record<string, { perihal: string; isi: string; disunting: boolean }>>({});
   const [simpanDefault, setSimpanDefault] = useState(false);
+  // Hak ubah template (putaran 3): peran dari SIAPKAN (server). Selama belum terbaca
+  // dianggap HRD biasa — arah salah yang aman; fieldset baru tampil sesudah ada suntingan.
+  const bolehPerbarui = bolehUbahTemplate(data?.admin ? 'ADMIN' : 'HRD', jenis);
   /** Link psikotes (dua kolom): pratinjau terlipat di layar < 1100px, dan mode sunting pesannya. */
   const [lihatPratinjau, setLihatPratinjau] = useState(false);
   const [suntingPratinjau, setSuntingPratinjau] = useState(false);
@@ -1453,7 +1470,8 @@ export default function JendelaKirim({
 
               {/* "Suntingan ini berlaku untuk" — template UMUM: satu suntingan untuk
                   semua lowongan; "perbarui" menyimpannya ke Template pesan. */}
-              {adaSuntingan && (
+              {adaSuntingan && !bolehPerbarui && <KalimatSuntinganSekali />}
+              {adaSuntingan && bolehPerbarui && (
                 <fieldset className="mt-4 space-y-1.5 text-isi">
                   <legend className="text-isi font-semibold text-jendela-teks">Suntingan ini berlaku untuk</legend>
                   <label className="flex items-start gap-2">
@@ -1726,6 +1744,7 @@ export default function JendelaKirim({
               }
               simpanDefault={simpanDefault}
               setSimpanDefault={setSimpanDefault}
+              bolehPerbarui={bolehPerbarui}
               adaSuntingan={Object.values(pesan).some((p) => p.disunting)}
               kandidatPertama={(l) => siap.find((k) => kunciLow(k.positionId) === kunciLow(l.positionId)) ?? null}
             />
@@ -1787,7 +1806,14 @@ export function PesanPerLowongan({
   kandidatPertama,
   pemilihVersi,
   adaSuntingan: adaSuntinganLuar,
+  bolehPerbarui = true,
 }: {
+  /**
+   * Boleh memilih "Perbarui template …"? (putaran 3) — `false` untuk HRD biasa pada
+   * template selain prescreening: fieldset diganti `KalimatSuntinganSekali`.
+   * Bawaan `true`: pemanggil lama tidak berubah; server tetap yang menjaga.
+   */
+  bolehPerbarui?: boolean;
   jenis: JenisKiriman;
   saluran: SaluranKiriman;
   lowongan: LowonganKirim[];
@@ -1980,7 +2006,8 @@ export function PesanPerLowongan({
         </div>
       </Lipat>
 
-      {adaSuntingan && (
+      {adaSuntingan && !bolehPerbarui && <KalimatSuntinganSekali className="mt-3" />}
+      {adaSuntingan && bolehPerbarui && (
         <fieldset className="mt-3 space-y-1.5 text-isi">
           <legend className="text-isi font-semibold text-jendela-teks">Suntingan ini berlaku untuk</legend>
           <label className="flex items-start gap-2">

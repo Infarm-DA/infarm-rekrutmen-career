@@ -24,6 +24,7 @@ import {
   PERIHAL_UNDANGAN_TES,
 } from '../src/lib/naskah-undangan';
 import { naskahTesWa } from '../src/lib/whatsapp';
+import { bolehUbahTemplate, JENIS_TEMPLATE_HRD_BIASA, KALIMAT_SUNTINGAN_SEKALI, KOTAK_HANYA_ADMIN } from '../src/lib/hak-template';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -836,6 +837,41 @@ console.log('\nVersi pesan WhatsApp + rotasi (27 Oktober 2026)');
   const kalimat = /KALIMAT_BATAS_TES_TEKNIS =\s*'([^']*)'/.exec(src('src/app/s/[token]/FormScreeningKandidat.tsx'))?.[1];
   benar('kalimat pengganti ada dan tidak menyebut angka, tanggal, jam, atau hari', !!kalimat && !/[0-9]|WIB|\bjam\b|\bhari\b/i.test(kalimat));
   benar('/s/ (prescreening & formulir data diri) tetap menulis tanggal batas', /berlakuSampai=\{[^n]/.test(src('src/app/s/[token]/page.tsx')));
+}
+
+// Hak ubah template (putaran 3, keputusan #10, mockup TemplateHrdBiasa & KirimHrdBiasa):
+// HRD biasa hanya prescreening; route yang MENJAGA, layar cuma tidak menawarkan.
+{
+  const SEMUA = ['PRESCREENING', 'PRESCREENING_WA', 'PSIKOTES', 'UJIAN', 'PENOLAKAN', 'UNDANGAN_INTERVIEW', 'SURAT_INTERNAL'];
+  benar('hak template: admin boleh semua jenis', SEMUA.every((j) => bolehUbahTemplate('ADMIN', j)));
+  benar('hak template: HRD biasa hanya PRESCREENING & PRESCREENING_WA', SEMUA.filter((j) => bolehUbahTemplate('HRD', j)).join(',') === 'PRESCREENING,PRESCREENING_WA');
+  benar('hak template: peran tidak dikenal / kosong = HRD biasa', !bolehUbahTemplate(null, 'PSIKOTES') && !bolehUbahTemplate('admin', 'PENOLAKAN') && bolehUbahTemplate(undefined, 'PRESCREENING_WA'));
+  benar('hak template: jenis baru yang belum dikenal = admin saja', !bolehUbahTemplate('HRD', 'JENIS_BARU') && JENIS_TEMPLATE_HRD_BIASA.length === 2);
+  benar(
+    'hak template: kalimat kotak & jendela kirim persis mockup',
+    `${KOTAK_HANYA_ADMIN.tebal} ${KOTAK_HANYA_ADMIN.sisa}` ===
+      'Hanya admin yang bisa mengubah template ini. Anda tetap bisa menyunting pesan untuk satu kali kirim di jendela kirim.' &&
+      `${KALIMAT_SUNTINGAN_SEKALI.tebal} ${KALIMAT_SUNTINGAN_SEKALI.sisa}` ===
+        'Suntingan ini hanya untuk pengiriman ini. Template tidak berubah — hanya admin yang bisa memperbaruinya di Template pesan.',
+  );
+  const src = (p: string) => readFileSync(p, 'utf8');
+  const kiriman = src('src/app/api/hrd/kiriman/route.ts');
+  for (const aksi of ['TEMPLATE', 'HAPUS_TEMPLATE', 'VERSI_AKTIF', 'HAPUS_VERSI', 'SALIN_VERSI']) {
+    // Setiap case penyimpan template memanggil tolakTemplate SEBELUM menulis apa pun.
+    const awal = kiriman.indexOf(`case '${aksi}'`);
+    const blok = kiriman.slice(awal, kiriman.indexOf('return NextResponse.json({ ok: true', awal));
+    benar(`hak template: /api/hrd/kiriman ${aksi} dijaga tolakTemplate()`, awal > 0 && blok.includes('tolakTemplate('));
+  }
+  benar('hak template: VERSI_AKTIF/HAPUS_VERSI membaca jenis dari BARIS', kiriman.includes('tolakTemplate(v.jenis)'));
+  const wa = src('src/app/api/hrd/template-wa/route.ts');
+  const waId = src('src/app/api/hrd/template-wa/[id]/route.ts');
+  const jagaWa = "bolehUbahTemplate(user.role, 'UNDANGAN_INTERVIEW')";
+  benar('hak template: /api/hrd/template-wa POST dijaga sebelum membaca body', wa.indexOf(jagaWa) > 0 && wa.indexOf(jagaWa) < wa.indexOf('await req.json()'));
+  benar('hak template: /api/hrd/template-wa/[id] PATCH & DELETE dijaga', waId.split(jagaWa).length - 1 === 2);
+  benar('hak template: /api/hrd/surat-internal tetap admin (cekApiAdmin)', src('src/app/api/hrd/surat-internal/route.ts').includes('cekApiAdmin()'));
+  const kirim = src('src/app/hrd/_ui/JendelaKirim.tsx');
+  benar('hak template: jendela kirim mengganti fieldset dengan kalimat (dua tempat)', kirim.split('!bolehPerbarui && <KalimatSuntinganSekali').length - 1 === 2);
+  benar('hak template: jendela Tidak lolos memakai aturan yang sama', src('src/app/hrd/_ui/JendelaKeluar.tsx').includes("bolehUbahTemplate(admin ? 'ADMIN' : 'HRD', 'PENOLAKAN')"));
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);

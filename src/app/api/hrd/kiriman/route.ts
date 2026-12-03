@@ -4,6 +4,7 @@ import { JenisSurat, JenisTautan, Prisma, StatusKiriman } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { getApiHrdUser } from '@/lib/guards';
+import { bolehUbahTemplate, PESAN_TEMPLATE_HANYA_ADMIN } from '@/lib/hak-template';
 import { muatSatu } from '@/lib/pengaturan-db';
 import { sebutanPosisi, tolakTesMati } from '@/lib/lowongan';
 import { bacaNomor } from '@/lib/whatsapp';
@@ -211,6 +212,14 @@ export async function POST(req: Request) {
   if (!parsed.success) return NextResponse.json({ message: PESAN_GAGAL_MENYIMPAN }, { status: 400 });
   const body = parsed.data;
 
+  /**
+   * Hak ubah template (putaran 3, keputusan #10): HRD biasa hanya prescreening.
+   * Dijaga DI SINI, sebelum apa pun ditulis — termasuk "Perbarui template …" dari
+   * jendela kirim, yang memanggil aksi TEMPLATE yang sama.
+   */
+  const tolakTemplate = (jenis: string) =>
+    bolehUbahTemplate(user.role, jenis) ? null : NextResponse.json({ message: PESAN_TEMPLATE_HANYA_ADMIN }, { status: 403 });
+
   try {
     switch (body.action) {
       case 'SIAPKAN':
@@ -220,6 +229,8 @@ export async function POST(req: Request) {
         });
 
       case 'TEMPLATE': {
+        const ditolak = tolakTemplate(body.jenis);
+        if (ditolak) return ditolak;
         const isiTemplate = {
           jenis: body.jenis,
           saluran: body.saluran,
@@ -240,11 +251,14 @@ export async function POST(req: Request) {
         return NextResponse.json({ ok: true, peringatan, id });
       }
 
-      case 'HAPUS_TEMPLATE':
+      case 'HAPUS_TEMPLATE': {
+        const ditolak = tolakTemplate(body.jenis);
+        if (ditolak) return ditolak;
         await denganRiwayatLowongan([body.positionId], user.id, (tx) =>
           hapusTemplateLowongan({ jenis: body.jenis, saluran: 'WHATSAPP', positionId: body.positionId }, tx),
         );
         return NextResponse.json({ ok: true });
+      }
 
       case 'VERSI_AKTIF':
       case 'HAPUS_VERSI': {
@@ -253,9 +267,12 @@ export async function POST(req: Request) {
         // dicatat lewat riwayat tahap, sama dengan HAPUS_TEMPLATE.
         const v = await prisma.templateKiriman.findUnique({
           where: { id: body.templateId },
-          select: { positionId: true },
+          select: { positionId: true, jenis: true },
         });
         if (!v) throw new KirimanError('Versi template ini tidak ditemukan. Muat ulang halaman.');
+        // Jenisnya dibaca dari BARIS-nya, bukan dari permintaan.
+        const ditolak = tolakTemplate(v.jenis);
+        if (ditolak) return ditolak;
         const jalankan = (tx?: Prisma.TransactionClient) =>
           body.action === 'VERSI_AKTIF'
             ? aturAktifVersi(body.templateId, body.aktif, user.id, tx)
@@ -266,9 +283,14 @@ export async function POST(req: Request) {
         return NextResponse.json({ ok: true, peringatan });
       }
 
-      case 'SALIN_VERSI':
+      case 'SALIN_VERSI': {
+        // Selalu prescreening WA (`salinVersi()` hanya membaca jenis itu) — diperiksa
+        // dengan aturan yang sama supaya jenis baru yang suatu hari bisa disalin ikut terjaga.
+        const ditolak = tolakTemplate('PRESCREENING_WA');
+        if (ditolak) return ditolak;
         // Salinan masuk nonaktif, jadi tidak ada kandidat yang berpindah tab.
         return NextResponse.json({ ok: true, ...(await salinVersi({ ...body, olehId: user.id })) });
+      }
 
       case 'DIBUKA_WA': {
         // Diperiksa ulang lebih dulu (kandidat bisa ditolak, atau butirnya dibuka

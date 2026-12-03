@@ -6,6 +6,7 @@ import { PeringatanDuaHrd } from './PeringatanDuaHrd';
 import { KotakPeringatan } from './KotakPeringatan';
 import { SaklarSegmen } from './SaklarSegmen';
 import { EmailPembeda, namaKembar, PesanPerLowongan, versiLowongan, type ButirAntrean, type LowonganKirim } from './JendelaKirim';
+import { bolehUbahTemplate } from '@/lib/hak-template';
 import { jalankanKiriman, type ButirKirim } from './kiriman-berjalan';
 import { PilihAlasanTidakLolos } from './PilihAlasanTidakLolos';
 import { Pilihan } from './Pilihan';
@@ -145,6 +146,8 @@ export default function JendelaTidakLolos({
   const [posisiPer, setPosisiPer] = useState<Record<string, string | null>>({});
   const [pesan, setPesan] = useState<Record<string, { perihal: string; isi: string; disunting: boolean }>>({});
   const [simpanDefault, setSimpanDefault] = useState(false);
+  // Hak ubah template (putaran 3): Tidak lolos = admin saja. Peran dari SIAPKAN.
+  const [admin, setAdmin] = useState(false);
   const [maju, setMaju] = useState<{ selesai: number; total: number } | null>(null);
   const [sibuk, setSibuk] = useState(false);
   /**
@@ -175,6 +178,7 @@ export default function JendelaTidakLolos({
         if (batal) return;
         setLowongan(json.lowongan ?? []);
         setNamaTes(json.namaTes ?? []);
+        setAdmin(json.admin === true);
         setPosisiPer(
           Object.fromEntries(
             ((json.kandidat ?? []) as { id: string; positionId: string | null }[]).map((k) => [k.id, k.positionId]),
@@ -257,7 +261,7 @@ export default function JendelaTidakLolos({
   async function jalankan() {
     setSibuk(true);
     setError(null);
-    if (simpanDefault && kabar !== 'TIDAK' && contohLowongan) {
+    if (simpanDefault && admin && kabar !== 'TIDAK' && contohLowongan) {
       // Template umum — disimpan sekali, bukan per lowongan; lewat WhatsApp
       // setiap versi yang disunting disimpan ke versinya sendiri.
       for (const vid of saluran === 'WHATSAPP' ? daftarVersi.map((v) => v.id) : [null]) {
@@ -792,6 +796,7 @@ export default function JendelaTidakLolos({
             }
             simpanDefault={simpanDefault}
             setSimpanDefault={setSimpanDefault}
+            bolehPerbarui={bolehUbahTemplate(admin ? 'ADMIN' : 'HRD', 'PENOLAKAN')}
             adaSuntingan={Object.values(pesan).some((p) => p.disunting)}
             pemilihVersi={
               saluran === 'WHATSAPP' && daftarVersi.length > 1

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getApiHrdUser } from '@/lib/guards';
+import { bolehUbahTemplate, PESAN_TEMPLATE_HANYA_ADMIN } from '@/lib/hak-template';
 import { JENIS_TEMPLATE_WA } from '@/lib/template-wa';
 import {
   TemplateWaError,
@@ -14,9 +15,10 @@ import { PESAN_SESI_HABIS, PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
 export const dynamic = 'force-dynamic';
 
 /**
- * Template pesan WhatsApp (22 September 2026). Boleh HRD biasa, bukan hanya
- * admin: menyusun template tidak mengirim apa pun — yang menekan kirim tetap
- * orangnya, dari WhatsApp-nya sendiri.
+ * Template pesan WhatsApp (22 September 2026). Dulu boleh HRD biasa; sejak
+ * putaran 3 (3 Desember 2026, keputusan #10) MENYIMPAN di sini admin saja —
+ * satu-satunya jenisnya Undangan interview, dan HRD biasa hanya boleh mengubah
+ * template prescreening (`bolehUbahTemplate()`). Membaca (GET) tetap semua HRD.
  */
 const jenisSchema = z.enum(JENIS_TEMPLATE_WA);
 
@@ -55,6 +57,10 @@ const aktifSchema = z.object({
 export async function POST(req: Request) {
   const user = await getApiHrdUser();
   if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
+  // Setiap aksi POST (buat, BAWAAN, AKTIF) menyimpan template Undangan interview.
+  if (!bolehUbahTemplate(user.role, 'UNDANGAN_INTERVIEW')) {
+    return NextResponse.json({ message: PESAN_TEMPLATE_HANYA_ADMIN }, { status: 403 });
+  }
   const body = await req.json().catch(() => null);
   const aktif = aktifSchema.safeParse(body);
   if (aktif.success) {
