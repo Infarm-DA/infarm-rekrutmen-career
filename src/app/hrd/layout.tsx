@@ -14,6 +14,7 @@ import { NotifikasiKirim } from './_ui/NotifikasiKirim';
 import PemberitahuanVersi from '@/app/_ui/PemberitahuanVersi';
 import PenjagaSesi from './_ui/PenjagaSesi';
 import { PengingatLibur } from './_ui/PengingatLibur';
+import { PeringatanBiayaAi } from './_ui/PeringatanBiayaAi';
 import { tahunPunyaLibur } from '@/lib/kalender-db';
 import { muatPengaturan } from '@/lib/pengaturan-db';
 import { BAWAAN } from '@/lib/pengaturan-aturan';
@@ -215,6 +216,7 @@ export default async function HrdLayout({ children }: { children: React.ReactNod
       <div className={KELAS_WADAH}>
         <PemberitahuanVersi className="mt-4" />
         <PengingatLibur tahunAda={tahunLibur} admin={pengguna.role === UserRole.ADMIN} />
+        <PeringatanBiayaAi admin={pengguna.role === UserRole.ADMIN} />
       </div>
       <main className={`${KELAS_WADAH} pb-10 pt-6`}>
         <PemasokBatasWaktu nilai={batasWaktu}>

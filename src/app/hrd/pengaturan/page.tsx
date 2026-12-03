@@ -12,6 +12,9 @@ import type { KunciPengaturan } from '@/lib/pengaturan-aturan';
 import { DaftarHitamManager } from './DaftarHitamManager';
 import { daftarHitamTampil } from '@/lib/daftar-hitam-db';
 import { prisma } from '@/lib/prisma';
+import { AiManager } from './AiManager';
+import { daftarPrompt, keadaanAi, pastikanPromptAwal, barisPengaturan, riwayatAi } from '@/lib/ai/ai-db';
+import { ATURAN_BAWAAN } from '@/lib/ai/bawaan';
 
 /** Tab sesudah Hari libur (3 Desember 2026, mockup `mockup-jam-kerja`). Tanpa `?tab=` = Hari libur. */
 const TAB = [
@@ -22,6 +25,8 @@ const TAB = [
   { kunci: 'alasan', teks: 'Alasan' },
   // Putaran 4: ADMIN SAJA — HRD biasa tidak melihat tabnya (hanya kapsul merah di baris kandidat).
   { kunci: 'daftar-hitam', teks: 'Daftar hitam' },
+  // Putaran 5: semua HRD melihat; hanya admin mengubah (route `/api/hrd/ai` 403).
+  { kunci: 'ai', teks: 'AI' },
 ] as const;
 type KunciTab = (typeof TAB)[number]['kunci'];
 
@@ -57,6 +62,7 @@ export default async function PengaturanPage({
   const tab: KunciTab = dicari === 'daftar-hitam' && !bolehUbah ? null : dicari;
   if (tab === 'alasan') return <HalamanAlasan bolehUbah={bolehUbah} />;
   if (tab === 'daftar-hitam') return <HalamanDaftarHitam />;
+  if (tab === 'ai') return <HalamanAi bolehUbah={bolehUbah} />;
   if (tab !== null) return <HalamanAngka tab={tab} bolehUbah={bolehUbah} />;
   // Tabel belum ada (migrasi belum jalan) → daftar kosong, halaman tetap terbuka.
   const [daftar, terakhir] = await Promise.all([
@@ -194,7 +200,7 @@ async function HalamanDaftarHitam() {
   );
 }
 
-async function HalamanAngka({ tab, bolehUbah }: { tab: Exclude<KunciTab, null | 'alasan' | 'daftar-hitam'>; bolehUbah: boolean }) {
+async function HalamanAngka({ tab, bolehUbah }: { tab: Exclude<KunciTab, null | 'alasan' | 'daftar-hitam' | 'ai'>; bolehUbah: boolean }) {
   const p = await muatPengaturan();
   const pengubah = await namaPengubah(p);
   const terakhir = (k: KunciPengaturan) => {
@@ -221,4 +227,80 @@ async function HalamanAngka({ tab, bolehUbah }: { tab: Exclude<KunciTab, null | 
       </div>
     </div>
   );
+}
+
+/** Tab AI (putaran 5) — mockup AiPengaturan. Gagal membaca (migrasi belum jalan) = tampilan mati. */
+async function HalamanAi({ bolehUbah }: { bolehUbah: boolean }) {
+  await pastikanPromptAwal().catch((e) => console.error('[pengaturan] prompt awal AI gagal:', e));
+  const [k, prompt, baris, riwayat] = await Promise.all([
+    keadaanAi(),
+    daftarPrompt().catch(() => []),
+    barisPengaturan().catch(() => null),
+    riwayatAi().catch(() => []),
+  ]);
+  const ids = [...new Set([...prompt.map((p) => p.dibuatOlehId), k.diubahOlehId].filter((x): x is string => !!x))];
+  const nama = new Map((await prisma.hrdUser.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } }).catch(() => [])).map((u) => [u.id, u.name]));
+  return (
+    <div>
+      <PageHeader judul="Pengaturan" keterangan="Semua HRD bisa melihat. Hanya admin yang bisa mengubah." />
+      <div className="mt-4">
+        <BilahTabPengaturan aktif="ai" admin={bolehUbah} />
+      </div>
+      <div className="mt-4">
+        <AiManager
+          bolehUbah={bolehUbah}
+          data={{
+            nyala: k.nyala,
+            penyedia: k.penyedia,
+            model: k.model,
+            kunciAkhir: k.kunciAkhir,
+            bisaEnkripsi: k.bisaEnkripsi,
+            aturanNama: k.aturanNama,
+            aturanIsi: baris?.aturanIsi ?? ATURAN_BAWAAN,
+            aturanBawaan: k.aturanBawaan,
+            batasSen: k.batasSen,
+            terpakaiSen: k.terpakaiSen,
+            tingkat: k.tingkat,
+            persen: k.persen,
+            halangan: k.halangan,
+            penyediaPilihan: k.penyediaPilihan,
+            prompt: prompt.map((p) => ({
+              versi: p.versi,
+              isi: p.isi,
+              keterangan: p.keterangan,
+              aktif: p.aktif,
+              aktifSejak: p.aktifSejak?.toISOString() ?? null,
+              dibuatOleh: p.dibuatOlehId ? (nama.get(p.dibuatOlehId) ?? 'admin') : null,
+              createdAt: p.createdAt.toISOString(),
+            })),
+            riwayat: riwayat.map((r) => ({ id: r.id, teks: teksRiwayatAi(r.sasaran, r.sesudah), oleh: r.oleh, pada: WAKTU.format(r.createdAt) })),
+            terakhir: k.diubahPada ? `${(k.diubahOlehId && nama.get(k.diubahOlehId)) || 'admin'} · ${WAKTU.format(new Date(k.diubahPada))} WIB` : null,
+            sekarangIso: new Date().toISOString(),
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
+/** Satu baris riwayat tab AI — kunci API tidak pernah tercatat, hanya 4 huruf terakhir. */
+function teksRiwayatAi(sasaran: string, sesudah: unknown): string {
+  const s = (sesudah ?? {}) as Record<string, unknown>;
+  const bagian = sasaran.split(':').pop();
+  switch (bagian) {
+    case 'saklar':
+      return s.nyala ? 'menyalakan fitur' : 'mematikan fitur';
+    case 'penyedia':
+      return `penyedia & model: ${String(s.penyedia)} · ${String(s.model)}`;
+    case 'kunci':
+      return `mengganti kunci API (…${String(s.kunciAkhir)})`;
+    case 'prompt':
+      return `prompt versi ${String(s.versi)}`;
+    case 'aturan':
+      return `berkas aturan: ${String(s.nama)}`;
+    case 'batas':
+      return s.batasSen == null ? 'batas biaya: tanpa batas' : `batas biaya: US$ ${(Number(s.batasSen) / 100).toFixed(2).replace('.', ',')}`;
+    default:
+      return bagian ?? '';
+  }
 }

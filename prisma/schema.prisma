@@ -1330,7 +1330,7 @@ model ScreeningSubmission {
   /// berhenti di batas aplikasi. Sidik ini membuat pertanyaan "apakah naskahnya
   /// masih sama dengan yang dia baca" bisa dijawab dengan memeriksa, bukan
   /// dengan meyakinkan.
-  naskahHash String? @map("naskah_hash")
+  naskahHash   String? @map("naskah_hash")
   /// Sidik SHA-256 atas jawaban + isian baku + waktu kirim (26 Nov 2026,
   /// `sidik-jawaban.ts`). Layar HRD menghitung ulang: sama = "✓ jawaban utuh
   /// sejak dikirim". Null = dikirim sebelum kolom ini ada.
@@ -1546,6 +1546,10 @@ model ResultLink {
   /// kecuali HRD memilih "perbarui juga hasil yang sudah dikirim".
   dibekukanPada DateTime?       @map("dibekukan_pada")
   hasilTerkirim HasilTerkirim[]
+  /// Ringkasan AI yang DIBEKUKAN bersama hasil saat "Kirim hasil ke user"
+  /// (putaran 5). Kosong = /u tanpa kartu Ringkasan — sama persis seperti dulu.
+  ringkasanAiId String?         @map("ringkasan_ai_id")
+  ringkasanAi   RingkasanAi?    @relation(fields: [ringkasanAiId], references: [id], onDelete: SetNull)
 
   createdById String?  @map("created_by_id")
   createdBy   HrdUser? @relation("ResultLinkDibuat", fields: [createdById], references: [id], onDelete: SetNull)
@@ -1755,8 +1759,8 @@ model TestSession {
   /// dengan paket lowongan. Kandidat bertanda ini tidak dianggap "tidak cocok
   /// dengan paket lowongan". Oleh = id HRD, tanpa foreign key (pola
   /// `tidak_hadir_oleh_id`).
-  tesKhususPada   DateTime? @map("tes_khusus_pada")
-  tesKhususOlehId String?   @map("tes_khusus_oleh_id")
+  tesKhususPada      DateTime? @map("tes_khusus_pada")
+  tesKhususOlehId    String?   @map("tes_khusus_oleh_id")
   /// Hasil psikotes lama dipakai (27 November 2026): kapan & siapa memilihnya. Attempt
   /// rujukannya bertanda `hasilDariAttemptId`.
   hasilDipakaiPada   DateTime? @map("hasil_dipakai_pada")
@@ -1804,20 +1808,20 @@ model TestSession {
 
   /// 9j (4 November 2026). `ONLINE` / `OFFLINE`; NULL = jadwal sebelum 9j, tampil
   /// tanpa keterangan (tidak ditebak dari isi lokasinya). Teks, bukan enum.
-  interviewJenis        String?   @map("interview_jenis")
+  interviewJenis        String?                  @map("interview_jenis")
   /// Saluran undangan TERAKHIR ke kandidat: `EMAIL` / `WHATSAPP` / `LUAR` (B4).
   /// NULL dengan `interviewSentAt` terisi dibaca EMAIL (undangan sebelum 9j).
   /// `interviewSentAt` tetap berarti "email ke kandidat terkirim".
-  undanganSaluran       String?   @map("undangan_saluran")
-  undanganPada          DateTime? @map("undangan_pada")
+  undanganSaluran       String?                  @map("undangan_saluran")
+  undanganPada          DateTime?                @map("undangan_pada")
   /// Tanda tidak hadir dari HRD ("Tandai tidak hadir"). Tanda dari PENILAI tidak
   /// disimpan — dihitung dari penilaian yang berlaku dan diberikan sesudah
   /// `tidakHadirDihapusPada` (jawaban benturan 5). Tanpa relasi, pola
   /// `template_kiriman.diubah_oleh_id`.
-  tidakHadirPada        DateTime? @map("tidak_hadir_pada")
-  tidakHadirOlehId      String?   @map("tidak_hadir_oleh_id")
+  tidakHadirPada        DateTime?                @map("tidak_hadir_pada")
+  tidakHadirOlehId      String?                  @map("tidak_hadir_oleh_id")
   /// Kapan tanda terakhir dihapus (HRD "Hapus tanda", atau Jadwalkan ulang).
-  tidakHadirDihapusPada DateTime? @map("tidak_hadir_dihapus_pada")
+  tidakHadirDihapusPada DateTime?                @map("tidak_hadir_dihapus_pada")
   /// Jadwal yang DIGANTIKAN lewat Jadwalkan ulang (9j butir 5).
   jadwalRiwayat         JadwalInterviewRiwayat[]
 
@@ -1830,8 +1834,9 @@ model TestSession {
   position   Position? @relation(fields: [positionId], references: [id], onDelete: SetNull)
 
   attempts           TestAttempt[]
+  ringkasanAi        RingkasanAi[]
   reviewLogs         ReviewLog[]
-  applications       Application[] @relation("SesiLamaran")
+  applications       Application[]        @relation("SesiLamaran")
   deliveries         MailDelivery[]
   /// Tautan hasil tanpa login untuk user departemen pengguna.
   resultLinks        ResultLink[]
@@ -2806,18 +2811,18 @@ model Application {
   // Kosong pada baris lama; layar lalu membaca tahapnya dari jejak seperti
   // sebelumnya.
   // ----------------------------------------------------------------
-  tahapKeluar         String?            @map("tahap_keluar")
-  keluarPada          DateTime?          @map("keluar_pada")
-  keluarAlasan        String?            @map("keluar_alasan")
-  statusSebelumMundur ApplicationStatus? @map("status_sebelum_mundur")
+  tahapKeluar          String?            @map("tahap_keluar")
+  keluarPada           DateTime?          @map("keluar_pada")
+  keluarAlasan         String?            @map("keluar_alasan")
+  statusSebelumMundur  ApplicationStatus? @map("status_sebelum_mundur")
   /// Alasan TIDAK LOLOS sebagai kode (26 Oktober 2026, keputusan HRD) — dipilih
   /// dari dropdown di setiap jalan "Tidak lolos". Kosong pada baris lama dan
   /// pada yang mengundurkan diri; teks bebas lama tetap di `keluarAlasan`.
   /// Internal: tidak pernah masuk pesan ke kandidat.
-  alasanTidakLolos    AlasanTidakLolos?  @map("alasan_tidak_lolos")
+  alasanTidakLolos     AlasanTidakLolos?  @map("alasan_tidak_lolos")
   /// Kode Tidak lolos yang BUKAN nilai enum lama — alasan baru dari Pengaturan → Alasan
   /// (3 Desember 2026). Dibaca `alasanTidakLolosKode ?? alasanTidakLolos` (`alasan-aturan.ts`).
-  alasanTidakLolosKode String?           @map("alasan_tidak_lolos_kode")
+  alasanTidakLolosKode String?            @map("alasan_tidak_lolos_kode")
   /// "Sudah dicek" (putaran 4): lamaran ganda / pernah melamar / cocok daftar hitam sudah
   /// diperiksa orang. Kapsul tetap tampil; yang hilang hanya dari chip "Perlu dicek".
   dicekPada            DateTime?          @map("dicek_pada")
@@ -2826,11 +2831,11 @@ model Application {
   /// dari dropdown; daftarnya berkas `prisma/data/alasan-mundur.json`, jadi
   /// teks, bukan enum. Kosong pada baris lama; teks bebas lama tetap di
   /// `keluarAlasan` dan ditampilkan apa adanya.
-  alasanMundur        String?            @map("alasan_mundur")
+  alasanMundur         String?            @map("alasan_mundur")
   /// Kapan HRD terakhir menyimpan "Ubah data" lamaran ini (26 Oktober 2026).
   /// Mematikan tanda "cek nama" — nama yang sudah dilihat HRD tidak ditandai
   /// lagi walau masih satu kata. Kosong pada baris lama.
-  namaDicekPada       DateTime?          @map("nama_dicek_pada")
+  namaDicekPada        DateTime?          @map("nama_dicek_pada")
 
   // ----------------------------------------------------------------
   // Cadangan di tahap mana pun (21 Oktober 2026).
@@ -2854,12 +2859,12 @@ model Application {
   // dikembalikan saat tanda dibatalkan. Utama = lamaran lain di posisi sama yang
   // dipakai; SET NULL kalau utamanya hilang.
   // ----------------------------------------------------------------
-  gandaDariId        String?            @map("ganda_dari_id")
-  gandaDari          Application?       @relation("LamaranGanda", fields: [gandaDariId], references: [id], onDelete: SetNull)
-  gandaAnak          Application[]      @relation("LamaranGanda")
-  gandaPada          DateTime?          @map("ganda_pada")
-  gandaOlehId        String?            @map("ganda_oleh_id")
-  statusSebelumGanda ApplicationStatus? @map("status_sebelum_ganda")
+  gandaDariId           String?            @map("ganda_dari_id")
+  gandaDari             Application?       @relation("LamaranGanda", fields: [gandaDariId], references: [id], onDelete: SetNull)
+  gandaAnak             Application[]      @relation("LamaranGanda")
+  gandaPada             DateTime?          @map("ganda_pada")
+  gandaOlehId           String?            @map("ganda_oleh_id")
+  statusSebelumGanda    ApplicationStatus? @map("status_sebelum_ganda")
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -3415,4 +3420,88 @@ model TafsirVersi {
 
   @@unique([testDefinitionId, versi])
   @@map("tafsir_versi")
+}
+
+/// Pengaturan AI per fitur (putaran 5, 3 Desember 2026). Kunci API TERENKRIPSI
+/// (`src/lib/ai/kunci-ai.ts`); yang ditampilkan hanya 4 huruf terakhirnya.
+model PengaturanAi {
+  id               String   @id @default(cuid())
+  /// RINGKASAN_PSIKOTES (Chatbot HRD menyusul).
+  fitur            String   @unique
+  nyala            Boolean  @default(false)
+  penyedia         String?
+  model            String?
+  kunciTerenkripsi String?  @map("kunci_terenkripsi")
+  kunciAkhir       String?  @map("kunci_akhir")
+  aturanNama       String?  @map("aturan_nama")
+  aturanIsi        String?  @map("aturan_isi")
+  /// Batas biaya per bulan WIB, sen USD. Kosong = belum diatur (Susun tidak dibatasi angka).
+  batasBiayaSen    Int?     @map("batas_biaya_sen")
+  diubahOlehId     String?  @map("diubah_oleh_id")
+  diubahPada       DateTime @default(now()) @map("diubah_pada")
+
+  @@map("pengaturan_ai")
+}
+
+/// Satu versi prompt. Setiap simpan = versi baru; yang lama tidak dihapus.
+model PromptAiVersi {
+  id           String        @id @default(cuid())
+  fitur        String
+  versi        Int
+  isi          String
+  /// mis. "sementara — menunggu teks HRD (psikolog)".
+  keterangan   String?
+  aktif        Boolean       @default(false)
+  aktifSejak   DateTime?     @map("aktif_sejak")
+  dibuatOlehId String?       @map("dibuat_oleh_id")
+  createdAt    DateTime      @default(now()) @map("created_at")
+  ringkasan    RingkasanAi[]
+
+  @@unique([fitur, versi])
+  @@map("prompt_ai_versi")
+}
+
+/// Ringkasan untuk user satu sesi tes: DRAF atau DISETUJUI. Baris DISETUJUI tidak
+/// disunting lagi — "Ubah" membuat draf baru — supaya rujukan beku tetap utuh.
+model RingkasanAi {
+  id              String         @id @default(cuid())
+  testSessionId   String         @map("test_session_id")
+  testSession     TestSession    @relation(fields: [testSessionId], references: [id], onDelete: Cascade)
+  isi             String
+  /// DRAF | DISETUJUI
+  status          String
+  promptVersiId   String?        @map("prompt_versi_id")
+  promptVersi     PromptAiVersi? @relation(fields: [promptVersiId], references: [id], onDelete: Restrict)
+  penyedia        String?
+  model           String?
+  disusunPada     DateTime?      @map("disusun_pada")
+  disusunOlehId   String?        @map("disusun_oleh_id")
+  diubahOlehId    String?        @map("diubah_oleh_id")
+  disetujuiPada   DateTime?      @map("disetujui_pada")
+  disetujuiOlehId String?        @map("disetujui_oleh_id")
+  createdAt       DateTime       @default(now()) @map("created_at")
+  updatedAt       DateTime       @updatedAt @map("updated_at")
+  tautanBeku      ResultLink[]
+
+  @@index([testSessionId])
+  @@map("ringkasan_ai")
+}
+
+/// Biaya tiap panggilan penyedia (sen USD), dijumlah per bulan WIB.
+model PemakaianAi {
+  id            String   @id @default(cuid())
+  fitur         String
+  /// YYYY-MM menurut WIB.
+  bulan         String
+  /// SUSUN | UJI
+  jenis         String
+  biayaSen      Int      @default(0) @map("biaya_sen")
+  penyedia      String?
+  model         String?
+  ringkasanAiId String?  @map("ringkasan_ai_id")
+  olehId        String?  @map("oleh_id")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  @@index([fitur, bulan])
+  @@map("pemakaian_ai")
 }

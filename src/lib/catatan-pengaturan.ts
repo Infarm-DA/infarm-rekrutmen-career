@@ -116,7 +116,15 @@ export type JenisCatatan =
    */
   | 'KELUAR_HALAMAN'
   | 'TEMPEL_TEKS'
-  | 'MULAI_TES_TEKNIS';
+  | 'MULAI_TES_TEKNIS'
+  /**
+   * Pengaturan → AI (putaran 5): saklar, penyedia/model, kunci (hanya 4 huruf terakhir
+   * yang dicatat — kunci tidak pernah masuk catatan), prompt versi baru, berkas aturan,
+   * batas biaya. Sasaran `ai:<fitur>:<bagian>`. `RINGKASAN_AI`: susun / simpan draf /
+   * setujui ringkasan untuk user, sasaran `sesi:<id>`.
+   */
+  | 'AI'
+  | 'RINGKASAN_AI';
 
 export async function catatPengaturan(
   tx: Prisma.TransactionClient,
