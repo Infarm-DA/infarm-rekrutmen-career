@@ -17,6 +17,7 @@ import { bacaTabSatuLamaran, dasarTidakLolos } from '@/lib/hitung-tab';
 import { bolehTambahTesTeknisDiPsikotes } from '@/lib/tahap';
 import { keputusanHasilTes, pilihTidakLolos } from '@/lib/tidak-lolos';
 import { hasilAttempt } from '@/lib/hasil-rujukan-baca';
+import { aiNyala } from '@/lib/ai/ai-db';
 
 export const dynamic = 'force-dynamic';
 
@@ -78,6 +79,7 @@ const isiHasil = {
   decidedBy: { select: { name: true } },
   // Alur gabung (9i Tahap 7): tab "Tes teknis" juga saat belum dijawab (terkunci / belum).
   alur: true,
+  simulasi: true,
   tesTeknis: { where: { jenis: 'UJIAN' }, orderBy: { createdAt: 'desc' }, take: 1, select: { id: true, status: true, agreedAt: true } },
   attempts: {
     orderBy: { sequence: 'asc' },
@@ -379,10 +381,13 @@ export async function GET(_req: Request, props: { params: Promise<{ sessionId: s
     };
   });
 
+  // Ringkasan AI (putaran 5): tab "Ringkasan untuk user" hanya kalau fiturnya Nyala.
+  const nyalaAi = !sesi.simulasi && (await aiNyala());
   return NextResponse.json({
     ok: true,
     hasil: {
       sesiId: sesi.id,
+      aiNyala: nyalaAi,
       nama: sesi.candidate?.fullName ?? sesi.applications[0]?.applicantName ?? sesi.invitedEmail ?? '(tanpa nama)',
       email: sesi.candidate?.email ?? sesi.invitedEmail ?? null,
       // `sebutanPosisi()` — sumber yang sama dengan kolom Posisi (23 Oktober

@@ -9,6 +9,7 @@ import { PeringatanDuaHrd } from './PeringatanDuaHrd';
 import { KotakPeringatan } from './KotakPeringatan';
 import { Pil } from './Panel';
 import { BilahTab, type ButirTab } from './Tab';
+import { PanelRingkasanAi } from './PanelRingkasanAi';
 import PanelPenilaian from './PanelPenilaian';
 import { KALIMAT_IPSATIF, ProfilHasil, bacaDeskripsiKepribadian } from './ProfilHasil';
 import type { IsiTafsir } from '@/lib/tafsir';
@@ -158,6 +159,8 @@ export type HasilSesi = {
   ujianId: string | null;
   /** Sesi alur gabung: tes teknis ikut link ini (9i Tahap 7). null = sesi lama / tanpa tes teknis. */
   tesTeknisGabung?: 'BELUM' | 'DIJAWAB' | null;
+  /** Putaran 5: fitur Ringkasan psikotes AI menyala (dibaca route /hasil). */
+  aiNyala?: boolean;
   /** Catatan pengerjaan tab Tes teknis (putaran 4) — null kalau belum dijawab. */
   catatanTesTeknis?: string | null;
   /** Sesi alur gabung psikotes + tes teknis (9i). */
@@ -277,6 +280,8 @@ const TAB_UJIAN = 'UJIAN';
 const TAB_PRE = 'PRESCREENING';
 /** Lembar Kandidat (Oktober 2026): penilaian interview para penilai. */
 const TAB_NILAI = 'PENILAIAN_INTERVIEW';
+/** Putaran 5: tab "Ringkasan untuk user" (AI) — hanya kalau fiturnya Nyala. */
+const TAB_AI = 'RINGKASAN_AI';
 
 function waktuWib(iso: string | null): string {
   if (!iso) return '—';
@@ -756,6 +761,8 @@ export default function TinjauHasilTes({
           },
         ]
       : []),
+    // Putaran 5 (mockup AiTinjauRingkasan): tab TERAKHIR, hanya kalau fitur Nyala dan ada psikotes.
+    ...(hasil.aiNyala && hasil.tes.length > 0 ? [{ kunci: TAB_AI, teks: 'Ringkasan untuk user' }] : []),
   ];
 
   const tesAktif = hasil.tes.find((t) => t.attemptId === tab) ?? null;
@@ -954,6 +961,7 @@ export default function TinjauHasilTes({
 
       {/* -------------------------------------------------- ISI YANG BERGULIR */}
       {/* Formulir data diri: kartu putih per bagian di atas latar abu #fafafa (S-06); tab hasil tes tetap kartu di atas latar. */}
+      {tab === TAB_AI ? <PanelRingkasanAi sesiId={hasil.sesiId} /> : (
       <div
         className={`min-h-0 flex-1 overflow-y-auto px-7 pb-5 ${tab === TAB_FORM && jawaban[tab]?.jenis === 'FORM' ? 'bg-zinc-50 pt-0' : 'bg-jendela-latar pt-3'}`}
       >
@@ -1124,6 +1132,7 @@ export default function TinjauHasilTes({
           </p>
         )}
       </div>
+      )}
 
       {/* ------------------------------------------------ TOMBOL KEPUTUSAN */}
       {/**
@@ -1150,7 +1159,7 @@ export default function TinjauHasilTes({
       {/* Bilah keputusan hanya di tempat keputusan memang bisa diambil (tab
           Psikotes & Tes teknis). Di tempat baca-saja keadaannya sudah DIKATAKAN
           di kepala jendela ("Diputuskan … · hanya dibaca di tahap ini"). */}
-      {!bacaSaja && (
+      {!bacaSaja && tab !== TAB_AI && (
       <div className="shrink-0 border-t border-jendela-garis-kepala bg-white px-7 py-3.5">
         {error && (
           <p className="mb-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">
