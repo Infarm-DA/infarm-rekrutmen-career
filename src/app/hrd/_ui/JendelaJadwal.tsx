@@ -7,7 +7,7 @@ import { bacaNomor } from '@/lib/whatsapp';
 import {
   PILIHAN_MENIT,
   periksaTempat,
-  ringkasJatah,
+  kalimatKirimSekarang,
   susunJamBerurutan,
   type JenisInterview,
 } from '@/lib/jadwal-massal';
@@ -941,17 +941,33 @@ export default function JendelaJadwal({
         {!galat && <SebabMati>{sebabMati}</SebabMati>}
         {tanya ? (
           (() => {
-            const r = ringkasJatah(jumlahSurat, tanya.sisa);
+            // Ringkasan penerima (mockup RingkasanPenerima, 3 Desember 2026). Jatah kurang: kalimat lama.
+            const r = kalimatKirimSekarang({
+              kandidat: jalan.map((b) => b.nama),
+              saluran: saluran === 'SIMPAN' ? 'LUAR' : saluran,
+              formLewat: formLewatBerlaku,
+              penilai: penilai.map((u) => u.nama),
+              jumlahSurat,
+              sisa: tanya.sisa,
+            });
             return (
               <>
-                <span className={`mr-auto text-isi ${r.boleh ? 'text-jendela-teks' : 'text-jendela-merah'}`} role="status">
-                  {r.teks}
-                </span>
+                {r.boleh ? (
+                  <span className="mr-auto text-isi text-jendela-teks" role="status">
+                    <strong className="font-semibold">{r.tebal}</strong> {r.baris1}
+                    <br />
+                    <span className="text-jendela-abu">{r.baris2}</span>
+                  </span>
+                ) : (
+                  <span className="mr-auto text-isi text-jendela-merah" role="status">
+                    {r.teks}
+                  </span>
+                )}
                 <button type="button" onClick={() => setTanya(null)} className={tombolJendela('sekunder')}>
                   Kembali
                 </button>
                 <button type="button" disabled={!r.boleh} onClick={() => void simpan(false)} className={tombolJendela('utama')}>
-                  Ya, lanjutkan
+                  Ya, kirim
                 </button>
               </>
             );

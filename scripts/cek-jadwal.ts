@@ -1,5 +1,5 @@
 import { bacaWaktuWib, buatIcs, uidInterview, untukKotakIsian, tulisWaktuWib } from '../src/lib/kalender';
-import { periksaTempat, ringkasJatah, susunJamBerurutan, teksSaluran } from '../src/lib/jadwal-massal';
+import { kalimatKirimSekarang, periksaTempat, ringkasJatah, susunJamBerurutan, teksSaluran } from '../src/lib/jadwal-massal';
 import { KALIMAT_JAM_LAMPAU, PESAN_JAM_LEWAT, periksaJamInterview } from '../src/lib/jadwal-lampau';
 
 /**
@@ -186,6 +186,15 @@ console.log(
 
   periksa('jatah: kalimat "akan mengirim N surat, sisa jatah M per jam"', ringkasJatah(3, 140).teks === 'Akan mengirim 3 surat, sisa jatah 140 per jam.' && ringkasJatah(3, 140).boleh);
   periksa('jatah: N > M ditolak dengan saran membagi', !ringkasJatah(12, 5).boleh && ringkasJatah(12, 5).teks.includes('Bagi pilihannya'));
+  // Ringkasan penerima (3 Desember 2026, mockup RingkasanPenerima) — kalimat persis mockup.
+  const k1 = kalimatKirimSekarang({ kandidat: ['Ani'], saluran: 'EMAIL', formLewat: 'WHATSAPP', penilai: ['Budi', 'Citra'], jumlahSurat: 3, sisa: 142 });
+  periksa('ringkasan: 1 kandidat email', JSON.stringify(k1) === JSON.stringify({ boleh: true, tebal: 'Kirim sekarang?', baris1: 'Email undangan ke Ani · undangan kalender ke Budi dan Citra · salinan HRD.', baris2: 'Surat yang sudah terkirim tidak bisa ditarik. Sisa jatah 142 per jam.' }));
+  const k5 = kalimatKirimSekarang({ kandidat: ['A', 'B', 'C', 'D', 'E'], saluran: 'EMAIL', formLewat: 'WHATSAPP', penilai: ['Budi', 'Citra'], jumlahSurat: 15, sisa: 142 });
+  periksa('ringkasan: 5 kandidat', k5.boleh && k5.baris1 === 'Email undangan ke 5 kandidat · undangan kalender ke Budi dan Citra (5 per orang) · salinan HRD.' && k5.baris2 === 'Surat yang sudah terkirim tidak bisa ditarik. Akan mengirim 15 surat, sisa jatah 142 per jam.');
+  const kw = kalimatKirimSekarang({ kandidat: ['Ani'], saluran: 'WHATSAPP', formLewat: 'WHATSAPP', penilai: ['Budi', 'Citra'], jumlahSurat: 2, sisa: 142 });
+  periksa('ringkasan: WhatsApp', kw.boleh && kw.baris1 === 'Undangan kalender ke Budi dan Citra · salinan HRD. Pesan untuk Ani masuk antrean WhatsApp.');
+  const kk = kalimatKirimSekarang({ kandidat: ['A'], saluran: 'EMAIL', formLewat: 'WHATSAPP', penilai: ['B'], jumlahSurat: 160, sisa: 142 });
+  periksa('ringkasan: jatah kurang = kalimat lama', !kk.boleh && kk.teks === ringkasJatah(160, 142).teks);
   periksa('jatah: tepat sama boleh', ringkasJatah(5, 5).boleh);
 
   periksa('saluran: tiga keterangan baris', [teksSaluran('EMAIL'), teksSaluran('WHATSAPP'), teksSaluran('LUAR'), teksSaluran(null)].join('|') ===

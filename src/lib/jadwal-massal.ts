@@ -106,3 +106,48 @@ export function teksSaluran(saluran: string | null): string | null {
   if (saluran === 'LUAR') return 'Dikabari di luar aplikasi';
   return null;
 }
+
+/** "A", "A dan B", "A, B, dan C". */
+function daftarNama(xs: readonly string[]): string {
+  if (xs.length <= 2) return xs.join(' dan ');
+  return `${xs.slice(0, -1).join(', ')}, dan ${xs[xs.length - 1]}`;
+}
+
+/**
+ * Langkah kedua di kaki jendela Jadwalkan interview (3 Desember 2026, mockup
+ * `mockup-fitur-berikutnya/RingkasanPenerima`): "Kirim sekarang?" + siapa yang
+ * menerima, lalu "Surat yang sudah terkirim tidak bisa ditarik." + sisa jatah.
+ * Jatah tidak cukup → kalimat merah LAMA (`ringkasJatah`), tombol mati — tidak berubah.
+ * Hitungan surat tetap `jumlahSurat` jendela (tidak diubah).
+ */
+export function kalimatKirimSekarang(a: {
+  kandidat: readonly string[];
+  saluran: 'EMAIL' | 'WHATSAPP' | 'LUAR';
+  /** Kabar formulir untuk "Sudah dikabari di luar aplikasi". */
+  formLewat: 'EMAIL' | 'WHATSAPP';
+  penilai: readonly string[];
+  jumlahSurat: number;
+  sisa: number;
+}): { boleh: true; tebal: string; baris1: string; baris2: string } | { boleh: false; teks: string } {
+  const jatah = ringkasJatah(a.jumlahSurat, a.sisa);
+  if (!jatah.boleh) return { boleh: false, teks: jatah.teks };
+  const banyak = a.kandidat.length > 1;
+  const siapa = banyak ? `${a.kandidat.length} kandidat` : (a.kandidat[0] ?? 'kandidat');
+  const email = a.saluran === 'EMAIL' || (a.saluran === 'LUAR' && a.formLewat === 'EMAIL');
+  const wa = a.saluran === 'WHATSAPP' || (a.saluran === 'LUAR' && a.formLewat === 'WHATSAPP');
+  const surat = a.saluran === 'EMAIL' ? 'Email undangan' : 'Email link formulir';
+  const bagian: string[] = [];
+  if (email) bagian.push(`${surat} ke ${siapa}`);
+  if (a.penilai.length > 0) bagian.push(`undangan kalender ke ${daftarNama(a.penilai)}${banyak ? ` (${a.kandidat.length} per orang)` : ''}`);
+  bagian.push('salinan HRD');
+  let baris1 = bagian.join(' · ');
+  baris1 = `${baris1.charAt(0).toUpperCase()}${baris1.slice(1)}.`;
+  if (wa) baris1 += ` Pesan ${a.saluran === 'WHATSAPP' ? '' : 'link formulir '}untuk ${siapa} masuk antrean WhatsApp.`;
+  const sisa = Math.max(0, a.sisa);
+  return {
+    boleh: true,
+    tebal: 'Kirim sekarang?',
+    baris1,
+    baris2: `Surat yang sudah terkirim tidak bisa ditarik. ${banyak ? `Akan mengirim ${a.jumlahSurat} surat, sisa jatah ${sisa} per jam.` : `Sisa jatah ${sisa} per jam.`}`,
+  };
+}
