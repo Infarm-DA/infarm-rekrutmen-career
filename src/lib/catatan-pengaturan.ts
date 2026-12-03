@@ -88,7 +88,7 @@ export type JenisCatatan =
   /**
    * Pengaturan → Jam kerja · Batas waktu · Batas "diam" (3 Desember 2026). Sasaran =
    * kunci (`JAM_KERJA`, `BATAS_WAKTU`, `BATAS_DIAM`); `sebelum`/`sesudah` = nilai utuh
-   * (`sebelum` null = nilai bawaan kode). Admin saja (`pengaturan-db.ts`).
+   * (perubahan pertama: `sebelum` = nilai bawaan kode). Admin saja (`pengaturan-db.ts`).
    */
   | 'PENGATURAN';
 
