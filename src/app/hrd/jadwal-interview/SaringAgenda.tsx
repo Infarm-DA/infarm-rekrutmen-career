@@ -1,6 +1,6 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { KELAS_ISIAN } from '../_ui/Isian';
 
 /**
@@ -21,9 +21,12 @@ export default function SaringAgenda({
   opsiLowongan: { id: string; nama: string }[];
 }) {
   const router = useRouter();
+  // Chip dibaca dari ALAMAT yang berlaku, bukan prop: prop bisa tertinggal satu langkah
+  // kalau saringan diganti tepat sesudah chip ditekan (navigasinya belum selesai).
+  const sp = useSearchParams();
   const ke = (ubah: { penilai?: string | null; lowongan?: string | null }) => {
     const q = new URLSearchParams();
-    q.set('chip', chip);
+    q.set('chip', sp.get('chip') ?? chip);
     const p = 'penilai' in ubah ? ubah.penilai : penilai;
     const l = 'lowongan' in ubah ? ubah.lowongan : lowongan;
     if (p) q.set('penilai', p);
