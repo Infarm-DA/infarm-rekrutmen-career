@@ -3192,6 +3192,20 @@ model HariLibur {
   @@map("hari_libur")
 }
 
+/// Pengaturan angka & jam kerja (3 Desember 2026) — satu baris per KUNCI
+/// (JAM_KERJA · BATAS_WAKTU · BATAS_DIAM), nilai JSONB diperiksa
+/// `src/lib/pengaturan-aturan.ts`. Tidak ada baris = nilai bawaan kode. Riwayat di
+/// `catatan_pengaturan` jenis PENGATURAN. Disunting admin di Pengaturan.
+model Pengaturan {
+  id           String   @id @default(cuid())
+  kunci        String   @unique
+  nilai        Json     @db.JsonB
+  diubahOlehId String?  @map("diubah_oleh_id")
+  diubahPada   DateTime @default(now()) @map("diubah_pada")
+
+  @@map("pengaturan")
+}
+
 /// Satu VERSI gambar soal CFIT (Tahap H6, 27 Oktober 2026) — berkasnya di bucket
 /// PRIVAT Supabase Storage `soal-cfit`, bukan di repo maupun `public/`.
 ///

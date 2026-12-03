@@ -84,7 +84,13 @@ export type JenisCatatan =
    * (tambah/ubah/hapus, `sebelum`/`sesudah` = isi baris) atau `isi-awal`
    * (`npm run libur:isi-awal`). Baris terbaru ikut menentukan "per {tanggal}" di Laporan.
    */
-  | 'HARI_LIBUR';
+  | 'HARI_LIBUR'
+  /**
+   * Pengaturan → Jam kerja · Batas waktu · Batas "diam" (3 Desember 2026). Sasaran =
+   * kunci (`JAM_KERJA`, `BATAS_WAKTU`, `BATAS_DIAM`); `sebelum`/`sesudah` = nilai utuh
+   * (`sebelum` null = nilai bawaan kode). Admin saja (`pengaturan-db.ts`).
+   */
+  | 'PENGATURAN';
 
 export async function catatPengaturan(
   tx: Prisma.TransactionClient,
