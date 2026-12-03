@@ -36,7 +36,7 @@ export async function GET(req: Request) {
     : null;
   const where = posisi ? { positionId: posisi.id } : departemen ? { position: { departemenId: departemen.id } } : {};
 
-  const { baris, ujiDisaring, kalimatLibur } = await bacaLamaProses({ where, dari: awalPeriode(periode, sekarang), sertakanUji, sekarang });
+  const { baris, ujiDisaring, kalimatLibur, jamKerja } = await bacaLamaProses({ where, dari: awalPeriode(periode, sekarang), sertakanUji, sekarang });
   const sebutPeriode = { '30': '30 hari terakhir', '90': '90 hari terakhir', TAHUN: 'Tahun ini', SEMUA: 'Semua periode' }[periode];
   const berkas = xlsxLamaProses(
     baris,
@@ -47,6 +47,7 @@ export async function GET(req: Request) {
       ujiDisaring,
       sertakanUji,
       kalimatLibur,
+      jamKerja,
     }),
   );
   const tgl = new Date(sekarang.getTime() + 7 * 3_600_000).toISOString().slice(0, 10);

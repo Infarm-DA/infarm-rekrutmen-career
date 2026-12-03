@@ -14,6 +14,7 @@
  */
 import data from '../../prisma/data/kalender-kerja.json';
 import { daftarDariBerkas, dihitungLibur, type BarisLibur } from './hari-libur';
+import { BAWAAN, type JamKerja } from './pengaturan-aturan';
 
 export type KalenderKerja = {
   hari: number[];
@@ -55,12 +56,16 @@ export function kalenderDari(d: {
 
 /**
  * Kalender dari DAFTAR libur (fitur #8, 3 Desember 2026) — bentuk yang sama
- * untuk database dan berkas cadangan. Jam kerja tetap dari berkas. Cuti bersama
+ * untuk database dan berkas cadangan. Jam kerja dari Pengaturan → Jam kerja
+ * (`pengaturan`, 3 Desember 2026); tanpa argumen = bawaan (= berkas). Cuti bersama
  * "kantor tetap masuk" tidak masuk `libur`, tapi tahunnya tetap terhitung punya
- * daftar (`tahun`).
+ * daftar (`tahun`). Rumus jam kerja tidak berubah — hanya sumber angkanya.
  */
-export function kalenderDariDaftar(daftar: readonly BarisLibur[]): KalenderKerja {
-  const dasar = kalenderDari({ jamKerja: data.jamKerja, libur: {} });
+export function kalenderDariDaftar(daftar: readonly BarisLibur[], jam: JamKerja = BAWAAN.JAM_KERJA): KalenderKerja {
+  const dasar = kalenderDari({
+    jamKerja: { hari: jam.hari, mulai: jam.mulai, selesai: jam.selesai, potonganIstirahat: jam.istirahat !== null, istirahat: jam.istirahat ?? undefined },
+    libur: {},
+  });
   return {
     ...dasar,
     libur: new Set(daftar.filter(dihitungLibur).map((b) => b.tanggal)),
@@ -74,17 +79,20 @@ export const DAFTAR_LIBUR_BERKAS: readonly BarisLibur[] = daftarDariBerkas(data.
 /** Kalender bawaan dari berkas data — CADANGAN; server memakai `muatKalender()` (database menang). */
 export const KALENDER_BAWAAN: KalenderKerja = kalenderDari(data);
 
-/** Batas "diam terlalu lama" (K-E), dalam hari kerja. */
+/**
+ * Batas "diam terlalu lama" (K-E), dalam hari kerja — BAWAAN saja. Yang berlaku
+ * dibaca dari Pengaturan → Batas "diam" (`muatPengaturan().BATAS_DIAM`).
+ */
 export const BATAS_DIAM: {
   inbox: number;
   prescreeningWa: number;
   psikotesBelumMulai: number;
   hasilMenungguKeputusan: number;
 } = {
-  inbox: data.batasDiam.inbox,
-  prescreeningWa: data.batasDiam.prescreeningWa,
-  psikotesBelumMulai: data.batasDiam.psikotesBelumMulai,
-  hasilMenungguKeputusan: data.batasDiam.hasilMenungguKeputusan,
+  inbox: BAWAAN.BATAS_DIAM.inbox,
+  prescreeningWa: BAWAAN.BATAS_DIAM.prescreeningWa,
+  psikotesBelumMulai: BAWAAN.BATAS_DIAM.psikotesBelumMulai,
+  hasilMenungguKeputusan: BAWAAN.BATAS_DIAM.hasilMenungguKeputusan,
 };
 
 /** Jam kerja per hari — "1 hari kerja" di layar. */

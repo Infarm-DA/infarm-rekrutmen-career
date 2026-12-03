@@ -227,16 +227,18 @@ export default function JendelaJadwal({
   const dibuka = useMemo(() => new Date(), []);
   // Hari libur dari SERVER (database menang) — fitur #8. Chip baru muncul setelah
   // daftarnya termuat, supaya "hari kerja berikut" tidak jatuh di hari libur.
-  const daftarLibur = useDaftarLibur();
+  // Jam kerja Pengaturan ikut (hari kerja menentukan "hari kerja berikut").
+  const kalJendela = useDaftarLibur();
+  const daftarLibur = kalJendela?.daftar ?? null;
   const chip = useMemo(() => {
-    if (daftarLibur === null) return [];
-    const [besok, hk] = tanggalCepat(dibuka, 1, kalenderDariDaftar(daftarLibur));
+    if (kalJendela === null) return [];
+    const [besok, hk] = tanggalCepat(dibuka, 1, kalenderDariDaftar(kalJendela.daftar, kalJendela.jamKerja));
     return [
       { tanggal: besok.tanggal, jam: '09:00', teks: `${besok.sebutan}, 09.00` },
       { tanggal: besok.tanggal, jam: '13:00', teks: `${besok.sebutan}, 13.00` },
       ...(hk ? [{ tanggal: hk.tanggal, jam: '09:00', teks: `${hk.sebutan}, 09.00` }] : []),
     ];
-  }, [dibuka, daftarLibur]);
+  }, [dibuka, kalJendela]);
 
   const sentuh = (kunci: string) => setDisentuh((s) => (s.has(kunci) ? s : new Set([...s, kunci])));
 

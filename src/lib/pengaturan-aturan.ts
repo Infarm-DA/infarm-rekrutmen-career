@@ -317,6 +317,21 @@ export function keteranganJamKerja(j: JamKerja): { tebal: string; sisa: string }
 }
 
 /**
+ * Kalimat cara menghitung di Laporan lama proses & Excel — dulu tertulis mati
+ * "Senin–Jumat 08.00–17.00 WIB; istirahat 12.00–13.00, akhir pekan, dan hari libur
+ * di daftar aplikasi tidak dihitung; 1 hari kerja = 8 jam". Bawaan menghasilkan
+ * kalimat yang SAMA PERSIS (`cek:durasi`). `pisah` = tanda sesudah "WIB".
+ */
+export function kalimatHitungJamKerja(j: JamKerja, pisah: ',' | ';'): string {
+  const libur = j.hari.length === 5 && [1, 2, 3, 4, 5].every((h) => j.hari.includes(h)) ? 'akhir pekan' : 'hari di luar hari kerja';
+  const bagian = [j.istirahat ? `istirahat ${jamLayar(j.istirahat.mulai)}–${jamLayar(j.istirahat.selesai)}` : null, libur, 'hari libur di daftar aplikasi'].filter(
+    (x): x is string => x !== null,
+  );
+  const daftar = bagian.length > 2 ? `${bagian.slice(0, -1).join(', ')}, dan ${bagian[bagian.length - 1]}` : bagian.join(' dan ');
+  return `${sebutanHari(j.hari)} ${jamLayar(j.mulai)}–${jamLayar(j.selesai)} WIB${pisah} ${daftar} tidak dihitung; 1 hari kerja = ${tulisAngkaJam(jamPerHariDari(j))} jam`;
+}
+
+/**
  * Ringkasan Batas waktu (mockup BatasWaktu): **Link tes 7 → 5 hari.** Berlaku untuk
  * kiriman berikutnya; link yang sudah terkirim tetap. Lembar kandidat DIHITUNG saat
  * tautan dibuka, jadi kalimatnya berbeda (keputusan pemilik 3 Desember 2026).

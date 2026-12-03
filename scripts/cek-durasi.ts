@@ -35,6 +35,7 @@ import {
 } from '../src/lib/hari-libur';
 import { hariKerjaSesudah, tanggalCepat } from '../src/lib/tanggal-cepat';
 import { readFileSync } from 'node:fs';
+import { BAWAAN } from '../src/lib/pengaturan-aturan';
 
 let lolos = 0;
 let gagal = 0;
@@ -222,15 +223,15 @@ sama('alamat infarm lain tetap data uji', dataUji({ nama: 'Tim', email: 'dataana
 sama('nama Uji … data uji', dataUji({ nama: 'Uji Coba', email: 'a@b.com', lowongan: null }), true);
 
 console.log('\nLaporan lama proses dalam jam kerja (review HRD #7):');
-sama('di bawah 1 jam → kurang dari 1 jam kerja', tulisJamKerja(0.5), 'kurang dari 1 jam kerja');
-sama('0 jam → kurang dari 1 jam kerja', tulisJamKerja(0), 'kurang dari 1 jam kerja');
-sama('3 jam', tulisJamKerja(3), '3 jam kerja');
-sama('8 jam = 1 hari kerja', tulisJamKerja(8), '1 hari kerja');
-sama('19 jam = 2 hari 3 jam kerja', tulisJamKerja(19), '2 hari 3 jam kerja');
-sama('18,6 jam dibulatkan → 2 hari 3 jam kerja', tulisJamKerja(18.6), '2 hari 3 jam kerja');
+sama('di bawah 1 jam → kurang dari 1 jam kerja', tulisJamKerja(0.5, BAWAAN.JAM_KERJA), 'kurang dari 1 jam kerja');
+sama('0 jam → kurang dari 1 jam kerja', tulisJamKerja(0, BAWAAN.JAM_KERJA), 'kurang dari 1 jam kerja');
+sama('3 jam', tulisJamKerja(3, BAWAAN.JAM_KERJA), '3 jam kerja');
+sama('8 jam = 1 hari kerja', tulisJamKerja(8, BAWAAN.JAM_KERJA), '1 hari kerja');
+sama('19 jam = 2 hari 3 jam kerja', tulisJamKerja(19, BAWAAN.JAM_KERJA), '2 hari 3 jam kerja');
+sama('18,6 jam dibulatkan → 2 hari 3 jam kerja', tulisJamKerja(18.6, BAWAAN.JAM_KERJA), '2 hari 3 jam kerja');
 // Kamis 16.00 → Senin 10.30 (melewati malam & akhir pekan) = 1 + 8 + 2,5 = 11,5.
 sama('Kam 16.00 → Sen 10.30 = 11,5 jam kerja', jamKerjaAntara(wib('2026-11-05T16:00'), wib('2026-11-09T10:30')), 11.5);
-sama('… tampil "1 hari 4 jam kerja"', tulisJamKerja(jamKerjaAntara(wib('2026-11-05T16:00'), wib('2026-11-09T10:30'))), '1 hari 4 jam kerja');
+sama('… tampil "1 hari 4 jam kerja"', tulisJamKerja(jamKerjaAntara(wib('2026-11-05T16:00'), wib('2026-11-09T10:30')), BAWAAN.JAM_KERJA), '1 hari 4 jam kerja');
 
 console.log('\nHari libur dari database (fitur #8, 3 Desember 2026):');
 // DB vs JSON: daftar berkas lewat jalur DATABASE (kalenderDariDaftar) = kalender berkas lama.

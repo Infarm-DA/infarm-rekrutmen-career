@@ -11,8 +11,9 @@ import { LABEL_ALASAN_TIDAK_LOLOS } from './alasan-tidak-lolos';
 import { alasanMundur } from './alasan-mundur';
 import type { TabLamaran } from './tahap';
 import { buatXlsx, type SelXlsx } from './xlsx-sederhana';
-import { jamKerjaAntara, jamPerHari } from './kalender-kerja';
-import { kalimatPerHariLibur, muatKalender } from './kalender-db';
+import { jamKerjaAntara } from './kalender-kerja';
+import { kalimatPerPengaturan, muatKalender } from './kalender-db';
+import { jamPerHariDari, kalimatHitungJamKerja, type JamKerja } from './pengaturan-aturan';
 
 /**
  * Laporan lama proses per kandidat (23 November 2026, permintaan pemilik):
@@ -21,9 +22,10 @@ import { kalimatPerHariLibur, muatKalender } from './kalender-db';
  *
  * Lama per tahap = dari kandidat MASUK ke tab sampai PINDAH ke tab lain
  * (riwayat `tahap_tujuan`), dalam JAM KERJA (review HRD 1 Desember 2026, #7 —
- * dulu menit kalender): Senin–Jumat 08.00–17.00 WIB, istirahat 12.00–13.00 dan
- * hari libur di daftar aplikasi (`hari_libur`, cadangan `kalender-kerja.json` —
- * `muatKalender()`) tidak dihitung; 1 hari kerja = 8 jam. Dihitung ulang setiap
+ * dulu menit kalender) menurut Pengaturan → Jam kerja (bawaan Senin–Jumat
+ * 08.00–17.00 WIB, istirahat 12.00–13.00) dan hari libur di daftar aplikasi
+ * (`hari_libur`, cadangan `kalender-kerja.json` — `muatKalender()`) tidak dihitung;
+ * 1 hari kerja = jam kerja sehari menurut Pengaturan (bawaan 8). Dihitung ulang setiap
  * dibuka (keputusan pemilik 2 Desember 2026), dengan kalimat "per {tanggal}".
  * Aturannya satu tempat, `kalender-kerja.ts` (`jamKerjaAntara`). Bukan penjumlahan bagian
  * "Waktu per tahap" (`selangLamaran`): bagian-bagian itu bisa tumpang tindih,
@@ -64,7 +66,7 @@ export async function bacaLamaProses(opsi: {
   dari: Date;
   sertakanUji: boolean;
   sekarang?: Date;
-}): Promise<{ baris: BarisLamaProses[]; ujiDisaring: number; kalimatLibur: string }> {
+}): Promise<{ baris: BarisLamaProses[]; ujiDisaring: number; kalimatLibur: string; jamKerja: JamKerja }> {
   const sekarang = opsi.sekarang ?? new Date();
   // Daftar libur yang BERLAKU (database menang, berkas cadangan) — dihitung ulang
   // setiap dibuka; kalimat "per {tanggal}" menyebut versi daftarnya.
@@ -139,7 +141,7 @@ export async function bacaLamaProses(opsi: {
       uji,
     });
   }
-  return { baris, ujiDisaring, kalimatLibur: kalimatPerHariLibur(kal) };
+  return { baris, ujiDisaring, kalimatLibur: kalimatPerPengaturan(kal), jamKerja: kal.jamKerja };
 }
 
 export type RingkasTahapLaporan = { judul: string; n: number; median: number | null; rata: number | null; terlama: number | null };
@@ -163,14 +165,15 @@ export function ringkasPerTahap(baris: BarisLamaProses[]): RingkasTahapLaporan[]
 }
 
 /**
- * Jam kerja → "2 hari 3 jam kerja" (1 hari kerja = 8 jam). Di bawah satu jam:
+ * Jam kerja → "2 hari 3 jam kerja" (1 hari kerja = jam kerja sehari menurut
+ * Pengaturan, bawaan 8 — `jamKerja` dari `bacaLamaProses`). Di bawah satu jam:
  * "kurang dari 1 jam kerja". Jamnya dibulatkan ke jam terdekat; angka desimalnya
  * tetap ada di Excel.
  */
-export function tulisJamKerja(j: number | null): string {
+export function tulisJamKerja(j: number | null, jamKerja: JamKerja): string {
   if (j === null) return '—';
   if (j < 1) return 'kurang dari 1 jam kerja';
-  const sehari = jamPerHari();
+  const sehari = jamPerHariDari(jamKerja);
   const bulat = Math.round(j);
   const h = Math.floor(bulat / sehari);
   const sisa = bulat - h * sehari;
@@ -255,8 +258,10 @@ export function keteranganLamaProses(o: {
   dibuat: Date;
   ujiDisaring: number;
   sertakanUji: boolean;
-  /** "Hari libur menurut daftar aplikasi per …" (`kalimatPerHariLibur`). */
+  /** "Jam kerja & hari libur menurut Pengaturan per …" (`kalimatPerPengaturan`). */
   kalimatLibur: string;
+  /** Jam kerja yang berlaku (`bacaLamaProses`) — kalimat cara menghitung. */
+  jamKerja: JamKerja;
 }): [string, string][] {
   return [
     ['Laporan', 'Lama proses kandidat — Rekrutmen Infarm'],
@@ -264,8 +269,8 @@ export function keteranganLamaProses(o: {
     ['Periode', o.periode],
     ['Saringan', o.saringan],
     ['Data uji', o.sertakanUji ? 'IKUT dihitung (dipilih saat mengunduh).' : `Tidak ikut (${o.ujiDisaring} lamaran uji/percobaan disaring).`],
-    ['Kolom tahap (jam kerja)', 'JAM KERJA kandidat berada di tab itu: dari masuk ke tab sampai pindah ke tab lain, menurut riwayat tahap. Jam kerja = Senin–Jumat 08.00–17.00 WIB; istirahat 12.00–13.00, akhir pekan, dan hari libur di daftar aplikasi tidak dihitung; 1 hari kerja = 8 jam. Kosong = tidak melewati tahap itu. Tahap yang masih berjalan dihitung sampai laporan dibuat.'],
-    ['Hari libur', o.kalimatLibur],
+    ['Kolom tahap (jam kerja)', `JAM KERJA kandidat berada di tab itu: dari masuk ke tab sampai pindah ke tab lain, menurut riwayat tahap. Jam kerja = ${kalimatHitungJamKerja(o.jamKerja, ';')}. Kosong = tidak melewati tahap itu. Tahap yang masih berjalan dihitung sampai laporan dibuat.`],
+    ['Jam kerja & hari libur', o.kalimatLibur],
     ['Total proses (jam kerja)', 'Tanggal masuk sampai bergabung / keluar; yang masih berjalan sampai laporan dibuat. Bisa lebih panjang dari jumlah kolom tahap (waktu di Cadangan).'],
     ['Jam riwayat', '"Tercatat" = jam tiap aksi dicatat aplikasi (sejak 23/10/2026). "Perkiraan" = sebagian diisi dari data lama.'],
     ['Per lowongan & Per tahap', 'Rumus atas sheet Per kandidat. Per lowongan memakai rata-rata; Per tahap memuat median dan rata-rata.'],

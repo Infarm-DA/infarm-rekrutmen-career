@@ -10,8 +10,9 @@ export const dynamic = 'force-dynamic';
 /**
  * Pengaturan → Hari libur (fitur #8, 3 Desember 2026).
  *
- * GET — semua HRD: daftar libur yang BERLAKU (database menang, berkas cadangan),
- *   dipakai jendela jadwal di peramban (chip & kotak kuning) — bukan impor JSON.
+ * GET — semua HRD: daftar libur yang BERLAKU (database menang, berkas cadangan)
+ *   beserta jam kerja Pengaturan (hari kerja, jam, istirahat), dipakai jendela
+ *   jadwal di peramban (chip & kotak kuning) — bukan impor JSON.
  * POST — HANYA ADMIN (peran dari database lewat guard, 403): TAMBAH · UBAH · HAPUS.
  *   Pemeriksaan isian `periksaIsianLibur()` sama dengan layar.
  */
@@ -19,7 +20,7 @@ export async function GET() {
   const user = await getApiHrdUser();
   if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
   const kal = await muatKalender();
-  return NextResponse.json({ daftar: kal.daftar, sumber: kal.sumber }, { headers: { 'Cache-Control': 'no-store' } });
+  return NextResponse.json({ daftar: kal.daftar, jamKerja: kal.jamKerja, sumber: kal.sumber }, { headers: { 'Cache-Control': 'no-store' } });
 }
 
 const isian = {
