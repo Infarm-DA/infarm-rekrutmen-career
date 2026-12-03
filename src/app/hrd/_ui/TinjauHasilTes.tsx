@@ -1,5 +1,6 @@
 'use client';
 
+import { AWALAN_CATATAN } from '@/lib/catatan-pengerjaan';
 import { KELAS_ISIAN_JENDELA, tombolJendela } from './PolaJendela';
 import { useEffect, useRef, useState } from 'react';
 import Modal, { KepalaModal } from './Modal';
@@ -80,6 +81,8 @@ export type TesRingkas = {
   gambarGagal?: string | null;
   /** A7: "Dikerjakan dari 2 perangkat.", null = satu perangkat / tidak tercatat. */
   perangkatGanda?: string | null;
+  /** Putaran 4: "lama … · keluar halaman … · dikerjakan dari N perangkat" — HRD saja. */
+  catatanPengerjaan?: string | null;
   bolehDibandingkan: boolean;
   /** "Dihitung dengan norma … versi … (tanggal)" — null kalau hasilnya belum siap. */
   versiNorma?: string | null;
@@ -155,6 +158,8 @@ export type HasilSesi = {
   ujianId: string | null;
   /** Sesi alur gabung: tes teknis ikut link ini (9i Tahap 7). null = sesi lama / tanpa tes teknis. */
   tesTeknisGabung?: 'BELUM' | 'DIJAWAB' | null;
+  /** Catatan pengerjaan tab Tes teknis (putaran 4) — null kalau belum dijawab. */
+  catatanTesTeknis?: string | null;
   /** Sesi alur gabung psikotes + tes teknis (9i). */
   alurGabung?: boolean;
   /** Jawaban PRESCREENING (tahap Lolos CV) yang sudah masuk (20 Oktober 2026). */
@@ -967,10 +972,12 @@ export default function TinjauHasilTes({
               {jawabanError}
             </p>
           ) : jawaban[tab] ? (
-            // `bagian` tetap disaring walau barisnya sudah jenis yang benar:
-            // baris LAMA (sebelum tautannya dipecah) memuat form dan ujian
-            // sekaligus, dan tanpa saringan keduanya tertumpuk di satu tab.
-            tab === TAB_FORM && jawaban[tab].jenis === 'FORM' ? (
+            <>
+            {tab === TAB_UJIAN && hasil.catatanTesTeknis && <BarisCatatanPengerjaan teks={hasil.catatanTesTeknis} />}
+            {/* `bagian` tetap disaring walau barisnya sudah jenis yang benar:
+                baris LAMA (sebelum tautannya dipecah) memuat form dan ujian
+                sekaligus, dan tanpa saringan keduanya tertumpuk di satu tab. */}
+            {tab === TAB_FORM && jawaban[tab].jenis === 'FORM' ? (
               // Formulir data diri (mockup M-01): semua bagian terbuka, chip
               // bagian + cari, "Ya" di Latar belakang ditandai.
               <TampilanDataDiri baris={jawaban[tab]} pakaiNomor={pakaiNomor} pakaiNama={pakaiNama} />
@@ -981,7 +988,8 @@ export default function TinjauHasilTes({
                 pakaiNomor={pakaiNomor}
                 pakaiNama={pakaiNama}
               />
-            )
+            )}
+            </>
           ) : memuat === tab ? (
             <p className="py-8 text-center text-isi text-tinta-redup">Membaca jawabannya…</p>
           ) : (
@@ -1004,6 +1012,9 @@ export default function TinjauHasilTes({
           />
         ) : tesAktif ? (
           <div className="space-y-3">
+            {/* Catatan pengerjaan (putaran 4, mockup TinjauCatatan): SATU baris abu di atas isi
+                tab — "dikerjakan dari N perangkat" yang dulu kotak sendiri ikut di baris ini. */}
+            {tesAktif.catatanPengerjaan && <BarisCatatanPengerjaan teks={tesAktif.catatanPengerjaan} />}
             {hasil.rujukan && tesAktif.dariLamaran && (
               <KotakHasilLama rujukan={hasil.rujukan} posisiKini={hasil.posisi} minta={bacaSaja ? undefined : mintaPsikotesUlang} galat={setError} />
             )}
@@ -1021,7 +1032,8 @@ export default function TinjauHasilTes({
             {tesAktif.gambarGagal && (
               <p className="m-0 rounded-xl border border-amber-200 bg-amber-50 p-3 text-meta text-amber-900">{tesAktif.gambarGagal}</p>
             )}
-            {tesAktif.perangkatGanda && (
+            {/* Hasil lama yang dirujuk tidak punya catatan pengerjaan — kalimat perangkatnya tetap. */}
+            {!tesAktif.catatanPengerjaan && tesAktif.perangkatGanda && (
               <p className="m-0 rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-meta text-zinc-700">{tesAktif.perangkatGanda}</p>
             )}
             {(tesAktif.tidakTerkirim ?? 0) > 0 && (
@@ -1540,6 +1552,25 @@ function KotakHasilLama({
           </button>
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * "Catatan pengerjaan: …" (putaran 4, mockup TinjauCatatan) — abu NETRAL, bukan merah/kuning:
+ * keterangan, tanpa skor kejanggalan, tanpa perbandingan dengan kandidat lain. Tidak pernah
+ * tampil di /u maupun ke kandidat.
+ */
+function BarisCatatanPengerjaan({ teks }: { teks: string }) {
+  return (
+    <div className="flex items-start gap-2.5 rounded-lg bg-zinc-100 px-3.5 py-2.5 text-isi leading-normal text-zinc-700" data-catatan-pengerjaan>
+      <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="mt-0.5 shrink-0 text-zinc-600">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 7v5l3 2" />
+      </svg>
+      <span>
+        <span className="font-semibold">{AWALAN_CATATAN}</span> {teks}
+      </span>
     </div>
   );
 }

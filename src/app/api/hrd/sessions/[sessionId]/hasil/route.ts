@@ -1,3 +1,6 @@
+import { bacaKejadian } from '@/lib/catatan-pengerjaan-db';
+import { kalimatCatatanPengerjaan } from '@/lib/catatan-pengerjaan';
+import { detikPengerjaanTes } from '@/lib/lama-tes';
 import { NextResponse } from 'next/server';
 import { detikDariCatatan, kalimatTerputus, ringkasTerputus } from '@/lib/koneksi-terputus';
 import { labelVersiPaket } from '@/lib/kunci-paket';
@@ -75,20 +78,23 @@ const isiHasil = {
   decidedBy: { select: { name: true } },
   // Alur gabung (9i Tahap 7): tab "Tes teknis" juga saat belum dijawab (terkunci / belum).
   alur: true,
-  tesTeknis: { where: { jenis: 'UJIAN' }, orderBy: { createdAt: 'desc' }, take: 1, select: { status: true } },
+  tesTeknis: { where: { jenis: 'UJIAN' }, orderBy: { createdAt: 'desc' }, take: 1, select: { id: true, status: true, agreedAt: true } },
   attempts: {
     orderBy: { sequence: 'asc' },
     select: {
       id: true,
       status: true,
       submittedAt: true,
+      // Catatan pengerjaan (putaran 4): "lama N mnt dari M mnt".
+      startedAt: true,
+      durationSeconds: true,
       // `scoringMethod` ikut karena dua bentuk Kraepelin memakai `type` yang
       // sama — itulah satu-satunya yang membedakan kartu hasilnya, dan
       // angkanya tidak boleh saling dibandingkan.
       // `code` (21 Oktober 2026): label tab = nama asli + nama samaran, dan
       // samarannya dipetakan dari KODE (`nama-tes.ts`), bukan dari jenis.
       testDefinitionId: true,
-      testDefinition: { select: { name: true, code: true, type: true, scoringMethod: true } },
+      testDefinition: { select: { name: true, code: true, type: true, scoringMethod: true, config: true } },
       result: PILIH_RESULT,
       // Hasil psikotes LAMA dipakai (27 Nov 2026): hasilnya milik attempt yang dirujuk.
       hasilDari: {
@@ -142,6 +148,8 @@ const isiHasil = {
           // Prescreening lewat WhatsApp (20 Oktober 2026, siang): tidak ada
           // jawaban, yang dibaca keputusan HRD-nya.
           createdAt: true,
+          // Catatan pengerjaan tes teknis alur lama (putaran 4).
+          agreedAt: true,
           hasilTinjauan: true,
           reviewedAt: true,
           reviewedBy: { select: { name: true } },
@@ -200,7 +208,15 @@ export async function GET(_req: Request, props: { params: Promise<{ sessionId: s
    * izin dan pembacaan sesi tetap paling depan. Penjelasan tiap bacaan ada di tempat hasilnya
    * dipakai di bawah.
    */
-  const [isiTafsir, laporanTidakTerkirim, barisTanpaCadangan, laporanTerputus, catatanPerangkat, keputusanSegar] = await Promise.all([
+  /**
+   * Catatan pengerjaan (putaran 4): sasaran tiap attempt + tautan tes teknis TERAKHIR
+   * (alur gabung: milik sesi; alur lama: tautan UJIAN lamaran). KETERANGAN untuk HRD.
+   */
+  const tautanTeknis =
+    sesi.alur === 'GABUNG'
+      ? (sesi.tesTeknis[0] ?? null)
+      : (sesi.applications[0]?.screenings.find((s) => s.jenis === 'UJIAN') ?? null);
+  const [isiTafsir, laporanTidakTerkirim, barisTanpaCadangan, laporanTerputus, catatanPerangkat, keputusanSegar, kejadianKerja] = await Promise.all([
     // Kalimat Kraepelin & CFIT dari versi tafsir yang dipakai tiap hasil.
     tafsirUntukHasil(
       sesi.attempts.map((a) => ({
@@ -228,6 +244,7 @@ export async function GET(_req: Request, props: { params: Promise<{ sessionId: s
       })
       .catch(() => []),
     bacaCatatanPerangkat(sesi.attempts.map((a) => a.id)),
+    // (urutan Promise.all: catatanPerangkat, keputusanSegar, lalu kejadianKerja di ujung)
     lamaranId
       ? bacaTabSatuLamaran(lamaranId)
           .then((p) => {
@@ -239,7 +256,32 @@ export async function GET(_req: Request, props: { params: Promise<{ sessionId: s
           })
           .catch(() => null)
       : Promise.resolve(null),
+    bacaKejadian([...sasaranAttempt, ...(tautanTeknis ? [`tes-teknis:${tautanTeknis.id}`] : [])]),
   ]);
+  /** "Catatan pengerjaan: …" per attempt — null untuk hasil lama yang dirujuk (bukan pengerjaan sesi ini). */
+  const catatanKerjaOf = (a: (typeof sesi.attempts)[number]): string | null => {
+    if (a.hasilDari || !a.startedAt) return null;
+    const k = kejadianKerja.get(`attempt:${a.id}`) ?? { keluar: [], tempel: [], mulai: null };
+    return kalimatCatatanPengerjaan({
+      lamaMs: a.submittedAt ? a.submittedAt.getTime() - a.startedAt.getTime() : null,
+      batasMs: detikPengerjaanTes({ durationSeconds: a.durationSeconds, scoringMethod: a.testDefinition.scoringMethod, config: a.testDefinition.config }) * 1000,
+      keluar: k.keluar,
+      tempel: null,
+      perangkat: catatanPerangkat.get(a.id)?.jumlahPerangkat ?? 1,
+    });
+  };
+  const catatanTesTeknis = (() => {
+    if (!tautanTeknis || tautanTeknis.status === 'MENUNGGU') return null;
+    const k = kejadianKerja.get(`tes-teknis:${tautanTeknis.id}`) ?? { keluar: [], tempel: [], mulai: null };
+    return kalimatCatatanPengerjaan({
+      lamaMs: k.mulai && tautanTeknis.agreedAt ? Math.max(0, tautanTeknis.agreedAt.getTime() - k.mulai.getTime()) : null,
+      batasMs: null,
+      keluar: k.keluar,
+      tempel: k.tempel,
+      // Tes teknis belum punya pelacak perangkat — tidak disebut daripada ditebak.
+      perangkat: null,
+    });
+  })();
   const tafsirCfitOf = (a: (typeof sesi.attempts)[number]) => {
     const t = isiTafsir.get(kunciTafsir({ tafsirVersiId: a.result?.tafsirVersiId ?? null, testDefinitionId: a.testDefinitionId }));
     return t?.kode === 'CFIT' ? t : undefined;
@@ -301,6 +343,8 @@ export async function GET(_req: Request, props: { params: Promise<{ sessionId: s
       terputus: terputusOf(a.id),
       gambarGagal: catatanPerangkat.get(a.id)?.gambarGagal ?? null,
       perangkatGanda: catatanPerangkat.get(a.id)?.perangkatGanda ?? null,
+      /** Putaran 4: satu baris abu di atas isi tab — HRD saja, tidak ke /u. */
+      catatanPengerjaan: catatanKerjaOf(a),
       dikirimPada: a.submittedAt?.toISOString() ?? null,
       resultId: a.result?.id ?? null,
       /** Kenapa angkanya belum ada — dibedakan dari "sudah ada tapi kosong". */
@@ -405,6 +449,8 @@ export async function GET(_req: Request, props: { params: Promise<{ sessionId: s
       // Sesi alur gabung: keadaan tes teknis yang ikut link ini — tab-nya selalu ada
       // (9i butir 7), termasuk saat masih terkunci / belum dijawab.
       alurGabung: sesi.alur === 'GABUNG',
+      /** Catatan pengerjaan tab Tes teknis (putaran 4) — null kalau belum dijawab. */
+      catatanTesTeknis,
       tesTeknisGabung: sesi.alur === 'GABUNG' && sesi.tesTeknis[0] ? (sesi.tesTeknis[0].status === 'MENUNGGU' ? 'BELUM' : 'DIJAWAB') : null,
       // Tab "Prescreening" (20 Oktober 2026, keputusan HRD bagian 5).
       prescreeningId: jawabanTerakhir(sesi.applications[0]?.screenings ?? [], 'PRESCREENING'),

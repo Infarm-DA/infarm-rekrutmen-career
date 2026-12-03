@@ -979,7 +979,10 @@ export function IsiBagian({
             salah={pesanUntuk(nomorPer.get(p.id) ?? null)}
           >
             <TautanBahan alamat={p.tautanBahan ?? null} />
-            <Isian pertanyaan={p} nilai={jawaban[p.id] ?? null} ubah={(nilai) => ubah(p.id, nilai)} />
+            {/* `data-soal`: nomor soal untuk catatan "tempel teks" tes teknis (putaran 4). */}
+            <div data-soal={nomorPer.get(p.id) ?? undefined}>
+              <Isian pertanyaan={p} nilai={jawaban[p.id] ?? null} ubah={(nilai) => ubah(p.id, nilai)} />
+            </div>
           </Baris>
         );
       })}

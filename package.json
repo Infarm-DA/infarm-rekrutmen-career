@@ -92,6 +92,7 @@
     "cek:profil": "tsx scripts/cek-profil.ts",
     "cek:undangan": "tsx scripts/cek-undangan.ts",
     "cek:daftar-hitam": "tsx scripts/cek-daftar-hitam.ts",
+    "cek:catatan-pengerjaan": "tsx scripts/cek-catatan-pengerjaan.ts",
     "cek:hasil-user": "tsx scripts/cek-hasil-user.ts",
     "cek:surat": "tsx scripts/cek-surat.ts",
     "cek:simulasi": "tsx scripts/cek-simulasi.ts",

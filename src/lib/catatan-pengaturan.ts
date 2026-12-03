@@ -115,7 +115,8 @@ export type JenisCatatan =
    * `TEMPEL_TEKS` { soal } sekali per soal. Lihat `catatan-pengerjaan.ts`.
    */
   | 'KELUAR_HALAMAN'
-  | 'TEMPEL_TEKS';
+  | 'TEMPEL_TEKS'
+  | 'MULAI_TES_TEKNIS';
 
 export async function catatPengaturan(
   tx: Prisma.TransactionClient,

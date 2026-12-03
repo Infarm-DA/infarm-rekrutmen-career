@@ -117,8 +117,8 @@ export async function catatGambarGagal(attemptId: string, nomor: number): Promis
  */
 export async function bacaCatatanPerangkat(
   attemptIds: readonly string[],
-): Promise<Map<string, { gambarGagal: string | null; perangkatGanda: string | null }>> {
-  const hasil = new Map<string, { gambarGagal: string | null; perangkatGanda: string | null }>();
+): Promise<Map<string, { gambarGagal: string | null; perangkatGanda: string | null; jumlahPerangkat: number }>> {
+  const hasil = new Map<string, { gambarGagal: string | null; perangkatGanda: string | null; jumlahPerangkat: number }>();
   if (attemptIds.length === 0) return hasil;
   const baris = await prisma.catatanPengaturan
     .findMany({
@@ -144,6 +144,8 @@ export async function bacaCatatanPerangkat(
     hasil.set(id, {
       gambarGagal: kalimatGambarGagal(nomor),
       perangkatGanda: lain.size > 0 ? kalimatPerangkatGanda(1 + lain.size) : null,
+      // Catatan pengerjaan (putaran 4): "dikerjakan dari N perangkat" digabung ke barisnya.
+      jumlahPerangkat: 1 + lain.size,
     });
   }
   return hasil;

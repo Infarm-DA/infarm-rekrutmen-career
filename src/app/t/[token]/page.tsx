@@ -1,3 +1,4 @@
+import { KALIMAT_PRIVASI } from '@/lib/catatan-pengerjaan';
 import Link from 'next/link';
 import { headers } from 'next/headers';
 import { AttemptStatus } from '@prisma/client';
@@ -327,8 +328,10 @@ function InfoPelaksanaan({ info }: { info: InfoPelaksanaanTes }) {
               ikuti petunjuk (4). "Secara berurutan" hanya di sini (T049), berbunyi SARAN
               (putaran 5) karena urutannya memang tidak dikunci. Nama
               tombol tetap persis tulisan tombolnya — kandidat mencari bunyi
-              yang sama. Aplikasi tidak mengunci urutan maupun mencatat
-              keluar-masuk aplikasi — keduanya permintaan. */}
+              yang sama. Aplikasi tidak mengunci urutan (permintaan saja). Keluar-masuk
+              aplikasi TIDAK dicegah, tapi sejak putaran 4 (3 Desember 2026) DICATAT untuk
+              HRD sebagai keterangan ("Catatan pengerjaan" di Tinjau hasil) — kandidat diberi
+              tahu lewat kalimat abu di bawah daftar ini. */}
           <ol className="mt-2 list-decimal space-y-1.5 pl-5">
             <li>
               Setiap tes punya batas waktu, tapi sisa waktunya tidak ditampilkan selama tes
@@ -366,6 +369,11 @@ function InfoPelaksanaan({ info }: { info: InfoPelaksanaanTes }) {
           </ul>
         </>
       )}
+
+      {/* Catatan pengerjaan (putaran 4, mockup KandidatPrivasi): satu kalimat umum, tanpa
+          peringatan khusus. Yang dicatat: lama pengerjaan, keluar halaman / pindah tab, dan
+          tempel teks di tes teknis — keterangan untuk HRD, skor tidak diubah. */}
+      <p className="m-0 mt-3 rounded-lg bg-zinc-100 px-3 py-2.5 text-isi text-zinc-700">{KALIMAT_PRIVASI}</p>
 
       <p className="mt-3">Semangat mengerjakan dan semoga lancar! ✨</p>
     </aside>

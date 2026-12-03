@@ -1,3 +1,4 @@
+import PencatatPengerjaan from '../PencatatPengerjaan';
 import { bukaTesTeknisKandidat } from '@/lib/tes-teknis-kandidat';
 import { bacaSementara } from '@/lib/isian-sementara';
 import FormScreeningKandidat from '@/app/s/[token]/FormScreeningKandidat';
@@ -48,6 +49,8 @@ export default async function HalamanTesTeknis(props: { params: Promise<{ token:
       <div className="mx-auto max-w-2xl px-4 sm:px-6">
         <PemberitahuanVersi jenis="formulir" className="mt-6" />
       </div>
+      {/* Catatan pengerjaan (putaran 4): mulai, keluar halaman, tempel teks per soal. */}
+      <PencatatPengerjaan alamat={`/api/candidate/${params.token}/tes-teknis/catat`} tempel mulai />
       <FormScreeningKandidat
         token={params.token}
         naskah={null}
