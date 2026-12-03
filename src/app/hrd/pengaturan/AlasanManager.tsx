@@ -77,7 +77,7 @@ export function AlasanManager({
       <span className="rounded-full bg-zinc-100 px-2.5 py-[3px] text-meta text-zinc-600">Nonaktif</span>
     );
   const tindakan = (j: JenisAlasan, a: Alasan) => (
-    <td className={`${TD} whitespace-nowrap`}>
+    <td className={`${TD} whitespace-nowrap text-right`}>
       <button type="button" className={TOMBOL} onClick={() => (setGalat(null), setJendela({ jenis: j, alasan: a }))}>
         Ubah
       </button>
@@ -121,9 +121,9 @@ export function AlasanManager({
               <th className={TH}>Alasan</th>
               <th className={TH}>Label pendek (chip)</th>
               <th className={TH}>Catatan wajib</th>
-              <th className={TH}>Dipakai</th>
+              <th className={`${TH} !text-right`}>Dipakai</th>
               <th className={TH}>Status</th>
-              {bolehUbah && <th className={TH}>Tindakan</th>}
+              {bolehUbah && <th className={`${TH} !text-right`}>Tindakan</th>}
             </tr>
           </thead>
           <tbody>
@@ -132,7 +132,7 @@ export function AlasanManager({
                 <td className={TD}>{a.label}</td>
                 <td className={`${TD} ${DS}`}>{a.labelPendek ?? '—'}</td>
                 <td className={`${TD} ${DS}`}>{a.catatanWajib ? 'Ya' : 'Tidak'}</td>
-                <td className={`${TD} ${DS}`}>{n('TIDAK_LOLOS', a.kode)}</td>
+                <td className={`${TD} ${DS} text-right`}>{n('TIDAK_LOLOS', a.kode)}</td>
                 <td className={TD}>{status(a)}</td>
                 {bolehUbah && tindakan('TIDAK_LOLOS', a)}
               </tr>
@@ -147,9 +147,9 @@ export function AlasanManager({
             <tr>
               <th className={TH}>Alasan</th>
               <th className={TH}>Catatan wajib</th>
-              <th className={TH}>Dipakai</th>
+              <th className={`${TH} !text-right`}>Dipakai</th>
               <th className={TH}>Status</th>
-              {bolehUbah && <th className={TH}>Tindakan</th>}
+              {bolehUbah && <th className={`${TH} !text-right`}>Tindakan</th>}
             </tr>
           </thead>
           <tbody>
@@ -157,7 +157,7 @@ export function AlasanManager({
               <tr key={a.kode}>
                 <td className={TD}>{a.label}</td>
                 <td className={`${TD} ${DS}`}>{a.catatanWajib ? 'Ya' : 'Tidak'}</td>
-                <td className={`${TD} ${DS}`}>{n('MUNDUR', a.kode)}</td>
+                <td className={`${TD} ${DS} text-right`}>{n('MUNDUR', a.kode)}</td>
                 <td className={TD}>{status(a)}</td>
                 {bolehUbah && tindakan('MUNDUR', a)}
               </tr>
@@ -171,15 +171,15 @@ export function AlasanManager({
           <thead>
             <tr>
               <th className={TH}>Alasan</th>
-              <th className={TH}>Dipakai</th>
-              {bolehUbah && <th className={TH}>Tindakan</th>}
+              <th className={`${TH} !text-right`}>Dipakai</th>
+              {bolehUbah && <th className={`${TH} !text-right`}>Tindakan</th>}
             </tr>
           </thead>
           <tbody>
             {daftar.TOLAK_TAWARAN.map((a) => (
               <tr key={a.kode}>
                 <td className={TD}>{a.label}</td>
-                <td className={`${TD} ${DS}`}>{n('TOLAK_TAWARAN', a.kode)}</td>
+                <td className={`${TD} ${DS} text-right`}>{n('TOLAK_TAWARAN', a.kode)}</td>
                 {bolehUbah && tindakan('TOLAK_TAWARAN', a)}
               </tr>
             ))}
