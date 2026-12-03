@@ -158,3 +158,18 @@ export function tahunTanpaLibur(a: Date, b: Date, k: KalenderKerja = KALENDER_BA
   }
   return hasil;
 }
+
+const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+/**
+ * "Jam kerja & hari libur menurut Pengaturan per 3 Desember 2026" — Laporan lama
+ * proses & Excel (3 Desember 2026; dulu "Hari libur menurut daftar aplikasi per …").
+ * Tanggalnya perubahan terakhir hari libur ATAU jam kerja; belum pernah ada
+ * perubahan tercatat (berkas cadangan + jam bawaan): tanpa tanggal.
+ */
+export function kalimatPerPengaturan(kal: { perubahanTerakhir: Date | null }): string {
+  const t = kal.perubahanTerakhir;
+  if (!t) return 'Jam kerja & hari libur menurut Pengaturan.';
+  const w = new Date(t.getTime() + 7 * 3600_000);
+  return `Jam kerja & hari libur menurut Pengaturan per ${w.getUTCDate()} ${BULAN[w.getUTCMonth()]} ${w.getUTCFullYear()}.`;
+}

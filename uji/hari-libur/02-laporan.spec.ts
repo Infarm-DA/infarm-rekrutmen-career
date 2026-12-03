@@ -10,9 +10,9 @@ import { test, expect } from '../bantu/uji';
 test('7 · Laporan lama proses: kalimat hari libur di layar & Excel', async ({ admin }) => {
   const p = admin.page;
   await p.goto('/hrd?tampil=laporan&periode=90');
-  const kalimat = p.getByText(/Hari libur menurut daftar aplikasi per \d{1,2} \w+ \d{4}\./);
+  const kalimat = p.getByText(/Jam kerja & hari libur menurut Pengaturan per \d{1,2} \w+ \d{4}\./);
   await expect(kalimat).toBeVisible({ timeout: 120_000 });
-  const teksLayar = (await kalimat.textContent())!.match(/Hari libur menurut daftar aplikasi per \d{1,2} \w+ \d{4}\./)![0];
+  const teksLayar = (await kalimat.textContent())!.match(/Jam kerja & hari libur menurut Pengaturan per \d{1,2} \w+ \d{4}\./)![0];
   const r = await admin.api.get('/api/hrd/laporan/lama-proses?periode=90', { timeout: 120_000 });
   expect(r.status()).toBe(200);
   const berkas = join(__dirname, '..', 'hasil', 'hari-libur', 'laporan.xlsx');

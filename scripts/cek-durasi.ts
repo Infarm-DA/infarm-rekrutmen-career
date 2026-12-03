@@ -35,7 +35,23 @@ import {
 } from '../src/lib/hari-libur';
 import { hariKerjaSesudah, tanggalCepat } from '../src/lib/tanggal-cepat';
 import { readFileSync } from 'node:fs';
-import { BAWAAN } from '../src/lib/pengaturan-aturan';
+import {
+  BAWAAN,
+  jamPerHariDari,
+  kalimatHitungJamKerja,
+  keteranganJamKerja,
+  nilaiDariDb,
+  periksaBatasDiam,
+  periksaBatasWaktu,
+  periksaJamKerja,
+  ringkasBatasWaktu,
+  ringkasJamKerja,
+  type IsianJamKerja,
+  type JamKerja,
+} from '../src/lib/pengaturan-aturan';
+import { hariKerjaSejak, kalimatPerPengaturan } from '../src/lib/kalender-kerja';
+import { tautanIkutProsesHidup } from '../src/lib/hasil-user';
+const teks = (o: object): Record<string, string> => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, String(v)]));
 
 let lolos = 0;
 let gagal = 0;
@@ -299,6 +315,89 @@ sama('pengingat 2 Des 2026 (2027 ada) = tidak', tahunPengingat('2026-12-02', new
 sama('pengingat 5 Des 2027 (2028 belum) = 2028', tahunPengingat('2027-12-05', new Set(['2026', '2027'])), '2028');
 sama('pengingat 10 Jan 2028 (2028 belum) = 2028', tahunPengingat('2028-01-10', new Set(['2027'])), '2028');
 sama('pengingat Februari = tidak', tahunPengingat('2028-02-01', new Set([])), null);
+
+console.log('\nPengaturan → Jam kerja · Batas waktu · Batas "diam" (3 Desember 2026):');
+// Tanpa baris pengaturan = nilai bawaan = angka sebelum fitur ini.
+sama('bawaan batas waktu = 7 · 7 · 14 · 30 · 3', BAWAAN.BATAS_WAKTU, { linkTes: 7, linkAplikasi: 7, formulir: 14, tautanUser: 30, lembarSesudahKeluar: 3 });
+sama('bawaan batas diam = K-E + Progress 5 hari kerja', BAWAAN.BATAS_DIAM, { inbox: 3, prescreeningWa: 3, psikotesBelumMulai: 2, hasilMenungguKeputusan: 2, progress: 5 });
+sama('BATAS_DIAM lama = bawaan pengaturan', BATAS_DIAM, { inbox: 3, prescreeningWa: 3, psikotesBelumMulai: 2, hasilMenungguKeputusan: 2 });
+sama('bawaan jam kerja = berkas (Sen–Jum 08–17, istirahat 12–13)', BAWAAN.JAM_KERJA, { hari: [1, 2, 3, 4, 5], mulai: '08:00', selesai: '17:00', istirahat: { mulai: '12:00', selesai: '13:00' } });
+const kPeng = kalenderDariDaftar(DAFTAR_LIBUR_BERKAS, BAWAAN.JAM_KERJA);
+sama('jam kerja dari pengaturan (bawaan) = jalur berkas', [kPeng.hari, kPeng.mulaiMenit, kPeng.selesaiMenit, kPeng.istirahat], [KALENDER_BAWAAN.hari, KALENDER_BAWAAN.mulaiMenit, KALENDER_BAWAAN.selesaiMenit, KALENDER_BAWAAN.istirahat]);
+sama(
+  'jam kerja dari pengaturan (bawaan) = jalur berkas: 21–31 Des 2026',
+  jamKerjaAntara(wib('2026-12-21T08:00'), wib('2026-12-31T17:00'), kPeng),
+  jamKerjaAntara(wib('2026-12-21T08:00'), wib('2026-12-31T17:00')),
+);
+// Contoh 7 jam/hari: jam selesai 16.00.
+const jam7: JamKerja = { ...BAWAAN.JAM_KERJA, selesai: '16:00' };
+const k7 = kalenderDariDaftar(DAFTAR_LIBUR_BERKAS, jam7);
+sama('7 jam: jamPerHari = 7', jamPerHariDari(jam7), 7);
+sama('7 jam: Senin 08–17 = 7 jam kerja (16–17 tidak dihitung)', jamKerjaAntara(wib('2026-11-30T08:00'), wib('2026-11-30T17:00'), k7), 7);
+sama('7 jam: 14 jam = "2 hari kerja"', tulisJamKerja(14, jam7), '2 hari kerja');
+sama('7 jam: 8 jam = "1 hari 1 jam kerja"', tulisJamKerja(8, jam7), '1 hari 1 jam kerja');
+sama('7 jam: hari kerja sejak Senin 08 → Selasa 08 = 1', hariKerjaSejak(wib('2026-11-30T08:00'), wib('2026-12-01T08:00'), k7), 1);
+sama('kotak hijau bawaan (mockup Main)', keteranganJamKerja(BAWAAN.JAM_KERJA), {
+  tebal: '1 hari kerja = 8 jam',
+  sisa: ' · 08.00–17.00 dikurangi istirahat 1 jam · Senin–Jumat · WIB. Hari libur diatur di tab Hari libur.',
+});
+sama('kotak hijau 7 jam (mockup JamKerjaUbah)', keteranganJamKerja(jam7).tebal + keteranganJamKerja(jam7).sisa, '1 hari kerja = 7 jam · 08.00–16.00 dikurangi istirahat 1 jam · Senin–Jumat · WIB. Hari libur diatur di tab Hari libur.');
+sama('ringkasan 17.00 → 16.00 (mockup JamKerjaUbah)', ringkasJamKerja(BAWAAN.JAM_KERJA, jam7), {
+  tebal: 'Jam selesai 17.00 → 16.00.',
+  baris1: '1 hari kerja jadi 7 jam (sebelumnya 8).',
+  baris2: 'Semua angka jam kerja dihitung ulang, termasuk periode lama di Laporan dan Excel.',
+});
+sama('ringkasan tanpa perubahan = null', ringkasJamKerja(BAWAAN.JAM_KERJA, BAWAAN.JAM_KERJA), null);
+// Kalimat Laporan/Excel: bawaan = kalimat lama PERSIS.
+sama(
+  'Excel: kalimat jam kerja bawaan = kalimat lama',
+  kalimatHitungJamKerja(BAWAAN.JAM_KERJA, ';'),
+  'Senin–Jumat 08.00–17.00 WIB; istirahat 12.00–13.00, akhir pekan, dan hari libur di daftar aplikasi tidak dihitung; 1 hari kerja = 8 jam',
+);
+sama(
+  'Laporan layar: kalimat jam kerja bawaan = kalimat lama',
+  kalimatHitungJamKerja(BAWAAN.JAM_KERJA, ','),
+  'Senin–Jumat 08.00–17.00 WIB, istirahat 12.00–13.00, akhir pekan, dan hari libur di daftar aplikasi tidak dihitung; 1 hari kerja = 8 jam',
+);
+sama('kalimat "per" Laporan', kalimatPerPengaturan({ perubahanTerakhir: wib('2026-12-03T09:30') }), 'Jam kerja & hari libur menurut Pengaturan per 3 Desember 2026.');
+sama('kalimat "per" tanpa perubahan', kalimatPerPengaturan({ perubahanTerakhir: null }), 'Jam kerja & hari libur menurut Pengaturan.');
+// Tiga jenis salah isi (catatan mockup) — layar & route memakai pemeriksa ini.
+const isi = (x: Partial<IsianJamKerja>): IsianJamKerja => ({ hari: [1, 2, 3, 4, 5], mulai: '08.00', selesai: '16.00', istirahatMulai: '12.00', istirahatSelesai: '13.00', ...x });
+const g = (x: Partial<IsianJamKerja>) => { const p = periksaJamKerja(isi(x)); return p.ok ? null : p.galat; };
+sama('salah isi: istirahat di luar jam kerja (mockup)', g({ istirahatMulai: '17.30', istirahatSelesai: '18.30' }), { istirahat: 'Istirahat harus di dalam jam kerja (08.00–16.00).' });
+sama('salah isi: jam selesai ≤ jam mulai', g({ selesai: '08.00' }), { selesai: 'Jam selesai harus sesudah jam mulai.' });
+sama('salah isi: tanpa hari kerja', g({ hari: [] }), { hari: 'Pilih minimal satu hari kerja.' });
+sama('salah isi: jam tak terbaca', g({ mulai: 'jam 8' }), { mulai: 'Tulis jam seperti 08.00.' });
+sama('isian benar → nilai simpan "HH:MM"', periksaJamKerja(isi({})), { ok: true, nilai: jam7 });
+sama('istirahat kosong keduanya = tanpa istirahat', periksaJamKerja(isi({ istirahatMulai: '', istirahatSelesai: '' })).ok && jamPerHariDari((periksaJamKerja(isi({ istirahatMulai: '', istirahatSelesai: '' })) as { nilai: JamKerja }).nilai), 8);
+// Rentang angka.
+sama('link tes 0 ditolak', periksaBatasWaktu({ ...teks(BAWAAN.BATAS_WAKTU), linkTes: '0' }).ok, false);
+sama('link tes 91 ditolak', periksaBatasWaktu({ ...teks(BAWAAN.BATAS_WAKTU), linkTes: '91' }).ok, false);
+sama('Lembar 0 boleh, 31 ditolak', [periksaBatasWaktu({ ...teks(BAWAAN.BATAS_WAKTU), lembarSesudahKeluar: '0' }).ok, periksaBatasWaktu({ ...teks(BAWAAN.BATAS_WAKTU), lembarSesudahKeluar: '31' }).ok], [true, false]);
+sama('batas diam 0 & 31 ditolak, 30 boleh', [periksaBatasDiam({ ...teks(BAWAAN.BATAS_DIAM), inbox: '0' }).ok, periksaBatasDiam({ ...teks(BAWAAN.BATAS_DIAM), inbox: '31' }).ok, periksaBatasDiam({ ...teks(BAWAAN.BATAS_DIAM), inbox: '30' }).ok], [false, false, true]);
+sama('angka pecahan ditolak', periksaBatasDiam({ ...teks(BAWAAN.BATAS_DIAM), progress: '2,5' }).ok, false);
+sama('ringkasan link tes 7 → 5 (mockup BatasWaktu)', ringkasBatasWaktu(BAWAAN.BATAS_WAKTU, { ...BAWAAN.BATAS_WAKTU, linkTes: 5 }), {
+  tebal: 'Link tes 7 → 5 hari.',
+  sisa: 'Berlaku untuk kiriman berikutnya; link yang sudah terkirim tetap.',
+});
+sama('ringkasan Lembar 3 → 5: berlaku juga untuk tautan yang ada (keputusan pemilik)', ringkasBatasWaktu(BAWAAN.BATAS_WAKTU, { ...BAWAAN.BATAS_WAKTU, lembarSesudahKeluar: 5 }), {
+  tebal: 'Lembar kandidat 3 → 5 hari.',
+  sisa: 'Berlaku juga untuk tautan Lembar yang sudah ada.',
+});
+// Database rusak → bawaan, bukan mati.
+sama('nilai database rusak → bawaan (jam kerja)', nilaiDariDb('JAM_KERJA', { hari: [], mulai: 'x' }), BAWAAN.JAM_KERJA);
+sama('nilai database rusak → bawaan (batas waktu)', nilaiDariDb('BATAS_WAKTU', { linkTes: 999 }), BAWAAN.BATAS_WAKTU);
+sama('nilai database tanpa kunci baru → kunci itu bawaan', nilaiDariDb('BATAS_DIAM', { inbox: 4 }), { ...BAWAAN.BATAS_DIAM, inbox: 4 });
+// Lembar: angka pengaturan dipakai saat tautan dibuka.
+const sk = wib('2026-12-10T10:00');
+sama('Lembar: keluar 4 hari lalu, batas 3 = mati; batas 5 = hidup', [
+  tautanIkutProsesHidup({ berjalan: false, keluarPada: wib('2026-12-06T10:00'), sekarang: sk }),
+  tautanIkutProsesHidup({ berjalan: false, keluarPada: wib('2026-12-06T10:00'), sekarang: sk, hariSesudah: 5 }),
+], [false, true]);
+// Batas "diam" Progress rekrutmen dalam HARI KERJA: Jum 18 Des 10.00 → Sen 28 Des 10.00 (10 hari kalender)
+// melewati akhir pekan + 24 (cuti bersama) & 25 Des (Natal) = 6 + 8 + 8 + 8 + 2 = 32 jam = 4 hari kerja.
+sama('diam: 10 hari kalender = 4 hari kerja (akhir pekan & libur dilewati)', Math.floor(hariKerjaSejak(wib('2026-12-18T10:00'), wib('2026-12-28T10:00'), kPeng)), 4);
+sama('diam: 4 hari kerja < batas 5 → belum amber', Math.floor(hariKerjaSejak(wib('2026-12-18T10:00'), wib('2026-12-28T10:00'), kPeng)) >= BAWAAN.BATAS_DIAM.progress, false);
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
 if (gagal > 0) process.exitCode = 1;

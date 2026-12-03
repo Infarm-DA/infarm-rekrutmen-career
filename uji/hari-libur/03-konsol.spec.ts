@@ -12,7 +12,7 @@ test('konsol bersih: Pengaturan, Kandidat → Laporan, Progress rekrutmen Interv
   await p.getByRole('button', { name: '+ Tambah hari libur' }).click();
   await p.getByRole('dialog').last().getByRole('button', { name: 'Batal' }).click();
   await p.goto('/hrd?tampil=laporan&periode=90');
-  await expect(p.getByText(/Hari libur menurut daftar aplikasi per/)).toBeVisible({ timeout: 120_000 });
+  await expect(p.getByText(/Jam kerja & hari libur menurut Pengaturan per/)).toBeVisible({ timeout: 120_000 });
   await p.goto('/hrd/lamaran?tab=INTERVIEW&ukuran=100');
   await p.getByRole('row').filter({ hasText: 'Libur Uji — Kandidat' }).getByRole('button', { name: 'Jadwalkan ulang' }).first().click();
   await expect(p.getByRole('dialog').last().getByRole('heading', { name: 'Jadwalkan ulang interview' })).toBeVisible();
