@@ -340,7 +340,7 @@ function keTeks<T extends object>(n: T): Record<keyof T, string> {
 // ================================================================= Batas waktu
 
 const BARIS_WAKTU: Record<keyof BatasWaktu, { nama: string; tampil: string }> = {
-  linkTes: { nama: 'Link tes (psikotes & tes teknis)', tampil: 'Kirim link tes · Buat link baru · Input lamaran → Ketik manual' },
+  linkTes: { nama: 'Link tes (psikotes & tes teknis)', tampil: 'Kirim link tes · Input lamaran → Ketik manual' },
   linkAplikasi: { nama: 'Link prescreening & tes teknis lewat aplikasi', tampil: 'Kirim prescreening (aplikasi) · Kirim tes teknis' },
   formulir: { nama: 'Formulir data diri', tampil: 'Atur jadwal & kirim (undangan interview)' },
   tautanUser: { nama: 'Tautan hasil untuk user', tampil: 'Kirim hasil ke user' },
@@ -361,7 +361,7 @@ export function BatasWaktuManager({ nilai, bolehUbah, terakhir }: { nilai: Batas
       <div className={KEPALA}>
         <h2 className={JUDUL}>Masa berlaku bawaan</h2>
         <p className={KET}>
-          Angka yang muncul pertama kali di jendela kirim. HRD tetap bisa menggantinya per kiriman. Link yang sudah terkirim tidak berubah.
+          Angka yang muncul pertama kali di jendela kirim. HRD tetap bisa menggantinya per kiriman. Link yang sudah terkirim tidak berubah, kecuali Lembar kandidat.
         </p>
       </div>
       <TabelAngka
