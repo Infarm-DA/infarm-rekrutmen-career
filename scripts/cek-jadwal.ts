@@ -312,6 +312,54 @@ console.log(
     [j1, j2].every((x) => x.includes('periksaJamInterview(') && x.includes('{KALIMAT_JAM_LAMPAU}')));
 }
 
+// ── Jadwal interview (putaran 3, mockup Agenda & KandidatInterview) ──
+{
+  const ag = require('../src/lib/jadwal-agenda') as typeof import('../src/lib/jadwal-agenda');
+  console.log('\nJadwal interview (agenda)');
+  const kamis = new Date('2026-12-03T03:00:00.000Z'); // Kamis 3 Des 2026 10.00 WIB
+  const b = (id: string, mulaiWib: string, menit: number, penilai: { nama: string; timHrd?: boolean }[], lain: Partial<import('../src/lib/jadwal-agenda').BarisAgenda> = {}) => ({
+    lamaranId: id, sessionId: `s-${id}`, nama: id, lowongan: null, positionId: null,
+    mulai: new Date(`${mulaiWib}:00+07:00`).toISOString(), menit, jenis: 'OFFLINE' as const, lokasi: 'Kantor',
+    penilai: penilai.map((p) => ({ nama: p.nama, timHrd: p.timHrd === true })),
+    penilaian: null, formulir: null, saluran: null, ...lain,
+  });
+  const B = b('B', '2026-12-03T13:00', 60, [{ nama: 'Penilai 1' }, { nama: 'Tim HRD', timHrd: true }]);
+  const C = b('C', '2026-12-03T13:30', 45, [{ nama: 'Penilai 1' }, { nama: 'Penilai 3' }, { nama: 'Tim HRD', timHrd: true }]);
+  const D = b('D', '2026-12-03T14:00', 60, [{ nama: 'Penilai 1' }]); // bersisian dengan B (14.00 = akhir B), tumpang-tindih dengan C (sampai 14.15)
+  const E = b('E', '2026-12-04T14:00', 60, []);
+  const F = b('F', '2026-12-25T09:00', 60, [{ nama: 'Penilai 2' }]);
+  const G = b('G', '2026-12-03T13:00', 60, [{ nama: 'Penilai 9' }, { nama: 'Tim HRD', timHrd: true }]);
+  const semua = [B, C, D, E, F, G];
+  const libur = [{ tanggal: '2026-12-25', jenis: 'NASIONAL' as const, nama: 'Hari Raya Natal', kantorMasuk: false }];
+  periksa('agenda: bentrok penilai sama & tumpang-tindih — "Bentrok: Penilai 1 juga di 13.30"', ag.peringatanAgenda(B, semua, libur).join('|') === 'Bentrok: Penilai 1 juga di 13.30');
+  periksa('agenda: bentrok dua arah ("juga di 13.00") + dengan 14.00', ag.peringatanAgenda(C, semua, libur).join('|') === 'Bentrok: Penilai 1 juga di 13.00|Bentrok: Penilai 1 juga di 14.00');
+  periksa('agenda: bersisian (selesai tepat saat mulai) TIDAK bentrok', !ag.peringatanAgenda(D, semua, libur).includes('Bentrok: Penilai 1 juga di 13.00'));
+  periksa('agenda: Tim HRD (kotak surat bersama) tidak dihitung bentrok', ag.peringatanAgenda(G, semua, libur).length === 0);
+  periksa('agenda: tanpa penilai', ag.peringatanAgenda(E, semua, libur).join('|') === 'Tanpa penilai');
+  periksa('agenda: jatuh di hari libur (daftar hari libur)', ag.peringatanAgenda(F, semua, libur).join('|') === 'Jatuh di hari libur');
+  periksa('agenda: cuti bersama yang kantornya masuk bukan hari libur',
+    ag.peringatanAgenda(F, semua, [{ tanggal: '2026-12-25', jenis: 'CUTI_BERSAMA', nama: null, kantorMasuk: true }]).length === 0);
+  periksa('agenda: kepala hari persis mockup',
+    ag.kepalaHari('2026-12-03', kamis, libur).teks === 'Kamis, 3 Des 2026 · hari ini' &&
+      ag.kepalaHari('2026-12-04', kamis, libur).teks === 'Jumat, 4 Des 2026 · besok' &&
+      ag.kepalaHari('2026-12-25', kamis, libur).libur === 'hari libur (Nasional)');
+  const c = ag.hitungChip(semua, kamis);
+  periksa('agenda: chip Hari ini · Besok · Minggu ini (s.d. Minggu) · Semua mendatang', c['hari-ini'] === 4 && c.besok === 1 && c['minggu-ini'] === 5 && c.semua === 6);
+  periksa('agenda: interview kemarin tidak ikut chip mana pun', ag.hitungChip([b('X', '2026-12-02T09:00', 60, [])], kamis).semua === 0);
+  periksa('agenda: minggu ini pada hari Minggu = hari itu saja', ag.akhirMingguIni('2026-12-06') === '2026-12-06' && ag.akhirMingguIni('2026-12-03') === '2026-12-06');
+  periksa('agenda: awal hari WIB (00.00 WIB = 17.00 UTC kemarin)', ag.awalHariIniWib(kamis).toISOString() === '2026-12-02T17:00:00.000Z');
+  const lewat = b('L', '2026-12-03T09:00', 60, [{ nama: 'A' }, { nama: 'B' }], { penilaian: { isi: 2, total: 2 }, formulir: 'BELUM', saluran: 'WHATSAPP' });
+  const nanti = { ...lewat, mulai: new Date('2026-12-04T10:00:00+07:00').toISOString() };
+  periksa('agenda: "Penilaian 2/2 terisi" hanya sesudah jam interview', ag.teksPenilaian(lewat, kamis)?.teks === 'Penilaian 2/2 terisi' && ag.teksPenilaian(nanti, kamis) === null);
+  periksa('agenda: keterangan sebelum interview = saluran · formulir (mockup baris D)', ag.keteranganAgenda(nanti, kamis) === 'Dikabari lewat WhatsApp · Formulir: belum diisi' && ag.keteranganAgenda(lewat, kamis) === null);
+  periksa('agenda: tanpa saluran → "Formulir data diri: sudah diisi"', ag.keteranganAgenda({ ...nanti, saluran: null, formulir: 'SUDAH' }, kamis) === 'Formulir data diri: sudah diisi');
+  periksa('agenda: saring penilai & lowongan', ag.saringAgenda(semua, { chip: 'semua', penilai: 'Penilai 1' }, kamis).map((x) => x.lamaranId).join('') === 'BCD');
+  const src = (p: string) => (require('node:fs') as typeof import('node:fs')).readFileSync(p, 'utf8');
+  const hal = src('src/app/hrd/jadwal-interview/AgendaTabel.tsx');
+  periksa('agenda: BACA SAJA — tidak ada fetch/POST di halaman Jadwal interview', !/fetch\(|method: 'POST'/.test(hal + src('src/app/hrd/jadwal-interview/page.tsx') + src('src/app/hrd/jadwal-interview/SaringAgenda.tsx')));
+  periksa('agenda: bagian Kandidat & halaman memakai pembaca yang sama', src('src/app/hrd/_kandidat/InterviewHariIni.tsx').includes('bacaAgendaInterview') && src('src/app/hrd/jadwal-interview/page.tsx').includes('bacaAgendaInterview'));
+}
+
 if (gagal > 0) {
   console.log(`\n${gagal} pemeriksaan GAGAL.\n`);
   process.exit(1);

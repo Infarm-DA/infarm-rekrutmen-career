@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { InterviewHariIni } from './InterviewHariIni';
 import { labelRiwayat, tulisOleh } from '@/lib/label-riwayat';
 import type { Prisma } from '@prisma/client';
 import { bacaKataCari } from '@/lib/cari-lamaran';
@@ -150,6 +151,9 @@ export async function Pipeline({
           </div>
         ))}
       </div>
+
+      {/* Putaran 3 (mockup KandidatInterview): di antara kartu angka dan Alur rekrutmen. */}
+      <InterviewHariIni />
 
       <section className={`${KELAS_KARTU_HALAMAN} mt-6 p-6`}>
         <div className="flex flex-wrap items-end justify-between gap-2">
