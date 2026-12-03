@@ -139,6 +139,13 @@ export type LamaranItem = {
    * ditagih.
    */
   diamSejak: string | null;
+  /**
+   * Hari kerja (dibulatkan ke bawah) sejak `diamSejak` — jam kerja & hari libur
+   * Pengaturan (3 Desember 2026; dulu hari kalender). Dihitung server.
+   */
+  diamHariKerja: number | null;
+  /** Pengaturan → Batas "diam" (Progress rekrutmen): lencana amber mulai angka ini. */
+  batasDiamHariKerja: number;
   testSessionId: string | null;
   /** Paket tes sesinya sudah tidak cocok dengan lowongannya. */
   tesTidakCocok: boolean;

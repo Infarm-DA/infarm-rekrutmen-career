@@ -30,8 +30,10 @@ import { TAB_PERJALANAN, type KeadaanBaris, type TabLamaran } from './tahap';
 import { dataUji, emailTerusanHrd } from './data-uji';
 import { alasanMundur } from './alasan-mundur';
 import { offerDeclineReasonLabel } from './labels';
-import { BATAS_DIAM, hariKerjaSejak, tahunTanpaLibur } from './kalender-kerja';
+import { hariKerjaSejak, tahunTanpaLibur } from './kalender-kerja';
 import { muatKalender } from './kalender-db';
+import { muatSatu } from './pengaturan-db';
+import type { BatasDiam } from './pengaturan-aturan';
 import { ringkasWaktu, selangLamaran, sesiTesTeknisSaja, statistik, type BarisRiwayat, type RingkasTahap, type Statistik } from './durasi-tahap';
 
 /** 'SEMUA' = sejak awal pencatatan (23 November 2026, laporan lama proses). */
@@ -87,6 +89,8 @@ export type RingkasanKandidat = {
   dataUjiDisaring: number;
   emailTerusanHrd: number;
   tahunTanpaLibur: string[];
+  /** Pengaturan → Batas "diam" yang dipakai menghitung `lewat` — kalimat kartu menyebutnya. */
+  batasDiam: BatasDiam;
 };
 
 const JAM_MS = 3_600_000;
@@ -94,7 +98,8 @@ const JAM_MS = 3_600_000;
 export async function bacaRingkasanKandidat(s: SaringKandidat, sekarang: Date = new Date()): Promise<RingkasanKandidat> {
   const dari = awalPeriode(s.periode, sekarang);
   // Hari libur yang BERLAKU (database menang, berkas cadangan) — fitur #8.
-  const kalender = (await muatKalender()).k;
+  // Jam kerja & batas "diam" dari Pengaturan (3 Desember 2026); gagal dibaca = bawaan.
+  const [kalender, BATAS_DIAM] = await Promise.all([muatKalender().then((k) => k.k), muatSatu('BATAS_DIAM')]);
   // Saringan lowongan/departemen untuk SELURUH bagian.
   // Lamaran GANDA (27 Nov 2026) tidak dihitung di bagian mana pun — saringan ini dibawa
   // `where` ke seluruh kueri di bawah.
@@ -375,6 +380,7 @@ export async function bacaRingkasanKandidat(s: SaringKandidat, sekarang: Date = 
     emailTerusanHrd: emailHrd,
     // 'Semua periode' berawal 1970 — rentang libur dibatasi ke tahun lamaran pertama yang ada.
     tahunTanpaLibur: tahunTanpaLibur(s.periode === 'SEMUA' ? (lamaranPertama?.receivedAt ?? sekarang) : dari, sekarang, kalender),
+    batasDiam: BATAS_DIAM,
   };
 }
 

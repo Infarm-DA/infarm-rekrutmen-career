@@ -19,18 +19,10 @@ export const statusLabel: Record<LamaranItem['status'], { text: string; cls: str
   MENGUNDURKAN_DIRI: { text: 'Mengundurkan diri', cls: 'bg-zinc-100 text-zinc-600' },
 };
 
-/**
- * Setelah berapa hari diam satu baris ditandai.
- *
- * Tujuh hari, dan angkanya **sementara** — batas yang bisa diatur HRD sendiri
- * ada di rencana A6c. Sampai itu ada, angkanya ditulis di sini, bukan disebar
- * ke beberapa tempat.
- *
- * Penandanya hanya muncul di tab yang menunggu KANDIDAT. Di tab yang menunggu
- * HRD, yang diam bukan kandidatnya melainkan kita sendiri, dan menandainya
- * sebagai keterlambatan orang lain menyesatkan.
- */
-export const BATAS_DIAM_HARI = 7;
+// Batas "diam" baris (dulu BATAS_DIAM_HARI = 7 hari KALENDER) pindah ke Pengaturan →
+// Batas "diam" (3 Desember 2026): HARI KERJA, bawaan 5, dihitung server (`diamHariKerja`).
+// Penandanya tetap hanya di baris yang menunggu KANDIDAT — di tab yang menunggu HRD,
+// yang diam kita sendiri.
 
 /**
  * Keadaan satu baris di tab sesudah tes, sebagai satu pil pendek.

@@ -34,6 +34,9 @@ import CaraKerja from '../_ui/CaraKerja';
 import { PageHeader } from '../_ui/StatTile';
 import { sebutanTesPendek, HALAMAN_AWAL, ISI_LAMARAN, barisTautan } from './isi-lamaran';
 import { UMUR_ANTREAN_MS } from '@/lib/kiriman';
+import { muatKalender } from '@/lib/kalender-db';
+import { muatSatu } from '@/lib/pengaturan-db';
+import { hariKerjaSejak } from '@/lib/kalender-kerja';
 
 
 export const dynamic = 'force-dynamic';
@@ -663,6 +666,8 @@ export default async function LamaranPage(
     [lamaranLain, nomorSama],
     namaTidakHadir,
     barisAntreanInterview,
+    kalenderDiam,
+    batasDiam,
   ] = await Promise.all([
     idSesi.length === 0
       ? Promise.resolve([])
@@ -743,6 +748,10 @@ export default async function LamaranPage(
           select: { applicationId: true, status: true, pada: true },
         })
       : Promise.resolve([]),
+    // Lencana "diam N hari kerja" (3 Desember 2026): jam kerja & hari libur Pengaturan,
+    // batasnya Pengaturan → Batas "diam" (Progress rekrutmen). Keduanya tidak pernah melempar.
+    muatKalender().then((k) => k.k),
+    muatSatu('BATAS_DIAM').then((b) => b.progress),
   ]);
   // T007: berapa kali undangan tes sudah dikirim & kapan terakhir sampai ke server email.
   const riwayatUndangan = new Map(
@@ -1024,6 +1033,9 @@ export default async function LamaranPage(
     tahapCadangan: (a.tahapCadangan as TabLamaran | null) ?? null,
     cadanganAlasan: a.cadanganAlasan,
     diamSejak: diamSejak?.toISOString() ?? null,
+    // Dihitung SERVER dengan jam server (BUG-030) dan kalender kerja Pengaturan.
+    diamHariKerja: diamSejak ? Math.floor(hariKerjaSejak(diamSejak, sekarang, kalenderDiam)) : null,
+    batasDiamHariKerja: batasDiam,
     source: a.source,
     sourceLain: a.sourceLain,
     applicantEmail: a.applicantEmail,

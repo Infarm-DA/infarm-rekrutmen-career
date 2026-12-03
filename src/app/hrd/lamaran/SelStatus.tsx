@@ -9,7 +9,7 @@ import { type KeadaanInterview } from '@/lib/tahap';
 import { tabLamaranLabel } from '@/lib/labels';
 import { tambahLebarStatus } from '@/lib/kerangka-tabel';
 import { Lencana } from '../_ui/Lencana';
-import { BATAS_DIAM_HARI, hariSejak, keadaanSesudahTes, statusLabel } from './aturan-baris';
+import { keadaanSesudahTes, statusLabel } from './aturan-baris';
 import type { LamaranItem } from './tipe-lamaran';
 import { lencanaKeadaan, sebutanUndangan } from './bantu-baris';
 
@@ -185,13 +185,15 @@ export function susunStatus(it: LamaranItem, beda: string[], kini: number, baruT
 
   // ---- penanda kecil, urut prioritas ----
   // Diam hanya di baris yang menunggu kandidat; hari ke-0 tidak ditandai.
-  if (it.diamSejak && hariSejak(it.diamSejak, kini) >= 1) {
-    const n = hariSejak(it.diamSejak, kini);
+  // Sejak 3 Desember 2026 dalam HARI KERJA (melewati akhir pekan & hari libur), batas
+  // amber dari Pengaturan → Batas "diam" — sama satuannya dengan kartu di halaman Kandidat.
+  if (it.diamHariKerja !== null && it.diamHariKerja >= 1) {
+    const n = it.diamHariKerja;
     penanda.unshift({
       kunci: 'diam',
-      teks: `Diam ${n} hari`,
-      kelas: n >= BATAS_DIAM_HARI ? 'bg-amber-100 text-amber-800' : 'bg-zinc-100 text-tinta-redup',
-      judul: `Belum ada tanggapan kandidat selama ${n} hari`,
+      teks: `Diam ${n} hari kerja`,
+      kelas: n >= it.batasDiamHariKerja ? 'bg-amber-100 text-amber-800' : 'bg-zinc-100 text-tinta-redup',
+      judul: `Belum ada tanggapan kandidat selama ${n} hari kerja`,
     });
   }
   // Data diri kandidat yang berbeda dari lamarannya — temuan, bukan kesalahan.

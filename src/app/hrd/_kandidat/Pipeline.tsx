@@ -113,8 +113,9 @@ export async function Pipeline({
   const t = ringkasan.perluTindakan;
   // Baris jingga di kartu = kartu "Perlu tindakan" lama (angka & aturan yang sama).
   const desak: Partial<Record<TahapPipeline, string>> = {
-    BELUM_SCREENING: t.inbox.lewat > 0 ? `${t.inbox.lewat} lebih dari 3 hari kerja` : '',
-    LOLOS_CV: [t.ditinjau.prescreening > 0 && `${t.ditinjau.prescreening} perlu ditinjau`, t.wa.lewat > 0 && `${t.wa.lewat} WA diam > 3 hari kerja`].filter(Boolean).join(' · '),
+    // Batasnya Pengaturan → Batas "diam" (3 Desember 2026), bukan angka tertulis.
+    BELUM_SCREENING: t.inbox.lewat > 0 ? `${t.inbox.lewat} lebih dari ${ringkasan.batasDiam.inbox} hari kerja` : '',
+    LOLOS_CV: [t.ditinjau.prescreening > 0 && `${t.ditinjau.prescreening} perlu ditinjau`, t.wa.lewat > 0 && `${t.wa.lewat} WA diam > ${ringkasan.batasDiam.prescreeningWa} hari kerja`].filter(Boolean).join(' · '),
     PSIKOTES: t.psikotes.jumlah > 0 ? `${t.psikotes.jumlah} perlu ditinjau` : '',
     INTERVIEW: t.hasilInterview.jumlah > 0 ? `${t.hasilInterview.jumlah} menunggu keputusan` : '',
   };
