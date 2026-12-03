@@ -38,6 +38,7 @@ import { KELAS_PERINGATAN } from '../_ui/KotakPeringatan';
 import { isiTemplateKiriman, periksaNaskahPsikotes, type PenandaTes } from '@/lib/template-kiriman';
 import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 import { sebutanPesan } from '../_ui/JendelaKerja';
+import { useBatasWaktu } from '../_ui/BatasWaktuKonteks';
 
 /**
  * Mencatat lamaran satu per satu — dan, kalau perlu, langsung di tahap tempat
@@ -149,7 +150,9 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
   const [tahap, setTahap] = useState<TahapMasuk>('BELUM_SCREENING');
   const [posisiId, setPosisiId] = useState<string>('');
   const [lewat, setLewat] = useState<'EMAIL' | 'WA'>('EMAIL');
-  const [hari, setHari] = useState(7);
+  // Angka pertama = Pengaturan → Batas waktu (link tes).
+  const batasWaktu = useBatasWaktu();
+  const [hari, setHari] = useState(batasWaktu.linkTes);
   /**
    * Naskah undangan yang sedang ditinjau HRD.
    *

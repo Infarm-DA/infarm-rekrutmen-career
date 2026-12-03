@@ -39,7 +39,6 @@ import { penandaTes, type PenandaTes } from '@/lib/template-kiriman';
 import { jatahEmailHabis } from '@/lib/kiriman';
 import { buatTesTeknisSesi } from '@/lib/screening-link';
 import { naskahEmailInterview, PESAN_TEMPLATE_EMAIL_BELUM } from '@/lib/naskah-interview';
-import { MASA_FORMULIR_HARI } from '@/lib/jadwal-massal';
 
 /** Tab tempat link psikotes boleh terbit (T009). Sama dengan tombol di layar. */
 const TAB_KIRIM_LINK_TES: readonly TabLamaran[] = ['PSIKOTES', 'TES_TEKNIS'];
@@ -827,7 +826,7 @@ export async function jadwalkanInterviewLangsung(args: {
         // Lembar Kandidat: formulir selalu ikut kalau saluran disebut (WhatsApp
         // lewat {{link_formulir}}); pemanggil lama tetap memakai centangnya.
         sertakanForm: args.formSelaluIkut ? true : Boolean(args.sertakanForm) && args.kirimEmailKandidat,
-        formValidForDays: args.formValidForDays ?? MASA_FORMULIR_HARI,
+        formValidForDays: args.formValidForDays,
         perubahan: false,
         kirimKeKandidat: args.kirimEmailKandidat,
       });

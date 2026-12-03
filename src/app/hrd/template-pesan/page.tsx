@@ -28,6 +28,7 @@ import PenyuntingInterview from './PenyuntingInterview';
 import { naskahEmailInterview } from '@/lib/naskah-interview';
 import { dataUndanganInterview } from '@/lib/template-wa';
 import { rapikanTemplateInterviewLama } from '@/lib/surat-interview';
+import { muatSatu } from '@/lib/pengaturan-db';
 
 export const dynamic = 'force-dynamic';
 
@@ -61,10 +62,10 @@ const LOWONGAN_PRESCREENING = {
   sowUrl: true,
 } satisfies Prisma.PositionSelect;
 
-/** Tanggal tenggat contoh untuk pratinjau: 7 hari dari sekarang, WIB. */
-function tenggatContoh(): string {
+/** Tanggal tenggat contoh untuk pratinjau: N hari dari sekarang (Pengaturan → Batas waktu), WIB. */
+function tenggatContoh(hari: number): string {
   return new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeZone: 'Asia/Jakarta' }).format(
-    new Date(Date.now() + 7 * 24 * 3600 * 1000),
+    new Date(Date.now() + hari * 24 * 3600 * 1000),
   );
 }
 
@@ -305,6 +306,7 @@ async function TabPrescreening({ pilih, tampilDitutup }: { pilih?: string; tampi
 
 /** Undangan psikotes & tidak lolos: satu template umum per saluran. */
 async function TabUmum({ jenis }: { jenis: 'PSIKOTES' | 'PENOLAKAN' | 'UJIAN' }) {
+  const batasWaktu = await muatSatu('BATAS_WAKTU');
   const [templates, namaTes, contohLowongan] = await Promise.all([
     daftarTemplatePesan(jenis),
     namaTesDb(),
@@ -321,7 +323,7 @@ async function TabUmum({ jenis }: { jenis: 'PSIKOTES' | 'PENOLAKAN' | 'UJIAN' })
     // Posisi contoh dari lowongan sungguhan yang sedang dibuka — bukan nama
     // karangan. Tanpa lowongan, penandanya tampil kosong di pratinjau.
     posisi: contohLowongan ? sebutanLowongan(contohLowongan) : null,
-    tenggat: tenggatContoh(),
+    tenggat: tenggatContoh(jenis === 'PSIKOTES' ? batasWaktu.linkTes : batasWaktu.linkAplikasi),
   };
 
   return (
@@ -389,14 +391,15 @@ async function TabInterview({ kanal }: { kanal: 'email' | 'wa' }) {
   const besok = new Date(Date.now() + 24 * 3600_000);
   besok.setUTCHours(2, 0, 0, 0);
   const lokasi = 'Kantor Infarm';
+  const masaFormulir = (await muatSatu('BATAS_WAKTU')).formulir;
   const contoh: DataKiriman = {
     ...dataUndanganInterview({
       nama: NAMA_CONTOH_PRATINJAU,
       posisi: contohLowongan ? sebutanLowongan(contohLowongan) : null,
       mulai: besok,
       lokasi,
-      // Formulir contoh: alamat sengaja tidak tampak sah; batasnya 14 hari, bawaan jendela jadwal.
-      formulir: { link: TAUTAN_CONTOH_PRATINJAU, sampai: new Date(besok.getTime() + 14 * 24 * 3600_000) },
+      // Formulir contoh: alamat sengaja tidak tampak sah; batasnya = Pengaturan → Batas waktu (formulir).
+      formulir: { link: TAUTAN_CONTOH_PRATINJAU, sampai: new Date(besok.getTime() + masaFormulir * 24 * 3600_000) },
     }),
   };
   return (

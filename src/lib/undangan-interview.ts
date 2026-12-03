@@ -1,5 +1,6 @@
 import { JenisSurat, JenisTautan } from '@prisma/client';
 import { prisma } from './prisma';
+import { muatSatu } from './pengaturan-db';
 import { env, readSmtpEnv } from './env';
 import { kirimJadwalInterview, penerimaInternalInterview, type HasilJadwal } from './mailer';
 import { catatKirim, catatInternalInterview } from './pengiriman';
@@ -141,7 +142,8 @@ export async function kirimUndanganInterview(args: {
   olehId: string;
   /** Terbitkan form kandidat sekalian dan sertakan tautannya di surat yang sama. */
   sertakanForm: boolean;
-  formValidForDays: number;
+  /** Tanpa = Pengaturan → Batas waktu (`formulir`). */
+  formValidForDays?: number;
   /**
    * True kalau ini undangan yang DIPERBARUI, bukan yang pertama.
    *
@@ -253,7 +255,7 @@ export async function kirimUndanganInterview(args: {
   let formSampai: Date | null = null;
 
   if (args.sertakanForm) {
-    const f = await siapkanFormulir(sesi, args.formValidForDays, args.olehId);
+    const f = await siapkanFormulir(sesi, args.formValidForDays ?? (await muatSatu('BATAS_WAKTU')).formulir, args.olehId);
     formTautan = f.link;
     formSampai = f.sampai;
     catatan += ` ${f.catatan}`;

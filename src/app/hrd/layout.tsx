@@ -15,6 +15,9 @@ import PemberitahuanVersi from '@/app/_ui/PemberitahuanVersi';
 import PenjagaSesi from './_ui/PenjagaSesi';
 import { PengingatLibur } from './_ui/PengingatLibur';
 import { tahunPunyaLibur } from '@/lib/kalender-db';
+import { muatPengaturan } from '@/lib/pengaturan-db';
+import { BAWAAN } from '@/lib/pengaturan-aturan';
+import { PemasokBatasWaktu } from './_ui/BatasWaktuKonteks';
 
 export default async function HrdLayout({ children }: { children: React.ReactNode }) {
   /**
@@ -44,9 +47,10 @@ export default async function HrdLayout({ children }: { children: React.ReactNod
    * menghitung baris jawaban screening sendiri dan angkanya berselisih.
    */
   // Ketiganya bersamaan; `tahunLibur` = tahun yang sudah punya daftar hari libur (pengingat Desember, fitur #8).
-  const [suratGagal, perluDitinjau, tahunLibur] = pengguna
-    ? await Promise.all([suratGagalSekali(), hitungPerluDitinjau(), tahunPunyaLibur()])
-    : [0, 0, [] as string[]];
+  // `batasWaktu` = Pengaturan → Batas waktu (angka pertama di jendela kirim); gagal dibaca = bawaan.
+  const [suratGagal, perluDitinjau, tahunLibur, batasWaktu] = pengguna
+    ? await Promise.all([suratGagalSekali(), hitungPerluDitinjau(), tahunPunyaLibur(), muatPengaturan().then((p) => p.BATAS_WAKTU)])
+    : [0, 0, [] as string[], BAWAAN.BATAS_WAKTU];
 
   /**
    * Menu disusun di sini, bukan di dalam komponen Nav, supaya menu khusus admin
@@ -205,7 +209,9 @@ export default async function HrdLayout({ children }: { children: React.ReactNod
         <PemberitahuanVersi className="mt-4" />
         <PengingatLibur tahunAda={tahunLibur} admin={pengguna.role === UserRole.ADMIN} />
       </div>
-      <main className={`${KELAS_WADAH} pb-10 pt-6`}>{children}</main>
+      <main className={`${KELAS_WADAH} pb-10 pt-6`}>
+        <PemasokBatasWaktu nilai={batasWaktu}>{children}</PemasokBatasWaktu>
+      </main>
       <NotifikasiKirim />
     </div>
   );

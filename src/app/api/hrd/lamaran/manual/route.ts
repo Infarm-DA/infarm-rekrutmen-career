@@ -5,6 +5,7 @@ import { kunciEmail, kunciNomorPendek } from '@/lib/lamaran-ganda';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { getApiHrdUser } from '@/lib/guards';
+import { muatSatu } from '@/lib/pengaturan-db';
 import { DuplikatError, ImportError, createManualApplication } from '@/lib/applications';
 import { tandaiLolosCv, terbitkanLinkTes } from '@/lib/lamaran-aksi';
 import { catatanMasuk, halanganLolosCv, periksaMasukTahap, type TahapMasuk } from '@/lib/masuk-tahap';
@@ -92,7 +93,8 @@ const bodySchema = z.object({
    * sebagai kolom wajib.
    */
   positionId: z.string().min(1).max(100).nullish(),
-  validForDays: z.number().int().min(1).max(90).default(7),
+  /** Tanpa = Pengaturan → Batas waktu (`linkTes`). */
+  validForDays: z.number().int().min(1).max(90).optional(),
   /**
    * `false` = HRD akan mengirimkan sendiri lewat WhatsApp. Linknya dikembalikan
    * ke layar dan **hanya di sana**; yang tidak dikirim aplikasi tidak dicatat
@@ -385,7 +387,7 @@ export async function POST(req: Request) {
       // Tesnya TIDAK dipilih di sini — dibaca dari paket lowongannya, seperti
       // tombol "Kirim link tes" di tab Lolos CV. Pilihan tes satu per satu tetap
       // ada, tapi tempatnya panel pembuatan link di halaman Kandidat.
-      validForDays,
+      validForDays: validForDays ?? (await muatSatu('BATAS_WAKTU')).linkTes,
       kirimEmail,
       pesan,
       perihal,

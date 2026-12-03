@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { MASA_FORMULIR_HARI, type SaluranUndangan } from '@/lib/jadwal-massal';
+import { type SaluranUndangan } from '@/lib/jadwal-massal';
+import { useBatasWaktu } from './BatasWaktuKonteks';
 import { tulisGagalKirim } from '@/lib/template-kiriman';
 import Modal from './Modal';
 import { Bagian, KartuPilih, Kaki, Kepala, YangAkanTerjadi, tombolJendela, KELAS_ISIAN_JENDELA, KELAS_KISI_KARTU, KELAS_LABEL_JENDELA } from './PolaJendela';
@@ -28,6 +29,7 @@ export default function JendelaKirimUlang({
   /** `bukaAntrean`: pesan WhatsApp masuk antrean server — pemanggil membuka antrean bersama. */
   selesai: (kabar: string, bukaAntrean?: boolean) => void;
 }) {
+  const masaFormulir = useBatasWaktu().formulir;
   const [saluran, setSaluran] = useState<SaluranUndangan>(
     saluranTerakhir === 'WHATSAPP' || saluranTerakhir === 'LUAR' ? saluranTerakhir : 'EMAIL',
   );
@@ -58,7 +60,7 @@ export default function JendelaKirimUlang({
     setGalat(null);
     const body =
       saluran === 'EMAIL'
-        ? { action: 'KIRIM_UNDANGAN', sertakanForm: true, formValidForDays: MASA_FORMULIR_HARI, hanyaKandidat: true }
+        ? { action: 'KIRIM_UNDANGAN', sertakanForm: true, formValidForDays: masaFormulir, hanyaKandidat: true }
         : saluran === 'WHATSAPP'
           ? { action: 'SIAPKAN_WA_INTERVIEW' }
           : { action: 'CATAT_LUAR', keteranganLuar: keterangan.trim() };

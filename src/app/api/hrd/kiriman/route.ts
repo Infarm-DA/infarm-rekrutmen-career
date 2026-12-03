@@ -4,6 +4,7 @@ import { JenisSurat, JenisTautan, Prisma, StatusKiriman } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { getApiHrdUser } from '@/lib/guards';
+import { muatSatu } from '@/lib/pengaturan-db';
 import { sebutanPosisi, tolakTesMati } from '@/lib/lowongan';
 import { bacaNomor } from '@/lib/whatsapp';
 import { namaUntukKandidat, sebutanTesHrd } from '@/lib/nama-tes';
@@ -144,7 +145,8 @@ const schema = z.discriminatedUnion('action', [
     jenis: z.enum(['PRESCREENING', 'PSIKOTES', 'PRESCREENING_WA', 'UJIAN']),
     lamaranId: z.string().min(1).max(60),
     saluran: SALURAN,
-    validForDays: z.number().int().min(1).max(90).default(7),
+    /** Tanpa = Pengaturan → Batas waktu (PSIKOTES: `linkTes`; lainnya: `linkAplikasi`). */
+    validForDays: z.number().int().min(1).max(90).optional(),
     perihal: z.string().max(300).nullish(),
     /** Teks BERPENANDA — {{nama}}, {{posisi}}, {{tenggat}} diisi server, {{link}} tetap. */
     isi: z.string().max(9000),
@@ -636,7 +638,7 @@ async function kirimSatu(
     jenis: 'PRESCREENING' | 'PSIKOTES' | 'PRESCREENING_WA' | 'UJIAN';
     lamaranId: string;
     saluran: 'EMAIL' | 'WHATSAPP';
-    validForDays: number;
+    validForDays?: number;
     perihal?: string | null;
     isi: string;
     ulang?: boolean;
@@ -778,7 +780,7 @@ async function kirimSatu(
       nama: l.applicantName,
       email: l.applicantEmail,
       telepon: l.phone,
-      validForDays: b.validForDays,
+      validForDays: b.validForDays ?? (await muatSatu('BATAS_WAKTU')).linkAplikasi,
       olehId,
       jenis: JenisTautan.PRESCREENING,
     });
@@ -913,7 +915,7 @@ async function kirimSatu(
   const hasil = await terbitkanLinkTes({
     lamaranId: l.id,
     olehId,
-    validForDays: b.validForDays,
+    validForDays: b.validForDays ?? (await muatSatu('BATAS_WAKTU')).linkTes,
     kirimEmail: b.saluran === 'EMAIL',
     pesan: terisi.teks,
     perihal,

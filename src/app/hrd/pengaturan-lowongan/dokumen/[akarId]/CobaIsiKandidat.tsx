@@ -21,6 +21,7 @@ import { bersihkanTersembunyi } from '@/lib/syarat-tampil';
 import { KartuIsianBaku, KartuJawaban } from '../../../_ui/IsiJawabanScreening';
 import { KELAS_ISIAN } from '../../../_ui/Isian';
 import Modal from '../../../_ui/Modal';
+import { useBatasWaktu } from '../../../_ui/BatasWaktuKonteks';
 import { SaklarSegmen } from '../../../_ui/SaklarSegmen';
 import { kelasTombol } from '../../../_ui/Tombol';
 
@@ -371,12 +372,13 @@ function Ringkasan({
   kembali: () => void;
   ulang: () => void;
 }) {
+  const masaTautan = useBatasWaktu().linkAplikasi;
   const sekarang = new Date();
   const mentah: BarisMentah = {
     id: 'coba-isi',
     jenis: peran,
     status: 'SETUJU',
-    expiresAt: new Date(sekarang.getTime() + 7 * 86_400_000),
+    expiresAt: new Date(sekarang.getTime() + masaTautan * 86_400_000),
     createdAt: sekarang,
     firstAccessAt: sekarang,
     agreedAt: sekarang,

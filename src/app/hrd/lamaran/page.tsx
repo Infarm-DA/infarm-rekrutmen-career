@@ -33,6 +33,7 @@ import { belumMenyentuhLinkTes } from '@/lib/attempt-status';
 import CaraKerja from '../_ui/CaraKerja';
 import { PageHeader } from '../_ui/StatTile';
 import { sebutanTesPendek, HALAMAN_AWAL, ISI_LAMARAN, barisTautan } from './isi-lamaran';
+import { UMUR_ANTREAN_MS } from '@/lib/kiriman';
 
 
 export const dynamic = 'force-dynamic';
@@ -754,7 +755,7 @@ export default async function LamaranPage(
   {
     const terakhir = new Map<string, { status: string; pada: Date }>();
     for (const b of barisAntreanInterview) if (!terakhir.has(b.applicationId)) terakhir.set(b.applicationId, b);
-    const batas = sekarang.getTime() - 7 * 24 * 60 * 60 * 1000;
+    const batas = sekarang.getTime() - UMUR_ANTREAN_MS;
     for (const [id, b] of terakhir) if (b.status === 'DISIAPKAN_WA' && b.pada.getTime() >= batas) formulirDiAntrean.add(id);
   }
   /**
@@ -834,7 +835,7 @@ export default async function LamaranPage(
   // memuat butirnya — milik akun ini dan ≤ 7 hari (`antreanTersimpan()`). Tanpa itu lencana
   // mengajak membuka antrean yang ternyata kosong. `waDisiapkan` di atas tetap untuk "Form · WA".
   const antreanAkun = new Set<string>();
-  const batasAntrean = sekarang.getTime() - 7 * 24 * 60 * 60 * 1000;
+  const batasAntrean = sekarang.getTime() - UMUR_ANTREAN_MS;
   const emailGagal = new Set<string>();
   if (bacaKirimanTab) {
     for (const b of barisKirimanTab) {

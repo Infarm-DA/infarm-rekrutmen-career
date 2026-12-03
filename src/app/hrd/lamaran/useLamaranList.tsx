@@ -38,6 +38,7 @@ import { tulisGagalKirim } from '@/lib/template-kiriman';
 import { useSiap } from '@/app/_ui/useSiap';
 import type { NomorSama } from '@/lib/nomor-sama';
 import { fetchAtauGagal } from '@/lib/fetch-aman';
+import { useBatasWaktu } from '../_ui/BatasWaktuKonteks';
 import { type ButirTindakan, TABS, TINDAKAN_TAB, type Tindakan, kirimLinkBaru, labelPindah, prescreeningLewatWa } from './aturan-baris';
 import type { HasilKirim, LamaranItem, LowonganPilihan } from './tipe-lamaran';
 import { pemuatJendela } from './jendela-dinamis';
@@ -509,7 +510,9 @@ export function useLamaranList(props: PropsLamaranList) {
   /** Nama dari formulir data diri yang diusulkan "Pakai nama dari formulir" (26 Oktober 2026). */
   const [namaUsulan, setNamaUsulan] = useState<string | null>(null);
   const [waFor, setWaFor] = useState<string | null>(null);
-  const [waHari, setWaHari] = useState(7);
+  // Angka pertama jendela-jendela kirim = Pengaturan → Batas waktu (3 Desember 2026).
+  const batasWaktu = useBatasWaktu();
+  const [waHari, setWaHari] = useState(batasWaktu.linkAplikasi);
   /**
    * Lewat mana tautan ujian dikirim (29 Agustus 2026).
    *
@@ -2063,10 +2066,10 @@ export function useLamaranList(props: PropsLamaranList) {
    * adalah SESI TES-nya.
    */
   const [hasilMassalFor, setHasilMassalFor] = useState<string[] | null>(null);
-  const [ujianMassalHari, setUjianMassalHari] = useState(7);
+  const [ujianMassalHari, setUjianMassalHari] = useState(batasWaktu.linkAplikasi);
   /** Kirim undangan interview massal, dari tab Interview. Lewat email saja. */
   const [undanganMassalFor, setUndanganMassalFor] = useState<string[] | null>(null);
-  const [undanganMassalHari, setUndanganMassalHari] = useState(14);
+  const [undanganMassalHari, setUndanganMassalHari] = useState(batasWaktu.formulir);
 
   /**
    * Daftar pilihan posisi — SATU dropdown, urut menurut sebutannya.

@@ -3,11 +3,12 @@
 import { IsianTanggal } from '@/app/_ui/IsianTanggal';
 import { KALIMAT_JAM_LAMPAU, periksaJamInterview } from '@/lib/jadwal-lampau';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { MASA_FORMULIR_HARI, PILIHAN_MENIT, periksaTempat, ringkasJatah, type JenisInterview, type SaluranUndangan } from '@/lib/jadwal-massal';
+import { PILIHAN_MENIT, periksaTempat, ringkasJatah, type JenisInterview, type SaluranUndangan } from '@/lib/jadwal-massal';
 import { hariIniWib, hariKerjaSesudah, ringkasWaktu, sebutJam, tanggalCepat } from '@/lib/tanggal-cepat';
 import { kalenderDariDaftar } from '@/lib/kalender-kerja';
 import { peringatanJadwalLibur, type BarisLibur } from '@/lib/hari-libur';
 import { bacaKalenderJendela, type KalenderJendela } from './useDaftarLibur';
+import { useBatasWaktu } from './BatasWaktuKonteks';
 import { KELAS_ISIAN_LIBUR, KotakLibur } from './KotakLibur';
 import type { JadwalSesi } from './jadwal-sesi';
 import { tulisGagalKirim } from '@/lib/template-kiriman';
@@ -82,6 +83,7 @@ export default function JendelaJadwalUlang({
   /** `bukaAntrean`: pesan WhatsApp masuk antrean server — pemanggil membuka antrean bersama. */
   selesai: (kabar: string, bukaAntrean?: boolean) => void;
 }) {
+  const masaFormulir = useBatasWaktu().formulir;
   const [bahan, setBahan] = useState<JadwalSesi | null>(null);
   // Hari libur dari SERVER (database menang) — fitur #8; dimuat bersama jadwalnya.
   const [kalJendela, setKalJendela] = useState<KalenderJendela | null>(null);
@@ -209,7 +211,7 @@ export default function JendelaJadwalUlang({
         ...(saluran === 'LUAR' ? { keteranganLuar: keteranganLuar.trim(), formLewat: 'WHATSAPP' } : {}),
         alasanUlang: alasan.trim() || undefined,
         sertakanForm: true,
-        formValidForDays: MASA_FORMULIR_HARI,
+        formValidForDays: masaFormulir,
         kirim: true,
       }),
     }).catch(() => null);

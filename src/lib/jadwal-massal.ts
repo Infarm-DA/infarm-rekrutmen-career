@@ -1,4 +1,5 @@
 import { bacaTautan } from './screening';
+import { BAWAAN } from './pengaturan-aturan';
 
 /**
  * Aturan jendela jadwal interview (9j Tahap 5–6, mockup papan 2–3). Murni —
@@ -20,9 +21,11 @@ export const PILIHAN_MENIT = [15, 30, 45, 60, 90, 120] as const;
  * 20 November 2026). SATU angka untuk layar, route, dan pengirim: dulu "14"
  * ditulis di tujuh tempat, dan HRD tidak punya isian untuk mengubahnya — angka
  * yang tersebar begitu cepat atau lambat berselisih antara yang disebut layar
- * dan yang benar-benar dipasang server.
+ * dan yang benar-benar dipasang server. Sejak 3 Desember 2026 ini BAWAAN saja: yang
+ * berlaku Pengaturan → Batas waktu (`formulir`), dibaca server (`muatSatu`) dan layar
+ * (`useBatasWaktu()`).
  */
-export const MASA_FORMULIR_HARI = 14;
+export const MASA_FORMULIR_HARI = BAWAAN.BATAS_WAKTU.formulir;
 
 /**
  * "Isi otomatis: mulai [tanggal] pukul [jam], berurutan tiap [N] menit" (9j

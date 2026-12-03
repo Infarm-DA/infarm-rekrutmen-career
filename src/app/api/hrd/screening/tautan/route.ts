@@ -5,7 +5,8 @@ import { prisma } from '@/lib/prisma';
 import { getApiHrdUser } from '@/lib/guards';
 import { JenisSurat } from '@prisma/client';
 import { ScreeningError } from '@/lib/screening-store';
-import { MASA_BERLAKU_BAWAAN, terbitkanTautan } from '@/lib/screening-link';
+import { terbitkanTautan } from '@/lib/screening-link';
+import { muatSatu } from '@/lib/pengaturan-db';
 import { kirimTautanScreening } from '@/lib/mailer';
 import { catatKirim } from '@/lib/pengiriman';
 import { catatKiriman, jatahEmailHabis, KirimanError, statusDariHasil, templateUntuk } from '@/lib/kiriman';
@@ -36,7 +37,8 @@ export const maxDuration = 60;
  */
 const schema = z.object({
   applicationId: z.string().min(1).max(60).optional(),
-  validForDays: z.number().int().min(1).max(90).default(MASA_BERLAKU_BAWAAN),
+  /** Tanpa = Pengaturan → Batas waktu (`linkAplikasi`). */
+  validForDays: z.number().int().min(1).max(90).optional(),
   /**
    * Kirimkan tautannya lewat email sekalian.
    *
@@ -102,7 +104,7 @@ export async function POST(req: Request) {
       nama: lamaran?.applicantName ?? null,
       email: lamaran?.applicantEmail ?? null,
       telepon: lamaran?.phone ?? null,
-      validForDays: body.validForDays,
+      validForDays: body.validForDays ?? (await muatSatu('BATAS_WAKTU')).linkAplikasi,
       olehId: user.id,
       jenis: body.jenis,
     });

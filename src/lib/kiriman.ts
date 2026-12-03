@@ -659,8 +659,14 @@ export type ButirAntreanTersimpan = {
 /** Butir yang dikenal layar tapi sudah tidak layak — disebut beserta alasannya. */
 export type ButirDilewati = { kirimanId: string; nama: string; alasan: string };
 
-/** Berapa lama antrean yang belum dibuka masih ditawarkan untuk dilanjutkan. */
-const UMUR_ANTREAN_HARI = 7;
+/**
+ * Berapa lama antrean yang belum dibuka masih ditawarkan untuk dilanjutkan. Angka
+ * TEKNIS, tetap di kode (bukan Pengaturan): satu konstanta untuk ketiga pemakainya
+ * (`periksaButir`, `antreanTersimpan`, dan dua saringan di Progress rekrutmen) —
+ * dulu ditulis ulang `7 * 24 * 60 * 60 * 1000` di `hrd/lamaran/page.tsx`.
+ */
+export const UMUR_ANTREAN_HARI = 7;
+export const UMUR_ANTREAN_MS = UMUR_ANTREAN_HARI * 24 * 60 * 60 * 1000;
 
 const selectKirimanAntrean = {
   id: true,
@@ -822,7 +828,7 @@ function nilaiButir(b: BarisAntrean, olehId: string, sekarang: Date, bahan: Baha
   if (b.olehId !== olehId) {
     return { ok: false, alasan: 'Butir ini disiapkan HRD lain. Hanya dia yang bisa mengirimnya.' };
   }
-  if (b.pada.getTime() < sekarang.getTime() - UMUR_ANTREAN_HARI * 24 * 60 * 60 * 1000) {
+  if (b.pada.getTime() < sekarang.getTime() - UMUR_ANTREAN_MS) {
     return { ok: false, alasan: `Disiapkan lebih dari ${UMUR_ANTREAN_HARI} hari lalu. Kirim ulang dari tabnya.` };
   }
 
@@ -950,7 +956,7 @@ export async function antreanTersimpan(
 ): Promise<{ butir: ButirAntreanTersimpan[]; dilewati: ButirDilewati[] }> {
   try {
     const sekarang = new Date();
-    const sejak = new Date(sekarang.getTime() - UMUR_ANTREAN_HARI * 24 * 60 * 60 * 1000);
+    const sejak = new Date(sekarang.getTime() - UMUR_ANTREAN_MS);
     const baris = await prisma.kirimanKandidat.findMany({
       where: {
         saluran: SaluranKirimanDb.WHATSAPP,

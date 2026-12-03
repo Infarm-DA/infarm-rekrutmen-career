@@ -1,3 +1,5 @@
+import { BAWAAN } from './pengaturan-aturan';
+
 /**
  * Aturan pengiriman hasil tes ke USER departemen pengguna.
  *
@@ -113,8 +115,14 @@ export function bagianKirimHasil(
   return { bagian: gabungBagian(izin, pakaiLama), tetapPenilai };
 }
 
-/** Lembar Kandidat: hari sesudah keputusan akhir sebelum tautan penilai berhenti (keputusan HRD T7). */
-export const HARI_SESUDAH_KEPUTUSAN = 3;
+/**
+ * Lembar Kandidat: hari sesudah keputusan akhir sebelum tautan penilai berhenti
+ * (keputusan HRD T7) — BAWAAN. Yang berlaku: Pengaturan → Batas waktu
+ * (`lembarSesudahKeluar`, 0–30), dibaca `tautanLembarHidup()`. Karena dihitung saat
+ * tautan dibuka, angkanya ikut berlaku untuk tautan Lembar yang sudah ada (keputusan
+ * pemilik 3 Desember 2026).
+ */
+export const HARI_SESUDAH_KEPUTUSAN = BAWAAN.BATAS_WAKTU.lembarSesudahKeluar;
 /** Batas luar `expiresAt` tautan penilai — pengaman, bukan masa berlaku yang dibaca orang. */
 export const HARI_BATAS_LUAR_PENILAI = 180;
 
@@ -132,10 +140,12 @@ export function tautanIkutProsesHidup(a: {
   berjalan: boolean;
   keluarPada: Date | null;
   sekarang: Date;
+  /** Pengaturan → Batas waktu; tanpa = bawaan. */
+  hariSesudah?: number;
 }): boolean {
   if (a.berjalan) return true;
   const dari = a.keluarPada ?? a.sekarang;
-  return a.sekarang.getTime() < dari.getTime() + HARI_SESUDAH_KEPUTUSAN * 24 * 3600_000;
+  return a.sekarang.getTime() < dari.getTime() + (a.hariSesudah ?? HARI_SESUDAH_KEPUTUSAN) * 24 * 3600_000;
 }
 
 /** Pengaturan "Terima hasil" satu user di Rincian lowongan. */
@@ -340,7 +350,8 @@ export function bagianBaru(sekarang: BagianHasil[], sudahDikirim: BagianHasil[])
  */
 export const MIN_HARI = 1;
 export const MAX_HARI = 90;
-export const HARI_BAWAAN = 30;
+/** BAWAAN; yang berlaku Pengaturan → Batas waktu (`tautanUser`). */
+export const HARI_BAWAAN = BAWAAN.BATAS_WAKTU.tautanUser;
 
 /**
  * Bawaannya 30 hari, jauh lebih panjang daripada tautan screening (7).

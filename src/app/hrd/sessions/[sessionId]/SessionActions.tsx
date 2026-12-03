@@ -67,7 +67,6 @@ export function SessionActions({
   const [panel, setPanel] = useState<Panel>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [days, setDays] = useState(7);
   const [reason, setReason] = useState('');
   const [newLink, setNewLink] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);

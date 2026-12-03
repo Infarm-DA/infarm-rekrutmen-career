@@ -7,6 +7,7 @@ import {
   type BentukJawaban as BentukJawabanDb,
 } from '@prisma/client';
 import { prisma } from './prisma';
+import { BAWAAN } from './pengaturan-aturan';
 import { ScreeningError } from './screening-store';
 import { bukaRiwayat, denganRiwayat } from './riwayat-tahap';
 import { jalurLolosTes } from './tidak-lolos';
@@ -56,8 +57,12 @@ import {
 
 const HARI = 24 * 60 * 60 * 1000;
 
-/** Bawaan masa berlaku tautan. HRD boleh mengubahnya saat menerbitkan. */
-export const MASA_BERLAKU_BAWAAN = 7;
+/**
+ * Bawaan masa berlaku tautan kalau pemanggil tidak menyebutnya. Route membaca angka
+ * Pengaturan → Batas waktu (`linkAplikasi`) lebih dulu; ini cadangan saja (tidak
+ * membaca database di sini — pemanggil bisa berada di dalam transaksi).
+ */
+export const MASA_BERLAKU_BAWAAN = BAWAAN.BATAS_WAKTU.linkAplikasi;
 
 /**
  * Tautan prescreening/ujian yang baru diterbitkan kurang dari sekian detik

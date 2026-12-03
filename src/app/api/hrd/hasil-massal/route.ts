@@ -3,10 +3,10 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { getApiHrdUser } from '@/lib/guards';
+import { muatSatu } from '@/lib/pengaturan-db';
 import { SCREENING_UNTUK_HASIL, bahanHasilDari, waktuBagianDari } from '@/lib/hasil-link';
 import { hitungBekuPerTautan } from '@/lib/hasil-beku';
 import {
-  HARI_BAWAAN,
   bagianIzin,
   bagianSudahSampai,
   bagianTersedia,
@@ -157,7 +157,7 @@ export async function POST(req: Request) {
     ok: true,
     positionId: lowongan.positionId,
     lowongan: posisi?.name ?? null,
-    hariBawaan: HARI_BAWAAN,
+    hariBawaan: (await muatSatu('BATAS_WAKTU')).tautanUser,
     users,
     kandidat,
   });

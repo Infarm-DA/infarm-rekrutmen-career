@@ -1,6 +1,7 @@
 import type { AttemptAsal } from '@/lib/hasil-rujukan';
 import { AttemptStatus, HiringDecision, JenisTautan, Prisma as PrismaNS, SessionStatus, StatusScreening, type TestSession } from '@prisma/client';
 import { prisma } from './prisma';
+import { BAWAAN } from './pengaturan-aturan';
 import { ALUR_GABUNG, PESAN_TES_TEKNIS_BELUM, alurGabung, sesiSelesai } from './alur-gabung';
 import { buildCandidateLink, issueCandidateToken, rebuildCandidateLink } from './candidate-token';
 import { catatPengaturan } from './catatan-pengaturan';
@@ -143,7 +144,8 @@ export async function createTestSession(
   }
 
   const token = issueCandidateToken();
-  const validForDays = input.validForDays ?? 7;
+  // Route membaca Pengaturan → Batas waktu lebih dulu; tanpa angka = bawaan (tanpa kueri — bisa di dalam transaksi).
+  const validForDays = input.validForDays ?? BAWAAN.BATAS_WAKTU.linkTes;
   const expiresAt = new Date(Date.now() + validForDays * 24 * 60 * 60 * 1000);
 
   const session = await q.testSession.create({

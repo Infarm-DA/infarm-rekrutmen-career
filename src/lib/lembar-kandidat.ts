@@ -1,4 +1,5 @@
 import { prisma } from './prisma';
+import { muatSatu } from './pengaturan-db';
 import { bacaTabSatuLamaran } from './hitung-tab';
 import { masihBerjalan, type TabLamaran } from './tahap';
 import { BAGIAN_INTERVIEW, tautanIkutProsesHidup, tautanMasihHidup } from './hasil-user';
@@ -59,7 +60,7 @@ export async function keadaanProsesSesi(
  * SATU gerbang /u untuk halaman DAN route penilaian: tautan hidup menurut
  * aturan lama (`tautanMasihHidup` — dicabut, `expiresAt`), user peminta masih
  * aktif, dan — untuk tautan "ikut proses" — proses kandidat masih berjalan
- * atau belum lewat 3 hari sejak keluar (T7).
+ * atau belum lewat N hari sejak keluar (T7; N = Pengaturan → Batas waktu, bawaan 3).
  */
 export async function tautanLembarHidup(
   tautan: {
@@ -74,8 +75,8 @@ export async function tautanLembarHidup(
 ): Promise<boolean> {
   if (!tautanMasihHidup(tautan, sekarang) || !tautan.positionUser.isActive) return false;
   if (!tautan.berlakuIkutProses) return true;
-  const proses = await keadaanProsesSesi(tautan.testSessionId, sekarang);
-  return tautanIkutProsesHidup({ ...proses, sekarang });
+  const [proses, batas] = await Promise.all([keadaanProsesSesi(tautan.testSessionId, sekarang), muatSatu('BATAS_WAKTU')]);
+  return tautanIkutProsesHidup({ ...proses, sekarang, hariSesudah: batas.lembarSesudahKeluar });
 }
 
 /**

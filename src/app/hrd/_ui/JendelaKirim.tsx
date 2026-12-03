@@ -44,6 +44,7 @@ import { fetchAtauGagal } from '@/lib/fetch-aman';
 import { Bagian, Info, Kaki, KartuPilih, Kepala, KELAS_ISIAN_JENDELA, Lipat, SebabMati, YangAkanTerjadi, tombolJendela, SegmenJendela, KELAS_TAUTAN_JENDELA, tombolJendelaKecil, KELAS_AREA_JENDELA, KELAS_PIL_JENDELA, KELAS_PIL_AMBER_JENDELA, KELAS_PIL_NETRAL_JENDELA } from './PolaJendela';
 import { sebutanPesan } from './JendelaKerja';
 import { hitungAntrean } from '@/lib/antrean-tab';
+import { useBatasWaktu } from './BatasWaktuKonteks';
 
 /**
  * Jendela kirim — satu untuk 1 atau banyak kandidat (20 Oktober 2026,
@@ -333,7 +334,9 @@ export default function JendelaKirim({
   // Prescreening WhatsApp tidak punya jalur email (keputusan HRD 4.3).
   const lewatWa = jenis === 'PRESCREENING_WA';
   const [saluran, setSaluran] = useState<SaluranKiriman>(lewatWa ? 'WHATSAPP' : (saluranAwal ?? 'EMAIL'));
-  const [hari, setHari] = useState(7);
+  // Angka pertama = Pengaturan → Batas waktu: link tes (psikotes & tes teknis) atau link /s/ lewat aplikasi.
+  const batasWaktu = useBatasWaktu();
+  const [hari, setHari] = useState(jenis === 'PSIKOTES' ? batasWaktu.linkTes : batasWaktu.linkAplikasi);
   const [sibuk, setSibuk] = useState<string | null>(null);
   const [tanya, setTanya] = useState(false);
   const [pesan, setPesan] = useState<Record<string, { perihal: string; isi: string; disunting: boolean }>>({});

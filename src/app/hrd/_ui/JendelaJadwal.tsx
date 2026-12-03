@@ -5,7 +5,6 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { bacaNomor } from '@/lib/whatsapp';
 import {
-  MASA_FORMULIR_HARI,
   PILIHAN_MENIT,
   periksaTempat,
   ringkasJatah,
@@ -17,6 +16,7 @@ import { kalenderDariDaftar } from '@/lib/kalender-kerja';
 import { peringatanJadwalLibur } from '@/lib/hari-libur';
 import { KELAS_ISIAN_LIBUR, KotakLibur } from './KotakLibur';
 import { useDaftarLibur } from './useDaftarLibur';
+import { useBatasWaktu } from './BatasWaktuKonteks';
 import { KALIMAT_JAM_LAMPAU, periksaJamInterview } from '@/lib/jadwal-lampau';
 import type { JadwalSesi } from './jadwal-sesi';
 import { SEBAB_JATAH, tulisGagalKirim } from '@/lib/template-kiriman';
@@ -165,6 +165,8 @@ export default function JendelaJadwal({
    */
   selesai: (kabar: string, bukaAntrean?: boolean) => void;
 }) {
+  // Masa berlaku formulir data diri = Pengaturan → Batas waktu (3 Desember 2026).
+  const masaFormulir = useBatasWaktu().formulir;
   const [bahan, setBahan] = useState<(JadwalSesi & { sasaran: SasaranJadwal })[] | null>(null);
   const [galatMuat, setGalatMuat] = useState<string | null>(null);
 
@@ -370,7 +372,7 @@ export default function JendelaJadwal({
         kabar: simpanSaja ? 'SIMPAN' : saluran,
         ...(saluran === 'LUAR' && !simpanSaja ? { keteranganLuar: keteranganLuar.trim(), formLewat: formLewatBerlaku } : {}),
         sertakanForm: true,
-        formValidForDays: MASA_FORMULIR_HARI,
+        formValidForDays: masaFormulir,
       };
       const res =
         b.sasaran.dari === 'sesi'
@@ -875,10 +877,10 @@ export default function JendelaJadwal({
                           {satu.nama} menerima email{' '}
                           {saluran === 'LUAR'
                             ? belumIsiForm.length > 0
-                              ? `berisi link formulir data diri (berlaku ${MASA_FORMULIR_HARI} hari)`
+                              ? `berisi link formulir data diri (berlaku ${masaFormulir} hari)`
                               : '— tanpa link formulir data diri'
                             : `undangan interview${
-                                belumIsiForm.length > 0 ? ` + link formulir data diri (berlaku ${MASA_FORMULIR_HARI} hari)` : ''
+                                belumIsiForm.length > 0 ? ` + link formulir data diri (berlaku ${masaFormulir} hari)` : ''
                               }`}{' '}
                           di <span className="break-all text-jendela-abu">{satu.tujuan ?? 'tanpa email'}</span>.
                         </li>
@@ -886,7 +888,7 @@ export default function JendelaJadwal({
                         <li>
                           {n} kandidat menerima email {saluran === 'LUAR' ? 'berisi link formulir data diri' : 'undangan interview'}
                           {saluran !== 'LUAR' && belumIsiForm.length > 0 ? ' + link formulir data diri' : ''} (formulir berlaku{' '}
-                          {MASA_FORMULIR_HARI} hari) di alamatnya masing-masing.
+                          {masaFormulir} hari) di alamatnya masing-masing.
                         </li>
                       ))}
                     {lewatWa && (

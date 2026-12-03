@@ -4,7 +4,7 @@ import { batalGanda, tandaiGanda } from '@/lib/lamaran-ganda-aksi';
 import { catatSaluranUndangan } from '@/lib/undangan-interview';
 import { siapkanAntreanInterview } from '@/lib/antrean-interview';
 import { batalkanKalenderPenilai, catatanPembatalan, type HasilPembatalan } from '@/lib/pembatalan-interview';
-import { MASA_FORMULIR_HARI, periksaTempat } from '@/lib/jadwal-massal';
+import { periksaTempat } from '@/lib/jadwal-massal';
 import { galatKlien, PESAN_GALAT_SERVER, PESAN_SESI_HABIS, PESAN_GAGAL_MENYIMPAN, pesanIsian } from '@/lib/galat-klien';
 import {
   ApplicationSource,
@@ -297,7 +297,8 @@ const bodySchema = z.discriminatedUnion('action', [
     keteranganLuar: z.string().trim().max(200).optional(),
     formLewat: z.enum(['WHATSAPP', 'EMAIL']).optional(),
     sertakanForm: z.boolean().default(false),
-    formValidForDays: z.number().int().min(1).max(90).default(MASA_FORMULIR_HARI),
+    /** Tanpa = Pengaturan → Batas waktu (`formulir`), dibaca `kirimUndanganInterview()`. */
+    formValidForDays: z.number().int().min(1).max(90).optional(),
     telepon: z.string().max(60).optional(),
   }),
 ]);

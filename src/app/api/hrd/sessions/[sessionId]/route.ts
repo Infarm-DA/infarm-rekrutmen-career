@@ -30,7 +30,7 @@ import { bacaWaktuWib } from '@/lib/kalender';
 import { catatKirim } from '@/lib/pengiriman';
 import { catatSaluranUndangan, jadwalPernahDikabarkan, kirimUndanganInterview } from '@/lib/undangan-interview';
 import { siapkanAntreanInterview } from '@/lib/antrean-interview';
-import { MASA_FORMULIR_HARI, periksaTempat } from '@/lib/jadwal-massal';
+import { periksaTempat } from '@/lib/jadwal-massal';
 import { alamatLainTerkirim, emailKandidat } from '@/lib/profil-kandidat';
 import { denganRiwayat } from '@/lib/riwayat-tahap';
 import { aturJejakKeputusan } from '@/lib/jejak-keluar';
@@ -249,7 +249,7 @@ const bodySchema = z.discriminatedUnion('action', [
      */
     sertakanForm: z.boolean().default(false),
     /** Masa berlaku form kandidat, hanya dipakai kalau `sertakanForm`. */
-    formValidForDays: z.number().int().min(1).max(90).default(MASA_FORMULIR_HARI),
+    formValidForDays: z.number().int().min(1).max(90).optional(),
   }),
 
   /**
@@ -275,7 +275,7 @@ const bodySchema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('KIRIM_UNDANGAN'),
     sertakanForm: z.boolean().default(true),
-    formValidForDays: z.number().int().min(1).max(90).default(MASA_FORMULIR_HARI),
+    formValidForDays: z.number().int().min(1).max(90).optional(),
     /** "Kirim ulang undangan" (9j): hanya ke kandidat, penilai tidak dikirimi ulang. */
     hanyaKandidat: z.boolean().optional(),
   }),

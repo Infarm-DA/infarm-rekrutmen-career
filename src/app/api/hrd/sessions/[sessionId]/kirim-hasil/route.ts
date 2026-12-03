@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { getApiHrdUser } from '@/lib/guards';
+import { muatSatu } from '@/lib/pengaturan-db';
 import { lingkunganUji } from '@/lib/lingkungan';
 import { PESAN_GAGAL_MENYIMPAN, PESAN_GALAT_SERVER, PESAN_SESI_HABIS, pesanIsian } from '@/lib/galat-klien';
 import {
@@ -45,7 +46,8 @@ import {
 
 const schema = z.object({
   userIds: z.array(z.string().min(1).max(60)).min(1).max(20),
-  hari: z.number().int().min(MIN_HARI).max(MAX_HARI).default(HARI_BAWAAN),
+  /** Tanpa = Pengaturan → Batas waktu (`tautanUser`). */
+  hari: z.number().int().min(MIN_HARI).max(MAX_HARI).optional(),
   /**
    * Per user: bagian yang boleh dibaca lewat tautannya (Tahap H2). Tidak
    * disebut = bawaan dari "Terima hasil" user itu, jadi pemanggil lama tetap
@@ -142,7 +144,7 @@ export async function GET(_req: Request, props: { params: Promise<{ sessionId: s
     positionId: sesi.positionId,
     bagian,
     labelBagian: bagian.map((b) => LABEL_BAGIAN[b]),
-    hariBawaan: HARI_BAWAAN,
+    hariBawaan: (await muatSatu('BATAS_WAKTU')).tautanUser,
     // Cadangan kalau surat ke user tertahan — staging/preview saja (6 November 2026).
     salinTautan: lingkunganUji(),
     users: users.map((u) => {
@@ -194,12 +196,13 @@ export async function POST(req: Request, props: { params: Promise<{ sessionId: s
   }[] = [];
   const gagalKeras: string[] = [];
 
+  const batasUser = (await muatSatu('BATAS_WAKTU')).tautanUser;
   for (const userId of parsed.data.userIds) {
     try {
       const satu = await kirimHasilKeSatuUser({
         sessionId: params.sessionId,
         positionUserId: userId,
-        hari: parsed.data.hari,
+        hari: parsed.data.hari ?? batasUser,
         olehId: hrd.id,
         bagian: parsed.data.bagian?.[userId],
       });

@@ -16,6 +16,7 @@ import { PESAN_GAGAL_MEMUAT, PESAN_KONEKSI_PUTUS } from '@/lib/galat-klien';
 import { useTahanKeluar } from './useTahanKeluar';
 import { BulatanInisial, PilihMasaBerlaku, TanpaUser, TAUTAN_PENGATURAN_LOWONGAN } from './KirimHasilBersama';
 import { fetchAtauGagal } from '@/lib/fetch-aman';
+import { useBatasWaktu } from './BatasWaktuKonteks';
 
 /**
  * Mengirim hasil tes untuk BEBERAPA KANDIDAT sekaligus (16 September 2026).
@@ -78,7 +79,8 @@ export default function KirimHasilMassal({
   const [ringkasan, setRingkasan] = useState<Ringkasan | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pilihUser, setPilihUser] = useState<string[]>([]);
-  const [hari, setHari] = useState(30);
+  const batasWaktu = useBatasWaktu();
+  const [hari, setHari] = useState(batasWaktu.tautanUser);
   const [tanya, setTanya] = useState(false);
   const [maju, setMaju] = useState<{ selesai: number; total: number } | null>(null);
   // T017 (17 November 2026): perulangan kirim hidup di halaman ini. Menutup tab

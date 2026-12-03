@@ -20,6 +20,7 @@ import { BulatanInisial, PilihMasaBerlaku, TanpaUser, tanggalPendek, tautanLowon
 import { LABEL_BAGIAN, kelompokBagian, sebutanIzin, type BagianHasil } from '@/lib/hasil-user';
 import { PESAN_GAGAL_MEMUAT } from '@/lib/galat-klien';
 import { fetchAtauGagal } from '@/lib/fetch-aman';
+import { useBatasWaktu } from './BatasWaktuKonteks';
 
 /**
  * Mengirim hasil tes satu kandidat ke user departemen pengguna.
@@ -153,7 +154,8 @@ export function PanelKirimUser({
    * tautannya — halaman user hanya menampilkan bagian ini.
    */
   const [bagianUser, setBagianUser] = useState<Record<string, BagianHasil[]>>({});
-  const [hari, setHari] = useState(30);
+  const batasWaktu = useBatasWaktu();
+  const [hari, setHari] = useState(batasWaktu.tautanUser);
   const [busy, setBusy] = useState(false);
   const [kabar, setKabar] = useState<string[] | null>(null);
   /**
@@ -412,8 +414,8 @@ export function PanelKirimUser({
             <Info className="m-0">Berlaku juga untuk link lama yang dikirim ulang.</Info>
             {isi.users.some((u) => u.ikutProses && !u.dicabut) && (
               <Info>
-                Link penilai interview tidak memakai angka ini: link itu berlaku selama proses berjalan, sampai 3 hari
-                sesudah kandidat keluar.
+                Link penilai interview tidak memakai angka ini: link itu berlaku selama proses berjalan, sampai{' '}
+                {batasWaktu.lembarSesudahKeluar} hari sesudah kandidat keluar.
               </Info>
             )}
           </Bagian>
