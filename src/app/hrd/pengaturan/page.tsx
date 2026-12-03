@@ -4,6 +4,18 @@ import { daftarHariLibur, perubahanTerakhirHariLibur } from '@/lib/hari-libur-si
 import { tanggalWib } from '@/lib/kalender-kerja';
 import { PageHeader } from '../_ui/StatTile';
 import { HariLiburManager, type BarisHariLibur } from './HariLiburManager';
+import { BatasDiamManager, BatasWaktuManager, JamKerjaManager } from './PengaturanAngka';
+import { muatPengaturan, namaPengubah } from '@/lib/pengaturan-db';
+import type { KunciPengaturan } from '@/lib/pengaturan-aturan';
+
+/** Tab sesudah Hari libur (3 Desember 2026, mockup `mockup-jam-kerja`). Tanpa `?tab=` = Hari libur. */
+const TAB = [
+  { kunci: null, teks: 'Hari libur' },
+  { kunci: 'jam-kerja', teks: 'Jam kerja' },
+  { kunci: 'batas-waktu', teks: 'Batas waktu' },
+  { kunci: 'batas-diam', teks: 'Batas "diam"' },
+] as const;
+type KunciTab = (typeof TAB)[number]['kunci'];
 
 export const dynamic = 'force-dynamic';
 
@@ -28,10 +40,12 @@ const WAKTU = new Intl.DateTimeFormat('id-ID', {
 export default async function PengaturanPage({
   searchParams: sp,
 }: {
-  searchParams: Promise<{ tahun?: string; tambah?: string }>;
+  searchParams: Promise<{ tahun?: string; tambah?: string; tab?: string }>;
 }) {
   const [user, searchParams] = await Promise.all([requireHrd(), sp]);
   const bolehUbah = user.role === UserRole.ADMIN;
+  const tab: KunciTab = TAB.find((t) => t.kunci !== null && t.kunci === searchParams.tab)?.kunci ?? null;
+  if (tab !== null) return <HalamanAngka tab={tab} bolehUbah={bolehUbah} />;
   // Tabel belum ada (migrasi belum jalan) → daftar kosong, halaman tetap terbuka.
   const [daftar, terakhir] = await Promise.all([
     daftarHariLibur().catch((e) => {
@@ -56,13 +70,7 @@ export default async function PengaturanPage({
     <div>
       <PageHeader judul="Pengaturan" keterangan="Semua HRD bisa melihat. Hanya admin yang bisa mengubah." />
       <div className="mt-4">
-        {/* Bilah tab mockup Main: 13px, hijau jendela, garis bawah 2px. Tab lain (Jam kerja,
-            Batas waktu, Alasan, Kontak, Riwayat) menyusul — hanya Hari libur yang tampil. */}
-        <nav aria-label="Sub-tab pengaturan" className="flex gap-6 border-b border-jendela-garis-kepala">
-          <a href="/hrd/pengaturan" aria-current="page" className="border-b-2 border-jendela-hijau py-2.5 text-isi font-semibold text-jendela-hijau no-underline">
-            Hari libur
-          </a>
-        </nav>
+        <BilahTabPengaturan aktif={null} />
       </div>
       <div className="mt-4">
         {/* `key` dari alamat: tombol pengingat "Isi hari libur {tahun}" yang ditekan DI halaman
@@ -76,6 +84,62 @@ export default async function PengaturanPage({
           bukaTambah={bolehUbah && searchParams.tambah === '1'}
           terakhir={terakhir ? `${terakhir.nama ?? 'terminal (isi awal)'} · ${WAKTU.format(terakhir.pada)} WIB` : null}
         />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Bilah tab mockup Main: 13px, hijau jendela, garis bawah 2px. Tautan biasa (`?tab=`) —
+ * server component; Alasan, Kontak, dan Riwayat menyusul.
+ */
+function BilahTabPengaturan({ aktif }: { aktif: KunciTab }) {
+  return (
+    <nav aria-label="Sub-tab pengaturan" className="flex gap-6 border-b border-jendela-garis-kepala">
+      {TAB.map((t) => {
+        const ini = t.kunci === aktif;
+        return (
+          <a
+            key={t.teks}
+            href={t.kunci ? `/hrd/pengaturan?tab=${t.kunci}` : '/hrd/pengaturan'}
+            aria-current={ini ? 'page' : undefined}
+            className={`py-2.5 text-isi no-underline ${
+              ini ? 'border-b-2 border-jendela-hijau font-semibold text-jendela-hijau' : 'border-b-2 border-transparent text-jendela-abu hover:text-jendela-teks'
+            }`}
+          >
+            {t.teks}
+          </a>
+        );
+      })}
+    </nav>
+  );
+}
+
+/** Tab Jam kerja · Batas waktu · Batas "diam" — nilai dari `pengaturan` (gagal dibaca = bawaan). */
+async function HalamanAngka({ tab, bolehUbah }: { tab: Exclude<KunciTab, null>; bolehUbah: boolean }) {
+  const p = await muatPengaturan();
+  const pengubah = await namaPengubah(p);
+  const terakhir = (k: KunciPengaturan) => {
+    const d = pengubah[k];
+    return d ? `${d.nama ?? 'admin'} · ${WAKTU.format(d.pada)} WIB` : null;
+  };
+  // `key` = nilai tersimpan: sesudah Simpan (router.refresh) isian disusun ulang dari nilai baru.
+  return (
+    <div>
+      <PageHeader judul="Pengaturan" keterangan="Semua HRD bisa melihat. Hanya admin yang bisa mengubah." />
+      <div className="mt-4">
+        <BilahTabPengaturan aktif={tab} />
+      </div>
+      <div className="mt-4">
+        {tab === 'jam-kerja' && (
+          <JamKerjaManager key={JSON.stringify(p.JAM_KERJA)} nilai={p.JAM_KERJA} bolehUbah={bolehUbah} terakhir={terakhir('JAM_KERJA')} />
+        )}
+        {tab === 'batas-waktu' && (
+          <BatasWaktuManager key={JSON.stringify(p.BATAS_WAKTU)} nilai={p.BATAS_WAKTU} bolehUbah={bolehUbah} terakhir={terakhir('BATAS_WAKTU')} />
+        )}
+        {tab === 'batas-diam' && (
+          <BatasDiamManager key={JSON.stringify(p.BATAS_DIAM)} nilai={p.BATAS_DIAM} bolehUbah={bolehUbah} terakhir={terakhir('BATAS_DIAM')} />
+        )}
       </div>
     </div>
   );
