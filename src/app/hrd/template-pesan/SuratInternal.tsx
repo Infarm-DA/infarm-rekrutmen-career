@@ -1,70 +1,107 @@
 'use client';
 
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { Kartu } from '../_ui/Kartu';
+import { KELAS_JUDUL_BAGIAN_S05 } from '../_ui/PolaHalaman';
+import { Lencana } from '../_ui/Lencana';
+import { SaklarSegmen } from '../_ui/SaklarSegmen';
+import { kelasTombol } from '../_ui/Tombol';
+import { KELAS_ISIAN } from '../_ui/Isian';
+import { PenyuntingPesan, type PenyuntingPesanRef } from '../_ui/PenyuntingPesan';
+import { TeksBerformat } from '../_ui/TeksBerformat';
 import { KotakHanyaAdmin } from './TemplateBacaSaja';
 import {
   BAWAAN_SURAT,
-  BIDANG,
   KALIMAT_LEMBAR,
   PENANDA_SURAT,
   periksaTemplateSurat,
   susunSuratBatal,
   susunSuratHasil,
   susunSuratJadwal,
+  VERSI_SURAT,
   type JenisSuratInternal,
+  type KunciVersiSurat,
   type TemplateSurat,
 } from '@/lib/surat-internal';
 
 /**
- * Template pesan → Surat internal (3 Desember 2026). Tampilan PERSIS mockup
- * `mockup-fitur-berikutnya/SuratJadwal`, `SuratBatal`, `SuratHasil`: bidang dengan
- * penanda berwarna (hijau = diisi aplikasi, kuning = wajib & isinya terkunci),
- * legenda penanda, dan contoh hasil. Admin: "Ubah surat" → isian teks + Batal / Simpan;
- * pemeriksa `periksaTemplateSurat()` sama dengan route (penanda wajib hilang ditolak).
- * Belum disimpan = "bawaan aplikasi" (bunyi surat sekarang, tidak disalin ke database).
+ * Template pesan → Surat internal — tampilan penyunting template (putaran 4, mockup
+ * `SuratInternalTemplate` & `SuratInternalPenanda`): Perihal email · Sisipkan: ·
+ * bilah Tebal/Miring · kotak isi · Pemeriksaan sebelum disimpan · Simpan, lalu
+ * Pratinjau di bawah kartu. Tiga surat lewat tombol bulat di atas kartu; Jadwal
+ * punya saklar "Jadwal baru | Jadwal berubah" (tiap versi perihal + isi lengkap).
+ * Penanda kuning = wajib; hilang → baris merah + Simpan mati (route juga menolak,
+ * pemeriksa `periksaTemplateSurat()` yang sama). Keterangan penanda = tooltip tombol.
+ * Admin saja; HRD biasa membaca (kotak bergembok, putaran 3).
  */
-export const SURAT: { kunci: JenisSuratInternal; alamat: string; judul: string; ket: string; contoh: string }[] = [
+export const SURAT: { kunci: JenisSuratInternal; alamat: string; judul: string; ket: string; pratinjau: string; catatanPratinjau: string }[] = [
   {
     kunci: 'JADWAL_INTERNAL',
     alamat: 'jadwal',
     judul: 'Jadwal interview untuk penilai & HRD',
-    ket: 'Email + undangan kalender ke setiap penilai yang dicentang dan ke kotak HRD. Hanya admin yang bisa mengubah.',
-    contoh: 'Contoh hasil (untuk penilai)',
+    ket: 'Email + undangan kalender ke setiap penilai yang dicentang dan ke kotak HRD. "Jadwal berubah" dipakai saat interview dijadwalkan ulang.',
+    pratinjau: 'Pratinjau — surat untuk penilai',
+    catatanPratinjau: 'Pratinjau memakai contoh. Penilai tanpa catatan jadwal: baris catatan tidak muncul.',
   },
   {
     kunci: 'PEMBATALAN_INTERVIEW',
     alamat: 'batal',
     judul: 'Pembatalan interview',
     ket: 'Ke penilai & HRD saat kandidat keluar dari tab Interview sebelum interviewnya (Cadangkan, Tidak lolos, Mengundurkan diri). Acaranya terhapus dari kalender. Kandidat tidak dikirimi.',
-    contoh: 'Contoh hasil',
+    pratinjau: 'Pratinjau — surat pembatalan',
+    catatanPratinjau: 'Pratinjau memakai contoh. Alasan kandidat keluar sengaja tidak punya penanda: itu catatan internal HRD.',
   },
   {
     kunci: 'HASIL_KE_USER',
     alamat: 'hasil',
     judul: 'Hasil tes ke user',
     ket: 'Ke user peminta lewat "Kirim hasil ke user". Kiriman berikutnya memakai link yang sama dan menyebut hasil yang baru.',
-    contoh: 'Contoh hasil (kiriman pertama)',
+    pratinjau: 'Pratinjau — kiriman pertama',
+    catatanPratinjau: 'Pratinjau memakai contoh. Kiriman susulan menyebut hasil yang baru saja.',
   },
 ];
 
-const PN = 'rounded-md bg-jendela-hijau-muda px-1.5 py-px font-mono text-meta text-jendela-hijau';
-const PK = 'rounded-md bg-amber-100 px-1.5 py-px font-mono text-meta text-amber-800';
-const KOTAK = 'box-border w-full rounded-lg border border-jendela-garis-isian bg-white px-3 py-2.5 text-dasar leading-relaxed text-jendela-teks';
-const LABEL = 'mb-1.5 block text-meta text-jendela-abu';
+/** "Penanda kuning wajib ada; isinya disusun aplikasi (…)" — isi kurung per surat. */
+const ISI_WAJIB: Record<JenisSuratInternal, string> = {
+  JADWAL_INTERNAL: 'rincian jadwal, tautan Lembar + kalimat keamanannya',
+  PEMBATALAN_INTERVIEW: 'rincian interview yang dibatalkan',
+  HASIL_KE_USER: 'daftar hasil, link, cara membaca angka, kalimat kerahasiaan',
+};
 
-/** Teks template dengan penanda berwarna (mode baca). */
-function TeksBerpenanda({ jenis, teks }: { jenis: JenisSuratInternal; teks: string }) {
-  const wajib = new Set(PENANDA_SURAT[jenis].filter((p) => p.wajib).map((p) => p.kunci));
-  const potong = teks.split(/(\{\{\s*[a-z_]+\s*\}\})/g);
+const labelBagian = 'text-meta font-semibold text-jendela-abu';
+const CHIP = 'rounded-md border px-2 py-[3px] font-mono text-meta';
+const CHIP_BIASA = `${CHIP} border-zinc-300 bg-white text-tinta hover:bg-zinc-50`;
+const CHIP_WAJIB = `${CHIP} border-amber-300 bg-amber-100 text-amber-800 hover:bg-amber-200`;
+
+/** `{{penanda}}` di kalimat pemeriksaan → `<code>`. */
+function KalimatPenanda({ teks }: { teks: string }) {
   return (
     <>
-      {potong.map((x, i) => {
+      {teks.split(/(\{\{[a-z_]+\}\})/g).map((x, i) =>
+        /^\{\{[a-z_]+\}\}$/.test(x) ? (
+          <code key={i} className="font-mono text-[0.95em]">
+            {x}
+          </code>
+        ) : (
+          <Fragment key={i}>{x}</Fragment>
+        ),
+      )}
+    </>
+  );
+}
+
+/** Teks template dengan penanda berwarna (HRD biasa: baca saja). */
+function TeksBerpenanda({ jenis, teks }: { jenis: JenisSuratInternal; teks: string }) {
+  const wajib = new Set(PENANDA_SURAT[jenis].filter((p) => p.wajib).map((p) => p.kunci));
+  return (
+    <>
+      {teks.split(/(\{\{\s*[a-z_]+\s*\}\})/g).map((x, i) => {
         const m = /^\{\{\s*([a-z_]+)\s*\}\}$/.exec(x);
         if (!m) return <Fragment key={i}>{x}</Fragment>;
         return (
-          <span key={i} className={wajib.has(m[1]) ? PK : PN}>
+          <span key={i} className={wajib.has(m[1]) ? 'rounded bg-amber-100 px-1 font-mono text-meta text-amber-800' : 'rounded bg-zinc-100 px-1 font-mono text-meta text-tinta'}>
             {`{{${m[1]}}}`}
           </span>
         );
@@ -73,8 +110,8 @@ function TeksBerpenanda({ jenis, teks }: { jenis: JenisSuratInternal; teks: stri
   );
 }
 
-/** Contoh hasil — data contoh persis mockup, dirender penyusun yang SAMA dengan surat sungguhan. */
-function contohHasil(jenis: JenisSuratInternal, t: TemplateSurat): string {
+/** Pratinjau — data contoh, dirender penyusun yang SAMA dengan surat sungguhan. */
+function contohSurat(jenis: JenisSuratInternal, versi: KunciVersiSurat, t: TemplateSurat): { perihal: string; teks: string } {
   if (jenis === 'JADWAL_INTERNAL') {
     return susunSuratJadwal(
       {
@@ -85,16 +122,16 @@ function contohHasil(jenis: JenisSuratInternal, t: TemplateSurat): string {
         lokasi: '[Tempat]',
         pewawancara: null,
         catatan: null,
-        perubahan: false,
-        jadwalLama: null,
+        perubahan: versi === 'berubah',
+        jadwalLama: versi === 'berubah' ? '[Hari, tanggal lama] pukul 13.00 WIB' : null,
         keKandidat: true,
         tautan: ['Lembar kandidat berisi hasil tes dan tempat Anda menilai sesudah interview:', '', '[tautan Lembar]', '', KALIMAT_LEMBAR],
       },
       t,
-    ).teks;
+    );
   }
   if (jenis === 'PEMBATALAN_INTERVIEW') {
-    return susunSuratBatal({ namaKandidat: '[Nama kandidat]', posisi: '[Posisi]', waktu: '[Hari, tanggal] pukul 09.00 WIB', lokasi: '[Tempat]' }, t).teks;
+    return susunSuratBatal({ namaKandidat: '[Nama kandidat]', posisi: '[Posisi]', waktu: '[Hari, tanggal] pukul 09.00 WIB', lokasi: '[Tempat]' }, t);
   }
   return susunSuratHasil(
     {
@@ -109,7 +146,7 @@ function contohHasil(jenis: JenisSuratInternal, t: TemplateSurat): string {
       peringatan: '[kalimat cara membaca angka — disusun aplikasi]',
     },
     t,
-  ).teks;
+  );
 }
 
 export function SuratInternalManager({
@@ -123,15 +160,15 @@ export function SuratInternalManager({
 }) {
   const s = SURAT.find((x) => x.kunci === aktif)!;
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3">
       <nav aria-label="Surat internal" className="flex flex-wrap gap-2">
         {SURAT.map((x) => (
           <Link
             key={x.kunci}
             href={`/hrd/template-pesan?tab=surat-internal&surat=${x.alamat}`}
             aria-current={x.kunci === aktif ? 'page' : undefined}
-            className={`rounded-full border px-3 py-1.5 text-meta no-underline ${
-              x.kunci === aktif ? 'border-jendela-hijau bg-jendela-hijau-muda font-semibold text-jendela-hijau' : 'border-jendela-garis-isian bg-white text-jendela-teks'
+            className={`rounded-full border px-3 py-1.5 text-isi no-underline ${
+              x.kunci === aktif ? 'border-jendela-hijau bg-jendela-hijau-muda font-semibold text-jendela-hijau' : 'border-zinc-300 bg-white text-jendela-teks'
             }`}
           >
             {x.judul}
@@ -154,21 +191,26 @@ function KartuSurat({
 }) {
   const router = useRouter();
   const jenis = surat.kunci;
+  const daftarVersi = VERSI_SURAT[jenis];
   const berlaku = isi.template ?? BAWAAN_SURAT[jenis];
-  const [ubah, setUbah] = useState(false);
+  const [versiKunci, setVersiKunci] = useState<KunciVersiSurat>(daftarVersi[0].kunci);
   const [draf, setDraf] = useState<TemplateSurat>(berlaku);
   const [sedang, setSedang] = useState(false);
-  const [galatServer, setGalatServer] = useState<string | null>(null);
+  const [kabar, setKabar] = useState<{ ok: boolean; teks: string } | null>(null);
+  const kotak = useRef<PenyuntingPesanRef>(null);
+
+  const versi = daftarVersi.find((v) => v.kunci === versiKunci)!;
   const cek = periksaTemplateSurat(jenis, draf);
-  const galat = cek.ok ? {} : cek.galat;
-  const tampil = ubah ? draf : berlaku;
-  const contoh = useMemo(() => contohHasil(jenis, cek.ok && ubah ? cek.nilai : berlaku), [jenis, cek, ubah, berlaku]);
-  const bidang = BIDANG[jenis];
-  const kecil = bidang.filter((b) => b.kunci !== 'isi');
+  const iniVersi = cek.perVersi[versi.kunci];
+  const versiLain = daftarVersi.filter((v) => v.kunci !== versi.kunci && cek.perVersi[v.kunci].tolak.length > 0);
+  const berubah = JSON.stringify(periksaTemplateSurat(jenis, draf).nilai) !== JSON.stringify(periksaTemplateSurat(jenis, berlaku).nilai);
+  const contoh = useMemo(() => contohSurat(jenis, versi.kunci, draf), [jenis, versi.kunci, draf]);
+  const penanda = versi.penanda.map((k) => PENANDA_SURAT[jenis].find((p) => p.kunci === k)!);
+  const masalah = iniVersi.tolak.length;
 
   async function simpan() {
     setSedang(true);
-    setGalatServer(null);
+    setKabar(null);
     const res = await fetch('/api/hrd/surat-internal', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -177,111 +219,162 @@ function KartuSurat({
     const json = res ? await res.json().catch(() => ({})) : {};
     setSedang(false);
     if (!res?.ok) {
-      setGalatServer((json as { message?: string }).message ?? 'Gagal menyimpan. Coba lagi.');
+      setKabar({ ok: false, teks: (json as { message?: string }).message ?? 'Gagal menyimpan. Coba lagi.' });
       return;
     }
-    setUbah(false);
+    setKabar({ ok: true, teks: 'Tersimpan. Surat berikutnya memakai bunyi ini.' });
     router.refresh();
   }
 
-  const kotakBidang = (k: (typeof bidang)[number]) => (
-    <div key={k.kunci}>
-      <span className={LABEL}>{k.label}</span>
-      {ubah ? (
-        <>
-          <textarea
-            aria-label={k.label}
-            value={draf[k.kunci] ?? ''}
-            rows={k.baris}
-            onChange={(e) => (setGalatServer(null), setDraf({ ...draf, [k.kunci]: e.target.value }))}
-            className={`${KOTAK} font-mono text-isi ${galat[k.kunci] ? '!border-rose-600' : ''}`}
-          />
-          {galat[k.kunci] && <p className="m-0 mt-1 text-meta text-jendela-merah">{galat[k.kunci]}</p>}
-        </>
-      ) : (
-        <div className={`${KOTAK} whitespace-pre-wrap`} data-bidang={k.kunci}>
-          <TeksBerpenanda jenis={jenis} teks={tampil[k.kunci] ?? ''} />
-        </div>
-      )}
-    </div>
-  );
-
   return (
-    <section className="flex flex-col gap-4 rounded-xl border border-jendela-garis-kepala bg-white px-6 py-5 shadow">
-      {/* HRD biasa (putaran 3, mockup TemplateHrdBiasa): kotak bergembok yang sama dengan jenis admin lain. */}
-      {!bolehUbah && <KotakHanyaAdmin />}
-      <div className="flex items-start gap-3">
-        <div className="flex-1">
-          <p className="m-0 text-meta text-jendela-abu">Template pesan → Surat internal</p>
-          <h2 className="m-0 mt-1 font-sans text-[18px] font-semibold text-jendela-teks">{surat.judul}</h2>
-          <p className="m-0 mt-1 text-isi text-jendela-abu">{surat.ket}</p>
+    <>
+      <Kartu className="flex flex-col gap-3.5 p-5">
+        {!bolehUbah && <KotakHanyaAdmin />}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className={KELAS_JUDUL_BAGIAN_S05}>Surat internal — {surat.judul}</h2>
+          <span className="flex items-center gap-2">
+            {daftarVersi.length > 1 && (
+              <SaklarSegmen
+                label="Versi surat"
+                nilai={versiKunci}
+                onPilih={(k) => (setVersiKunci(k), setKabar(null))}
+                pilihan={daftarVersi.map((v) => ({ kunci: v.kunci, teks: v.label }))}
+              />
+            )}
+            <Lencana nada="hijau">Email</Lencana>
+          </span>
         </div>
-        {bolehUbah && !ubah && (
-          <button
-            type="button"
-            onClick={() => (setDraf(berlaku), setUbah(true))}
-            className="rounded-lg border border-jendela-garis-tutup bg-white px-3 py-1.5 text-isi text-jendela-teks transition hover:bg-jendela-latar"
-          >
-            Ubah surat
-          </button>
+        <p className="-mt-1.5 text-isi text-jendela-abu">{surat.ket}</p>
+
+        <label className="block">
+          <span className={labelBagian}>Perihal email</span>
+          {bolehUbah ? (
+            <input
+              aria-label="Perihal email"
+              value={draf[versi.perihal] ?? ''}
+              onChange={(e) => (setKabar(null), setDraf({ ...draf, [versi.perihal]: e.target.value }))}
+              className={`${KELAS_ISIAN} mt-1.5 w-full`}
+            />
+          ) : (
+            <div className={`${KELAS_ISIAN} mt-1.5 w-full`}>
+              <TeksBerpenanda jenis={jenis} teks={berlaku[versi.perihal] ?? ''} />
+            </div>
+          )}
+        </label>
+
+        {bolehUbah ? (
+          <>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-meta text-tinta-redup">Sisipkan:</span>
+              {penanda.map((p) => (
+                <button
+                  key={p.kunci}
+                  type="button"
+                  title={p.keterangan}
+                  data-wajib={p.wajib ? '1' : undefined}
+                  // Fokus tetap di penyunting, supaya chip masuk di posisi kursor.
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => kotak.current?.sisipkanPenanda(p.kunci)}
+                  className={p.wajib ? CHIP_WAJIB : CHIP_BIASA}
+                >
+                  {`{{${p.kunci}}}`}
+                </button>
+              ))}
+            </div>
+            <PenyuntingPesan
+              key={`${jenis}|${versi.kunci}`}
+              ref={kotak}
+              label="Isi surat"
+              nilai={draf[versi.isi] ?? ''}
+              ubah={(teks) => (setKabar(null), setDraf((d) => ({ ...d, [versi.isi]: teks })))}
+              baris={Math.min(22, Math.max(10, (draf[versi.isi] ?? '').split('\n').length + 2))}
+              keteranganGaya="Tebal & miring ikut terkirim di email."
+            />
+          </>
+        ) : (
+          <div className="whitespace-pre-wrap rounded-lg border border-zinc-300 bg-white px-2.5 py-2 text-isi leading-5 text-tinta" data-isi-surat>
+            <TeksBerpenanda jenis={jenis} teks={berlaku[versi.isi] ?? ''} />
+          </div>
         )}
-      </div>
-      {kecil.length > 1 ? <div className="grid grid-cols-2 gap-x-4 gap-y-2">{kecil.map(kotakBidang)}</div> : kecil.map(kotakBidang)}
-      {bidang.filter((b) => b.kunci === 'isi').map(kotakBidang)}
-      <div className="flex flex-col gap-1.5 text-isi text-zinc-700">
-        <span className={LABEL}>Penanda</span>
-        {PENANDA_SURAT[jenis].map((p, i, semua) => {
-          // Mockup SuratHasil: {{kandidat}} & {{nama_user}} satu baris, dipisah " · ".
-          if (jenis === 'HASIL_KE_USER' && p.kunci === 'nama_user') return null;
-          const ikut = jenis === 'HASIL_KE_USER' && p.kunci === 'kandidat' ? semua.find((x) => x.kunci === 'nama_user') : null;
-          return (
-            <span key={p.kunci} data-urut={i}>
-              <span className={p.wajib ? PK : PN}>{`{{${p.kunci}}}`}</span>{' '}
-              {p.wajib ? (
-                <>
-                  <strong className="font-semibold">{p.terkunci ? 'wajib, isinya terkunci' : 'wajib'}</strong> — {p.keterangan}
-                </>
-              ) : (
-                p.keterangan
-              )}
-              {ikut && (
-                <>
-                  {' · '}
-                  <span className={PN}>{`{{${ikut.kunci}}}`}</span> {ikut.keterangan}
-                </>
-              )}
-            </span>
-          );
-        })}
-        {jenis === 'PEMBATALAN_INTERVIEW' && <span>Alasan kandidat keluar sengaja tidak punya penanda: itu catatan internal HRD.</span>}
-      </div>
-      <div>
-        <span className={LABEL}>{surat.contoh}</span>
-        <div className="whitespace-pre-line rounded-lg bg-zinc-100 px-4 py-3 text-isi leading-relaxed text-zinc-700">{contoh}</div>
-      </div>
-      {ubah ? (
-        <div className="-mx-6 -mb-5 flex items-center gap-3 border-t border-jendela-garis-kepala bg-zinc-50 px-6 py-3">
-          <span className="flex-1 text-meta text-jendela-merah">{galatServer}</span>
-          <button
-            type="button"
-            onClick={() => (setUbah(false), setGalatServer(null))}
-            disabled={sedang}
-            className="rounded-lg border border-zinc-300 bg-white px-4 py-[9px] text-isi text-jendela-teks transition hover:bg-zinc-50"
-          >
-            Batal
-          </button>
-          <button
-            type="button"
-            onClick={() => void simpan()}
-            disabled={sedang || !cek.ok}
-            className="rounded-lg bg-jendela-hijau px-4 py-[9px] text-isi font-semibold text-white transition hover:bg-jendela-hijau-sentuh disabled:cursor-not-allowed disabled:opacity-45"
-          >
-            {sedang ? 'Menyimpan…' : 'Simpan'}
-          </button>
+        <p className="-mt-1.5 text-meta text-jendela-abu">
+          Penanda kuning wajib ada; isinya disusun aplikasi ({ISI_WAJIB[jenis]}) dan tidak bisa diubah dari sini.
+        </p>
+
+        {bolehUbah && (
+          <>
+            <div>
+              <p className={labelBagian}>Pemeriksaan sebelum disimpan</p>
+              <ul className="mt-1.5 space-y-1.5">
+                {iniVersi.terpenuhi.map((m) => (
+                  <li key={`v${m}`} className="flex gap-2.5 px-3 py-1 text-isi text-tinta">
+                    <span aria-hidden="true" className="font-bold text-brand-600">
+                      ✓
+                    </span>
+                    {/* Ada masalah: cukup "{{x}} ada." (mockup SuratInternalPenanda). */}
+                    <span>
+                      <KalimatPenanda teks={masalah > 0 ? `${m.split(' — ')[0]}.` : m} />
+                    </span>
+                  </li>
+                ))}
+                {iniVersi.tolak.map((m) => (
+                  <li key={`x${m}`} className="flex gap-2.5 rounded-xl bg-rose-50 px-3 py-2 text-isi text-rose-800">
+                    <span aria-hidden="true" className="font-bold">
+                      ✕
+                    </span>
+                    <span>
+                      <KalimatPenanda teks={m} /> <strong>Tidak bisa disimpan</strong> sampai dibetulkan.
+                    </span>
+                  </li>
+                ))}
+                {versiLain.map((v) => (
+                  <li key={`l${v.kunci}`} className="flex gap-2.5 rounded-xl bg-rose-50 px-3 py-2 text-isi text-rose-800">
+                    <span aria-hidden="true" className="font-bold">
+                      ✕
+                    </span>
+                    <span>
+                      Versi &ldquo;{v.label}&rdquo; juga perlu dibetulkan ({cek.perVersi[v.kunci].tolak.length} masalah). <strong>Tidak bisa disimpan</strong>{' '}
+                      sampai dibetulkan.
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            {kabar && (
+              <p className={`rounded-xl px-3 py-2 text-meta ${kabar.ok ? 'bg-brand-50 text-brand-800' : 'bg-rose-50 text-rose-800'}`} role="status">
+                {kabar.teks}
+              </p>
+            )}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-100 pt-3">
+              <div className="text-meta text-jendela-abu">
+                <p className="m-0">{masalah + versiLain.length > 0 ? `${masalah + versiLain.length} masalah` : 'Lolos pemeriksaan'}</p>
+                <p className="m-0">{isi.terakhir ? `Terakhir diubah ${isi.terakhir}` : 'Bawaan aplikasi — belum pernah diubah.'}</p>
+              </div>
+              <button
+                type="button"
+                disabled={sedang || !cek.ok || (Boolean(isi.template) && !berubah)}
+                onClick={() => void simpan()}
+                className={kelasTombol('utama')}
+              >
+                {sedang ? 'Menyimpan…' : 'Simpan'}
+              </button>
+            </div>
+          </>
+        )}
+        {!bolehUbah && (
+          <p className="m-0 text-meta text-jendela-abu">{isi.terakhir ? `Terakhir diubah ${isi.terakhir}` : 'Bawaan aplikasi — belum pernah diubah.'}</p>
+        )}
+      </Kartu>
+
+      <Kartu className="flex flex-col gap-2.5 p-5">
+        <p className={labelBagian}>{surat.pratinjau}</p>
+        <p className="m-0 text-isi">
+          <span className="text-jendela-abu">Perihal:</span> <strong className="font-semibold">{contoh.perihal || '—'}</strong>
+        </p>
+        <div className="whitespace-pre-line rounded-lg bg-zinc-100 px-4 py-3 text-isi leading-relaxed text-zinc-700">
+          {contoh.teks ? <TeksBerformat teks={contoh.teks} /> : '—'}
         </div>
-      ) : (
-        <p className="m-0 text-meta text-jendela-abu">{isi.terakhir ? `Terakhir diubah ${isi.terakhir}` : 'Bawaan aplikasi — belum pernah diubah.'}</p>
-      )}
-    </section>
+        <p className="m-0 text-meta text-jendela-abu">{surat.catatanPratinjau}</p>
+      </Kartu>
+    </>
   );
 }

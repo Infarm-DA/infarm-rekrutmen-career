@@ -1,7 +1,8 @@
 /**
- * Template pesan → Surat internal (3 Desember 2026, mockup
- * `mockup-fitur-berikutnya/SuratJadwal`, `SuratBatal`, `SuratHasil`). MURNI —
- * dipakai mailer, layar Template pesan, route penyimpan, dan `cek:surat`.
+ * Template pesan → Surat internal (3 Desember 2026; tampilan penyunting template
+ * putaran 4, mockup `mockup-fitur-berikutnya/SuratInternalTemplate` &
+ * `SuratInternalPenanda`). MURNI — dipakai mailer, layar Template pesan, route
+ * penyimpan, dan `cek:surat`.
  *
  * Tiga surat yang TIDAK ke kandidat: jadwal interview untuk penilai & HRD,
  * pembatalan interview, dan hasil tes ke user. Bunyi BAWAAN = template di bawah,
@@ -9,16 +10,20 @@
  * ini (dikunci `cek:surat` terhadap salinan beku fungsi lama di
  * `scripts/_surat-internal-lama.ts`). Template belum disimpan admin = bawaan.
  *
- * Penanda HIJAU diisi aplikasi; penanda KUNING wajib (tidak boleh hilang) dan
- * isinya disusun kode — di situlah kalimat keamanan dikunci ("Mohon tidak
- * diteruskan…", cara membaca angka). Alasan kandidat keluar sengaja tidak punya
- * penanda.
+ * Penanda WAJIB (tombol kuning di "Sisipkan:") tidak boleh hilang; isinya disusun
+ * kode — di situlah kalimat keamanan dikunci ("Mohon tidak diteruskan…", cara
+ * membaca angka). Alasan kandidat keluar sengaja tidak punya penanda.
  *
  * ATURAN RENDER (satu-satunya): teks template apa adanya; setiap {{penanda}}
  * diganti isinya; baris yang HANYA berisi satu penanda yang isinya kosong dibuang
  * beserta satu baris kosong sesudahnya; spasi di ujung setiap baris dibuang.
  * {{jadwal_lama}} berisi baris baru di depannya ("\nJadwal sebelumnya: …."), jadi ia
  * selalu tampil di baris sendiri.
+ *
+ * TEBAL & MIRING: `*tebal*` / `_miring_` di surat internal sudah diubah jadi
+ * `<strong>`/`<em>` oleh `suratHtml()` (pengurai yang sama dengan email kandidat),
+ * dan dibuang dari bagian teks polos oleh `tanpaFormat()`. Tautan dilewati utuh
+ * (`POLA_TAUTAN`), jadi garis bawah di dalam link tidak pernah dibaca sebagai miring.
  */
 
 export const JENIS_SURAT_INTERNAL = ['JADWAL_INTERNAL', 'PEMBATALAN_INTERVIEW', 'HASIL_KE_USER'] as const;
@@ -28,46 +33,66 @@ export function jenisSuratInternal(v: unknown): v is JenisSuratInternal {
   return typeof v === 'string' && (JENIS_SURAT_INTERNAL as readonly string[]).includes(v);
 }
 
-export type BidangSurat = 'perihal' | 'perihalBaru' | 'perihalBerubah' | 'pembukaBaru' | 'pembukaBerubah' | 'isi';
+export type BidangSurat = 'perihal' | 'isi' | 'perihalBaru' | 'isiBaru' | 'perihalBerubah' | 'isiBerubah';
 
-/** Isi template: bidang → teks. Jadwal punya 5 bidang, dua lainnya `perihal` + `isi`. */
+/** Isi template: bidang → teks. Jadwal = dua versi (baru/berubah), masing-masing perihal + isi LENGKAP. */
 export type TemplateSurat = Partial<Record<BidangSurat, string>>;
 
-export const BIDANG: Record<JenisSuratInternal, { kunci: BidangSurat; label: string; baris: number }[]> = {
+export type KunciVersiSurat = 'baru' | 'berubah' | 'satu';
+export type VersiSurat = { kunci: KunciVersiSurat; label: string; perihal: BidangSurat; isi: BidangSurat; penanda: string[] };
+
+/**
+ * Versi tiap surat: Jadwal punya saklar "Jadwal baru | Jadwal berubah" — setiap versi
+ * perihal + isi lengkap sendiri, menggantikan 4 kotak perihal/pembuka + 1 isi.
+ * Pembatalan & Hasil: satu versi. `penanda` = urutan tombol "Sisipkan:" (mockup).
+ */
+export const VERSI_SURAT: Record<JenisSuratInternal, VersiSurat[]> = {
   JADWAL_INTERNAL: [
-    { kunci: 'perihalBaru', label: 'Perihal — jadwal baru', baris: 1 },
-    { kunci: 'perihalBerubah', label: 'Perihal — jadwal berubah', baris: 1 },
-    { kunci: 'pembukaBaru', label: 'Kalimat pembuka — jadwal baru', baris: 2 },
-    { kunci: 'pembukaBerubah', label: 'Kalimat pembuka — jadwal berubah', baris: 2 },
-    { kunci: 'isi', label: 'Isi (sesudah kalimat pembuka)', baris: 10 },
+    { kunci: 'baru', label: 'Jadwal baru', perihal: 'perihalBaru', isi: 'isiBaru', penanda: ['kandidat', 'kabar_kandidat', 'catatan', 'rincian', 'tautan_lembar'] },
+    {
+      kunci: 'berubah',
+      label: 'Jadwal berubah',
+      perihal: 'perihalBerubah',
+      isi: 'isiBerubah',
+      penanda: ['kandidat', 'kabar_kandidat', 'jadwal_lama', 'catatan', 'rincian', 'tautan_lembar'],
+    },
   ],
-  PEMBATALAN_INTERVIEW: [
-    { kunci: 'perihal', label: 'Perihal', baris: 1 },
-    { kunci: 'isi', label: 'Isi', baris: 6 },
-  ],
+  PEMBATALAN_INTERVIEW: [{ kunci: 'satu', label: 'Pembatalan interview', perihal: 'perihal', isi: 'isi', penanda: ['kandidat', 'rincian'] }],
   HASIL_KE_USER: [
-    { kunci: 'perihal', label: 'Perihal', baris: 1 },
-    { kunci: 'isi', label: 'Isi', baris: 14 },
+    {
+      kunci: 'satu',
+      label: 'Hasil tes ke user',
+      perihal: 'perihal',
+      isi: 'isi',
+      penanda: ['kandidat', 'nama_user', 'daftar_hasil', 'tautan', 'peringatan', 'kalimat_rahasia'],
+    },
   ],
 };
 
+/** Lanjutan surat jadwal sesudah kalimat pembukanya — sama untuk kedua versi bawaan. */
+const LANJUT_JADWAL = [
+  '{{rincian}}',
+  '',
+  '{{catatan}}',
+  '',
+  '{{tautan_lembar}}',
+  '',
+  'Jadwalnya terlampir sebagai undangan kalender. Tambahkan ke kalender Anda lewat tombol di atas pesan ini.',
+  '',
+  'Kalau berhalangan, segera kabari tim rekrutmen supaya dijadwalkan ulang.',
+].join('\n');
+
+/**
+ * BAWAAN = bunyi surat sebelum fitur ini. Isi jadwal = kalimat pembuka lama + baris
+ * kosong + isi lama: aturan render bekerja per baris, jadi hasilnya sama byte demi byte
+ * dengan pembuka & isi yang dulu dirender terpisah lalu digabung "\n\n" (`cek:surat`).
+ */
 export const BAWAAN_SURAT: Record<JenisSuratInternal, TemplateSurat> = {
   JADWAL_INTERNAL: {
     perihalBaru: 'Jadwal interview: {{kandidat}}',
+    isiBaru: `Anda dijadwalkan mengikuti interview berikut. {{kabar_kandidat}}\n\n${LANJUT_JADWAL}`,
     perihalBerubah: 'Perubahan jadwal interview: {{kandidat}}',
-    pembukaBaru: 'Anda dijadwalkan mengikuti interview berikut. {{kabar_kandidat}}',
-    pembukaBerubah: 'Jadwal interview berikut berubah. {{kabar_kandidat}} {{jadwal_lama}}',
-    isi: [
-      '{{rincian}}',
-      '',
-      '{{catatan}}',
-      '',
-      '{{tautan_lembar}}',
-      '',
-      'Jadwalnya terlampir sebagai undangan kalender. Tambahkan ke kalender Anda lewat tombol di atas pesan ini.',
-      '',
-      'Kalau berhalangan, segera kabari tim rekrutmen supaya dijadwalkan ulang.',
-    ].join('\n'),
+    isiBerubah: `Jadwal interview berikut berubah. {{kabar_kandidat}} {{jadwal_lama}}\n\n${LANJUT_JADWAL}`,
   },
   PEMBATALAN_INTERVIEW: {
     perihal: 'Interview dibatalkan: {{kandidat}}',
@@ -100,10 +125,12 @@ export const BAWAAN_SURAT: Record<JenisSuratInternal, TemplateSurat> = {
   },
 };
 
-/** `terkunci` = isi penanda wajib yang memuat kalimat keamanan (legenda: "wajib, isinya terkunci"). */
-export type Penanda = { kunci: string; wajib: boolean; terkunci?: boolean; keterangan: string };
+/**
+ * `keterangan` = tooltip tombol di "Sisipkan:". Penanda WAJIB membawa dua kalimat
+ * pemeriksaan: `ada` ("{{x}} ada — …") dan `hilang` ("{{x}} hilang — …").
+ */
+export type Penanda = { kunci: string; wajib: boolean; keterangan: string; ada?: string; hilang?: string };
 
-/** Penanda per surat — urutan & kalimat = legenda mockup. Wajib = kuning (isinya terkunci). */
 export const PENANDA_SURAT: Record<JenisSuratInternal, Penanda[]> = {
   JADWAL_INTERNAL: [
     { kunci: 'kandidat', wajib: false, keterangan: 'nama kandidat' },
@@ -114,17 +141,30 @@ export const PENANDA_SURAT: Record<JenisSuratInternal, Penanda[]> = {
     },
     { kunci: 'jadwal_lama', wajib: false, keterangan: '"Jadwal sebelumnya: …" (hanya surat perubahan)' },
     { kunci: 'catatan', wajib: false, keterangan: 'catatan jadwal, kosong kalau tidak ada' },
-    { kunci: 'rincian', wajib: true, keterangan: 'Kandidat, Posisi, Hari & waktu, Durasi, Tempat, Pewawancara' },
+    {
+      kunci: 'rincian',
+      wajib: true,
+      keterangan: 'wajib — Kandidat, Posisi, Hari & waktu, Durasi, Tempat, Pewawancara',
+      ada: 'Kandidat, Posisi, Hari & waktu, Durasi, Tempat, Pewawancara disusun aplikasi.',
+      hilang: 'tanpa penanda ini surat tidak memuat jadwal interview.',
+    },
     {
       kunci: 'tautan_lembar',
       wajib: true,
-      terkunci: true,
-      keterangan: 'tautan Lembar milik penilai itu + "Mohon tidak diteruskan kepada orang lain." (kotak HRD: tautan dashboard)',
+      keterangan: 'wajib, isinya disusun aplikasi — tautan Lembar milik penilai itu + "Mohon tidak diteruskan kepada orang lain." (kotak HRD: tautan dashboard)',
+      ada: 'tautan Lembar milik penilai + "Mohon tidak diteruskan kepada orang lain." (kotak HRD: tautan dashboard).',
+      hilang: 'tanpa penanda ini penilai tidak menerima tautan Lembar.',
     },
   ],
   PEMBATALAN_INTERVIEW: [
     { kunci: 'kandidat', wajib: false, keterangan: 'nama kandidat' },
-    { kunci: 'rincian', wajib: true, keterangan: 'Kandidat, Posisi, Jadwal semula, Tempat' },
+    {
+      kunci: 'rincian',
+      wajib: true,
+      keterangan: 'wajib — Kandidat, Posisi, Jadwal semula, Tempat',
+      ada: 'Kandidat, Posisi, Jadwal semula, Tempat disusun aplikasi.',
+      hilang: 'tanpa penanda ini penerima tidak tahu interview mana yang dibatalkan.',
+    },
   ],
   HASIL_KE_USER: [
     { kunci: 'kandidat', wajib: false, keterangan: 'nama kandidat' },
@@ -132,26 +172,33 @@ export const PENANDA_SURAT: Record<JenisSuratInternal, Penanda[]> = {
     {
       kunci: 'daftar_hasil',
       wajib: true,
-      keterangan: '"Berikut hasil tes kandidat … untuk posisi …:" + daftar bagian (atau "Ada hasil tambahan …" untuk kiriman susulan)',
+      keterangan: 'wajib — "Berikut hasil tes kandidat … untuk posisi …:" + daftar bagian (atau "Ada hasil tambahan …" untuk kiriman susulan)',
+      ada: '"Berikut hasil tes kandidat …" + daftar bagian disusun aplikasi (kiriman susulan: "Ada hasil tambahan …").',
+      hilang: 'tanpa penanda ini user tidak tahu hasil apa yang dikirim.',
     },
-    { kunci: 'tautan', wajib: true, keterangan: 'link /u, "bisa dibuka langsung tanpa login", dan masa berlakunya' },
-    { kunci: 'peringatan', wajib: true, terkunci: true, keterangan: 'cara membaca angka (ipsatif, pengecualian CFIT)' },
+    {
+      kunci: 'tautan',
+      wajib: true,
+      keterangan: 'wajib — link /u, "bisa dibuka langsung tanpa login", dan masa berlakunya',
+      ada: 'link /u, "bisa dibuka langsung tanpa login", dan masa berlakunya.',
+      hilang: 'tanpa penanda ini user tidak menerima link hasil.',
+    },
+    {
+      kunci: 'peringatan',
+      wajib: true,
+      keterangan: 'wajib, isinya disusun aplikasi — cara membaca angka (ipsatif, pengecualian CFIT)',
+      ada: 'cara membaca angka (ipsatif, pengecualian CFIT) disusun aplikasi.',
+      hilang: 'tanpa penanda ini cara membaca angka tidak ikut terkirim.',
+    },
     {
       kunci: 'kalimat_rahasia',
       wajib: true,
-      terkunci: true,
-      keterangan: '"Link ini berisi data pribadi pelamar dan khusus untuk Bapak/Ibu. Mohon tidak diteruskan kepada orang lain."',
+      keterangan: 'wajib, isinya disusun aplikasi — "Link ini berisi data pribadi pelamar dan khusus untuk Bapak/Ibu. Mohon tidak diteruskan kepada orang lain."',
+      ada: '"Link ini berisi data pribadi pelamar … Mohon tidak diteruskan kepada orang lain."',
+      hilang: 'tanpa penanda ini kalimat "Mohon tidak diteruskan" tidak ikut terkirim.',
     },
   ],
 };
-
-/** Penanda yang boleh dipakai per bidang. Penanda wajib hanya di `isi`. */
-function penandaBoleh(jenis: JenisSuratInternal, bidang: BidangSurat): string[] {
-  if (bidang === 'perihal' || bidang === 'perihalBaru' || bidang === 'perihalBerubah') return ['kandidat'];
-  if (bidang === 'pembukaBaru') return ['kandidat', 'kabar_kandidat'];
-  if (bidang === 'pembukaBerubah') return ['kandidat', 'kabar_kandidat', 'jadwal_lama'];
-  return PENANDA_SURAT[jenis].map((p) => p.kunci);
-}
 
 export const KALIMAT_RAHASIA = 'Link ini berisi data pribadi pelamar dan khusus untuk Bapak/Ibu. Mohon tidak diteruskan kepada orang lain.';
 export const KALIMAT_LEMBAR =
@@ -196,44 +243,49 @@ export function renderSurat(template: string, nilai: Record<string, string>): st
 export const BATAS_PERIHAL = 300;
 export const BATAS_ISI = 6000;
 
+export type PeriksaVersi = { tolak: string[]; terpenuhi: string[] };
+
 /**
- * Pemeriksa template — SATU untuk layar & route. Ditolak: bidang kosong, terlalu
- * panjang, penanda tak dikenal / di bidang yang salah, penanda WAJIB hilang atau
- * lebih dari sekali.
+ * Pemeriksa template — SATU untuk layar & route. Per versi: `tolak` (baris merah,
+ * Simpan mati) dan `terpenuhi` (✓ per penanda wajib). Ditolak: perihal/isi kosong,
+ * perihal lebih dari satu baris, terlalu panjang, penanda tak dikenal / bukan milik
+ * versi itu, penanda WAJIB hilang atau lebih dari sekali.
  */
-export function periksaTemplateSurat(jenis: JenisSuratInternal, t: TemplateSurat): { ok: true; nilai: TemplateSurat } | { ok: false; galat: Partial<Record<BidangSurat, string>> } {
-  const galat: Partial<Record<BidangSurat, string>> = {};
+export function periksaTemplateSurat(
+  jenis: JenisSuratInternal,
+  t: TemplateSurat,
+): { ok: boolean; nilai: TemplateSurat; perVersi: Record<string, PeriksaVersi>; tolak: string[] } {
   const nilai: TemplateSurat = {};
-  for (const { kunci, label } of BIDANG[jenis]) {
-    const isi = (t[kunci] ?? '').replace(/\r\n/g, '\n');
-    const rapi = kunci === 'isi' ? isi.replace(/\s+$/, '') : isi.trim();
-    nilai[kunci] = rapi;
-    const perihal = kunci !== 'isi' && !kunci.startsWith('pembuka');
-    if (!rapi) {
-      galat[kunci] = `${label} tidak boleh kosong.`;
-      continue;
+  const perVersi: Record<string, PeriksaVersi> = {};
+  const semua: string[] = [];
+  const banyak = VERSI_SURAT[jenis].length > 1;
+  for (const v of VERSI_SURAT[jenis]) {
+    const tolak: string[] = [];
+    const terpenuhi: string[] = [];
+    const perihal = (t[v.perihal] ?? '').replace(/\r\n/g, '\n').trim();
+    const isi = (t[v.isi] ?? '').replace(/\r\n/g, '\n').replace(/\s+$/, '');
+    nilai[v.perihal] = perihal;
+    nilai[v.isi] = isi;
+    if (!perihal) tolak.push('Perihal email tidak boleh kosong.');
+    else if (perihal.includes('\n')) tolak.push('Perihal email harus satu baris.');
+    else if (perihal.length > BATAS_PERIHAL) tolak.push(`Perihal email paling panjang ${BATAS_PERIHAL} huruf.`);
+    const asingPerihal = [...new Set([...perihal.matchAll(POLA)].map((m) => m[1]).filter((k) => k !== 'kandidat'))];
+    if (asingPerihal.length) tolak.push(`Penanda ${asingPerihal.map((k) => `{{${k}}}`).join(', ')} tidak bisa dipakai di perihal.`);
+    if (!isi.trim()) tolak.push('Isi surat tidak boleh kosong.');
+    else if (isi.length > BATAS_ISI) tolak.push(`Isi surat paling panjang ${BATAS_ISI} huruf.`);
+    const dipakai = [...isi.matchAll(POLA)].map((m) => m[1]);
+    const asing = [...new Set(dipakai.filter((k) => !v.penanda.includes(k)))];
+    if (asing.length) tolak.push(`Penanda ${asing.map((k) => `{{${k}}}`).join(', ')} tidak bisa dipakai di surat ini.`);
+    for (const p of PENANDA_SURAT[jenis].filter((x) => x.wajib && v.penanda.includes(x.kunci))) {
+      const n = dipakai.filter((k) => k === p.kunci).length;
+      if (n === 0) tolak.push(`{{${p.kunci}}} hilang — ${p.hilang} Sisipkan lagi di tempatnya.`);
+      else if (n > 1) tolak.push(`{{${p.kunci}}} dipakai lebih dari sekali — hapus salah satunya.`);
+      else terpenuhi.push(`{{${p.kunci}}} ada — ${p.ada}`);
     }
-    if (perihal && rapi.includes('\n')) galat[kunci] = 'Perihal harus satu baris.';
-    else if (rapi.length > (perihal ? BATAS_PERIHAL : BATAS_ISI)) galat[kunci] = `Paling panjang ${perihal ? BATAS_PERIHAL : BATAS_ISI} huruf.`;
-    const boleh = penandaBoleh(jenis, kunci);
-    const dipakai = [...rapi.matchAll(POLA)].map((m) => m[1]);
-    const asing = [...new Set(dipakai.filter((k) => !boleh.includes(k)))];
-    if (asing.length && !galat[kunci]) galat[kunci] = `Penanda ${asing.map((k) => `{{${k}}}`).join(', ')} tidak bisa dipakai di sini.`;
-    if (kunci === 'isi' && !galat[kunci]) {
-      for (const p of PENANDA_SURAT[jenis].filter((x) => x.wajib)) {
-        const n = dipakai.filter((k) => k === p.kunci).length;
-        if (n === 0) {
-          galat[kunci] = `Penanda {{${p.kunci}}} wajib ada — isinya disusun aplikasi.`;
-          break;
-        }
-        if (n > 1) {
-          galat[kunci] = `Penanda {{${p.kunci}}} hanya boleh sekali.`;
-          break;
-        }
-      }
-    }
+    perVersi[v.kunci] = { tolak, terpenuhi };
+    semua.push(...tolak.map((m) => (banyak ? `${v.label}: ${m}` : m)));
   }
-  return Object.keys(galat).length ? { ok: false, galat } : { ok: true, nilai };
+  return { ok: semua.length === 0, nilai, perVersi, tolak: semua };
 }
 
 /** Isi kolom `template_kiriman.isi` (JSON) → template; rusak / tidak lolos pemeriksa → null (= bawaan). */
@@ -242,7 +294,7 @@ export function bacaTemplateSurat(jenis: JenisSuratInternal, isi: string | null 
   try {
     const o = JSON.parse(isi) as Record<string, unknown>;
     const t: TemplateSurat = {};
-    for (const { kunci } of BIDANG[jenis]) t[kunci] = typeof o[kunci] === 'string' ? (o[kunci] as string) : '';
+    for (const v of VERSI_SURAT[jenis]) for (const k of [v.perihal, v.isi]) t[k] = typeof o[k] === 'string' ? (o[k] as string) : '';
     const p = periksaTemplateSurat(jenis, t);
     return p.ok ? p.nilai : null;
   } catch {
@@ -295,10 +347,9 @@ export function susunSuratJadwal(d: DataJadwal, template: TemplateSurat | null):
     rincian,
     tautan_lembar: d.tautan.join('\n'),
   };
-  const pembuka = renderSurat((d.perubahan ? t.pembukaBerubah : t.pembukaBaru) ?? '', nilai);
   return {
     perihal: renderSurat((d.perubahan ? t.perihalBerubah : t.perihalBaru) ?? '', nilai),
-    teks: `${pembuka}\n\n${renderSurat(t.isi ?? '', nilai)}`,
+    teks: renderSurat((d.perubahan ? t.isiBerubah : t.isiBaru) ?? '', nilai),
   };
 }
 

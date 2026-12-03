@@ -149,7 +149,7 @@ test('2 · 3 · 4 · HRD biasa: Template pesan baca saja + 403 semua aksi; presc
   }
   await p.goto('/hrd/template-pesan?tab=surat-internal');
   await expect(p.getByText('Hanya admin yang bisa mengubah template ini.')).toBeVisible();
-  await expect(p.getByRole('button', { name: 'Ubah surat' })).toHaveCount(0);
+  await expect(p.getByText('Sisipkan:')).toHaveCount(0);
 
   // 3 · Route: semua aksi penyimpan template non-prescreening → 403.
   for (const jenis of ['PSIKOTES', 'UJIAN', 'PENOLAKAN', 'UNDANGAN_INTERVIEW']) {

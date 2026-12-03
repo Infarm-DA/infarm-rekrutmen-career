@@ -18,6 +18,7 @@
  *      benar-benar harus dikerjakan penerimanya.
  */
 
+import { readFileSync } from 'node:fs';
 import { LOGO_PRODUKSI, logoBawaan, suratHtml } from '../src/lib/surat-html';
 import { PENUTUP_INTERVIEW, rapikanTemplateInterviewLama, suratUndanganInterview } from '../src/lib/surat-interview';
 import { formatKeHtml, susunFormat, tanpaFormat, uraiFormat } from '../src/lib/format-pesan';
@@ -35,6 +36,7 @@ import {
   susunSuratBatal,
   susunSuratHasil,
   susunSuratJadwal,
+  VERSI_SURAT,
 } from '../src/lib/surat-internal';
 import { blokTautanLama, suratBatalLama, suratHasilLama, suratJadwalInternalLama } from './_surat-internal-lama';
 
@@ -407,16 +409,50 @@ console.log('\nSurat internal (3 Desember 2026): tanpa template = surat lama, BY
   const hapus = (t: string | undefined, p: string) => (t ?? '').replace(`{{${p}}}`, '');
   benar('bawaan ketiga surat lolos pemeriksa', JENIS_SURAT_INTERNAL.every((j) => periksaTemplateSurat(j, BAWAAN_SURAT[j]).ok));
   for (const j of JENIS_SURAT_INTERNAL)
-    for (const p of PENANDA_SURAT[j].filter((x) => x.wajib)) {
-      const r = periksaTemplateSurat(j, { ...BAWAAN_SURAT[j], isi: hapus(BAWAAN_SURAT[j].isi, p.kunci) });
-      benar(`${j}: tanpa {{${p.kunci}}} ditolak`, !r.ok && (r.galat.isi ?? '').includes(`{{${p.kunci}}}`));
-    }
+    for (const v of VERSI_SURAT[j])
+      for (const p of PENANDA_SURAT[j].filter((x) => x.wajib && v.penanda.includes(x.kunci))) {
+        const r = periksaTemplateSurat(j, { ...BAWAAN_SURAT[j], [v.isi]: hapus(BAWAAN_SURAT[j][v.isi], p.kunci) });
+        benar(`${j}/${v.kunci}: tanpa {{${p.kunci}}} ditolak (baris merah "hilang")`, !r.ok && r.perVersi[v.kunci].tolak.some((m) => m.startsWith(`{{${p.kunci}}} hilang — `)));
+      }
+  {
+    const r = periksaTemplateSurat('JADWAL_INTERNAL', { ...BAWAAN_SURAT.JADWAL_INTERNAL, isiBerubah: hapus(BAWAAN_SURAT.JADWAL_INTERNAL.isiBerubah, 'tautan_lembar') });
+    benar(
+      'baris merah persis mockup SuratInternalPenanda',
+      r.perVersi.berubah.tolak.includes('{{tautan_lembar}} hilang — tanpa penanda ini penilai tidak menerima tautan Lembar. Sisipkan lagi di tempatnya.'),
+    );
+    benar(
+      'baris ✓ persis mockup SuratInternalTemplate',
+      periksaTemplateSurat('JADWAL_INTERNAL', BAWAAN_SURAT.JADWAL_INTERNAL).perVersi.baru.terpenuhi.join('|') ===
+        '{{rincian}} ada — Kandidat, Posisi, Hari & waktu, Durasi, Tempat, Pewawancara disusun aplikasi.|{{tautan_lembar}} ada — tautan Lembar milik penilai + "Mohon tidak diteruskan kepada orang lain." (kotak HRD: tautan dashboard).',
+    );
+    benar('masalah di versi lain ikut menolak simpan (pesan berawalan nama versi)', !r.ok && r.tolak.length > 0 && r.tolak.every((m) => m.startsWith('Jadwal berubah: ')));
+  }
+  benar('{{jadwal_lama}} hanya di versi "Jadwal berubah"', !periksaTemplateSurat('JADWAL_INTERNAL', { ...BAWAAN_SURAT.JADWAL_INTERNAL, isiBaru: `${BAWAAN_SURAT.JADWAL_INTERNAL.isiBaru} {{jadwal_lama}}` }).ok);
+  benar('perihal hanya boleh {{kandidat}}', !periksaTemplateSurat('PEMBATALAN_INTERVIEW', { ...BAWAAN_SURAT.PEMBATALAN_INTERVIEW, perihal: 'Batal {{rincian}}' }).ok);
+  benar(
+    'bentuk simpanan lama (pembuka terpisah) dibaca sebagai bawaan',
+    bacaTemplateSurat('JADWAL_INTERNAL', JSON.stringify({ perihalBaru: 'a {{kandidat}}', pembukaBaru: 'x', isi: '{{rincian}} {{tautan_lembar}}' })) === null,
+  );
+  {
+    // Tebal & miring: teks template jadi <strong>/<em>; tautan bergaris bawah tetap utuh; teks polos tanpa penanda gaya.
+    const tm = { ...BAWAAN_SURAT.JADWAL_INTERNAL, isiBaru: 'Jadwal *penting* dan _segera_.\n\n{{rincian}}\n\n{{tautan_lembar}}' };
+    const sj = susunSuratJadwal({ ...contohJ, perubahan: false, tautan: ['https://contoh.test/u/a_b_c'] }, tm);
+    const html = suratHtml(sj.teks);
+    benar('tebal & miring template ikut ke HTML email', html.includes('<strong>penting</strong>') && html.includes('<em>segera</em>'));
+    benar('tautan bergaris bawah tidak dibaca miring', html.includes('https://contoh.test/u/a_b_c') && !html.includes('<em>b</em>'));
+    benar('bagian teks polos tanpa penanda gaya', tanpaFormat(sj.teks).startsWith('Jadwal penting dan segera.'));
+  }
+  {
+    const route = readFileSync('src/app/api/hrd/surat-internal/route.ts', 'utf8');
+    const db = readFileSync('src/lib/surat-internal-db.ts', 'utf8');
+    benar('route surat internal: admin saja (cekApiAdmin) & server menolak lewat pemeriksa yang sama', route.includes('cekApiAdmin()') && db.includes('if (!p.ok) throw new SuratInternalError(p.tolak.join'));
+  }
   benar('penanda wajib dua kali ditolak', !periksaTemplateSurat('PEMBATALAN_INTERVIEW', { perihal: 'x', isi: '{{rincian}}\n{{rincian}}' }).ok);
   benar('penanda asing ditolak', !periksaTemplateSurat('PEMBATALAN_INTERVIEW', { perihal: 'x {{alasan}}', isi: '{{rincian}}' }).ok);
   benar('pembatalan: tidak ada penanda alasan', !PENANDA_SURAT.PEMBATALAN_INTERVIEW.some((p) => p.kunci.includes('alasan')));
   benar('perihal kosong ditolak', !periksaTemplateSurat('HASIL_KE_USER', { ...BAWAAN_SURAT.HASIL_KE_USER, perihal: '  ' }).ok);
   // Template diubah: teks baru dipakai, blok tautan & kalimat keamanan tetap dari aplikasi.
-  const ubah = { ...BAWAAN_SURAT.JADWAL_INTERNAL, pembukaBaru: 'Halo, ada interview baru. {{kabar_kandidat}}', isi: '{{rincian}}\n\n{{tautan_lembar}}\n\nTerima kasih.' };
+  const ubah = { ...BAWAAN_SURAT.JADWAL_INTERNAL, isiBaru: 'Halo, ada interview baru. {{kabar_kandidat}}\n\n{{rincian}}\n\n{{tautan_lembar}}\n\nTerima kasih.' };
   const s = susunSuratJadwal({ ...contohJ, perubahan: false, catatan: null }, ubah);
   benar('template diubah: pembuka baru dipakai', s.teks.startsWith('Halo, ada interview baru. Kandidat dikabari tim rekrutmen secara terpisah.\n\nKandidat: Ani'));
   benar('template diubah: kalimat "Mohon tidak diteruskan" tetap ada', s.teks.includes(KALIMAT_LEMBAR) && s.teks.endsWith('Terima kasih.'));

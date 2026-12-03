@@ -31,7 +31,7 @@ export class SuratInternalError extends Error {
 /** Simpan (admin) + catatan SURAT_INTERNAL (sebelum → sesudah), satu transaksi. */
 export async function simpanTemplateSurat(jenis: JenisSuratInternal, isian: TemplateSurat, olehId: string): Promise<void> {
   const p = periksaTemplateSurat(jenis, isian);
-  if (!p.ok) throw new SuratInternalError(Object.values(p.galat).join(' '), 400);
+  if (!p.ok) throw new SuratInternalError(p.tolak.join(' '), 400);
   const isi = JSON.stringify(p.nilai);
   await prisma.$transaction(async (tx) => {
     const lama = await tx.templateKiriman.findUnique({ where: { sasaran: sasaranSurat(jenis) }, select: { isi: true } });

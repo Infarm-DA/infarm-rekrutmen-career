@@ -35,7 +35,7 @@ test('asap Preview: admin — Pengaturan (4 tab), Template pesan → Surat inter
   }
   for (const s of ['jadwal', 'batal', 'hasil']) {
     await p.goto(`/hrd/template-pesan?tab=surat-internal&surat=${s}`);
-    await expect(p.getByRole('button', { name: 'Ubah surat' })).toBeVisible();
+    await expect(p.getByText('Sisipkan:')).toBeVisible();
   }
   await p.goto('/hrd/jadwal-interview');
   await expect(p.getByRole('heading', { name: 'Jadwal interview' })).toBeVisible();

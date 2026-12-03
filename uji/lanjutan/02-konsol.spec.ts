@@ -17,7 +17,7 @@ test('konsol bersih: Pengaturan (Batas waktu, Alasan), Template pesan → Surat 
   }
   for (const s of ['jadwal', 'batal', 'hasil']) {
     await p.goto(`/hrd/template-pesan?tab=surat-internal&surat=${s}`);
-    await expect(p.getByRole('button', { name: 'Ubah surat' })).toBeVisible();
+    await expect(p.getByText('Sisipkan:')).toBeVisible();
     if (s === 'hasil') {
       for (const w of [1440, 1366]) {
         await p.setViewportSize({ width: w, height: 900 });
@@ -27,8 +27,6 @@ test('konsol bersih: Pengaturan (Batas waktu, Alasan), Template pesan → Surat 
       await p.setViewportSize({ width: 1440, height: 900 });
     }
   }
-  await p.getByRole('button', { name: 'Ubah surat' }).click();
-  await p.getByRole('button', { name: 'Batal' }).click();
   await p.goto('/hrd/lamaran?tab=INTERVIEW&cari=Lanjut%20Uji');
   await p.getByRole('row').filter({ hasText: 'Lanjut Uji —' }).first().getByRole('button', { name: /^Atur jadwal/ }).first().click();
   await expect(p.getByRole('dialog').last()).toBeVisible();

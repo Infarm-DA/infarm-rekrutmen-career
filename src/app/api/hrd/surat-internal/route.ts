@@ -15,7 +15,7 @@ export const dynamic = 'force-dynamic';
 const teks = z.string().max(8000).optional();
 const bodySchema = z.object({
   jenis: z.enum(JENIS_SURAT_INTERNAL),
-  template: z.object({ perihal: teks, perihalBaru: teks, perihalBerubah: teks, pembukaBaru: teks, pembukaBerubah: teks, isi: teks }),
+  template: z.object({ perihal: teks, isi: teks, perihalBaru: teks, isiBaru: teks, perihalBerubah: teks, isiBerubah: teks }),
 });
 
 export async function POST(req: Request) {

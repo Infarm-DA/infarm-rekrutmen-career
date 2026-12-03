@@ -133,8 +133,10 @@ export const PenyuntingPesan = forwardRef<
     /** Tinggi minimal dalam baris. */
     baris?: number;
     className?: string;
+    /** Kalimat di bilah gaya — surat internal hanya email (putaran 4). */
+    keteranganGaya?: string;
   }
->(function PenyuntingPesan({ nilai, ubah, label, baris = 10, className = '' }, ref) {
+>(function PenyuntingPesan({ nilai, ubah, label, baris = 10, className = '', keteranganGaya = 'Tebal & miring ikut terkirim di WhatsApp dan email.' }, ref) {
   const kotak = useRef<HTMLDivElement>(null);
   /** Teks terakhir yang KITA kirim — pembeda suntingan sendiri dari nilai baru dari luar. */
   const terakhir = useRef<string | null>(null);
@@ -281,7 +283,7 @@ export const PenyuntingPesan = forwardRef<
         >
           I
         </button>
-        <span className="ml-2 text-meta text-tinta-redup">Tebal &amp; miring ikut terkirim di WhatsApp dan email.</span>
+        <span className="ml-2 text-meta text-tinta-redup">{keteranganGaya}</span>
       </div>
       <div
         ref={kotak}
