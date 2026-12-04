@@ -1210,7 +1210,7 @@ export default function TinjauHasilTes({
           <div className="flex flex-wrap items-center gap-2.5">
             <TanyaKaki
               pertanyaan={`Pindahkan ${hasil.nama} ke ${tujuanTampil}?`}
-              keterangan={tujuanTampil === 'Interview' ? 'Psikotes & tes teknis selesai; tahap tidak bisa dikembalikan.' : 'Tahap tidak bisa dikembalikan. Tidak ada pesan yang dikirim.'}
+              keterangan={hasil.tesTeknisGabung ? 'Psikotes & tes teknis selesai; tahap tidak bisa dikembalikan.' : 'Psikotes selesai; tahap tidak bisa dikembalikan.'}
               labelYa="Ya, pindahkan"
               sedang={sibuk}
               onBatal={() => setTanyaPindah(false)}

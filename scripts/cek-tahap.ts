@@ -2522,7 +2522,7 @@ console.log('\nTombol yang dibuang dari tab Psikotes & Tes teknis (9h butir 2):'
   sesuai('#9: Pindahkan dari Tinjau hasil lewat penegasan di kaki', th.includes('pertanyaan={`Pindahkan ${hasil.nama} ke ${tujuanTampil}?`}') && th.includes("if (await putuskan('INTERVIEW')) setTanyaPindah(false);") && !th.includes("onClick={() => void putuskan('INTERVIEW')}"), true);
   sesuai('T086: kabar sesudahnya menyebut tujuan & belum ada yang dikirim', th.includes('pindah ke tab “${tujuanTampil}”. Belum ada yang dikirim.'), true);
   sesuai('T086: Pindahkan ke Offering tetap ditegaskan (tingkat 1 di kaki, putaran 6)', th.includes('pertanyaan={`Pindahkan ${nama} ke Offering?`}'), true);
-  sesuai('massal Pindahkan (bilah, putaran 6): menyebut psikotes & tes teknis selesai', readFileSync('src/app/hrd/lamaran/LamaranList.tsx', 'utf8').includes('Psikotes & tes teknis selesai; tahap tidak bisa dikembalikan.'), true);
+  sesuai('massal Pindahkan (bilah, putaran 6): menyebut hasil tes selesai & tidak bisa dikembalikan', readFileSync('src/app/hrd/lamaran/LamaranList.tsx', 'utf8').includes('Hasil tesnya selesai; tahap tidak bisa dikembalikan.'), true);
   sesuai('Cabut keputusan sesi gabung ikut mengosongkan lolos tes teknis (kalimat "masih bisa dicabut" tetap benar)', shd.includes("where: { testSessionId: sessionId, jenis: JenisTautan.UJIAN, hasilTinjauan: 'LANJUT' },"), true);
   // Aksi massal tab gabungan: aturan yang sama per baris (keputusanTes dari server) + dilewati beserta sebab.
   const dPending = dasarTidakLolos(L(sesiG({ dataDiri: true, status: 'IN_PROGRESS', attempts: [{ status: 'SUBMITTED' }] }), UJIAN_BELUM), 'PSIKOTES', 'MENUNGGU_KANDIDAT', true);

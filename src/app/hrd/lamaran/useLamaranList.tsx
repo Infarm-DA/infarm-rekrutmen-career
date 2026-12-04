@@ -2620,7 +2620,7 @@ export function useLamaranList(props: PropsLamaranList) {
       return (
         <TanyaBilah
           pertanyaan={jalan.length ? `Pindahkan ${jalan.length} kandidat ke ${keMana}?` : 'Tidak ada kandidat yang bisa dipindahkan.'}
-          keterangan={`${jalan.length ? `${namaRingkas(jalan)}. Psikotes & tes teknis selesai; tahap tidak bisa dikembalikan.` : ''}${teksLewat(lewat.map((l) => l.replace(/: /, ' (') + ')'))}`}
+          keterangan={`${jalan.length ? `${namaRingkas(jalan)}. Hasil tesnya selesai; tahap tidak bisa dikembalikan.` : ''}${teksLewat(lewat.map((l) => l.replace(/: /, ' (') + ')'))}`}
           labelYa={`Ya, pindahkan ${jalan.length}`}
           yaMati={jalan.length === 0}
           onBatal={() => setTanyaKeputusanTes(null)}
