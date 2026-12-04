@@ -130,5 +130,15 @@ benar('route ringkasan-ai ada (GET + POST, semua HRD lewat getApiHrdUser)', /exp
 const th = baca('src/app/hrd/_ui/TinjauHasilTes.tsx');
 benar('Tinjau hasil: tab hanya bila fitur Nyala', /hasil\.aiNyala && hasil\.tes\.length > 0 \? \[\{ kunci: TAB_AI, teks: 'Ringkasan untuk user' \}\]/.test(th));
 
+// K8 (4 Desember 2026): saklar AI "OFF / ON", termasuk kalimat yang menyebutnya.
+console.log('\nSaklar OFF / ON (K8)');
+{
+  const am = baca('src/app/hrd/pengaturan/AiManager.tsx');
+  benar('saklar diapit "OFF" … "ON", bukan Mati/Nyala', /\n\s*OFF\r?\n\s*<button[\s\S]{0,900}role="switch"[\s\S]{0,900}<\/button>\r?\n\s*ON\r?\n/.test(am) && !/\n\s*(Mati|Nyala)\r?\n/.test(am));
+  benar('"Belum bisa ON: …"', am.includes('Belum bisa ON: {data.halangan}') && !am.includes('Belum bisa dinyalakan'));
+  benar('riwayat: "saklar ke ON / OFF"', baca('src/app/hrd/pengaturan/page.tsx').includes("s.nyala ? 'saklar ke ON' : 'saklar ke OFF'"));
+  benar('sebab tidak bisa menyusun: "Fitur AI sedang OFF."', baca('src/lib/ai/ai-db.ts').includes("'Fitur AI sedang OFF.'"));
+}
+
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
 if (gagal > 0) process.exitCode = 1;

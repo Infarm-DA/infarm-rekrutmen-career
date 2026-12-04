@@ -289,7 +289,7 @@ function teksRiwayatAi(sasaran: string, sesudah: unknown): string {
   const bagian = sasaran.split(':').pop();
   switch (bagian) {
     case 'saklar':
-      return s.nyala ? 'menyalakan fitur' : 'mematikan fitur';
+      return s.nyala ? 'saklar ke ON' : 'saklar ke OFF';
     case 'penyedia':
       return `penyedia & model: ${String(s.penyedia)} · ${String(s.model)}`;
     case 'kunci':

@@ -7,7 +7,7 @@ import { awalBulanDepan, bacaUsd, kalimatBiaya, periksaAturan, periksaPrompt, tu
 
 /**
  * Pengaturan → AI (putaran 5) — PERSIS mockup `mockup-fitur-berikutnya/AiPengaturan`.
- * Kartu "Ringkasan psikotes untuk user": saklar Mati/Nyala, Penyedia & model, Kunci API
+ * Kartu "Ringkasan psikotes untuk user": saklar OFF/ON (K8, 4 Desember 2026), Penyedia & model, Kunci API
  * (tersamar, Ganti kunci), Prompt berversi (Lihat & ubah · Riwayat versi), Berkas aturan
  * (Ganti berkas), Batas biaya (bilah; 80% peringatan, 100% berhenti), Uji dengan contoh
  * hasil, kaki "Terakhir diubah". Kartu "Chatbot HRD" redup — Belum tersedia.
@@ -97,7 +97,7 @@ export function AiManager({ data, bolehUbah }: { data: DataAi; bolehUbah: boolea
               <span className="text-jendela-abu">Belum ada penyedia AI</span>
             ) : (
               <>
-                Mati
+                OFF
                 <button
                   type="button"
                   role="switch"
@@ -110,13 +110,13 @@ export function AiManager({ data, bolehUbah }: { data: DataAi; bolehUbah: boolea
                 >
                   <span className={`absolute top-[3px] h-4 w-4 rounded-full bg-white transition-all ${data.nyala ? 'right-[3px]' : 'left-[3px]'}`} />
                 </button>
-                Nyala
+                ON
               </>
             )}
           </span>
         </div>
         {!data.nyala && data.halangan && !belumAdaPenyedia && (
-          <p className="m-0 border-b border-jendela-garis-bagian bg-zinc-50 px-5 py-2 text-meta text-jendela-abu">Belum bisa dinyalakan: {data.halangan}</p>
+          <p className="m-0 border-b border-jendela-garis-bagian bg-zinc-50 px-5 py-2 text-meta text-jendela-abu">Belum bisa ON: {data.halangan}</p>
         )}
         {peringatanBiaya && (
           <p role="status" className="m-0 border-b border-amber-200 bg-amber-50 px-5 py-2.5 text-isi text-amber-800">

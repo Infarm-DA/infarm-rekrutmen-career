@@ -130,7 +130,7 @@ export async function keadaanAi(): Promise<KeadaanAi> {
   const halangan = halanganNyala({ penyedia: p?.penyedia ?? null, model: p?.model ?? null, adaKunci: !!p?.kunciTerenkripsi }, env());
   const nyala = !!p?.nyala;
   const sebabTidakSusun = !nyala
-    ? 'Fitur AI sedang mati.'
+    ? 'Fitur AI sedang OFF.'
     : halangan
       ? halangan
       : b.tingkat === 'HABIS'
