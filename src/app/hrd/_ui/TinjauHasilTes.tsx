@@ -20,7 +20,8 @@ import { JendelaKonfirmasiTidakLolos } from './JendelaKeluar';
 import type { TabLamaran } from '@/lib/tahap';
 import { jalurLolosTes, type BolehKeputusan } from '@/lib/tidak-lolos';
 import { tesTeknisLamaMenungguKeputusan } from '@/lib/alur-gabung';
-import Penegasan from './Penegasan';
+import { TanyaKaki } from './PenegasanTingkat';
+import { JendelaCadangan } from './JendelaKeluar';
 import type { BarisJawaban } from '@/lib/screening-tampil';
 import { kelasTombol } from './Tombol';
 import { KELAS_ISIAN } from './Isian';
@@ -474,6 +475,8 @@ export default function TinjauHasilTes({
   const [tanyaTolak, setTanyaTolak] = useState(false);
   /** #9 (review lanjutan 2 Des 2026): penegasan "Pindahkan ke Interview", pola Offering. */
   const [tanyaPindah, setTanyaPindah] = useState(false);
+  /** Putaran 6: Cadangkan = jendela isian (sama dengan menu ⋯), tanpa pop-up penegasan. */
+  const [jendelaCadang, setJendelaCadang] = useState(false);
   const [sibuk, setSibuk] = useState(false);
   /**
    * Panelnya TERTUTUP secara bawaan. Yang dikerjakan di jendela ini hampir
@@ -638,7 +641,7 @@ export default function TinjauHasilTes({
     setTanyaTolak(true);
   }
 
-  async function putuskan(decision: 'INTERVIEW' | 'RESERVE' | 'REJECTED'): Promise<boolean> {
+  async function putuskan(decision: 'INTERVIEW' | 'RESERVE' | 'REJECTED', catatanLain?: string | null): Promise<boolean> {
     // Alasan wajib untuk yang digugurkan. Dijaga juga di server
     // (`setHiringDecision`), tapi ditahan di sini supaya HRD tidak menekan
     // tombolnya lalu menerima penolakan tanpa tahu apa yang kurang.
@@ -669,7 +672,7 @@ export default function TinjauHasilTes({
           body: JSON.stringify({
             action: 'DECIDE',
             decision,
-            note: catatan.trim() || undefined,
+            note: (catatanLain ?? catatan).trim() || undefined,
             ...(decision === 'REJECTED' ? { alasanKode } : {}),
           }),
         });
@@ -1202,6 +1205,21 @@ export default function TinjauHasilTes({
         </div>
         )}
 
+        {tanyaPindah ? (
+          // Tingkat 1 di KAKI (putaran 6, mockup PenegasanContoh): tanpa pop-up kedua.
+          <div className="flex flex-wrap items-center gap-2.5">
+            <TanyaKaki
+              pertanyaan={`Pindahkan ${hasil.nama} ke ${tujuanTampil}?`}
+              keterangan={tujuanTampil === 'Interview' ? 'Psikotes & tes teknis selesai; tahap tidak bisa dikembalikan.' : 'Tahap tidak bisa dikembalikan. Tidak ada pesan yang dikirim.'}
+              labelYa="Ya, pindahkan"
+              sedang={sibuk}
+              onBatal={() => setTanyaPindah(false)}
+              onYa={async () => {
+                if (await putuskan('INTERVIEW')) setTanyaPindah(false);
+              }}
+            />
+          </div>
+        ) : (
         <div className="flex flex-wrap items-center gap-2.5">
           {/* Kalimat penjelas pindah ke tooltip tombolnya; yang tersisa cuma ajakan menulis catatan. */}
           <div className="min-w-[10rem] flex-1">
@@ -1229,7 +1247,7 @@ export default function TinjauHasilTes({
               Tidak lolos
             </button>
             <button
-              onClick={() => putuskan('RESERVE')}
+              onClick={() => setJendelaCadang(true)}
               disabled={sibuk || (keputusan !== undefined && !keputusan.cadangkan.boleh)}
               className={tombolJendela('cadangan')}
             >
@@ -1270,6 +1288,7 @@ export default function TinjauHasilTes({
             )}
           </div>
         </div>
+        )}
         {/* Sebab "Lolos" mati ditulis, bukan cuma tooltip — tooltip tidak ada di layar sentuh. */}
         {(() => {
           // Satu kalimat sebab untuk tombol yang mati (9g): sedang mengerjakan,
@@ -1288,24 +1307,20 @@ export default function TinjauHasilTes({
 
       {/* Penegasan "Pindahkan ke …" — DIKEMBALIKAN 2 Desember 2026 (review lanjutan #9,
           permintaan pemilik; membalik T086 18 November 2026). Pola sama dengan Offering. */}
-      {tanyaPindah && (
-        <Penegasan
-          judul={`Pindahkan ke ${tujuanTampil}?`}
-          keterangan={hasil.nama}
-          labelLanjut="Ya, pindahkan"
-          varian="utama"
-          sedang={sibuk}
-          galat={error}
-          onBatal={() => setTanyaPindah(false)}
-          onLanjut={async () => {
-            if (await putuskan('INTERVIEW')) setTanyaPindah(false);
+      {jendelaCadang && (
+        <JendelaCadangan
+          kandidat={{ id: hasil.sesiId, nama: hasil.nama }}
+          tahap={tahap ?? 'PSIKOTES'}
+          tutup={() => setJendelaCadang(false)}
+          selesai={() => setJendelaCadang(false)}
+          banyak={{
+            daftar: [{ id: hasil.sesiId, nama: hasil.nama }],
+            jalankan: (alasan) => {
+              setJendelaCadang(false);
+              void putuskan('RESERVE', alasan ?? catatan);
+            },
           }}
-        >
-          <p className="m-0">
-            <strong>{hasil.nama}</strong> dicatat lolos tes dan pindah ke tab <strong>{tujuanTampil}</strong>.
-          </p>
-          <p className="m-0 text-meta text-tinta-redup">Tidak ada pesan yang dikirim.</p>
-        </Penegasan>
+        />
       )}
 
       {tanyaTolak && (
@@ -1396,6 +1411,33 @@ function KakiInterview({ aksi, nama }: { aksi: AksiInterviewTinjau; nama: string
           ))}
         </ul>
       )}
+      {tanyaTidakHadir || tanyaOffering ? (
+        // Tingkat 1 di KAKI (putaran 6): Tandai tidak hadir / Pindahkan ke Offering tanpa pop-up.
+        <div className="flex flex-wrap items-center gap-2.5">
+          {tanyaTidakHadir ? (
+            <TanyaKaki
+              pertanyaan={`Tandai ${nama} tidak hadir?`}
+              keterangan="Tanda ini bisa dihapus lagi. Tidak ada pesan yang dikirim."
+              labelYa="Ya, tandai"
+              varian="bahaya"
+              sedang={sibuk}
+              onBatal={() => setTanyaTidakHadir(false)}
+              onYa={() => void aturTanda(true, true)}
+            />
+          ) : (
+            <TanyaKaki
+              pertanyaan={`Pindahkan ${nama} ke Offering?`}
+              keterangan={`Dicatat lolos interview; penilaian yang belum masuk tidak ditunggu.${aksi.formulir?.belumDiisi ? ' Formulir data diri belum diisi kandidat.' : ''}`}
+              labelYa="Ya, pindahkan"
+              sedang={sibuk}
+              onBatal={() => setTanyaOffering(false)}
+              onYa={async () => {
+                if (!(await jalan(aksi.pindahOffering))) setTanyaOffering(false);
+              }}
+            />
+          )}
+        </div>
+      ) : (
       <div className="flex flex-wrap items-center gap-2.5">
         <button type="button" onClick={aksi.jadwalkanUlang} disabled={sibuk} className={tombolJendela('sekunder')}>
           {aksi.jadwalTersimpan ? 'Jadwalkan ulang' : 'Atur jadwal & kirim'}
@@ -1444,52 +1486,6 @@ function KakiInterview({ aksi, nama }: { aksi: AksiInterviewTinjau; nama: string
           Pindahkan ke Offering
         </button>
       </div>
-      {tanyaTidakHadir && (
-        <Penegasan
-          judul="Tandai tidak hadir?"
-          keterangan={nama}
-          labelLanjut="Ya, tandai tidak hadir"
-          varian="bahaya"
-          sedang={sibuk}
-          galat={galat}
-          onBatal={() => setTanyaTidakHadir(false)}
-          onLanjut={() => void aturTanda(true, true)}
-        >
-          <p className="m-0">
-            <strong>{nama}</strong> dicatat tidak hadir di interview. Tanda ini bisa dihapus lagi. Tidak ada pesan yang
-            dikirim.
-          </p>
-        </Penegasan>
-      )}
-      {tanyaOffering && (
-        <Penegasan
-          judul="Pindahkan ke Offering?"
-          keterangan={nama}
-          labelLanjut="Ya, pindahkan"
-          varian="utama"
-          sedang={sibuk}
-          galat={galat}
-          onBatal={() => setTanyaOffering(false)}
-          onLanjut={async () => {
-            if (!(await jalan(aksi.pindahOffering))) setTanyaOffering(false);
-          }}
-        >
-          <p className="m-0">
-            <strong>{nama}</strong> dicatat lolos interview dan pindah ke tab <strong>Offering</strong>.
-          </p>
-          <p className="m-0 text-meta text-tinta-redup">
-            Penilaian penilai yang belum masuk tidak ditunggu, dan penilai tidak bisa mengubah komentarnya lagi. Tidak
-            ada pesan yang dikirim.
-          </p>
-          {aksi.formulir?.belumDiisi && (
-            <KotakPeringatan>
-              <p className="m-0">
-                <strong>Formulir data diri (interview) belum diisi kandidat.</strong>
-                {aksi.formulir.diAntreanWa ? ' Link formulir masih di antrean WA.' : ''}
-              </p>
-            </KotakPeringatan>
-          )}
-        </Penegasan>
       )}
     </div>
   );

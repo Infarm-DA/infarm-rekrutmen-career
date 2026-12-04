@@ -21,6 +21,7 @@ import { BagianHalaman, KELAS_KARTU_HALAMAN } from '../../_ui/PolaHalaman';
 import InfoTekan from '../../_ui/InfoTekan';
 import { kelasTombol } from '../../_ui/Tombol';
 import { useSiap } from '@/app/_ui/useSiap';
+import { TanyaBaris } from '../../_ui/PenegasanTingkat';
 import { KELAS_ISIAN, KELAS_LABEL } from '../../_ui/Isian';
 import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 import { PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
@@ -375,6 +376,11 @@ export function TahapanPanel(p: TahapanProps) {
                   if (ok) setUbahOffer(false);
                 }}
                 matikan={!offerStatus || (offerStatus === 'DECLINED' && alasanTolak === '')}
+                tanya={
+                  offerStatus === 'DECLINED'
+                    ? { pertanyaan: 'Catat kandidat menolak tawaran?', keterangan: 'Kandidat keluar dari proses (tab Mengundurkan diri).', labelYa: 'Ya, catat' }
+                    : null
+                }
                 busy={busy === 'offer'}
                 batal={
                   p.offerStatus
@@ -509,6 +515,11 @@ export function TahapanPanel(p: TahapanProps) {
                   (masukStatus === 'JOINED' && !tanggalMasuk) ||
                   masukMendatang
                 }
+                tanya={
+                  masukStatus === 'JOINED'
+                    ? { pertanyaan: 'Catat kandidat sudah bergabung?', keterangan: 'Kandidat pindah ke tab Bergabung — tahap terakhir.', labelYa: 'Ya, catat' }
+                    : null
+                }
                 busy={busy === 'masuk'}
                 batal={
                   p.onboardingStatus
@@ -622,17 +633,41 @@ function Tombol({
   matikan,
   busy,
   batal,
+  tanya,
 }: {
   simpan: () => void;
   matikan: boolean;
   busy: boolean;
   batal: (() => void) | null;
+  /**
+   * Putaran 6 (tingkat 1 di panel): kalau diisi, Simpan pertama berubah jadi pertanyaan
+   * + Batal / Ya DI TEMPAT — Penawaran ditolak & Masuk kerja (menutup jalan / tahap akhir).
+   */
+  tanya?: { pertanyaan: string; keterangan: string; labelYa: string } | null;
 }) {
   const siap = useSiap();
+  const [tanyaAktif, setTanyaAktif] = useState(false);
+  if (tanya && tanyaAktif) {
+    return (
+      <div className="mt-3">
+        <TanyaBaris
+          pertanyaan={tanya.pertanyaan}
+          keterangan={tanya.keterangan}
+          labelYa={tanya.labelYa}
+          sedang={busy}
+          onBatal={() => setTanyaAktif(false)}
+          onYa={() => {
+            setTanyaAktif(false);
+            simpan();
+          }}
+        />
+      </div>
+    );
+  }
   return (
     <div className="mt-3 flex flex-wrap gap-2">
       <button
-        onClick={simpan}
+        onClick={() => (tanya ? setTanyaAktif(true) : simpan())}
         disabled={matikan || busy || !siap}
         aria-busy={!siap || busy}
         className={kelasTombol('utama', 'sedang')}

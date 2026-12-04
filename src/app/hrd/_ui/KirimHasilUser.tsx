@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Penegasan from './Penegasan';
+import { PenegasanKuat, TanyaKaki } from './PenegasanTingkat';
+import { tingkatKirimHasil } from '@/lib/penegasan';
 import {
   Bagian,
   DaftarBagian,
@@ -468,6 +469,21 @@ export function PanelKirimUser({
       </div>
 
       <Kaki>
+        {tanya && tingkatKirimHasil(pilih.length) === 1 ? (
+          // Tingkat 1 di kaki (putaran 6): ≤ 20 email, penerima sudah terlihat di jendela ini.
+          <TanyaKaki
+            pertanyaan={`Kirim hasil ${isi.namaKandidat} ke ${pilih.length} user?`}
+            keterangan={`${terpilih.map((u) => u.nama).join(', ')}. Suratnya tidak bisa ditarik, tapi link bisa dicabut.`}
+            labelYa="Ya, kirim"
+            sedang={busy}
+            onBatal={() => setTanya(false)}
+            onYa={async () => {
+              await kirim();
+              setTanya(false);
+            }}
+          />
+        ) : (
+        <>
         <SebabMati>{sebabMati}</SebabMati>
         <button type="button" onClick={tutup} className={tombolJendela('sekunder')}>
           {kabar ? 'Tutup' : 'Batal'}
@@ -480,39 +496,34 @@ export function PanelKirimUser({
         >
           {busy ? 'Mengirim…' : `Kirim ke ${pilih.length} user`}
         </button>
+        </>
+        )}
       </Kaki>
 
-      {tanya && (
-        <Penegasan
+      {/* Lebih dari 20 email = TINGKAT 2 (mockup PenegasanDaftar). */}
+      {tanya && tingkatKirimHasil(pilih.length) === 2 && (
+        <PenegasanKuat
           judul={`Kirim hasil ${isi.namaKandidat}?`}
-          keterangan="Link hasil dikirim lewat email ke setiap user di bawah."
-          labelLanjut={`Ya, kirim ke ${pilih.length} user`}
+          daftar={terpilih.map((u) => (
+            <>
+              <span className="font-semibold">{u.nama}</span> <span className="break-all text-jendela-abu">&lt;{u.email}&gt;</span>
+            </>
+          ))}
+          akibat={
+            <>
+              {pilih.length} email berangkat dan <strong>tidak bisa ditarik</strong>. Siapa pun yang memegang link bisa membukanya tanpa login; link bisa dicabut.
+            </>
+          }
+          centang={`Saya sudah memeriksa ${pilih.length} penerima ini.`}
+          labelYa={`Ya, kirim ke ${pilih.length} user`}
           sedang={busy}
           galat={error}
           onBatal={() => setTanya(false)}
-          onLanjut={async () => {
+          onYa={async () => {
             await kirim();
             setTanya(false);
           }}
-        >
-          <ul className="m-0 max-h-60 list-none overflow-y-auto rounded-[10px] border border-jendela-garis-kartu px-3 py-2.5">
-            {terpilih.map((u) => (
-              <li key={u.id} className="break-words py-0.5">
-                <span className="font-semibold">{u.nama}</span>{' '}
-                <span className="break-all text-jendela-abu">&lt;{u.email}&gt;</span>
-                <span className="text-meta text-jendela-abu"> — {sebutanIzin(bagianUser[u.id] ?? [])}</span>
-              </li>
-            ))}
-          </ul>
-          <p className="m-0 rounded-[10px] border border-amber-200 bg-amber-50 px-3 py-2.5 text-amber-900">
-            {/* T097: link penilai interview tidak memakai angka hari. */}
-            {terpilih.some((u) => !u.ikutProses)
-              ? `Siapa pun yang memegang link bisa membukanya tanpa login selama ${hari} hari.`
-              : 'Siapa pun yang memegang link bisa membukanya tanpa login.'}{' '}
-            {terpilih.some((u) => u.ikutProses) && 'Link penilai interview berlaku selama proses kandidat berjalan. '}
-            Suratnya tidak bisa ditarik, tapi link bisa dicabut.
-          </p>
-        </Penegasan>
+        />
       )}
     </>
   );

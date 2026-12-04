@@ -23,6 +23,8 @@ import type { OfferDeclineReason } from '@prisma/client';
 import { bagiVersi, BATAS_EMAIL_SEKALI, pesanBatasEmail, periksaTemplateKiriman } from '@/lib/template-kiriman';
 import type { TabLamaran } from '@/lib/tahap';
 import { bolehBatalMundur, kabarTidakLolosUntuk, peringatanTidakLolos, type JalurTidakLolos, type KabarTidakLolos } from '@/lib/tidak-lolos';
+import { TanyaKaki } from './PenegasanTingkat';
+import { tingkatMundur } from '@/lib/penegasan';
 import { PESAN_GAGAL_MEMUAT, PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
 import { Bagian, Info, KartuPilih, KELAS_ISIAN_JENDELA, KELAS_ISIAN_KURANG, Lipat, SebabMati, YangAkanTerjadi, tombolJendela, DaftarBagian, KELAS_AREA_JENDELA, KELAS_CENTANG_JENDELA } from './PolaJendela';
 import { IsianAlasanDaftarHitam, type IsianAlasanDh } from './JendelaDaftarHitam';
@@ -1200,6 +1202,9 @@ export function JendelaMundur({
   const daftarAlasan = useAlasan();
   const salah = periksaPilihAlasan(daftarAlasan, 'MUNDUR', alasanKode, alasan);
   const catatanWajib = cariAlasan(daftarAlasan, 'MUNDUR', alasanKode)?.catatanWajib ?? false;
+  /** Putaran 6: dari Psikotes / Tes teknis TIDAK bisa dibatalkan → tingkat 1 di kaki (`tingkatMundur`). */
+  const tingkat = tingkatMundur(tahap);
+  const [tanya, setTanya] = useState(false);
 
   async function jalankan() {
     setSibuk(true);
@@ -1240,14 +1245,25 @@ export function JendelaMundur({
         )
       }
       kaki={
+        tanya ? (
+          <TanyaKaki
+            pertanyaan={`Catat ${kandidat.nama} mengundurkan diri?`}
+            keterangan={`Dari tahap ${label} keputusan ini tidak bisa dibatalkan.`}
+            labelYa="Ya, catat"
+            sedang={sibuk}
+            onBatal={() => setTanya(false)}
+            onYa={() => void jalankan()}
+          />
+        ) : (
         <>
           <button onClick={tutup} className={tombolJendela('sekunder')}>
             Batal
           </button>
-          <button onClick={() => void jalankan()} disabled={sibuk || salah !== null} className={tombolJendela('utama')}>
+          <button onClick={() => (tingkat === 1 ? setTanya(true) : void jalankan())} disabled={sibuk || salah !== null} className={tombolJendela('utama')}>
             {sibuk ? 'Mencatat…' : 'Catat mengundurkan diri'}
           </button>
         </>
+        )
       }
     >
       <div className="space-y-3">

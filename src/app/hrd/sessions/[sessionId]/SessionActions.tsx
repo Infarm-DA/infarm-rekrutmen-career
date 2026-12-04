@@ -9,6 +9,7 @@ import { KELAS_ISIAN, KELAS_LABEL } from '../../_ui/Isian';
 import JendelaKirim, { AntreanWa, type Antrean } from '../../_ui/JendelaKirim';
 import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 import Penegasan from '../../_ui/Penegasan';
+import { TanyaBaris } from '../../_ui/PenegasanTingkat';
 import { MIN_ALASAN_BUKA, periksaAlasanBuka, periksaGantiLink } from '@/lib/sesi-buka';
 import { PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
 import { fetchAtauGagal } from '@/lib/fetch-aman';
@@ -143,7 +144,17 @@ export function SessionActions({
 
         {!completed && (
           <div className="flex flex-wrap gap-2">
-            {cancelled ? (
+            {cancelled && tanyaAktifkan ? (
+              // Tingkat 1 di tempat (putaran 6): tombol berubah jadi pertanyaan.
+              <TanyaBaris
+                pertanyaan="Aktifkan kembali sesi ini?"
+                keterangan={`Link tes ${nama} bisa dibuka lagi${expired ? ', tapi masa berlakunya sudah habis — perpanjang sesudahnya' : ''}. Jawaban yang sudah masuk tetap tersimpan.`}
+                labelYa="Ya, aktifkan"
+                sedang={busy}
+                onBatal={() => setTanyaAktifkan(false)}
+                onYa={() => send({ action: 'REACTIVATE' })}
+              />
+            ) : cancelled ? (
               <button
                 onClick={() => setTanyaAktifkan(true)}
                 disabled={busy}
@@ -346,25 +357,6 @@ export function SessionActions({
       {error && <p className="mt-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{error}</p>}
       </div>
 
-      {tanyaAktifkan && (
-        <Penegasan
-          judul="Aktifkan kembali sesi ini?"
-          labelLanjut="Ya, aktifkan kembali"
-          sedang={busy}
-          galat={error}
-          onBatal={() => setTanyaAktifkan(false)}
-          onLanjut={() => send({ action: 'REACTIVATE' })}
-        >
-          <p className="m-0">
-            Link tes <strong>{nama}</strong> akan bisa dibuka lagi
-            {expired ? ', tapi masa berlakunya sudah habis. Perpanjang juga sesudahnya' : ''}.
-            Tes yang belum selesai bisa dikerjakan lagi. Jawaban yang sudah masuk tetap tersimpan.
-          </p>
-          <p className="m-0 text-meta text-jendela-abu">
-            Kalau kandidat tidak sedang menunggu, sebaiknya kabari dulu sebelum mengaktifkan.
-          </p>
-        </Penegasan>
-      )}
 
     </div>
   );

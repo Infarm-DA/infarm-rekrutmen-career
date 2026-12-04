@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import Modal from './Modal';
 import { Bagian, Kaki, Kepala, Lipat, SebabMati, YangAkanTerjadi, tombolJendela, DaftarBagian, Info, KELAS_TAUTAN_JENDELA } from './PolaJendela';
-import KonfirmasiKirim from './KonfirmasiKirim';
+import { PenegasanKuat, TanyaKaki } from './PenegasanTingkat';
+import { tingkatKirimHasil } from '@/lib/penegasan';
 import {
   LABEL_BAGIAN_PENDEK,
   periksaHari,
@@ -354,6 +355,17 @@ export default function KirimHasilMassal({
         </div>
 
         <Kaki>
+          {tanya && rencana && tingkatKirimHasil(rencana.jumlahSurat) === 1 ? (
+            // Tingkat 1 di kaki (putaran 6): ≤ 20 email.
+            <TanyaKaki
+              pertanyaan={`Kirim ${rencana.jumlahSurat} surat hasil ke user?`}
+              keterangan={`Kandidat: ${rencana.kirim.map((k) => k.nama).join(', ')}.${rencana.dilewati.length > 0 ? ` ${rencana.dilewati.length} dilewati.` : ''} Surat tidak bisa ditarik.`}
+              labelYa="Ya, kirim"
+              onBatal={() => setTanya(false)}
+              onYa={() => void kirim()}
+            />
+          ) : (
+          <>
           {maju ? (
             <span className="mr-auto text-meta text-jendela-abu">
               Mengirim {maju.selesai}/{maju.total}… {PESAN_TAHAN}
@@ -374,25 +386,30 @@ export default function KirimHasilMassal({
               Kirim {rencana?.jumlahSurat ?? 0} surat
             </button>
           )}
+          </>
+          )}
         </Kaki>
       </Modal>
 
-      {tanya && rencana && (
-        <KonfirmasiKirim
-          // Judul TANPA angka (putaran 5); jumlah kandidat & surat disebut di isinya.
+      {/* Lebih dari 20 email = TINGKAT 2 (mockup PenegasanDaftar). */}
+      {tanya && rencana && tingkatKirimHasil(rencana.jumlahSurat) === 2 && (
+        <PenegasanKuat
           judul="Kirim hasil ke user?"
-          jenisSurat="hasil tes ke user departemen"
-          penerima={penerima}
-          catatan={
-            `${rencana.jumlahSurat} surat, satu per kandidat. ` +
-            `Kandidatnya: ${rencana.kirim.map((k) => k.nama).join(', ')}.` +
-            (rencana.dilewati.length > 0
-              ? ` ${rencana.dilewati.length} orang dilewati dan tidak dikirimi apa pun.`
-              : '')
+          daftar={penerima.map((p) => (
+            <>
+              <span className="font-semibold">{p.nama}</span>{p.email ? <span className="break-all text-jendela-abu"> &lt;{p.email}&gt;</span> : null}
+            </>
+          ))}
+          akibat={
+            <>
+              {rencana.jumlahSurat} surat berangkat (satu per kandidat × user) dan <strong>tidak bisa ditarik</strong>. Kandidatnya:{' '}
+              {rencana.kirim.map((k) => k.nama).join(', ')}.{rencana.dilewati.length > 0 ? ` ${rencana.dilewati.length} dilewati.` : ''}
+            </>
           }
-          labelLanjut="Ya, kirim sekarang"
+          centang={`Saya sudah memeriksa ${rencana.jumlahSurat} surat ini.`}
+          labelYa="Ya, kirim sekarang"
           onBatal={() => setTanya(false)}
-          onLanjut={() => void kirim()}
+          onYa={() => void kirim()}
         />
       )}
     </>

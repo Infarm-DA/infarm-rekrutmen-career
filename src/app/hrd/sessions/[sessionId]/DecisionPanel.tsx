@@ -7,6 +7,7 @@ import { JendelaKonfirmasiTidakLolos } from '@/app/hrd/_ui/JendelaKeluar';
 import type { TabLamaran } from '@/lib/tahap';
 import { kelasTombol } from '../../_ui/Tombol';
 import Penegasan from '../../_ui/Penegasan';
+import { PenegasanKuat } from '../../_ui/PenegasanTingkat';
 import { KELAS_ISIAN, KELAS_LABEL } from '../../_ui/Isian';
 import { PilihAlasanTidakLolos } from '../../_ui/PilihAlasanTidakLolos';
 import type { KodeAlasanTidakLolos } from '@/lib/alasan-tidak-lolos';
@@ -349,31 +350,26 @@ export function DecisionPanel({
         </div>
       )}
 
+      {/* Cabut keputusan — TINGKAT 2 sejak putaran 6 (daftar + kotak merah + centang). */}
       {tanyaCabut && (
-        <Penegasan
+        <PenegasanKuat
           judul="Cabut keputusan?"
-          keterangan={nama}
-          labelLanjut="Ya, cabut keputusan"
-          varian="bahaya"
+          daftar={[`${nama} · ${PILIHAN.find((p) => p.key === decision)?.label ?? 'keputusan tercatat'}`]}
+          akibat={
+            <>
+              Keputusan ini <strong>dihapus</strong> dan kandidat kembali ke tab Psikotes menunggu keputusan baru.
+              {decision === 'REJECTED' && <> Surat penolakan yang sudah terkirim <strong>tidak bisa ditarik</strong>.</>}
+            </>
+          }
+          centang="Saya paham keputusannya dihapus."
+          labelYa="Ya, cabut keputusan"
           sedang={busy}
           galat={error}
           onBatal={() => setTanyaCabut(false)}
-          onLanjut={async () => {
+          onYa={async () => {
             if (await simpan(null)) setTanyaCabut(false);
           }}
-        >
-          <p className="m-0">
-            Keputusan <strong>{PILIHAN.find((p) => p.key === decision)?.label ?? 'yang tercatat'}</strong>{' '}
-            untuk <strong>{nama}</strong> akan dihapus, dan kandidat kembali ke tab Psikotes menunggu
-            keputusan baru.
-          </p>
-          {decision === 'REJECTED' && (
-            <p className="m-0 rounded-[10px] border border-amber-200 bg-amber-50 px-3 py-2.5 text-amber-900">
-              Surat penolakan yang sudah terkirim <strong>tidak bisa ditarik</strong>. Kalau kandidat
-              sudah menerimanya, kabari dia sendiri.
-            </p>
-          )}
-        </Penegasan>
+        />
       )}
 
       {tanyaTolak && (

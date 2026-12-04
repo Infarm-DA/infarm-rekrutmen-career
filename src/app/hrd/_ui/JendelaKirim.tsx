@@ -3,7 +3,7 @@
 import { KETERANGAN_LINK_PERTAMA } from '@/lib/kunci-paket';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import Modal from './Modal';
-import KonfirmasiKirim from './KonfirmasiKirim';
+import { TanyaKaki } from './PenegasanTingkat';
 import { Lencana } from './Lencana';
 import type { NomorSama } from '@/lib/nomor-sama';
 import type { PilihanHasilLama } from '@/lib/hasil-rujukan';
@@ -1000,7 +1000,18 @@ export default function JendelaKirim({
   const labelKirimEmail = `Kirim email ke ${siap.length} kandidat`;
 
   /** Kaki bersama: sebab mati (jingga, kiri) · Batal · satu tombol utama. */
-  const isiKaki = (
+  const isiKaki = tanya && data ? (
+    // Tingkat 1 di kaki (putaran 6, pola "Kirim sekarang?"): ringkasan penerima di tempat,
+    // tanpa pop-up kedua. Daftar penerima & alamatnya sudah terlihat di jendela ini.
+    <TanyaKaki
+      pertanyaan={`Kirim email ke ${siap.length} kandidat sekarang?`}
+      keterangan={`${siap.length <= 5 ? siap.map((k) => k.nama).join(', ') : `${siap.slice(0, 5).map((k) => k.nama).join(', ')}, dan ${siap.length - 5} lainnya`}. ${jenis === 'PRESCREENING' ? 'Link prescreening' : jenis === 'UJIAN' ? 'Undangan tes teknis' : 'Undangan psikotes'}, satu email per kandidat; surat yang sudah berangkat tidak bisa ditarik.`}
+      labelYa="Ya, kirim"
+      sedang={sibuk !== null}
+      onBatal={() => setTanya(false)}
+      onYa={() => void sekali(kirimEmail)()}
+    />
+  ) : (
     <>
       <SebabMati>{sebabMati}</SebabMati>
       <button onClick={mintaTutup} className={tombolJendela('sekunder')}>
@@ -1027,18 +1038,8 @@ export default function JendelaKirim({
     </>
   );
 
-  const konfirmasi = tanya && data && (
-    <KonfirmasiKirim
-      judul="Kirim email sekarang?"
-      jenisSurat={jenis === 'PRESCREENING' ? 'link prescreening' : jenis === 'UJIAN' ? 'undangan tes teknis' : 'undangan psikotes'}
-      penerima={siap.map((k) => ({ nama: k.nama, email: k.email || null }))}
-      catatan={<>Satu email per kandidat, dikirim berurutan. Yang gagal disebut namanya.</>}
-      labelLanjut={labelKirimEmail}
-      sedang={sibuk !== null}
-      onBatal={() => setTanya(false)}
-      onLanjut={() => void sekali(kirimEmail)()}
-    />
-  );
+  /** Putaran 6: "Kirim email sekarang?" pindah ke kaki jendela (`isiKaki`). */
+  const konfirmasi = null;
 
   /**
    * LINK PSIKOTES — tata letak DUA KOLOM (mockup pemilik M-J04, 20 November

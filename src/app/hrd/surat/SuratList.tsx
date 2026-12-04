@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import type { JenisSurat } from '@prisma/client';
-import KonfirmasiKirim from '../_ui/KonfirmasiKirim';
+import { TanyaBaris } from '../_ui/PenegasanTingkat';
 import { sebabSuratGagal } from '@/lib/sebab-surat';
 import { kelasTombol } from '../_ui/Tombol';
 import { useTahanKeluar } from '../_ui/useTahanKeluar';
@@ -126,6 +126,19 @@ export default function SuratList({ baris }: { baris: BarisSurat[] }) {
               {antre.selesai} dari {antre.total}…
             </span>
           )}
+          {tanya === 'SEMUA' ? (
+            // Tingkat 1 di tempat (putaran 6): tombolnya berubah jadi pertanyaan.
+            <TanyaBaris
+              pertanyaan={`Kirim ulang ${sisa} surat?`}
+              keterangan={`Semuanya pernah gagal; alamat yang keliru akan gagal lagi.${baris.some((b) => b.terbitkanLinkBaru) ? ' Sebagian membuat link tes baru dan link lama mati.' : ''}`}
+              labelYa={`Ya, kirim ulang ${sisa}`}
+              onBatal={() => setTanya(null)}
+              onYa={() => {
+                setTanya(null);
+                void ulangSemua();
+              }}
+            />
+          ) : (
           <button
             onClick={() => setTanya('SEMUA')}
             disabled={Boolean(sedang) || Boolean(antre) || sisa === 0}
@@ -133,6 +146,7 @@ export default function SuratList({ baris }: { baris: BarisSurat[] }) {
           >
             {antre ? 'Mengirim…' : 'Kirim ulang semua'}
           </button>
+          )}
           <button
             onClick={() => router.refresh()}
             disabled={Boolean(antre)}
@@ -189,6 +203,18 @@ export default function SuratList({ baris }: { baris: BarisSurat[] }) {
                       Buka sesinya
                     </Link>
                   )}
+                  {tanya === b.id ? (
+                    <TanyaBaris
+                      pertanyaan={`Kirim ulang ke ${b.tujuan}?`}
+                      keterangan={b.terbitkanLinkBaru ? 'Membuat link tes baru; link lama mati.' : 'Kalau alamatnya keliru, betulkan dulu di Detail kandidat.'}
+                      labelYa="Ya, kirim ulang"
+                      onBatal={() => setTanya(null)}
+                      onYa={() => {
+                        setTanya(null);
+                        void ulang(b.id).then(() => router.refresh());
+                      }}
+                    />
+                  ) : (
                   <button
                     onClick={() => setTanya(b.id)}
                     disabled={Boolean(sedang) || Boolean(antre) || h?.terkirim}
@@ -196,6 +222,7 @@ export default function SuratList({ baris }: { baris: BarisSurat[] }) {
                   >
                     {sedang === b.id ? 'Mengirim…' : h?.terkirim ? 'Terkirim' : 'Kirim ulang'}
                   </button>
+                  )}
                 </div>
               </div>
 
@@ -273,45 +300,7 @@ export default function SuratList({ baris }: { baris: BarisSurat[] }) {
        * sama akan gagal lagi — daftar penerimanya di jendela ini tempat
        * kekeliruan itu terlihat sebelum tombolnya ditekan.
        */}
-      {tanya && (
-        <KonfirmasiKirim
-          judul={tanya === 'SEMUA' ? 'Kirim ulang semua surat?' : 'Kirim ulang surat ini?'}
-          jenisSurat={
-            tanya === 'SEMUA'
-              ? 'surat yang sebelumnya gagal'
-              : (baris.find((b) => b.id === tanya)?.judulJenis ?? 'surat')
-          }
-          penerima={(tanya === 'SEMUA'
-            ? baris.filter((b) => !hasil[b.id]?.terkirim)
-            : baris.filter((b) => b.id === tanya)
-          ).map((b) => ({ nama: b.nama ?? '(nama belum tercatat)', email: b.tujuan }))}
-          catatan={
-            <>
-              Seluruh surat ini <strong>pernah gagal terkirim</strong>. Kalau alasannya alamat yang
-              keliru, mengirim ulang ke alamat yang sama akan gagal lagi. Betulkan dulu lewat
-              Detail kandidat → Edit di Progress rekrutmen.
-              {(tanya === 'SEMUA'
-                ? baris.some((b) => b.terbitkanLinkBaru)
-                : Boolean(baris.find((b) => b.id === tanya)?.terbitkanLinkBaru)) && (
-                <>
-                  {' '}
-                  Sebagian di antaranya <strong>membuat link tes baru</strong>, dan link lama
-                  ikut mati.
-                </>
-              )}
-            </>
-          }
-          sedang={Boolean(sedang) || Boolean(antre)}
-          labelLanjut={tanya === 'SEMUA' ? 'Ya, kirim ulang semua' : 'Ya, kirim ulang'}
-          onBatal={() => setTanya(null)}
-          onLanjut={() => {
-            const pilih = tanya;
-            setTanya(null);
-            if (pilih === 'SEMUA') void ulangSemua();
-            else if (pilih) void ulang(pilih).then(() => router.refresh());
-          }}
-        />
-      )}
+      {/* "Kirim ulang" — tingkat 1 DI TEMPAT sejak putaran 6 (tidak ada pop-up lagi). */}
     </div>
   );
 }

@@ -7,7 +7,7 @@ import { PESAN_GAGAL_MENYIMPAN, PESAN_KONEKSI_SIMPAN } from '@/lib/galat-klien';
 import { fetchAman } from '@/lib/fetch-aman';
 import { useEffect, useState } from 'react';
 import { bacaNomor, naskahTesWa, tautanWa } from '@/lib/whatsapp';
-import KonfirmasiKirim from '../_ui/KonfirmasiKirim';
+import { TanyaKaki } from '../_ui/PenegasanTingkat';
 import {
   TAHAP_MASUK,
   langkahMasuk,
@@ -1005,6 +1005,23 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
         </p>
       </div>
 
+      {tanyaKirim ? (
+        // Tingkat 1 di kaki formulir (putaran 6): tanpa pop-up kedua.
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <TanyaKaki
+            pertanyaan={`Simpan dan kirim undangan psikotes ke ${isi.applicantEmail.trim() || 'kandidat'}?`}
+            keterangan={`Dicatat, ditandai lolos CV, link tes dibuat dan undangan dikirim — tiga langkah sekaligus. Link berlaku ${hari} hari.${dipilih ? ` Paket tes: ${dipilih.tes.map((k) => dipilih.namaTes[k] ?? k).join(', ') || '—'}.` : ''}`}
+            labelYa="Ya, simpan dan kirim"
+            sedang={busy}
+            onBatal={() => setTanyaKirim(null)}
+            onYa={() => {
+              const opsi = tanyaKirim;
+              setTanyaKirim(null);
+              void simpan(opsi);
+            }}
+          />
+        </div>
+      ) : (
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <button
           onClick={() => mintaSimpan()}
@@ -1030,6 +1047,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
           Kosongkan
         </button>
       </div>
+      )}
 
       {/**
        * Kenapa tombol WhatsApp-nya TIDAK ADA di formulir ini, dikatakan
@@ -1056,33 +1074,6 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
         kolom “Link CV atau profil”.
       </p>
 
-      {tanyaKirim && (
-        <KonfirmasiKirim
-          judul="Simpan dan kirim undangan psikotes?"
-          jenisSurat="undangan psikotes beserta link tesnya"
-          penerima={[
-            {
-              nama: isi.applicantName.trim() || isi.applicantEmail.trim(),
-              email: isi.applicantEmail.trim() || null,
-            },
-          ]}
-          labelLanjut="Ya, simpan dan kirim"
-          sedang={busy}
-          catatan={
-            <>
-              Lamarannya dicatat, ditandai lolos CV, lalu link tesnya dibuat dan undangannya
-              dikirim — <strong>tiga langkah sekaligus</strong>. Link berlaku {hari} hari.
-              {dipilih && <> Paket tes: {dipilih.tes.map((k) => dipilih.namaTes[k] ?? k).join(', ') || '—'}.</>}
-            </>
-          }
-          onBatal={() => setTanyaKirim(null)}
-          onLanjut={() => {
-            const opsi = tanyaKirim;
-            setTanyaKirim(null);
-            void simpan(opsi);
-          }}
-        />
-      )}
     </div>
   );
 }
