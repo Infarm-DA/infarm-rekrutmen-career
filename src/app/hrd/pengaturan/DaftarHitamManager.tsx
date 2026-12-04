@@ -62,6 +62,8 @@ export function DaftarHitamManager({ baris, terakhir, sekarangIso }: { baris: Ba
   const jumlah = { AKTIF: 0, KEDALUWARSA: 0, DICABUT: 0 } as Record<StatusDaftarHitam, number>;
   for (const b of baris) jumlah[status(b)] += 1;
   const tampil = baris.filter((b) => status(b) === chip);
+  /** Hanya entri AKTIF yang bisa diubah/dicabut — chip lain tanpa kolom Tindakan (uji Preview 17). */
+  const adaTindakan = chip === 'AKTIF';
 
   async function cabut(id: string) {
     setSedang(id);
@@ -113,13 +115,13 @@ export function DaftarHitamManager({ baris, terakhir, sekarangIso }: { baris: Ba
             <th className={TH}>Alasan</th>
             <th className={TH}>Ditambah</th>
             <th className={TH}>{chip === 'DICABUT' ? 'Dicabut' : 'Berlaku sampai'}</th>
-            <th className={`${TH} !text-right`}>Tindakan</th>
+            {adaTindakan && <th className={`${TH} !text-right`}>Tindakan</th>}
           </tr>
         </thead>
         <tbody>
           {tampil.length === 0 && (
             <tr>
-              <td colSpan={6} className={`${TD} text-jendela-abu`}>
+              <td colSpan={adaTindakan ? 6 : 5} className={`${TD} text-jendela-abu`}>
                 {chip === 'AKTIF' ? 'Belum ada entri aktif.' : chip === 'KEDALUWARSA' ? 'Tidak ada entri yang lewat masa berlaku.' : 'Belum ada entri yang dicabut.'}
               </td>
             </tr>
@@ -154,9 +156,9 @@ export function DaftarHitamManager({ baris, terakhir, sekarangIso }: { baris: Ba
                     <span className="rounded-full bg-zinc-100 px-2.5 py-[3px] text-meta text-zinc-700">Tanpa batas</span>
                   )}
                 </td>
+                {adaTindakan && (
                 <td className={`${TD} whitespace-nowrap text-right`}>
-                  {chip !== 'DICABUT' &&
-                    (tanyaCabut === b.id ? (
+                  {tanyaCabut === b.id ? (
                       <span className="inline-flex items-center gap-2">
                         <span className="text-isi text-jendela-abu">Cabut entri ini?</span>
                         <button type="button" className={TOMBOL} onClick={() => setTanyaCabut(null)} disabled={sedang === b.id}>
@@ -193,8 +195,9 @@ export function DaftarHitamManager({ baris, terakhir, sekarangIso }: { baris: Ba
                           Cabut
                         </button>
                       </span>
-                    ))}
+                    )}
                 </td>
+                )}
               </tr>
             );
           })}

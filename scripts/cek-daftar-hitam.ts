@@ -109,6 +109,8 @@ const hal = readFileSync('src/app/hrd/pengaturan/page.tsx', 'utf8');
 benar('tab Daftar hitam tidak digambar untuk HRD biasa', hal.includes("dicari === 'daftar-hitam' && !bolehUbah ? null") && hal.includes("admin || t.kunci !== 'daftar-hitam'"));
 const keluar = readFileSync('src/app/hrd/_ui/JendelaKeluar.tsx', 'utf8');
 benar('Tidak lolos + daftar hitam hanya satu kandidat & admin', keluar.includes('const bolehDh = admin && !banyak;'));
+const mgr = readFileSync('src/app/hrd/pengaturan/DaftarHitamManager.tsx', 'utf8');
+benar('chip Dicabut & Kedaluwarsa tanpa kolom Tindakan (uji Preview 17)', mgr.includes("const adaTindakan = chip === 'AKTIF';") && mgr.includes('{adaTindakan && <th') && mgr.includes('colSpan={adaTindakan ? 6 : 5}'));
 const ganda = readFileSync('src/lib/lamaran-ganda.ts', 'utf8');
 benar('nomor memakai kunci lamaran ganda (9 digit)', ganda.includes('d.slice(-9)'));
 
