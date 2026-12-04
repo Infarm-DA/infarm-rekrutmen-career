@@ -162,9 +162,10 @@ export default async function TemplatePesanPage(
             >
               <span>
                 <strong className="text-dasar font-bold">{j.judul}</strong>
-                {/* Lencana "Admin" (mockup TemplateHrdBiasa) — hanya untuk HRD biasa. */}
+                {/* Lencana "Admin" (mockup TemplateHrdBiasa) — hanya untuk HRD biasa. Arang + putih sejak
+                    uji Preview 8 (4 Desember 2026): abu-abu menyatu dengan latar hijau muda. */}
                 {kunciAdmin && (
-                  <span className="ml-1.5 inline-block rounded-full bg-zinc-100 px-2 py-0.5 align-[1px] text-label font-semibold text-zinc-600">
+                  <span data-lencana-admin className="ml-1.5 inline-block rounded-full bg-arang px-2 py-0.5 align-[1px] text-label font-semibold text-white">
                     Admin
                   </span>
                 )}

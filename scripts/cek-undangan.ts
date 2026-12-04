@@ -874,5 +874,12 @@ console.log('\nVersi pesan WhatsApp + rotasi (27 Oktober 2026)');
   benar('hak template: jendela Tidak lolos memakai aturan yang sama', src('src/app/hrd/_ui/JendelaKeluar.tsx').includes("bolehUbahTemplate(admin ? 'ADMIN' : 'HRD', 'PENOLAKAN')"));
 }
 
+// Uji Preview 8 (4 Desember 2026): lencana "Admin" di navigasi Template pesan terbaca.
+console.log('\nLencana "Admin" di navigasi Template pesan:');
+{
+  const tp = readFileSync('src/app/hrd/template-pesan/page.tsx', 'utf8');
+  benar('lencana Admin berlatar arang + tulisan putih (bukan abu menyatu)', tp.includes('data-lencana-admin className="ml-1.5 inline-block rounded-full bg-arang') && tp.includes('text-white">\n                    Admin'));
+}
+
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
 if (gagal > 0) process.exitCode = 1;
