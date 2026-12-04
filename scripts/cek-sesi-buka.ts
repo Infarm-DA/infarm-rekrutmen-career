@@ -1270,6 +1270,10 @@ console.log('\nHalaman kandidat kembali lewat Back / cache router:');
   benar('muatan sama sesudah jeda (Back/Forward, cache router) → BASI', muatanBasi('m1', 1_000 + JEDA_MUATAN_MS + 1, true) === true);
   benar('muatan baru dari server → segar', muatanBasi('m2', 99_000, true) === false);
   benar('di server tidak pernah basi dan tidak mencatat', muatanBasi('m3', 1, false) === false && muatanBasi('m3', 99_000, true) === false);
+  // Muatan dari router.refresh() (komponen sama, prop berubah) — dicatat lewat efek, lalu basi saat dipulihkan.
+  catatMuatan('m4', 5_000, true);
+  catatMuatan('m4', 9_000, true);
+  benar('muatan hasil refresh dicatat (jam pertama tidak ditimpa) → dipulihkan Forward = BASI', muatanBasi('m4', 7_000, true) === true);
   for (const [berkas, nama] of [
     ['src/app/t/[token]/test/[attemptId]/page.tsx', 'tes (DISC, PAPI, Belbin, Kraepelin, CFIT)'],
     ['src/app/t/[token]/tes-teknis/page.tsx', 'tes teknis'],
