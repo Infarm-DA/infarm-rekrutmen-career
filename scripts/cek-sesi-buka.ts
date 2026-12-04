@@ -1247,6 +1247,9 @@ console.log('\nKeterangan ⓘ "Keputusan setelah tes" di halaman sesi:');
   sama('bunyi kalimat tidak berubah', KALIMAT_BELUM_ADA_TES, 'Belum ada tes yang selesai, jadi keputusan belum bisa dicatat.');
   const dp = readFileSync('src/app/hrd/sessions/[sessionId]/DecisionPanel.tsx', 'utf8');
   benar('DecisionPanel memakai keteranganKeputusan(), bukan kalimat ketikan sendiri', dp.includes('keteranganKeputusan(') && !dp.includes("'Belum ada tes yang selesai"));
+  // Uji Preview 33 (4 Desember 2026): sesudah "Cabut" bagian ini kosong sampai dimuat ulang.
+  benar('tanpa keputusan pemilih selalu tampil (sesudah Cabut tanpa muat ulang)', dp.includes('const ubah = ubahDiminta || decision === null;'));
+  benar('Cabut mengosongkan pilihan & alasan', /if \(nilai === null\) \{[\s\S]{0,200}setPilih\(null\)/.test(dp));
 }
 
 // Halaman kandidat yang dibuka KEMBALI memakai keadaan server (uji Preview 19, 4 Desember 2026).

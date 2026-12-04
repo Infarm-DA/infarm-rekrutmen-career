@@ -113,7 +113,14 @@ export function DecisionPanel({
   const [alasan, setAlasan] = useState(note ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [ubah, setUbah] = useState(decision === null);
+  const [ubahDiminta, setUbah] = useState(decision === null);
+  /**
+   * Tanpa keputusan, pemilih SELALU tampil (uji Preview 33, 4 Desember 2026). Dulu
+   * `simpan()` memasang `ubah = false` juga sesudah "Cabut": begitu halaman disegarkan
+   * keputusannya kosong, ringkasan (butuh `decision`) dan pemilih (butuh `ubah`)
+   * sama-sama tidak tergambar — bagian ini kosong sampai dimuat ulang.
+   */
+  const ubah = ubahDiminta || decision === null;
   /**
    * Konfirmasi akhir "tidak lolos" — yang SAMA dengan jendela Tidak lolos di
    * Progress rekrutmen (9h, 30 Oktober 2026), surat menyala atau tidak.
@@ -157,6 +164,12 @@ export function DecisionPanel({
     // apa adanya supaya HRD tahu perlu mengabari sendiri atau tidak.
     setEmailStatus((json.email as HasilKirim | undefined) ?? null);
     setUbah(false);
+    if (nilai === null) {
+      // Dicabut: pemilih kembali kosong, bukan menyorot keputusan yang baru dicabut.
+      setPilih(null);
+      setAlasan('');
+      setAlasanKode('');
+    }
     router.refresh();
     return true;
   }
