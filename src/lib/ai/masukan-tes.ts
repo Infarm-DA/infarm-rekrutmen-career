@@ -61,11 +61,10 @@ export function tesUntukAi(a: {
       }
       break;
     }
-    case 'DISC': {
-      const d = teks(s.deskripsiKepribadian);
-      if (d) tafsir.push(d);
+    case 'DISC':
+      // Deskripsi kepribadian sudah ikut sebagai butir "Kepribadian" dari ringkasHasil() —
+      // tidak dikirim dua kali.
       break;
-    }
     case 'BELBIN':
       tafsir.push(...namaKeterangan(s.topRoles, 3));
       break;
