@@ -153,19 +153,15 @@ export function AiManager({ data, bolehUbah }: { data: DataAi; bolehUbah: boolea
 
           <span className={K}>Kunci API</span>
           <span className="flex flex-wrap items-center gap-2.5">
-            {penyediaIni?.tanpaKunci ? (
-              <span className={KECIL}>tidak diperlukan untuk penyedia {penyediaIni.nama}</span>
-            ) : (
-              <>
-                <code className="rounded-md bg-zinc-100 px-2.5 py-1.5 text-isi">{data.kunciAkhir ? `••••••••••••${data.kunciAkhir}` : 'belum ada'}</code>
-                <button type="button" className={BT} disabled={!bolehUbah || !data.bisaEnkripsi || sedang !== null} onClick={() => setJendela('kunci')}>
-                  Ganti kunci
-                </button>
-                <span className={KECIL}>
-                  {data.bisaEnkripsi ? 'tersimpan terenkripsi; tidak bisa dilihat lagi' : 'Kunci enkripsi server belum diatur — kunci API belum bisa disimpan.'}
-                </span>
-              </>
-            )}
+            {/* Selalu tampil (mockup). Penyedia Uji tidak memakai kuncinya — dikatakan, tidak disembunyikan. */}
+            <code className="rounded-md bg-zinc-100 px-2.5 py-1.5 text-isi">{data.kunciAkhir ? `••••••••••••${data.kunciAkhir}` : 'belum ada'}</code>
+            <button type="button" className={BT} disabled={!bolehUbah || !data.bisaEnkripsi || sedang !== null} onClick={() => setJendela('kunci')}>
+              Ganti kunci
+            </button>
+            <span className={KECIL}>
+              {data.bisaEnkripsi ? 'tersimpan terenkripsi; tidak bisa dilihat lagi' : 'Kunci enkripsi server belum diatur — kunci API belum bisa disimpan.'}
+              {penyediaIni?.tanpaKunci ? ` · tidak dipakai penyedia ${penyediaIni.nama}` : ''}
+            </span>
           </span>
 
           <span className={K}>Prompt</span>

@@ -125,6 +125,8 @@ sama('label & kalimat /u persis mockup', [LABEL_RINGKASAN_USER, KALIMAT_RINGKASA
   'Disusun dengan bantuan AI, ditinjau HRD',
   'Ringkasan ini hanya membantu membaca. Angka dan tafsir lengkap ada di bawah; baca juga catatan "Cara membaca angkanya".',
 ]);
+const rr = baca('src/app/api/hrd/sessions/[sessionId]/ringkasan-ai/route.ts');
+benar('route ringkasan-ai ada (GET + POST, semua HRD lewat getApiHrdUser)', /export async function GET/.test(rr) && /export async function POST/.test(rr) && /getApiHrdUser()/.test(rr));
 const th = baca('src/app/hrd/_ui/TinjauHasilTes.tsx');
 benar('Tinjau hasil: tab hanya bila fitur Nyala', /hasil\.aiNyala && hasil\.tes\.length > 0 \? \[\{ kunci: TAB_AI, teks: 'Ringkasan untuk user' \}\]/.test(th));
 
