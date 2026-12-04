@@ -1,3 +1,4 @@
+import SegarkanSaatKembali from '../../SegarkanSaatKembali';
 import PencatatPengerjaan from '../PencatatPengerjaan';
 import { bukaTesTeknisKandidat } from '@/lib/tes-teknis-kandidat';
 import { bacaSementara } from '@/lib/isian-sementara';
@@ -17,7 +18,7 @@ export const dynamic = 'force-dynamic';
  * Membuka halaman ini TIDAK mengubah apa pun — alasan yang sama dengan `/s/`.
  * Isian baku tidak ditampilkan: diisi server dari data diri.
  */
-export default async function HalamanTesTeknis(props: { params: Promise<{ token: string }> }) {
+async function IsiHalamanTesTeknis(props: { params: Promise<{ token: string }> }) {
   const params = await props.params;
   const buka = await bukaTesTeknisKandidat(params.token);
   const kembali = `/t/${params.token}`;
@@ -84,4 +85,10 @@ export default async function HalamanTesTeknis(props: { params: Promise<{ token:
       />
     </>
   );
+}
+
+/** Muatan dari cache peramban/router diambil ulang dari server — lihat SegarkanSaatKembali. */
+export default async function HalamanTesTeknis(props: { params: Promise<{ token: string }> }) {
+  const isi = await IsiHalamanTesTeknis(props);
+  return <SegarkanSaatKembali muatan={crypto.randomUUID()}>{isi}</SegarkanSaatKembali>;
 }

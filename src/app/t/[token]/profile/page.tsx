@@ -1,3 +1,4 @@
+import SegarkanSaatKembali from '../../SegarkanSaatKembali';
 import { redirect } from 'next/navigation';
 import { prisma } from '@/lib/prisma';
 import { resolveCandidateSession } from '@/lib/candidate-session';
@@ -9,7 +10,7 @@ import PemberitahuanVersi from '@/app/_ui/PemberitahuanVersi';
 
 export const dynamic = 'force-dynamic';
 
-export default async function ProfilePage(props: { params: Promise<{ token: string }> }) {
+async function IsiProfilePage(props: { params: Promise<{ token: string }> }) {
   const params = await props.params;
   const guard = await resolveCandidateSession(params.token);
   if (!guard.ok) redirect(`/t/${params.token}`);
@@ -60,4 +61,10 @@ export default async function ProfilePage(props: { params: Promise<{ token: stri
       />
     </main>
   );
+}
+
+/** Muatan dari cache peramban/router diambil ulang dari server — lihat SegarkanSaatKembali. */
+export default async function ProfilePage(props: { params: Promise<{ token: string }> }) {
+  const isi = await IsiProfilePage(props);
+  return <SegarkanSaatKembali muatan={crypto.randomUUID()}>{isi}</SegarkanSaatKembali>;
 }

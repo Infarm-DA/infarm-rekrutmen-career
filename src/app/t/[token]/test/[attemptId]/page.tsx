@@ -21,10 +21,11 @@ import KraepelinRunner from './KraepelinRunner';
 import PapiRunner from './PapiRunner';
 import StartPanel from './StartPanel';
 import PemberitahuanVersi from '@/app/_ui/PemberitahuanVersi';
+import SegarkanSaatKembali from '../../../SegarkanSaatKembali';
 
 export const dynamic = 'force-dynamic';
 
-export default async function TestPage(
+async function IsiHalamanTes(
   props: {
     params: Promise<{ token: string; attemptId: string }>;
   }
@@ -484,4 +485,15 @@ export default async function TestPage(
 /** 150 detik -> "2,5". Dipakai layar Mulai; koma, bukan titik — ini bahasa Indonesia. */
 function bulatkanMenit(detik: number): string {
   return String(Math.round((detik / 60) * 10) / 10).replace('.', ',');
+}
+
+/**
+ * Pembungkus: isi halaman diberi id muatan baru di setiap render server, supaya
+ * halaman yang dipasang ulang dari cache peramban/router (Back, Forward, tautan
+ * "Lanjutkan" dalam 30 detik) dikenali lalu diambil ulang dari server — runner tidak
+ * pernah dipasang dengan bagian & jawaban yang sudah lewat. Lihat SegarkanSaatKembali.
+ */
+export default async function TestPage(props: { params: Promise<{ token: string; attemptId: string }> }) {
+  const isi = await IsiHalamanTes(props);
+  return <SegarkanSaatKembali muatan={crypto.randomUUID()}>{isi}</SegarkanSaatKembali>;
 }

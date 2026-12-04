@@ -17,6 +17,7 @@
  */
 
 import { existsSync } from 'node:fs';
+import { JEDA_MUATAN_MS, lupakanMuatan, muatanBasi } from '../src/lib/muatan-halaman';
 import { readFileSync } from './_baca-sumber';
 import { execSync } from 'node:child_process';
 import { kalimatTerputus, layakDicatat, ringkasTerputus } from '../src/lib/koneksi-terputus';
@@ -1246,6 +1247,34 @@ console.log('\nKeterangan ⓘ "Keputusan setelah tes" di halaman sesi:');
   sama('bunyi kalimat tidak berubah', KALIMAT_BELUM_ADA_TES, 'Belum ada tes yang selesai, jadi keputusan belum bisa dicatat.');
   const dp = readFileSync('src/app/hrd/sessions/[sessionId]/DecisionPanel.tsx', 'utf8');
   benar('DecisionPanel memakai keteranganKeputusan(), bukan kalimat ketikan sendiri', dp.includes('keteranganKeputusan(') && !dp.includes("'Belum ada tes yang selesai"));
+}
+
+// Halaman kandidat yang dibuka KEMBALI memakai keadaan server (uji Preview 19, 4 Desember 2026).
+console.log('\nHalaman kandidat kembali lewat Back / cache router:');
+{
+  lupakanMuatan();
+  benar('muatan pertama kali terlihat → segar', muatanBasi('m1', 1_000, true) === false);
+  benar('muatan sama dalam jeda (StrictMode memanggil dua kali) → tetap segar', muatanBasi('m1', 1_000 + JEDA_MUATAN_MS, true) === false);
+  benar('muatan sama sesudah jeda (Back/Forward, cache router) → BASI', muatanBasi('m1', 1_000 + JEDA_MUATAN_MS + 1, true) === true);
+  benar('muatan baru dari server → segar', muatanBasi('m2', 99_000, true) === false);
+  benar('di server tidak pernah basi dan tidak mencatat', muatanBasi('m3', 1, false) === false && muatanBasi('m3', 99_000, true) === false);
+  for (const [berkas, nama] of [
+    ['src/app/t/[token]/test/[attemptId]/page.tsx', 'tes (DISC, PAPI, Belbin, Kraepelin, CFIT)'],
+    ['src/app/t/[token]/tes-teknis/page.tsx', 'tes teknis'],
+    ['src/app/t/[token]/page.tsx', 'pembuka /t'],
+    ['src/app/t/[token]/profile/page.tsx', 'formulir data diri'],
+  ] as const) {
+    const isi = readFileSync(berkas, 'utf8');
+    benar(`halaman ${nama} dibungkus SegarkanSaatKembali dengan id muatan baru tiap render`, isi.includes('<SegarkanSaatKembali muatan={crypto.randomUUID()}>'));
+  }
+  const sk = readFileSync('src/app/t/SegarkanSaatKembali.tsx', 'utf8');
+  benar('muatan basi tidak menggambar isi lama, lalu router.refresh()', sk.includes('if (basi) router.refresh();') && sk.includes('if (basi) {'));
+  benar('bfcache (pageshow persisted) ikut dianggap basi', sk.includes('e.persisted'));
+  benar('isi diberi key = muatan (runner dipasang ulang)', sk.includes('<Fragment key={muatan}>'));
+  const gb = readFileSync('src/app/t/[token]/test/[attemptId]/GambarSoalCfit.tsx', 'utf8');
+  benar('kalimat gambar gagal sesuai pemilik', gb.includes("'Gambar soal tidak termuat — muat ulang halaman.'"));
+  const cf = readFileSync('src/app/t/[token]/test/[attemptId]/CfitRunner.tsx', 'utf8');
+  benar('gambar gagal: pilihan tetap digambar + keterangan', cf.includes('item.opsi.map(') && cf.includes('Pilihan bisa ditekan setelah gambar soal tampil.'));
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);

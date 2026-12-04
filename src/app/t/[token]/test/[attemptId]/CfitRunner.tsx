@@ -572,6 +572,13 @@ export default function CfitRunner({
   const tandaiGambarSiap = useCallback((id: string) => {
     setGambarSiap((lama) => (lama[id] ? lama : { ...lama, [id]: true }));
   }, []);
+  /**
+   * Soal yang gambarnya GAGAL termuat sesudah percobaan ulang (uji Preview 19,
+   * 4 Desember 2026). Pilihannya tetap tergambar (dan tetap dikunci, aturan A1),
+   * beserta keterangan kenapa belum bisa ditekan — dulu cuma redup 40 %, dan
+   * pemilik membacanya sebagai pilihan yang hilang.
+   */
+  const [gambarGagal, setGambarGagal] = useState<Record<string, boolean>>({});
   /** Nomor soal yang gambarnya sudah dilaporkan gagal — sekali per soal per attempt. */
   const gambarDilapor = useRef(new Set<number>());
   const laporGambarGagal = useCallback(
@@ -855,7 +862,10 @@ export default function CfitRunner({
             alt={`Soal ${item.nomorDiBagian} bagian ${item.bagian}`}
             onClick={() => setPerbesar(true)}
             onSiap={() => tandaiGambarSiap(item.id)}
-            onGagal={() => laporGambarGagal(item.itemNumber)}
+            onGagal={() => {
+              setGambarGagal((lama) => ({ ...lama, [item.id]: true }));
+              laporGambarGagal(item.itemNumber);
+            }}
             className="mx-auto max-h-[420px] w-full cursor-zoom-in object-contain"
           />
         </div>
@@ -900,7 +910,7 @@ export default function CfitRunner({
               onClick={() => pilih(opsi)}
               disabled={kunciWaktu || !gambarSiap[item.id]}
               aria-pressed={aktif}
-              className={`h-14 w-full rounded-lg border text-lg font-semibold transition disabled:opacity-40 ${
+              className={`h-14 w-full rounded-lg border text-lg font-semibold transition ${kunciWaktu ? 'disabled:opacity-40' : 'disabled:opacity-70'} ${
                 aktif
                   ? 'border-brand-500 bg-brand-600 text-white ring-1 ring-brand-500'
                   : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300 hover:bg-zinc-50'
@@ -911,6 +921,10 @@ export default function CfitRunner({
           );
         })}
       </div>
+
+      {!gambarSiap[item.id] && gambarGagal[item.id] && (
+        <p className="mt-2 text-xs text-tinta-redup">Pilihan bisa ditekan setelah gambar soal tampil.</p>
+      )}
 
       {/* Keterangan "Tekan pilihan yang sama… sebaiknya tetap dijawab" DIBUANG
           (14 September 2026, keputusan HRD). */}

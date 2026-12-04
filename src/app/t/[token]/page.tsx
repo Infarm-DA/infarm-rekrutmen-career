@@ -1,3 +1,4 @@
+import SegarkanSaatKembali from '../SegarkanSaatKembali';
 import { KALIMAT_PRIVASI } from '@/lib/catatan-pengerjaan';
 import Link from 'next/link';
 import { headers } from 'next/headers';
@@ -36,7 +37,7 @@ const messages: Record<SessionGuardError, string> = {
   ALREADY_COMPLETED: 'Tes Anda sudah selesai. Terima kasih.',
 };
 
-export default async function SessionLandingPage(props: { params: Promise<{ token: string }> }) {
+async function IsiSessionLandingPage(props: { params: Promise<{ token: string }> }) {
   const params = await props.params;
   const guard = await resolveCandidateSession(params.token);
 
@@ -378,4 +379,10 @@ function InfoPelaksanaan({ info }: { info: InfoPelaksanaanTes }) {
       <p className="mt-3">Semangat mengerjakan dan semoga lancar! ✨</p>
     </aside>
   );
+}
+
+/** Muatan dari cache peramban/router diambil ulang dari server — lihat SegarkanSaatKembali. */
+export default async function SessionLandingPage(props: { params: Promise<{ token: string }> }) {
+  const isi = await IsiSessionLandingPage(props);
+  return <SegarkanSaatKembali muatan={crypto.randomUUID()}>{isi}</SegarkanSaatKembali>;
 }

@@ -23,6 +23,9 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from 're
 
 const JEDA_ULANG_GAMBAR_MS = [2_000, 5_000] as const;
 
+/** Kalimatnya dari pemilik (uji Preview 19, 4 Desember 2026). */
+export const GAMBAR_TIDAK_TERMUAT = 'Gambar soal tidak termuat — muat ulang halaman.';
+
 export function GambarSoalCfit({
   src,
   alt,
@@ -96,7 +99,7 @@ export function GambarSoalCfit({
   if (gagal) {
     return (
       <div role="alert" className="mx-auto w-full rounded border border-amber-300 bg-amber-50 p-4 text-center">
-        <p className="m-0 text-sm font-semibold text-amber-900">Gambar soal tidak termuat.</p>
+        <p className="m-0 text-sm font-semibold text-amber-900">{GAMBAR_TIDAK_TERMUAT}</p>
         <button
           type="button"
           onClick={() => {
