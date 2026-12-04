@@ -44,6 +44,7 @@ import { pemuatJendela } from './jendela-dinamis';
 import { samakan, tanggalJamWib, ukuran, usulanPosisi } from './bantu-baris';
 import { TanyaBaris, TanyaBilah } from '../_ui/PenegasanTingkat';
 import { tanggalPendekWib } from './SelStatus';
+import { kalimatDilewatiBilah } from '@/lib/penegasan';
 
 export type PropsLamaranList = {
   /** Pengguna ini admin — Ubah tes (aksi `SESUAIKAN_TES`) khusus admin (9i C7). */
@@ -2600,14 +2601,15 @@ export function useLamaranList(props: PropsLamaranList) {
     return null;
   }
 
-  function namaRingkas(daftar: LamaranItem[]): string {
-    const nm = daftar.map((i) => i.applicantName ?? i.applicantEmail);
-    return nm.length <= 5 ? nm.join(', ') : `${nm.slice(0, 5).join(', ')}, dan ${nm.length - 5} lainnya`;
-  }
-
+  /**
+   * Bilah massal TINGKAT 1 tanpa nama kandidat (keputusan pemilik K5, 4 Desember 2026):
+   * "[Tindakan] N kandidat …?" + akibat + Batal / Ya. Yang dilewati disebut JUMLAHNYA;
+   * nama & sebabnya muncul di ringkasan sesudah selesai (`massal()`). Jendela tingkat 2
+   * (Tidak lolos) tetap memuat daftar nama.
+   */
   function isiTanyaBilah(): React.ReactNode {
     const ambil = (ids: string[]) => ids.map((id) => items.find((i) => i.id === id)).filter((i): i is LamaranItem => Boolean(i));
-    const teksLewat = (lewat: string[]) => (lewat.length ? ` Dilewati: ${lewat.join(' · ')}.` : '');
+    const teksLewat = (lewat: string[]) => (lewat.length ? ` ${kalimatDilewatiBilah(lewat.length)}` : '');
     if (tanyaPindah) {
       const daftar = ambil(tanyaPindah);
       const jalan = daftar.filter((i) => i.pindahPsikotes.boleh);
@@ -2617,7 +2619,7 @@ export function useLamaranList(props: PropsLamaranList) {
       return (
         <TanyaBilah
           pertanyaan={jalan.length ? `${loloskan ? 'Loloskan' : 'Pindahkan'} ${jalan.length} kandidat ke ${keMana}?` : 'Tidak ada kandidat yang bisa dipindahkan.'}
-          keterangan={`${jalan.length ? `${namaRingkas(jalan)}. Tidak bisa dikembalikan ke Lolos CV.` : ''}${teksLewat(lewat)}`}
+          keterangan={`${jalan.length ? 'Tidak bisa dikembalikan ke Lolos CV.' : ''}${teksLewat(lewat)}`.trim()}
           labelYa={`Ya, ${loloskan ? 'loloskan' : 'pindahkan'} ${jalan.length}`}
           yaMati={jalan.length === 0}
           onBatal={() => setTanyaPindah(null)}
@@ -2641,7 +2643,7 @@ export function useLamaranList(props: PropsLamaranList) {
       return (
         <TanyaBilah
           pertanyaan={jalan.length ? `Pindahkan ${jalan.length} kandidat ke ${keMana}?` : 'Tidak ada kandidat yang bisa dipindahkan.'}
-          keterangan={`${jalan.length ? `${namaRingkas(jalan)}. Hasil tesnya selesai; tahap tidak bisa dikembalikan.` : ''}${teksLewat(lewat.map((l) => l.replace(/: /, ' (') + ')'))}`}
+          keterangan={`${jalan.length ? 'Hasil tesnya selesai; tahap tidak bisa dikembalikan.' : ''}${teksLewat(lewat)}`.trim()}
           labelYa={`Ya, pindahkan ${jalan.length}`}
           yaMati={jalan.length === 0}
           onBatal={() => setTanyaKeputusanTes(null)}
@@ -2668,9 +2670,9 @@ export function useLamaranList(props: PropsLamaranList) {
       return (
         <TanyaBilah
           pertanyaan={jalan.length ? `Pindahkan ${jalan.length} kandidat ke Offering?` : 'Tidak ada kandidat yang bisa dipindahkan.'}
-          keterangan={`${jalan.length ? `${namaRingkas(jalan)}. Dicatat lolos interview; tahap tidak bisa dikembalikan.` : ''}${
-            belumForm.length ? ` Formulir data diri belum diisi: ${namaRingkas(belumForm)}.` : ''
-          }${teksLewat(lewat.map((l) => l.replace(/: /, ' (') + ')'))}`}
+          keterangan={`${jalan.length ? 'Dicatat lolos interview; tahap tidak bisa dikembalikan.' : ''}${
+            belumForm.length ? ` Formulir data diri belum diisi: ${belumForm.length} kandidat.` : ''
+          }${teksLewat(lewat)}`.trim()}
           labelYa={`Ya, pindahkan ${jalan.length}`}
           yaMati={jalan.length === 0}
           onBatal={() => setTanyaOffering(null)}

@@ -79,3 +79,12 @@ export function sebutanTingkat(t: BarisPenegasan['usulan']): string {
   const nama = (x: Tingkat) => (x === 0 ? '0 · tanpa' : x === 1 ? '1 · ringkas' : '2 · kuat');
   return typeof t === 'number' ? nama(t) : `${nama(t[0])} / ${nama(t[1])}`;
 }
+
+/**
+ * Bilah massal tingkat 1 menyebut yang DILEWATI sebagai jumlah, bukan nama (keputusan
+ * pemilik K5, 4 Desember 2026). Nama & sebabnya disebut ringkasan `massal()` sesudah
+ * selesai — server yang memutuskan dilewati (409), jadi daftar di sana yang pasti.
+ */
+export function kalimatDilewatiBilah(n: number): string {
+  return `${n} kandidat dilewati — nama & sebabnya disebut sesudah selesai.`;
+}

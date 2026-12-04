@@ -6,7 +6,7 @@
  * user bertingkat menurut keadaan.
  */
 import { existsSync, readFileSync } from 'node:fs';
-import { AMBANG_KUAT_KIRIM_HASIL, DAFTAR_PENEGASAN, sebutanTingkat, tingkatKirimHasil, tingkatMundur } from '../src/lib/penegasan';
+import { AMBANG_KUAT_KIRIM_HASIL, DAFTAR_PENEGASAN, kalimatDilewatiBilah, sebutanTingkat, tingkatKirimHasil, tingkatMundur } from '../src/lib/penegasan';
 
 let lolos = 0;
 let gagal = 0;
@@ -65,6 +65,21 @@ console.log('Pola tingkat 2');
 const pk = baca('src/app/hrd/_ui/PenegasanTingkat.tsx');
 benar('PenegasanKuat: daftar + kotak merah + centang, Ya mati sampai dicentang', /bg-rose-50/.test(pk) && /type="checkbox"/.test(pk) && /disabled=\{!paham \|\| sedang \|\| lanjutMati\}/.test(pk));
 benar('TanyaBaris/TanyaBilah memakai token biru (keputusan pemilik), bukan hex', /bg-biru-100/.test(pk) && /text-biru-800/.test(pk) && !/#[0-9a-f]{6}/i.test(pk));
+
+// K5 (4 Desember 2026): bilah massal tingkat 1 TANPA nama kandidat.
+console.log('\nBilah massal tingkat 1 tanpa nama (K5)');
+{
+  const ul = readFileSync('src/app/hrd/lamaran/useLamaranList.tsx', 'utf8');
+  const mulai = ul.indexOf('function isiTanyaBilah(');
+  const isi = ul.slice(mulai, ul.indexOf('\n  return [', mulai));
+  const jumlah = (isi.match(/<TanyaBilah/g) ?? []).length;
+  benar(`ketiga bilah (ke Psikotes, ke Interview, ke Offering) diperiksa (${jumlah})`, jumlah === 3);
+  benar('tidak ada nama kandidat di bilah (applicantName / namaRingkas)', !/applicantName|namaRingkas/.test(isi.replace(/const lewat = [^\n]*\n/g, '')));
+  benar('yang dilewati disebut jumlahnya', isi.includes('kalimatDilewatiBilah(lewat.length)') && kalimatDilewatiBilah(2) === '2 kandidat dilewati — nama & sebabnya disebut sesudah selesai.');
+  benar('akibat tetap: "Tidak bisa dikembalikan ke Lolos CV."', isi.includes("'Tidak bisa dikembalikan ke Lolos CV.'"));
+  const kl = readFileSync('src/app/hrd/_ui/JendelaKeluar.tsx', 'utf8');
+  benar('jendela tingkat 2 Tidak lolos TETAP memuat daftar nama', kl.includes('Saya sudah memeriksa daftar ini'));
+}
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
 if (gagal > 0) process.exitCode = 1;
