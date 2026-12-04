@@ -8,6 +8,7 @@ import {
   verifyResultSignature,
 } from '@/lib/hasil-token';
 import { bagianIzin, punyaInterview, ujianTampilDiTautan } from '@/lib/hasil-user';
+import { KALIMAT_RINGKASAN_USER, LABEL_RINGKASAN_USER } from '@/lib/ai/ai-aturan';
 import { kunciPenilaianSesi, penilaiSesi, tautanLembarHidup } from '@/lib/lembar-kandidat';
 import PenilaianInterview from './PenilaianInterview';
 import KotakJadwal from './KotakJadwal';
@@ -189,6 +190,8 @@ export default async function HalamanHasilUser(props: { params: Promise<{ token:
       positionUser: { select: { isActive: true } },
       berlakuIkutProses: true,
       testSessionId: true,
+      // Ringkasan AI yang dibekukan saat Kirim hasil ke user (putaran 5). Kosong = halaman seperti dulu.
+      ringkasanAi: { select: { isi: true } },
       /**
        * Hasil psikotes yang DIBEKUKAN saat dikirim (21 Oktober 2026). Tautan
        * yang `dibekukanPada`-nya terisi membaca HANYA ini — angka yang dulu
@@ -765,6 +768,18 @@ export default async function HalamanHasilUser(props: { params: Promise<{ token:
                 * pengganti kalimat "mohon tidak diteruskan" yang dulu di kaki.)
                 */}
 
+              {/* Ringkasan (putaran 5, mockup AiUserRingkasan): paling atas, sebelum rincian per tes —
+                  HANYA kalau tautan ini membawa ringkasan yang disetujui HRD dan memuat psikotes. */}
+              {tautan.ringkasanAi && izin.includes('PSIKOTES') && (
+                <section className="my-4 flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white px-6 py-5">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <h2 className="m-0 font-sans text-[17px] font-semibold text-tinta">Ringkasan</h2>
+                    <span className="rounded-full bg-zinc-100 px-2.5 py-[3px] text-meta text-zinc-700">{LABEL_RINGKASAN_USER}</span>
+                  </div>
+                  <div className="whitespace-pre-line text-dasar leading-[1.65] text-tinta">{tautan.ringkasanAi.isi}</div>
+                  <p className="m-0 text-meta text-tinta-redup">{KALIMAT_RINGKASAN_USER}</p>
+                </section>
+              )}
               <PanelTab
                 butir={butir}
                 kepala={

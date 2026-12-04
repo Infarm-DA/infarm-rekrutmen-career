@@ -6,6 +6,7 @@ import { issueResultToken, rebuildResultLink } from './hasil-token';
 import { kirimHasilKeUser } from './mailer';
 import { catatKirim } from './pengiriman';
 import { bekukanHasilTautan, hitungBekuPerTautan } from './hasil-beku';
+import { aiNyala, ringkasanDisetujui } from './ai/ai-db';
 import { sebutanLowongan } from './lowongan';
 import {
   BAGIAN_TERIMA,
@@ -520,6 +521,11 @@ export async function bekukanSesudahTerkirim(
   try {
     if (bagian.includes('PSIKOTES')) {
       await bekukanHasilTautan(prisma, { resultLinkId, testSessionId, sumber: 'KIRIM' });
+      // Ringkasan AI (putaran 5): yang DISETUJUI terakhir ikut dibekukan ke tautan ini.
+      // Baris disetujui tidak pernah disunting (Ubah = baris baru), jadi /u yang sudah
+      // terkirim tidak berubah; perubahan sesudahnya baru ikut kiriman berikutnya.
+      const ringkasan = (await aiNyala()) ? await ringkasanDisetujui(testSessionId) : null;
+      if (ringkasan) await prisma.resultLink.update({ where: { id: resultLinkId }, data: { ringkasanAiId: ringkasan }, select: { id: true } });
     } else {
       await prisma.resultLink.updateMany({
         where: { id: resultLinkId, dibekukanPada: null },
