@@ -29,8 +29,8 @@ import {
 /**
  * Template pesan → Surat internal — tampilan penyunting template (putaran 4, mockup
  * `SuratInternalTemplate` & `SuratInternalPenanda`): Perihal email · Sisipkan: ·
- * bilah Tebal/Miring · kotak isi · Pemeriksaan sebelum disimpan · Simpan, lalu
- * Pratinjau di bawah kartu. Tiga surat lewat tombol bulat di atas kartu; Jadwal
+ * bilah Tebal/Miring · kotak isi · Pemeriksaan sebelum disimpan · Simpan; Pratinjau
+ * berlatar hijau DI SAMPING seperti template lain (uji Preview 21). Tiga surat lewat tombol bulat di atas kartu; Jadwal
  * punya saklar "Jadwal baru | Jadwal berubah" (tiap versi perihal + isi lengkap).
  * Penanda kuning = wajib; hilang → baris merah + Simpan mati (route juga menolak,
  * pemeriksa `periksaTemplateSurat()` yang sama). Keterangan penanda = tooltip tombol.
@@ -227,7 +227,10 @@ function KartuSurat({
   }
 
   return (
-    <>
+    // Tata letak SAMA dengan template lain (PenyuntingTemplate, uji Preview 21):
+    // penyunting kiri, pratinjau berlatar hijau DI SAMPING (lengket), kelas yang sama
+    // persis supaya di setiap lebar layar perilakunya sama.
+    <div className="grid items-start gap-4 2xl:grid-cols-[minmax(0,1fr)_minmax(0,360px)]" data-tata-letak="template">
       <Kartu className="flex flex-col gap-3.5 p-5">
         {!bolehUbah && <KotakHanyaAdmin />}
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -365,16 +368,17 @@ function KartuSurat({
         )}
       </Kartu>
 
-      <Kartu className="flex flex-col gap-2.5 p-5">
+      <Kartu className="h-fit !bg-jendela-hijau-muda p-5 2xl:sticky 2xl:top-20">
         <p className={labelBagian}>{surat.pratinjau}</p>
-        <p className="m-0 text-isi">
-          <span className="text-jendela-abu">Perihal:</span> <strong className="font-semibold">{contoh.perihal || '—'}</strong>
+        <p className="mt-2 text-isi">
+          <span className="text-meta text-tinta-redup">Perihal: </span>
+          <strong>{contoh.perihal || '—'}</strong>
         </p>
-        <div className="whitespace-pre-line rounded-lg bg-zinc-100 px-4 py-3 text-isi leading-relaxed text-zinc-700">
-          {contoh.teks ? <TeksBerformat teks={contoh.teks} /> : '—'}
+        <div className="mt-2 whitespace-pre-wrap rounded-xl border border-zinc-200 px-3.5 py-3 text-isi leading-5 text-tinta">
+          {contoh.teks ? <TeksBerformat teks={contoh.teks} /> : <span className="text-tinta-redup">—</span>}
         </div>
-        <p className="m-0 text-meta text-jendela-abu">{surat.catatanPratinjau}</p>
+        <p className="mt-2 text-meta text-tinta-redup">{surat.catatanPratinjau}</p>
       </Kartu>
-    </>
+    </div>
   );
 }
