@@ -38,10 +38,11 @@ import { useSiap } from '@/app/_ui/useSiap';
 import type { NomorSama } from '@/lib/nomor-sama';
 import { fetchAtauGagal } from '@/lib/fetch-aman';
 import { useBatasWaktu } from '../_ui/BatasWaktuKonteks';
-import { type ButirTindakan, TABS, TINDAKAN_TAB, type Tindakan, kirimLinkBaru, labelPindah, prescreeningLewatWa } from './aturan-baris';
+import { type ButirTindakan, TABS, TINDAKAN_TAB, type Tindakan, gabungTujuan, kataPindah, kirimLinkBaru, labelPindah, prescreeningLewatWa, tujuanLanjut, tujuanLolosTes } from './aturan-baris';
 import type { HasilKirim, LamaranItem, LowonganPilihan } from './tipe-lamaran';
 import { pemuatJendela } from './jendela-dinamis';
 import { samakan, tanggalJamWib, ukuran, usulanPosisi } from './bantu-baris';
+import { TanyaBaris, TanyaBilah } from '../_ui/PenegasanTingkat';
 import { tanggalPendekWib } from './SelStatus';
 
 export type PropsLamaranList = {
@@ -823,26 +824,8 @@ export function useLamaranList(props: PropsLamaranList) {
    */
   /** Penegasan "Kirim ulang undangan tes" — dipanggil jendela Link tes (sama dengan butir lama). */
   function tanyaKirimUlang(it: LamaranItem) {
-    setTanyaKirim({
-              judul: 'Kirim ulang undangan tes?',
-              // P4 (24 November 2026): bunyi suratnya dipilih server dengan
-              // `tinggalTesTeknis()` — penegasannya menyebut surat yang SAMA.
-              jenisSurat: it.tinggalTesTeknis ? 'undangan tes teknis' : 'undangan psikotes',
-              penerima: [penerimaDari(it)],
-              catatan: (
-                <>
-                  <strong>Linknya tetap yang lama</strong>, tidak ada link baru. Surat dikirim ke
-                  alamat yang tercatat sekarang, termasuk yang baru dibetulkan lewat “Detail kandidat → Edit”.
-                  {it.riwayatUndangan && (
-                    <span className="mt-1 block">
-                      Undangan sudah dikirim {it.riwayatUndangan.kali} kali.
-                      {it.riwayatUndangan.terakhir && ` Terakhir ${tanggalJamWib(it.riwayatUndangan.terakhir)} WIB.`}
-                    </span>
-                  )}
-                </>
-              ),
-              jalankan: () => void kirimUlangUndangan(it),
-            });
+    // Putaran 6: tingkat 1 — pertanyaan di baris kandidat, bukan pop-up.
+    setTanyaBaris({ id: it.id, jenis: 'KIRIM_ULANG' });
   }
 
   function tindakanBaris(it: LamaranItem): ButirTindakan[] {
@@ -942,7 +925,7 @@ export function useLamaranList(props: PropsLamaranList) {
                   // K4 (20 November 2026): satu klik di menu dulu langsung menandai.
                   // Penegasan menyebut NAMA orangnya — menu ⋯ berdempetan antar baris.
                   // Putaran 5: Penegasan bergaya jendela, bukan window.confirm bawaan.
-                  setTanyaTidakHadir({ id: it.id, sid, nama: it.applicantName ?? it.applicantEmail ?? 'kandidat' });
+                  setTanyaBaris({ id: it.id, jenis: 'TIDAK_HADIR', sid });
                 }}
                 disabled={sedang}
                 className={kelas}
@@ -1231,7 +1214,7 @@ export function useLamaranList(props: PropsLamaranList) {
        dengan aksi massal — satu jendela, bedanya cuma jumlah kandidat. */
     if (bolehDiTab('PINDAH_PSIKOTES') && it.pindahPsikotes.boleh) {
       tambah('PINDAH_PSIKOTES', it.keadaan === 'MENUNGGU_WA', (kelas) => (
-        <button onClick={() => setTanyaPindah([it.id])} disabled={sedang} className={kelas}>
+        <button onClick={() => setTanyaBaris({ id: it.id, jenis: 'PINDAH_PSIKOTES' })} disabled={sedang} className={kelas}>
           {labelPindah(it)}
         </button>
       ));
@@ -1755,6 +1738,10 @@ export function useLamaranList(props: PropsLamaranList) {
   const [tanyaKeputusanTes, setTanyaKeputusanTes] = useState<{ jenis: 'INTERVIEW' | 'RESERVE'; ids: string[] } | null>(null);
   /** "Pindahkan ke Offering" massal di tab Interview (9j butir 3 & 9). */
   const [tanyaOffering, setTanyaOffering] = useState<string[] | null>(null);
+  /** Putaran 6: penegasan tingkat 1 DI BARIS (tanpa pop-up). */
+  /** Putaran 6: tingkat 1 di KAKI jendela kirim massal lama (ujian tulis / undangan interview). */
+  const [tanyaKakiMassal, setTanyaKakiMassal] = useState<null | 'UJIAN' | 'UNDANGAN'>(null);
+  const [tanyaBaris, setTanyaBaris] = useState<{ id: string; jenis: 'PINDAH_PSIKOTES' | 'TIDAK_HADIR' | 'KIRIM_ULANG'; sid?: string } | null>(null);
   /** Jendela Tidak lolos dengan pilihan kabar (20 Oktober 2026). */
   /**
    * `alasanAwal` = catatan yang sudah diketik di jendela Tinjau jawaban /
@@ -2531,6 +2518,158 @@ export function useLamaranList(props: PropsLamaranList) {
     }
   }
 
+  // ── Penegasan TINGKAT 1 di tempat (putaran 6, mockup PenegasanContoh) ─────────
+  // Baris: tombol berubah jadi pertanyaan + Batal / Ya di baris itu (tanpa pop-up).
+  // Bilah massal: tanyaPindah / tanyaKeputusanTes(INTERVIEW) / tanyaOffering —
+  // bilahnya berganti jadi pertanyaan bernama + "Ya, … N". Server tetap menjaga.
+  function isiTanyaBaris(it: LamaranItem): React.ReactNode {
+    if (!tanyaBaris || tanyaBaris.id !== it.id) return null;
+    const nama = it.applicantName ?? it.applicantEmail;
+    const batal = () => setTanyaBaris(null);
+    if (tanyaBaris.jenis === 'PINDAH_PSIKOTES') {
+      const label = labelPindah(it);
+      const loloskan = label.startsWith('Loloskan');
+      return (
+        <TanyaBaris
+          pertanyaan={`${label}?`}
+          keterangan="Tidak bisa dikembalikan ke Lolos CV."
+          labelYa={loloskan ? 'Ya, loloskan' : 'Ya, pindahkan'}
+          onBatal={batal}
+          onYa={() => {
+            setTanyaBaris(null);
+            const keMana = tujuanLanjut(it);
+            void massal([it.id], { action: 'PINDAH_PSIKOTES' }, () =>
+              `${nama} ${loloskan ? 'diloloskan' : 'dipindahkan'} ke ${keMana}. Belum ada yang dikirim. Kirim dari tab tujuannya.`,
+            );
+          }}
+        />
+      );
+    }
+    if (tanyaBaris.jenis === 'TIDAK_HADIR' && tanyaBaris.sid) {
+      const sid = tanyaBaris.sid;
+      return (
+        <TanyaBaris
+          pertanyaan="Tandai tidak hadir?"
+          keterangan="Bisa dihapus lagi lewat menu ⋯. Tidak ada pesan yang dikirim."
+          labelYa="Ya, tandai"
+          varian="bahaya"
+          onBatal={batal}
+          onYa={() => {
+            setTanyaBaris(null);
+            void aksiSesi(it.id, sid, { action: 'TANDAI_TIDAK_HADIR' }, `${nama} ditandai tidak hadir.`);
+          }}
+        />
+      );
+    }
+    if (tanyaBaris.jenis === 'KIRIM_ULANG') {
+      const p = penerimaDari(it);
+      return (
+        <TanyaBaris
+          pertanyaan={`Kirim ulang ${it.tinggalTesTeknis ? 'undangan tes teknis' : 'undangan psikotes'}${p.email ? ` ke ${p.email}` : ''}?`}
+          keterangan={`Link tetap yang lama.${it.riwayatUndangan ? ` Sudah dikirim ${it.riwayatUndangan.kali}×.` : ''}`}
+          labelYa="Ya, kirim"
+          onBatal={batal}
+          onYa={() => {
+            setTanyaBaris(null);
+            void kirimUlangUndangan(it);
+          }}
+        />
+      );
+    }
+    return null;
+  }
+
+  function namaRingkas(daftar: LamaranItem[]): string {
+    const nm = daftar.map((i) => i.applicantName ?? i.applicantEmail);
+    return nm.length <= 5 ? nm.join(', ') : `${nm.slice(0, 5).join(', ')}, dan ${nm.length - 5} lainnya`;
+  }
+
+  function isiTanyaBilah(): React.ReactNode {
+    const ambil = (ids: string[]) => ids.map((id) => items.find((i) => i.id === id)).filter((i): i is LamaranItem => Boolean(i));
+    const teksLewat = (lewat: string[]) => (lewat.length ? ` Dilewati: ${lewat.join(' · ')}.` : '');
+    if (tanyaPindah) {
+      const daftar = ambil(tanyaPindah);
+      const jalan = daftar.filter((i) => i.pindahPsikotes.boleh);
+      const lewat = daftar.flatMap((i) => (i.pindahPsikotes.boleh ? [] : [`${i.applicantName ?? i.applicantEmail} (${i.pindahPsikotes.sebab})`]));
+      const keMana = gabungTujuan(jalan.map(tujuanLanjut), 'Psikotes');
+      const loloskan = kataPindah(keMana) === 'Loloskan ke';
+      return (
+        <TanyaBilah
+          pertanyaan={jalan.length ? `${loloskan ? 'Loloskan' : 'Pindahkan'} ${jalan.length} kandidat ke ${keMana}?` : 'Tidak ada kandidat yang bisa dipindahkan.'}
+          keterangan={`${jalan.length ? `${namaRingkas(jalan)}. Tidak bisa dikembalikan ke Lolos CV.` : ''}${teksLewat(lewat)}`}
+          labelYa={`Ya, ${loloskan ? 'loloskan' : 'pindahkan'} ${jalan.length}`}
+          yaMati={jalan.length === 0}
+          onBatal={() => setTanyaPindah(null)}
+          onYa={() => {
+            setTanyaPindah(null);
+            void massal(
+              daftar.map((i) => i.id),
+              { action: 'PINDAH_PSIKOTES' },
+              (n) => `${n} kandidat ${loloskan ? 'diloloskan' : 'dipindahkan'} ke ${keMana}. Belum ada yang dikirim. Kirim dari tab tujuannya.`,
+            );
+          }}
+        />
+      );
+    }
+    if (tanyaKeputusanTes?.jenis === 'INTERVIEW') {
+      const daftar = ambil(tanyaKeputusanTes.ids);
+      const sebab = (i: LamaranItem) => (i.keputusanTes.pindah.boleh ? (i.testSessionId ? null : 'Belum punya sesi tes.') : i.keputusanTes.pindah.sebab);
+      const jalan = daftar.filter((i) => sebab(i) === null);
+      const lewat = daftar.filter((i) => sebab(i) !== null).map((i) => `${i.applicantName ?? i.applicantEmail}: ${sebab(i)}`);
+      const keMana = gabungTujuan(jalan.map(tujuanLolosTes), 'Interview');
+      return (
+        <TanyaBilah
+          pertanyaan={jalan.length ? `Pindahkan ${jalan.length} kandidat ke ${keMana}?` : 'Tidak ada kandidat yang bisa dipindahkan.'}
+          keterangan={`${jalan.length ? `${namaRingkas(jalan)}. Psikotes & tes teknis selesai; tahap tidak bisa dikembalikan.` : ''}${teksLewat(lewat.map((l) => l.replace(/: /, ' (') + ')'))}`}
+          labelYa={`Ya, pindahkan ${jalan.length}`}
+          yaMati={jalan.length === 0}
+          onBatal={() => setTanyaKeputusanTes(null)}
+          onYa={() => {
+            setTanyaKeputusanTes(null);
+            const sesiDari = new Map(jalan.map((i) => [i.id, i.testSessionId!]));
+            void massal(
+              jalan.map((i) => i.id),
+              { action: 'DECIDE', decision: 'INTERVIEW' },
+              (n) => `${n} kandidat dipindahkan ke ${keMana}. Belum ada yang dikirim. Kirim dari tab tujuannya.`,
+              (id) => `/api/hrd/sessions/${sesiDari.get(id)}`,
+              lewat,
+            );
+          }}
+        />
+      );
+    }
+    if (tanyaOffering) {
+      const daftar = ambil(tanyaOffering);
+      const sebab = (i: LamaranItem) => (!i.testSessionId || !i.interview ? 'Belum dijadwalkan.' : i.interview.pindahOffering.boleh ? null : i.interview.pindahOffering.sebab);
+      const jalan = daftar.filter((i) => sebab(i) === null);
+      const lewat = daftar.filter((i) => sebab(i) !== null).map((i) => `${i.applicantName ?? i.applicantEmail}: ${sebab(i)}`);
+      const belumForm = jalan.filter((i) => i.screening?.status === 'MENUNGGU');
+      return (
+        <TanyaBilah
+          pertanyaan={jalan.length ? `Pindahkan ${jalan.length} kandidat ke Offering?` : 'Tidak ada kandidat yang bisa dipindahkan.'}
+          keterangan={`${jalan.length ? `${namaRingkas(jalan)}. Dicatat lolos interview; tahap tidak bisa dikembalikan.` : ''}${
+            belumForm.length ? ` Formulir data diri belum diisi: ${namaRingkas(belumForm)}.` : ''
+          }${teksLewat(lewat.map((l) => l.replace(/: /, ' (') + ')'))}`}
+          labelYa={`Ya, pindahkan ${jalan.length}`}
+          yaMati={jalan.length === 0}
+          onBatal={() => setTanyaOffering(null)}
+          onYa={() => {
+            setTanyaOffering(null);
+            const sesiDari = new Map(jalan.map((i) => [i.id, i.testSessionId!]));
+            void massal(
+              jalan.map((i) => i.id),
+              { action: 'PINDAH_OFFERING' },
+              (n) => `${n} kandidat dipindahkan ke Offering. Tidak ada pesan yang dikirim.`,
+              (id) => `/api/hrd/sessions/${sesiDari.get(id)}`,
+              lewat,
+            );
+          }}
+        />
+      );
+    }
+    return null;
+  }
+
   return [
     posisiTersedia, // 0
     lowongan, // 1
@@ -2735,6 +2874,8 @@ export function useLamaranList(props: PropsLamaranList) {
     kirimUndanganMassal, // 200
     // 201 — Perlu dicek & daftar hitam (putaran 4), satu objek supaya posisi lain tidak bergeser.
     { perluDicekJumlah, dicekDipilih, dhFor, setDhFor, sudahDicek, sedangDicek },
+    // 202 — penegasan tingkat 1 di tempat (putaran 6).
+    { tanyaBaris, setTanyaBaris, isiTanyaBaris, isiTanyaBilah, tanyaKakiMassal, setTanyaKakiMassal },
   ] as const;
 }
 

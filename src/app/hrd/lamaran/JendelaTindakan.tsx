@@ -16,7 +16,8 @@ import { opsiLowongan } from '@/lib/lowongan-pilihan';
 import { kelasTombol } from '../_ui/Tombol';
 import { JendelaBatalTolakTawaran, JendelaCadangan, JendelaJadwal, JendelaJadwalUlang, JendelaKirimUlang, JendelaLinkTes, JendelaMundur, JendelaPenawaran, JendelaPerpanjang, JendelaSesuaikanTes, JendelaTidakLolos, JendelaTolakTawaran, KirimHasilMassal, KonfirmasiKirim, PindahLolosCv } from './jendela-dinamis';
 import { KonteksLamaran } from './useLamaranList';
-import type { LamaranItem } from './tipe-lamaran';
+import { PENEGASAN, type LamaranItem } from './tipe-lamaran';
+import { PenegasanKuat, TanyaKaki } from '../_ui/PenegasanTingkat';
 import { PeringatanMassalWa } from './PanelWa';
 import { gabungTujuan, kataPindah, kirimLinkBaru, labelPindah, tujuanLanjut, tujuanLolosTes } from './aturan-baris';
 import { tanggalJamWib } from './bantu-baris';
@@ -226,6 +227,8 @@ export function gambarJendelaTindakan(k: KonteksLamaran) {
     kirimFormMassal,
     kirimUndanganMassal,
   ] = k;
+  // Posisi 202 — penegasan tingkat 1 di tempat (putaran 6).
+  const { setTanyaBaris, tanyaKakiMassal, setTanyaKakiMassal } = k[PENEGASAN];
   return (
     <>
 
@@ -282,54 +285,23 @@ export function gambarJendelaTindakan(k: KonteksLamaran) {
           sendirinya. */}
 
       {/* ------------------- Pop-up "Pindahkan ke Lolos CV" (20 Oktober 2026) */}
-      {tanyaTidakHadir && (
-        <Penegasan
-          judul="Tandai tidak hadir?"
-          keterangan={tanyaTidakHadir.nama}
-          labelLanjut="Ya, tandai tidak hadir"
-          varian="bahaya"
-          onBatal={() => setTanyaTidakHadir(null)}
-          onLanjut={() => {
-            const t = tanyaTidakHadir;
-            setTanyaTidakHadir(null);
-            void aksiSesi(t.id, t.sid, { action: 'TANDAI_TIDAK_HADIR' }, 'Kandidat ditandai tidak hadir.');
+      {/* "Tandai tidak hadir?" — tingkat 1 DI BARIS sejak putaran 6 (`isiTanyaBaris`). */}
+      {/* Cadangkan MASSAL (putaran 6: "SAMAKAN — selalu jendela isian, tanpa pop-up"). */}
+      {tanyaCadangan && tanyaCadangan.length > 0 && (
+        <JendelaCadangan
+          kandidat={tanyaCadangan[0]}
+          tahap={items.find((i) => i.id === tanyaCadangan[0].id)?.tab ?? 'BELUM_SCREENING'}
+          tutup={() => setTanyaCadangan(null)}
+          selesai={() => setTanyaCadangan(null)}
+          banyak={{
+            daftar: tanyaCadangan,
+            jalankan: (alasan) => {
+              const ids = tanyaCadangan.map((x) => x.id);
+              setTanyaCadangan(null);
+              void massal(ids, { action: 'CADANGAN', dariTab: items.find((i) => i.id === ids[0])?.tab, ...(alasan ? { alasan } : {}) }, (n) => `${n} kandidat dicadangkan. Tidak ada surat yang dikirim.`);
+            },
           }}
-        >
-          <p className="m-0">
-            <strong>{tanyaTidakHadir.nama}</strong> dicatat tidak hadir di interview. Tanda ini bisa dihapus lagi lewat
-            menu yang sama. Tidak ada pesan yang dikirim.
-          </p>
-        </Penegasan>
-      )}
-      {tanyaCadangan && (
-        <Penegasan
-          // Pola 2: judul tanpa angka; jumlahnya di baris kecil.
-          judul="Cadangkan kandidat?"
-          keterangan={`${tanyaCadangan.length} kandidat`}
-          labelLanjut="Ya, cadangkan"
-          varian="cadangan"
-          onBatal={() => setTanyaCadangan(null)}
-          onLanjut={() => {
-            const ids = tanyaCadangan.map((x) => x.id);
-            setTanyaCadangan(null);
-            void massal(ids, { action: 'CADANGAN' }, (n) => `${n} kandidat dicadangkan. Tidak ada surat yang dikirim.`);
-          }}
-        >
-          <ul className="m-0 max-h-60 list-none overflow-y-auto rounded-[10px] border border-zinc-200 px-3 py-2.5">
-            {tanyaCadangan.slice(0, 12).map((x) => (
-              <li key={x.id} className="py-0.5 font-semibold">
-                {x.nama}
-              </li>
-            ))}
-            {tanyaCadangan.length > 12 && (
-              <li className="py-0.5 text-tinta-redup">…dan {tanyaCadangan.length - 12} lainnya</li>
-            )}
-          </ul>
-          <p className="m-0 text-meta text-tinta-redup">
-            Mereka pindah ke tab Cadangan. Tidak ada surat yang dikirim, dan bisa dikembalikan lewat
-            “Batalkan cadangan” di menu ⋯.
-          </p>
-        </Penegasan>
+        />
       )}
 
       {pindahFor && (
@@ -375,57 +347,47 @@ export function gambarJendelaTindakan(k: KonteksLamaran) {
       )}
 
       {/* ------------------- Jendela kirim prescreening / link psikotes */}
+      {/* Buat link baru — TINGKAT 2 (putaran 6): link lama mati → daftar + kotak merah + centang wajib. */}
       {relinkFor && (
-        <Modal lebar="kecil"
-          tutup={() => !relinkSibuk && (setRelinkFor(null), setRelinkGalat(null))}
+        <PenegasanKuat
           judul="Buat link baru?"
-          keterangan={[relinkFor.applicantName ?? relinkFor.applicantEmail, posisiDari(relinkFor)].filter(Boolean).join(' · ')}
-          kaki={
+          daftar={[
+            [relinkFor.applicantName ?? relinkFor.applicantEmail, posisiDari(relinkFor), relinkFor.lencana ? LABEL_LENCANA[relinkFor.lencana] : null]
+              .filter(Boolean)
+              .join(' · '),
+          ]}
+          akibat={
             <>
-              <button
-                type="button"
-                onClick={() => (setRelinkFor(null), setRelinkGalat(null))}
-                disabled={relinkSibuk}
-                className={kelasTombol('sekunder')}
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                disabled={relinkSibuk}
-                onClick={async () => {
-                  const it = relinkFor;
-                  setRelinkSibuk(true);
-                  setRelinkGalat(null);
-                  const res = await fetch(`/api/hrd/sessions/${it.testSessionId}`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ action: 'RELINK' }),
-                  }).catch(() => null);
-                  const json = res ? await res.json().catch(() => ({})) : {};
-                  setRelinkSibuk(false);
-                  if (!res?.ok) {
-                    setRelinkGalat((json as { message?: string }).message ?? 'Link baru gagal dibuat.');
-                    return;
-                  }
-                  setRelinkFor(null);
-                  router.refresh();
-                  // Jalur yang sama dengan halaman sesi: link baru langsung dikirim.
-                  setKirimFor(kirimLinkBaru(it));
-                }}
-                className={kelasTombol('bahaya')}
-              >
-                {relinkSibuk ? 'Membuat…' : 'Ya, buat link baru'}
-              </button>
+              Link lama langsung <strong>mati</strong>. Kalau kandidat sedang mengerjakan tes, pengerjaannya terputus dan harus memakai link baru.
+              Jawaban yang sudah masuk tetap tersimpan.
             </>
           }
-        >
-          <p className="text-isi text-amber-900">
-            Link yang sekarang <strong>langsung mati</strong>, tapi jawaban yang sudah masuk tetap tersimpan.
-            Sesudah ini, kirim link barunya lewat jendela kirim yang terbuka.
-          </p>
-          {relinkGalat && <p className="mt-2 text-meta text-jendela-merah">{relinkGalat}</p>}
-        </Modal>
+          centang="Saya paham link lama akan mati."
+          labelYa="Ya, buat link baru"
+          sedang={relinkSibuk}
+          galat={relinkGalat}
+          onBatal={() => (setRelinkFor(null), setRelinkGalat(null))}
+          onYa={async () => {
+            const it = relinkFor;
+            setRelinkSibuk(true);
+            setRelinkGalat(null);
+            const res = await fetch(`/api/hrd/sessions/${it.testSessionId}`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action: 'RELINK' }),
+            }).catch(() => null);
+            const json = res ? await res.json().catch(() => ({})) : {};
+            setRelinkSibuk(false);
+            if (!res?.ok) {
+              setRelinkGalat((json as { message?: string }).message ?? 'Link baru gagal dibuat.');
+              return;
+            }
+            setRelinkFor(null);
+            router.refresh();
+            // Jalur yang sama dengan halaman sesi: link baru langsung dikirim.
+            setKirimFor(kirimLinkBaru(it));
+          }}
+        />
       )}
 
       {/* T002 (17 November 2026): link yang sama pernah terkirim ke alamat lain. */}
@@ -506,20 +468,8 @@ export function gambarJendelaTindakan(k: KonteksLamaran) {
             // undangan yang sama, link yang sama. Hanya kalau undangannya memang
             // pernah dikirim aplikasi — aturan tombol "Kirim ulang undangan".
             if (hasil.berubah && !hasil.selesai && it.undanganPernahDikirim) {
-              setTanyaKirim({
-                judul: 'Kirim ulang undangan tes?',
-                // P5 sisa (27 November 2026): bunyi dari server SESUDAH tesnya diubah —
-                // `it` masih membaca keadaan sebelum Ubah tes.
-                jenisSurat: hasil.tesTeknisSaja ? 'undangan tes teknis' : 'undangan psikotes',
-                penerima: [penerimaDari(it)],
-                catatan: (
-                  <>
-                    Tesnya baru saja diubah. <strong>Linknya tetap yang lama</strong>, dan begitu dibuka
-                    kandidat langsung melihat daftar tes yang baru.
-                  </>
-                ),
-                jalankan: () => void kirimUlangUndangan(it),
-              });
+              // Putaran 6: tawaran kirim ulang = tingkat 1 DI BARIS kandidatnya (bukan pop-up).
+              setTanyaBaris({ id: it.id, jenis: 'KIRIM_ULANG' });
             }
           }}
         />
@@ -576,202 +526,49 @@ export function gambarJendelaTindakan(k: KonteksLamaran) {
           Satu jendela untuk tombol baris dan aksi massal. Daftar namanya disebut;
           yang tidak memenuhi syarat ditandai "dilewati" beserta sebabnya, dan
           server memeriksanya ulang dengan aturan yang sama. */}
-      {tanyaPindah && (() => {
-        const daftar = tanyaPindah
-          .map((id) => items.find((i) => i.id === id))
-          .filter((i): i is LamaranItem => Boolean(i));
-        const jalan = daftar.filter((i) => i.pindahPsikotes.boleh);
-        const keMana = gabungTujuan(jalan.map(tujuanLanjut), 'Psikotes');
-        const loloskan = kataPindah(keMana) === 'Loloskan ke';
-        return (
-          <Penegasan
-            // Pola 2: judul tanpa angka; nama/jumlah di baris kecil.
-            judul={daftar.length === 1 ? `${labelPindah(daftar[0])}?` : `${kataPindah(keMana)} ${keMana}?`}
-            keterangan={
-              daftar.length === 1
-                ? (daftar[0].applicantName ?? daftar[0].applicantEmail)
-                : `${jalan.length} dari ${daftar.length} kandidat bisa ${loloskan ? 'diloloskan' : 'dipindahkan'}`
-            }
-            labelLanjut={`Ya, ${loloskan ? 'loloskan' : 'pindahkan'}${daftar.length === 1 ? '' : ` ${jalan.length}`}`}
-            varian="utama"
-            lanjutMati={jalan.length === 0}
-            onBatal={() => setTanyaPindah(null)}
-            onLanjut={() => {
-              setTanyaPindah(null);
-              void massal(
-                daftar.map((i) => i.id),
-                { action: 'PINDAH_PSIKOTES' },
-                (n) =>
-                  `${n} kandidat ${loloskan ? 'diloloskan' : 'dipindahkan'} ke ${keMana}. Belum ada yang dikirim. Kirim dari tab tujuannya.`,
-              );
-            }}
-          >
-            <PeringatanDuaHrd
-              lamaranIds={daftar.map((i) => i.id)}
-              jendela="PINDAH"
-              namaKandidat={new Map(daftar.map((i) => [i.id, i.applicantName ?? i.applicantEmail]))}
-            />
-            <DaftarNamaMassal
-              baris={daftar.map((i) => ({
-                id: i.id,
-                nama: i.applicantName ?? i.applicantEmail,
-                sebab: i.pindahPsikotes.boleh ? null : i.pindahPsikotes.sebab,
-                tujuan: i.pindahPsikotes.boleh ? tujuanLanjut(i) : null,
-              }))}
-            />
-            <p className="m-0 text-meta text-tinta-redup">
-              Hanya memindahkan, tanpa mengirim pesan. Prescreening lewat WhatsApp: jawabannya tidak
-              dicatat di aplikasi, yang tercatat hanya keputusan ini.
-            </p>
-          </Penegasan>
-        );
-      })()}
+      {/* Loloskan ke Psikotes — tingkat 1 di baris / bilah massal sejak putaran 6. */}
 
       {/* Pindahkan ke Interview / Cadangkan atas hasil tes, MASSAL (9g, Tahap 3 rencana
           9i). Route yang sama dengan Tinjau hasil (sesi DECIDE). Yang tidak memenuhi
           syarat — sedang mengerjakan, belum menyelesaikan satu tes pun — ditandai
           "dilewati" beserta sebabnya; server memeriksanya ulang. */}
-      {tanyaKeputusanTes && (() => {
+      {/* Pindahkan ke Interview massal = tingkat 1 di bilah (putaran 6). Cadangkan massal = jendela isian. */}
+      {tanyaKeputusanTes?.jenis === 'RESERVE' && (() => {
         const daftar = tanyaKeputusanTes.ids
           .map((id) => items.find((i) => i.id === id))
           .filter((i): i is LamaranItem => Boolean(i));
-        const pindah = tanyaKeputusanTes.jenis === 'INTERVIEW';
-        const sebab = (i: LamaranItem) => {
-          const b = pindah ? i.keputusanTes.pindah : i.keputusanTes.cadangkan;
-          return b.boleh ? (i.testSessionId ? null : 'Belum punya sesi tes.') : b.sebab;
-        };
-        const tujuan = tujuanLolosTes;
+        const sebab = (i: LamaranItem) => (i.keputusanTes.cadangkan.boleh ? (i.testSessionId ? null : 'Belum punya sesi tes.') : i.keputusanTes.cadangkan.sebab);
         const jalan = daftar.filter((i) => sebab(i) === null);
         const lewat = daftar.filter((i) => sebab(i) !== null).map((i) => `${i.applicantName ?? i.applicantEmail}: ${sebab(i)}`);
-        const keMana = gabungTujuan(jalan.map(tujuan), 'Interview');
         return (
-          <Penegasan
-            judul={
-              // T027: tanpa kandidat yang memenuhi, judulnya tidak bertanya "… 0 kandidat?".
-              jalan.length === 0
-                ? pindah
-                  ? 'Tidak ada kandidat yang bisa dipindahkan.'
-                  : 'Tidak ada kandidat yang bisa dicadangkan.'
-                : pindah
-                  ? `Pindahkan ke ${keMana}?`
-                  : 'Cadangkan kandidat?'
-            }
-            keterangan={`${jalan.length} dari ${daftar.length} kandidat`}
-            labelLanjut={pindah ? `Ya, pindahkan ${jalan.length}` : `Ya, cadangkan ${jalan.length}`}
-            varian={pindah ? 'utama' : 'cadangan'}
-            lanjutMati={jalan.length === 0}
-            onBatal={() => setTanyaKeputusanTes(null)}
-            onLanjut={() => {
-              setTanyaKeputusanTes(null);
-              const sesiDari = new Map(jalan.map((i) => [i.id, i.testSessionId!]));
-              void massal(
-                jalan.map((i) => i.id),
-                { action: 'DECIDE', decision: pindah ? 'INTERVIEW' : 'RESERVE' },
-                (n) =>
-                  pindah
-                    ? `${n} kandidat dipindahkan ke ${keMana}. Belum ada yang dikirim. Kirim dari tab tujuannya.`
-                    : `${n} kandidat dicadangkan. Belum ada yang dikirim.`,
-                (id) => `/api/hrd/sessions/${sesiDari.get(id)}`,
-                lewat,
-              );
+          <JendelaCadangan
+            kandidat={{ id: daftar[0]?.id ?? '', nama: '' }}
+            tahap={daftar[0]?.tab ?? 'PSIKOTES'}
+            tutup={() => setTanyaKeputusanTes(null)}
+            selesai={() => setTanyaKeputusanTes(null)}
+            banyak={{
+              daftar: jalan.map((i) => ({ id: i.id, nama: i.applicantName ?? i.applicantEmail })),
+              dilewati: lewat,
+              jalankan: (alasan) => {
+                setTanyaKeputusanTes(null);
+                const sesiDari = new Map(jalan.map((i) => [i.id, i.testSessionId!]));
+                void massal(
+                  jalan.map((i) => i.id),
+                  { action: 'DECIDE', decision: 'RESERVE', ...(alasan ? { note: alasan } : {}) },
+                  (n) => `${n} kandidat dicadangkan. Belum ada yang dikirim.`,
+                  (id) => `/api/hrd/sessions/${sesiDari.get(id)}`,
+                  lewat,
+                );
+              },
             }}
-          >
-            <PeringatanDuaHrd
-              lamaranIds={daftar.map((i) => i.id)}
-              jendela="PINDAH"
-              namaKandidat={new Map(daftar.map((i) => [i.id, i.applicantName ?? i.applicantEmail]))}
-            />
-            <DaftarNamaMassal
-              baris={daftar.map((i) => ({
-                id: i.id,
-                nama: i.applicantName ?? i.applicantEmail,
-                sebab: sebab(i),
-                tujuan: sebab(i) === null ? (pindah ? tujuan(i) : 'Cadangan') : null,
-              }))}
-            />
-            <p className="m-0 text-meta text-tinta-redup">
-              {pindah && jalan.length > 0 && jalan.every((i) => i.alurGabung)
-                ? // Alur gabung (9i butir 22): psikotes & tes teknis diputuskan bersama.
-                  'Kandidat lolos psikotes dan tes teknis, lalu pindah ke tab Interview. Tidak ada pesan yang dikirim.'
-                : 'Keputusan atas hasil tesnya. Tidak ada pesan yang dikirim.'}
-            </p>
-          </Penegasan>
+          />
         );
       })()}
       {/* Pindahkan ke Offering, MASSAL (9j butir 3 & 9; jawaban benturan 9) — =
           hasil interview "Lolos", lewat route sesi. Yang jadwalnya belum dimulai,
           belum dijadwalkan, atau bertanda tidak hadir DILEWATI beserta sebabnya
           (`bolehPindahOffering()`, aturan yang sama dengan server). */}
-      {tanyaOffering && (() => {
-        const daftar = tanyaOffering
-          .map((id) => items.find((i) => i.id === id))
-          .filter((i): i is LamaranItem => Boolean(i));
-        const sebab = (i: LamaranItem) => {
-          if (!i.testSessionId || !i.interview) return 'Belum dijadwalkan.';
-          const b = i.interview.pindahOffering;
-          return b.boleh ? null : b.sebab;
-        };
-        const jalan = daftar.filter((i) => sebab(i) === null);
-        const lewat = daftar.filter((i) => sebab(i) !== null).map((i) => `${i.applicantName ?? i.applicantEmail}: ${sebab(i)}`);
-        return (
-          <Penegasan
-            judul="Pindahkan ke Offering?"
-            keterangan={`${jalan.length} dari ${daftar.length} kandidat`}
-            labelLanjut={`Ya, pindahkan ${jalan.length}`}
-            varian="utama"
-            lanjutMati={jalan.length === 0}
-            onBatal={() => setTanyaOffering(null)}
-            onLanjut={() => {
-              setTanyaOffering(null);
-              const sesiDari = new Map(jalan.map((i) => [i.id, i.testSessionId!]));
-              void massal(
-                jalan.map((i) => i.id),
-                { action: 'PINDAH_OFFERING' },
-                (n) => `${n} kandidat dipindahkan ke Offering. Tidak ada pesan yang dikirim.`,
-                (id) => `/api/hrd/sessions/${sesiDari.get(id)}`,
-                lewat,
-              );
-            }}
-          >
-            <PeringatanDuaHrd
-              lamaranIds={daftar.map((i) => i.id)}
-              jendela="PINDAH"
-              namaKandidat={new Map(daftar.map((i) => [i.id, i.applicantName ?? i.applicantEmail]))}
-            />
-            <DaftarNamaMassal
-              baris={daftar.map((i) => ({
-                id: i.id,
-                nama: i.applicantName ?? i.applicantEmail,
-                sebab: sebab(i),
-                tujuan: sebab(i) === null ? 'Offering' : null,
-              }))}
-            />
-            <p className="m-0 text-meta text-tinta-redup">
-              Dicatat sebagai lolos interview, lalu pindah ke tab Offering. Penilaian penilai yang
-              belum masuk tidak ditunggu. Tidak ada pesan yang dikirim.
-            </p>
-            {/* #1 (review lanjutan 2 Des 2026): formulir yang belum diisi disebut, tidak memblokir. */}
-            {(() => {
-              const belum = jalan.filter((i) => i.screening?.status === 'MENUNGGU');
-              if (belum.length === 0) return null;
-              const nama = (i: LamaranItem) => i.applicantName ?? i.applicantEmail;
-              const diAntrean = belum.filter((i) => i.formulirDiAntreanWa);
-              return (
-                <KotakPeringatan>
-                <p className="m-0">
-                  Formulir data diri (interview) belum diisi kandidat: {belum.map(nama).join(', ')}.
-                  {diAntrean.length > 0
-                    ? diAntrean.length === belum.length
-                      ? ' Link formulir masih di antrean WA.'
-                      : ` Link formulir masih di antrean WA: ${diAntrean.map(nama).join(', ')}.`
-                    : ''}
-                </p>
-                </KotakPeringatan>
-              );
-            })()}
-          </Penegasan>
-        );
-      })()}
+      {/* Pindahkan ke Offering massal — tingkat 1 di bilah sejak putaran 6. */}
 
 
       {/*
@@ -1155,40 +952,33 @@ export function gambarJendelaTindakan(k: KonteksLamaran) {
         // Pola jendela kerja (putaran 3): 900px, bagian bernomor, "Yang akan
         // terjadi", satu tombol berlabel akibatnya. Isinya & jalurnya tetap.
         <JendelaKerja
-          tutup={() => setUjianMassalFor(null)}
+          tutup={() => (setUjianMassalFor(null), setTanyaKakiMassal(null))}
           judul="Kirim link ujian"
           sub={`${ujianMassalFor.length} kandidat · lewat email`}
           kaki={
             <>
+              {tanyaKakiMassal === 'UJIAN' ? (
+                // Tingkat 1 di kaki (putaran 6): penerima disebut, tanpa pop-up kedua.
+                <TanyaKaki
+                  pertanyaan={`Kirim link ujian tulis ke ${ujianMassalFor.length} kandidat?`}
+                  keterangan={`${items.filter((i) => ujianMassalFor.includes(i.id)).map((i) => i.applicantName ?? i.applicantEmail).join(', ')}. Link baru berlaku ${ujianMassalHari} hari; link sejenis yang lama mati.`}
+                  labelYa="Ya, kirim"
+                  onBatal={() => setTanyaKakiMassal(null)}
+                  onYa={() => {
+                    const ids = ujianMassalFor; setTanyaKakiMassal(null); setUjianMassalFor(null); void kirimFormMassal(ids, ujianMassalHari, 'UJIAN');
+                  }}
+                />
+              ) : (
+              <>
               <SebabMati>{massalBusy !== null ? 'Pengiriman lain masih berjalan.' : null}</SebabMati>
               <button onClick={() => setUjianMassalFor(null)} className={tombolJendela('sekunder')}>
                 Batal
               </button>
-              <button
-                disabled={massalBusy !== null}
-                onClick={() => {
-                  const ids = ujianMassalFor;
-                  setTanyaKirim({
-                    judul: 'Kirim link ujian tulis?',
-                    jenisSurat: 'link ujian tulis',
-                    penerima: items.filter((i) => ids.includes(i.id)).map(penerimaDari),
-                    labelLanjut: 'Ya, terbitkan dan kirim',
-                    catatan: (
-                      <>
-                        Linknya <strong>baru diterbitkan sekarang</strong> dan berlaku{' '}
-                        {ujianMassalHari} hari. Dikirim satu per satu; yang gagal disebut namanya.
-                      </>
-                    ),
-                    jalankan: () => {
-                      setUjianMassalFor(null);
-                      void kirimFormMassal(ids, ujianMassalHari, 'UJIAN');
-                    },
-                  });
-                }}
-                className={tombolJendela('utama')}
-              >
+              <button disabled={massalBusy !== null} onClick={() => setTanyaKakiMassal('UJIAN')} className={tombolJendela('utama')}>
                 Kirim link ujian
               </button>
+              </>
+              )}
             </>
           }
         >
@@ -1226,41 +1016,33 @@ export function gambarJendelaTindakan(k: KonteksLamaran) {
        */}
       {undanganMassalFor && (
         <JendelaKerja
-          tutup={() => setUndanganMassalFor(null)}
+          tutup={() => (setUndanganMassalFor(null), setTanyaKakiMassal(null))}
           judul="Kirim undangan interview"
           sub={`${undanganMassalFor.length} kandidat · lewat email`}
           kaki={
             <>
+              {tanyaKakiMassal === 'UNDANGAN' ? (
+                // Tingkat 1 di kaki (putaran 6): penerima disebut, tanpa pop-up kedua.
+                <TanyaKaki
+                  pertanyaan={`Kirim undangan interview ke ${undanganMassalFor.length} kandidat?`}
+                  keterangan={`${items.filter((i) => undanganMassalFor.includes(i.id)).map((i) => i.applicantName ?? i.applicantEmail).join(', ')}. Jadwal yang tersimpan; formulir data diri berlaku ${undanganMassalHari} hari.`}
+                  labelYa="Ya, kirim semua"
+                  onBatal={() => setTanyaKakiMassal(null)}
+                  onYa={() => {
+                    const ids = undanganMassalFor; setTanyaKakiMassal(null); setUndanganMassalFor(null); void kirimUndanganMassal(ids, undanganMassalHari);
+                  }}
+                />
+              ) : (
+              <>
               <SebabMati>{massalBusy !== null ? 'Pengiriman lain masih berjalan.' : null}</SebabMati>
               <button onClick={() => setUndanganMassalFor(null)} className={tombolJendela('sekunder')}>
                 Batal
               </button>
-              <button
-                disabled={massalBusy !== null}
-                onClick={() => {
-                  const ids = undanganMassalFor;
-                  setTanyaKirim({
-                    judul: 'Kirim undangan interview?',
-                    jenisSurat: 'undangan interview beserta link form kandidat',
-                    penerima: items.filter((i) => ids.includes(i.id)).map(penerimaDari),
-                    labelLanjut: 'Ya, kirim semua',
-                    catatan: (
-                      <>
-                        Link baru berlaku {undanganMassalHari} hari. Yang sudah punya link menerima link
-                        yang sama (diperpanjang kalau sudah kedaluwarsa). Yang sudah mengisi tidak
-                        dikirimi lagi.
-                      </>
-                    ),
-                    jalankan: () => {
-                      setUndanganMassalFor(null);
-                      void kirimUndanganMassal(ids, undanganMassalHari);
-                    },
-                  });
-                }}
-                className={tombolJendela('utama')}
-              >
+              <button disabled={massalBusy !== null} onClick={() => setTanyaKakiMassal('UNDANGAN')} className={tombolJendela('utama')}>
                 Kirim undangan
               </button>
+              </>
+              )}
             </>
           }
         >

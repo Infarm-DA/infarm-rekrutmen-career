@@ -1486,11 +1486,19 @@ export function JendelaCadangan({
   tahap,
   tutup,
   selesai,
+  banyak,
 }: {
   kandidat: { id: string; nama: string };
   tahap: string;
   tutup: () => void;
   selesai: (kabar: string) => void;
+  /**
+   * Putaran 6 (perombakan penegasan, "Cadangkan: SAMAKAN — selalu jendela isian"):
+   * massal & Tinjau hasil memakai jendela YANG SAMA, tanpa pop-up "Cadangkan kandidat?".
+   * `daftar` = yang dicadangkan, `dilewati` = "nama: sebab"; `jalankan(alasan)` dikerjakan
+   * pemanggil (route berbeda: lamaran CADANGAN atau sesi DECIDE RESERVE).
+   */
+  banyak?: { daftar: { id: string; nama: string }[]; dilewati?: string[]; jalankan: (alasan: string | null) => void };
 }) {
   const [alasan, setAlasan] = useState('');
   const [sibuk, setSibuk] = useState(false);
@@ -1498,6 +1506,10 @@ export function JendelaCadangan({
   const label = tabLamaranLabel[tahap as keyof typeof tabLamaranLabel]?.text ?? tahap;
 
   async function jalankan() {
+    if (banyak) {
+      banyak.jalankan(alasan.trim() || null);
+      return;
+    }
     setSibuk(true);
     setError(null);
     const res = await fetch(`/api/hrd/lamaran/${kandidat.id}`, {
@@ -1520,21 +1532,35 @@ export function JendelaCadangan({
       tutup={tutup}
       label="Cadangkan"
       judul="Cadangkan"
-      keterangan={`${kandidat.nama} · tahap ${label}`}
+      keterangan={banyak ? `${banyak.daftar.length} kandidat · tahap ${label}` : `${kandidat.nama} · tahap ${label}`}
       keteranganKaki="Link yang masih berlaku tidak dimatikan. Bisa dibatalkan dari tab Cadangan."
       kaki={
         <>
           <button onClick={tutup} className={tombolJendela('sekunder')}>
             Batal
           </button>
-          <button onClick={() => void jalankan()} disabled={sibuk} className={tombolJendela('cadangan')}>
-            {sibuk ? 'Mencatat…' : 'Cadangkan'}
+          <button onClick={() => void jalankan()} disabled={sibuk || (banyak !== undefined && banyak.daftar.length === 0)} className={tombolJendela('cadangan')}>
+            {sibuk ? 'Mencatat…' : banyak && banyak.daftar.length > 1 ? `Cadangkan ${banyak.daftar.length}` : 'Cadangkan'}
           </button>
         </>
       }
     >
       <div className="space-y-3">
         {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-jendela-merah">{error}</p>}
+        {banyak && (
+          <ul className="m-0 max-h-48 list-none overflow-y-auto rounded-[10px] border border-zinc-200 px-3 py-2.5">
+            {banyak.daftar.map((x) => (
+              <li key={x.id} className="py-0.5 font-semibold">
+                {x.nama}
+              </li>
+            ))}
+            {(banyak.dilewati ?? []).map((x) => (
+              <li key={x} className="py-0.5 text-meta text-tinta-redup">
+                Dilewati — {x}
+              </li>
+            ))}
+          </ul>
+        )}
         <p className="text-isi text-jendela-teks">
           Kandidat pindah ke tab <strong>Cadangan</strong> dan tidak dikabari apa pun.
         </p>

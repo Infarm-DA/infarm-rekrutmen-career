@@ -1,6 +1,6 @@
 // Pecahan dari LamaranList.tsx (30 November 2026): satu bagian JSX halaman Progress rekrutmen,
 // dipindah apa adanya. Dipanggil sebagai fungsi (bukan komponen) supaya pohon React sama persis.
-import { DICEK } from './tipe-lamaran';
+import { DICEK, PENEGASAN } from './tipe-lamaran';
 import { KETERANGAN_PERLU_DICEK } from '@/lib/daftar-hitam';
 import Link from 'next/link';
 import { IconCari } from '../_ui/Icons';
@@ -95,6 +95,8 @@ export function gambarBagianKepala(k: KonteksLamaran) {
   ] = k;
   // Posisi 201 — Perlu dicek & daftar hitam (putaran 4).
   const dicek = k[DICEK];
+  // Posisi 202 — penegasan tingkat 1 di bilah massal (putaran 6).
+  const bilahTanya = k[PENEGASAN].isiTanyaBilah();
   return (
     <>
       {/* Satu daftar usulan untuk seluruh halaman, bukan satu per kartu lamaran.
@@ -366,7 +368,10 @@ export function gambarBagianKepala(k: KonteksLamaran) {
           menyembunyikannya selagi mencentang tidak mengambil apa pun. Kalimat
           keterangan tab pindah ke tooltip nama sub-tab. 54 px juga memberi ruang
           bilah gulir di layar sempit tanpa memotong kotak isian. */}
-      {terpilih.length > 0 ? (
+      {terpilih.length > 0 && bilahTanya ? (
+      // Tingkat 1 di bilah massal (mockup PenegasanContoh): bilahnya berganti pertanyaan bernama.
+      <div className="min-h-[54px]">{bilahTanya}</div>
+      ) : terpilih.length > 0 ? (
       <div className="h-[54px]">
         <>
           {/* WhatsApp dan pembuatan link tes sengaja TIDAK ada di sini. Yang

@@ -1,6 +1,6 @@
 // Pecahan dari LamaranList.tsx (30 November 2026): satu bagian JSX halaman Progress rekrutmen,
 // dipindah apa adanya. Dipanggil sebagai fungsi (bukan komponen) supaya pohon React sama persis.
-import { DICEK } from './tipe-lamaran';
+import { DICEK, PENEGASAN } from './tipe-lamaran';
 import { Fragment } from 'react';
 import { IconCatatan } from '../_ui/Icons';
 import { tabLamaranLabel } from '@/lib/labels';
@@ -127,6 +127,8 @@ export function gambarBagianTabel(k: KonteksLamaran) {
   ] = k;
   // Posisi 201 — Perlu dicek & daftar hitam (putaran 4).
   const dicek = k[DICEK];
+  // Posisi 202 — penegasan tingkat 1 di baris (putaran 6).
+  const tanya = k[PENEGASAN];
   return (
     <>
 
@@ -600,7 +602,13 @@ export function gambarBagianTabel(k: KonteksLamaran) {
                  * `tindakanBaris()`. Menu ⋯ tetap digambar di luar tabel; yang
                  * berubah cuma pemicunya, dari "Tindakan ▾" jadi tombol ikon.
                  */}
-                {(() => {
+                {tanya.tanyaBaris?.id === it.id ? (
+                  // Tingkat 1 (mockup PenegasanContoh): tombol berubah jadi pertanyaan DI BARIS.
+                  // Kolomnya sempit, jadi pertanyaannya menimpa sel di sebelah kirinya.
+                  <span className="relative block h-8">
+                    <span className="absolute right-0 top-1/2 z-[3] -translate-y-1/2 whitespace-nowrap bg-white shadow-sm">{tanya.isiTanyaBaris(it)}</span>
+                  </span>
+                ) : (() => {
                   const { utama, lain } = pisahTindakan(it);
                   // Fieldset mati sampai siap mematikan SEMUA tombol baris sekaligus
                   // (±30 tombol utama di tindakanBaris()); tautan <Link> tidak ikut —

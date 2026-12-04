@@ -341,3 +341,5 @@ export type HasilKirim =
 
 /** Posisi objek "Perlu dicek & daftar hitam" di tuple `useLamaranList()` (putaran 4). */
 export const DICEK = 201;
+/** Posisi 202 — penegasan tingkat 1 di tempat (putaran 6). */
+export const PENEGASAN = 202;
