@@ -36,7 +36,7 @@ export async function InterviewHariIni() {
   const hariIni = agenda.baris.filter((b) => masukChip('hari-ini', b, sekarang)).sort((a, b) => a.mulai.localeCompare(b.mulai));
   const besok = agenda.baris.filter((b) => masukChip('besok', b, sekarang)).length;
   const tautan = (
-    <Link href="/hrd/jadwal-interview" className="ml-auto text-isi font-semibold text-brand-700 no-underline hover:text-brand-750">
+    <Link href="/hrd/jadwal-interview?chip=hari-ini" className="ml-auto text-isi font-semibold text-brand-700 no-underline hover:text-brand-750">
       Lihat semua jadwal →
     </Link>
   );

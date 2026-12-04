@@ -358,6 +358,8 @@ console.log(
   const hal = src('src/app/hrd/jadwal-interview/AgendaTabel.tsx');
   periksa('agenda: BACA SAJA — tidak ada fetch/POST di halaman Jadwal interview', !/fetch\(|method: 'POST'/.test(hal + src('src/app/hrd/jadwal-interview/page.tsx') + src('src/app/hrd/jadwal-interview/SaringAgenda.tsx')));
   periksa('agenda: bagian Kandidat & halaman memakai pembaca yang sama', src('src/app/hrd/_kandidat/InterviewHariIni.tsx').includes('bacaAgendaInterview') && src('src/app/hrd/jadwal-interview/page.tsx').includes('bacaAgendaInterview'));
+  // K7 (4 Desember 2026): "Lihat semua jadwal →" membuka chip Hari ini.
+  periksa('agenda: "Lihat semua jadwal →" membuka chip Hari ini', src('src/app/hrd/_kandidat/InterviewHariIni.tsx').includes('href="/hrd/jadwal-interview?chip=hari-ini"') && (ag.CHIP_AGENDA as readonly string[]).includes('hari-ini'));
 }
 
 if (gagal > 0) {
