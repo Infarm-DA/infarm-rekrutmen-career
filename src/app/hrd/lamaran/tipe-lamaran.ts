@@ -242,6 +242,8 @@ export type LamaranItem = {
   /** Masuk chip "Perlu dicek" (Inbox & Interview) — tombol "Sudah dicek". */
   perluDicek: boolean;
   dicekPada: string | null;
+  /** Nama HRD yang menandai "Sudah dicek" — tampil di Detail kandidat saja (K6). */
+  dicekOleh: string | null;
   /**
    * Tab Interview (9j, Tahap 4): kolom "Jadwal interview", keterangan undangan,
    * tanda tidak hadir, dan boleh-tidaknya aksi barunya — semua dihitung server

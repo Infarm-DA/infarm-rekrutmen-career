@@ -112,6 +112,12 @@ export function DetailKandidat({
           {it.daftarHitam && (
             <span className="rounded-full bg-rose-100 px-2 py-px text-[11.5px] font-semibold text-rose-800">{it.daftarHitam}</span>
           )}
+          {/* K6 (4 Desember 2026): siapa & kapan "Sudah dicek" — HANYA di sini, baris tabel tidak berubah. */}
+          {it.dicekPada && (
+            <span className="text-meta text-jendela-abu" data-sudah-dicek>
+              ✓ Dicek {it.dicekOleh ?? 'HRD'}, {tgl(it.dicekPada)}
+            </span>
+          )}
           {masukDaftarHitam && (
             <button type="button" onClick={masukDaftarHitam} className="ml-auto text-isi text-jendela-hijau underline hover:text-jendela-hijau-sentuh">
               Masukkan ke blacklist

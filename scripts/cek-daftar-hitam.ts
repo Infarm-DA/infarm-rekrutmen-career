@@ -148,6 +148,11 @@ const ul = readFileSync('src/app/hrd/lamaran/useLamaranList.tsx', 'utf8');
 const jb = readFileSync('src/app/hrd/lamaran/JendelaBaris.tsx', 'utf8');
 benar('menu ⋯ "Masukkan ke blacklist" tidak lagi dijaga adminSaya', !/if \(adminSaya\) \{\s*tambah\(\s*'DAFTAR_HITAM'/.test(ul) && ul.includes("'DAFTAR_HITAM'"));
 benar('Detail kandidat: tombol "Masukkan ke blacklist" untuk semua HRD', jb.includes('masukDaftarHitam={() => k[DICEK].setDhFor('));
+// K6 (4 Desember 2026): "✓ Dicek [nama], [tanggal]" HANYA di Detail kandidat.
+const dk = readFileSync('src/app/hrd/lamaran/DetailKandidat.tsx', 'utf8');
+benar('Detail kandidat menulis "✓ Dicek [nama], [tanggal]"', dk.includes("✓ Dicek {it.dicekOleh ?? 'HRD'}, {tgl(it.dicekPada)}"));
+const lainDicek = ['src/app/hrd/lamaran/BagianTabel.tsx', 'src/app/hrd/lamaran/SelStatus.tsx'].filter((p) => readFileSync(p, 'utf8').includes('dicekOleh'));
+benar('baris Progress rekrutmen tidak menampilkan siapa yang mengecek', lainDicek.length === 0);
 const mgr = readFileSync('src/app/hrd/pengaturan/DaftarHitamManager.tsx', 'utf8');
 benar('chip Dicabut & Kedaluwarsa tanpa kolom Tindakan (uji Preview 17)', mgr.includes("const adaTindakan = chip === 'AKTIF';") && mgr.includes('{adaTindakan && <th') && mgr.includes('colSpan={adaTindakan ? 6 : 5}'));
 const ganda = readFileSync('src/lib/lamaran-ganda.ts', 'utf8');

@@ -109,6 +109,7 @@ export const ISI_LAMARAN = {
   receivedAt: true,
   // "Sudah dicek" (putaran 4).
   dicekPada: true,
+  dicekOlehId: true,
   subject: true,
   sourceUrl: true,
   status: true,

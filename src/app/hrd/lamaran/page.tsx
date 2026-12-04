@@ -727,6 +727,7 @@ export default async function LamaranPage(
     kalenderDiam,
     batasDiam,
     cocokDaftarHitam,
+    namaDicek,
   ] = await Promise.all([
     idSesi.length === 0
       ? Promise.resolve([])
@@ -813,6 +814,13 @@ export default async function LamaranPage(
     muatSatu('BATAS_DIAM').then((b) => b.progress),
     // Daftar hitam (putaran 4): kapsul merah di baris mana pun yang cocok. Tidak pernah melempar.
     cocokDaftarHitamLamaran(applications.map((a) => a.id), sekarang),
+    // K6 (4 Desember 2026): siapa yang menandai "Sudah dicek" — Detail kandidat saja.
+    (async () => {
+      const id = [...new Set(applications.map((a) => a.dicekOlehId).filter((x): x is string => Boolean(x)))];
+      if (id.length === 0) return new Map<string, string>();
+      const u = await prisma.hrdUser.findMany({ where: { id: { in: id } }, select: { id: true, name: true } }).catch(() => []);
+      return new Map(u.map((x) => [x.id, x.name]));
+    })(),
   ]);
   // T007: berapa kali undangan tes sudah dikirim & kapan terakhir sampai ke server email.
   const riwayatUndangan = new Map(
@@ -1291,6 +1299,7 @@ export default async function LamaranPage(
               (inbox || tab === 'INTERVIEW') &&
               perluDicek({ dicekPada: a.dicekPada, ganda: inbox && pasangan.pasangan.length > 0, pernahMelamar: inbox && dulu !== null, cocok }),
             dicekPada: a.dicekPada?.toISOString() ?? null,
+            dicekOleh: a.dicekPada ? (a.dicekOlehId ? (namaDicek.get(a.dicekOlehId) ?? 'HRD') : 'HRD') : null,
           };
         })(),
       };
