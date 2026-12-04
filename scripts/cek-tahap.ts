@@ -2518,17 +2518,18 @@ console.log('\nTombol yang dibuang dari tab Psikotes & Tes teknis (9h butir 2):'
   // 9i butir 22: kalimat Pindahkan sesi gabung.
   // T086 (18 November 2026) DIBALIK 2 Desember 2026 (review lanjutan #9, permintaan pemilik):
   // Pindahkan ke Interview/Tes teknis KINI ditegaskan, pola Offering; kabar sesudahnya tetap.
-  sesuai('#9: Pindahkan dari Tinjau hasil lewat jendela penegasan', th.includes('judul={`Pindahkan ke ${tujuanTampil}?`}') && th.includes("if (await putuskan('INTERVIEW')) setTanyaPindah(false);") && !th.includes("onClick={() => void putuskan('INTERVIEW')}"), true);
+  // Putaran 6: penegasannya TINGKAT 1 di kaki Tinjau hasil (TanyaKaki), bukan pop-up.
+  sesuai('#9: Pindahkan dari Tinjau hasil lewat penegasan di kaki', th.includes('pertanyaan={`Pindahkan ${hasil.nama} ke ${tujuanTampil}?`}') && th.includes("if (await putuskan('INTERVIEW')) setTanyaPindah(false);") && !th.includes("onClick={() => void putuskan('INTERVIEW')}"), true);
   sesuai('T086: kabar sesudahnya menyebut tujuan & belum ada yang dikirim', th.includes('pindah ke tab “${tujuanTampil}”. Belum ada yang dikirim.'), true);
-  sesuai('T086: Pindahkan ke Offering tetap ditegaskan', th.includes('judul="Pindahkan ke Offering?"'), true);
-  sesuai('massal Pindahkan sesi gabung: kalimat gabung', readFileSync('src/app/hrd/lamaran/LamaranList.tsx', 'utf8').includes('Kandidat lolos psikotes dan tes teknis, lalu pindah ke tab Interview'), true);
+  sesuai('T086: Pindahkan ke Offering tetap ditegaskan (tingkat 1 di kaki, putaran 6)', th.includes('pertanyaan={`Pindahkan ${nama} ke Offering?`}'), true);
+  sesuai('massal Pindahkan (bilah, putaran 6): menyebut psikotes & tes teknis selesai', readFileSync('src/app/hrd/lamaran/LamaranList.tsx', 'utf8').includes('Psikotes & tes teknis selesai; tahap tidak bisa dikembalikan.'), true);
   sesuai('Cabut keputusan sesi gabung ikut mengosongkan lolos tes teknis (kalimat "masih bisa dicabut" tetap benar)', shd.includes("where: { testSessionId: sessionId, jenis: JenisTautan.UJIAN, hasilTinjauan: 'LANJUT' },"), true);
   // Aksi massal tab gabungan: aturan yang sama per baris (keputusanTes dari server) + dilewati beserta sebab.
   const dPending = dasarTidakLolos(L(sesiG({ dataDiri: true, status: 'IN_PROGRESS', attempts: [{ status: 'SUBMITTED' }] }), UJIAN_BELUM), 'PSIKOTES', 'MENUNGGU_KANDIDAT', true);
   const dLewat = dasarTidakLolos(L(sesiG({ dataDiri: true, status: 'EXPIRED', attempts: [{ status: 'IN_PROGRESS' }] }), UJIAN_BELUM), 'PSIKOTES', 'KEDALUWARSA', true);
   sesuai('massal Tidak lolos: gabung yang tes teknisnya belum → dilewati', bolehTidakLolosMassal(dPending), false);
   sesuai('massal Tidak lolos: gabung kedaluwarsa → ikut', bolehTidakLolosMassal(dLewat), true);
-  sesuai('massal Pindahkan/Cadangkan memakai keputusanTes per baris (dilewati beserta sebab)', readFileSync('src/app/hrd/lamaran/LamaranList.tsx', 'utf8').includes('const b = pindah ? i.keputusanTes.pindah : i.keputusanTes.cadangkan;'), true);
+  sesuai('massal Pindahkan/Cadangkan memakai keputusanTes per baris (dilewati beserta sebab)', readFileSync('src/app/hrd/lamaran/LamaranList.tsx', 'utf8').includes('i.keputusanTes.pindah.boleh ?') && readFileSync('src/app/hrd/lamaran/LamaranList.tsx', 'utf8').includes('i.keputusanTes.cadangkan.boleh ?'), true);
   const llx = readFileSync('src/app/hrd/lamaran/LamaranList.tsx', 'utf8');
   sesuai('tab Tes teknis: tautan ujian tidak dikirim terpisah lagi (baris & massal)', llx.includes("TES_TEKNIS: ['KIRIM_TES', 'TAMBAH_TES_TEKNIS', 'PERPANJANG', 'TINJAU_HASIL'],") && llx.includes("TES_TEKNIS: ['KIRIM_TES'],") && !llx.includes("TES_TEKNIS: ['KIRIM_UJIAN'"), true);
   const ppt = readFileSync('src/lib/perpanjang-tautan.ts', 'utf8');
@@ -2727,7 +2728,7 @@ console.log('\nTombol yang dibuang dari tab Psikotes & Tes teknis (9h butir 2):'
   sesuai('Lolos CV: cara kirim + tanggal pindah ke baris 2 Status', ll.includes("if (!sub && it.tab === 'LOLOS_CV' && it.khusus.baris1 !== 'Belum dikirim') {"), true);
   sesuai('tabel pakem: tinggi area tabel tetap + ruang scrollbar', ll.includes('h-[669px] overflow-auto [container-type:inline-size] [scrollbar-gutter:stable]'), true);
   // 23 November 2026 (keputusan pemilik): satu slot 54 px — bilah massal ATAU baris saringan.
-  sesuai('tabel pakem: slot 54px = bilah massal atau baris saringan', ll.includes('<div className="h-[54px]">') && ll.includes('{terpilih.length > 0 ? ('), true);
+  sesuai('tabel pakem: slot 54px = bilah massal atau baris saringan', ll.includes('<div className="h-[54px]">') && ll.includes('terpilih.length > 0 ? ('), true);
   sesuai('tabel pakem: baris saringan satu baris setinggi tetap (tabel tidak turun)', ll.includes('flex h-[54px] flex-nowrap items-center gap-2 overflow-x-auto'), true);
   sesuai('tombol Offering dipendekkan ("Catat jawaban")', ll.includes("'Catat jawaban penawaran'"), false);
   sesuai('tombol utama baris memakai ukuran mockup', ll.includes("utama?.gambar(kelasTombol('utama', 'baris'))"), true);
@@ -3055,7 +3056,7 @@ console.log('\nKolom Status: tidak ada penanda yang hilang diam-diam:');
   sesuai('P3a layar: butir Perpanjang tautan tes teknis juga untuk perpanjangTeknisLama', blokP3a.length > 0, true);
 
   // P4 — penegasan Kirim ulang undangan mengikuti bunyi server.
-  sesuai('P4: penegasan Kirim ulang undangan menyebut "undangan tes teknis" kalau tinggal tes teknis', ll.includes("jenisSurat: it.tinggalTesTeknis ? 'undangan tes teknis' : 'undangan psikotes'"), true);
+  sesuai('P4: penegasan Kirim ulang undangan menyebut "undangan tes teknis" kalau tinggal tes teknis', ll.includes("it.tinggalTesTeknis ? 'undangan tes teknis' : 'undangan psikotes'"), true);
   const halaman = readFileSync('src/app/hrd/lamaran/page.tsx', 'utf8');
   sesuai('P4: tinggalTesTeknis baris dihitung server dengan tinggalTesTeknis() (aturan bunyi surat)', halaman.includes('tinggalTesTeknis: untukTab.sesi') && halaman.includes('? bunyiUndanganTesTeknis({') && halaman.includes('tinggal: tinggalTesTeknis({'), true);
 }
@@ -3206,7 +3207,8 @@ console.log('\nKolom Status: tidak ada penanda yang hilang diam-diam:');
   sesuai('Server: email Tes teknis terkirim melepas lencana link baru', rKir.includes('if (email.terkirim) await tandaiLinkBaruSampai(sesi.id);'), true);
   sesuai('Server: WA Tes teknis dibuka melepas lencana link baru (bersidik)', kirLib.includes("(b.jenis === 'PSIKOTES' || b.jenis === 'UJIAN') && b.testSessionId"), true);
   sesuai('Server: Ubah tes mengembalikan bunyi kirim ulang yang dihitung sesudahnya', rSesi.includes('tesTeknisSaja: out.sudahCocok || out.selesai ? false : await kirimUlangBerbunyiTesTeknis(params.sessionId)'), true);
-  sesuai('Layar: penegasan sesudah Ubah tes membaca bunyi dari server', ll.includes("jenisSurat: hasil.tesTeknisSaja ? 'undangan tes teknis' : 'undangan psikotes'"), true);
+  // Putaran 6: tawaran kirim ulang sesudah Ubah tes = tingkat 1 di baris; bunyinya dari baris yang sudah disegarkan server.
+  sesuai('Layar: penegasan sesudah Ubah tes = pertanyaan di baris kandidat', ll.includes("setTanyaBaris({ id: it.id, jenis: 'KIRIM_ULANG' });"), true);
 
   // P6: keterangan di jendela Tambah tes — aturannya tinggalTesTeknis() (lewat sesiTinggalTesTeknis()).
   // 28 Nov 2026 sore: tes teknis TIDAK dikunci lagi; tes baru LANGSUNG bisa dikerjakan.

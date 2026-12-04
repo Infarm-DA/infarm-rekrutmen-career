@@ -67,6 +67,7 @@ import {
   type PeranForm,
 } from '@/lib/screening';
 import Modal, { KakiModal, KepalaModal } from '../_ui/Modal';
+import { PenegasanKuat } from '../_ui/PenegasanTingkat';
 import { KELAS_KARTU } from '../_ui/Kartu';
 import { KELAS_TABEL } from '../_ui/Tabel';
 import { Lencana } from '../_ui/Lencana';
@@ -804,61 +805,46 @@ export default function DaftarDokumen({
       )}
 
       {/* ------------------------------------------- JENDELA: hapus dokumen */}
-      {buang && (
-        <Modal lebar="kecil" tutup={() => setBuang(null)} label="Hapus dokumen">
-          <KepalaModal
-            judul={`Hapus “${buang.judul || '(belum diberi judul)'}” beserta semua versinya?`}
-            tutup={() => setBuang(null)}
+      {/* Hapus dokumen — TINGKAT 2 sejak putaran 6 (daftar + kotak merah + centang). */}
+      {buang && (() => {
+        const terkirim = buang.versi.reduce((n, v) => n + v.terkirim, 0);
+        return (
+          <PenegasanKuat
+            judul={`Hapus “${buang.judul || '(belum diberi judul)'}”?`}
+            daftar={[`${buang.judul || '(belum diberi judul)'} · ${buang.versi.length} versi${buang.lowongan > 0 ? ` · dipasang di ${buang.lowongan} lowongan` : ''}`]}
+            akibat={
+              terkirim > 0 ? (
+                <>
+                  Sudah dikirim ke {terkirim} kandidat, jadi dokumen ini <strong>dikeluarkan dari pustaka</strong>; jawaban yang masuk tetap bisa dibaca.
+                  {buang.lowongan > 0 && <> {buang.lowongan} lowongan yang memasangnya akan dilepaskan.</>}
+                </>
+              ) : (
+                <>
+                  Belum pernah dikirim, jadi <strong>{buang.versi.length} versinya dihapus permanen</strong>.
+                  {buang.lowongan > 0 && <> {buang.lowongan} lowongan yang memasangnya akan dilepaskan.</>}
+                </>
+              )
+            }
+            centang="Saya paham dokumen ini dihapus dari pustaka."
+            labelYa="Ya, hapus dokumen"
+            sedang={busy !== null}
+            onBatal={() => setBuang(null)}
+            onYa={async () => {
+              const k = buang;
+              const out = await panggil(`/api/hrd/screening/form/${k.akarId}?keluarga=1`, { method: 'DELETE' }, `buang-${k.akarId}`);
+              setBuang(null);
+              if (!out) return;
+              const lowongan = Array.isArray(out.lowongan) ? (out.lowongan as string[]) : [];
+              setKabar(
+                (out.cara === 'ARSIP'
+                  ? `"${out.judul}" dikeluarkan dari pustaka. Sudah dikirim ke ${out.dipakaiKandidat} kandidat, jadi pertanyaannya tidak dihapus. Jawaban yang sudah masuk tetap bisa dibaca lengkap.`
+                  : `"${out.judul}" dihapus beserta ${out.versi} versinya.`) +
+                  (lowongan.length > 0 ? ` Dilepaskan dari ${lowongan.length} lowongan: ${lowongan.join(', ')}.` : ''),
+              );
+            }}
           />
-          <div className="space-y-4 px-7 py-5">
-            {buang.versi.reduce((n, v) => n + v.terkirim, 0) > 0 ? (
-              <p className="text-isi text-jendela-teks">
-                <strong>Sudah dikirim ke {buang.versi.reduce((n, v) => n + v.terkirim, 0)} kandidat,</strong> jadi
-                dokumen ini hanya dikeluarkan dari pustaka. Jawaban yang masuk tetap bisa dibaca.
-              </p>
-            ) : (
-              <p className="text-isi text-jendela-teks">
-                Belum pernah dikirim, jadi <strong>{buang.versi.length} versinya dihapus permanen</strong>.
-              </p>
-            )}
-            {buang.lowongan > 0 && (
-              <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
-                <strong>{buang.lowongan} lowongan memasang dokumen ini</strong> (termasuk yang ditutup) dan akan
-                dilepaskan.
-              </p>
-            )}
-            <KakiModal diDalamIsi>
-              <button type="button" onClick={() => setBuang(null)} className={tombolJendela('sekunder')}>
-                Batal
-              </button>
-              <button
-                type="button"
-                disabled={busy !== null}
-                className={tombolJendela('bahaya')}
-                onClick={async () => {
-                  const k = buang;
-                  const out = await panggil(
-                    `/api/hrd/screening/form/${k.akarId}?keluarga=1`,
-                    { method: 'DELETE' },
-                    `buang-${k.akarId}`,
-                  );
-                  setBuang(null);
-                  if (!out) return;
-                  const lowongan = Array.isArray(out.lowongan) ? (out.lowongan as string[]) : [];
-                  setKabar(
-                    (out.cara === 'ARSIP'
-                      ? `"${out.judul}" dikeluarkan dari pustaka. Sudah dikirim ke ${out.dipakaiKandidat} kandidat, jadi pertanyaannya tidak dihapus. Jawaban yang sudah masuk tetap bisa dibaca lengkap.`
-                      : `"${out.judul}" dihapus beserta ${out.versi} versinya.`) +
-                      (lowongan.length > 0 ? ` Dilepaskan dari ${lowongan.length} lowongan: ${lowongan.join(', ')}.` : ''),
-                  );
-                }}
-              >
-                {busy?.startsWith('buang-') ? 'Memproses…' : 'Hapus dokumen'}
-              </button>
-            </KakiModal>
-          </div>
-        </Modal>
-      )}
+        );
+      })()}
 
       {kelolaJenis && <KelolaJenis jenis={jenis} tutup={() => setKelolaJenis(false)} panggil={panggil} busy={busy} />}
     </div>

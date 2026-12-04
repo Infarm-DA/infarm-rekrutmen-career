@@ -5,6 +5,7 @@ import { MIN_ALASAN_BUKA, periksaGantiLink } from '@/lib/sesi-buka';
 import { kelasTombol } from './Tombol';
 import { KELAS_ISIAN, KELAS_LABEL } from './Isian';
 import { fetchAtauGagal } from '@/lib/fetch-aman';
+import { PenegasanKuat } from './PenegasanTingkat';
 
 /**
  * "Ganti link" di Detail kandidat (9i butir 9, 31 Oktober 2026) — mematikan link
@@ -25,7 +26,7 @@ export function GantiLink({
   /** Dipanggil sesudah link berganti (menyegarkan daftar). */
   sesudah: () => void;
 }) {
-  const [tahap, setTahap] = useState<'TUTUP' | 'ISI' | 'YAKIN' | 'SELESAI'>('TUTUP');
+  const [tahap, setTahap] = useState<'TUTUP' | 'ISI' | 'SELESAI'>('TUTUP');
   const [alasan, setAlasan] = useState('');
   const [sibuk, setSibuk] = useState(false);
   const [galat, setGalat] = useState<string | null>(null);
@@ -104,54 +105,31 @@ export function GantiLink({
     );
   }
 
+  // Tingkat 2 (putaran 6, "tetap kuat, disamakan polanya"): pop-up daftar + kotak merah +
+  // alasan + centang wajib — pola `PenegasanKuat`, sama dengan Buat link baru.
   return (
-    <div className="space-y-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-isi">
-      {tahap === 'ISI' ? (
+    <PenegasanKuat
+      judul={`Ganti link ${nama}?`}
+      daftar={[`${nama} · link psikotes`]}
+      akibat={
         <>
-          <label className={`block ${KELAS_LABEL}`}>
-            Alasan mengganti link <span className="text-rose-600">*</span>
-            <textarea
-              value={alasan}
-              onChange={(e) => setAlasan(e.target.value)}
-              rows={2}
-              maxLength={2000}
-              className={`mt-1 w-full ${KELAS_ISIAN}`}
-            />
-          </label>
-          <p className="m-0 text-meta text-tinta-redup">Minimal {MIN_ALASAN_BUKA} huruf. Tercatat beserta nama Anda.</p>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => setTahap('TUTUP')} className={kelasTombol('sekunder', 'kecil')}>
-              Batal
-            </button>
-            <button
-              type="button"
-              onClick={() => setTahap('YAKIN')}
-              disabled={salahAlasan !== null}
-              title={salahAlasan ?? undefined}
-              className={kelasTombol('bahaya', 'kecil')}
-            >
-              Lanjut
-            </button>
-          </div>
+          Link lama langsung <strong>mati</strong>, juga saat kandidat sedang mengerjakan tes. Jawaban yang sudah tersimpan tidak hilang;
+          kandidat harus dikirimi link baru.
         </>
-      ) : (
-        <>
-          <p className="m-0 font-semibold text-rose-900">Ganti link {nama}?</p>
-          <p className="m-0 text-meta text-rose-900">
-            Link lama langsung mati, juga saat kandidat sedang mengerjakan tes. Jawaban yang sudah
-            tersimpan tidak hilang. Kandidat harus dikirimi link baru.
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => setTahap('ISI')} disabled={sibuk} className={kelasTombol('sekunder', 'kecil')}>
-              Kembali
-            </button>
-            <button type="button" onClick={() => void jalankan()} disabled={sibuk} className={kelasTombol('bahaya', 'kecil')}>
-              {sibuk ? 'Mengganti…' : 'Ya, ganti link'}
-            </button>
-          </div>
-        </>
-      )}
-      {galat && <p className="m-0 text-meta text-rose-700">{galat}</p>}
-    </div>
+      }
+      centang="Saya paham link lama akan mati."
+      labelYa="Ya, ganti link"
+      sedang={sibuk}
+      galat={galat}
+      lanjutMati={salahAlasan !== null}
+      onBatal={() => setTahap('TUTUP')}
+      onYa={() => void jalankan()}
+    >
+      <label className={`block ${KELAS_LABEL}`}>
+        Alasan mengganti link <span className="text-rose-600">*</span>
+        <textarea value={alasan} onChange={(e) => setAlasan(e.target.value)} rows={2} maxLength={2000} className={`mt-1 w-full ${KELAS_ISIAN}`} />
+      </label>
+      <p className="m-0 text-meta text-tinta-redup">Minimal {MIN_ALASAN_BUKA} huruf. Tercatat beserta nama Anda.</p>
+    </PenegasanKuat>
   );
 }

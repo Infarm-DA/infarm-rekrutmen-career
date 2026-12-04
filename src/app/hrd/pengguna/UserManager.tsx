@@ -14,7 +14,7 @@ import { KELAS_KEPALA_POLA } from '../_ui/Tabel';
 import { kelasTombol } from '../_ui/Tombol';
 import { KELAS_ISIAN, KELAS_LABEL } from '../_ui/Isian';
 import { Pilihan } from '@/app/hrd/_ui/Pilihan';
-import Penegasan from '../_ui/Penegasan';
+import { PenegasanKuat } from '../_ui/PenegasanTingkat';
 import { fetchAtauGagal } from '@/lib/fetch-aman';
 
 /**
@@ -256,15 +256,22 @@ export default function UserManager({
       </div>
       </BagianHalaman>
 
+      {/* Nonaktifkan akun — TINGKAT 2 sejak putaran 6 (memutus akses). */}
       {tanyaNonaktif && (
-        <Penegasan
+        <PenegasanKuat
           judul="Nonaktifkan akun ini?"
-          keterangan={`${tanyaNonaktif.name} · ${tanyaNonaktif.email}`}
-          labelLanjut="Ya, nonaktifkan"
-          varian="bahaya"
+          daftar={[`${tanyaNonaktif.name} · ${tanyaNonaktif.email}`]}
+          akibat={
+            <>
+              <strong>{tanyaNonaktif.name}</strong> langsung keluar dan tidak bisa masuk lagi; yang sedang ia isi tidak tersimpan.
+              Data yang pernah ia buat tetap ada, dan akunnya bisa diaktifkan lagi.
+            </>
+          }
+          centang="Saya paham akses akun ini langsung terputus."
+          labelYa="Ya, nonaktifkan"
           sedang={busyId === tanyaNonaktif.id}
           onBatal={() => setTanyaNonaktif(null)}
-          onLanjut={async () => {
+          onYa={async () => {
             const ok = await act(
               tanyaNonaktif.id,
               { action: 'SET_ACTIVE', isActive: false },
@@ -272,16 +279,7 @@ export default function UserManager({
             );
             if (ok) setTanyaNonaktif(null);
           }}
-        >
-          <p className="m-0">
-            <strong>{tanyaNonaktif.name}</strong> langsung keluar dan tidak bisa masuk lagi. Yang
-            sedang dia isi tidak akan tersimpan.
-          </p>
-          <p className="m-0 text-meta text-jendela-abu">
-            Data dan catatan yang pernah ia buat tetap tersimpan. Akunnya bisa diaktifkan lagi kapan
-            saja.
-          </p>
-        </Penegasan>
+        />
       )}
     </div>
   );

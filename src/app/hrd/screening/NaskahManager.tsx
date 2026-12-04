@@ -8,6 +8,7 @@ import { periksaNaskahTerbit } from '@/lib/screening';
 import { ubahGaya, ubahRata, type HasilSunting, type RataNaskah } from '@/lib/naskah-format';
 import { NaskahTampil } from '@/app/_ui/NaskahTampil';
 import Modal, { KakiModal, KepalaModal } from '../_ui/Modal';
+import { PenegasanKuat } from '../_ui/PenegasanTingkat';
 import { Panel, PanelHead, Pil } from '../_ui/Panel';
 import { kotakIsian, labelIsian, tombolKecil, tombolUtama, waktuTampil } from './_ui';
 import { kelasTombol } from '../_ui/Tombol';
@@ -875,57 +876,31 @@ export default function NaskahManager({
       )}
 
       {/* --------------------------------------- JENDELA: buang seluruh naskah */}
-      {buang && (
-        <Modal lebar="kecil" tutup={() => setBuang(null)} label="Hapus naskah">
-          <KepalaModal
-            judul={`Hapus “${buang.judul || '(belum diberi judul)'}” beserta semua versinya?`}
-            tutup={() => setBuang(null)}
+      {/* Hapus naskah — TINGKAT 2 sejak putaran 6 (pola Hapus dokumen). */}
+      {buang && (() => {
+        const disetujui = buang.versi.reduce((n, v) => n + v.persetujuan, 0);
+        return (
+          <PenegasanKuat
+            judul={`Hapus “${buang.judul || '(belum diberi judul)'}”?`}
+            daftar={[`${buang.judul || '(belum diberi judul)'} · ${buang.versi.length} versi${buang.lowongan > 0 ? ` · dipakai ${buang.lowongan} lowongan` : ''}`]}
+            akibat={
+              <>
+                {disetujui > 0 ? (
+                  <>{disetujui} kandidat sudah menyetujuinya, jadi naskah ini <strong>dikeluarkan dari pustaka</strong>; yang mereka baca tetap bisa dibuka.</>
+                ) : (
+                  <>Belum ada yang menyetujui, jadi <strong>{buang.versi.length} versinya dihapus permanen</strong>.</>
+                )}
+                {buang.lowongan > 0 && <> {buang.lowongan} lowongan dilepaskan; prescreening-nya tetap terkirim tanpa SoW.</>}
+              </>
+            }
+            centang="Saya paham naskah ini dihapus dari pustaka."
+            labelYa="Ya, hapus naskah"
+            sedang={busy !== null}
+            onBatal={() => setBuang(null)}
+            onYa={() => buangNaskah(buang)}
           />
-          <div className="space-y-4 px-7 py-5">
-
-            {/* Yang menentukan hapus atau arsip adalah keadaannya, bukan pilihan
-                HRD — jadi yang ditampilkan di sini bukan pertanyaan, melainkan
-                apa yang akan terjadi. */}
-            {(() => {
-              const disetujui = buang.versi.reduce((n, v) => n + v.persetujuan, 0);
-              return disetujui > 0 ? (
-                <p className="text-isi text-jendela-teks">
-                  <strong>{disetujui} kandidat sudah menyetujui naskah ini,</strong> jadi naskahnya
-                  hanya dikeluarkan dari pustaka. Naskah yang mereka baca tetap bisa dibuka.
-                </p>
-              ) : (
-                <p className="text-isi text-jendela-teks">
-                  Belum ada yang menyetujui, jadi{' '}
-                  <strong>{buang.versi.length} versinya dihapus permanen</strong>.
-                </p>
-              );
-            })()}
-
-            {buang.lowongan > 0 && (
-              <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
-                <strong>{buang.lowongan} lowongan memakai naskah ini</strong> dan akan dilepaskan.
-                Prescreening lowongan itu tetap terkirim, tanpa SoW.
-              </p>
-            )}
-
-            <KakiModal diDalamIsi>
-              <button
-                onClick={() => setBuang(null)}
-                className={tombolJendela('sekunder')}
-              >
-                Batal
-              </button>
-              <button
-                onClick={() => buangNaskah(buang)}
-                disabled={busy !== null}
-                className={tombolJendela('bahaya')}
-              >
-                {busy?.startsWith('buang-') ? 'Memproses…' : 'Hapus naskah'}
-              </button>
-            </KakiModal>
-          </div>
-        </Modal>
-      )}
+        );
+      })()}
 
       {/* Jendela "Tambah naskah". Judulnya ditanyakan DI MUKA, bukan dibiarkan
           kosong lalu diisi di penyunting: naskah tanpa judul cuma bisa disebut

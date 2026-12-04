@@ -111,6 +111,10 @@ export const STATUS = {
  * - `biru`   lencana "Perlu keputusan" — PENGECUALIAN tertulis atas larangan
  *            biru: hanya untuk lencana yang menuntut keputusan HRD, supaya
  *            berbeda dari hijau (merek/selesai) dan amber (perhatian).
+ * - `biru`   JUGA (putaran 5–6, keputusan pemilik 3 Desember 2026): pertanyaan penegasan
+ *            tingkat 1 di baris / bilah massal (`PenegasanTingkat.tsx`) dan pil "Draf AI ·
+ *            belum disetujui" (`PanelRingkasanAi.tsx`) — mockup memakai sky; token ini
+ *            yang dipakai, tidak ada hex baru.
  * - `bata`   lencana "Tidak hadir" (merah bata, bukan merah galat).
  *
  * Nilainya dibaca dari CSS papan mockup apa adanya.

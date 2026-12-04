@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { kelasTombol } from '../_ui/Tombol';
-import Penegasan from '../_ui/Penegasan';
+import { PenegasanKuat } from '../_ui/PenegasanTingkat';
 import { fetchAtauGagal } from '@/lib/fetch-aman';
 import InfoTekan from '../_ui/InfoTekan';
 import { KELAS_JUDUL_BAGIAN_S05, KELAS_KARTU_HALAMAN } from '../_ui/pola-kelas';
@@ -338,28 +338,24 @@ export default function SimulasiPanel({
         )}
       </section>
 
+      {/* Hapus simulasi — TINGKAT 2 sejak putaran 6. */}
       {tanyaHapus && (
-        <Penegasan
+        <PenegasanKuat
           judul="Hapus simulasi ini?"
-          keterangan={tanyaHapus.tes.map((t) => t.nama).join(', ')}
-          labelLanjut="Ya, hapus"
-          varian="bahaya"
+          daftar={[tanyaHapus.tes.map((t) => t.nama).join(', ')]}
+          akibat={
+            <>
+              Simulasi ini beserta seluruh jawabannya <strong>dihapus</strong> dan linknya berhenti bekerja. Tidak bisa dibatalkan.
+              {tanyaHapus.mode === 'REKAM_VIDEO' && <> Ini simulasi rekam video — tab yang dipakai merekam ikut berhenti.</>}
+            </>
+          }
+          centang="Saya paham simulasi ini dihapus permanen."
+          labelYa="Ya, hapus"
           sedang={busy === tanyaHapus.id}
           galat={error}
           onBatal={() => setTanyaHapus(null)}
-          onLanjut={() => hapus(tanyaHapus.id)}
-        >
-          <p className="m-0">
-            Simulasi ini beserta seluruh jawabannya dihapus dan linknya berhenti bekerja. Tidak bisa
-            dibatalkan.
-          </p>
-          {tanyaHapus.mode === 'REKAM_VIDEO' && (
-            <p className="m-0 rounded-[10px] border border-amber-200 bg-amber-50 px-3 py-2.5 text-amber-900">
-              Ini simulasi <strong>rekam video</strong>. Kalau perekaman belum selesai, tab yang dipakai
-              merekam ikut berhenti.
-            </p>
-          )}
-        </Penegasan>
+          onYa={() => hapus(tanyaHapus.id)}
+        />
       )}
     </div>
   );
