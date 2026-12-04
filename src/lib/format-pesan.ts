@@ -80,6 +80,42 @@ export function gabungRuas(ruas: Ruas[]): Ruas[] {
 }
 
 /**
+ * Batas tebal/miring yang jatuh DI TENGAH KATA digeser ke batas kata (uji Preview
+ * pemilik nomor 20, 4 Desember 2026).
+ *
+ * Pemilik memilih "dijadwalkan ulang." lalu menekan B, dan yang tersimpan
+ * `dijadwalka*n ulang.*`. Penanda yang menempel pada huruf di sisi luarnya tidak
+ * sah menurut aturan WhatsApp (dan pengurai di atas), jadi bintangnya tampil MENTAH
+ * di pratinjau, di email penilai, dan di WhatsApp — tanpa satu pun peringatan.
+ * Pergeseran pilihan satu huruf tidak bisa direproduksi di Chromium, jadi yang
+ * dijaga hasilnya: ruas bergaya yang berbatasan dengan huruf/angka ruas polos di
+ * sebelahnya diperluas sampai seluruh kata itu ikut — penandanya selalu sah, dan
+ * kata yang dipilih sebagian ditebalkan utuh (WhatsApp memang tidak bisa menebalkan
+ * sebagian kata). Ruas tanpa gaya tidak diubah, jadi teks tanpa tebal/miring keluar
+ * byte sama.
+ */
+function rapatKeKata(ruas: Ruas[]): Ruas[] {
+  const r = ruas.map((x) => ({ ...x }));
+  const bergaya = (x: Ruas | undefined) => Boolean(x && (x.tebal || x.miring));
+  for (let i = 0; i < r.length; i++) {
+    if (!bergaya(r[i])) continue;
+    const kiri = r[i - 1];
+    if (kiri && !bergaya(kiri) && /^\S/.test(r[i].teks) && /\w$/.test(kiri.teks)) {
+      const m = /\w+$/.exec(kiri.teks)!;
+      kiri.teks = kiri.teks.slice(0, m.index);
+      r[i].teks = m[0] + r[i].teks;
+    }
+    const kanan = r[i + 1];
+    if (kanan && !bergaya(kanan) && /\S$/.test(r[i].teks) && /^\w/.test(kanan.teks)) {
+      const m = /^\w+/.exec(kanan.teks)!;
+      kanan.teks = kanan.teks.slice(m[0].length);
+      r[i].teks += m[0];
+    }
+  }
+  return gabungRuas(r);
+}
+
+/**
  * Kebalikan `uraiFormat()` — dipakai penyunting saat menyimpan. Spasi di tepi
  * ruas bergaya dipindah ke LUAR penanda: `* kata*` tidak terbaca tebal di
  * WhatsApp maupun di sini.
@@ -87,7 +123,7 @@ export function gabungRuas(ruas: Ruas[]): Ruas[] {
 export function susunFormat(baris: Ruas[][]): string {
   return baris
     .map((ruas) =>
-      gabungRuas(ruas)
+      rapatKeKata(gabungRuas(ruas))
         .map((r) => {
           if (!r.tebal && !r.miring) return r.teks;
           const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(r.teks)!;

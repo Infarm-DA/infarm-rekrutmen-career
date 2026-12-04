@@ -463,5 +463,27 @@ console.log('\nSurat internal (3 Desember 2026): tanpa template = surat lama, BY
   benar('hasil diubah: kalimat rahasia tetap', h.perihal === 'Hasil Ani' && h.teks.includes(KALIMAT_RAHASIA) && h.teks.includes('\nP\n'));
   benar('isi JSON rusak → bawaan (null)', bacaTemplateSurat('JADWAL_INTERNAL', '{rusak') === null && bacaTemplateSurat('JADWAL_INTERNAL', JSON.stringify({ isi: 'tanpa penanda' })) === null);
 }
+// A2 (uji Preview 20, 4 Desember 2026): batas tebal di tengah kata digeser ke batas kata.
+console.log('\nTombol B — batas tebal di tengah kata (uji Preview 20):');
+{
+  const R = (teks: string, tebal = false, miring = false) => ({ teks, tebal, miring });
+  const kasus: [string, ReturnType<typeof R>[], string][] = [
+    ['tengah baris: "dijadwalka|n ulang." (kejadian pemilik)', [R('supaya dijadwalka'), R('n ulang.', true)], 'supaya *dijadwalkan ulang.*'],
+    ['tengah baris, tebal berhenti di tengah kata', [R('supaya '), R('dijad', true), R('walkan ulang.')], 'supaya *dijadwalkan* ulang.'],
+    ['awal baris, tebal berhenti di tengah kata', [R('Kal', true), R('au berhalangan,')], '*Kalau* berhalangan,'],
+    ['akhir baris, tebal mulai di tengah kata', [R('dijadwalkan ula'), R('ng.', true)], 'dijadwalkan *ulang.*'],
+    ['miring di tengah kata', [R('jad'), R('wal', false, true), R('kan')], '_jadwalkan_'],
+    ['pilihan tepat tidak diubah', [R('supaya '), R('dijadwalkan ulang.', true)], 'supaya *dijadwalkan ulang.*'],
+    ['tanda baca di sebelah tidak ikut', [R('('), R('penting', true), R(').')], '(*penting*).'],
+  ];
+  for (const [judul, ruas, harus] of kasus) {
+    const hasil = susunFormat([ruas]);
+    benar(`${judul} → ${harus}`, hasil === harus);
+    // Yang tersimpan terurai TEBAL oleh pengurai email/pratinjau — tidak ada bintang mentah.
+    benar(`  …dan email menebalkannya tanpa bintang mentah`, !formatKeHtml(hasil).includes('*') && !formatKeHtml(hasil).includes('_'));
+  }
+  const si = readFileSync('src/lib/mailer.ts', 'utf8');
+  benar('surat internal lewat kirim() → suratHtml(), pengurai yang sama dengan email kandidat', si.includes('html: suratHtml(args.teks)') && (si.match(/html:/g) ?? []).length === 1);
+}
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
 if (gagal > 0) process.exitCode = 1;
