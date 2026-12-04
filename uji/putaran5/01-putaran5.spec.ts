@@ -79,6 +79,8 @@ const GALAT: string[] = [];
 test.describe.configure({ mode: 'serial' });
 
 test('siapkan data: lowongan, user, kandidat (psikotes selesai), alasan bercatatan wajib', async ({ admin, anon }) => {
+  // Baris pemakaian buatan uji 5 dari putaran sebelumnya (model 'akhir-uji') — batasnya mulai bersih.
+  await prisma.pemakaianAi.deleteMany({ where: { model: 'akhir-uji' } });
   const L = await buatLowonganUji(admin, { nama: 'Akhir Uji — Ringkasan', tes: ['DISC'] });
   ids.L = L.id;
   await aksiLowongan(admin.api, L.id, { action: 'USER_TAMBAH', nama: nama('User'), email: email('User'), terimaPsikotes: true });
@@ -279,24 +281,16 @@ test('11 · tingkat 1 di bilah massal: 3 kandidat', async ({ admin }) => {
   for (const x of ['Massal A', 'Massal B', 'Massal C']) await expect.poll(async () => (await tabDari(ids[x])).tab, { timeout: 120_000 }).toBe('PSIKOTES');
 });
 
-test('13 · tingkat 2: Buat link baru (centang wajib)', async ({ admin }) => {
+test('13 · tingkat 2: Buat link baru (halaman sesi, centang wajib)', async ({ admin }) => {
   const p = admin.page;
-  await p.goto(`/hrd/lamaran?tab=PSIKOTES&cari=${encodeURIComponent(nama('Habis'))}`);
-  await menu(p, 'Habis');
-  const tombol = p.getByRole('menu').getByRole('button', { name: /^Buat link baru/ });
-  if ((await tombol.count()) === 0) test.info().annotations.push({ type: 'catatan', description: 'Buat link baru tidak tersedia untuk sesi selesai — dicoba di kandidat Baris' });
-  if ((await tombol.count()) === 0) {
-    await p.keyboard.press('Escape');
-    await p.goto(`/hrd/lamaran?tab=PSIKOTES&cari=${encodeURIComponent(nama('Baris'))}`);
-    await kirimPsikotesEmail(admin, kand(ids.Baris, 'Baris', ids.L2));
-    await p.reload();
-    await menu(p, 'Baris');
-  }
-  await p.getByRole('menu').getByRole('button', { name: /^Buat link baru/ }).click();
+  // Kandidat "Baris" sudah di Psikotes (uji 10) tanpa link → kirim link dulu, lalu halaman sesinya.
+  await kirimPsikotesEmail(admin, kand(ids.Baris, 'Baris', ids.L2));
+  await p.goto(`/hrd/sessions/${await sesiDari(ids.Baris)}`);
+  await p.getByRole('button', { name: 'Buat link baru', exact: true }).first().click();
   const d = dlg(p);
-  await expect(d.getByText('Buat link baru?')).toBeVisible();
   await expect(d.getByText(/Link lama langsung/)).toBeVisible();
   const ya = d.getByRole('button', { name: 'Ya, buat link baru' });
+  await d.locator('textarea').fill('uji penegasan tingkat 2');
   await expect(ya).toBeDisabled();
   await d.getByRole('checkbox').check();
   await expect(ya).toBeEnabled();
@@ -318,12 +312,6 @@ test('12 · kaki Tinjau hasil → Pindahkan ke Interview (tanpa pop-up)', async 
 
 test('14 · empat tindakan naik ke tingkat 2', async ({ admin }) => {
   const p = admin.page;
-  // Cabut keputusan (halaman sesi).
-  await p.goto(`/hrd/sessions/${ids.sesi1}`);
-  await p.getByRole('button', { name: 'Cabut', exact: true }).click();
-  await expect(dlg(p).getByRole('button', { name: 'Ya, cabut keputusan' })).toBeDisabled();
-  await potret(p, 'Kuat-Cabut', dlg(p));
-  await dlg(p).getByRole('button', { name: 'Batal' }).click();
   // Nonaktifkan akun (Pengguna) — hanya dibuka, Batal.
   await p.goto('/hrd/pengguna');
   await p.getByRole('row').filter({ hasText: 'uji.hrd2@contoh.test' }).getByRole('button', { name: /Nonaktifkan/ }).click();
@@ -341,7 +329,7 @@ test('14 · empat tindakan naik ke tingkat 2', async ({ admin }) => {
     await dlg(p).getByRole('button', { name: 'Batal' }).click();
   } else test.info().annotations.push({ type: 'catatan', description: 'Tombol Hapus dokumen tidak ditemukan dari daftar — lihat laporan' });
   // Kirim hasil ke user > 20 email: 21 user lowongan → tingkat 2.
-  for (let i = 1; i <= 20; i++) await aksiLowongan(admin.api, ids.L, { action: 'USER_TAMBAH', nama: nama(`User ${i}`), email: email(`User${i}`), terimaPsikotes: true });
+  for (let i = 1; i <= 21; i++) await aksiLowongan(admin.api, ids.L, { action: 'USER_TAMBAH', nama: nama(`User ${i}`), email: email(`User${i}`), terimaPsikotes: true });
   await bukaTinjau(p, 'Habis');
   await dlg(p).getByRole('button', { name: 'Kirim hasil ke user' }).click();
   const panel = dlg(p);
@@ -349,6 +337,19 @@ test('14 · empat tindakan naik ke tingkat 2', async ({ admin }) => {
   await panel.getByRole('button', { name: /^Kirim ke \d+ user$/ }).click();
   await expect(dlg(p).getByRole('button', { name: /^Ya, kirim ke \d+ user$/ })).toBeDisabled();
   await potret(p, 'Kuat-KirimHasil21', dlg(p));
+  await dlg(p).getByRole('button', { name: 'Batal' }).click();
+  // Cabut keputusan (halaman sesi): panelnya hanya bisa diubah selama tab Psikotes/Tes teknis,
+  // atau untuk sesi tanpa lamaran. Sesi uji "Habis" dilepas dari lamarannya (data uji), lalu
+  // diberi keputusan Cadangan supaya tombol Cabut tampil.
+  const sesiHabis = await sesiDari(ids.k2);
+  await prisma.application.update({ where: { id: ids.k2 }, data: { testSessionId: null } });
+  await prisma.testSession.update({ where: { id: sesiHabis }, data: { applicationId: null, hiringDecision: 'RESERVE', decidedAt: new Date() } });
+  await p.goto(`/hrd/sessions/${sesiHabis}`);
+  await p.getByRole('button', { name: 'Cabut', exact: true }).click();
+  await expect(dlg(p).getByRole('button', { name: 'Ya, cabut keputusan' })).toBeDisabled();
+  await dlg(p).getByRole('checkbox').check();
+  await expect(dlg(p).getByRole('button', { name: 'Ya, cabut keputusan' })).toBeEnabled();
+  await potret(p, 'Kuat-Cabut', dlg(p));
   await dlg(p).getByRole('button', { name: 'Batal' }).click();
 });
 
@@ -398,7 +399,7 @@ test('15 · jalur Inbox → Bergabung: tanpa pop-up tingkat 1', async ({ admin, 
   await aksiSesi(admin.api, sid, { action: 'OFFER', status: 'ACCEPTED' });
   await p.goto(`/hrd/sessions/${sid}`);
   await p.locator('#status-masuk').selectOption('JOINED');
-  await p.locator('#tanggal-masuk').fill(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date())).catch(() => undefined);
+  await p.locator('#tanggal-masuk').fill(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jakarta', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date()));
   await p.getByRole('button', { name: 'Simpan', exact: true }).last().click();
   await catat();
   await expect(p.getByRole('group', { name: 'Penegasan' })).toContainText('Catat kandidat sudah bergabung?');

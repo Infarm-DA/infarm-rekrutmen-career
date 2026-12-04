@@ -9,7 +9,7 @@ import { KELAS_ISIAN, KELAS_LABEL } from '../../_ui/Isian';
 import JendelaKirim, { AntreanWa, type Antrean } from '../../_ui/JendelaKirim';
 import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 import Penegasan from '../../_ui/Penegasan';
-import { TanyaBaris } from '../../_ui/PenegasanTingkat';
+import { PenegasanKuat, TanyaBaris } from '../../_ui/PenegasanTingkat';
 import { MIN_ALASAN_BUKA, periksaAlasanBuka, periksaGantiLink } from '@/lib/sesi-buka';
 import { PESAN_GAGAL_MENYIMPAN } from '@/lib/galat-klien';
 import { fetchAtauGagal } from '@/lib/fetch-aman';
@@ -201,51 +201,41 @@ export function SessionActions({
             : 'contents'
         }
       >
+      {/* Buat link baru — TINGKAT 2 sejak putaran 6 (mockup PenegasanContoh): daftar + kotak
+          merah + alasan (T010) + centang wajib; tombol mati sampai dicentang. */}
       {panel === 'relink' && !newLink && (
-        <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4">
-          <p className="text-isi text-amber-900">
-            Link yang sekarang <strong>langsung mati</strong>, jadi kandidat butuh link baru.
-            Jawaban yang sudah masuk tidak hilang.
-          </p>
-          {/* T010: alasan wajib, label & keterangan sama dengan GantiLink.tsx. */}
-          <label className={`mt-3 block ${KELAS_LABEL}`}>
+        <PenegasanKuat
+          judul="Buat link baru?"
+          daftar={[nama]}
+          akibat={
+            <>
+              Link lama langsung <strong>mati</strong>. Kalau kandidat sedang mengerjakan tes, pengerjaannya terputus dan harus memakai
+              link baru. Jawaban yang sudah masuk tidak hilang.
+            </>
+          }
+          centang="Saya paham link lama akan mati."
+          labelYa="Ya, buat link baru"
+          sedang={busy}
+          lanjutMati={salahRelink !== null}
+          onBatal={() => setPanel(null)}
+          onYa={async () => {
+            const out = await send({ action: 'RELINK', alasan: alasanRelink.trim() });
+            if (out) setAlasanRelink('');
+            setKabar(null);
+            if (out?.lamaranId) {
+              setKirimUlang(String(out.lamaranId));
+            } else if (out?.link) {
+              setNewLink(String(out.link));
+              setCopied(false);
+            }
+          }}
+        >
+          <label className={`block ${KELAS_LABEL}`}>
             Alasan mengganti link <span className="text-rose-600">*</span>
-            <textarea
-              value={alasanRelink}
-              onChange={(e) => setAlasanRelink(e.target.value)}
-              rows={2}
-              maxLength={2000}
-              className={`mt-1 w-full ${KELAS_ISIAN}`}
-            />
+            <textarea value={alasanRelink} onChange={(e) => setAlasanRelink(e.target.value)} rows={2} maxLength={2000} className={`mt-1 w-full ${KELAS_ISIAN}`} />
           </label>
-          <p className="mt-1 text-meta text-tinta-redup">Minimal {MIN_ALASAN_BUKA} huruf. Tercatat beserta nama Anda.</p>
-          <div className="mt-3 flex gap-2">
-            <button
-              onClick={async () => {
-                const out = await send({ action: 'RELINK', alasan: alasanRelink.trim() });
-                if (out) setAlasanRelink('');
-                setKabar(null);
-                if (out?.lamaranId) {
-                  setKirimUlang(String(out.lamaranId));
-                } else if (out?.link) {
-                  setNewLink(String(out.link));
-                  setCopied(false);
-                }
-              }}
-              disabled={busy || salahRelink !== null}
-              title={salahRelink ?? undefined}
-              className={kelasTombol('bahaya', 'sedang')}
-            >
-              {busy ? 'Membuat…' : 'Ya, buat link baru'}
-            </button>
-            <button
-              onClick={() => setPanel(null)}
-              className={kelasTombol('sekunder', 'sedang')}
-            >
-              Batal
-            </button>
-          </div>
-        </div>
+          <p className="m-0 text-meta text-tinta-redup">Minimal {MIN_ALASAN_BUKA} huruf. Tercatat beserta nama Anda.</p>
+        </PenegasanKuat>
       )}
 
       {newLink && (

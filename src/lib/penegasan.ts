@@ -39,7 +39,7 @@ export const DAFTAR_PENEGASAN: readonly BarisPenegasan[] = [
   { tombol: 'Loloskan ke Psikotes', tempat: 'Lolos CV, baris & massal', sekarang: 'pop-up', usulan: 1, berkas: [`${L}useLamaranList.tsx`], bukti: /jenis === 'PINDAH_PSIKOTES'[\s\S]{0,200}<TanyaBaris/ },
   { tombol: 'Kirim link tes (email)', tempat: 'jendela kirim', sekarang: 'pop-up', usulan: 1, berkas: [`${U}JendelaKirim.tsx`], bukti: /Undangan psikotes/ },
   { tombol: 'Kirim ulang undangan', tempat: 'tab Psikotes', sekarang: 'pop-up', usulan: 1, berkas: [`${L}useLamaranList.tsx`], bukti: /jenis === 'KIRIM_ULANG'[\s\S]{0,200}<TanyaBaris/ },
-  { tombol: 'Buat link baru', tempat: 'tab Psikotes', sekarang: 'pop-up', usulan: 2, berkas: [`${L}JendelaTindakan.tsx`], bukti: /<PenegasanKuat\s+judul="Buat link baru\?"/ },
+  { tombol: 'Buat link baru', tempat: 'halaman sesi (di tab Psikotes dibuang sejak 9i)', sekarang: 'pop-up', usulan: 2, berkas: ['src/app/hrd/sessions/[sessionId]/SessionActions.tsx', `${L}JendelaTindakan.tsx`], bukti: /<PenegasanKuat\s+judul="Buat link baru\?"/ },
   { tombol: 'Ganti link (admin)', tempat: 'Detail kandidat', sekarang: 'alasan + pop-up', usulan: 2, berkas: [`${U}GantiLink.tsx`], bukti: /<PenegasanKuat/ },
   { tombol: 'Perpanjang link', tempat: 'Lolos CV / Psikotes', sekarang: 'jendela', usulan: 0, berkas: [`${U}JendelaPerpanjang.tsx`], bukti: /export/ },
   { tombol: 'Sesuaikan tes (admin)', tempat: 'tab Psikotes', sekarang: 'centang wajib', usulan: 2, berkas: [`${U}JendelaSesuaikanTes.tsx`], bukti: /type="checkbox"/ },
