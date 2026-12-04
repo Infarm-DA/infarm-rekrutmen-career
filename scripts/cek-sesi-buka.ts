@@ -17,7 +17,7 @@
  */
 
 import { existsSync } from 'node:fs';
-import { JEDA_MUATAN_MS, lupakanMuatan, muatanBasi } from '../src/lib/muatan-halaman';
+import { catatMuatan, JEDA_MUATAN_MS, lupakanMuatan, muatanBasi } from '../src/lib/muatan-halaman';
 import { readFileSync } from './_baca-sumber';
 import { execSync } from 'node:child_process';
 import { kalimatTerputus, layakDicatat, ringkasTerputus } from '../src/lib/koneksi-terputus';
@@ -1283,6 +1283,7 @@ console.log('\nHalaman kandidat kembali lewat Back / cache router:');
   benar('muatan basi tidak menggambar isi lama, lalu router.refresh()', sk.includes('if (basi) router.refresh();') && sk.includes('if (basi) {'));
   benar('bfcache (pageshow persisted) ikut dianggap basi', sk.includes('e.persisted'));
   benar('isi diberi key = muatan (runner dipasang ulang)', sk.includes('<Fragment key={muatan}>'));
+  benar('setiap muatan yang tampil dicatat (efek), bukan hanya saat pertama dipasang', sk.includes('catatMuatan(muatan, Date.now());'));
   const gb = readFileSync('src/app/t/[token]/test/[attemptId]/GambarSoalCfit.tsx', 'utf8');
   benar('kalimat gambar gagal sesuai pemilik', gb.includes("'Gambar soal tidak termuat — muat ulang halaman.'"));
   const cf = readFileSync('src/app/t/[token]/test/[attemptId]/CfitRunner.tsx', 'utf8');

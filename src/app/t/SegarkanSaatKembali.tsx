@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { kelasTombol } from '@/app/hrd/_ui/Tombol';
-import { muatanBasi } from '@/lib/muatan-halaman';
+import { catatMuatan, muatanBasi } from '@/lib/muatan-halaman';
 
 /**
  * Halaman kandidat yang dibuka KEMBALI selalu memakai keadaan terbaru dari server
@@ -41,6 +41,11 @@ export default function SegarkanSaatKembali({ muatan, children }: { muatan: stri
   useEffect(() => {
     if (basi) router.refresh();
   }, [basi, router]);
+
+  // Muatan yang datang lewat router.refresh() (komponen yang sama, prop berubah) ikut dicatat.
+  useEffect(() => {
+    catatMuatan(muatan, Date.now());
+  }, [muatan]);
 
   // bfcache: halaman utuh dipulihkan beserta keadaan runner yang lama.
   useEffect(() => {

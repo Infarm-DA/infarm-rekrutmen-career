@@ -20,14 +20,26 @@ export function muatanBasi(muatan: string, sekarangMs: number, diPeramban = type
   if (!diPeramban) return false;
   const pertama = terlihat.get(muatan);
   if (pertama === undefined) {
-    terlihat.set(muatan, sekarangMs);
-    if (terlihat.size > BATAS_CATATAN) {
-      const tertua = terlihat.keys().next().value;
-      if (tertua !== undefined) terlihat.delete(tertua);
-    }
+    catatMuatan(muatan, sekarangMs, diPeramban);
     return false;
   }
   return sekarangMs - pertama > JEDA_MUATAN_MS;
+}
+
+/**
+ * Mencatat muatan yang TAMPIL, walau komponennya tidak dipasang ulang. Wajib: sesudah
+ * "Mulai tes sekarang" `router.refresh()` mengganti muatan pada komponen yang sama (prop
+ * berubah, penyusun state tidak jalan lagi). Muatan itu yang dipulihkan router saat Forward —
+ * kalau tidak dicatat, ia terbaca "baru pertama kali terlihat" lalu dipakai apa adanya
+ * (ditemukan uji tangan 4 Desember 2026). Jam pertama tidak pernah ditimpa.
+ */
+export function catatMuatan(muatan: string, sekarangMs: number, diPeramban = typeof window !== 'undefined'): void {
+  if (!diPeramban || terlihat.has(muatan)) return;
+  terlihat.set(muatan, sekarangMs);
+  if (terlihat.size > BATAS_CATATAN) {
+    const tertua = terlihat.keys().next().value;
+    if (tertua !== undefined) terlihat.delete(tertua);
+  }
 }
 
 /** Untuk `cek:sesi` saja. */
