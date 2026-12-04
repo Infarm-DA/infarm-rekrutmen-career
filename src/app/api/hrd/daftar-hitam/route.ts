@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { cekApiAdmin } from '@/lib/guards';
+import { cekApiAdmin, getApiHrdUser } from '@/lib/guards';
+import { UserRole } from '@prisma/client';
 import { PESAN_GAGAL_MENYIMPAN, PESAN_SESI_HABIS } from '@/lib/galat-klien';
 import { cabutDaftarHitam, DaftarHitamError, isianDariLamaran, simpanDaftarHitam } from '@/lib/daftar-hitam-db';
 import { samarkanNik, samarkanNomor } from '@/lib/daftar-hitam';
@@ -8,13 +9,17 @@ import { samarkanNik, samarkanNomor } from '@/lib/daftar-hitam';
 export const dynamic = 'force-dynamic';
 
 /**
- * Daftar hitam (putaran 4). SELURUHNYA HANYA ADMIN — peran dari database lewat guard
- * (403), termasuk membaca: HRD biasa tidak melihat daftarnya, hanya kapsul merah di
- * baris kandidat. Pemeriksa isian `periksaIsianDaftarHitam()` sama dengan jendela.
+ * Blacklist (putaran 4; nama tabel & route tetap `daftar-hitam`). Peran dari database
+ * lewat guard. Pemeriksa isian `periksaIsianDaftarHitam()` sama dengan jendela.
  *
- * GET `?lamaran=<id>` — isian awal jendela "Masukkan ke daftar hitam" dari satu lamaran
- *   (nama, email, nomor, NIK formulir). NIK & nomor ikut tersamar untuk teks keterangan.
- * POST — TAMBAH · UBAH · CABUT. Tidak ada hapus: cabut = tidak dicocokkan lagi.
+ * Hak (keputusan pemilik K2, 4 Desember 2026):
+ *  - SEMUA HRD: GET `?lamaran=<id>` (isian awal jendela "Masukkan ke blacklist" dari satu
+ *    lamaran — identitas kandidat yang memang sudah terlihat HRD) dan POST `TAMBAH` yang
+ *    menyebut `lamaranId` (menu ⋯ / Detail kandidat / centang di Tidak lolos satu kandidat).
+ *    Lamarannya harus ada. Siapa yang menambah tercatat (`dibuatOlehId`).
+ *  - HANYA ADMIN (403): TAMBAH manual tanpa lamaran, UBAH, CABUT — dan daftarnya sendiri
+ *    (tab Pengaturan, digambar server untuk admin saja).
+ * Tidak ada hapus: cabut = tidak dicocokkan lagi.
  */
 async function admin() {
   const cek = await cekApiAdmin();
@@ -24,8 +29,7 @@ async function admin() {
 }
 
 export async function GET(req: Request) {
-  const { tolak } = await admin();
-  if (tolak) return tolak;
+  if (!(await getApiHrdUser())) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
   const id = new URL(req.url).searchParams.get('lamaran');
   if (!id) return NextResponse.json({ message: 'Lamaran tidak disebut.' }, { status: 400 });
   const isian = await isianDariLamaran(id);
@@ -49,17 +53,26 @@ const bodySchema = z.discriminatedUnion('action', [
 ]);
 
 export async function POST(req: Request) {
-  const { user, tolak } = await admin();
-  if (tolak) return tolak;
+  const user = await getApiHrdUser();
+  if (!user) return NextResponse.json({ message: PESAN_SESI_HABIS }, { status: 401 });
   const parsed = bodySchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ message: PESAN_GAGAL_MENYIMPAN }, { status: 400 });
   const b = parsed.data;
+  // K2: menambah DARI KANDIDAT boleh semua HRD; selebihnya admin saja.
+  const dariKandidat = b.action === 'TAMBAH' && Boolean(b.lamaranId);
+  if (!dariKandidat && user.role !== UserRole.ADMIN) {
+    const { tolak } = await admin();
+    if (tolak) return tolak;
+  }
+  if (dariKandidat && !(await isianDariLamaran(b.lamaranId!))) {
+    return NextResponse.json({ message: 'Lamaran tidak ditemukan.' }, { status: 404 });
+  }
   try {
     if (b.action === 'CABUT') {
-      await cabutDaftarHitam(b.id, user!.id);
+      await cabutDaftarHitam(b.id, user.id);
       return NextResponse.json({ ok: true });
     }
-    const id = await simpanDaftarHitam(b.action === 'UBAH' ? { ...b, id: b.id } : { ...b, id: null, lamaranId: b.lamaranId ?? null }, user!.id);
+    const id = await simpanDaftarHitam(b.action === 'UBAH' ? { ...b, id: b.id } : { ...b, id: null, lamaranId: b.lamaranId ?? null }, user.id);
     return NextResponse.json({ ok: true, id });
   } catch (e) {
     if (e instanceof DaftarHitamError) return NextResponse.json({ message: e.message }, { status: e.status });

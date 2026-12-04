@@ -136,11 +136,18 @@ benar('NIK disalin saat formulir data diri dikirim (simpanPersetujuan)', /nik: n
 
 console.log('\nPenjaga');
 const route = readFileSync('src/app/api/hrd/daftar-hitam/route.ts', 'utf8');
-benar('route daftar hitam: GET & POST lewat cekApiAdmin (HRD biasa 403)', (route.match(/await admin\(\)/g) ?? []).length === 2 && route.includes('cekApiAdmin()'));
+// K2 (4 Desember 2026): TAMBAH dari kandidat = semua HRD; tambah manual / ubah / cabut = admin (403).
+benar('route: TAMBAH ber-lamaranId boleh semua HRD, lamarannya harus ada', route.includes("const dariKandidat = b.action === 'TAMBAH' && Boolean(b.lamaranId);") && route.includes('if (dariKandidat && !(await isianDariLamaran(b.lamaranId!)))'));
+benar('route: selain itu (tambah manual, UBAH, CABUT) lewat cekApiAdmin → 403 HRD biasa', route.includes('if (!dariKandidat && user.role !== UserRole.ADMIN) {') && route.includes('cekApiAdmin()'));
+benar('route: tanpa sesi → 401 di GET & POST', (route.match(/status: 401/g) ?? []).length === 2);
 const hal = readFileSync('src/app/hrd/pengaturan/page.tsx', 'utf8');
 benar('tab Daftar hitam tidak digambar untuk HRD biasa', hal.includes("dicari === 'daftar-hitam' && !bolehUbah ? null") && hal.includes("admin || t.kunci !== 'daftar-hitam'"));
 const keluar = readFileSync('src/app/hrd/_ui/JendelaKeluar.tsx', 'utf8');
-benar('Tidak lolos + daftar hitam hanya satu kandidat & admin', keluar.includes('const bolehDh = admin && !banyak;'));
+benar('Tidak lolos + blacklist: SATU kandidat, semua HRD (K2); massal tetap tanpa centang (K3)', keluar.includes('const bolehDh = !banyak;'));
+const ul = readFileSync('src/app/hrd/lamaran/useLamaranList.tsx', 'utf8');
+const jb = readFileSync('src/app/hrd/lamaran/JendelaBaris.tsx', 'utf8');
+benar('menu ⋯ "Masukkan ke blacklist" tidak lagi dijaga adminSaya', !/if \(adminSaya\) \{\s*tambah\(\s*'DAFTAR_HITAM'/.test(ul) && ul.includes("'DAFTAR_HITAM'"));
+benar('Detail kandidat: tombol "Masukkan ke blacklist" untuk semua HRD', jb.includes('masukDaftarHitam={() => k[DICEK].setDhFor('));
 const mgr = readFileSync('src/app/hrd/pengaturan/DaftarHitamManager.tsx', 'utf8');
 benar('chip Dicabut & Kedaluwarsa tanpa kolom Tindakan (uji Preview 17)', mgr.includes("const adaTindakan = chip === 'AKTIF';") && mgr.includes('{adaTindakan && <th') && mgr.includes('colSpan={adaTindakan ? 6 : 5}'));
 const ganda = readFileSync('src/lib/lamaran-ganda.ts', 'utf8');

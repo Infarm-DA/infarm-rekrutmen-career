@@ -16,7 +16,7 @@ import {
 } from '@/lib/daftar-hitam';
 
 /**
- * Jendela "Masukkan ke daftar hitam" (putaran 4, mockup TambahDaftarHitam) — admin saja.
+ * Jendela "Masukkan ke blacklist" (putaran 4, mockup TambahDaftarHitam). Dari kandidat (lamaranId) = SEMUA HRD sejak K2 (4 Desember 2026); tambah manual & Ubah dari Pengaturan = admin.
  * Dari menu ⋯ / Detail kandidat: isian terisi dari lamaran (GET /api/hrd/daftar-hitam?lamaran=);
  * dari Pengaturan → Daftar hitam: diketik manual, atau "Ubah" satu entri. Kandidat TIDAK
  * pindah tab dan tidak diberi tahu. Pemeriksanya `periksaIsianDaftarHitam()` — sama dengan route.

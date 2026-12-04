@@ -163,15 +163,15 @@ export default function JendelaTidakLolos({
   const [periksa, setPeriksa] = useState(false);
   const [sudahDiperiksa, setSudahDiperiksa] = useState(false);
   /**
-   * "Masukkan juga ke daftar hitam" (putaran 4, mockup TidakLolosDaftarHitam) — admin,
-   * SATU kandidat saja (tidak ada di Tidak lolos massal: cegah salah tandai banyak orang).
+   * "Masukkan juga ke blacklist" (putaran 4, mockup TidakLolosDaftarHitam) — semua HRD
+   * sejak K2 (4 Desember 2026), SATU kandidat saja (tidak ada di Tidak lolos massal: cegah salah tandai banyak orang).
    * Identitasnya dibaca server saat dicentang; entri baru disimpan SESUDAH tanda Tidak
    * lolos berhasil.
    */
   const [dhCentang, setDhCentang] = useState(false);
   const [dhIsian, setDhIsian] = useState<IsianAlasanDh>({ alasan: 'KECURANGAN', catatan: '', berlaku: BERLAKU_BAWAAN });
   const [dhData, setDhData] = useState<{ isian: { nama: string; email: string; nomor: string; nik: string }; samar: { nomor: string | null; nik: string | null } } | null>(null);
-  const bolehDh = admin && !banyak;
+  const bolehDh = !banyak;
   useEffect(() => {
     if (!dhCentang || dhData || kandidatAwal.length !== 1) return;
     void fetch(`/api/hrd/daftar-hitam?lamaran=${encodeURIComponent(kandidatAwal[0].id)}`)

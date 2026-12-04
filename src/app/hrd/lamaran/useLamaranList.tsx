@@ -1544,9 +1544,10 @@ export function useLamaranList(props: PropsLamaranList) {
       );
     }
 
-    /* MASUKKAN KE DAFTAR HITAM (putaran 4, keputusan pemilik 10.21) — admin, SEMUA tab;
-       jendela terisi otomatis, kandidat TIDAK pindah tab. */
-    if (adminSaya) {
+    /* MASUKKAN KE BLACKLIST (putaran 4, keputusan pemilik 10.21) — SEMUA tab; jendela
+       terisi otomatis, kandidat TIDAK pindah tab. Sejak K2 (4 Desember 2026) untuk SEMUA
+       HRD; daftarnya (Pengaturan → Blacklist) tetap admin saja. */
+    {
       tambah(
         'DAFTAR_HITAM',
         false,

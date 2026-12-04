@@ -439,9 +439,8 @@ export function gambarJendelaBaris(k: KonteksLamaran) {
                     />
                   }
                   riwayat={sesi ? <RiwayatSesi key={`riwayat-${sesi}`} sesiId={sesi} polos /> : null}
-                  masukDaftarHitam={
-                    adminSaya ? () => k[DICEK].setDhFor({ lamaranId: it.id, nama: it.applicantName ?? it.applicantEmail }) : undefined
-                  }
+                  // K2 (4 Desember 2026): semua HRD boleh menambah ke blacklist dari kandidat.
+                  masukDaftarHitam={() => k[DICEK].setDhFor({ lamaranId: it.id, nama: it.applicantName ?? it.applicantEmail })}
                   gantiLink={
                     adminSaya && sesi ? (
                       <section>
