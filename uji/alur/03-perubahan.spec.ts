@@ -34,6 +34,7 @@ import {
   type KandidatUji,
   TEMPLATE_WA_UJI,
 } from '../bantu/uji';
+import { NAMA_PENILAI_HRD } from '../../src/lib/hrd-penilai';
 import { naskahBawaan } from '../../src/lib/template-kiriman';
 
 async function lepasPrescreening(admin: Hrd, positionId: string) {
@@ -308,7 +309,11 @@ test.describe('6. Perubahan di tengah jalan', () => {
 
     await aksiLowongan(admin.api, asal.id, { action: 'GABUNG', keId: tujuan.id });
     expect(await prisma.position.count({ where: { id: asal.id } })).toBe(0);
-    const users = await prisma.positionUser.findMany({ where: { positionId: tujuan.id }, orderBy: { email: 'asc' } });
+    // Sejak 27 November 2026 setiap lowongan punya user otomatis "Tim HRD" (alamat kotak HRD):
+    // di kedua lowongan alamatnya sama, jadi ikut DIGABUNG — tetap satu baris di tujuan.
+    const semua = await prisma.positionUser.findMany({ where: { positionId: tujuan.id }, orderBy: { email: 'asc' } });
+    expect(semua.filter((u) => u.nama === NAMA_PENILAI_HRD).length, 'Tim HRD satu baris sesudah digabung').toBeLessThanOrEqual(1);
+    const users = semua.filter((u) => u.nama !== NAMA_PENILAI_HRD);
     expect(users.map((u) => u.email).sort()).toEqual([sendiri, sama].sort());
     const gabung = users.find((u) => u.email === sama)!;
     expect(gabung.id).toBe(userTujuan.id);

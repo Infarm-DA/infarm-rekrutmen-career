@@ -31,7 +31,9 @@ test.describe('5. Tidak lolos di setiap tahap', () => {
     const C = await lowonganContoh('C');
     const k = await buatKandidat(admin, C.id, 'Gugur Inbox');
     await ditolak(admin.api, `/api/hrd/lamaran/${k.id}`, { action: 'ABAIKAN', kabar: 'TIDAK' }, [400]);
-    await aksiLamaran(admin.api, k.id, { action: 'ABAIKAN', kabar: 'TIDAK', ...ALASAN });
+    // Catatan diisi: alasan yang wajib catatan (Pengaturan → Alasan) ditolak tanpa catatan —
+    // di staging semua alasan Tidak lolos sedang wajib catatan (disesuaikan 4 Desember 2026).
+    await aksiLamaran(admin.api, k.id, { action: 'ABAIKAN', kabar: 'TIDAK', note: 'Berkas kurang (uji)', ...ALASAN });
     await harapTab(k.id, 'TIDAK_LOLOS');
     // "Buka lagi" dihapus (9i, 30 Okt 2026): Tidak lolos final — server menolak.
     await aksiLamaran(admin.api, k.id, { action: 'BUKA_LAGI' }, 409);
@@ -44,7 +46,7 @@ test.describe('5. Tidak lolos di setiap tahap', () => {
     await lolosCv(admin, k);
     await harapTab(k.id, 'LOLOS_CV');
     await ditolak(admin.api, `/api/hrd/lamaran/${k.id}`, { action: 'ABAIKAN', kabar: 'EMAIL' }, [400]);
-    await aksiLamaran(admin.api, k.id, { action: 'ABAIKAN', kabar: 'EMAIL', ...ALASAN });
+    await aksiLamaran(admin.api, k.id, { action: 'ABAIKAN', kabar: 'EMAIL', note: 'Berkas kurang (uji)', ...ALASAN });
     await harapTab(k.id, 'TIDAK_LOLOS');
     expect(suratUntuk(k.email).length, 'surat penolakan tertahan').toBe(1);
   });

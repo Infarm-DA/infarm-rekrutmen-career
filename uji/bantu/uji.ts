@@ -348,11 +348,20 @@ export function tokenDari(link: string) {
   return link.split('/t/')[1].split(/[?#]/)[0];
 }
 
+/**
+ * Nomor HP profil UNIK per kandidat (4 Desember 2026) — pola 0899… (nomor uji, bukan
+ * milik siapa pun). Dulu selalu 081234567890: semua kandidat uji terbaca satu orang oleh
+ * pencocok lamaran ganda & blacklist (9 digit terakhir), dan chip "Perlu dicek" penuh.
+ */
+export function nomorHpUji(): string {
+  return `0899${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`;
+}
+
 export async function isiProfil(anon: APIRequestContext, link: string, nama: string, email: string) {
   await kirim(anon, `/api/candidate/${tokenDari(link)}/profile`, {
     fullName: nama,
     email,
-    phone: '081234567890',
+    phone: nomorHpUji(),
     birthDate: '1998-01-01',
     gender: 'FEMALE',
     address: '',
