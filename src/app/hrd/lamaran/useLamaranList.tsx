@@ -291,20 +291,40 @@ export function useLamaranList(props: PropsLamaranList) {
   useEffect(() => {
     if (!sorot || sudahDisorot.current === sorot) return;
     sudahDisorot.current = sorot;
-    const el = document.getElementById(`lamaran-${sorot}`);
-    if (el) {
-      setSorotAktif(sorot);
-      el.scrollIntoView({ block: 'center' });
-      // "Tinjau hasil" dari Jadwal interview: jendela yang sama dengan tombol barisnya.
-      const it = bukaSorot === 'hasil' ? items.find((i) => i.id === sorot) : null;
-      if (it?.testSessionId) void bukaHasil(it.testSessionId, it.tab, it.tab === 'INTERVIEW');
-    } else {
+    /**
+     * Barisnya DICARI ULANG sampai ±2 detik (uji Preview 9, 4 Desember 2026): di build
+     * produksi tabel bisa belum tergambar saat efek ini pertama jalan, dan dulu satu
+     * kali gagal langsung berarti kabar "tidak ada di halaman ini" tanpa gulir.
+     */
+    let jam: ReturnType<typeof setTimeout> | null = null;
+    let ketemu = false;
+    const cari = (sisa: number) => {
+      const el = document.getElementById(`lamaran-${sorot}`);
+      if (el) {
+        setSorotAktif(sorot);
+        el.scrollIntoView({ block: 'center' });
+        // "Tinjau hasil" dari Jadwal interview: jendela yang sama dengan tombol barisnya.
+        const it = bukaSorot === 'hasil' ? items.find((i) => i.id === sorot) : null;
+        if (it?.testSessionId) void bukaHasil(it.testSessionId, it.tab, it.tab === 'INTERVIEW');
+        ketemu = true;
+        // Tidak dibatalkan cleanup: sorotan tetap padam sesudah 6 detik walau daftar disegarkan.
+        setTimeout(() => setSorotAktif(null), 6000);
+        return;
+      }
+      if (sisa > 0) {
+        jam = setTimeout(() => cari(sisa - 1), 100);
+        return;
+      }
       setNotice(
         'Lamaran yang dituju tidak ada di halaman ini — mungkin baru saja pindah tahap. Muat ulang, atau cari namanya di tab lain.',
       );
-    }
-    const t = setTimeout(() => setSorotAktif(null), 6000);
-    return () => clearTimeout(t);
+    };
+    cari(20);
+    return () => {
+      if (jam) clearTimeout(jam);
+      // Daftar berubah sebelum barisnya ketemu: efek berikutnya mencari lagi.
+      if (!ketemu) sudahDisorot.current = null;
+    };
   }, [sorot, items]);
   /** Ringkasan "dilewati" aksi massal — kotak AMBER, bukan merah (keputusan HRD 30 Oktober 2026, §8.2). */
   const [dilewati, setDilewati] = useState<string | null>(null);

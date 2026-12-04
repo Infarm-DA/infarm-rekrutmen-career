@@ -1252,6 +1252,15 @@ console.log('\nKeterangan ⓘ "Keputusan setelah tes" di halaman sesi:');
   benar('Cabut mengosongkan pilihan & alasan', /if \(nilai === null\) \{[\s\S]{0,200}setPilih\(null\)/.test(dp));
 }
 
+// Uji Preview 9 (4 Desember 2026): "Buka kandidat" Jadwal interview → baris disorot.
+console.log('\n"Buka kandidat" dari Jadwal interview:');
+{
+  const ag = readFileSync('src/app/hrd/jadwal-interview/AgendaTabel.tsx', 'utf8');
+  benar('tautannya lompatan ?ke= (server mencari tab & halaman, saringan & cari dilepas)', ag.includes('`/hrd/lamaran?ke=${encodeURIComponent(lamaranId)}'));
+  const ul = readFileSync('src/app/hrd/lamaran/useLamaranList.tsx', 'utf8');
+  benar('baris yang dituju dicari ulang sampai ±2 detik sebelum menyerah', ul.includes('cari(20);') && ul.includes("scrollIntoView({ block: 'center' })"));
+}
+
 // Halaman kandidat yang dibuka KEMBALI memakai keadaan server (uji Preview 19, 4 Desember 2026).
 console.log('\nHalaman kandidat kembali lewat Back / cache router:');
 {
