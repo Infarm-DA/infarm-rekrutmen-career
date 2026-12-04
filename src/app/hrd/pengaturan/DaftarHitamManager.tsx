@@ -85,14 +85,14 @@ export function DaftarHitamManager({ baris, terakhir, sekarangIso }: { baris: Ba
     <section className={KARTU}>
       <div className="flex items-start gap-3 border-b border-jendela-garis-bagian px-5 py-4">
         <div>
-          <h2 className="m-0 font-sans text-[15px] font-semibold text-jendela-teks">Daftar hitam</h2>
+          <h2 className="m-0 font-sans text-[15px] font-semibold text-jendela-teks">Blacklist</h2>
           <p className="m-0 mt-1 max-w-baca text-isi text-jendela-abu">
             Hanya admin yang melihat daftar ini. Lamaran yang cocok diberi kapsul merah sebagai peringatan — tidak ditolak otomatis, dan
             kandidat tidak diberi tahu.
           </p>
         </div>
         <button type="button" className={TOMBOL_UTAMA} onClick={() => (setKabar(null), setJendela({ awal: null }))}>
-          + Tambah ke daftar hitam
+          + Tambah ke blacklist
         </button>
       </div>
       <div className="flex flex-wrap gap-2 px-5 py-3">

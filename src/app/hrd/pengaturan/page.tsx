@@ -24,7 +24,7 @@ const TAB = [
   { kunci: 'batas-diam', teks: 'Batas "diam"' },
   { kunci: 'alasan', teks: 'Alasan' },
   // Putaran 4: ADMIN SAJA — HRD biasa tidak melihat tabnya (hanya kapsul merah di baris kandidat).
-  { kunci: 'daftar-hitam', teks: 'Daftar hitam' },
+  { kunci: 'daftar-hitam', teks: 'Blacklist' },
   // Putaran 5: semua HRD melihat; hanya admin mengubah (route `/api/hrd/ai` 403).
   { kunci: 'ai', teks: 'AI' },
 ] as const;

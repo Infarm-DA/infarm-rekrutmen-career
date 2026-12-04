@@ -183,14 +183,14 @@ export default function JendelaDaftarHitam({
     const j = res ? await res.json().catch(() => ({})) : {};
     setSedang(false);
     if (!res?.ok) return setGalat(j.message ?? 'Gagal menyimpan. Coba lagi.');
-    selesai(awal?.id ? `Entri daftar hitam ${id.nama} tersimpan.` : `${id.nama} dimasukkan ke daftar hitam.`);
+    selesai(awal?.id ? `Entri blacklist ${id.nama} tersimpan.` : `${id.nama} dimasukkan ke blacklist.`);
   }
 
   const kotak = `${KELAS_ISIAN_JENDELA} w-full`;
   return (
-    <Modal tutup={tutup} lebar="daftar" label="Masukkan ke daftar hitam" tahan={sedang}>
+    <Modal tutup={tutup} lebar="daftar" label="Masukkan ke blacklist" tahan={sedang}>
       <KepalaModal
-        judul={awal?.id ? 'Ubah entri daftar hitam' : 'Masukkan ke daftar hitam'}
+        judul={awal?.id ? 'Ubah entri blacklist' : 'Masukkan ke blacklist'}
         keterangan={lamaranId ? 'Dari menu ⋯ kandidat: data terisi otomatis.' : awal?.id ? 'Entri yang sudah ada.' : 'Dari Pengaturan: diketik manual.'}
         tutup={tutup}
       />

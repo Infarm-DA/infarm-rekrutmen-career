@@ -394,8 +394,8 @@ export default function JendelaTidakLolos({
       }).catch(() => null);
       const j = r ? await r.json().catch(() => ({})) : {};
       ringkas = r?.ok
-        ? `${ringkas} ${dhData.isian.nama} dimasukkan ke daftar hitam.`
-        : `${ringkas} Daftar hitam BELUM tersimpan: ${j.message ?? 'jaringan terputus'} — masukkan lewat menu ⋯ kandidat.`;
+        ? `${ringkas} ${dhData.isian.nama} dimasukkan ke blacklist.`
+        : `${ringkas} Blacklist BELUM tersimpan: ${j.message ?? 'jaringan terputus'} — masukkan lewat menu ⋯ kandidat.`;
     }
     setSibuk(false);
     if (antrean.length > 0) {
@@ -445,7 +445,7 @@ export default function JendelaTidakLolos({
   const awalTandai = banyak ? `Tandai ${kandidat.length} tidak lolos` : 'Tandai tidak lolos';
   const labelTandai =
     bolehDh && dhCentang
-      ? 'Tidak lolos + daftar hitam'
+      ? 'Tidak lolos + blacklist'
       : kabar === 'WHATSAPP'
       ? `${awalTandai} & buka antrean WhatsApp`
       : jumlahEmail > 0
@@ -533,7 +533,7 @@ export default function JendelaTidakLolos({
           <>
             {bolehDh && dhCentang && (
               <span className="mr-auto text-meta text-jendela-abu">
-                {dhMasalah[0] && dhData ? <span className="text-jendela-merah">{dhMasalah[0]}</span> : 'Kandidat tidak diberi tahu soal daftar hitam.'}
+                {dhMasalah[0] && dhData ? <span className="text-jendela-merah">{dhMasalah[0]}</span> : 'Kandidat tidak diberi tahu soal blacklist.'}
               </span>
             )}
             <button onClick={() => setPeriksa(false)} disabled={sibuk} className={tombolJendela('sekunder')}>
@@ -612,7 +612,7 @@ export default function JendelaTidakLolos({
           <label className="flex items-start gap-2.5 text-dasar">
             <input type="checkbox" checked={dhCentang} onChange={(e) => setDhCentang(e.target.checked)} className={`${KELAS_CENTANG_JENDELA} mt-px`} />
             <span>
-              <strong className="font-semibold">Masukkan juga ke daftar hitam</strong>
+              <strong className="font-semibold">Masukkan juga ke blacklist</strong>
               <br />
               <span className="text-meta text-jendela-abu">
                 Hanya admin. Lamaran berikutnya dari email / nomor HP / NIK kandidat ini diberi kapsul merah.
@@ -625,7 +625,7 @@ export default function JendelaTidakLolos({
                 x={dhIsian}
                 ubah={setDhIsian}
                 idAwal="tl-dh"
-                labelAlasan="Alasan daftar hitam"
+                labelAlasan="Alasan blacklist"
                 placeholderCatatan="mis. jawaban tes teknis sama persis dengan kandidat lain"
                 urutAlasan={['KECURANGAN', 'MANTAN_KARYAWAN', 'TIDAK_HADIR', 'LAINNYA']}
               />

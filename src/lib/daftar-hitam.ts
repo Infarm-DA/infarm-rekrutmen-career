@@ -178,13 +178,13 @@ function daftarJalur(j: readonly JalurCocok[]): string {
 /** Kapsul merah: "Daftar hitam · cocok nomor HP" (mockup InboxPerluDicek). */
 export function kapsulDaftarHitam(cocok: readonly CocokDaftarHitam[]): string | null {
   if (cocok.length === 0) return null;
-  return `Daftar hitam · cocok ${daftarJalur(cocok.flatMap((c) => c.lewat))}`;
+  return `Blacklist · cocok ${daftarJalur(cocok.flatMap((c) => c.lewat))}`;
 }
 
 /** Sebab singkat untuk kotak kuning Lolos CV: "Daftar hitam (cocok nomor HP)". */
 export function sebabDaftarHitam(cocok: readonly CocokDaftarHitam[]): string | null {
   if (cocok.length === 0) return null;
-  return `Daftar hitam (cocok ${daftarJalur(cocok.flatMap((c) => c.lewat))})`;
+  return `Blacklist (cocok ${daftarJalur(cocok.flatMap((c) => c.lewat))})`;
 }
 
 /**
@@ -232,4 +232,4 @@ export function kalimatBelumDicek(daftar: readonly { nama: string; sebab: string
   };
 }
 
-export const KETERANGAN_PERLU_DICEK = 'Lamaran ganda, cocok daftar hitam, atau pernah melamar — belum ditandai "Sudah dicek".';
+export const KETERANGAN_PERLU_DICEK = 'Lamaran ganda, cocok blacklist, atau pernah melamar — belum ditandai "Sudah dicek".';

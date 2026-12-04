@@ -1552,7 +1552,7 @@ export function useLamaranList(props: PropsLamaranList) {
         false,
         (kelas) => (
           <button onClick={() => setDhFor({ lamaranId: it.id, nama: it.applicantName ?? it.applicantEmail })} className={kelas}>
-            Masukkan ke daftar hitam
+            Masukkan ke blacklist
           </button>
         ),
         'biasa',

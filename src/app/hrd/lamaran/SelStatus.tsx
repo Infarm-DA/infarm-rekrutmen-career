@@ -12,6 +12,7 @@ import { Lencana } from '../_ui/Lencana';
 import { keadaanSesudahTes, statusLabel } from './aturan-baris';
 import type { LamaranItem } from './tipe-lamaran';
 import { lencanaKeadaan, sebutanUndangan } from './bantu-baris';
+import { TebalBlacklist } from '../_ui/TebalBlacklist';
 
 /**
  * Lencana & chip tab Interview (9j butir 2). Warna sejak keputusan pemilik
@@ -342,7 +343,7 @@ export function KapsulOrang({ it, buka, lompat }: { it: LamaranItem; buka: () =>
           className={`${kelas} bg-rose-100 text-rose-800`}
           title={`${it.daftarHitam}. Hanya peringatan — tidak ditolak otomatis, dan kandidat tidak diberi tahu.${it.dicekPada ? '' : ' Tandai "Sudah dicek" sesudah diperiksa.'}`}
         >
-          {it.daftarHitam}
+          <TebalBlacklist teks={it.daftarHitam} />
         </span>
       )}
       {ganda && (

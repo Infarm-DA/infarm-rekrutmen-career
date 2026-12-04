@@ -5,7 +5,8 @@
  * catatan, chip bertambah lagi untuk kecocokan baru, penyamaran, kalimat mockup, dan
  * penjaga route (admin saja, 403).
  */
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   cocokkan,
   hitungBerlakuSampai,
@@ -85,15 +86,46 @@ const entriBaru = cocokkan(kunciOrang({ email: 'budi@contoh.test' }), [entri({ i
 benar('entri daftar hitam baru SESUDAH dicek → chip bertambah lagi', perluDicek({ dicekPada: sekarang, ganda: false, pernahMelamar: false, cocok: entriBaru }));
 
 console.log('\nTampilan (persis mockup)');
-benar('kapsul "Daftar hitam · cocok nomor HP"', kapsulDaftarHitam(c) === 'Daftar hitam · cocok nomor HP');
-benar('kapsul dua jalur', kapsulDaftarHitam([{ id: 'a', lewat: ['email', 'nomor HP'], sejak: lalu }]) === 'Daftar hitam · cocok email & nomor HP');
-benar('sebab Lolos CV "Daftar hitam (cocok nomor HP)"', sebabDaftarHitam(c) === 'Daftar hitam (cocok nomor HP)');
-const k = kalimatBelumDicek([{ nama: '[Nama pelamar A]', sebab: 'Daftar hitam (cocok nomor HP)' }]);
-benar('kotak kuning Lolos CV persis mockup', `${k?.tebal} ${k?.sisa}` === '1 kandidat belum dicek: [Nama pelamar A] — Daftar hitam (cocok nomor HP). Anda tetap bisa melanjutkan.');
+// Istilah "Blacklist" (keputusan pemilik K1, 4 Desember 2026) — teksnya huruf biasa; KAPITAL & tebal
+// digambar TebalBlacklist HANYA di kapsul baris & kotak kuning Progress rekrutmen (lihat bawah).
+benar('kapsul "Blacklist · cocok nomor HP"', kapsulDaftarHitam(c) === 'Blacklist · cocok nomor HP');
+benar('kapsul dua jalur', kapsulDaftarHitam([{ id: 'a', lewat: ['email', 'nomor HP'], sejak: lalu }]) === 'Blacklist · cocok email & nomor HP');
+benar('sebab Lolos CV "Blacklist (cocok nomor HP)"', sebabDaftarHitam(c) === 'Blacklist (cocok nomor HP)');
+const k = kalimatBelumDicek([{ nama: '[Nama pelamar A]', sebab: 'Blacklist (cocok nomor HP)' }]);
+benar('kotak kuning Lolos CV', `${k?.tebal} ${k?.sisa}` === '1 kandidat belum dicek: [Nama pelamar A] — Blacklist (cocok nomor HP). Anda tetap bisa melanjutkan.');
 benar('NIK tersamar 3201********0012', samarkanNik('3201123456780012') === '3201********0012');
 benar('HP tersamar 0812****7788 (juga dari +62)', samarkanNomor('081234567788') === '0812****7788' && samarkanNomor('+62 812-3456-7788') === '0812****7788');
 benar('kaki jendela Tambah persis mockup', kalimatSimpanDaftarHitam({ email: false, nomor: true, nik: true, berlaku: 'TANPA', sampai: null }) === 'Lamaran dengan nomor HP atau NIK ini akan diberi kapsul merah, tanpa batas waktu. Hanya peringatan — kandidat tidak diberi tahu.');
-benar('keterangan chip persis mockup', KETERANGAN_PERLU_DICEK === 'Lamaran ganda, cocok daftar hitam, atau pernah melamar — belum ditandai "Sudah dicek".');
+benar('keterangan chip', KETERANGAN_PERLU_DICEK === 'Lamaran ganda, cocok blacklist, atau pernah melamar — belum ditandai "Sudah dicek".');
+
+console.log('\nIstilah Blacklist (K1)');
+{
+  const semua: string[] = [];
+  const jalan = (d: string) => {
+    for (const n of readdirSync(d)) {
+      const p = join(d, n);
+      if (statSync(p).isDirectory()) jalan(p);
+      else if (/\.tsx?$/.test(n)) semua.push(p.replace(/\\/g, '/'));
+    }
+  };
+  jalan('src');
+  // Teks layar = baris yang bukan komentar & bukan log. Nama kode/berkas/route boleh tetap.
+  const sisa = semua.flatMap((p) =>
+    readFileSync(p, 'utf8')
+      .split(/\r?\n/)
+      .map((b, i) => ({ b, i }))
+      .filter(({ b }) => /[Dd]aftar hitam/.test(b) && !/^\s*(\/\/|\*|\/\*|\{\/\*)/.test(b) && !/console\.(error|warn|log)/.test(b))
+      .map(({ i }) => `${p}:${i + 1}`),
+  );
+  benar(`tidak ada "daftar hitam" di teks layar${sisa.length ? ` (${sisa.join(', ')})` : ''}`, sisa.length === 0);
+  const kapital = semua.filter((p) => readFileSync(p, 'utf8').includes('<TebalBlacklist')).sort();
+  benar('BLACKLIST kapital tebal HANYA di kapsul baris & kotak kuning Lolos CV', JSON.stringify(kapital) === JSON.stringify(['src/app/hrd/_ui/PindahLolosCv.tsx', 'src/app/hrd/lamaran/SelStatus.tsx']));
+  const kandidat = semua.filter((p) => /^src\/app\/(t|s|u)\//.test(p) && /blacklist|daftar hitam/i.test(readFileSync(p, 'utf8')));
+  benar('halaman kandidat /t /s /u tidak pernah menyebut istilah ini', kandidat.length === 0);
+  const pg = readFileSync('src/app/hrd/pengaturan/page.tsx', 'utf8');
+  const kl = readFileSync('src/app/hrd/_ui/JendelaKeluar.tsx', 'utf8');
+  benar('tab "Blacklist", tombol "Tidak lolos + blacklist", centang "Masukkan juga ke blacklist"', pg.includes("teks: 'Blacklist'") && kl.includes("'Tidak lolos + blacklist'") && kl.includes('Masukkan juga ke blacklist'));
+}
 
 console.log('\nNIK dari formulir data diri');
 benar('label NIK / Nomor KTP dikenali, Alamat KTP tidak', pertanyaanNik('Nomor KTP (NIK)') && pertanyaanNik('Nomor KTP') && pertanyaanNik('NIK') && !pertanyaanNik('Alamat KTP') && !pertanyaanNik('Alamat sesuai KTP'));

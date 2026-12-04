@@ -114,7 +114,7 @@ export function DetailKandidat({
           )}
           {masukDaftarHitam && (
             <button type="button" onClick={masukDaftarHitam} className="ml-auto text-isi text-jendela-hijau underline hover:text-jendela-hijau-sentuh">
-              Masukkan ke daftar hitam
+              Masukkan ke blacklist
             </button>
           )}
         </div>

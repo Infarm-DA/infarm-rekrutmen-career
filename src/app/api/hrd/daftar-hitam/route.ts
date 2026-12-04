@@ -19,7 +19,7 @@ export const dynamic = 'force-dynamic';
 async function admin() {
   const cek = await cekApiAdmin();
   if (cek.ok) return { user: cek.user, tolak: null };
-  const message = cek.status === 401 ? PESAN_SESI_HABIS : 'Hanya admin yang bisa melihat dan mengubah daftar hitam.';
+  const message = cek.status === 401 ? PESAN_SESI_HABIS : 'Hanya admin yang bisa melihat dan mengubah blacklist.';
   return { user: null, tolak: NextResponse.json({ message }, { status: cek.status }) };
 }
 

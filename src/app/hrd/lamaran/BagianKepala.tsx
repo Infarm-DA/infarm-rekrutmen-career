@@ -886,7 +886,7 @@ export function gambarBagianKepala(k: KonteksLamaran) {
       </div>
       )}
       {/* PERLU DICEK (putaran 4, mockup InboxPerluDicek): Semua · Perlu dicek + kalimatnya.
-          Inbox selalu; Interview hanya kalau ada kecocokan daftar hitam (NIK formulir data
+          Inbox selalu; Interview hanya kalau ada kecocokan blacklist (NIK formulir data
           diri) yang belum dicek. Angkanya dihitung server atas SELURUH tab. */}
       {dicek.perluDicekJumlah !== null &&
         (tab === 'BELUM_SCREENING' || dicek.perluDicekJumlah > 0 || dicek.dicekDipilih) && (
