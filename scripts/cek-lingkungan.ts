@@ -442,7 +442,8 @@ console.log('\nHalaman diagnosis: tidak ada di produksi, tanpa rahasia');
   sama('halaman: lingkungan diperiksa sebelum login', hal.indexOf('if (!lingkunganUji()) notFound();') > 0 && hal.indexOf('if (!lingkunganUji()) notFound();') < hal.indexOf('await requireAdmin();'), true);
   sama('halaman: hanya admin', hal.includes('await requireAdmin();'), true);
   sama('halaman: tidak menyebut variabel rahasia', /PASSWORD|SECRET_KEY|SERVICE_ROLE|NEXTAUTH_SECRET|TOKEN_SECRET|DATABASE_URL|DIRECT_URL/.test(hal), false);
-  sama('halaman: isi hanya dari diagnosisLingkungan', (hal.match(/process\.env/g) ?? []).length, 1);
+  // 2 = diagnosisLingkungan + keadaan AI_KUNCI_ENKRIPSI (hanya kosong / sah / jumlah huruf, nilainya tidak pernah tampil).
+  sama('halaman: isi hanya dari diagnosisLingkungan + keadaan kunci AI', (hal.match(/process.env/g) ?? []).length, 2);
   const lay = readFileSync('src/app/hrd/layout.tsx', 'utf8');
   sama('lencana menaut hanya untuk admin', lay.includes("pengguna.role === UserRole.ADMIN ? (") && lay.includes('href="/hrd/diagnosis"'), true);
 }
