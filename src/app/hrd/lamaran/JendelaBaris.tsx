@@ -559,7 +559,8 @@ export function gambarJendelaBaris(k: KonteksLamaran) {
           label="Hasil psikotes"
           lebar="hasil"
           tinggiTetap={Boolean(hasilSesi) && !hasilError}
-          penuh={hasilTab === 'INTERVIEW' && Boolean(hasilSesi) && !hasilError}
+          // Semua tab sama tingginya (7 Desember 2026): jendela tidak melompat saat berpindah tab.
+          penuh={Boolean(hasilSesi) && !hasilError}
         >
           {hasilError ? (
             <p className="m-5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-isi text-rose-700">

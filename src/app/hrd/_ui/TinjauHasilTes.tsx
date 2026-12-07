@@ -1162,7 +1162,7 @@ export default function TinjauHasilTes({
       {/* Bilah keputusan hanya di tempat keputusan memang bisa diambil (tab
           Psikotes & Tes teknis). Di tempat baca-saja keadaannya sudah DIKATAKAN
           di kepala jendela ("Diputuskan … · hanya dibaca di tahap ini"). */}
-      {!bacaSaja && tab !== TAB_AI && (
+      {!bacaSaja && (
       <div className="shrink-0 border-t border-jendela-garis-kepala bg-white px-7 py-3.5">
         {error && (
           <p className="mb-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">

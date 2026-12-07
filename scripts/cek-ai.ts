@@ -155,6 +155,8 @@ const pr = baca('src/app/hrd/_ui/PanelRingkasanAi.tsx');
 const bs = pr.slice(pr.indexOf('data-ringkasan-baca-saja'), pr.indexOf(') : !r ? ('));
 benar('baca saja: tanpa tombol & isian, kalimat abu, tanpa kaki', bs.includes('KALIMAT_AI_OFF') && !/<button|<textarea|tombolSusun/.test(bs) && pr.includes('{data && r && !bacaSaja && ('));
 sama('kalimat AI OFF', KALIMAT_AI_OFF, 'Fitur ringkasan AI sedang dimatikan di Pengaturan → AI.');
+benar('kaki keputusan tampil di SEMUA tab, tombol ringkasan di dalam kartunya', th.includes('{!bacaSaja && (') && !th.includes('tab !== TAB_AI') && pr.indexOf('data-kartu-ringkasan') < pr.indexOf('{data && r && !bacaSaja && ('));
+benar('jendela Tinjau hasil sama tinggi di semua tab', baca('src/app/hrd/lamaran/JendelaBaris.tsx').includes('penuh={Boolean(hasilSesi) && !hasilError}'));
 benar('kotak draf tidak gepeng: minta 60% tinggi layar', pr.includes('flex-[1_1_60vh]'));
 
 // K8 (4 Desember 2026): saklar AI "OFF / ON", termasuk kalimat yang menyebutnya.
