@@ -35,6 +35,9 @@ export const KALIMAT_RINGKASAN_USER =
   'Ringkasan ini hanya membantu membaca. Angka dan tafsir lengkap ada di bawah; baca juga catatan "Cara membaca angkanya".';
 
 /** Kalimat di Tinjau hasil — persis mockup `AiTinjauRingkasan`. */
+/** AI OFF: ringkasan yang sudah ada tinggal dibaca (keputusan pemilik 7 Desember 2026). */
+export const KALIMAT_AI_OFF = 'Fitur ringkasan AI sedang dimatikan di Pengaturan → AI.';
+
 export const KALIMAT_KIRIMAN_AI = 'Yang dikirim ke AI: skor dan tafsir tes saja — tanpa nama, email, atau data pribadi kandidat.';
 
 export type StatusRingkasan = 'DRAF' | 'DISETUJUI';

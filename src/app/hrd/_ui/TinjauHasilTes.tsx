@@ -160,8 +160,8 @@ export type HasilSesi = {
   ujianId: string | null;
   /** Sesi alur gabung: tes teknis ikut link ini (9i Tahap 7). null = sesi lama / tanpa tes teknis. */
   tesTeknisGabung?: 'BELUM' | 'DIJAWAB' | null;
-  /** Putaran 5: fitur Ringkasan psikotes AI menyala (dibaca route /hasil). */
-  aiNyala?: boolean;
+  /** Tab "Ringkasan untuk user" ada: fitur AI ON, atau OFF tapi sesi ini sudah punya ringkasan (baca saja). */
+  tabRingkasanAi?: boolean;
   /** Catatan pengerjaan tab Tes teknis (putaran 4) — null kalau belum dijawab. */
   catatanTesTeknis?: string | null;
   /** Sesi alur gabung psikotes + tes teknis (9i). */
@@ -281,7 +281,7 @@ const TAB_UJIAN = 'UJIAN';
 const TAB_PRE = 'PRESCREENING';
 /** Lembar Kandidat (Oktober 2026): penilaian interview para penilai. */
 const TAB_NILAI = 'PENILAIAN_INTERVIEW';
-/** Putaran 5: tab "Ringkasan untuk user" (AI) — hanya kalau fiturnya Nyala. */
+/** Putaran 5: tab "Ringkasan untuk user" (AI) — fitur ON, atau OFF dengan ringkasan yang sudah ada. */
 const TAB_AI = 'RINGKASAN_AI';
 
 function waktuWib(iso: string | null): string {
@@ -764,8 +764,8 @@ export default function TinjauHasilTes({
           },
         ]
       : []),
-    // Putaran 5 (mockup AiTinjauRingkasan): tab TERAKHIR, hanya kalau fitur Nyala dan ada psikotes.
-    ...(hasil.aiNyala && hasil.tes.length > 0 ? [{ kunci: TAB_AI, teks: 'Ringkasan untuk user' }] : []),
+    // Putaran 5 (mockup AiTinjauRingkasan): tab TERAKHIR, hanya kalau ada psikotes.
+    ...(hasil.tabRingkasanAi && hasil.tes.length > 0 ? [{ kunci: TAB_AI, teks: 'Ringkasan untuk user' }] : []),
   ];
 
   const tesAktif = hasil.tes.find((t) => t.attemptId === tab) ?? null;

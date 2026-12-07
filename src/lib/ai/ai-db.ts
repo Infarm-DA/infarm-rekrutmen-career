@@ -423,6 +423,11 @@ export async function ringkasanSesi(sessionId: string) {
   return { terbaru: bentuk(terbaru), disetujuiId: disetujui?.id ?? null };
 }
 
+/** Sesi ini sudah punya ringkasan (draf / disetujui)? Gagal membaca = tidak. */
+export async function adaRingkasan(sessionId: string): Promise<boolean> {
+  return (await prisma.ringkasanAi.count({ where: { testSessionId: sessionId } }).catch(() => 0)) > 0;
+}
+
 export async function susunRingkasan(sessionId: string, olehId: string) {
   const m = await masukanSesi(sessionId);
   if (!m) throw new AiError('Sesi tidak ditemukan.', 404);

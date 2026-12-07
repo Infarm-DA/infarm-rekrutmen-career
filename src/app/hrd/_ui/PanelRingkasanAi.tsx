@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { KALIMAT_KIRIMAN_AI } from '@/lib/ai/ai-aturan';
+import { KALIMAT_AI_OFF, KALIMAT_KIRIMAN_AI } from '@/lib/ai/ai-aturan';
 
 /**
  * Tab "Ringkasan untuk user" di Tinjau hasil (putaran 5) — PERSIS mockup
@@ -72,6 +72,8 @@ export function PanelRingkasanAi({ sesiId }: { sesiId: string }) {
   }
 
   const r = data?.ringkasan ?? null;
+  // AI OFF: ringkasan yang sudah ada hanya dibaca — tanpa satu tombol pun.
+  const bacaSaja = data !== null && !data.nyala;
   const disetujui = r?.status === 'DISETUJUI' && !ubah;
   const draf = r && !disetujui;
   const berubah = r ? isi !== r.isi : false;
@@ -97,6 +99,27 @@ export function PanelRingkasanAi({ sesiId }: { sesiId: string }) {
         )}
         {!data ? (
           !galat && <p className="py-8 text-center text-isi text-tinta-redup">Membaca ringkasan…</p>
+        ) : bacaSaja ? (
+          <div className="flex min-h-0 flex-1 flex-col gap-3" data-ringkasan-baca-saja>
+            {r && (
+              <>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <span className={`${PL} ${r.status === 'DISETUJUI' ? 'bg-brand-100 text-brand-800' : 'bg-biru-100 text-biru-800'}`}>
+                    {r.status === 'DISETUJUI' ? 'Disetujui' : 'Draf AI · belum disetujui'}
+                  </span>
+                  <span className="text-meta text-jendela-abu">
+                    {r.status === 'DISETUJUI'
+                      ? `oleh ${r.disetujuiOleh ?? 'HRD'}${r.disetujuiPada ? ` · ${WAKTU.format(new Date(r.disetujuiPada))}` : ''}`
+                      : r.disusunPada
+                        ? `disusun ${WAKTU.format(new Date(r.disusunPada))}`
+                        : ''}
+                  </span>
+                </div>
+                <div tabIndex={0} className={`${TA} min-h-[120px] overflow-y-auto whitespace-pre-line bg-zinc-50`}>{r.isi}</div>
+              </>
+            )}
+            <p className="m-0 text-meta text-jendela-abu">{KALIMAT_AI_OFF}</p>
+          </div>
         ) : !r ? (
           // 1 · Belum ada ringkasan
           <div className="flex flex-col items-start gap-3">
@@ -123,13 +146,15 @@ export function PanelRingkasanAi({ sesiId }: { sesiId: string }) {
                   .join(' · ')}
               </span>
             </div>
-            {/* Kotaknya mengisi sisa jendela dan bergulir SENDIRI (7 Desember 2026, keputusan pemilik):
-                baris keadaan di atas dan kalimat "Periksa…" di bawah selalu terlihat. */}
+            {/* Kotaknya bergulir SENDIRI (7 Desember 2026, keputusan pemilik): baris keadaan di atas
+                dan kalimat "Periksa…" di bawah selalu terlihat. Tingginya MINTA 60% layar lalu
+                menyusut kalau jendelanya mentok — tanpa dasar ini jendela cuma setinggi min-h
+                dan kotaknya gepeng. */}
             <textarea
               aria-label="Ringkasan untuk user"
               value={isi}
               onChange={(e) => setIsi(e.target.value)}
-              className={`${TA} min-h-[120px] flex-1 resize-none overflow-y-auto`}
+              className={`${TA} min-h-[120px] flex-[1_1_60vh] resize-none overflow-y-auto`}
             />
             <p className="m-0 text-meta text-jendela-abu">Periksa setiap kalimat terhadap tab hasil. AI tidak boleh menambah kesimpulan yang tidak ada di tafsir.</p>
           </div>
@@ -147,7 +172,7 @@ export function PanelRingkasanAi({ sesiId }: { sesiId: string }) {
           </div>
         )}
       </div>
-      {data && r && (
+      {data && r && !bacaSaja && (
         <div className="flex shrink-0 items-center gap-2.5 border-t border-jendela-garis-kepala bg-zinc-50 px-7 py-3.5">
           {disetujui ? (
             <>

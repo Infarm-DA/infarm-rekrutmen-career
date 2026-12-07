@@ -13,6 +13,7 @@ import {
   bulanWib,
   identitasBocor,
   KALIMAT_RINGKASAN_USER,
+  KALIMAT_AI_OFF,
   LABEL_RINGKASAN_USER,
   statusBiaya,
   susunMasukanAi,
@@ -145,7 +146,16 @@ sama('label & kalimat /u persis mockup', [LABEL_RINGKASAN_USER, KALIMAT_RINGKASA
 const rr = baca('src/app/api/hrd/sessions/[sessionId]/ringkasan-ai/route.ts');
 benar('route ringkasan-ai ada (GET + POST, semua HRD lewat getApiHrdUser)', /export async function GET/.test(rr) && /export async function POST/.test(rr) && /getApiHrdUser()/.test(rr));
 const th = baca('src/app/hrd/_ui/TinjauHasilTes.tsx');
-benar('Tinjau hasil: tab hanya bila fitur Nyala', /hasil\.aiNyala && hasil\.tes\.length > 0 \? \[\{ kunci: TAB_AI, teks: 'Ringkasan untuk user' \}\]/.test(th));
+benar('Tinjau hasil: tab mengikuti tabRingkasanAi', /hasil\.tabRingkasanAi && hasil\.tes\.length > 0 \? \[\{ kunci: TAB_AI, teks: 'Ringkasan untuk user' \}\]/.test(th));
+// AI OFF (7 Desember 2026): ringkasan yang ada = baca saja; tanpa ringkasan = tanpa tab; server menolak.
+const rh = baca('src/app/api/hrd/sessions/[sessionId]/hasil/route.ts');
+benar('tab ada kalau ON, atau OFF dengan ringkasan', rh.includes('const adaRingkasanAi = !sesi.simulasi && (nyalaAi || (await adaRingkasan(sesi.id)));') && rh.includes('tabRingkasanAi: adaRingkasanAi'));
+benar('server menolak SUSUN / SIMPAN / SETUJUI saat OFF (409), sebelum aksi mana pun', /if \(!\(await aiNyala\(\)\)\) return NextResponse\.json\(\{ message: KALIMAT_AI_OFF \}, \{ status: 409 \}\);\s*if \(b\.aksi === 'SUSUN'\)/.test(rr));
+const pr = baca('src/app/hrd/_ui/PanelRingkasanAi.tsx');
+const bs = pr.slice(pr.indexOf('data-ringkasan-baca-saja'), pr.indexOf(') : !r ? ('));
+benar('baca saja: tanpa tombol & isian, kalimat abu, tanpa kaki', bs.includes('KALIMAT_AI_OFF') && !/<button|<textarea|tombolSusun/.test(bs) && pr.includes('{data && r && !bacaSaja && ('));
+sama('kalimat AI OFF', KALIMAT_AI_OFF, 'Fitur ringkasan AI sedang dimatikan di Pengaturan → AI.');
+benar('kotak draf tidak gepeng: minta 60% tinggi layar', pr.includes('flex-[1_1_60vh]'));
 
 // K8 (4 Desember 2026): saklar AI "OFF / ON", termasuk kalimat yang menyebutnya.
 console.log('\nSaklar OFF / ON (K8)');

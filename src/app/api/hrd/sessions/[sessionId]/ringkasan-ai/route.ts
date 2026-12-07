@@ -2,8 +2,8 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getApiHrdUser } from '@/lib/guards';
 import { PESAN_GAGAL_MENYIMPAN, PESAN_SESI_HABIS } from '@/lib/galat-klien';
-import { periksaRingkasan } from '@/lib/ai/ai-aturan';
-import { AiError, keadaanAi, ringkasanSesi, susunRingkasan, ubahRingkasan } from '@/lib/ai/ai-db';
+import { KALIMAT_AI_OFF, periksaRingkasan } from '@/lib/ai/ai-aturan';
+import { AiError, aiNyala, keadaanAi, ringkasanSesi, susunRingkasan, ubahRingkasan } from '@/lib/ai/ai-db';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -47,6 +47,8 @@ export async function POST(req: Request, props: { params: Promise<{ sessionId: s
   if (!parsed.success) return NextResponse.json({ message: PESAN_GAGAL_MENYIMPAN }, { status: 400 });
   const b = parsed.data;
   try {
+    // AI OFF = baca saja: susun, simpan, dan setujui ditolak (7 Desember 2026).
+    if (!(await aiNyala())) return NextResponse.json({ message: KALIMAT_AI_OFF }, { status: 409 });
     if (b.aksi === 'SUSUN') {
       const r = await susunRingkasan(sessionId, user.id);
       return NextResponse.json({ ok: true, id: r.id });

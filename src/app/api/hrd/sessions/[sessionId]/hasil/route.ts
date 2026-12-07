@@ -17,7 +17,7 @@ import { bacaTabSatuLamaran, dasarTidakLolos } from '@/lib/hitung-tab';
 import { bolehTambahTesTeknisDiPsikotes } from '@/lib/tahap';
 import { keputusanHasilTes, pilihTidakLolos } from '@/lib/tidak-lolos';
 import { hasilAttempt } from '@/lib/hasil-rujukan-baca';
-import { aiNyala } from '@/lib/ai/ai-db';
+import { adaRingkasan, aiNyala } from '@/lib/ai/ai-db';
 
 export const dynamic = 'force-dynamic';
 
@@ -381,13 +381,15 @@ export async function GET(_req: Request, props: { params: Promise<{ sessionId: s
     };
   });
 
-  // Ringkasan AI (putaran 5): tab "Ringkasan untuk user" hanya kalau fiturnya Nyala.
+  // Ringkasan AI (putaran 5): tab "Ringkasan untuk user" kalau fiturnya Nyala. OFF (7 Desember
+  // 2026): tab tetap ada, BACA SAJA, hanya untuk sesi yang sudah punya ringkasan.
   const nyalaAi = !sesi.simulasi && (await aiNyala());
+  const adaRingkasanAi = !sesi.simulasi && (nyalaAi || (await adaRingkasan(sesi.id)));
   return NextResponse.json({
     ok: true,
     hasil: {
       sesiId: sesi.id,
-      aiNyala: nyalaAi,
+      tabRingkasanAi: adaRingkasanAi,
       nama: sesi.candidate?.fullName ?? sesi.applications[0]?.applicantName ?? sesi.invitedEmail ?? '(tanpa nama)',
       email: sesi.candidate?.email ?? sesi.invitedEmail ?? null,
       // `sebutanPosisi()` — sumber yang sama dengan kolom Posisi (23 Oktober
