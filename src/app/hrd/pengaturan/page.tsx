@@ -293,7 +293,7 @@ function teksRiwayatAi(sasaran: string, sesudah: unknown): string {
     case 'penyedia':
       return `penyedia & model: ${String(s.penyedia)} · ${String(s.model)}`;
     case 'kunci':
-      return `mengganti kunci API (…${String(s.kunciAkhir)})`;
+      return `mengganti kunci API${s.penyedia ? ` ${String(s.penyedia)}` : ''} (…${String(s.kunciAkhir)})`;
     case 'prompt':
       return `prompt versi ${String(s.versi)}`;
     case 'aturan':

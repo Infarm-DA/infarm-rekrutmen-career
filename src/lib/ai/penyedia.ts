@@ -1,23 +1,32 @@
 /**
- * Antarmuka penyedia AI (putaran 5). SATU berkas adaptor per penyedia, didaftar
- * di `DAFTAR_PENYEDIA` di bawah — itulah satu-satunya tempat penyedia baru
- * ditambahkan (mis. `penyedia-anthropic.ts` kelak, setelah pemilik memilih).
+ * Antarmuka penyedia AI (putaran 5; Claude & OpenAI sejak 7 Desember 2026).
  *
- * Sekarang hanya ada adaptor **Uji (tanpa AI)**: tidak memanggil siapa pun,
- * mengembalikan kerangka tetap, biaya 0. Ia tersedia di setiap lingkungan
- * KECUALI produksi (`VERCEL_ENV === 'production'`) — di produksi tanpa
- * penyedia sungguhan, saklar tidak bisa dinyalakan.
+ * ── MENAMBAH PENYEDIA BARU = satu berkas + satu baris ──────────────────────
+ *  1. Salin `penyedia-openai.ts` jadi `penyedia-<nama>.ts`, isi: `kode` (huruf besar,
+ *     tidak pernah diganti sesudah dipakai — kunci API tersimpan atas nama kode ini),
+ *     `nama`, `TARIF` per model (tulis sumber & tanggalnya), dan `susun()`:
+ *       - kirim `instruksiSistem(p.prompt, p.aturan)` sebagai instruksi sistem dan
+ *         `p.teksMasukan` APA ADANYA sebagai pesan user — tidak ada data lain;
+ *       - kembalikan teks, token yang dilaporkan API, dan model;
+ *       - SETIAP kegagalan jadi `GalatPenyedia` (tanpa galat aslinya — bisa memuat kunci).
+ *  2. Daftarkan di `DAFTAR_PENYEDIA` di bawah.
+ * Tab AI, kunci terenkripsi, "Lainnya", batas biaya, dan penjaga data pribadi ikut sendiri.
+ * Tambahkan uji tiruan HTTP-nya di `cek:ai`.
+ * ───────────────────────────────────────────────────────────────────────────
  *
- * MURNI terhadap database; boleh membaca `process.env` lewat argumen.
+ * MURNI terhadap database. HANYA SERVER (menarik SDK) — layar memakai `tarif.ts`.
  */
 
 import type { MasukanAi } from './ai-aturan';
+import { penyediaAnthropic } from './penyedia-anthropic';
+import { penyediaOpenai } from './penyedia-openai';
 import { penyediaUji } from './penyedia-uji';
+import type { ModelLain, Tarif, TokenDipakai } from './tarif';
 
 export type HasilPenyedia = {
   teks: string;
-  /** Biaya panggilan ini, sen USD. */
-  biayaSen: number;
+  /** Token yang dilaporkan API — dasar biaya (`hitungUsd`). */
+  token: TokenDipakai;
   /** Model yang benar-benar menjawab. */
   model: string;
 };
@@ -31,13 +40,18 @@ export type PanggilanPenyedia = {
   model: string;
   /** Kunci API yang sudah didekripsi; kosong untuk penyedia tanpa kunci. */
   kunci: string | null;
+  env: Record<string, string | undefined>;
+  /** Pengganti fetch — hanya `cek:ai` (tiruan HTTP). */
+  ambil?: typeof fetch;
 };
 
 export type Penyedia = {
   kode: string;
   nama: string;
   model: readonly string[];
-  /** True = tidak butuh kunci API (adaptor Uji). */
+  /** Tarif model yang tercantum (USD per 1 juta token). */
+  tarif: Readonly<Record<string, Tarif>>;
+  /** True = tidak butuh kunci API (adaptor Uji) — juga tidak punya "Lainnya". */
   tanpaKunci: boolean;
   /** Tersedia di lingkungan ini? */
   tersedia: (env: Record<string, string | undefined>) => boolean;
@@ -45,7 +59,7 @@ export type Penyedia = {
 };
 
 /** Tambahkan adaptor penyedia sungguhan DI SINI (satu berkas per penyedia). */
-export const DAFTAR_PENYEDIA: readonly Penyedia[] = [penyediaUji];
+export const DAFTAR_PENYEDIA: readonly Penyedia[] = [penyediaAnthropic, penyediaOpenai, penyediaUji];
 
 export function produksi(env: Record<string, string | undefined>): boolean {
   return env.VERCEL_ENV === 'production';
@@ -59,18 +73,25 @@ export function cariPenyedia(kode: string | null | undefined, env: Record<string
   return penyediaTersedia(env).find((p) => p.kode === kode) ?? null;
 }
 
+/** Tarif model terpilih: dari daftar, atau dari isian "Lainnya". null = model tidak bisa dipakai. */
+export function tarifModel(p: Penyedia, model: string | null, lain: ModelLain | null): Tarif | null {
+  if (!model) return null;
+  if (p.model.includes(model)) return p.tarif[model] ?? null;
+  return !p.tanpaKunci && lain?.model === model ? { masukan: lain.masukan, keluaran: lain.keluaran } : null;
+}
+
 /**
  * Kenapa saklar TIDAK bisa dinyalakan — null = bisa. Dipakai layar & route.
  */
 export function halanganNyala(
-  a: { penyedia: string | null; model: string | null; adaKunci: boolean },
+  a: { penyedia: string | null; model: string | null; adaKunci: boolean; lain?: ModelLain | null },
   env: Record<string, string | undefined>,
 ): string | null {
   const tersedia = penyediaTersedia(env);
   if (tersedia.length === 0) return 'Belum ada penyedia AI';
   const p = tersedia.find((x) => x.kode === a.penyedia);
   if (!p) return 'Pilih penyedia & model dulu.';
-  if (!a.model || !p.model.includes(a.model)) return 'Pilih model dulu.';
+  if (!tarifModel(p, a.model, a.lain ?? null)) return 'Pilih model dulu.';
   if (!p.tanpaKunci && !a.adaKunci) return 'Isi kunci API dulu.';
   return null;
 }

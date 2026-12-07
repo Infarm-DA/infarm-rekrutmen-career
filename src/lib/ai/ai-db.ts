@@ -20,7 +20,9 @@ import {
 import { ATURAN_BAWAAN, PROMPT_SEMENTARA } from './bawaan';
 import { bisaEnkripsi, dekripsiKunci } from './kunci-ai';
 import { tesUntukAi } from './masukan-tes';
-import { cariPenyedia, halanganNyala, penyediaTersedia } from './penyedia';
+import { GalatPenyedia } from './galat-penyedia';
+import { cariPenyedia, halanganNyala, penyediaTersedia, tarifModel } from './penyedia';
+import { bacaModelLain, hitungUsd, senDariUsd, type ModelLain } from './tarif';
 
 /**
  * Ringkasan psikotes AI — penyimpanan (putaran 5). HANYA SERVER.
@@ -93,6 +95,27 @@ export async function barisPengaturan() {
   return prisma.pengaturanAi.findUnique({ where: { fitur: FITUR_RINGKASAN } });
 }
 
+/**
+ * Baris PER PENYEDIA di tabel yang sama (7 Desember 2026, tanpa migrasi): `fitur` =
+ * "PENYEDIA:<kode>". Isinya kunci API terenkripsi penyedia itu (`kunci_terenkripsi`,
+ * `kunci_akhir`) dan model "Lainnya" + tarifnya (`aturan_isi`, JSON). Karena terpisah,
+ * mengganti penyedia tidak menghapus kunci penyedia lain. Kolom kunci di baris fitur
+ * utama TIDAK dibaca lagi.
+ */
+const barisUntuk = (kode: string) => `PENYEDIA:${kode}`;
+
+type DataPenyedia = { kunciTerenkripsi: string | null; kunciAkhir: string | null; lain: ModelLain | null };
+
+async function dataPenyedia(): Promise<Map<string, DataPenyedia>> {
+  const baris = await prisma.pengaturanAi.findMany({
+    where: { fitur: { startsWith: barisUntuk('') } },
+    select: { fitur: true, kunciTerenkripsi: true, kunciAkhir: true, aturanIsi: true },
+  });
+  return new Map(
+    baris.map((b) => [b.fitur.slice(barisUntuk('').length), { kunciTerenkripsi: b.kunciTerenkripsi, kunciAkhir: b.kunciAkhir, lain: bacaModelLain(b.aturanIsi) }]),
+  );
+}
+
 export async function pemakaianBulan(bulan = bulanWib(new Date())): Promise<number> {
   const r = await prisma.pemakaianAi.aggregate({ where: { fitur: FITUR_RINGKASAN, bulan }, _sum: { biayaSen: true } });
   return r._sum.biayaSen ?? 0;
@@ -116,7 +139,7 @@ export type KeadaanAi = {
   /** Fitur benar-benar bisa dipakai menyusun sekarang (nyala, penyedia sah, biaya belum habis). */
   bolehSusun: boolean;
   sebabTidakSusun: string | null;
-  penyediaPilihan: { kode: string; nama: string; model: string[]; tanpaKunci: boolean }[];
+  penyediaPilihan: { kode: string; nama: string; model: string[]; tanpaKunci: boolean; kunciAkhir: string | null; lain: ModelLain | null }[];
   diubahPada: string | null;
   diubahOlehId: string | null;
 };
@@ -124,10 +147,15 @@ export type KeadaanAi = {
 /** Gagal membaca (migrasi belum jalan) = fitur MATI — Tinjau hasil & /u tetap seperti dulu. */
 export async function keadaanAi(): Promise<KeadaanAi> {
   const sekarang = new Date();
-  const [p, terpakai] = await Promise.all([barisPengaturan().catch(() => null), pemakaianBulan().catch(() => 0)]);
+  const [p, terpakai, per] = await Promise.all([
+    barisPengaturan().catch(() => null),
+    pemakaianBulan().catch(() => 0),
+    dataPenyedia().catch(() => new Map<string, DataPenyedia>()),
+  ]);
+  const ini = per.get(p?.penyedia ?? '');
   const batas = p?.batasBiayaSen ?? null;
   const b = statusBiaya(terpakai, batas);
-  const halangan = halanganNyala({ penyedia: p?.penyedia ?? null, model: p?.model ?? null, adaKunci: !!p?.kunciTerenkripsi }, env());
+  const halangan = halanganNyala({ penyedia: p?.penyedia ?? null, model: p?.model ?? null, adaKunci: !!ini?.kunciTerenkripsi, lain: ini?.lain }, env());
   const nyala = !!p?.nyala;
   const sebabTidakSusun = !nyala
     ? 'Fitur AI sedang OFF.'
@@ -140,7 +168,7 @@ export async function keadaanAi(): Promise<KeadaanAi> {
     nyala,
     penyedia: p?.penyedia ?? null,
     model: p?.model ?? null,
-    kunciAkhir: p?.kunciAkhir ?? null,
+    kunciAkhir: ini?.kunciAkhir ?? null,
     bisaEnkripsi: bisaEnkripsi(env()),
     aturanNama: p?.aturanNama ?? NAMA_BERKAS_ATURAN_BAWAAN,
     aturanBawaan: !p?.aturanIsi,
@@ -152,7 +180,7 @@ export async function keadaanAi(): Promise<KeadaanAi> {
     halangan,
     bolehSusun: sebabTidakSusun === null,
     sebabTidakSusun,
-    penyediaPilihan: penyediaTersedia(env()).map((x) => ({ kode: x.kode, nama: x.nama, model: [...x.model], tanpaKunci: x.tanpaKunci })),
+    penyediaPilihan: penyediaTersedia(env()).map((x) => ({ kode: x.kode, nama: x.nama, model: [...x.model], tanpaKunci: x.tanpaKunci, kunciAkhir: per.get(x.kode)?.kunciAkhir ?? null, lain: per.get(x.kode)?.lain ?? null })),
     diubahPada: p?.diubahPada.toISOString() ?? null,
     diubahOlehId: p?.diubahOlehId ?? null,
   };
@@ -166,8 +194,9 @@ export async function aiNyala(): Promise<boolean> {
 
 export type UbahPengaturanAi =
   | { bagian: 'SAKLAR'; nyala: boolean }
-  | { bagian: 'PENYEDIA'; penyedia: string; model: string }
-  | { bagian: 'KUNCI'; terenkripsi: string; akhir: string }
+  /** `lain` diisi = model diketik sendiri beserta tarifnya. */
+  | { bagian: 'PENYEDIA'; penyedia: string; model: string; lain?: ModelLain | null }
+  | { bagian: 'KUNCI'; penyedia: string; terenkripsi: string; akhir: string }
   | { bagian: 'ATURAN'; nama: string; isi: string | null }
   | { bagian: 'BATAS'; batasSen: number | null };
 
@@ -180,7 +209,8 @@ export async function ubahPengaturanAi(u: UbahPengaturanAi, olehId: string): Pro
     switch (u.bagian) {
       case 'SAKLAR': {
         if (u.nyala) {
-          const h = halanganNyala({ penyedia: lama?.penyedia ?? null, model: lama?.model ?? null, adaKunci: !!lama?.kunciTerenkripsi }, env());
+          const ini = lama?.penyedia ? await tx.pengaturanAi.findUnique({ where: { fitur: barisUntuk(lama.penyedia) } }) : null;
+          const h = halanganNyala({ penyedia: lama?.penyedia ?? null, model: lama?.model ?? null, adaKunci: !!ini?.kunciTerenkripsi, lain: bacaModelLain(ini?.aturanIsi) }, env());
           if (h) throw new AiError(h, 409);
         }
         data = { ...data, nyala: u.nyala };
@@ -190,25 +220,29 @@ export async function ubahPengaturanAi(u: UbahPengaturanAi, olehId: string): Pro
       }
       case 'PENYEDIA': {
         const p = cariPenyedia(u.penyedia, env());
-        if (!p || !p.model.includes(u.model)) throw new AiError('Penyedia atau model tidak dikenal di lingkungan ini.');
-        const ganti = lama?.penyedia !== u.penyedia;
-        // Ganti penyedia = kunci lama tidak berlaku lagi; saklar dimatikan kalau penyedia baru butuh kunci.
-        data = {
-          ...data,
-          penyedia: u.penyedia,
-          model: u.model,
-          ...(ganti ? { kunciTerenkripsi: null, kunciAkhir: null } : {}),
-          ...(ganti && !p.tanpaKunci ? { nyala: false } : {}),
-        };
+        const ini = await tx.pengaturanAi.findUnique({ where: { fitur: barisUntuk(u.penyedia) } });
+        const lain = u.lain ?? bacaModelLain(ini?.aturanIsi);
+        if (!p || !tarifModel(p, u.model, lain)) throw new AiError('Penyedia atau model tidak dikenal di lingkungan ini.');
+        if (u.lain) {
+          const isi = { penyedia: u.penyedia, model: u.lain.model, aturanIsi: JSON.stringify(u.lain), diubahOlehId: olehId, diubahPada: new Date() };
+          await tx.pengaturanAi.upsert({ where: { fitur: barisUntuk(u.penyedia) }, create: { fitur: barisUntuk(u.penyedia), ...isi }, update: isi });
+        }
+        // Kunci penyedia lain TIDAK disentuh. Saklar dimatikan kalau penyedia baru belum punya kunci.
+        data = { ...data, penyedia: u.penyedia, model: u.model, ...(!p.tanpaKunci && !ini?.kunciTerenkripsi ? { nyala: false } : {}) };
         sebelum = { penyedia: lama?.penyedia ?? null, model: lama?.model ?? null };
-        sesudah = { penyedia: u.penyedia, model: u.model };
+        sesudah = { penyedia: u.penyedia, model: u.model, ...(u.lain ? { tarifMasukan: u.lain.masukan, tarifKeluaran: u.lain.keluaran } : {}) };
         break;
       }
-      case 'KUNCI':
-        data = { ...data, kunciTerenkripsi: u.terenkripsi, kunciAkhir: u.akhir };
-        sebelum = { kunciAkhir: lama?.kunciAkhir ?? null };
-        sesudah = { kunciAkhir: u.akhir };
+      case 'KUNCI': {
+        const p = cariPenyedia(u.penyedia, env());
+        if (!p || p.tanpaKunci) throw new AiError('Penyedia ini tidak memakai kunci API.');
+        const ini = await tx.pengaturanAi.findUnique({ where: { fitur: barisUntuk(u.penyedia) }, select: { kunciAkhir: true } });
+        const isi = { penyedia: u.penyedia, kunciTerenkripsi: u.terenkripsi, kunciAkhir: u.akhir, diubahOlehId: olehId, diubahPada: new Date() };
+        await tx.pengaturanAi.upsert({ where: { fitur: barisUntuk(u.penyedia) }, create: { fitur: barisUntuk(u.penyedia), ...isi }, update: isi });
+        sebelum = { penyedia: u.penyedia, kunciAkhir: ini?.kunciAkhir ?? null };
+        sesudah = { penyedia: u.penyedia, kunciAkhir: u.akhir };
         break;
+      }
       case 'ATURAN':
         data = { ...data, aturanNama: u.isi ? u.nama : null, aturanIsi: u.isi };
         sebelum = { nama: lama?.aturanNama ?? NAMA_BERKAS_ATURAN_BAWAAN, panjang: (lama?.aturanIsi ?? ATURAN_BAWAAN).length };
@@ -258,11 +292,12 @@ async function panggil(masukan: MasukanAi, jenis: 'SUSUN' | 'UJI', olehId: strin
     if (k.tingkat === 'HABIS') throw new AiError(k.sebabTidakSusun ?? 'Batas biaya AI bulan ini sudah habis.', 409);
   }
   const p = cariPenyedia(k.penyedia, env());
-  if (!p || !k.model) throw new AiError('Penyedia AI belum dipilih.', 409);
+  const ini = k.penyedia ? (await dataPenyedia()).get(k.penyedia) : undefined;
+  const tarif = p ? tarifModel(p, k.model, ini?.lain ?? null) : null;
+  if (!p || !k.model || !tarif) throw new AiError('Penyedia AI belum dipilih.', 409);
   let kunci: string | null = null;
   if (!p.tanpaKunci) {
-    const baris = await barisPengaturan();
-    kunci = baris?.kunciTerenkripsi ? dekripsiKunci(baris.kunciTerenkripsi, env()) : null;
+    kunci = ini?.kunciTerenkripsi ? dekripsiKunci(ini.kunciTerenkripsi, env()) : null;
     if (!kunci) throw new AiError('Kunci API tidak bisa dibuka di lingkungan ini — ganti kunci di Pengaturan → AI.', 409);
   }
   const teksMasukan = teksMasukanAi(masukan);
@@ -270,8 +305,23 @@ async function panggil(masukan: MasukanAi, jenis: 'SUSUN' | 'UJI', olehId: strin
   if (bocor.length > 0) throw new AiError('Masukan memuat data pribadi kandidat — tidak dikirim ke AI.', 409);
   const [prompt, baris] = await Promise.all([promptAktif(), barisPengaturan()]);
   if (!prompt) throw new AiError('Prompt belum ada — buka Pengaturan → AI dulu.', 409);
-  const hasil = await p.susun({ masukan, teksMasukan, prompt: prompt.isi, aturan: baris?.aturanIsi ?? ATURAN_BAWAAN, model: k.model, kunci });
-  return { hasil, prompt, penyedia: p.kode, teksMasukan };
+  try {
+    const jawab = await p.susun({ masukan, teksMasukan, prompt: prompt.isi, aturan: baris?.aturanIsi ?? ATURAN_BAWAAN, model: k.model, kunci, env: env() });
+    const biayaUsd = hitungUsd(jawab.token, tarif);
+    return { hasil: { ...jawab, biayaUsd, biayaSen: senDariUsd(biayaUsd) }, prompt, penyedia: p.kode, teksMasukan };
+  } catch (e) {
+    if (!(e instanceof GalatPenyedia)) {
+      // Galat asing TIDAK diteruskan ke log route: bisa memuat header permintaan (kunci API).
+      console.error('[ai] adaptor', p.kode, 'gagal:', e instanceof Error ? e.name : 'tidak dikenal');
+      throw new AiError('Penyedia tidak bisa dihubungi, coba lagi.', 502);
+    }
+    // Jawaban yang ditolak/terpotong tetap ditagih penyedia — ikut dihitung ke batas biaya.
+    const sen = e.token ? senDariUsd(hitungUsd(e.token, tarif)) : 0;
+    if (sen > 0) {
+      await prisma.pemakaianAi.create({ data: { fitur: FITUR_RINGKASAN, bulan: bulanWib(new Date()), jenis, biayaSen: sen, penyedia: p.kode, model: k.model, olehId } });
+    }
+    throw new AiError(e.message, 502);
+  }
 }
 
 /** Contoh hasil TETAP — tidak menyentuh data kandidat mana pun. */
@@ -286,7 +336,7 @@ export async function ujiContoh(olehId: string) {
   await prisma.pemakaianAi.create({
     data: { fitur: FITUR_RINGKASAN, bulan: bulanWib(new Date()), jenis: 'UJI', biayaSen: r.hasil.biayaSen, penyedia: r.penyedia, model: r.hasil.model, olehId },
   });
-  return { teks: r.hasil.teks, masukan: r.teksMasukan, model: r.hasil.model, promptVersi: r.prompt.versi };
+  return { teks: r.hasil.teks, masukan: r.teksMasukan, model: r.hasil.model, promptVersi: r.prompt.versi, biayaUsd: r.hasil.biayaUsd, token: r.hasil.token };
 }
 
 // ── Ringkasan per sesi ─────────────────────────────────────────────────────

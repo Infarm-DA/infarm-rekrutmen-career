@@ -31,11 +31,12 @@ export const penyediaUji: Penyedia = {
   kode: KODE_PENYEDIA_UJI,
   nama: 'Uji (tanpa AI)',
   model: [MODEL_UJI],
+  tarif: { [MODEL_UJI]: { masukan: 0, keluaran: 0 } },
   tanpaKunci: true,
   tersedia: (env) => env.VERCEL_ENV !== 'production',
   susun: async (p) => ({
     teks: drafUji(p.masukan.tes.map((t) => t.nama)),
-    biayaSen: 0,
+    token: { masukan: 0, bacaCache: 0, tulisCache: 0, keluaran: 0 },
     model: MODEL_UJI,
   }),
 };

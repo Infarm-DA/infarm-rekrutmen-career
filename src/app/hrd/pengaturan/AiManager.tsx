@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Modal from '../_ui/Modal';
 import { awalBulanDepan, bacaUsd, kalimatBiaya, periksaAturan, periksaPrompt, tulisUsd } from '@/lib/ai/ai-aturan';
+import { bacaTarif, periksaModelLain, PILIHAN_LAINNYA, tulisUsdRinci, type ModelLain, type TokenDipakai } from '@/lib/ai/tarif';
 
 /**
  * Pengaturan → AI (putaran 5) — PERSIS mockup `mockup-fitur-berikutnya/AiPengaturan`.
@@ -17,6 +18,8 @@ import { awalBulanDepan, bacaUsd, kalimatBiaya, periksaAturan, periksaPrompt, tu
 
 export type VersiPrompt = { versi: number; isi: string; keterangan: string | null; aktif: boolean; aktifSejak: string | null; dibuatOleh: string | null; createdAt: string };
 export type BarisRiwayat = { id: string; teks: string; oleh: string; pada: string };
+
+export type PilihanPenyedia = { kode: string; nama: string; model: string[]; tanpaKunci: boolean; kunciAkhir: string | null; lain: ModelLain | null };
 
 export type DataAi = {
   nyala: boolean;
@@ -32,7 +35,7 @@ export type DataAi = {
   tingkat: 'TANPA_BATAS' | 'AMAN' | 'PERINGATAN' | 'HABIS';
   persen: number;
   halangan: string | null;
-  penyediaPilihan: { kode: string; nama: string; model: string[]; tanpaKunci: boolean }[];
+  penyediaPilihan: PilihanPenyedia[];
   prompt: VersiPrompt[];
   riwayat: BarisRiwayat[];
   terakhir: string | null;
@@ -57,7 +60,9 @@ export function AiManager({ data, bolehUbah }: { data: DataAi; bolehUbah: boolea
   const [sedang, setSedang] = useState<string | null>(null);
   const [galat, setGalat] = useState<string | null>(null);
   const [jendela, setJendela] = useState<null | 'kunci' | 'prompt' | 'riwayat' | 'aturan' | 'batas' | 'uji'>(null);
-  const [hasilUji, setHasilUji] = useState<{ teks: string; masukan: string; model: string; promptVersi: number } | null>(null);
+  const [hasilUji, setHasilUji] = useState<{ teks: string; masukan: string; model: string; promptVersi: number; biayaUsd: number; token: TokenDipakai } | null>(null);
+  /** Penyedia yang "Lainnya — ketik ID model"-nya sedang diisi. */
+  const [lainFor, setLainFor] = useState<PilihanPenyedia | null>(null);
 
   async function kirim(body: Record<string, unknown>, kunci: string): Promise<Record<string, unknown> | null> {
     setSedang(kunci);
@@ -136,18 +141,32 @@ export function AiManager({ data, bolehUbah }: { data: DataAi; bolehUbah: boolea
                 value={data.penyedia && data.model ? `${data.penyedia}|${data.model}` : ''}
                 onChange={(e) => {
                   const [penyedia, model] = e.target.value.split('|');
-                  if (penyedia && model) void kirim({ action: 'PENYEDIA', penyedia, model }, 'penyedia');
+                  if (model === PILIHAN_LAINNYA) setLainFor(pilihanPenyedia.find((p) => p.kode === penyedia) ?? null);
+                  else if (penyedia && model) void kirim({ action: 'PENYEDIA', penyedia, model }, 'penyedia');
                 }}
               >
                 {!data.penyedia && <option value="">Pilih penyedia…</option>}
-                {pilihanPenyedia.flatMap((p) =>
-                  p.model.map((m) => (
+                {pilihanPenyedia.flatMap((p) => [
+                  // Model yang pernah diketik ("Lainnya") ikut sebagai pilihan biasa.
+                  ...[...p.model, ...(p.lain && !p.model.includes(p.lain.model) ? [p.lain.model] : [])].map((m) => (
                     <option key={`${p.kode}|${m}`} value={`${p.kode}|${m}`}>
                       {p.nama} · {m}
                     </option>
                   )),
-                )}
+                  ...(p.tanpaKunci
+                    ? []
+                    : [
+                        <option key={`${p.kode}|lain`} value={`${p.kode}|${PILIHAN_LAINNYA}`}>
+                          {p.nama} · Lainnya — ketik ID model
+                        </option>,
+                      ]),
+                ])}
               </select>
+            )}
+            {penyediaIni?.lain && penyediaIni.lain.model === data.model && (
+              <span className={`${KECIL} mt-1 block`}>
+                Tarif isian admin: US$ {String(penyediaIni.lain.masukan).replace('.', ',')} masukan · US$ {String(penyediaIni.lain.keluaran).replace('.', ',')} keluaran per 1 juta token
+              </span>
             )}
           </span>
 
@@ -155,7 +174,12 @@ export function AiManager({ data, bolehUbah }: { data: DataAi; bolehUbah: boolea
           <span className="flex flex-wrap items-center gap-2.5">
             {/* Selalu tampil (mockup). Penyedia Uji tidak memakai kuncinya — dikatakan, tidak disembunyikan. */}
             <code className="rounded-md bg-zinc-100 px-2.5 py-1.5 text-isi">{data.kunciAkhir ? `••••••••••••${data.kunciAkhir}` : 'belum ada'}</code>
-            <button type="button" className={BT} disabled={!bolehUbah || !data.bisaEnkripsi || sedang !== null} onClick={() => setJendela('kunci')}>
+            <button
+              type="button"
+              className={BT}
+              disabled={!bolehUbah || !data.bisaEnkripsi || sedang !== null || pilihanPenyedia.every((p) => p.tanpaKunci)}
+              onClick={() => setJendela('kunci')}
+            >
               Ganti kunci
             </button>
             <span className={KECIL}>
@@ -242,7 +266,21 @@ export function AiManager({ data, bolehUbah }: { data: DataAi; bolehUbah: boolea
         </div>
       </section>
 
-      {jendela === 'kunci' && <JendelaKunci tutup={() => setJendela(null)} simpan={(kunci) => kirim({ action: 'KUNCI', kunci }, 'kunci')} />}
+      {lainFor && (
+        <JendelaLain
+          penyedia={lainFor}
+          tutup={() => setLainFor(null)}
+          simpan={(model, masukan, keluaran) => kirim({ action: 'PENYEDIA', penyedia: lainFor.kode, model, lain: { masukan, keluaran } }, 'penyedia')}
+        />
+      )}
+      {jendela === 'kunci' && (
+        <JendelaKunci
+          pilihan={pilihanPenyedia.filter((p) => !p.tanpaKunci)}
+          awal={data.penyedia}
+          tutup={() => setJendela(null)}
+          simpan={(penyedia, kunci) => kirim({ action: 'KUNCI', penyedia, kunci }, 'kunci')}
+        />
+      )}
       {jendela === 'prompt' && aktif && (
         <JendelaPrompt aktif={aktif} bolehUbah={bolehUbah} tutup={() => setJendela(null)} simpan={(isi, keterangan) => kirim({ action: 'PROMPT', isi, keterangan }, 'prompt')} />
       )}
@@ -264,13 +302,96 @@ export function AiManager({ data, bolehUbah }: { data: DataAi; bolehUbah: boolea
           <pre className="m-0 mb-4 max-h-48 overflow-auto whitespace-pre-wrap rounded-lg bg-zinc-50 p-3 text-meta text-jendela-teks">{hasilUji.masukan}</pre>
           <p className="m-0 mb-1.5 text-label font-semibold uppercase tracking-label text-jendela-abu">Jawaban</p>
           <div className="whitespace-pre-line rounded-lg border border-jendela-garis-isian p-3 text-dasar leading-relaxed">{hasilUji.teks}</div>
+          <p className="m-0 mt-3 text-meta text-jendela-abu" data-biaya-uji>
+            Perkiraan biaya panggilan ini: {tulisUsdRinci(hasilUji.biayaUsd)} ({hasilUji.token.masukan + hasilUji.token.bacaCache + hasilUji.token.tulisCache} token masukan ·{' '}
+            {hasilUji.token.keluaran} token keluaran)
+          </p>
         </Modal>
       )}
     </div>
   );
 }
 
-function JendelaKunci({ tutup, simpan }: { tutup: () => void; simpan: (k: string) => Promise<unknown> }) {
+/** "Lainnya — ketik ID model": model baru dipakai tanpa mengubah kode; kedua tarif WAJIB (dasar batas biaya). */
+function JendelaLain({
+  penyedia,
+  tutup,
+  simpan,
+}: {
+  penyedia: PilihanPenyedia;
+  tutup: () => void;
+  simpan: (model: string, masukan: string, keluaran: string) => Promise<unknown>;
+}) {
+  const angka = (n: number | undefined) => (n === undefined ? '' : String(n).replace('.', ','));
+  const [model, setModel] = useState(penyedia.lain?.model ?? '');
+  const [masukan, setMasukan] = useState(angka(penyedia.lain?.masukan));
+  const [keluaran, setKeluaran] = useState(angka(penyedia.lain?.keluaran));
+  const [sibuk, setSibuk] = useState(false);
+  const salah = periksaModelLain({ model, masukan, keluaran }, penyedia.model);
+  const isian = (label: string, nilai: string, ubah: (v: string) => void) => (
+    <label className="block">
+      <span className="mb-1.5 block text-meta text-jendela-abu">{label}</span>
+      <input
+        value={nilai}
+        onChange={(e) => ubah(e.target.value)}
+        inputMode="decimal"
+        placeholder="mis. 2 atau 0,10"
+        className={`${IN} !min-w-0 w-full ${nilai.trim() && bacaTarif(nilai) === null ? '!border-rose-600' : ''}`}
+      />
+    </label>
+  );
+  return (
+    <Modal
+      judul={`Model lain — ${penyedia.nama}`}
+      keterangan="Salin ID model dan tarifnya persis dari dokumentasi penyedia. Tarif dipakai menghitung batas biaya."
+      tutup={tutup}
+      kaki={
+        <>
+          {salah && <span className="mr-auto text-isi text-jendela-abu">{salah}</span>}
+          <button type="button" className={BT} onClick={tutup}>
+            Batal
+          </button>
+          <button
+            type="button"
+            className={UTAMA}
+            disabled={salah !== null || sibuk}
+            onClick={async () => {
+              setSibuk(true);
+              const ok = await simpan(model.trim(), masukan, keluaran);
+              setSibuk(false);
+              if (ok) tutup();
+            }}
+          >
+            Simpan model
+          </button>
+        </>
+      }
+    >
+      <label className="block">
+        <span className="mb-1.5 block text-meta text-jendela-abu">ID model</span>
+        <input value={model} onChange={(e) => setModel(e.target.value)} maxLength={80} autoComplete="off" spellCheck={false} className={`${IN} w-full`} />
+      </label>
+      <div className="mt-3 grid grid-cols-2 gap-3">
+        {isian('Tarif masukan (US$ per 1 juta token)', masukan, setMasukan)}
+        {isian('Tarif keluaran (US$ per 1 juta token)', keluaran, setKeluaran)}
+      </div>
+    </Modal>
+  );
+}
+
+function JendelaKunci({
+  pilihan,
+  awal,
+  tutup,
+  simpan,
+}: {
+  pilihan: PilihanPenyedia[];
+  awal: string | null;
+  tutup: () => void;
+  simpan: (penyedia: string, k: string) => Promise<unknown>;
+}) {
+  const [penyedia, setPenyedia] = useState(pilihan.find((p) => p.kode === awal)?.kode ?? pilihan[0]?.kode ?? '');
+  const ini = pilihan.find((p) => p.kode === penyedia);
   const [kunci, setKunci] = useState('');
   const [sibuk, setSibuk] = useState(false);
   return (
@@ -286,10 +407,10 @@ function JendelaKunci({ tutup, simpan }: { tutup: () => void; simpan: (k: string
           <button
             type="button"
             className={UTAMA}
-            disabled={kunci.trim().length < 8 || sibuk}
+            disabled={!ini || !/^[\x21-\x7e]{8,}$/.test(kunci.trim()) || sibuk}
             onClick={async () => {
               setSibuk(true);
-              const ok = await simpan(kunci.trim());
+              const ok = await simpan(penyedia, kunci.trim());
               setSibuk(false);
               if (ok) tutup();
             }}
@@ -299,6 +420,16 @@ function JendelaKunci({ tutup, simpan }: { tutup: () => void; simpan: (k: string
         </>
       }
     >
+      <label className="mb-3 block">
+        <span className="mb-1.5 block text-meta text-jendela-abu">Penyedia</span>
+        <select value={penyedia} onChange={(e) => setPenyedia(e.target.value)} className={`${IN} w-full`}>
+          {pilihan.map((p) => (
+            <option key={p.kode} value={p.kode}>
+              {p.nama} {p.kunciAkhir ? `(kunci sekarang ••••${p.kunciAkhir})` : '(belum ada kunci)'}
+            </option>
+          ))}
+        </select>
+      </label>
       <label className="block">
         <span className="mb-1.5 block text-meta text-jendela-abu">Kunci API</span>
         <input type="password" autoComplete="off" value={kunci} onChange={(e) => setKunci(e.target.value)} className={`${IN} w-full`} />
