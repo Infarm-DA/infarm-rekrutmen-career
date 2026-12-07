@@ -89,7 +89,7 @@ export function PanelRingkasanAi({ sesiId }: { sesiId: string }) {
 
   return (
     <>
-      <div className="min-h-0 flex-1 overflow-y-auto bg-white px-7 py-5">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-white px-7 py-5">
         {galat && (
           <p role="alert" className="m-0 mb-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">
             {galat}
@@ -110,7 +110,7 @@ export function PanelRingkasanAi({ sesiId }: { sesiId: string }) {
           </div>
         ) : draf ? (
           // 2 · Draf AI — bisa disunting, belum ikut ke user
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-1 flex-col gap-3">
             <div className="flex flex-wrap items-center gap-2.5">
               {r.status === 'DISETUJUI' ? (
                 <span className={`${PL} bg-brand-100 text-brand-800`}>Disetujui · sedang diubah</span>
@@ -123,7 +123,19 @@ export function PanelRingkasanAi({ sesiId }: { sesiId: string }) {
                   .join(' · ')}
               </span>
             </div>
-            <textarea aria-label="Ringkasan untuk user" value={isi} onChange={(e) => setIsi(e.target.value)} rows={10} className={TA} />
+            {/* Kotaknya mengisi sisa jendela dan ikut memanjang sesuai isinya (7 Desember 2026, permintaan
+                pemilik): setiap kalimat harus diperiksa, jadi yang bergulir panelnya, bukan kotak di dalamnya.
+                Div tak terlihat di sel grid yang sama yang menentukan tingginya. */}
+            <div className="grid flex-1 grid-cols-1">
+              <div aria-hidden className={`${TA} invisible col-start-1 row-start-1 min-h-[260px] whitespace-pre-wrap break-words`}>{`${isi}
+`}</div>
+              <textarea
+                aria-label="Ringkasan untuk user"
+                value={isi}
+                onChange={(e) => setIsi(e.target.value)}
+                className={`${TA} col-start-1 row-start-1 h-full resize-none overflow-hidden break-words`}
+              />
+            </div>
             <p className="m-0 text-meta text-jendela-abu">Periksa setiap kalimat terhadap tab hasil. AI tidak boleh menambah kesimpulan yang tidak ada di tafsir.</p>
           </div>
         ) : (
