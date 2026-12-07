@@ -118,8 +118,15 @@ console.log('\nIstilah Blacklist (K1)');
       .map(({ i }) => `${p}:${i + 1}`),
   );
   benar(`tidak ada "daftar hitam" di teks layar${sisa.length ? ` (${sisa.join(', ')})` : ''}`, sisa.length === 0);
-  const kapital = semua.filter((p) => readFileSync(p, 'utf8').includes('<TebalBlacklist')).sort();
+  const kapital = semua.filter((p) => /<TebalBlacklist|>\s*BLACKLIST\s*</.test(readFileSync(p, 'utf8')) && !p.endsWith('/TebalBlacklist.tsx')).sort();
   benar('BLACKLIST kapital tebal HANYA di kapsul baris & kotak kuning Lolos CV', JSON.stringify(kapital) === JSON.stringify(['src/app/hrd/_ui/PindahLolosCv.tsx', 'src/app/hrd/lamaran/SelStatus.tsx']));
+  // 7 Desember 2026: kapsul & kotak kuning HANYA "BLACKLIST"; cocok lewat apa = tooltip & Detail kandidat.
+  const ss = readFileSync('src/app/hrd/lamaran/SelStatus.tsx', 'utf8');
+  benar('kapsul = BLACKLIST saja, keterangan cocok di title', ss.includes('title={`${it.daftarHitam}. Hanya peringatan') && !ss.includes('>{it.daftarHitam}<') && !ss.includes('TebalBlacklist'));
+  benar('Detail kandidat menulis cocok lewat apa', readFileSync('src/app/hrd/lamaran/DetailKandidat.tsx', 'utf8').includes('>{it.daftarHitam}<'));
+  benar('kotak kuning: "(cocok …)" dibuang', readFileSync('src/app/hrd/_ui/TebalBlacklist.tsx', 'utf8').includes('cocok [^)]*'));
+  benar('deretan kapsul boleh turun baris', /flex flex-wrap[^"]*" data-kapsul-orang/.test(ss));
+  benar('label "Hanya admin" hilang dari centang, menu ⋯, dan Detail kandidat', !['src/app/hrd/_ui/JendelaKeluar.tsx', 'src/app/hrd/_ui/JendelaDaftarHitam.tsx', 'src/app/hrd/lamaran/useLamaranList.tsx', 'src/app/hrd/lamaran/DetailKandidat.tsx'].some((p) => /Hanya admin/i.test(readFileSync(p, 'utf8'))));
   const kandidat = semua.filter((p) => /^src\/app\/(t|s|u)\//.test(p) && /blacklist|daftar hitam/i.test(readFileSync(p, 'utf8')));
   benar('halaman kandidat /t /s /u tidak pernah menyebut istilah ini', kandidat.length === 0);
   const pg = readFileSync('src/app/hrd/pengaturan/page.tsx', 'utf8');

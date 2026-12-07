@@ -385,16 +385,15 @@ export function gambarBagianTabel(k: KonteksLamaran) {
                   {/* Alamat dan nomor SATU baris (21 Oktober 2026): baris tabel
                       paling tinggi dua baris. Utuhnya di tooltip dan Rincian.
                       Kapsul "Lamaran ganda" / "Pernah melamar …" (R-01, 27 Nov 2026,
-                      menggantikan keping ⧉) di AWAL baris ini, bukan sebaris nama:
-                      kolom Pelamar pakem 214px (mockup 300px) — keputusan pemilik
-                      27 Nov 2026. Nama utuh di baris 1; yang mengalah emailnya ("…"). */}
-                  <p className="flex min-w-0 items-center gap-1.5 text-meta text-tinta-redup">
-                    <KapsulOrang it={it} buka={() => setRincianFor(it.id)} lompat={(id) => router.push(alamatKe(id, it.tab))} />
+                      menggantikan keping ⧉) di baris SENDIRI di bawahnya dan boleh turun
+                      (7 Desember 2026, keputusan pemilik): dulu sebaris email, terpotong. */}
+                  <p className="flex min-w-0 items-center text-meta text-tinta-redup">
                     <span className="truncate" title={[it.applicantEmail, it.phone].filter(Boolean).join(' · ')}>
                       {it.applicantEmail}
                       {it.phone && <> · {it.phone}</>}
                     </span>
                   </p>
+                  <KapsulOrang it={it} buka={() => setRincianFor(it.id)} lompat={(id) => router.push(alamatKe(id, it.tab))} />
                 </div>
               </td>
 

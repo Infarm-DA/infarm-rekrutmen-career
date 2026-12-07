@@ -12,7 +12,6 @@ import { Lencana } from '../_ui/Lencana';
 import { keadaanSesudahTes, statusLabel } from './aturan-baris';
 import type { LamaranItem } from './tipe-lamaran';
 import { lencanaKeadaan, sebutanUndangan } from './bantu-baris';
-import { TebalBlacklist } from '../_ui/TebalBlacklist';
 
 /**
  * Lencana & chip tab Interview (9j butir 2). Warna sejak keputusan pemilik
@@ -329,13 +328,15 @@ export function KapsulOrang({ it, buka, lompat }: { it: LamaranItem; buka: () =>
   const { pasangan, lebihMaju } = it.ganda;
   const ganda = pasangan.length > 0;
   if (!ganda && !it.pernahMelamar && !it.daftarHitam) return null;
-  const kelas = 'inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2 py-px text-[11.5px] font-semibold transition';
+  const kelas = 'inline-flex max-w-full shrink-0 items-center whitespace-nowrap rounded-full px-2 py-px text-[11.5px] font-semibold transition';
   const daftar = pasangan.map((l) => `• ${sebutLamaranLain(l)}`).join('\n');
   const arah = lebihMaju
     ? `Lamaran ini yang lebih maju. Lamaran lain orang ini di posisi yang sama:\n${daftar}\nLamaran itu yang ditandai ganda (menu ⋯ di barisnya).`
     : `Lamaran lain orang ini di posisi yang sama lebih maju${pasangan.length > 1 ? ' (setara)' : ''}:\n${daftar}\nTandai lamaran INI lewat menu ⋯ → Tandai sebagai ganda.`;
   return (
-    <>
+    // Barisnya sendiri dan boleh turun (7 Desember 2026, keputusan pemilik): kapsul tidak
+    // pernah terpotong di kolom Pelamar 214px.
+    <div className="mt-0.5 flex flex-wrap items-center gap-1" data-kapsul-orang>
       {/* Daftar hitam (putaran 4) — merah, paling depan. Hanya peringatan: tidak ditolak
           otomatis, kandidat tidak diberi tahu. Daftarnya sendiri hanya untuk admin. */}
       {it.daftarHitam && (
@@ -343,7 +344,10 @@ export function KapsulOrang({ it, buka, lompat }: { it: LamaranItem; buka: () =>
           className={`${kelas} bg-rose-100 text-rose-800`}
           title={`${it.daftarHitam}. Hanya peringatan — tidak ditolak otomatis, dan kandidat tidak diberi tahu.${it.dicekPada ? '' : ' Tandai "Sudah dicek" sesudah diperiksa.'}`}
         >
-          <TebalBlacklist teks={it.daftarHitam} />
+          {/* Hanya kata ini (7 Desember 2026); cocok lewat apa ada di tooltip & Detail kandidat. */}
+          <strong className="font-bold" data-blacklist-kapital>
+            BLACKLIST
+          </strong>
         </span>
       )}
       {ganda && (
@@ -356,10 +360,7 @@ export function KapsulOrang({ it, buka, lompat }: { it: LamaranItem; buka: () =>
           Lamaran ganda
         </button>
       )}
-      {/* Kolom Pelamar pakem cuma 214px dan barisnya tidak boleh turun: kalau dua-duanya
-          berlaku, yang tampil hanya "Lamaran ganda"; "Pernah melamar" ditulis di
-          tooltipnya, riwayat lengkapnya di Detail kandidat (R-02). */}
-      {it.pernahMelamar && !ganda && (
+      {it.pernahMelamar && (
         <button
           type="button"
           onClick={buka}
@@ -369,6 +370,6 @@ export function KapsulOrang({ it, buka, lompat }: { it: LamaranItem; buka: () =>
           {it.pernahMelamar.bunyi}
         </button>
       )}
-    </>
+    </div>
   );
 }
