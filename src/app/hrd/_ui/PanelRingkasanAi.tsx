@@ -110,7 +110,7 @@ export function PanelRingkasanAi({ sesiId }: { sesiId: string }) {
           </div>
         ) : draf ? (
           // 2 · Draf AI — bisa disunting, belum ikut ke user
-          <div className="flex flex-1 flex-col gap-3">
+          <div className="flex min-h-0 flex-1 flex-col gap-3">
             <div className="flex flex-wrap items-center gap-2.5">
               {r.status === 'DISETUJUI' ? (
                 <span className={`${PL} bg-brand-100 text-brand-800`}>Disetujui · sedang diubah</span>
@@ -123,24 +123,19 @@ export function PanelRingkasanAi({ sesiId }: { sesiId: string }) {
                   .join(' · ')}
               </span>
             </div>
-            {/* Kotaknya mengisi sisa jendela dan ikut memanjang sesuai isinya (7 Desember 2026, permintaan
-                pemilik): setiap kalimat harus diperiksa, jadi yang bergulir panelnya, bukan kotak di dalamnya.
-                Div tak terlihat di sel grid yang sama yang menentukan tingginya. */}
-            <div className="grid flex-1 grid-cols-1">
-              <div aria-hidden className={`${TA} invisible col-start-1 row-start-1 min-h-[260px] whitespace-pre-wrap break-words`}>{`${isi}
-`}</div>
-              <textarea
-                aria-label="Ringkasan untuk user"
-                value={isi}
-                onChange={(e) => setIsi(e.target.value)}
-                className={`${TA} col-start-1 row-start-1 h-full resize-none overflow-hidden break-words`}
-              />
-            </div>
+            {/* Kotaknya mengisi sisa jendela dan bergulir SENDIRI (7 Desember 2026, keputusan pemilik):
+                baris keadaan di atas dan kalimat "Periksa…" di bawah selalu terlihat. */}
+            <textarea
+              aria-label="Ringkasan untuk user"
+              value={isi}
+              onChange={(e) => setIsi(e.target.value)}
+              className={`${TA} min-h-[120px] flex-1 resize-none overflow-y-auto`}
+            />
             <p className="m-0 text-meta text-jendela-abu">Periksa setiap kalimat terhadap tab hasil. AI tidak boleh menambah kesimpulan yang tidak ada di tafsir.</p>
           </div>
         ) : (
           // 3 · Sudah disetujui
-          <div className="flex flex-col gap-3">
+          <div className="flex min-h-0 flex-1 flex-col gap-3">
             <div className="flex flex-wrap items-center gap-2.5">
               <span className={`${PL} bg-brand-100 text-brand-800`}>Disetujui</span>
               <span className="text-meta text-jendela-abu">
@@ -148,7 +143,7 @@ export function PanelRingkasanAi({ sesiId }: { sesiId: string }) {
                 {r.disetujuiPada ? ` · ${WAKTU.format(new Date(r.disetujuiPada))}` : ''} · ikut dikirim saat &quot;Kirim hasil ke user&quot;
               </span>
             </div>
-            <div className={`${TA} whitespace-pre-line bg-zinc-50`}>{r.isi}</div>
+            <div tabIndex={0} className={`${TA} min-h-[120px] overflow-y-auto whitespace-pre-line bg-zinc-50`}>{r.isi}</div>
           </div>
         )}
       </div>
