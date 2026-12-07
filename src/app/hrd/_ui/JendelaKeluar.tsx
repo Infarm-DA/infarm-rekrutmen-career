@@ -615,7 +615,7 @@ export default function JendelaTidakLolos({
               <strong className="font-semibold">Masukkan juga ke blacklist</strong>
               <br />
               <span className="text-meta text-jendela-abu">
-                Hanya admin. Lamaran berikutnya dari email / nomor HP / NIK kandidat ini diberi kapsul merah.
+                Lamaran berikutnya dari email / nomor HP / NIK kandidat ini diberi kapsul merah.
               </span>
             </span>
           </label>
