@@ -106,10 +106,14 @@ export function pisahPaket<T extends { peran: PeranForm }>(daftar: T[]) {
  * kalau lebih dari satu, tidak ada dasar untuk memilih dan pengirimannya
  * dihalangi.
  */
-export async function paketScreening(positionId: string | null): Promise<PaketScreening> {
-  if (!positionId) return paketTanpaLowongan();
+export async function paketScreening(
+  positionId: string | null,
+  /** Client transaksi — wajib dioper kalau dipanggil di dalam transaksi (sambungan kedua = saling menunggu). */
+  db: Prisma.TransactionClient = prisma,
+): Promise<PaketScreening> {
+  if (!positionId) return paketTanpaLowongan(db);
 
-  const posisi = await prisma.position.findUnique({
+  const posisi = await db.position.findUnique({
     where: { id: positionId },
     select: {
       id: true,
@@ -132,11 +136,11 @@ export async function paketScreening(positionId: string | null): Promise<PaketSc
   // peringatan yang muncul pada keadaan yang disengaja berhenti dibaca orang.
   let naskah: BarisNaskah | null = null;
   if (posisi.naskahId) {
-    naskah = await naskahAktif(posisi.naskahId);
+    naskah = await naskahAktif(posisi.naskahId, db);
     if (!naskah) {
       // Ini yang tetap dikabarkan: ada yang BERMAKSUD mengirimkan naskah, dan
       // naskahnya tidak akan sampai. Dilewati, bukan menghalangi.
-      const akar = await prisma.agreementDoc.findUnique({
+      const akar = await db.agreementDoc.findUnique({
         where: { id: posisi.naskahId },
         select: { judul: true },
       });
@@ -145,7 +149,7 @@ export async function paketScreening(positionId: string | null): Promise<PaketSc
   }
 
   const akarForm = posisi.screeningForms.map((f) => f.formId);
-  const aktif = await formAktifBanyak(akarForm);
+  const aktif = await formAktifBanyak(akarForm, db);
   const perKeluarga = new Map(aktif.map((f) => [kunciKeluarga(f), f]));
 
   const forms: BarisForm[] = [];
@@ -158,7 +162,7 @@ export async function paketScreening(positionId: string | null): Promise<PaketSc
     // Judulnya dibaca dari baris akarnya, bukan dari versi aktif yang memang
     // tidak ada — tanpa judul, HRD hanya melihat "satu form dilewati" dan tidak
     // punya cara mengetahui form yang mana.
-    const akar = await prisma.screeningForm.findUnique({
+    const akar = await db.screeningForm.findUnique({
       where: { id: baris.formId },
       select: { judul: true, peran: true },
     });
@@ -177,8 +181,8 @@ export async function paketScreening(positionId: string | null): Promise<PaketSc
  * perjanjian yang bukan untuk posisinya, dan itu baru ketahuan kalau ada yang
  * membandingkan.
  */
-async function paketTanpaLowongan(): Promise<PaketScreening> {
-  const aktif = await prisma.agreementDoc.findMany({
+async function paketTanpaLowongan(db: Prisma.TransactionClient): Promise<PaketScreening> {
+  const aktif = await db.agreementDoc.findMany({
     where: { arsipPada: null, isActive: true, publishedAt: { not: null } },
     select: { id: true, akarId: true },
   });
@@ -188,7 +192,7 @@ async function paketTanpaLowongan(): Promise<PaketScreening> {
   // dipakai. Formnya tetap kosong — paket form menempel pada lowongan, dan
   // lowongannya belum ada.
   if (keluarga.length === 1) {
-    return { naskah: await naskahAktif(keluarga[0]), forms: [], halangan: [], dilewati: [] };
+    return { naskah: await naskahAktif(keluarga[0], db), forms: [], halangan: [], dilewati: [] };
   }
 
   // Tidak ada naskah, atau ada beberapa dan tidak ada dasar untuk memilih salah
@@ -232,6 +236,7 @@ export async function simpanPaketScreening(
   /** Transaksi pemanggil — riwayat tahap aksi lowongan (M2a). */
   db?: Prisma.TransactionClient,
 ) {
+  const q = db ?? prisma;
   // Rangkap dibuang, urutan pertama yang dipertahankan. Satu form dua kali di
   // satu halaman bukan pertanyaan yang ditanyakan dua kali — ia dua kotak
   // dengan id pertanyaan yang sama, dan jawabannya saling menimpa.
@@ -258,7 +263,7 @@ export async function simpanPaketScreening(
   // sama: tombol simpan lama di layar Pemetaan tidak tahu soal prescreening.
   const lamaPerPeran = async (peran: PeranForm) =>
     (
-      await prisma.positionScreeningForm.findMany({
+      await q.positionScreeningForm.findMany({
         where: { positionId, form: { peran } },
         orderBy: { sequence: 'asc' },
         select: { formId: true },
@@ -282,7 +287,7 @@ export async function simpanPaketScreening(
     // `arsipPada` ikut disaring: naskah yang sudah dibuang tidak boleh bisa
     // dipasang kembali lewat panggilan langsung ke API. Layar memang tidak
     // menawarkannya lagi, tapi layar bukan yang menjaga.
-    const naskah = await prisma.agreementDoc.findFirst({
+    const naskah = await q.agreementDoc.findFirst({
       where: { id: input.naskahAkarId, arsipPada: null },
       select: { id: true, akarId: true },
     });
@@ -295,7 +300,7 @@ export async function simpanPaketScreening(
   }
 
   if (semuaIds.length > 0) {
-    const ada = await prisma.screeningForm.findMany({
+    const ada = await q.screeningForm.findMany({
       where: { id: { in: semuaIds }, arsipPada: null },
       select: { id: true, akarId: true, judul: true, peran: true },
     });

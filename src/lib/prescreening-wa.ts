@@ -96,8 +96,8 @@ export async function bahanPesanWa(positionId: string | null) {
   };
 }
 
-async function bacaLamaran(id: string) {
-  return prisma.application.findUnique({
+async function bacaLamaran(id: string, db: Prisma.TransactionClient = prisma) {
+  return db.application.findUnique({
     where: { id },
     select: {
       id: true,
@@ -313,14 +313,17 @@ export async function putuskanPrescreeningWa(
    */
   db?: Prisma.TransactionClient,
 ) {
-  const posisiTab = await bacaTabSatuLamaran(a.lamaranId);
+  // Di dalam transaksi pemanggil SEMUA pembacaan lewat `db` (7 Desember 2026): lewat
+  // `prisma`, tiap permintaan memegang satu sambungan sambil menunggu sambungan kedua —
+  // tiga permintaan massal saling menunggu sampai "Server sedang sibuk".
+  const posisiTab = await bacaTabSatuLamaran(a.lamaranId, new Date(), db ?? prisma);
   if (!posisiTab) throw new PrescreeningWaError('Lamaran tidak ditemukan.', 404);
   const boleh = bolehPindahPsikotes(dasarTidakLolos(posisiTab.lamaran, posisiTab.tab, posisiTab.keadaan, false));
   if (!boleh.boleh) throw new PrescreeningWaError(boleh.sebab);
   if (boleh.jalur !== 'WA') {
     throw new PrescreeningWaError('Kandidat ini memegang link prescreening aplikasi. Putuskan lewat "Tinjau jawaban".');
   }
-  const l = await bacaLamaran(a.lamaranId);
+  const l = await bacaLamaran(a.lamaranId, db ?? prisma);
   if (!l) throw new PrescreeningWaError('Lamaran tidak ditemukan.', 404);
 
   const sekarang = new Date();

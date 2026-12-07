@@ -122,7 +122,7 @@ export async function simpanPaketLowongan(
   }
 
   if (paket.length > 0) {
-    const ada = await prisma.testDefinition.findMany({
+    const ada = await (db ?? prisma).testDefinition.findMany({
       where: { code: { in: paket.map((p) => p.testCode) } },
       select: { code: true },
     });

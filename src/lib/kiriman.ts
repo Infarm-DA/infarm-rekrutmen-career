@@ -184,9 +184,9 @@ export async function versiWaDipakai(
  * (`periksaTemplateKiriman()` menerima daftarnya, karena ia murni). Gagal
  * membaca = daftar kosong; `NAMA_ASLI_TES` di `nama-tes.ts` tetap menjaga.
  */
-export async function namaTesDb(): Promise<string[]> {
+export async function namaTesDb(db: Prisma.TransactionClient = prisma): Promise<string[]> {
   try {
-    const baris = await prisma.testDefinition.findMany({ select: { name: true } });
+    const baris = await db.testDefinition.findMany({ select: { name: true } });
     return baris.map((b) => b.name);
   } catch {
     return [];
@@ -236,9 +236,9 @@ export async function simpanTemplate(t: {
   }
   const tautanSow =
     t.jenis === 'PRESCREENING_WA' && t.positionId
-      ? ((await prisma.position.findUnique({ where: { id: t.positionId }, select: { sowUrl: true } }))?.sowUrl ?? null)
+      ? ((await db.position.findUnique({ where: { id: t.positionId }, select: { sowUrl: true } }))?.sowUrl ?? null)
       : undefined;
-  const hasil = periksaTemplateKiriman(t, { tautanSow, namaTesTambahan: await namaTesDb() });
+  const hasil = periksaTemplateKiriman(t, { tautanSow, namaTesTambahan: await namaTesDb(db) });
   if (hasil.tolak.length > 0) throw new KirimanError(hasil.tolak.join(' '));
   const judul = t.judul === undefined ? undefined : t.judul?.trim().slice(0, 60) || null;
   const data = {

@@ -526,7 +526,7 @@ export async function buatTesTeknisSesi(
     olehId: string | null;
   },
 ): Promise<{ id: string; judul: string[] } | null> {
-  const ujian = pisahPaket((await paketScreening(d.positionId)).forms).ujian;
+  const ujian = pisahPaket((await paketScreening(d.positionId, tx)).forms).ujian;
   if (ujian.length === 0) return null;
   const baru = await tx.screeningSubmission.create({
     data: {
@@ -618,7 +618,7 @@ export async function tarikKeAlurGabung(
     }
     // Perpanjang dulu (kalau perlu), supaya tes teknis yang dibuat langsung
     // memakai masa berlaku barunya. Hanya kalau lowongannya memang punya tes teknis.
-    const adaUjian = pisahPaket((await paketScreening(sesi.positionId ?? lamaran.positionId)).forms).ujian.length > 0;
+    const adaUjian = pisahPaket((await paketScreening(sesi.positionId ?? lamaran.positionId, tx)).forms).ujian.length > 0;
     const minimal = Date.now() + MASA_TES_TEKNIS_LAMA_HARI * HARI;
     if (adaUjian && sesi.status !== SessionStatus.CANCELLED && sesi.expiresAt.getTime() < minimal) {
       expiresAt = new Date(minimal);

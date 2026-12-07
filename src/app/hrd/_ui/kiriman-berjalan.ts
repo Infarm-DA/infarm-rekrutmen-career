@@ -19,7 +19,7 @@
  */
 
 import { tulisGagalKirim } from '@/lib/template-kiriman';
-import { PESAN_KONEKSI_PUTUS } from '@/lib/galat-klien';
+import { PESAN_KONEKSI_PUTUS, PESAN_SERVER_SIBUK } from '@/lib/galat-klien';
 import type { JenisCatatanKirim } from './catatan-kirim';
 
 /** Cara membaca jawaban server tiap kandidat. */
@@ -336,7 +336,9 @@ async function laksanakan(s: SpekKiriman, padaButir?: (b: ButirKirim, r: Jawaban
       }
       ubah(s.id, { selesai: s.dicoba.length });
       let r = await minta(b.url, b.body);
-      if (r.status === null) {
+      // "Server sedang sibuk" diperlakukan sama (7 Desember 2026): jeda, tanya server sudah
+      // diproses atau belum, baru diulang — tidak dicatat gagal karena beban sesaat.
+      if (r.status === null || r.json.message === PESAN_SERVER_SIBUK) {
         // T019: jaringan/server putus. Dulu butir ini langsung dicatat gagal dan
         // sisa daftar ikut habis dalam hitungan detik. Sekarang ditunggu.
         const t = await tungguSambung(s, b);

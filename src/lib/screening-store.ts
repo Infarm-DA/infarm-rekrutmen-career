@@ -139,8 +139,8 @@ export async function daftarNaskah() {
  * Yang diambil hanya versi TERBIT dan AKTIF — draf tidak boleh bisa dibuka
  * siapa pun, walau alamatnya ditebak.
  */
-export async function naskahAktif(akarId: string) {
-  return prisma.agreementDoc.findFirst({
+export async function naskahAktif(akarId: string, db: Prisma.TransactionClient = prisma) {
+  return db.agreementDoc.findFirst({
     where: {
       ...seKeluarga(akarId),
       ...belumDiarsipkan,
@@ -680,9 +680,9 @@ export async function formAktif(akarId: string) {
  * tiga form, dan tiga kueri berurutan di jalur "terbitkan tautan" akan terasa
  * saat pengiriman massal 100 orang.
  */
-export async function formAktifBanyak(akarIds: string[]) {
+export async function formAktifBanyak(akarIds: string[], db: Prisma.TransactionClient = prisma) {
   if (akarIds.length === 0) return [];
-  return prisma.screeningForm.findMany({
+  return db.screeningForm.findMany({
     where: {
       ...belumDiarsipkan,
       isActive: true,

@@ -93,6 +93,7 @@
     "cek:undangan": "tsx scripts/cek-undangan.ts",
     "cek:daftar-hitam": "tsx scripts/cek-daftar-hitam.ts",
     "cek:catatan-pengerjaan": "tsx scripts/cek-catatan-pengerjaan.ts",
+    "cek:transaksi": "tsx scripts/cek-transaksi.ts",
     "cek:ai": "tsx scripts/cek-ai.ts",
     "cek:penegasan": "tsx scripts/cek-penegasan.ts",
     "cek:hasil-user": "tsx scripts/cek-hasil-user.ts",

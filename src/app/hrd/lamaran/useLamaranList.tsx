@@ -8,7 +8,7 @@
 // MENAMBAH nilai baru: taruh di EKOR tuple, lalu ambil di bagian yang memakainya (posisi yang
 // dilewati ditulis `/* nama */,`). Jangan menyisipkan di tengah — posisi sesudahnya bergeser.
 import Link from 'next/link';
-import { PESAN_GAGAL_TINDAKAN, PESAN_KONEKSI_PUTUS } from '@/lib/galat-klien';
+import { PESAN_GAGAL_TINDAKAN, PESAN_KONEKSI_PUTUS, PESAN_SERVER_SIBUK } from '@/lib/galat-klien';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { SasaranJadwal } from '../_ui/JendelaJadwal';
@@ -2350,34 +2350,50 @@ export function useLamaranList(props: PropsLamaranList) {
     const dilewati: string[] = [...dilewatiAwal];
     let selesai = 0;
     let berikut = 0;
+    // "Server sedang sibuk" = aksinya dibatalkan utuh oleh server, jadi aman diulang
+    // (7 Desember 2026). Diulang SATU per satu dengan jeda, sesudah yang lain selesai —
+    // yang dicatat gagal hanya yang tetap sibuk sesudah itu.
+    const sibuk: string[] = [];
+    const kerjakan = async (id: string, terakhir: boolean) => {
+      const res = await fetch(alamat(id), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(typeof body === 'function' ? body(id) : body),
+      }).catch(() => null);
+      if (!res || !res.ok) {
+        const json = res ? await res.json().catch(() => ({})) : {};
+        if (!terakhir && json.message === PESAN_SERVER_SIBUK) return false;
+        (res?.status === 409 ? dilewati : gagal).push(
+          `${namaMassal.get(id) ?? id}: ${json.message ?? (res ? 'gagal' : 'jaringan terputus')}`,
+        );
+      }
+      selesai += 1;
+      setMassalBusy({ selesai, total: ids.length });
+      majukanLacak(kid, selesai);
+      return true;
+    };
     const pekerja = async () => {
       while (berikut < ids.length) {
         // Hentikan di notifikasi: kandidat berikutnya tidak diambil.
         if (harusBerhentiLacak(kid)) return;
         const id = ids[berikut++];
-        const res = await fetch(alamat(id), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(typeof body === 'function' ? body(id) : body),
-        }).catch(() => null);
-        if (!res || !res.ok) {
-          const json = res ? await res.json().catch(() => ({})) : {};
-          (res?.status === 409 ? dilewati : gagal).push(
-            `${namaMassal.get(id) ?? id}: ${json.message ?? (res ? 'gagal' : 'jaringan terputus')}`,
-          );
-        }
-        selesai += 1;
-        setMassalBusy({ selesai, total: ids.length });
-        majukanLacak(kid, selesai);
+        if (!(await kerjakan(id, false))) sibuk.push(id);
       }
     };
     await Promise.all(Array.from({ length: Math.min(3, ids.length) }, pekerja));
+    for (const id of sibuk) {
+      for (let ke = 1; ke <= 2; ke++) {
+        if (harusBerhentiLacak(kid)) break;
+        await new Promise((r) => setTimeout(r, 1500 * ke));
+        if (await kerjakan(id, ke === 2)) break;
+      }
+    }
 
     setMassalBusy(null);
     setPilih([]);
     router.refresh();
 
-    const berhasil = ids.length - gagal.length - (dilewati.length - dilewatiAwal.length);
+    const berhasil = selesai - gagal.length - (dilewati.length - dilewatiAwal.length);
     // Ringkasan "X berhasil, Y dilewati" — yang dilewati dan yang gagal disebut
     // satu per satu beserta sebabnya. "3 dari 12 gagal" tanpa nama berarti HRD
     // harus menebak siapa yang perlu diulang.

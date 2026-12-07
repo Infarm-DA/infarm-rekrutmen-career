@@ -8918,6 +8918,11 @@ pernah memuat ulang sendiri.**
   surat dobel. Mode ditahan tetap `jsonTransport`. Batasan yang tersisa: route
   yang mengirim beberapa surat dalam SATU permintaan (kirim-hasil sampai 20 user,
   jadwal internal per tamu) masih bisa melewati 60 dtk kalau SMTP lambat.
+- **Jangan memakai `prisma` global di dalam transaksi** (7 Desember 2026). Transaksi memegang satu
+  sambungan; `prisma` di dalamnya meminta sambungan kedua. Vercel hanya ±3 sambungan per server, jadi
+  tiga permintaan massal bersamaan saling menunggu 10 detik lalu "Server sedang sibuk" — di laptop tidak
+  pernah terlihat. Oper `tx`; `npm run cek:transaksi` menguncinya. Ulangi gejalanya dengan
+  `&connection_limit=3` di DATABASE_URL staging.
 - **Batas kirim hosting: 2.400/hari, 200/jam, dan MAKSIMAL 20 PENERIMA PER
   PESAN** (cPanel Cloud Standard, dijawab pemegang akun 16 September 2026).
   Jatahnya **gabungan SMTP + PHP dan bukan per mailbox**, jadi sistem Infarm lain
