@@ -3,6 +3,7 @@ import { requireAdmin } from '@/lib/guards';
 import { suratDitahan } from '@/lib/env';
 import { lingkunganUji } from '@/lib/lingkungan';
 import { diagnosisLingkungan } from '@/lib/diagnosis-lingkungan';
+import { bisaEnkripsi, NAMA_ENV_KUNCI } from '@/lib/ai/kunci-ai';
 import { PageHeader } from '../_ui/StatTile';
 import { Kartu } from '../_ui/Kartu';
 
@@ -14,6 +15,13 @@ export const dynamic = 'force-dynamic';
 
 const kosong = (v: string | null) => v ?? '—';
 const yaTidak = (v: boolean) => (v ? 'terisi' : 'kosong');
+
+/** Hanya keadaannya: nilai kuncinya tidak pernah ditampilkan, panjangnya saja kalau salah. */
+function keadaanKunciAi(): string {
+  const isi = process.env[NAMA_ENV_KUNCI]?.trim() ?? '';
+  if (!isi) return 'kosong';
+  return bisaEnkripsi() ? 'sah' : `tidak sah (${isi.length} huruf)`;
+}
 
 export default async function DiagnosisPage() {
   if (!lingkunganUji()) notFound();
@@ -32,6 +40,7 @@ export default async function DiagnosisPage() {
     { label: 'APP_BASE_URL', nilai: kosong(d.appBaseUrl), harus: 'alamat preview ini' },
     { label: 'NEXTAUTH_URL', nilai: yaTidak(d.nextauthUrlTerisi), harus: 'kosong' },
     { label: 'CRON_SECRET', nilai: yaTidak(d.cronSecretTerisi), harus: 'kosong' },
+    { label: 'AI_KUNCI_ENKRIPSI', nilai: keadaanKunciAi(), harus: 'sah' },
     { label: 'Jenis lingkungan', nilai: kosong(d.vercelEnv), harus: 'preview' },
     { label: 'Branch', nilai: kosong(d.cabang) },
     { label: 'Commit', nilai: kosong(d.commit) },
