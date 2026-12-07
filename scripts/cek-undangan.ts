@@ -878,7 +878,7 @@ console.log('\nVersi pesan WhatsApp + rotasi (27 Oktober 2026)');
 console.log('\nLencana "Admin" di navigasi Template pesan:');
 {
   const tp = readFileSync('src/app/hrd/template-pesan/page.tsx', 'utf8');
-  benar('lencana Admin berlatar arang + tulisan putih (bukan abu menyatu)', tp.includes('data-lencana-admin className="ml-1.5 inline-block rounded-full bg-arang') && tp.includes('text-white">\n                    Admin'));
+  benar('lencana Admin berlatar arang + tulisan putih (bukan abu menyatu)', tp.includes('data-lencana-admin className="ml-1.5 inline-block rounded-full bg-arang') && /text-white">\s*Admin/.test(tp));
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
