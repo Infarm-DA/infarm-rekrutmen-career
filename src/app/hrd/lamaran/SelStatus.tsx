@@ -1,5 +1,4 @@
 // Pecahan dari LamaranList.tsx (30 November 2026) — isi dipindah apa adanya.
-import { Fragment } from 'react';
 import Link from 'next/link';
 import { Pil } from '../_ui/Panel';
 import { KELAS_LENCANA, type NadaLencana } from '@/lib/lencana';
@@ -9,9 +8,7 @@ import { alasanCekNama, perluCekNama } from '@/lib/cek-nama';
 import { type KeadaanInterview } from '@/lib/tahap';
 import { tabLamaranLabel } from '@/lib/labels';
 import { tambahLebarStatus } from '@/lib/kerangka-tabel';
-import { susunKapsul } from '@/lib/kapsul-orang';
 import { Lencana } from '../_ui/Lencana';
-import { KapsulLebih } from './KapsulLebih';
 import { keadaanSesudahTes, statusLabel } from './aturan-baris';
 import type { LamaranItem } from './tipe-lamaran';
 import { lencanaKeadaan, sebutanUndangan } from './bantu-baris';
@@ -327,23 +324,27 @@ export function sebutLamaranLain(l: LamaranLain): string {
  *  - cokelat muda "Pernah melamar … lalu": lamaran sebelumnya di posisi apa pun →
  *    Detail kandidat.
  */
+/** Punya kapsul = barisnya diberi strip di bawahnya (`BagianTabel`). */
+export function adaKapsulOrang(it: LamaranItem): boolean {
+  return it.ganda.pasangan.length > 0 || Boolean(it.pernahMelamar) || Boolean(it.daftarHitam);
+}
+
 export function KapsulOrang({ it, buka, lompat }: { it: LamaranItem; buka: () => void; lompat: (id: string) => void }) {
   const { pasangan, lebihMaju } = it.ganda;
   const ganda = pasangan.length > 0;
-  if (!ganda && !it.pernahMelamar && !it.daftarHitam) return null;
-  const kelas = 'inline-flex max-w-full shrink-0 items-center whitespace-nowrap rounded-full px-1.5 py-px text-[11px] font-semibold transition';
+  if (!adaKapsulOrang(it)) return null;
+  const kelas = 'inline-flex max-w-full shrink-0 items-center whitespace-nowrap rounded-full px-2 py-px text-[11.5px] font-semibold transition';
   const daftar = pasangan.map((l) => `• ${sebutLamaranLain(l)}`).join('\n');
   const arah = lebihMaju
     ? `Lamaran ini yang lebih maju. Lamaran lain orang ini di posisi yang sama:\n${daftar}\nLamaran itu yang ditandai ganda (menu ⋯ di barisnya).`
     : `Lamaran lain orang ini di posisi yang sama lebih maju${pasangan.length > 1 ? ' (setara)' : ''}:\n${daftar}\nTandai lamaran INI lewat menu ⋯ → Tandai sebagai ganda.`;
-  const semua: { kunci: string; sebut: string; isi: React.ReactNode }[] = [];
-  // Daftar hitam (putaran 4) — merah, paling depan. Hanya peringatan: tidak ditolak
-  // otomatis, kandidat tidak diberi tahu. Daftarnya sendiri hanya untuk admin.
-  if (it.daftarHitam) {
-    semua.push({
-      kunci: 'blacklist',
-      sebut: 'BLACKLIST',
-      isi: (
+  return (
+    // SATU baris di strip selebar tabel (8 Desember 2026, keputusan pemilik — mockup strip),
+    // rata kiri dengan nama dan menempel di sana saat tabel digulir menyamping.
+    <div className="flex w-max items-center gap-1.5 sm:sticky sm:left-[56px]" data-kapsul-orang>
+      {/* Daftar hitam (putaran 4) — merah, paling depan. Hanya peringatan: tidak ditolak
+          otomatis, kandidat tidak diberi tahu. Daftarnya sendiri hanya untuk admin. */}
+      {it.daftarHitam && (
         <span
           className={`${kelas} bg-rose-100 text-rose-800`}
           title={`${it.daftarHitam}. Hanya peringatan — tidak ditolak otomatis, dan kandidat tidak diberi tahu.${it.dicekPada ? '' : ' Tandai "Sudah dicek" sesudah diperiksa.'}`}
@@ -353,14 +354,8 @@ export function KapsulOrang({ it, buka, lompat }: { it: LamaranItem; buka: () =>
             BLACKLIST
           </strong>
         </span>
-      ),
-    });
-  }
-  if (ganda) {
-    semua.push({
-      kunci: 'ganda',
-      sebut: 'Lamaran ganda',
-      isi: (
+      )}
+      {ganda && (
         <button
           type="button"
           onClick={() => (pasangan.length === 1 ? lompat(pasangan[0].id) : buka())}
@@ -369,14 +364,8 @@ export function KapsulOrang({ it, buka, lompat }: { it: LamaranItem; buka: () =>
         >
           Lamaran ganda
         </button>
-      ),
-    });
-  }
-  if (it.pernahMelamar) {
-    semua.push({
-      kunci: 'pernah',
-      sebut: it.pernahMelamar.bunyi,
-      isi: (
+      )}
+      {it.pernahMelamar && (
         <button
           type="button"
           onClick={buka}
@@ -385,25 +374,6 @@ export function KapsulOrang({ it, buka, lompat }: { it: LamaranItem; buka: () =>
         >
           {it.pernahMelamar.bunyi}
         </button>
-      ),
-    });
-  }
-  // Paling banyak dua, sisanya "+N" (7 Desember 2026, keputusan pemilik) — `susunKapsul()`.
-  const { tampil, lebih } = susunKapsul(semua);
-  return (
-    // Barisnya sendiri dan boleh turun (7 Desember 2026, keputusan pemilik): kapsul tidak
-    // pernah terpotong di kolom Pelamar 214px. Rapat (dan memakai sedikit jarak kanan sel)
-    // supaya "BLACKLIST · Lamaran ganda · +1" muat SATU baris.
-    <div className="-mr-2 mt-0.5 flex flex-wrap items-center gap-[3px]" data-kapsul-orang>
-      {tampil.map((k) => (
-        <Fragment key={k.kunci}>{k.isi}</Fragment>
-      ))}
-      {lebih.length > 0 && (
-        <KapsulLebih jumlah={lebih.length} sebut={lebih.map((k) => k.sebut).join(', ')} kelas={kelas}>
-          {lebih.map((k) => (
-            <Fragment key={k.kunci}>{k.isi}</Fragment>
-          ))}
-        </KapsulLebih>
       )}
     </div>
   );

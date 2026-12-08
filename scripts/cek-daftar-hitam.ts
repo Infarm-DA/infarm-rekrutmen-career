@@ -7,7 +7,6 @@
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { susunKapsul } from '../src/lib/kapsul-orang';
 import {
   cocokkan,
   hitungBerlakuSampai,
@@ -127,18 +126,6 @@ console.log('\nIstilah Blacklist (K1)');
   benar('Detail kandidat menulis cocok lewat apa', readFileSync('src/app/hrd/lamaran/DetailKandidat.tsx', 'utf8').includes('>{it.daftarHitam}<'));
   benar('kotak kuning: "(cocok …)" dibuang', readFileSync('src/app/hrd/_ui/TebalBlacklist.tsx', 'utf8').includes('cocok [^)]*'));
   benar('deretan kapsul boleh turun baris', /flex flex-wrap[^"]*" data-kapsul-orang/.test(ss));
-  // Plan B (7 Desember 2026): paling banyak 2 kapsul + "+N", BLACKLIST selalu pertama.
-  const K = (...k: string[]) => {
-    const r = susunKapsul(k.map((kunci) => ({ kunci })));
-    return `${r.tampil.map((x) => x.kunci).join(',')}|${r.lebih.map((x) => x.kunci).join(',')}`;
-  };
-  benar('kapsul 0/1/2: semua tampil tanpa "+N"', K() === '|' && K('pernah') === 'pernah|' && K('ganda', 'pernah') === 'ganda,pernah|');
-  benar('kapsul 3: dua tampil, +1', K('blacklist', 'ganda', 'pernah') === 'blacklist,ganda|pernah');
-  benar('BLACKLIST pertama, lalu ganda/pernah, lalu yang lain menurut urutan lamanya', K('lain2', 'lain1', 'pernah', 'ganda', 'blacklist') === 'blacklist,pernah|ganda,lain2,lain1');
-  benar('kapsul tidak pernah lebih dari 2 (0–8 jenis)', Array.from({ length: 9 }, (_, n) => susunKapsul(Array.from({ length: n }, (_, i) => ({ kunci: `k${i}` })))).every((r, n) => r.tampil.length === Math.min(n, 2) && r.tampil.length + r.lebih.length === n));
-  benar('baris tabel memakai susunKapsul() dan KapsulLebih', ss.includes('susunKapsul(semua)') && ss.includes('<KapsulLebih') && ss.split('{tampil.map').length === 2);
-  const kl2 = readFileSync('src/app/hrd/lamaran/KapsulLebih.tsx', 'utf8');
-  benar('"+N": klik tidak merambat ke baris, Esc & klik di luar menutup', kl2.includes('e.stopPropagation()') && kl2.includes("'Escape'") && kl2.includes("'pointerdown'") && kl2.includes('createPortal('));
   benar('label "Hanya admin" hilang dari centang, menu ⋯, dan Detail kandidat', !['src/app/hrd/_ui/JendelaKeluar.tsx', 'src/app/hrd/_ui/JendelaDaftarHitam.tsx', 'src/app/hrd/lamaran/useLamaranList.tsx', 'src/app/hrd/lamaran/DetailKandidat.tsx'].some((p) => /Hanya admin/i.test(readFileSync(p, 'utf8'))));
   const kandidat = semua.filter((p) => /^src\/app\/(t|s|u)\//.test(p) && /blacklist|daftar hitam/i.test(readFileSync(p, 'utf8')));
   benar('halaman kandidat /t /s /u tidak pernah menyebut istilah ini', kandidat.length === 0);

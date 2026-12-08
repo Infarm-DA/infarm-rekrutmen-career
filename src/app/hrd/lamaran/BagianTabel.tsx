@@ -17,7 +17,7 @@ import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 import { pasangTautan } from '@/lib/naskah-undangan';
 import { isiTemplateKiriman } from '@/lib/template-kiriman';
 import type { HasilKirim } from './tipe-lamaran';
-import { KapsulOrang, SelStatus, susunStatus } from './SelStatus';
+import { adaKapsulOrang, KapsulOrang, SelStatus, susunStatus } from './SelStatus';
 import { KonteksLamaran } from './useLamaranList';
 import { Lampiran, samakan, usulanPosisi, waktuDibuka } from './bantu-baris';
 import { MASSAL_TAB, statusLabel } from './aturan-baris';
@@ -309,6 +309,11 @@ export function gambarBagianTabel(k: KonteksLamaran) {
         const adaPanel =
           tolakFor === it.id ||
           waFor === it.id;
+        const berkapsul = adaKapsulOrang(it);
+        const latar =
+          sorotAktif === it.id ? 'bg-amber-50' : pilih.includes(it.id) ? KELAS_TABEL.terpilih : 'bg-white hover:bg-zinc-50';
+        // Baris + strip kapsulnya terbaca SATU kandidat: latarnya ikut bersama saat disorot.
+        const sorotBersama = sorotAktif !== it.id && !pilih.includes(it.id);
 
         return (
           <Fragment key={it.id}>
@@ -316,12 +321,13 @@ export function gambarBagianTabel(k: KonteksLamaran) {
                 2026) — yang akan terkena tindakan massal terbaca sekilas. */}
             <tr
               id={`lamaran-${it.id}`}
-              className={`h-[78px] align-top transition-colors duration-700 ${
-                sorotAktif === it.id
-                  ? 'bg-amber-50 shadow-[inset_0_0_0_2px_theme(colors.amber.300)]'
-                  : pilih.includes(it.id)
-                    ? KELAS_TABEL.terpilih
-                    : 'bg-white hover:bg-zinc-50'
+              className={`align-top transition-colors duration-700 ${latar} ${
+                sorotAktif === it.id ? 'shadow-[inset_0_0_0_2px_theme(colors.amber.300)]' : ''
+              } ${
+                // Tanpa garis di antara baris dan strip kapsulnya.
+                berkapsul
+                  ? `h-[58px] [&>td]:border-b-0 [&>td]:pb-1 ${sorotBersama ? '[&:has(+tr:hover)]:bg-zinc-50' : ''}`
+                  : 'h-[78px]'
               }`}
             >
               {/* Kolom centang selalu ada walau tabnya tidak punya tindakan
@@ -385,15 +391,14 @@ export function gambarBagianTabel(k: KonteksLamaran) {
                   {/* Alamat dan nomor SATU baris (21 Oktober 2026): baris tabel
                       paling tinggi dua baris. Utuhnya di tooltip dan Rincian.
                       Kapsul "Lamaran ganda" / "Pernah melamar …" (R-01, 27 Nov 2026,
-                      menggantikan keping ⧉) di baris SENDIRI di bawahnya dan boleh turun
-                      (7 Desember 2026, keputusan pemilik): dulu sebaris email, terpotong. */}
+                      menggantikan keping ⧉) di strip selebar tabel di bawah baris ini
+                      (8 Desember 2026, keputusan pemilik): di kolom ini terpotong. */}
                   <p className="flex min-w-0 items-center text-meta text-tinta-redup">
                     <span className="truncate" title={[it.applicantEmail, it.phone].filter(Boolean).join(' · ')}>
                       {it.applicantEmail}
                       {it.phone && <> · {it.phone}</>}
                     </span>
                   </p>
-                  <KapsulOrang it={it} buka={() => setRincianFor(it.id)} lompat={(id) => router.push(alamatKe(id, it.tab))} />
                 </div>
               </td>
 
@@ -667,6 +672,17 @@ export function gambarBagianTabel(k: KonteksLamaran) {
                 })()}
               </td>
             </tr>
+
+            {/* STRIP KAPSUL (8 Desember 2026, keputusan pemilik) — BLACKLIST · Lamaran ganda ·
+                Pernah melamar, semuanya satu baris melewati kolom; hanya kalau ada isinya. */}
+            {berkapsul && (
+              <tr data-strip-kapsul className={`align-top transition-colors duration-700 ${latar} ${sorotBersama ? '[tr:hover+&]:bg-zinc-50' : ''}`}>
+                <td className="border-b border-zinc-100" />
+                <td colSpan={kolomTab(tab).length - 1} className="border-b border-zinc-100 px-3 pb-3 pt-0.5">
+                  <KapsulOrang it={it} buka={() => setRincianFor(it.id)} lompat={(id) => router.push(alamatKe(id, it.tab))} />
+                </td>
+              </tr>
+            )}
 
             {/* BARIS PANEL — selebar tabel, dan hanya digambar kalau memang
                 ada isinya.
