@@ -125,7 +125,14 @@ console.log('\nIstilah Blacklist (K1)');
   benar('kapsul = BLACKLIST saja, keterangan cocok di title', ss.includes('title={`${it.daftarHitam}. Hanya peringatan') && !ss.includes('>{it.daftarHitam}<') && !ss.includes('TebalBlacklist'));
   benar('Detail kandidat menulis cocok lewat apa', readFileSync('src/app/hrd/lamaran/DetailKandidat.tsx', 'utf8').includes('>{it.daftarHitam}<'));
   benar('kotak kuning: "(cocok …)" dibuang', readFileSync('src/app/hrd/_ui/TebalBlacklist.tsx', 'utf8').includes('cocok [^)]*'));
-  benar('deretan kapsul boleh turun baris', /flex flex-wrap[^"]*" data-kapsul-orang/.test(ss));
+  // 8 Desember 2026: strip satu baris selebar tabel di bawah kandidat — semua kapsul tampil, BLACKLIST pertama.
+  const bt = readFileSync('src/app/hrd/lamaran/BagianTabel.tsx', 'utf8');
+  benar('kapsul satu baris, tidak dilipat', /flex w-max[^"]*" data-kapsul-orang/.test(ss));
+  benar('strip selebar tabel, hanya untuk yang berkapsul', bt.includes('{berkapsul && (') && bt.includes('colSpan={kolomTab(tab).length - 1}') && bt.split('<KapsulOrang').length === 2);
+  benar('BLACKLIST pertama, lalu Lamaran ganda, lalu Pernah melamar', (() => {
+    const u = ['{it.daftarHitam && (', '{ganda && (', '{it.pernahMelamar && ('].map((x) => ss.indexOf(x));
+    return u[0] > 0 && u[0] < u[1] && u[1] < u[2];
+  })());
   benar('label "Hanya admin" hilang dari centang, menu ⋯, dan Detail kandidat', !['src/app/hrd/_ui/JendelaKeluar.tsx', 'src/app/hrd/_ui/JendelaDaftarHitam.tsx', 'src/app/hrd/lamaran/useLamaranList.tsx', 'src/app/hrd/lamaran/DetailKandidat.tsx'].some((p) => /Hanya admin/i.test(readFileSync(p, 'utf8'))));
   const kandidat = semua.filter((p) => /^src\/app\/(t|s|u)\//.test(p) && /blacklist|daftar hitam/i.test(readFileSync(p, 'utf8')));
   benar('halaman kandidat /t /s /u tidak pernah menyebut istilah ini', kandidat.length === 0);

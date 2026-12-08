@@ -2708,7 +2708,7 @@ console.log('\nTombol yang dibuang dari tab Psikotes & Tes teknis (9h butir 2):'
   const thead = ll.slice(ll.indexOf('<thead className="sticky top-0 z-10">'), ll.indexOf('</thead>'));
   sesuai('tabel pakem: kepala kolom = jumlah kolom kerangka', (thead.match(/<th scope="col"/g) ?? []).length, KOLOM_PAKEM.length);
   sesuai('tabel pakem: kepala tidak bersyarat tab', /\{\s*\w+\s*&&\s*\(\s*<th/.test(thead), false);
-  const aBaris = ll.indexOf('className={`h-[78px] align-top transition-colors');
+  const aBaris = ll.indexOf('className={`align-top transition-colors');
   const baris = ll.slice(aBaris, ll.indexOf('</tr>', aBaris));
   sesuai('tabel pakem: satu baris = satu <td> per kolom kerangka', (baris.match(/<td\b/g) ?? []).length, KOLOM_PAKEM.length);
   sesuai('tabel pakem: centang selalu ada (mati di tab tanpa aksi massal)', baris.includes('disabled={MASSAL_TAB[it.tab].length === 0}'), true);
