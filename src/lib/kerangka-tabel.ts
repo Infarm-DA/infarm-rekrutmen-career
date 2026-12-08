@@ -63,12 +63,33 @@ export function lebarCss(k: { lebar: number; melebar: boolean }): string {
  * kolom itu (cara kirim "Template WA" / "Form" + tanggal & jam dikirim) ada di baris kedua
  * kolom Status (`susunStatus()`). Tab lain tidak berubah.
  */
-export const TAB_TANPA_KHUSUS: readonly TabLamaran[] = ['LOLOS_CV'];
+export const TAB_TANPA_KHUSUS: readonly TabLamaran[] = ['LOLOS_CV', 'BELUM_SCREENING'];
+/**
+ * PENGECUALIAN KEDUA (8 Desember 2026, keputusan pemilik): tab yang lencana Status-nya
+ * cuma mengulang nama tab TANPA kolom Status. Inbox juga tanpa kolom Sumber (asal lamaran
+ * ada di Detail kandidat, tanggalnya di kolom Diterima). Peringatan kecil yang dulu di
+ * Status (Cek nama, nomor sama, data berbeda) pindah ke strip di bawah barisnya. Lebar
+ * yang dibuang dibagi ke kolom yang tersisa — jumlahnya tetap.
+ */
+export const TAB_TANPA_STATUS: readonly TabLamaran[] = ['BELUM_SCREENING', 'CADANGAN', 'MENGUNDURKAN_DIRI', 'TIDAK_LOLOS'];
+const TAMBAH_TANPA_STATUS: Partial<Record<TabLamaran, Partial<Record<KunciKolom, number>>>> = {
+  // Status 246 + Sumber 186 = 432. Pelamar tidak ditambah banyak: ia menempel saat digulir.
+  BELUM_SCREENING: { pelamar: 106, posisi: 186, cv: 140 },
+  CADANGAN: { pelamar: 82, khusus: 82, posisi: 82 },
+  MENGUNDURKAN_DIRI: { pelamar: 82, khusus: 82, posisi: 82 },
+  TIDAK_LOLOS: { pelamar: 82, khusus: 82, posisi: 82 },
+};
 const LEBAR_KHUSUS = KOLOM_PAKEM.find((k) => k.kunci === 'khusus')!.lebar;
 /** Bagian kolom khusus yang diberikan ke Status; sisanya ke Posisi. */
 export const TAMBAH_STATUS_TANPA_KHUSUS = 86;
 export type KolomTabel = { kunci: KunciKolom; lebar: number; melebar: boolean };
 export function kolomTab(tab: TabLamaran): readonly KolomTabel[] {
+  if (TAB_TANPA_STATUS.includes(tab)) {
+    return KOLOM_PAKEM.filter((k) => k.kunci !== 'status' && !(k.kunci === 'khusus' && TAB_TANPA_KHUSUS.includes(tab))).map((k) => ({
+      ...k,
+      lebar: k.lebar + (TAMBAH_TANPA_STATUS[tab]?.[k.kunci] ?? 0),
+    }));
+  }
   if (!TAB_TANPA_KHUSUS.includes(tab)) return KOLOM_PAKEM;
   return KOLOM_PAKEM.filter((k) => k.kunci !== 'khusus').map((k) =>
     k.kunci === 'status'

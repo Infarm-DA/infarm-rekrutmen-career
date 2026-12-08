@@ -7,7 +7,7 @@ import { JARAK, lebarLencana, susunPenanda, type Penanda } from '@/lib/penanda-s
 import { alasanCekNama, perluCekNama } from '@/lib/cek-nama';
 import { type KeadaanInterview } from '@/lib/tahap';
 import { tabLamaranLabel } from '@/lib/labels';
-import { tambahLebarStatus } from '@/lib/kerangka-tabel';
+import { TAB_TANPA_STATUS, tambahLebarStatus } from '@/lib/kerangka-tabel';
 import { Lencana } from '../_ui/Lencana';
 import { keadaanSesudahTes, statusLabel } from './aturan-baris';
 import type { LamaranItem } from './tipe-lamaran';
@@ -324,15 +324,35 @@ export function sebutLamaranLain(l: LamaranLain): string {
  *  - cokelat muda "Pernah melamar … lalu": lamaran sebelumnya di posisi apa pun →
  *    Detail kandidat.
  */
+/**
+ * Peringatan kecil tab TANPA kolom Status (8 Desember 2026) — digambar di strip. Kosong di
+ * tab lain: di sana sudah ada di kolom Status.
+ */
+export function penandaStrip(tab: LamaranItem['tab'], s: SusunanSel): Penanda[] {
+  if (!TAB_TANPA_STATUS.includes(tab)) return [];
+  return [...s.tetap2, ...s.penanda.baris1, ...s.penanda.baris2, ...s.penanda.lebih];
+}
+
 /** Punya kapsul = barisnya diberi strip di bawahnya (`BagianTabel`). */
 export function adaKapsulOrang(it: LamaranItem): boolean {
   return it.ganda.pasangan.length > 0 || Boolean(it.pernahMelamar) || Boolean(it.daftarHitam);
 }
 
-export function KapsulOrang({ it, buka, lompat }: { it: LamaranItem; buka: () => void; lompat: (id: string) => void }) {
+export function KapsulOrang({
+  it,
+  penanda,
+  buka,
+  lompat,
+}: {
+  it: LamaranItem;
+  /** `penandaStrip()` — sesudah kapsul orangnya. */
+  penanda: readonly Penanda[];
+  buka: () => void;
+  lompat: (id: string) => void;
+}) {
   const { pasangan, lebihMaju } = it.ganda;
   const ganda = pasangan.length > 0;
-  if (!adaKapsulOrang(it)) return null;
+  if (!adaKapsulOrang(it) && penanda.length === 0) return null;
   const kelas = 'inline-flex max-w-full shrink-0 items-center whitespace-nowrap rounded-full px-2 py-px text-[11.5px] font-semibold transition';
   const daftar = pasangan.map((l) => `• ${sebutLamaranLain(l)}`).join('\n');
   const arah = lebihMaju
@@ -375,6 +395,11 @@ export function KapsulOrang({ it, buka, lompat }: { it: LamaranItem; buka: () =>
           {it.pernahMelamar.bunyi}
         </button>
       )}
+      {penanda.map((p) => (
+        <span key={p.kunci} className={`${kelas} ${p.kelas}`} title={p.judul} data-penanda-strip>
+          {p.teks}
+        </span>
+      ))}
     </div>
   );
 }

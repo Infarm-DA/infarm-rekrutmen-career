@@ -56,7 +56,7 @@ import {
 } from '../src/lib/tahap';
 import { tabLamaranLabel } from '../src/lib/labels';
 import { bolehHapusTidakHadir, bolehHasilInterview, bolehPindahOffering, bolehTandaiTidakHadir, bolehTolakTawaran, mundurLewatTolakTawaran, type DasarAksiInterview } from '../src/lib/interview-aksi';
-import { isiKolomKhusus, JUDUL_KHUSUS, KOLOM_PAKEM, kolomTab, LEBAR_DASAR, TAB_TANPA_KHUSUS, TINGGI_BARIS, TINGGI_BILAH, type BahanKolomKhusus } from '../src/lib/kerangka-tabel';
+import { isiKolomKhusus, JUDUL_KHUSUS, KOLOM_PAKEM, kolomTab, LEBAR_DASAR, TAB_TANPA_KHUSUS, TAB_TANPA_STATUS, TINGGI_BARIS, TINGGI_BILAH, type BahanKolomKhusus } from '../src/lib/kerangka-tabel';
 import { dasarTidakLolos } from '../src/lib/hitung-tab';
 import { bolehKirimTesTeknisLama, bolehTambahTesTeknis, bunyiUndanganTesTeknis, linkBaruBerbunyiTesTeknis, tesTeknisLamaMenungguKeputusan, tinggalTesTeknis, undanganSesudahTesTeknis } from '../src/lib/alur-gabung';
 import { readFileSync } from './_baca-sumber';
@@ -2723,7 +2723,14 @@ console.log('\nTombol yang dibuang dari tab Psikotes & Tes teknis (9h butir 2):'
   sesuai('Lolos CV: Posisi = 140 + 100', lc.find((k) => k.kunci === 'posisi')?.lebar, 240);
   sesuai('Lolos CV: "Template prescreening belum ada" di Status, bukan di Posisi', ll.includes("teks: 'Template prescreening belum ada'") && !ll.includes('>template prescreening belum ada<'), true);
   sesuai('Lolos CV: lebar tabel tetap 1375', lc.reduce((n, k) => n + k.lebar, 0), LEBAR_DASAR);
-  sesuai('hanya Lolos CV yang dikecualikan', TAB_TANPA_KHUSUS.join(), 'LOLOS_CV');
+  // 8 Desember 2026 (keputusan pemilik): Inbox tanpa Status & Sumber; tab tertutup tanpa Status.
+  sesuai('tanpa kolom khusus: Lolos CV & Inbox saja', TAB_TANPA_KHUSUS.join(), 'LOLOS_CV,BELUM_SCREENING');
+  sesuai('tanpa kolom Status: Inbox & tiga tab tertutup saja', TAB_TANPA_STATUS.join(), 'BELUM_SCREENING,CADANGAN,MENGUNDURKAN_DIRI,TIDAK_LOLOS');
+  sesuai('Inbox: tanpa Status & Sumber', kolomTab('BELUM_SCREENING').map((k) => k.kunci).join(), 'pilih,pelamar,posisi,diterima,cv,tindakan');
+  for (const t of ['CADANGAN', 'MENGUNDURKAN_DIRI', 'TIDAK_LOLOS'] as const) sesuai(t + ': tanpa Status, kolom alasan/tahap tetap', kolomTab(t).map((k) => k.kunci).join(), 'pilih,pelamar,khusus,posisi,diterima,cv,tindakan');
+  for (const t of [...TAB_PERJALANAN, ...TAB_TERTUTUP] as TabLamaran[]) sesuai('lebar tabel tetap: ' + t, kolomTab(t).reduce((n, k) => n + k.lebar, 0), LEBAR_DASAR);
+  for (const t of ['PSIKOTES', 'INTERVIEW', 'OFFERING', 'BERGABUNG'] as const) sesuai(t + ': Status & kolom khusus tetap', kolomTab(t) === KOLOM_PAKEM, true);
+  sesuai('peringatan tab tanpa Status pindah ke strip', ll.includes('penandaStrip(it.tab, status)') && ll.includes('penanda={penanda}'), true);
   sesuai('tab lain memakai kerangka pakem apa adanya', kolomTab('PSIKOTES') === KOLOM_PAKEM, true);
   sesuai('Lolos CV: cara kirim + tanggal pindah ke baris 2 Status', ll.includes("if (!sub && it.tab === 'LOLOS_CV' && it.khusus.baris1 !== 'Belum dikirim') {"), true);
   sesuai('tabel pakem: tinggi area tabel tetap + ruang scrollbar', ll.includes('h-[669px] overflow-auto [container-type:inline-size] [scrollbar-gutter:stable]'), true);

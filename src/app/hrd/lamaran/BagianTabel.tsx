@@ -7,7 +7,7 @@ import { tabLamaranLabel } from '@/lib/labels';
 import { naskahScreeningWa } from '@/lib/whatsapp';
 import { sebutanPosisi, tandaLowonganTutup } from '@/lib/lowongan';
 import { kelasTombol } from '../_ui/Tombol';
-import { JUDUL_KHUSUS, LEBAR_TABEL_CSS, kolomTab, lebarCss, TAB_TANPA_KHUSUS } from '@/lib/kerangka-tabel';
+import { JUDUL_KHUSUS, LEBAR_TABEL_CSS, kolomTab, lebarCss, TAB_TANPA_KHUSUS, TAB_TANPA_STATUS } from '@/lib/kerangka-tabel';
 import { Lencana } from '../_ui/Lencana';
 import { KELAS_KARTU } from '../_ui/Kartu';
 import { KELAS_TABEL } from '../_ui/Tabel';
@@ -17,7 +17,7 @@ import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 import { pasangTautan } from '@/lib/naskah-undangan';
 import { isiTemplateKiriman } from '@/lib/template-kiriman';
 import type { HasilKirim } from './tipe-lamaran';
-import { adaKapsulOrang, KapsulOrang, SelStatus, susunStatus } from './SelStatus';
+import { adaKapsulOrang, KapsulOrang, penandaStrip, SelStatus, susunStatus } from './SelStatus';
 import { KonteksLamaran } from './useLamaranList';
 import { Lampiran, samakan, usulanPosisi, waktuDibuka } from './bantu-baris';
 import { MASSAL_TAB, statusLabel } from './aturan-baris';
@@ -189,7 +189,7 @@ export function gambarBagianTabel(k: KonteksLamaran) {
               />
             </th>
             <th scope="col" className={`${KELAS_TABEL.kepalaPakem} sm:sticky sm:left-[44px] z-20`}>Pelamar</th>
-            <th scope="col" className={KELAS_TABEL.kepalaPakem}>Status</th>
+            {TAB_TANPA_STATUS.includes(tab) ? null : <th scope="col" className={KELAS_TABEL.kepalaPakem}>Status</th>}
             {TAB_TANPA_KHUSUS.includes(tab) ? null : (
             <th scope="col" className={`${KELAS_TABEL.kepalaPakem} truncate`}>
               {JUDUL_KHUSUS[tab]}
@@ -309,7 +309,21 @@ export function gambarBagianTabel(k: KonteksLamaran) {
         const adaPanel =
           tolakFor === it.id ||
           waFor === it.id;
-        const berkapsul = adaKapsulOrang(it);
+        const status = susunStatus(
+          it,
+          beda,
+          sekarangMs,
+          baruTerkirim.has(it.id),
+          // Lowongan mode WhatsApp yang memasang prescreening tapi belum punya
+          // template (H7b): kandidatnya TERTAHAN di Lolos CV, dan yang menahannya
+          // perlu terbaca beserta jalan keluarnya. Sejak 27 Nov 2026 di kolom
+          // Status (baris 2) — di kolom Posisi yang sempit ia terpotong.
+          it.tab === 'LOLOS_CV' && it.keadaan === 'BELUM_DIKIRIM' && lowonganTerpetakan?.templatePrescreeningKurang
+            ? `/hrd/template-pesan?tab=prescreening&lowongan=${encodeURIComponent(lowonganTerpetakan.id)}`
+            : null,
+        );
+        const penanda = penandaStrip(it.tab, status);
+        const berkapsul = adaKapsulOrang(it) || penanda.length > 0;
         const latar =
           sorotAktif === it.id ? 'bg-amber-50' : pilih.includes(it.id) ? KELAS_TABEL.terpilih : 'bg-white hover:bg-zinc-50';
         // Baris + strip kapsulnya terbaca SATU kandidat: latarnya ikut bersama saat disorot.
@@ -408,23 +422,11 @@ export function gambarBagianTabel(k: KonteksLamaran) {
                   tidak muat dikumpulkan di "+N" bertooltip, bukan terpotong
                   diam-diam (dulu "Diam N hari", "Cek nama", dan "Penilaian
                   berubah" hilang tanpa tanda). */}
+              {TAB_TANPA_STATUS.includes(it.tab) ? null : (
               <td className={`${KELAS_TABEL.selPakem} overflow-hidden`}>
-                <SelStatus
-                  s={susunStatus(
-                    it,
-                    beda,
-                    sekarangMs,
-                    baruTerkirim.has(it.id),
-                    // Lowongan mode WhatsApp yang memasang prescreening tapi belum punya
-                    // template (H7b): kandidatnya TERTAHAN di Lolos CV, dan yang menahannya
-                    // perlu terbaca beserta jalan keluarnya. Sejak 27 Nov 2026 di kolom
-                    // Status (baris 2) — di kolom Posisi yang sempit ia terpotong.
-                    it.tab === 'LOLOS_CV' && it.keadaan === 'BELUM_DIKIRIM' && lowonganTerpetakan?.templatePrescreeningKurang
-                      ? `/hrd/template-pesan?tab=prescreening&lowongan=${encodeURIComponent(lowonganTerpetakan.id)}`
-                      : null,
-                  )}
-                />
+                <SelStatus s={status} />
               </td>
+              )}
               {/* KOLOM KHUSUS TAB (tabel pakem 9j) — slot dan lebar yang sama di
                   semua tab; isinya dihitung server (`isiKolomKhusus()`): Sumber ·
                   Prescreening · Progres tes · Jadwal interview · Penawaran ·
@@ -679,7 +681,7 @@ export function gambarBagianTabel(k: KonteksLamaran) {
               <tr data-strip-kapsul className={`align-top transition-colors duration-700 ${latar} ${sorotBersama ? '[tr:hover+&]:bg-zinc-50' : ''}`}>
                 <td className="border-b border-zinc-100" />
                 <td colSpan={kolomTab(tab).length - 1} className="border-b border-zinc-100 px-3 pb-3 pt-0.5">
-                  <KapsulOrang it={it} buka={() => setRincianFor(it.id)} lompat={(id) => router.push(alamatKe(id, it.tab))} />
+                  <KapsulOrang it={it} penanda={penanda} buka={() => setRincianFor(it.id)} lompat={(id) => router.push(alamatKe(id, it.tab))} />
                 </td>
               </tr>
             )}
