@@ -23,6 +23,8 @@
 # Butuh Preview untuk satu branch? Tambahkan namanya di pola `main` di bawah.
 # Ref kosong (deploy lewat CLI, bukan Git) tetap BUILD.
 #
+# 10 Desember 2026: build ulang Preview supaya AI_KUNCI_ENKRIPSI yang baru berlaku.
+#
 # interview-ringkas sempat di-build untuk uji Preview rilis 1 + 2 (6-26 November
 # 2026), lalu dikeluarkan lagi 26 November 2026 (P8 rencana hari rilis), sebelum
 # merge ke main. kandidat-dashboard-preview sudah dikeluarkan 24 November 2026.
