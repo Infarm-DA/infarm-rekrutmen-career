@@ -263,7 +263,7 @@ export function isiKolomKhusus(
       const j = b.jadwal;
       if (!j?.pada) return isi('—');
       // Jenis yang tidak tercatat TIDAK ditebak (jawaban benturan 4): lokasinya saja.
-      const jenis = j.jenis === 'ONLINE' ? 'Online' : j.jenis === 'OFFLINE' ? 'Offline' : null;
+      const jenis = j.jenis === 'ONLINE' ? 'Online' : j.jenis === 'OFFLINE' ? 'Tatap muka' : null;
       const sub = [jenis, j.lokasi?.trim() || null].filter(Boolean).join(' · ') || null;
       return isi(`${tanggalJam(j.pada)} WIB`, sub, sub);
     }

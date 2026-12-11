@@ -47,7 +47,7 @@ export const PENANDA_TEMPLATE = [
   { kunci: 'nama', keterangan: 'Nama kandidat' },
   { kunci: 'posisi', keterangan: 'Posisi yang dilamar' },
   { kunci: 'tanggal', keterangan: 'Hari & tanggal interview, mis. Senin, 28 September 2026' },
-  { kunci: 'jam', keterangan: 'Jam mulai, mis. 08.00 - Selesai' },
+  { kunci: 'jam', keterangan: 'Jam mulai, mis. 08.00 WIB – selesai' },
   { kunci: 'lokasi', keterangan: 'Tempat atau link rapat daring' },
   { kunci: 'link_formulir', keterangan: 'Link formulir data diri kandidat — wajib' },
   { kunci: 'batas_formulir', keterangan: 'Batas mengisi formulir, mis. 12 November 2026' },
@@ -119,7 +119,9 @@ export type DataTemplate = Partial<Record<KunciPenanda, string | null>>;
  */
 export function isiTemplate(isi: string, data: DataTemplate): { teks: string; kosong: string[] } {
   const kosong = new Set<string>();
-  const teks = isi.replace(POLA_PENANDA, (_, kunci: string) => {
+  // Template lama yang menulis "{{jam}} WIB" tidak membuat "WIB" ganda — nilai
+  // {{jam}} sudah memuatnya sejak 9 Desember 2026.
+  const teks = isi.replace(/{{jam}}[ 	]*WIB/g, '{{jam}}').replace(POLA_PENANDA, (_, kunci: string) => {
     const nilai = data[kunci as KunciPenanda];
     if (nilai == null || nilai.trim() === '') {
       kosong.add(kunci);
@@ -160,7 +162,9 @@ export function jamWib(d: Date): string {
     hour12: false,
     timeZone: 'Asia/Jakarta',
   }).format(d);
-  return `${j.replace(':', '.')} - Selesai`;
+  // "WIB" ikut sejak review HRD 9 Desember 2026: kandidat di luar Jawa membaca
+  // jam tanpa zona sebagai jam setempat.
+  return `${j.replace(':', '.')} WIB – selesai`;
 }
 
 /**

@@ -118,7 +118,7 @@ console.log('\n== Boleh kirim atau tidak ==');
   benar('tidak ada apa-apa: ditolak', !kosong.boleh);
   benar(
     'alasannya menyebut keduanya',
-    !kosong.boleh && kosong.alasan.includes('ujian tulisnya belum dijawab'),
+    !kosong.boleh && kosong.alasan.includes('tes teknisnya belum dijawab'),
   );
 
   const ada = bolehKirimHasil({ hasilTes: SATU_TES, ujianDijawab: false });
@@ -268,7 +268,7 @@ console.log('\n== Peringatan ipsatif ==');
 console.log('\n== Sebutan bagian ==');
 {
   sama('psikotes', LABEL_BAGIAN.PSIKOTES, 'Hasil psikotes');
-  sama('ujian', LABEL_BAGIAN.UJIAN, 'Jawaban ujian tulis');
+  sama('ujian', LABEL_BAGIAN.UJIAN, 'Jawaban tes teknis');
   sama('prescreening', LABEL_BAGIAN.PRESCREENING, 'Keputusan prescreening');
 }
 

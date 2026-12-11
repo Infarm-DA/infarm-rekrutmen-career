@@ -57,7 +57,7 @@ export async function LamaProses({
       kanan={
         <>
           <Link href={alamat(!sertakanUji)} className="text-isi font-medium text-brand-700">
-            {sertakanUji ? 'Sembunyikan data uji' : `Sertakan data uji (${ujiDisaring})`}
+            {sertakanUji ? 'Sembunyikan data uji' : `Sertakan data uji (${ujiDisaring} lamaran)`}
           </Link>
           {admin && (
             <a href={unduh} className={kelasTombol('utama')} download>
@@ -97,7 +97,11 @@ export async function LamaProses({
       <div className={`${KELAS_KARTU_HALAMAN} mt-3 max-h-[560px] overflow-auto`}>
         {baris.length === 0 ? (
           <p className="m-0 p-6 text-isi text-jendela-abu">
-            Tidak ada lamaran masuk dalam periode ini{!sertakanUji && ujiDisaring > 0 ? ` (selain ${ujiDisaring} data uji yang disaring)` : ''}.
+            {/* Review HRD 10 Desember 2026: laporan yang kosong KARENA semuanya data uji
+                (staging) menyebut sebabnya dan jalan keluarnya, bukan "tidak ada lamaran". */}
+            {!sertakanUji && ujiDisaring > 0
+              ? `Semua ${ujiDisaring} lamaran di periode ini terhitung data uji, jadi laporannya kosong. Pilih "Sertakan data uji" di atas untuk melihatnya.`
+              : 'Tidak ada lamaran masuk dalam periode ini.'}
           </p>
         ) : (
           // Tanpa gulir ke samping (permintaan pemilik 23 November 2026): teks digabung per kolom —

@@ -151,6 +151,11 @@ export const KALIMAT_BATAS_TES_TEKNIS =
   'Selesaikan sebelum masa berlaku link habis. Jawaban tersimpan otomatis selama Anda mengetik, dan hanya bisa dikirim satu kali.';
 const KAKI_TES_TEKNIS = 'Ada pertanyaan? Balas pesan undangan psikotes dari tim rekrutmen.';
 
+/** Jam WIB untuk "Tersimpan · 10.31". */
+function jamSimpan(): string {
+  return new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }).format(new Date());
+}
+
 export default function FormScreeningKandidat({
   token,
   naskah,
@@ -333,25 +338,75 @@ export default function FormScreeningKandidat({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ aksi: 'SIMPAN_SEMENTARA', langkah: ke, isian }),
       });
-      setSimpanKabar(res.ok ? 'Isian tersimpan sementara.' : 'Isian belum tersimpan sementara. Jangan tutup halaman ini.');
+      if (tesTeknis) {
+        setSimpanKabar(res.ok ? `Tersimpan · ${jamSimpan()}` : 'Belum tersimpan. Jangan tutup halaman ini.');
+        if (res.ok) setKotor(false);
+      } else {
+        setSimpanKabar(res.ok ? 'Isian tersimpan sementara.' : 'Isian belum tersimpan sementara. Jangan tutup halaman ini.');
+      }
     } catch {
       setSimpanKabar('Isian belum tersimpan sementara. Jangan tutup halaman ini.');
     }
   }
 
-  // Tes teknis disimpan sementara otomatis, 2,5 detik setelah ketikan terakhir
-  // (9i butir 18) — tanpa langkah, jadi tanpa tombol Lanjut yang memicunya.
-  const isianAwalRef = useRef(true);
+  // Tes teknis disimpan sementara otomatis (9i butir 18) — tanpa langkah, jadi
+  // tanpa tombol Lanjut yang memicunya. Review HRD 9 Desember 2026: jedanya dulu
+  // 2,5 detik dan ketikan di jeda itu HILANG kalau halaman ditutup, tanpa tanda
+  // apa pun. Sekarang 1 detik, disimpan sekali lagi saat halaman ditinggal
+  // (`keepalive`), peramban bertanya dulu kalau ada yang belum tersimpan, dan
+  // keadaannya ditulis dengan kata.
+  // Dibandingkan ISINYA dengan isian saat halaman dibuka, bukan "lewati render
+  // pertama": efek dijalankan dua kali di StrictMode, dan isian yang terisi dari
+  // lamaran membuat status langsung "Menyimpan…" sebelum kandidat mengetik apa pun
+  // (uji staging 10 Desember 2026). Sekali berubah, setiap perubahan berikutnya disimpan.
+  const isianAwal = useRef<string | null>(null);
+  const sudahBerubah = useRef(false);
+  const [kotor, setKotor] = useState(false);
   useEffect(() => {
     if (!tesTeknis) return;
-    if (isianAwalRef.current) {
-      isianAwalRef.current = false;
-      return;
-    }
-    const t = setTimeout(() => void simpanSementaraKe(0), 2500);
+    const j = JSON.stringify(isian);
+    if (isianAwal.current === null) isianAwal.current = j;
+    if (!sudahBerubah.current && j === isianAwal.current) return;
+    sudahBerubah.current = true;
+    setKotor(true);
+    setSimpanKabar('Belum tersimpan — menyimpan…');
+    const t = setTimeout(() => void simpanSementaraKe(0), 1000);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isian, tesTeknis]);
+  const tinggalRef = useRef<() => void>(() => undefined);
+  tinggalRef.current = () => {
+    if (!tesTeknis || !kotor || selesai) return;
+    void fetch(alamat, {
+      method: 'POST',
+      keepalive: true,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ aksi: 'SIMPAN_SEMENTARA', langkah: 0, isian }),
+    }).catch(() => undefined);
+  };
+  const kotorRef = useRef(false);
+  kotorRef.current = Boolean(tesTeknis && kotor && !selesai);
+  useEffect(() => {
+    if (!tesTeknis) return;
+    const tinggal = () => tinggalRef.current();
+    const sembunyi = () => {
+      if (document.visibilityState === 'hidden') tinggal();
+    };
+    const tanya = (e: BeforeUnloadEvent) => {
+      if (!kotorRef.current) return;
+      tinggal();
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('pagehide', tinggal);
+    window.addEventListener('beforeunload', tanya);
+    document.addEventListener('visibilitychange', sembunyi);
+    return () => {
+      window.removeEventListener('pagehide', tinggal);
+      window.removeEventListener('beforeunload', tanya);
+      document.removeEventListener('visibilitychange', sembunyi);
+    };
+  }, [tesTeknis]);
 
   function pindahLangkah(ke: number) {
     if (ke > langkahKe && !periksaLangkah(langkahKe)) return;
@@ -749,7 +804,7 @@ export default function FormScreeningKandidat({
           )}
 
           {simpanKabar && (langkah.length > 1 || tesTeknis) && (
-            <p className="text-center text-meta text-tinta-redup">{simpanKabar}</p>
+            <p className={`text-center text-meta ${tesTeknis && kotor ? 'text-amber-800' : 'text-tinta-redup'}`}>{simpanKabar}</p>
           )}
 
           {/* "Tidak bersedia" sengaja berupa tautan teks, bukan tombol sebesar
@@ -871,7 +926,7 @@ export function IsiBagian({
           sekenanya adalah bagian yang justru dinilai. */}
       {f.ujian && (
         <p className="rounded-xl border border-brand-200 bg-brand-50 p-3 text-dasar text-brand-800">
-          <strong>Bagian ini ujian tulis.</strong> Jawabannya dibaca langsung oleh tim
+          <strong>Bagian ini tes teknis.</strong> Jawabannya dibaca langsung oleh tim
           rekrutmen, jadi tulis selengkap yang Anda perlukan. Kalau soalnya meminta link
           (portofolio, contoh pekerjaan), pastikan linknya bisa dibuka orang lain.
         </p>

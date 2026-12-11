@@ -28,7 +28,7 @@ import { aturTidakHadir, pindahKeOffering, setHasilInterview, setOnboarding, set
 import { kirimPenolakan, kirimUndanganTest } from '@/lib/mailer';
 import { bacaWaktuWib } from '@/lib/kalender';
 import { catatKirim } from '@/lib/pengiriman';
-import { catatSaluranUndangan, jadwalPernahDikabarkan, kirimUndanganInterview } from '@/lib/undangan-interview';
+import { catatSaluranUndangan, formulirDataDiriDiisi, jadwalPernahDikabarkan, kirimUndanganInterview } from '@/lib/undangan-interview';
 import { siapkanAntreanInterview } from '@/lib/antrean-interview';
 import { periksaTempat } from '@/lib/jadwal-massal';
 import { alamatLainTerkirim, emailKandidat } from '@/lib/profil-kandidat';
@@ -1177,7 +1177,13 @@ export async function POST(req: Request, props: { params: Promise<{ sessionId: s
         // Bagian KIRIMNYA dipisah ke satu fungsi supaya jalur massal memakai
         // yang persis sama. Salinan sepanjang seratus baris pasti menyimpang,
         // dan yang menyimpang di sini adalah isi surat yang diterima pelamar.
-        const lewatWa = kabar === 'WHATSAPP' || (kabar === 'LUAR' && body.formLewat !== 'EMAIL');
+        // "Sudah dikabari di luar aplikasi" mengirim lewat aplikasi HANYA link
+        // formulir data diri. Kalau kandidat sudah mengisinya, tidak ada yang
+        // perlu dikirim (review HRD 9 Desember 2026) — dulu tetap masuk antrean
+        // WhatsApp dan kabarnya berbunyi "Link formulir masuk antrean".
+        const formulirDiisi =
+          kabar === 'LUAR' ? await formulirDataDiriDiisi(params.sessionId) : false;
+        const lewatWa = kabar === 'WHATSAPP' || (kabar === 'LUAR' && body.formLewat !== 'EMAIL' && !formulirDiisi);
         const kirimHasil = await kirimUndanganInterview({
           sessionId: params.sessionId,
           olehId: user.id,
@@ -1190,7 +1196,7 @@ export async function POST(req: Request, props: { params: Promise<{ sessionId: s
           perubahan,
           jadwalLama,
           // null = perilaku lama (dibaca dari sesinya).
-          kirimKeKandidat: kabar === null ? undefined : !lewatWa && kabar !== 'TIDAK',
+          kirimKeKandidat: kabar === null ? undefined : !lewatWa && kabar !== 'TIDAK' && !formulirDiisi,
         });
         // Saluran LUAR dicatat SESUDAH pengiriman: formulir yang ikut lewat email
         // tidak boleh menimpanya jadi "terkirim · Email" (B4).
@@ -1201,7 +1207,8 @@ export async function POST(req: Request, props: { params: Promise<{ sessionId: s
         // 2026) — "Undangan dibuka · WhatsApp" baru tercatat saat dibuka.
         const antrean = lewatWa ? await siapkanAntreanInterview(params.sessionId, user.id) : null;
         if (antrean) note += ' Masuk antrean WhatsApp, belum ada pesan yang dibuka.';
-        payload = { ...payload, email: kirimHasil.email, emailInternal: kirimHasil.emailInternal, antrean };
+        if (formulirDiisi) note += ' Formulir data diri sudah diisi kandidat; tidak ada yang dikirim ke kandidat.';
+        payload = { ...payload, email: kirimHasil.email, emailInternal: kirimHasil.emailInternal, antrean, formulirDiisi };
         break;
       }
 

@@ -60,6 +60,8 @@ export type LamaranItem = {
   tesDimulai: boolean;
   /** Punya keputusan prescreening lewat WhatsApp (baris PRESCREENING_WA) — putaran 6. */
   prescreeningLewatWa: boolean;
+  /** Diloloskan tanpa WhatsApp prescreening pernah dibuka lewat aplikasi (review HRD 9 Desember 2026). */
+  prescreeningWaTanpaBuka: boolean;
   /**
    * Cara prescreening KANDIDAT INI dikirim (20 Oktober 2026, siang); null kalau
    * belum dipetakan. Menentukan tombol "Kirim prescreening" membuka jendela
@@ -198,6 +200,10 @@ export type LamaranItem = {
     offerSalary: number | null;
     offerNote: string | null;
     onboardingStatus: 'SCHEDULED' | 'JOINED' | 'NO_SHOW' | 'CANCELLED' | null;
+    /** "YYYY-MM-DD" — nilai lama untuk jendela Catat masuk kerja. */
+    onboardingPlannedOn: string | null;
+    onboardingJoinedOn: string | null;
+    onboardingNote: string | null;
   } | null;
   /**
    * Penilaian interview dari penilai lewat Lembar Kandidat (Oktober 2026):
@@ -345,3 +351,5 @@ export type HasilKirim =
 export const DICEK = 201;
 /** Posisi 202 — penegasan tingkat 1 di tempat (putaran 6). */
 export const PENEGASAN = 202;
+/** Posisi 203 — jendela "Catat masuk kerja" (review HRD 9 Desember 2026). */
+export const MASUK_KERJA = 203;

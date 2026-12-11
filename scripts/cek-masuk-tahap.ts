@@ -624,10 +624,11 @@ console.log('\nPengaturan → Alasan (3 Desember 2026):');
 {
   const bawaan = gabungAlasan([]);
   // Tanpa baris = daftar sekarang, apa adanya.
-  sama('bawaan Tidak lolos = 3 alasan lama', bawaan.TIDAK_LOLOS.map((a) => [a.kode, a.label, a.labelPendek, a.catatanWajib, a.aktif]), [
+  sama('bawaan Tidak lolos = 3 alasan lama + Tidak hadir interview (10 Des 2026)', bawaan.TIDAK_LOLOS.map((a) => [a.kode, a.label, a.labelPendek, a.catatanWajib, a.aktif]), [
     ['TEKNIS_BELUM_SESUAI', 'Teknis atau pengalaman belum sesuai kebutuhan', 'Teknis/pengalaman', false, true],
     ['PERNAH_MENDAFTAR', 'Pernah mendaftar dan belum sesuai kebutuhan', 'Pernah mendaftar', false, true],
     ['BERKAS_TIDAK_LENGKAP', 'Berkas tidak lengkap', 'Berkas tidak lengkap', false, true],
+    ['TIDAK_HADIR_INTERVIEW', 'Tidak hadir interview', 'Tidak hadir interview', false, true],
   ]);
   sama('bawaan Mundur = berkas JSON', bawaan.MUNDUR.map((a) => [a.kode, a.label, a.catatanWajib]), DAFTAR_ALASAN_MUNDUR.map((a) => [a.kode, a.label, a.catatanWajib]));
   sama('bawaan Menolak tawaran = label lama', bawaan.TOLAK_TAWARAN.map((a) => a.label), ['Gaji tidak sesuai', 'Lokasi kerja', 'Menerima tawaran lain', 'Alasan keluarga', 'Lingkup pekerjaan tidak sesuai', 'Lainnya']);
@@ -640,10 +641,10 @@ console.log('\nPengaturan → Alasan (3 Desember 2026):');
     b({ kode: 'PERNAH_MENDAFTAR', label: 'Pernah mendaftar dan belum sesuai kebutuhan', labelPendek: 'Pernah mendaftar', aktif: false }),
     { jenis: 'TOLAK_TAWARAN', kode: 'SALARY', label: 'Gaji kurang', labelPendek: 'x', catatanWajib: true, aktif: false, urut: 0 },
   ]);
-  sama('label diubah menimpa bawaan, urutan tetap', d.TIDAK_LOLOS.map((a) => a.kode), ['TEKNIS_BELUM_SESUAI', 'PERNAH_MENDAFTAR', 'BERKAS_TIDAK_LENGKAP', 'TIDAK_SESUAI_BUDAYA']);
+  sama('label diubah menimpa bawaan, urutan tetap', d.TIDAK_LOLOS.map((a) => a.kode), ['TEKNIS_BELUM_SESUAI', 'PERNAH_MENDAFTAR', 'BERKAS_TIDAK_LENGKAP', 'TIDAK_HADIR_INTERVIEW', 'TIDAK_SESUAI_BUDAYA']);
   sama('lamaran lama ikut label baru', labelAlasan(d, 'TIDAK_LOLOS', 'BERKAS_TIDAK_LENGKAP'), 'Berkas tidak lengkap atau tidak sesuai syarat');
-  sama('nonaktif hilang dari pilihan', pilihanAlasan(d, 'TIDAK_LOLOS').map((a) => a.kode), ['TEKNIS_BELUM_SESUAI', 'BERKAS_TIDAK_LENGKAP', 'TIDAK_SESUAI_BUDAYA']);
-  sama('… kecuali yang sedang terpilih', pilihanAlasan(d, 'TIDAK_LOLOS', 'PERNAH_MENDAFTAR').length, 4);
+  sama('nonaktif hilang dari pilihan', pilihanAlasan(d, 'TIDAK_LOLOS').map((a) => a.kode), ['TEKNIS_BELUM_SESUAI', 'BERKAS_TIDAK_LENGKAP', 'TIDAK_HADIR_INTERVIEW', 'TIDAK_SESUAI_BUDAYA']);
+  sama('… kecuali yang sedang terpilih', pilihanAlasan(d, 'TIDAK_LOLOS', 'PERNAH_MENDAFTAR').length, 5);
   sama('nonaktif: baris lama tetap tampil label', labelAlasan(d, 'TIDAK_LOLOS', 'PERNAH_MENDAFTAR'), 'Pernah mendaftar dan belum sesuai kebutuhan');
   benar('nonaktif ditolak sebagai pilihan baru (server)', periksaPilihAlasan(d, 'TIDAK_LOLOS', 'PERNAH_MENDAFTAR', null) !== null);
   benar('alasan baru catatan wajib: tanpa catatan ditolak', periksaPilihAlasan(d, 'TIDAK_LOLOS', 'TIDAK_SESUAI_BUDAYA', '  ') !== null);

@@ -10,6 +10,8 @@
  */
 
 import { bacaTata, isiBarisRingkas, isiTemplat, kodeGanda, kodeHilang, POLA_KODE, rentangKolom, teksMunculKarena, type Tata } from '../src/lib/tata-isian';
+import { KODE_ALASAN_TIDAK_LOLOS, LABEL_ALASAN_TIDAK_LOLOS } from '../src/lib/alasan-tidak-lolos';
+import { AWALAN_GAGAL_KIRIM_ULANG, AWALAN_KIRIM_ULANG, teksKejadianLink } from '../src/lib/riwayat-sesi';
 import { pembacaRingkas } from '../src/lib/ringkas-jawaban';
 import { keutuhanJawaban, sidikJawaban } from '../src/lib/sidik-jawaban';
 import { bacaPilihanJawaban, ringkasJawaban, tautanAman } from '../src/lib/screening-tampil';
@@ -36,6 +38,8 @@ import {
   rapikanNaskah,
   tulisRupiahFormulir,
   titikRibuan,
+  peringatanRupiahKecil,
+  BATAS_RUPIAH_KECIL,
   type FormDraf,
   type NaskahDraf,
   type PertanyaanDraf,
@@ -1577,7 +1581,7 @@ console.log('\nM1 — bulan & tahun, tautan bahan, petunjuk:');
   sama('rapikanDraf membuang tata di luar formulir data diri', rapikanDraf(form({ peran: 'UJIAN', jenisId: null, pertanyaan: [tanya({ bentuk: 'TEKS_PANJANG', tata: { lebar: 'setengah' } })] })).pertanyaan[0].tata, null);
 
   // Rupiah ",00" hanya formulir.
-  sama('tulisRupiahFormulir → "Rp 15.000.000,00"', tulisRupiahFormulir(15000000), 'Rp 15.000.000,00');
+  sama('tulisRupiahFormulir → "Rp 15.000.000" (tanpa ",00" sejak 9 Desember 2026)', tulisRupiahFormulir(15000000), 'Rp 15.000.000');
   sama('tulisRupiah (anggaran lowongan) TIDAK berubah', tulisRupiah(15000000), 'Rp 15.000.000');
   sama('titikRibuan', titikRibuan('15000000'), '15.000.000');
 
@@ -1808,6 +1812,65 @@ console.log('\nM1 — bulan & tahun, tautan bahan, petunjuk:');
     iForm > 0 && tj.slice(iForm, iForm + 700).includes('hanya dibaca — tidak ada keputusan di sini'),
     true,
   );
+}
+
+// ---- Review HRD 9 Desember 2026 ----
+{
+  console.log('\nReview HRD 9 Desember 2026');
+  sama('"5jt" terbaca Rp 5 → diperingatkan', peringatanRupiahKecil(5) !== null, true);
+  sama('Rp 5.000.000 tidak diperingatkan', peringatanRupiahKecil(5_000_000), null);
+  sama('kosong / nol tidak diperingatkan', [peringatanRupiahKecil(null), peringatanRupiahKecil(0)], [null, null]);
+  sama(
+    'batas peringatan tepat di bawah Rp100.000',
+    [peringatanRupiahKecil(BATAS_RUPIAH_KECIL - 1) !== null, peringatanRupiahKecil(BATAS_RUPIAH_KECIL)],
+    [true, null],
+  );
+  const fd = readFileSync('src/app/s/[token]/FormDataDiri.tsx', 'utf8');
+  sama('Periksa ulang tidak lagi memotong 4 isian / membuang jawaban panjang', fd.includes('.slice(0, 4)'), false);
+  sama('formulir data diri memperingatkan rupiah kecil', fd.includes('peringatanRupiahKecil('), true);
+  sama('status simpan formulir tidak lagi "Tersimpan otomatis" sebelum ada isian', fd.includes('✓ Tersimpan otomatis'), false);
+  const pd = readFileSync('src/app/hrd/pengaturan-lowongan/dokumen/[akarId]/PenyuntingDokumen.tsx', 'utf8');
+  sama('penyunting dokumen bisa memasang format KTP (16 angka)', pd.includes("format: e.target.checked ? 'ktp'"), true);
+  const rl = readFileSync('src/app/hrd/pengaturan-lowongan/[id]/RincianLowongan.tsx', 'utf8');
+  sama(
+    'Rincian lowongan tidak lagi menulis formulir "tidak pernah dikirim ke user peminta"',
+    rl.includes('Tidak pernah dikirim ke user peminta'),
+    false,
+  );
+  const fk = readFileSync('src/app/s/[token]/FormScreeningKandidat.tsx', 'utf8');
+  sama('tes teknis menyimpan saat halaman ditinggal (keepalive + beforeunload)', fk.includes('keepalive: true') && fk.includes('beforeunload'), true);
+  const kr = readFileSync('src/lib/kiriman.ts', 'utf8');
+  sama('antrean menahan undangan interview yang jadwalnya sudah lewat', kr.includes('Jadwal interviewnya sudah lewat'), true);
+}
+
+// ---- Review HRD 10 Desember 2026 (mockup 8–12, "HRD setuju, kerjakan semua") ----
+{
+  console.log('\nReview HRD 10 Desember 2026');
+  sama('alasan Tidak lolos punya "Tidak hadir interview"', LABEL_ALASAN_TIDAK_LOLOS.TIDAK_HADIR_INTERVIEW, 'Tidak hadir interview');
+  sama('kode alasan baru di EKOR daftar', KODE_ALASAN_TIDAK_LOLOS[KODE_ALASAN_TIDAK_LOLOS.length - 1], 'TIDAK_HADIR_INTERVIEW');
+  sama(
+    'migrasi enum alasan tidak hadir ada',
+    readFileSync('prisma/migrations/20261122090000_alasan_tidak_hadir/migration.sql', 'utf8').includes("ADD VALUE IF NOT EXISTS 'TIDAK_HADIR_INTERVIEW'"),
+    true,
+  );
+  // Garis waktu mengenali catatan kirim ulang dari awalan yang DITULIS route sesi.
+  const rs = readFileSync('src/app/api/hrd/sessions/[sessionId]/route.ts', 'utf8');
+  sama('awalan kirim ulang = catatan route sesi', rs.includes('`' + AWALAN_KIRIM_ULANG) && rs.includes('`' + AWALAN_GAGAL_KIRIM_ULANG), true);
+  sama(
+    'kirim ulang tampil di garis waktu',
+    teksKejadianLink({ jenis: 'LOG', note: AWALAN_KIRIM_ULANG + 'a@b.c. Link lama dipakai lagi.' }),
+    'Undangan psikotes dikirim ulang · Email',
+  );
+  sama('catatan lain tidak ikut garis waktu', teksKejadianLink({ jenis: 'LOG', note: 'Menghitung ulang hasil.' }), null);
+  sama(
+    'perpanjang link menyebut tenggat baru',
+    teksKejadianLink({ jenis: 'PERPANJANG', sasaran: 'sesi:x', sesudah: { tenggat: '2026-12-16T16:59:00.000Z' } })?.startsWith('Link psikotes diperpanjang sampai '),
+    true,
+  );
+  sama('jendela Cadangkan memasang peringatan dua HRD', readFileSync('src/app/hrd/_ui/JendelaKeluar.tsx', 'utf8').includes('jendela="CADANGAN"'), true);
+  sama('Input lamaran: sumber lamaran wajib dipilih', readFileSync('src/app/hrd/lamaran/TambahManual.tsx', 'utf8').includes('Pilih sumber lamaran'), true);
+  sama('data uji laporan dihitung per lamaran unik', readFileSync('src/lib/ringkasan-kandidat.ts', 'utf8').includes('dataUjiDisaring + ujiWaktu.size'), false);
+  sama('Masuk kerja lewat jendela di Progress rekrutmen', readFileSync('src/app/hrd/lamaran/useLamaranList.tsx', 'utf8').includes('setMasukKerjaFor(it)'), true);
 }
 
 console.log('');

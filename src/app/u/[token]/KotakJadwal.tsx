@@ -23,7 +23,7 @@ const pukul = (d: Date) =>
     .format(d)
     .replace(':', '.');
 
-const SEBUTAN_JENIS: Record<string, string> = { ONLINE: 'Online', OFFLINE: 'Offline' };
+const SEBUTAN_JENIS: Record<string, string> = { ONLINE: 'Online', OFFLINE: 'Tatap muka' };
 
 export default function KotakJadwal({
   mulai,

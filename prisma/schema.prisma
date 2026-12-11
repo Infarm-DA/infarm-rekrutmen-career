@@ -2650,6 +2650,9 @@ enum AlasanTidakLolos {
   PERNAH_MENDAFTAR
   /// Berkas tidak lengkap.
   BERKAS_TIDAK_LENGKAP
+  /// Tidak hadir interview (10 Desember 2026, disetujui HRD). Di ekor: urutan
+  /// nilai enum menentukan ORDER BY, menyisipkan di tengah menuntut enum dibuat ulang.
+  TIDAK_HADIR_INTERVIEW
 }
 
 /// Tahap penanganan satu lamaran oleh HRD.

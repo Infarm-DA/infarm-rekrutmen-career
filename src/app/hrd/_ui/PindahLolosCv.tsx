@@ -203,7 +203,7 @@ export default function PindahLolosCv({
               if (!l) {
                 return (
                   <li key={k.id} className="text-jendela-abu">
-                    <strong className="text-jendela-teks">{k.nama.split(' ')[0]}</strong> — posisi belum dipilih.
+                    <strong className="text-jendela-teks">{k.nama}</strong> — posisi belum dipilih.
                   </li>
                 );
               }
@@ -213,7 +213,7 @@ export default function PindahLolosCv({
                 <li key={k.id} className="flex flex-wrap items-start gap-2">
                   <Lencana nada={tujuan === 'LOLOS_CV' ? 'netral' : 'hijau'}>{label}</Lencana>
                   <span className="min-w-0 flex-1">
-                    <strong>{k.nama.split(' ')[0]}</strong> — {l.sebutan}{' '}
+                    <strong>{k.nama}</strong> — {l.sebutan}{' '}
                     {tujuan === 'LOLOS_CV' && l.memakai.modePrescreening === 'WHATSAPP' ? (
                       <>
                         memakai prescreening <strong>lewat WhatsApp</strong>

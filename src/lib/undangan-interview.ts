@@ -137,6 +137,27 @@ export async function siapkanFormulir(
   }
 }
 
+/**
+ * Kandidat sesi ini sudah mengisi formulir data diri (tautan FORM terakhir
+ * bukan MENUNGGU) — aturan yang sama dengan `siapkanFormulir()`. Dipakai
+ * "Sudah dikabari di luar aplikasi": di sana satu-satunya yang dikirim aplikasi
+ * adalah link formulir, jadi formulir yang sudah diisi berarti tidak ada yang
+ * dikirim (review HRD 9 Desember 2026). Gagal membaca = dianggap belum diisi
+ * (perilaku lama).
+ */
+export async function formulirDataDiriDiisi(sessionId: string): Promise<boolean> {
+  try {
+    const t = await prisma.screeningSubmission.findFirst({
+      where: { jenis: JenisTautan.FORM, tokenId: { not: null }, application: { testSessionId: sessionId } },
+      orderBy: { createdAt: 'desc' },
+      select: { status: true },
+    });
+    return Boolean(t && t.status !== 'MENUNGGU');
+  } catch {
+    return false;
+  }
+}
+
 export async function kirimUndanganInterview(args: {
   sessionId: string;
   olehId: string;

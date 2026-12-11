@@ -195,7 +195,7 @@ export const SEMUA_PERAN: PeranForm[] = ['FORM', 'UJIAN', 'PRESCREENING'];
 /** Sebutan peran di kalimat layar HRD — satu tempat, bukan ditulis ulang tiap pesan. */
 export const SEBUTAN_PERAN: Record<PeranForm, string> = {
   FORM: 'form data diri',
-  UJIAN: 'ujian tulis',
+  UJIAN: 'tes teknis',
   PRESCREENING: 'prescreening',
 };
 
@@ -430,6 +430,19 @@ export const BATAS_RUPIAH = 999_000_000_000;
  *
  * Mengembalikan `null` kalau tidak terbaca. Tidak pernah menebak.
  */
+/**
+ * Peringatan untuk nominal rupiah yang terbaca terlalu kecil (review HRD
+ * 9 Desember 2026): kotak rupiah formulir data diri membuang huruf selagi
+ * diketik, jadi "5jt" tersimpan Rp 5 tanpa satu tanda pun. Ini PERINGATAN,
+ * bukan penolakan — angkanya tetap boleh dikirim; batasnya cuma pemicu kalimat,
+ * bukan aturan gaji.
+ */
+export const BATAS_RUPIAH_KECIL = 100_000;
+export function peringatanRupiahKecil(n: number | null): string | null {
+  if (n === null || n <= 0 || n >= BATAS_RUPIAH_KECIL) return null;
+  return 'Angkanya kecil sekali. Tulis angka lengkap, mis. 5.000.000 — singkatan seperti "5jt" tidak terbaca.';
+}
+
 export function bacaRupiah(teks: string): number | null {
   const bersih = teks.trim().replace(/^Rp\.?\s*/i, '');
   if (bersih === '') return null;
@@ -449,12 +462,12 @@ export function tulisRupiah(nilai: number): string {
 }
 
 /**
- * Rupiah lengkap dengan ",00" — HANYA formulir data diri (26 Nov 2026,
- * keputusan pemilik). `tulisRupiah()` sengaja tidak diubah: anggaran lowongan
- * dan layar lain memakainya.
+ * Rupiah formulir data diri. ",00" (26 Nov 2026) DIBUANG 9 Desember 2026 atas
+ * persetujuan HRD — rupiah di aplikasi ditulis satu cara: titik ribuan, tanpa
+ * desimal. Fungsinya dipertahankan supaya pemanggilnya tetap satu tempat.
  */
 export function tulisRupiahFormulir(nilai: number): string {
-  return tulisRupiah(nilai) + ',00';
+  return tulisRupiah(nilai);
 }
 
 /**
@@ -873,7 +886,7 @@ export function periksaFormTerbit(form: FormDraf): Masalah[] {
     if (ujian && !BENTUK_UJIAN.includes(p.bentuk)) {
       masalah.push({
         pertanyaan: nomor,
-        pesan: `“${LABEL_BENTUK[p.bentuk]}” tidak bisa dipakai di ujian tulis. Yang bisa: ${BENTUK_UJIAN.map((b) => LABEL_BENTUK[b]).join(', ')}.`,
+        pesan: `“${LABEL_BENTUK[p.bentuk]}” tidak bisa dipakai di tes teknis. Yang bisa: ${BENTUK_UJIAN.map((b) => LABEL_BENTUK[b]).join(', ')}.`,
       });
       return;
     }

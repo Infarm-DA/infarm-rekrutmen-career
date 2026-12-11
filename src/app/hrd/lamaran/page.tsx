@@ -1047,6 +1047,9 @@ export default async function LamaranPage(
     alurGabung: untukTab.sesi?.alur === 'GABUNG',
     tesDimulai: a.testSession?.attempts.some((t) => t.status !== 'NOT_STARTED') ?? false,
     prescreeningLewatWa: Boolean(barisPreWa),
+    prescreeningWaTanpaBuka: Boolean(
+      barisPreWa?.reviewedAt && barisPreWa.reviewedAt.getTime() === barisPreWa.createdAt.getTime(),
+    ),
     tesSelesai:
       a.testSession?.attempts.filter((t) => t.status === 'SUBMITTED' || t.status === 'AUTO_SUBMITTED').length ?? 0,
     tesTotal: a.testSession?.attempts.length ?? 0,
@@ -1241,6 +1244,9 @@ export default async function LamaranPage(
           offerSalary: a.testSession.progress?.offerSalary ?? null,
           offerNote: a.testSession.progress?.offerNote ?? null,
           onboardingStatus: a.testSession.progress?.onboardingStatus ?? null,
+          onboardingPlannedOn: a.testSession.progress?.onboardingPlannedOn?.toISOString().slice(0, 10) ?? null,
+          onboardingJoinedOn: a.testSession.progress?.onboardingJoinedOn?.toISOString().slice(0, 10) ?? null,
+          onboardingNote: a.testSession.progress?.onboardingNote ?? null,
         }
       : null,
     penilaian: (a.testSessionId && ringkasPenilaian.get(a.testSessionId)) || null,

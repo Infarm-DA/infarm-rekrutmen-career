@@ -195,9 +195,14 @@ export function lencanaKeadaan(it: LamaranItem): {
         nada: 'netral',
         // Putaran 6: yang lolos prescreening lewat WhatsApp tidak punya tautan
         // aplikasi — dulu terbaca "lowongan tanpa prescreening".
-        sub: it.prescreening || it.prescreeningLewatWa ? 'Lolos prescreening' : 'Tanpa prescreening',
-        judul:
-          it.prescreening || it.prescreeningLewatWa
+        sub: it.prescreeningWaTanpaBuka
+          ? 'Lolos tanpa WA prescreening'
+          : it.prescreening || it.prescreeningLewatWa
+            ? 'Lolos prescreening'
+            : 'Tanpa prescreening',
+        judul: it.prescreeningWaTanpaBuka
+          ? 'Link psikotes perlu dikirim · diloloskan tanpa WhatsApp prescreening dibuka lewat aplikasi'
+          : it.prescreening || it.prescreeningLewatWa
             ? 'Link psikotes perlu dikirim · lolos prescreening'
             : 'Link psikotes perlu dikirim · langsung dari Lolos CV (lowongan tanpa prescreening)',
       };

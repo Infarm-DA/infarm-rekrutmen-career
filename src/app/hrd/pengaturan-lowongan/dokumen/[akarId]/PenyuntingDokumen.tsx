@@ -1149,6 +1149,15 @@ function KotakTata({ p, ubah, judul }: { p: Baris; ubah: (b: Partial<Baris>) => 
               <input type="checkbox" checked={t.sensitif === true} onChange={(e) => set({ sensitif: e.target.checked || undefined })} />
               Tandai &quot;sensitif&quot; di layar HRD
             </label>
+            {/* Review HRD 9 Desember 2026: NIK "123" lolos di formulir yang disusun lewat
+                layar, karena penanda `format: 'ktp'` (aturan `minta16Angka()`) hanya
+                ada di formulir bawaan. Sekarang bisa dipasang HRD sendiri. */}
+            {p.bentuk === 'TEKS_SINGKAT' && (
+              <label className="flex items-center gap-2 text-meta text-zinc-700">
+                <input type="checkbox" checked={t.format === 'ktp'} onChange={(e) => set({ format: e.target.checked ? 'ktp' : undefined })} />
+                Nomor KTP (NIK) — wajib 16 angka
+              </label>
+            )}
           </>
         )}
       </div>

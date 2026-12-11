@@ -88,7 +88,7 @@ export function JawabanCfit({ data, saringAwal = 'SEMUA' }: { data: DataCfit; sa
                     {h}
                   </th>
                 ))}
-                <th className={`${KELAS_TABEL.kepala} text-right`}>Waktu bagian</th>
+                <th className={`${KELAS_TABEL.kepala} text-right`}>Batas waktu bagian</th>
               </tr>
             </thead>
             <tbody>

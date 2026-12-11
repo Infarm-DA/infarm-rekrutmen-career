@@ -199,6 +199,16 @@ function LencanaNomorSama({ n }: { n: NomorSama }) {
   );
 }
 
+/** Sebutan jenis pesan di baris antrean WhatsApp. */
+const LABEL_JENIS_ANTREAN: Record<JenisKiriman, string> = {
+  PRESCREENING: 'prescreening',
+  PRESCREENING_WA: 'prescreening',
+  PSIKOTES: 'undangan psikotes',
+  UJIAN: 'tes teknis',
+  PENOLAKAN: 'kabar tidak lolos',
+  UNDANGAN_INTERVIEW: 'undangan interview',
+};
+
 export type ButirAntrean = {
   kirimanId: string | null;
   lamaranId: string;
@@ -2418,11 +2428,12 @@ export function AntreanWa({
                   })()}
                   <span className="block text-meta text-jendela-abu">
                     {b.posisi ?? '—'}
-                    {/* Psikotes & undangan interview bisa bercampur di satu antrean (9j). */}
-                    {b.jenis === 'UNDANGAN_INTERVIEW' && ' · undangan interview'}
+                    {/* Jenis pesan SELALU disebut (review HRD 9 Desember 2026): prescreening
+                        lama, kabar tidak lolos, dan undangan bisa bercampur di satu antrean,
+                        dan "Dari pengiriman sebelumnya" tidak mengatakan pesan apa. */}
+                    {` · ${LABEL_JENIS_ANTREAN[b.jenis]}`}
                   </span>
-                  {/* T018: butir lama dibedakan kalau antreannya bercampur. */}
-                  {campur && !b.baru && <span className="block text-meta text-jendela-abu">Dari pengiriman sebelumnya</span>}
+                  {campur && !b.baru && <span className="block text-meta text-jendela-abu">Disiapkan sebelumnya</span>}
                 </span>
                 <span className="text-meta text-jendela-teks">{b.tampil ?? '—'}</span>
                 {b.alasan ? (

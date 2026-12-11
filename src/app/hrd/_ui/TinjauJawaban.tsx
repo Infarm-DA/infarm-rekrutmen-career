@@ -218,7 +218,7 @@ export default function TinjauJawaban({
             <IsiJawabanScreening baris={b} bagian="FORM" />
           </div>
           <div className="min-h-0 overflow-y-auto bg-jendela-panel px-7 py-5">
-            <h3 className={`${judulKecil} mb-3`}>Jawaban ujian tulis</h3>
+            <h3 className={`${judulKecil} mb-3`}>Jawaban tes teknis</h3>
             <IsiJawabanScreening baris={b} bagian="UJIAN" />
           </div>
         </div>

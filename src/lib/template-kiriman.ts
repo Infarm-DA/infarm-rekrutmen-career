@@ -95,7 +95,7 @@ export const PENANDA_KIRIMAN = [
   // Undangan interview (26 Oktober 2026) — kunci & bunyi yang sama dengan
   // `PENANDA_TEMPLATE` di `template-wa.ts`, jadi email & WA satu bunyi.
   { kunci: 'tanggal', keterangan: 'Hari & tanggal interview, mis. Senin, 28 September 2026' },
-  { kunci: 'jam', keterangan: 'Jam mulai, mis. 08.00 - Selesai' },
+  { kunci: 'jam', keterangan: 'Jam mulai, mis. 08.00 WIB – selesai' },
   { kunci: 'lokasi', keterangan: 'Tempat atau link rapat daring' },
   // Email undangan interview saja (27 Oktober 2026): tempat rincian jadwal +
   // tautan formulir disisipkan, supaya penutup surat ikut bisa disunting.

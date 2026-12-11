@@ -28,6 +28,7 @@ const ISI_KARTU = {
   closeAt: true,
   kuota: true,
   sowUrl: true,
+  createdAt: true,
   modePrescreening: true,
   // Anggaran gaji — HANYA layar HRD seperti ini yang boleh membacanya.
   anggaranMin: true,
@@ -122,6 +123,8 @@ export default async function IsiLowongan() {
       closeAt: keIsoTanggal(p.closeAt),
       kuota: p.kuota,
       sowUrl: p.sowUrl,
+      // "Baru dibuat" (review HRD 9 Desember 2026): lowongan ≤ 24 jam tampil paling atas.
+      baru: sekarang.getTime() - p.createdAt.getTime() < 24 * 3600_000,
       anggaran: sebutanAnggaran(p.anggaranMin, p.anggaranMax),
       status: statusLowongan({ aktif: p.isActive, openAt: p.openAt, closeAt: p.closeAt }, sekarang),
       prescreening: {

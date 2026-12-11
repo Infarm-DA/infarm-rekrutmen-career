@@ -169,7 +169,7 @@ export default function PanelPenilaian({
 
   const jumlah = ringkasRekomendasi(data.penilai);
   // Jenis yang tidak tercatat tidak ditebak (jawaban benturan 4): lokasinya saja.
-  const tempat = [data.jenis === 'ONLINE' ? 'Online' : data.jenis === 'OFFLINE' ? 'Offline' : null, data.lokasi]
+  const tempat = [data.jenis === 'ONLINE' ? 'Online' : data.jenis === 'OFFLINE' ? 'Tatap muka' : null, data.lokasi]
     .filter(Boolean)
     .join(' · ');
 

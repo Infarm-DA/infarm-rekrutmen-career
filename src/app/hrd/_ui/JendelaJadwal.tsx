@@ -359,6 +359,7 @@ export default function JendelaJadwal({
     const belum: string[] = [];
     const berhasil: { sesiId: string; nama: string }[] = [];
     const tanpaNomor: string[] = [];
+    const sudahDiisi: string[] = [];
     let n = 0;
     for (const b of jalan) {
       const ct = cekTempatKandidat(b.sasaran.id);
@@ -391,6 +392,8 @@ export default function JendelaJadwal({
       else {
         berhasil.push({ sesiId: b.sasaran.dari === 'sesi' ? b.sasaran.id : json.sessionId, nama: b.nama });
         if (json.antrean && json.antrean.nomorTerbaca === false) tanpaNomor.push(b.nama);
+        // "Di luar aplikasi" + formulir sudah diisi: tidak ada yang masuk antrean (review HRD 9 Desember 2026).
+        if (json.formulirDiisi) sudahDiisi.push(b.nama);
         if (json.email && json.email.terkirim === false) belum.push(tulisGagalKirim(b.nama, 'undangan tidak terkirim', json.email));
         else if (json.emailInternal?.sebab === SEBAB_JATAH) belum.push(tulisGagalKirim(b.nama, '', json.emailInternal));
       }
@@ -399,9 +402,17 @@ export default function JendelaJadwal({
     }
     jalanRef.current = false;
     setKemajuan(null);
+    const semuaSudahDiisi = sudahDiisi.length > 0 && sudahDiisi.length === berhasil.length;
     const teks =
       `${berhasil.length} jadwal tersimpan` +
-      (simpanSaja ? '. Belum ada yang dikirim.' : lewatWa ? '. Pesannya masuk antrean WhatsApp.' : ' dan undangannya dikirim.') +
+      (simpanSaja
+        ? '. Belum ada yang dikirim.'
+        : semuaSudahDiisi
+          ? '. Formulir data diri sudah diisi kandidat, jadi tidak ada yang dikirim ke kandidat.'
+          : lewatWa
+            ? '. Pesannya masuk antrean WhatsApp.'
+            : ' dan undangannya dikirim.') +
+      (sudahDiisi.length > 0 && !semuaSudahDiisi ? ` Tidak dikirim (formulir sudah diisi): ${sudahDiisi.join(' · ')}.` : '') +
       (tanpaNomor.length ? ` Nomor WhatsApp belum terbaca (tidak masuk antrean): ${tanpaNomor.join(' · ')}.` : '') +
       (belum.length ? ` Belum terkirim: ${belum.join(' · ')}` : '') +
       (gagal.length ? ` Gagal: ${gagal.join(' · ')}` : '') +
@@ -664,7 +675,7 @@ export default function JendelaJadwal({
                       setJadwal((lama) => Object.fromEntries(Object.entries(lama).map(([k, v]) => [k, { ...v, tempat: '' }])));
                     }}
                     pilihan={[
-                      { kunci: 'OFFLINE', teks: 'Offline' },
+                      { kunci: 'OFFLINE', teks: 'Tatap muka' },
                       { kunci: 'ONLINE', teks: 'Online' },
                     ]}
                   />

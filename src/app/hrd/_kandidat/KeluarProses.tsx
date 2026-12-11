@@ -204,7 +204,7 @@ export function KeluarProses({
 
       <InfoHalaman>
         Dihitung dari semua waktu (periode tidak berlaku di bagian ini). Penolakan sebelum 20 Oktober 2026 tidak mencatat tahapnya (&ldquo;tahap tidak tercatat&rdquo;).
-        {!sertakanUji && ringkasan.dataUjiDisaring > 0 && ` Data uji/percobaan tidak ikut dihitung (${ringkasan.dataUjiDisaring}).`}
+        {!sertakanUji && ringkasan.dataUjiDisaring > 0 && ` Data uji/percobaan tidak ikut dihitung (${ringkasan.dataUjiDisaring} lamaran dari semua waktu).`}
         {ringkasan.emailTerusanHrd > 0 &&
           ` ${ringkasan.emailTerusanHrd} lamaran beralamat hrd@infarm.co.id (kemungkinan CV terusan). Betulkan email kandidatnya lewat Detail kandidat → Edit.`}
       </InfoHalaman>

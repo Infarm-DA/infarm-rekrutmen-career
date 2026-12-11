@@ -81,23 +81,22 @@ async function main() {
   /**
    * Ditetapkan HRD 7 September 2026, menyalin lembar yang selama ini dipakai.
    *
-   * Sapaannya "kamu", berbeda dari test lain yang memakai "Anda" — itu memang
-   * bunyi lembar HRD-nya, bukan kelalaian penyalinan. Kalau suatu saat
-   * diseragamkan, yang menyeragamkan HRD.
+   * Sapaannya "Anda" sejak 9 Desember 2026 — diseragamkan dengan test lain atas
+   * persetujuan HRD (lembar aslinya menyapa "kamu"). Isi aturannya tidak berubah.
    *
    * Kalimat terakhirnya diulang dari kalimat pertama dengan sengaja: batas 10
    * poin adalah satu-satunya aturan yang membuat jawaban dua kandidat bisa
    * disandingkan, dan yang melanggarnya baru ketahuan setelah tesnya selesai.
    */
   const petunjukBelbin =
-    'Baca kalimat-kalimat di bawah ini. **Kamu hanya punya 10 poin** untuk dibagi ke ' +
-    'kalimat yang paling menggambarkan dirimu. Boleh pilih 1, 2, atau 3 kalimat saja.\n\n' +
+    'Baca kalimat-kalimat di bawah ini. **Anda hanya punya 10 poin** untuk dibagi ke ' +
+    'kalimat yang paling menggambarkan diri Anda. Boleh pilih 1, 2, atau 3 kalimat saja.\n\n' +
     '1. Pilih **1 kalimat → beri 10 poin penuh**\n' +
-    '2. Pilih **2–3 kalimat → bagi 10 poin sesuai seberapa cocok tiap kalimat dengan dirimu**\n\n' +
+    '2. Pilih **2–3 kalimat → bagi 10 poin sesuai seberapa cocok tiap kalimat dengan diri Anda**\n\n' +
     'Contoh:\n' +
-    '1. Kalimat A sangat menggambarkanmu, kalimat B kadang-kadang saja → A = 7 poin, ' +
+    '1. Kalimat A sangat menggambarkan Anda, kalimat B kadang-kadang saja → A = 7 poin, ' +
     'B = 3 poin. Kalau dua kalimat sama-sama cocok, bisa dibagi 5–5.\n' +
-    '2. Semakin besar poin yang kamu beri, semakin kalimat itu menggambarkan dirimu.\n\n' +
+    '2. Semakin besar poin yang Anda beri, semakin kalimat itu menggambarkan diri Anda.\n\n' +
     '**Jangan lupa bahwa total poin dalam satu pertanyaan hanya 10 poin maksimal**';
 
   const belbin = await prisma.testDefinition.upsert({

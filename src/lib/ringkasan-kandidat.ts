@@ -248,13 +248,16 @@ export async function bacaRingkasanKandidat(s: SaringKandidat, sekarang: Date = 
   const tabPer = new Map<string, 'TIDAK_LOLOS' | 'MENGUNDURKAN_DIRI' | 'CADANGAN'>();
   for (const t of ['TIDAK_LOLOS', 'MENGUNDURKAN_DIRI', 'CADANGAN'] as const) for (const x of id(t)) tabPer.set(x, t);
   for (const k of kotakIgnored) tabPer.set(k.id, 'TIDAK_LOLOS');
-  let dataUjiDisaring = 0;
+  // Id, bukan hitungan (review HRD 10 Desember 2026): satu lamaran uji bisa ada di
+  // Keluar DAN Waktu, dan menjumlahkan keduanya membuat angkanya lebih besar dari
+  // jumlah lamaran ujinya sendiri.
+  const ujiDisaring = new Set<string>();
   const keluarHitung = new Map<string, Map<string | null, number>>();
   const alasanHitung = new Map<string, number>();
   const mundurHitung = { MENOLAK_TAWARAN: new Map<string | null, number>(), MUNDUR: new Map<string | null, number>() };
   for (const r of keluarRows) {
     if (!s.sertakanUji && dataUji({ nama: r.applicantName, email: r.applicantEmail, lowongan: r.position?.name ?? null })) {
-      dataUjiDisaring++;
+      ujiDisaring.add(r.id);
       continue;
     }
     const k = tabPer.get(r.id);
@@ -382,7 +385,7 @@ export async function bacaRingkasanKandidat(s: SaringKandidat, sekarang: Date = 
     waktu,
     masukSampaiBergabung: statistik(masukBergabung),
     dibukaSampaiBergabungPertama,
-    dataUjiDisaring: dataUjiDisaring + ujiWaktu.size,
+    dataUjiDisaring: s.sertakanUji ? 0 : new Set([...ujiDisaring, ...ujiWaktu]).size,
     emailTerusanHrd: emailHrd,
     // 'Semua periode' berawal 1970 — rentang libur dibatasi ke tahun lamaran pertama yang ada.
     tahunTanpaLibur: tahunTanpaLibur(s.periode === 'SEMUA' ? (lamaranPertama?.receivedAt ?? sekarang) : dari, sekarang, kalender),

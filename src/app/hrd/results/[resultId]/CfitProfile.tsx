@@ -118,7 +118,9 @@ export function CfitProfile({
           ) : iqBerupaBatas ? (
             <p className="mt-1 font-judul text-3xl font-bold text-tinta">
               {iqTeks}
-              <span className="text-judul-modal font-semibold text-zinc-400">/{tafsir.ambang}</span>
+              {/* Hasil berupa BATAS: "di bawah IQ 55/90" terbaca seperti pecahan
+                  (review HRD 9 Desember 2026). Angka biasa tetap "80/90". */}
+              <span className="ml-2 text-judul-modal font-semibold text-zinc-400">· ambang {tafsir.ambang}</span>
             </p>
           ) : (
             <p className="mt-1 font-judul text-[52px] font-bold leading-none tabular-nums text-zinc-300">—</p>

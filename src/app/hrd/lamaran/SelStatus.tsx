@@ -89,7 +89,8 @@ export function susunStatus(it: LamaranItem, beda: string[], kini: number, baruT
       const belum = it.screening.status === 'MENUNGGU';
       tetap2.push({
         kunci: 'formulir',
-        teks: belum ? 'Formulir interview belum diisi' : 'Formulir interview diisi',
+        // "Formulir data diri", sebutan yang sama dengan layar lain (review HRD 9 Desember 2026).
+        teks: belum ? 'Formulir data diri belum diisi' : 'Formulir data diri diisi',
         kelas: nadaKelas(belum ? 'amber' : 'hijauGaris'),
         judul: belum ? 'Formulir data diri (interview) belum diisi kandidat' : 'Formulir data diri (interview) sudah diisi kandidat',
       });

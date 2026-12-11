@@ -166,7 +166,7 @@ export function PanelWa({
       {!hasil ? (
         <>
           <p className="text-isi text-zinc-700">
-            Link ini membuka <strong>ujian tulis</strong> untuk orang ini. Soalnya diambil dari{' '}
+            Link ini membuka <strong>tes teknis</strong> untuk orang ini. Soalnya diambil dari{' '}
             <strong>lowongan yang dilamar</strong>, jadi pelamar lowongan berbeda menerima soal
             berbeda.
           </p>

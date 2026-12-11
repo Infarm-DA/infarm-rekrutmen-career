@@ -221,6 +221,11 @@ export default function JendelaJadwalUlang({
     if (!res) return setGalat(PESAN_KONEKSI_SIMPAN);
     if (!res.ok) return setGalat(json.message ?? 'Gagal menyimpan jadwal baru.');
     const teks = `Jadwal baru tersimpan. Jadwal lama masuk Riwayat${tidakHadirOleh ? ' dan tanda tidak hadir dihapus' : ''}.`;
+    if (saluran === 'LUAR' && json.formulirDiisi) {
+      // Formulir sudah diisi: server tidak mengirim apa pun ke kandidat (review HRD 9 Desember 2026).
+      selesai(`${teks} Kandidat sudah mengisi formulir data diri, jadi tidak ada yang dikirim ke kandidat.`);
+      return;
+    }
     if (saluran === 'WHATSAPP' || saluran === 'LUAR') {
       // Antrean WhatsApp interview disimpan di server (keputusan 5 November 2026).
       const masuk = Boolean(json.antrean) && json.antrean.nomorTerbaca !== false;
@@ -376,7 +381,7 @@ export default function JendelaJadwalUlang({
                     nilai={jenis}
                     onPilih={setJenis}
                     pilihan={[
-                      { kunci: 'OFFLINE', teks: 'Offline' },
+                      { kunci: 'OFFLINE', teks: 'Tatap muka' },
                       { kunci: 'ONLINE', teks: 'Online' },
                     ]}
                   />
@@ -514,7 +519,12 @@ export default function JendelaJadwalUlang({
                   </li>
                 )}
                 {saluran === 'WHATSAPP' && <li>Pesan perubahan jadwal masuk antrean WhatsApp — Anda yang menekan kirim.</li>}
-                {saluran === 'LUAR' && <li>Link formulir data diri masuk antrean WhatsApp (kalau kandidat belum mengisinya).</li>}
+                {saluran === 'LUAR' &&
+                  (bahan.formSebelumnya && bahan.formSebelumnya.status !== 'MENUNGGU' ? (
+                    <li>Tidak ada pesan ke kandidat — formulir data diri sudah diisi, tidak ada link yang perlu dikirim.</li>
+                  ) : (
+                    <li>Link formulir data diri masuk antrean WhatsApp — Anda yang menekan kirim.</li>
+                  ))}
                 {penilai.length > 0 ? (
                   <li className="break-words">
                     {penilai.map((u) => u.nama).join(', ')} menerima email “Perubahan jadwal” + undangan kalender yang diperbarui.

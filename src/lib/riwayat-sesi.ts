@@ -70,3 +70,33 @@ export function susunRiwayatSesi(d: {
   ];
   return semua.sort((a, b) => b.pada.localeCompare(a.pada));
 }
+
+/**
+ * Kejadian link yang IKUT di garis waktu Detail kandidat (review HRD, 10 Desember
+ * 2026): perpanjang link dan kirim ulang undangan. Keduanya tidak menggeser tab,
+ * jadi tidak pernah masuk `riwayat_tahap` — dan tanpa ini, HRD yang membaca garis
+ * waktu mengira kandidatnya tidak pernah dikabari ulang. Sumbernya catatan yang
+ * sudah ada (PERPANJANG_LINK, review_logs sesi), bukan tabel baru; kalimatnya
+ * pendek karena garis waktu menulis "oleh …" di baris sendiri.
+ *
+ * Hanya catatan kirim ulang yang DIKENALI dari awalan yang ditulis route sesi;
+ * catatan lain di review_logs tetap hanya di "Riwayat link".
+ */
+export const AWALAN_KIRIM_ULANG = 'Mengirim ulang undangan tes ke ';
+export const AWALAN_GAGAL_KIRIM_ULANG = 'Gagal mengirim ulang undangan tes ke ';
+
+export function teksKejadianLink(
+  d:
+    | { jenis: 'PERPANJANG'; sasaran: string; sesudah: unknown }
+    | { jenis: 'LOG'; note: string | null },
+): string | null {
+  if (d.jenis === 'PERPANJANG') {
+    const baru = d.sesudah && typeof d.sesudah === 'object' ? (d.sesudah as Record<string, unknown>).tenggat : undefined;
+    const apa = d.sasaran.startsWith('tautan:') ? 'Tautan' : 'Link psikotes';
+    return typeof baru === 'string' ? `${apa} diperpanjang sampai ${waktuWib(baru)}` : `${apa} diperpanjang`;
+  }
+  const n = d.note?.trim() ?? '';
+  if (n.startsWith(AWALAN_KIRIM_ULANG)) return 'Undangan psikotes dikirim ulang · Email';
+  if (n.startsWith(AWALAN_GAGAL_KIRIM_ULANG)) return 'Undangan psikotes gagal dikirim ulang · Email';
+  return null;
+}

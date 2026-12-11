@@ -6,6 +6,7 @@ import {
   adalahJudul,
   bacaRentangRupiah,
   bacaRupiah,
+  peringatanRupiahKecil,
   kelompokBerulang,
   langkahForm,
   NAMA_BULAN,
@@ -72,7 +73,10 @@ type Props = {
 
 const kotak = `${KELAS_ISIAN_KANDIDAT} w-full`;
 const kotakSalah = '!border-rose-500 !ring-2 !ring-rose-200';
-const JEDA_SIMPAN_MS = 20_000;
+// 3 detik (dulu 20): isian yang belum tersimpan saat halaman dimuat ulang membuat
+// kandidat kembali ke Langkah 1 (review HRD 9 Desember 2026). Halaman yang
+// ditinggal juga menyimpan sekali lagi (`pagehide` di bawah).
+const JEDA_SIMPAN_MS = 3_000;
 
 const kosong = (n: NilaiJawaban | undefined) =>
   n === null || n === undefined || (Array.isArray(n) ? n.length === 0 : n.trim() === '');
@@ -168,6 +172,8 @@ export default function FormDataDiri({
   const [sibuk, setSibuk] = useState(false);
   const [selesai, setSelesai] = useState<string | null>(null);
   const [simpan, setSimpan] = useState<{ jam: string; gagal: boolean } | null>(null);
+  /** Ada isian yang belum tersimpan sejak simpanan terakhir. */
+  const [kotor, setKotor] = useState(false);
 
   /** Langkah: `langkahForm()`; langkah pertama yang kosong digabung ke berikutnya (mockup F-01). */
   const langkah = useMemo(() => {
@@ -235,21 +241,54 @@ export default function FormDataDiri({
         body: JSON.stringify({ aksi: 'SIMPAN_SEMENTARA', langkah: Math.min(langkahKe, nLangkah - 1), isian }),
       });
       setSimpan({ jam: jamSekarang(), gagal: !res.ok });
+      if (res.ok) setKotor(false);
     } catch {
       setSimpan({ jam: jamSekarang(), gagal: true });
     }
   }
-  const awalRef = useRef(true);
+  // Dibandingkan ISINYA dengan isian saat halaman dibuka, bukan "lewati render
+  // pertama": efek dijalankan dua kali di StrictMode, dan isian yang terisi dari
+  // lamaran membuat status langsung "Menyimpan…" sebelum kandidat mengetik apa pun
+  // (uji staging 10 Desember 2026). Sekali berubah, setiap perubahan berikutnya disimpan.
+  const isianAwal = useRef<string | null>(null);
+  const sudahBerubah = useRef(false);
   useEffect(() => {
-    if (awalRef.current) {
-      awalRef.current = false;
-      return;
-    }
+    const j = JSON.stringify(isian);
+    if (isianAwal.current === null) isianAwal.current = j;
+    if (!sudahBerubah.current && j === isianAwal.current) return;
+    sudahBerubah.current = true;
     if (selesai) return;
+    setKotor(true);
     const t = setTimeout(() => void simpanSementara(ke), JEDA_SIMPAN_MS);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isian]);
+
+  // Halaman ditinggal (tutup tab, muat ulang, pindah aplikasi di ponsel) selagi
+  // ada isian yang belum tersimpan: kirim sekali lagi dengan `keepalive`, yang
+  // tetap berjalan walau halamannya sudah ditutup.
+  const tinggalRef = useRef<() => void>(() => undefined);
+  tinggalRef.current = () => {
+    if (!kotor || selesai || !alamat) return;
+    void fetch(alamat, {
+      method: 'POST',
+      keepalive: true,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ aksi: 'SIMPAN_SEMENTARA', langkah: Math.min(ke, nLangkah - 1), isian }),
+    }).catch(() => undefined);
+  };
+  useEffect(() => {
+    const tinggal = () => tinggalRef.current();
+    const sembunyi = () => {
+      if (document.visibilityState === 'hidden') tinggal();
+    };
+    window.addEventListener('pagehide', tinggal);
+    document.addEventListener('visibilitychange', sembunyi);
+    return () => {
+      window.removeEventListener('pagehide', tinggal);
+      document.removeEventListener('visibilitychange', sembunyi);
+    };
+  }, []);
 
   function pindah(tujuan: number) {
     if (tujuan > ke && ke < PERIKSA) {
@@ -605,7 +644,16 @@ export default function FormDataDiri({
         <div className="mt-3.5 flex flex-wrap justify-between gap-2 text-label font-semibold uppercase tracking-label text-soil">
           <span>{ke < PERIKSA ? `Langkah ${ke + 1} dari ${nLangkah} · ${langkah[ke].judul}` : 'Periksa ulang sebelum dikirim'}</span>
           <span className={`font-medium normal-case tracking-normal ${simpan?.gagal ? 'text-rose-700' : 'text-brand-800'}`}>
-            {simpan?.gagal ? `Belum tersimpan · ${simpan.jam} — periksa internet` : `✓ Tersimpan otomatis${simpan ? ` · ${simpan.jam}` : ''}`}
+            {/* Status yang jujur (review HRD 9 Desember 2026): dulu "Tersimpan otomatis" sudah tampil sebelum ada isian apa pun. */}
+            {simpan?.gagal
+              ? `Belum tersimpan · ${simpan.jam} — periksa internet`
+              : kotor
+                ? 'Menyimpan…'
+                : simpan
+                  ? `✓ Tersimpan · ${simpan.jam}`
+                  : sementara
+                    ? '✓ Melanjutkan isian yang tersimpan'
+                    : 'Disimpan otomatis setelah Anda mengisi'}
           </span>
         </div>
         <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-zinc-100" aria-hidden>
@@ -882,6 +930,8 @@ function Isian({ p, ikut, nilai, nilaiIkut, ubah, ubahIkut, salah, tag, R, dalam
 
   let kontrol: React.ReactNode;
   let bawahRp: string | null = null;
+  // Nominal yang terbaca terlalu kecil ("5jt" → Rp 5) — peringatan amber, bukan tolak.
+  let rpKecil: string | null = null;
   switch (p.bentuk) {
     case 'TEKS_PANJANG':
       kontrol = <TeksPanjang nilai={teks} ubah={ubah} kelas={`${kotak} ${merah}`} contoh={t?.contoh} />;
@@ -923,6 +973,7 @@ function Isian({ p, ikut, nilai, nilaiIkut, ubah, ubahIkut, salah, tag, R, dalam
         </div>
       );
       if (teks.trim() !== '' && a !== null) bawahRp = `Terbaca: ${tulisRupiahFormulir(a)}`;
+      rpKecil = peringatanRupiahKecil(a);
       break;
     }
     case 'RENTANG_RUPIAH': {
@@ -943,6 +994,7 @@ function Isian({ p, ikut, nilai, nilaiIkut, ubah, ubahIkut, salah, tag, R, dalam
         </div>
       );
       if (r) bawahRp = `Terbaca: ${tulisRupiahFormulir(r.dari)} – ${tulisRupiahFormulir(r.sampai)}`;
+      rpKecil = r ? peringatanRupiahKecil(r.dari) ?? peringatanRupiahKecil(r.sampai) : null;
       break;
     }
     case 'ANGKA':
@@ -987,6 +1039,7 @@ function Isian({ p, ikut, nilai, nilaiIkut, ubah, ubahIkut, salah, tag, R, dalam
         </label>
       )}
       {bawahRp && <span className="mt-1 block text-meta font-semibold text-brand-800">{bawahRp}</span>}
+      {rpKecil && <span className="mt-1 block rounded-md bg-amber-50 px-2 py-1 text-meta text-amber-800">{rpKecil}</span>}
       {p.hint && <span className="mt-1 block text-meta text-tinta-redup">{p.hint}</span>}
     </Kolom>
   );
@@ -1329,12 +1382,16 @@ function PeriksaUlang({
           return ambilDatar(tok);
         };
         const ringkas = l.judulP?.tata?.ringkas;
+        // SEMUA isian yang terjawab, termasuk jawaban panjang (review HRD 9 Desember
+        // 2026). Dulu tanpa ringkasan hanya 4 isian pertama yang tampil dan jawaban
+        // panjang (mis. alamat) dibuang, padahal kalimat di atas meminta kandidat
+        // membaca semuanya sekali lagi.
+        const semua: [string, string][] = datar
+          .filter((p) => !kosong(jawaban[p.id]))
+          .map((p) => [labelTampil(p), tulisNilaiJawaban(p.bentuk, jawaban[p.id])] as [string, string]);
         const rows: [string, string][] = ringkas
           ? ringkas.map((b) => [b.label, isiBarisRingkas(b, ambil) ?? '—'] as [string, string])
-          : datar
-              .filter((p) => !kosong(jawaban[p.id]) && p.bentuk !== 'TEKS_PANJANG')
-              .slice(0, 4)
-              .map((p) => [labelTampil(p), tulisNilaiJawaban(p.bentuk, jawaban[p.id])] as [string, string]);
+          : semua;
         return (
           <div key={i} className="mb-2.5 rounded-[10px] border border-zinc-200">
             <div className="flex items-center justify-between gap-2 rounded-t-[10px] border-b border-zinc-100 bg-zinc-50 px-3.5 py-2.5">
@@ -1352,10 +1409,24 @@ function PeriksaUlang({
               {rows.map(([a, b], j) => (
                 <Fragment key={j}>
                   <dt className="text-tinta-redup">{a}</dt>
-                  <dd className="m-0 min-w-0 break-words">{b}</dd>
+                  <dd className="m-0 min-w-0 whitespace-pre-wrap break-words">{b}</dd>
                 </Fragment>
               ))}
             </dl>
+            {/* Ringkasan buatan HRD (tata.ringkas) menggabungkan isian; isian aslinya tetap bisa dibaca utuh. */}
+            {ringkas && semua.length > 0 && (
+              <details className="border-t border-zinc-100 px-3.5 py-2 text-isi">
+                <summary className="cursor-pointer text-meta font-semibold text-brand-600">Lihat semua isian ({semua.length})</summary>
+                <dl className={`m-0 mt-2 ${R('grid gap-1 sm:grid-cols-[170px_1fr] sm:gap-x-3', 'grid gap-1', 'grid grid-cols-[170px_1fr] gap-x-3 gap-y-1')}`}>
+                  {semua.map(([a, b], j) => (
+                    <Fragment key={j}>
+                      <dt className="text-tinta-redup">{a}</dt>
+                      <dd className="m-0 min-w-0 whitespace-pre-wrap break-words">{b}</dd>
+                    </Fragment>
+                  ))}
+                </dl>
+              </details>
+            )}
           </div>
         );
       })}

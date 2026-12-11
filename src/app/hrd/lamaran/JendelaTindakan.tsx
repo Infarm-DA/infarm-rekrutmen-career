@@ -14,12 +14,12 @@ import { tabLamaranLabel } from '@/lib/labels';
 import { sebutanLowongan } from '@/lib/lowongan';
 import { opsiLowongan } from '@/lib/lowongan-pilihan';
 import { kelasTombol } from '../_ui/Tombol';
-import { JendelaBatalTolakTawaran, JendelaCadangan, JendelaJadwal, JendelaJadwalUlang, JendelaKirimUlang, JendelaLinkTes, JendelaMundur, JendelaPenawaran, JendelaPerpanjang, JendelaSesuaikanTes, JendelaTidakLolos, JendelaTolakTawaran, KirimHasilMassal, KonfirmasiKirim, PindahLolosCv } from './jendela-dinamis';
+import { JendelaBatalTolakTawaran, JendelaCadangan, JendelaJadwal, JendelaJadwalUlang, JendelaKirimUlang, JendelaLinkTes, JendelaMundur, JendelaMasukKerja, JendelaPenawaran, JendelaPerpanjang, JendelaSesuaikanTes, JendelaTidakLolos, JendelaTolakTawaran, KirimHasilMassal, KonfirmasiKirim, PindahLolosCv } from './jendela-dinamis';
 import { KonteksLamaran } from './useLamaranList';
-import { PENEGASAN, type LamaranItem } from './tipe-lamaran';
+import { MASUK_KERJA, PENEGASAN, type LamaranItem } from './tipe-lamaran';
 import { PenegasanKuat, TanyaKaki } from '../_ui/PenegasanTingkat';
 import { PeringatanMassalWa } from './PanelWa';
-import { gabungTujuan, kataPindah, kirimLinkBaru, labelPindah, tujuanLanjut, tujuanLolosTes } from './aturan-baris';
+import { gabungTujuan, kataPindah, kirimLinkBaru, labelPindah, prescreeningLewatWa, tujuanLanjut, tujuanLolosTes } from './aturan-baris';
 import { tanggalJamWib } from './bantu-baris';
 
 export function gambarJendelaTindakan(k: KonteksLamaran) {
@@ -229,6 +229,7 @@ export function gambarJendelaTindakan(k: KonteksLamaran) {
   ] = k;
   // Posisi 202 — penegasan tingkat 1 di tempat (putaran 6).
   const { setTanyaBaris, tanyaKakiMassal, setTanyaKakiMassal } = k[PENEGASAN];
+  const { masukKerjaFor, setMasukKerjaFor } = k[MASUK_KERJA];
   return (
     <>
 
@@ -809,6 +810,26 @@ export function gambarJendelaTindakan(k: KonteksLamaran) {
           }}
         />
       )}
+      {/* ------------------------------------------ Catat masuk kerja (review HRD 9 Desember 2026) */}
+      {masukKerjaFor?.testSessionId && (
+        <JendelaMasukKerja
+          sessionId={masukKerjaFor.testSessionId}
+          nama={masukKerjaFor.applicantName ?? masukKerjaFor.applicantEmail}
+          posisi={posisiDari(masukKerjaFor)}
+          awal={{
+            status: masukKerjaFor.sesudahTes?.onboardingStatus ?? null,
+            rencana: masukKerjaFor.sesudahTes?.onboardingPlannedOn ?? null,
+            masuk: masukKerjaFor.sesudahTes?.onboardingJoinedOn ?? null,
+            catatan: masukKerjaFor.sesudahTes?.onboardingNote ?? null,
+          }}
+          tutup={() => setMasukKerjaFor(null)}
+          selesai={(kabar) => {
+            setMasukKerjaFor(null);
+            setNotice(kabar);
+            router.refresh();
+          }}
+        />
+      )}
       {/* ------------------------------------------ Siapkan penawaran (UX5) */}
       {penawaranFor?.testSessionId && (
         <JendelaPenawaran
@@ -960,7 +981,7 @@ export function gambarJendelaTindakan(k: KonteksLamaran) {
               {tanyaKakiMassal === 'UJIAN' ? (
                 // Tingkat 1 di kaki (putaran 6): penerima disebut, tanpa pop-up kedua.
                 <TanyaKaki
-                  pertanyaan={`Kirim link ujian tulis ke ${ujianMassalFor.length} kandidat?`}
+                  pertanyaan={`Kirim link tes teknis ke ${ujianMassalFor.length} kandidat?`}
                   keterangan={`${items.filter((i) => ujianMassalFor.includes(i.id)).map((i) => i.applicantName ?? i.applicantEmail).join(', ')}. Link baru berlaku ${ujianMassalHari} hari; link sejenis yang lama mati.`}
                   labelYa="Ya, kirim"
                   onBatal={() => setTanyaKakiMassal(null)}
@@ -999,7 +1020,7 @@ export function gambarJendelaTindakan(k: KonteksLamaran) {
             </Bagian>
             <PeringatanMassalWa />
             <YangAkanTerjadi>
-              <li>Tiap kandidat menerima email berisi link ujian tulis lowongannya masing-masing.</li>
+              <li>Tiap kandidat menerima email berisi link tes teknis lowongannya masing-masing.</li>
               <li>Yang lowongannya belum punya ujian gagal dan disebut namanya.</li>
               <li>Sebelum berangkat, daftar penerimanya ditampilkan sekali lagi.</li>
             </YangAkanTerjadi>

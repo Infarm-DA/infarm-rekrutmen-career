@@ -22,6 +22,7 @@ import { Fragment, useEffect, useState } from 'react';
 import { tabLamaranLabel } from '@/lib/labels';
 import { LABEL_SUMBER, sebutanSumber } from '@/lib/sumber-lamaran';
 import { LABEL_LENCANA } from '@/lib/lencana-tes';
+import { bacaNomor } from '@/lib/whatsapp';
 import { IconCentang, IconJam, IconLamaran, IconSurat, IconTes, IconUnduh, IconPeringatan, IconKeluar } from '../_ui/Icons';
 import { GARIS_BAGIAN, HURUF, KARTU_STATUS, TOMBOL_BARIS, type NadaKartuStatus } from '../_ui/SkalaHuruf';
 import { GarisWaktuLamaran, type ButirRiwayatLamaran } from './GarisWaktuLamaran';
@@ -130,7 +131,15 @@ export function DetailKandidat({
               {it.applicantEmail}
             </span>
           </Isian>
-          <Isian label="No. HP / WhatsApp">{it.phone ?? <span className="font-normal text-zinc-400">tidak tercatat</span>}</Isian>
+          <Isian label="No. HP / WhatsApp">
+            {it.phone ?? <span className="font-normal text-zinc-400">tidak tercatat</span>}
+            {/* Review HRD 9 Desember 2026: nomor yang tidak bisa membuka WhatsApp ditandai di sini, bukan baru di jendela kirim. */}
+            {it.phone && !bacaNomor(it.phone).ok && (
+              <span className="ml-2 inline-block rounded-full border border-amber-200 bg-amber-50 px-2 py-px text-[11px] font-semibold text-amber-800">
+                Nomor tidak terbaca
+              </span>
+            )}
+          </Isian>
           <Isian label="Melamar">{tglJam(it.receivedAt)}</Isian>
         </dl>
       </section>

@@ -27,6 +27,12 @@ export type ButirRiwayatLamaran = {
   /** Nama akun HRD pelakunya (27 November 2026); null = kandidat/sistem, perkiraan, akun terhapus. */
   oleh: string | null;
   perkiraan: boolean;
+  /**
+   * Kalimat jadi untuk kejadian di luar `riwayat_tahap` — perpanjang link & kirim
+   * ulang undangan (10 Desember 2026, `teksKejadianLink()`); null/kosong = baris
+   * riwayat tahap, kalimatnya dari `labelRiwayat()`.
+   */
+  teks?: string | null;
 };
 
 const AWAL = 6;
@@ -104,7 +110,7 @@ export function GarisWaktuLamaran({
                   </div>
                   <div className={terakhirKelompok ? 'pb-2.5' : 'pb-3.5'}>
                     <p className="m-0 text-[14.5px] font-semibold text-zinc-900">
-                      {labelRiwayat(b)}
+                      {b.teks || labelRiwayat(b)}
                       {pindah && (
                         <span
                           className={`ml-1 inline-block rounded-full px-2 py-px align-middle text-[11.5px] font-semibold ${b.tujuan === tabSekarang ? 'bg-brand-100 text-brand-800' : 'bg-zinc-100 text-zinc-600'}`}

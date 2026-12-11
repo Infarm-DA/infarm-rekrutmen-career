@@ -38,6 +38,8 @@ export type BarisLowongan = {
   closeAt: string | null;
   kuota: number | null;
   sowUrl: string | null;
+  /** Dibuat dalam 24 jam terakhir. */
+  baru: boolean;
   /** Sebutan anggaran gaji, HANYA HRD. null = tidak diisi. */
   anggaran: string | null;
   status: StatusLowongan;
@@ -120,10 +122,14 @@ export default function LowonganManager({
   // "Perlu dilengkapi" = aturan yang sama dengan kotak lama "punya soal
   // prescreening tapi belum punya template WhatsApp" (pelamarnya tertahan di Lolos CV).
   const perluLengkap = (b: BarisLowongan) => b.prescreening.tanpaTemplate && b.prescreening.judul.length > 0;
-  const perlu = dibuka.filter(perluLengkap);
+  // Lowongan yang BARU dibuat (≤ 24 jam) tampil paling atas (review HRD 9 Desember
+  // 2026): tanpa kandidat ia jatuh ke kelompok terlipat "Tanpa kandidat berjalan",
+  // dan HRD yang baru membuatnya tidak menemukannya lagi untuk dilengkapi.
+  const baruDibuat = dibuka.filter((b) => b.baru);
+  const perlu = dibuka.filter((b) => !b.baru && perluLengkap(b));
   // Urut kandidat berjalan terbanyak; yang sama tetap dalam urutan nama (sort stabil).
-  const berjalan = dibuka.filter((b) => !perluLengkap(b) && b.berjalan > 0).sort((x, y) => y.berjalan - x.berjalan);
-  const tanpa = dibuka.filter((b) => !perluLengkap(b) && b.berjalan === 0);
+  const berjalan = dibuka.filter((b) => !b.baru && !perluLengkap(b) && b.berjalan > 0).sort((x, y) => y.berjalan - x.berjalan);
+  const tanpa = dibuka.filter((b) => !b.baru && !perluLengkap(b) && b.berjalan === 0);
   // Kelompok terlipat ikut terbuka selama ada pencarian — yang cocok tidak boleh tersembunyi.
   const mencari = cari.trim() !== '';
   const tanpaTerbuka = bukaTanpa || mencari;
@@ -156,6 +162,11 @@ export default function LowonganManager({
         </div>
       ) : (
         <>
+          {baruDibuat.length > 0 && (
+            <BagianHalaman skala="s05" judul="Baru dibuat" kanan={<span>{baruDibuat.length} lowongan · lengkapi di Rincian</span>}>
+              <KisiKartu daftar={baruDibuat} />
+            </BagianHalaman>
+          )}
           {perlu.length > 0 && (
             <BagianHalaman
               skala="s05"

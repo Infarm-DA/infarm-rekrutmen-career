@@ -88,7 +88,7 @@ export default function IsiJawabanScreening({
       <div className="space-y-3">
         {pertanyaan.length === 0 ? (
           <p className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-isi text-zinc-600">
-            Kandidat ini <strong>tidak diberi ujian tulis</strong>. Lowongannya memang tidak
+            Kandidat ini <strong>tidak diberi tes teknis</strong>. Lowongannya memang tidak
             memasang tes teknis di Rincian lowongan saat linknya dibuat.
           </p>
         ) : (

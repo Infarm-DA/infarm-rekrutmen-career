@@ -80,7 +80,7 @@ export function periksaTempat(
     if (!link) return { ok: false, sebab: 'Link meeting tidak terbaca. Tempel alamat lengkap, mis. https://meet.google.com/…' };
     return { ok: true, lokasi: link };
   }
-  if (!t) return { ok: false, sebab: 'Lokasi wajib diisi untuk interview Offline.' };
+  if (!t) return { ok: false, sebab: 'Lokasi wajib diisi untuk interview tatap muka.' };
   return { ok: true, lokasi: t };
 }
 

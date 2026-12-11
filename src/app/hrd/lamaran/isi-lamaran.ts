@@ -200,6 +200,9 @@ export const ISI_LAMARAN = {
           offerNote: true,
           onboardingPlannedOn: true,
           onboardingJoinedOn: true,
+          // Jendela "Catat masuk kerja" (review HRD 9 Desember 2026): ONBOARDING menulis
+          // ulang catatannya, jadi nilai lamanya ikut supaya tidak terhapus.
+          onboardingNote: true,
         },
       },
       // Tanda tidak hadir (9j) — kolom yang SAMA dengan penghitung tab.
@@ -238,6 +241,10 @@ export const ISI_LAMARAN = {
       declinedAt: true,
       hasilTinjauan: true,
       createdAt: true,
+      // Lolos tanpa WA prescreening (review HRD 9 Desember 2026): baris WA yang
+      // dibuat SAAT keputusan (createdAt = reviewedAt) berarti WhatsApp-nya
+      // tidak pernah dibuka lewat aplikasi — lihat `putuskanPrescreeningWa()`.
+      reviewedAt: true,
       namaDiisi: true,
       agreementId: true,
     },

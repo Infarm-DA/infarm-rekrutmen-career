@@ -797,7 +797,7 @@ export async function kirimJadwalInterview(args: {
         '',
         lembar,
         '',
-        'Link ini bisa dibuka tanpa login dan khusus untuk Anda. Penilaian yang diisi lewat link ini tercatat atas nama Anda. Mohon tidak diteruskan kepada orang lain.',
+        'Link ini bisa dibuka tanpa login dan khusus untuk Anda. Isinya termasuk data pribadi kandidat (formulir data diri: NIK, alamat, gaji). Penilaian yang diisi lewat link ini tercatat atas nama Anda. Mohon tidak diteruskan kepada orang lain.',
         '',
       ];
     }

@@ -52,7 +52,7 @@ export const URUTAN_BAGIAN: readonly BagianHasil[] = ['PRESCREENING', 'PSIKOTES'
 export const LABEL_BAGIAN: Record<BagianHasil, string> = {
   PRESCREENING: 'Keputusan prescreening',
   PSIKOTES: 'Hasil psikotes',
-  UJIAN: 'Jawaban ujian tulis',
+  UJIAN: 'Jawaban tes teknis',
 };
 
 /** Sebutan pendek untuk centang di panel kirim. */
@@ -323,7 +323,7 @@ export function bolehKirimHasil(bahan: BahanHasil): IzinKirim {
     return {
       boleh: false,
       alasan:
-        'Belum ada hasil yang bisa dikirim. Prescreeningnya belum diputuskan, psikotesnya belum selesai dihitung, dan ujian tulisnya belum dijawab.',
+        'Belum ada hasil yang bisa dikirim. Prescreeningnya belum diputuskan, psikotesnya belum selesai dihitung, dan tes teknisnya belum dijawab.',
     };
   }
   return { boleh: true, bagian };

@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { KELAS_TABEL } from '../_ui/Tabel';
 import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 import { fetchAtauGagal } from '@/lib/fetch-aman';
+import { bacaNomor } from '@/lib/whatsapp';
 
 /**
  * Impor lamaran dari CSV Glints.
@@ -284,6 +285,37 @@ export function IsiGlints() {
               </tbody>
             </table>
           </div>
+
+          {/* Review HRD 9 Desember 2026: nomor yang tidak terbaca dulu baru ketahuan di
+              jendela kirim. Disebut di sini, per baris — tetap diimpor apa adanya
+              (`bacaNomor()` yang sama dengan tombol WhatsApp). */}
+          {(() => {
+            const kolom = map.phone;
+            if (!kolom) return null;
+            const salah = rows
+              .map((r, i) => ({ baris: i + 1, nama: (map.applicantName && r[map.applicantName]) || '(tanpa nama)', nomor: (r[kolom] ?? '').trim() }))
+              .filter((x) => x.nomor !== '')
+              .map((x) => ({ ...x, baca: bacaNomor(x.nomor) }))
+              .filter((x) => !x.baca.ok);
+            if (salah.length === 0) return null;
+            return (
+              <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-isi text-amber-900">
+                <p className="m-0 font-semibold">{salah.length} nomor HP tidak terbaca</p>
+                <ul className="m-0 mt-1.5 list-disc space-y-0.5 pl-5 text-meta">
+                  {salah.slice(0, 10).map((x) => (
+                    <li key={x.baris}>
+                      Baris {x.baris} · {x.nama} · &ldquo;{x.nomor}&rdquo; — {x.baca.ok ? '' : x.baca.alasan}
+                    </li>
+                  ))}
+                  {salah.length > 10 && <li>dan {salah.length - 10} baris lain</li>}
+                </ul>
+                <p className="m-0 mt-1.5 text-meta">
+                  Tetap diimpor apa adanya, tapi WhatsApp tidak bisa dipakai untuk mereka sampai nomornya dibetulkan lewat
+                  Detail kandidat → Edit.
+                </p>
+              </div>
+            );
+          })()}
 
           <button
             onClick={simpan}

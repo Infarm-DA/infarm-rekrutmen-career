@@ -414,6 +414,8 @@ export default function RincianLowongan({
   const userTerima = users.filter(
     (u) => u.aktif && (u.terimaPrescreening || u.terimaPsikotes || u.terimaUjian),
   );
+  // Pemegang tautan /u: penilai interview atau penerima hasil — keduanya membaca formulir data diri.
+  const userPembaca = users.filter((u) => u.aktif && (u.ikutInterview || u.terimaPrescreening || u.terimaPsikotes || u.terimaUjian));
   const judulDari = (daftar: PilihanDokumen[], ids: string[]) =>
     ids.map((a) => daftar.find((x) => x.akarId === a)?.judul ?? '(terhapus)').join(', ');
 
@@ -892,7 +894,25 @@ export default function RincianLowongan({
                   geser={geser}
                 />
               )}
-              <p className={catatan}>Tidak pernah dikirim ke user peminta.</p>
+              {/* Kalimat lama (formulir "tidak pernah sampai ke user") keliru sejak
+                  27 November 2026: seluruh isi formulir tampil di tab "Formulir data
+                  diri" setiap tautan /u. Yang bisa membaca disebut namanya, karena
+                  isinya NIK, alamat, dan gaji — HRD perlu tahu itu sebelum memasang
+                  user baru, bukan sesudahnya (review HRD 9 Desember 2026). */}
+              <div className="mt-3 rounded-[10px] border border-zinc-200 bg-zinc-50 px-3.5 py-3 text-isi leading-relaxed text-zinc-800">
+                <p className="m-0">
+                  Setelah kandidat mengisinya, <strong>seluruh isi formulir</strong> — termasuk NIK, alamat, dan gaji
+                  — terbaca oleh setiap user lowongan ini yang memegang tautan hasil (/u), <strong>tanpa login</strong>.
+                  Tautan itu hidup selama lamaran berjalan, lalu 3 hari sesudah kandidat keluar.
+                </p>
+                <p className="m-0 mt-2 text-meta text-tinta-redup">
+                  {userPembaca.length === 0
+                    ? 'Saat ini belum ada user aktif yang ikut interview atau menerima hasil.'
+                    : `Terbaca oleh: ${userPembaca
+                        .map((u) => `${u.nama} (${u.ikutInterview ? 'penilai' : 'penerima hasil'})`)
+                        .join(', ')}. Daftar ini mengikuti bagian User peminta; menonaktifkan user mencabut tautannya.`}
+                </p>
+              </div>
             </Langkah>
           </section>
         </div>
@@ -911,19 +931,26 @@ export default function RincianLowongan({
                   : `link prescreening${naskahDipilih ? ' + SoW' : ''} di aplikasi, HRD meninjau jawaban`
                 : 'dilewati (lowongan ini tanpa prescreening)'}
             </Perjalanan>
-            <Perjalanan tahap="Psikotes" dipakai={!!dipakai('PSIKOTES')}>
-              {dipakai('PSIKOTES')
-                ? // Uji akhir 21 Nov 2026 (T02): layar HRD menyebut nama asli + samaran, sama dengan pilihan di atas.
-                  draf.testCodes
-                    .map((k, i) => {
-                      const t = pilihanTest.find((x) => x.kode === k);
-                      return t ? sebutanTesHrd(t.nama, t.kode) : namaUntukKandidat(k, i + 1);
-                    })
-                    .join(', ')
+            {/* SATU langkah (review HRD 9 Desember 2026): psikotes & tes teknis satu link,
+                satu tab, satu keputusan (9i) — dua langkah di sini terbaca seolah kandidat
+                melewati dua tahap terpisah. */}
+            <Perjalanan tahap="Psikotes & Tes teknis" dipakai={!!dipakai('PSIKOTES') || !!dipakai('TES_TEKNIS')}>
+              {dipakai('PSIKOTES') || dipakai('TES_TEKNIS')
+                ? [
+                    dipakai('PSIKOTES')
+                      ? // Uji akhir 21 Nov 2026 (T02): layar HRD menyebut nama asli + samaran, sama dengan pilihan di atas.
+                        draf.testCodes
+                          .map((k, i) => {
+                            const t = pilihanTest.find((x) => x.kode === k);
+                            return t ? sebutanTesHrd(t.nama, t.kode) : namaUntukKandidat(k, i + 1);
+                          })
+                          .join(', ')
+                      : null,
+                    dipakai('TES_TEKNIS') ? `tes teknis: ${judulDari(pilihanUjian, draf.ujianIds)}` : null,
+                  ]
+                    .filter(Boolean)
+                    .join('; ')
                 : 'dilewati'}
-            </Perjalanan>
-            <Perjalanan tahap="Tes teknis" dipakai={!!dipakai('TES_TEKNIS')}>
-              {dipakai('TES_TEKNIS') ? judulDari(pilihanUjian, draf.ujianIds) : 'dilewati'}
             </Perjalanan>
             <Perjalanan tahap="Interview" dipakai>
               undangan

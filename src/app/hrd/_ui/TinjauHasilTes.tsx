@@ -180,7 +180,8 @@ export type HasilSesi = {
     keputusan: 'LANJUT' | 'CADANGAN' | 'TIDAK_LOLOS' | null;
     oleh: string | null;
     pada: string | null;
-    waDibukaPada: string;
+    /** null = WhatsApp tidak pernah dibuka lewat aplikasi (diloloskan tanpa WA). */
+    waDibukaPada: string | null;
   } | null;
   tes: TesRingkas[];
 };
@@ -254,7 +255,16 @@ function PrescreeningWa({ p }: { p: NonNullable<HasilSesi['prescreeningWa']> }) 
         </div>
         <div className="flex justify-between gap-3 py-2">
           <dt className="text-tinta-redup">WA pertama dibuka</dt>
-          <dd className="text-right text-tinta">{fmtWaktu(p.waDibukaPada)} WIB</dd>
+          <dd className="text-right text-tinta">
+            {p.waDibukaPada ? (
+              `${fmtWaktu(p.waDibukaPada)} WIB`
+            ) : (
+              <>
+                <strong>Tidak pernah</strong> lewat aplikasi
+                <span className="block text-meta font-normal text-tinta-redup">diloloskan tanpa WA prescreening</span>
+              </>
+            )}
+          </dd>
         </div>
       </dl>
     </div>

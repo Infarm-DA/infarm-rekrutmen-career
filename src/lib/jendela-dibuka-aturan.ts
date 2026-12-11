@@ -26,6 +26,8 @@ export const JENDELA_DIBUKA = {
   TINJAU_JAWABAN: 'Tinjau jawaban',
   TIDAK_LOLOS: 'Tidak lolos',
   SESUAIKAN_TES: 'Ubah tes',
+  // Review HRD 10 Desember 2026: dua HRD bisa mencadangkan dan memutuskan kandidat yang sama.
+  CADANGAN: 'Cadangkan',
 } as const;
 
 export type JendelaDibuka = keyof typeof JENDELA_DIBUKA;

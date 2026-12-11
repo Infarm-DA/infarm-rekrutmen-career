@@ -1,7 +1,7 @@
 // Pecahan dari LamaranList.tsx (30 November 2026): satu bagian JSX halaman Progress rekrutmen,
 // dipindah apa adanya. Dipanggil sebagai fungsi (bukan komponen) supaya pohon React sama persis.
 import { DICEK, PENEGASAN } from './tipe-lamaran';
-import { Fragment } from 'react';
+import { Fragment, type MouseEvent as PeristiwaMouse } from 'react';
 import { IconCatatan } from '../_ui/Icons';
 import { tabLamaranLabel } from '@/lib/labels';
 import { naskahScreeningWa } from '@/lib/whatsapp';
@@ -129,6 +129,306 @@ export function gambarBagianTabel(k: KonteksLamaran) {
   const dicek = k[DICEK];
   // Posisi 202 — penegasan tingkat 1 di baris (putaran 6).
   const tanya = k[PENEGASAN];
+  /** Satu baris tampil (dipakai tabel DAN kartu ponsel). */
+  type Baris = (typeof tampil)[number];
+
+  /**
+   * Bahan satu baris yang dibaca tabel DAN kartu ponsel (10 Desember 2026).
+   * Satu penyusun, supaya posisi, penanda "berbeda", dan susunan Status di
+   * kartu tidak pernah menyimpang dari yang tertulis di tabel.
+   */
+  const dataBaris = (it: Baris) => {
+    // Lamaran dari email tidak membawa posisi; subjeknya ditebak di sini
+    // hanya untuk ditampilkan, tidak pernah disimpan tanpa dilihat HRD.
+    const usulan = it.positionApplied ? null : usulanPosisi(it.subject);
+
+    /**
+     * Sebutan posisinya, lewat SATU fungsi bersama (`sebutanPosisi()`).
+     *
+     * Dipakai kolom ini, jendela tinjauan, dan naskah surat. Kalau masing-
+     * masing menyusunnya sendiri, penyimpangannya muncul sebagai kandidat
+     * yang di tabel tertulis "Internship Data Analyst" sementara surat
+     * undangannya menyebut "Data Analyst" — lalu orangnya bertanya mana yang
+     * benar.
+     */
+    const lowonganTerpetakan = it.positionId
+      ? (lowongan.find((l) => l.id === it.positionId) ?? null)
+      : null;
+    const sebutan = sebutanPosisi(
+      lowonganTerpetakan
+        ? {
+            name: lowonganTerpetakan.name,
+            jabatan: lowonganTerpetakan.jabatan,
+            posisi: lowonganTerpetakan.posisi,
+          }
+        : null,
+      it.positionApplied ?? usulan,
+    );
+
+    /**
+     * Bagian mana dari data diri kandidat yang tidak cocok dengan lamarannya.
+     *
+     * Nama yang di lamaran memang kosong TIDAK dihitung berbeda — banyak
+     * akun email tidak memasang nama tampilan, dan menandainya sebagai
+     * "berbeda" akan menyalakan peringatan pada hampir semua pelamar sampai
+     * peringatannya berhenti berarti apa-apa.
+     */
+    const beda: string[] = [];
+    if (it.kandidat) {
+      if (it.applicantName && samakan(it.kandidat.nama) !== samakan(it.applicantName)) {
+        beda.push('nama');
+      }
+      if (samakan(it.kandidat.email) !== samakan(it.applicantEmail)) beda.push('email');
+    }
+    const status = susunStatus(
+      it,
+      beda,
+      sekarangMs,
+      baruTerkirim.has(it.id),
+      // Lowongan mode WhatsApp yang memasang prescreening tapi belum punya
+      // template (H7b): kandidatnya TERTAHAN di Lolos CV, dan yang menahannya
+      // perlu terbaca beserta jalan keluarnya. Sejak 27 Nov 2026 di kolom
+      // Status (baris 2) — di kolom Posisi yang sempit ia terpotong.
+      it.tab === 'LOLOS_CV' && it.keadaan === 'BELUM_DIKIRIM' && lowonganTerpetakan?.templatePrescreeningKurang
+        ? `/hrd/template-pesan?tab=prescreening&lowongan=${encodeURIComponent(lowonganTerpetakan.id)}`
+        : null,
+    );
+    return { lowonganTerpetakan, sebutan, beda, status };
+  };
+
+  /** Tombol ⋯ tabel DAN kartu ponsel membuka menu yang sama lewat sini. */
+  const bukaMenu = (it: Baris, e: PeristiwaMouse<HTMLButtonElement>) => {
+    if (menuFor?.id === it.id) {
+      setMenuFor(null);
+      return;
+    }
+    // Letaknya dicatat dari tombolnya, dan menunya digambar
+    // `fixed` di luar tabel. Menu yang digambar di dalam sel
+    // akan TERPOTONG — pembungkus tabel ini bergulir mendatar,
+    // dan wadah yang bergulir memotong apa pun yang keluar dari
+    // batasnya, termasuk ke bawah.
+    const r = e.currentTarget.getBoundingClientRect();
+    // Dekat dasar layar: menu dibuka ke ATAS supaya tidak terpotong (putaran 7).
+    const ruangBawah = window.innerHeight - r.bottom;
+    setMenuFor(
+      ruangBawah < 280 && r.top > ruangBawah
+        ? { id: it.id, x: r.right, y: r.top, bawah: window.innerHeight - r.top + 4 }
+        : { id: it.id, x: r.right, y: r.bottom + 4 },
+    );
+  };
+
+  /**
+   * Penghubung `pemicuRef` ke tombol ⋯ yang TERLIHAT (kartu ponsel, 10 Desember 2026).
+   *
+   * Setiap baris kini punya dua tombol ⋯ — satu di tabel, satu di kartu — dan
+   * salah satunya selalu tersembunyi (`display: none`). `tempelMenu()` membaca
+   * letak menu dari `pemicuRef`; kalau yang terpasang tombol yang tersembunyi,
+   * letaknya 0,0 dan menunya muncul di pojok layar. Karena itu hanya tombol
+   * yang benar-benar digambar yang dipasang.
+   */
+  const refPemicu = (it: Baris) => (el: HTMLButtonElement | null) => {
+    if (!el || menuFor?.id !== it.id || el.getClientRects().length === 0) return;
+    pemicuRef.current = el;
+    return () => {
+      if (pemicuRef.current === el) pemicuRef.current = null;
+    };
+  };
+
+  /**
+   * Panel yang terbuka dari menu Tindakan (naskah WhatsApp, tautan yang baru
+   * terbit) beserta catatan tersimpan. Digambar di baris panel tabel DAN di
+   * kartu ponsel — satu sumber, jadi yang dilihat di HP sama dengan di laptop.
+   */
+  const gambarPanel = (it: Baris, sedang: boolean) => (
+    <>
+      {waFor === it.id && (
+        <PanelWa
+          it={it}
+          hari={waHari}
+          setHari={setWaHari}
+          lewat={waLewat}
+          setLewat={setWaLewat}
+          hasil={waHasil?.id === it.id ? waHasil : null}
+          naskah={waNaskah}
+          setNaskah={setWaNaskah}
+          versi={
+            waHasil?.id === it.id && waVersi.length > 0
+              ? {
+                  daftar: waVersi,
+                  id: waVersiId,
+                  ganti: (id) => {
+                    const v = waVersi.find((x) => x.id === id);
+                    if (!v || !waHasil) return;
+                    setWaVersiId(id);
+                    setWaNaskah(
+                      pasangTautan(
+                        isiTemplateKiriman(v.isi, {
+                          nama: it.applicantName,
+                          posisi: sebutanUntuk(it),
+                          tenggat: waHasil.berlakuSampai,
+                        }).teks,
+                        waHasil.link,
+                      ),
+                    );
+                  },
+                }
+              : null
+          }
+          sedang={sedang}
+          tutup={() => {
+            setWaFor(null);
+            setWaHasil(null);
+          }}
+          /**
+           * Lewat EMAIL, aplikasi yang mengirim — jadi ditegaskan dulu.
+           * Lewat WhatsApp tidak ada yang dikirim aplikasi: tautannya
+           * cuma disiapkan, dan yang menekan kirim terakhir HRD sendiri
+           * di WhatsApp-nya.
+           */
+          minta={
+            waLewat === 'EMAIL'
+              ? (lanjut) =>
+                  setTanyaKirim({
+                    judul:
+                      it.tab === 'TES_TEKNIS'
+                        ? 'Kirim link tes teknis?'
+                        : 'Kirim link form?',
+                    jenisSurat:
+                      it.tab === 'TES_TEKNIS' ? 'link tes teknis' : 'link form',
+                    // Link ujian/form dikirim ke email LAMARAN (api/hrd/screening/tautan).
+                    penerima: [{ ...penerimaDari(it), email: it.applicantEmail }],
+                    labelLanjut: 'Ya, terbitkan dan kirim',
+                    catatan: (
+                      <>
+                        Linknya <strong>baru diterbitkan sekarang</strong> dan berlaku{' '}
+                        {waHari} hari. Kalau orang ini sudah pernah dikirimi link sejenis,{' '}
+                        <strong>yang lama mati</strong>.
+                      </>
+                    ),
+                    jalankan: lanjut,
+                  })
+              : null
+          }
+          terbitkan={async () => {
+            setBusy(it.id);
+            setError(null);
+            setNotice(null);
+            try {
+              const res = await fetch('/api/hrd/screening/tautan', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                // Jenis tautan ditentukan TAB tempat orangnya berada — bukan
+                // pilihan di layar. Sejak form kandidat berangkat bersama
+                // undangan interview (29 Agustus 2026), panel ini cuma
+                // dipakai tab Tes teknis; percabangannya tetap ditulis
+                // supaya jenis ketiga nanti tidak diam-diam jadi FORM.
+                body: JSON.stringify({
+                  applicationId: it.id,
+                  validForDays: waHari,
+                  jenis: it.tab === 'TES_TEKNIS' ? 'UJIAN' : 'FORM',
+                  kirimEmail: waLewat === 'EMAIL',
+                }),
+              });
+              const out = await res.json().catch(() => null);
+              if (!res.ok) {
+                setError(out?.message ?? 'Link gagal dibuat.');
+                return;
+              }
+              const berlakuSampai = new Intl.DateTimeFormat('id-ID', {
+                dateStyle: 'long',
+                timeZone: 'Asia/Jakarta',
+              }).format(new Date(String(out.expiresAt)));
+              setWaHasil({
+                id: it.id,
+                link: String(out.link),
+                berlakuSampai,
+                // Apa adanya dari server: `null` kalau memang tidak
+                // diminta dikirim. Layar tidak menyimpulkan sendiri dari
+                // pilihan salurannya — yang tahu suratnya berangkat atau
+                // tidak cuma yang mencoba mengirimkannya.
+                email: (out.email as HasilKirim | null) ?? null,
+              });
+              let naskahWa = naskahScreeningWa({
+                nama: it.applicantName,
+                posisi: sebutanUntuk(it),
+                tautan: String(out.link),
+                berlakuSampai,
+                // Dari jawaban server, bukan tebakan layar: yang tahu
+                // naskah mana yang benar-benar ikut adalah yang
+                // membekukannya saat tautan diterbitkan.
+                adaNaskah: out.naskahJudul !== null,
+              });
+              // Tautan UJIAN (27 Oktober 2026): bunyinya dari template
+              // "Tes teknis" di Template pesan — satu versi WhatsApp aktif
+              // dipilih acak. Naskah kode di atas tinggal cadangan.
+              setWaVersi([]);
+              setWaVersiId(null);
+              if (it.tab === 'TES_TEKNIS') {
+                const tpl = (await fetch('/api/hrd/kiriman', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ action: 'TEMPLATE_PSIKOTES', jenis: 'UJIAN' }),
+                })
+                  .then((r) => (r.ok ? r.json() : null))
+                  .catch(() => null)) as { wa?: { id: string; sebutan: string; isi: string }[] } | null;
+                const versi = tpl?.wa ?? [];
+                if (versi.length > 0) {
+                  const v = versi[Math.floor(Math.random() * versi.length)];
+                  setWaVersi(versi);
+                  setWaVersiId(v.id);
+                  naskahWa = pasangTautan(
+                    isiTemplateKiriman(v.isi, {
+                      nama: it.applicantName,
+                      posisi: sebutanUntuk(it),
+                      tenggat: berlakuSampai,
+                    }).teks,
+                    String(out.link),
+                  );
+                }
+              }
+              setWaNaskah(naskahWa);
+              // Kolom keadaan di kartu ikut berubah. Dimuat ulang supaya
+              // kartu tidak tetap menunjukkan keadaan sebelum tautan ini
+              // ada — HRD yang membaca layar basi akan menerbitkan dua kali.
+              router.refresh();
+            } catch {
+              setError(
+                'Koneksi terputus, tapi linknya mungkin sudah dibuat. Muat ulang halaman dan periksa dulu sebelum membuat lagi.',
+              );
+            } finally {
+              setBusy(null);
+            }
+          }}
+          perpanjang={() => {
+            // Tautan yang diperpanjang SELALU yang tersimpan di barisnya.
+            const target = it.ujian;
+            if (!target) return;
+            setWaFor(null);
+            setPerpanjangFor({
+              sasaran: { jenis: 'TAUTAN', tautanId: target.id, sebutan: 'tautan tes teknis' },
+              nama: it.applicantName ?? it.applicantEmail,
+              tenggatLama: target.expiresAt,
+            });
+          }}
+          salin={async (teks: string) => {
+            try {
+              await navigator.clipboard.writeText(teks);
+              setNotice('Tersalin.');
+            } catch {
+              setError('Browser menolak menyalin. Blok teksnya, lalu salin manual.');
+            }
+          }}
+        />
+      )}
+
+      {it.note && (
+        <p className="mt-2 text-meta text-tinta-redup">
+          {it.status === 'IGNORED' ? 'Alasan tidak lolos' : 'Catatan'}: {it.note}
+        </p>
+      )}
+    </>
+  );
+
   return (
     <>
 
@@ -155,7 +455,10 @@ export function gambarBagianTabel(k: KonteksLamaran) {
           > 1440 (satuan `cqw` wadah ini). Tinggi area tetap (kepala 45 + 8 baris
           × 78) dan ruang scrollbar selalu disediakan, jadi pindah tab, halaman,
           atau saringan tidak menggeser apa pun — yang berubah hanya isi. */}
-      <div className="h-[669px] overflow-auto [container-type:inline-size] [scrollbar-gutter:stable]">
+      {/* Di bawah `sm` (640px) tabel disembunyikan dan diganti kartu (di bawah),
+          10 Desember 2026: lebar pakem tetap dipertahankan di ponsel, jadi nama
+          pelamar terpotong jadi "Kandi…". Mulai `sm` tabelnya persis seperti dulu. */}
+      <div className="hidden h-[669px] overflow-auto [container-type:inline-size] [scrollbar-gutter:stable] sm:block">
       <table className={`${KELAS_TABEL.tabel} table-fixed`} style={{ width: LEBAR_TABEL_CSS }}>
         <colgroup>
           {kolomTab(tab).map((k) => (
@@ -252,48 +555,7 @@ export function gambarBagianTabel(k: KonteksLamaran) {
       {tampil.map((it) => {
         const badge = statusLabel[it.status];
         const sedang = busy === it.id;
-        // Lamaran dari email tidak membawa posisi; subjeknya ditebak di sini
-        // hanya untuk ditampilkan, tidak pernah disimpan tanpa dilihat HRD.
-        const usulan = it.positionApplied ? null : usulanPosisi(it.subject);
-
-        /**
-         * Sebutan posisinya, lewat SATU fungsi bersama (`sebutanPosisi()`).
-         *
-         * Dipakai kolom ini, jendela tinjauan, dan naskah surat. Kalau masing-
-         * masing menyusunnya sendiri, penyimpangannya muncul sebagai kandidat
-         * yang di tabel tertulis "Internship Data Analyst" sementara surat
-         * undangannya menyebut "Data Analyst" — lalu orangnya bertanya mana yang
-         * benar.
-         */
-        const lowonganTerpetakan = it.positionId
-          ? (lowongan.find((l) => l.id === it.positionId) ?? null)
-          : null;
-        const sebutan = sebutanPosisi(
-          lowonganTerpetakan
-            ? {
-                name: lowonganTerpetakan.name,
-                jabatan: lowonganTerpetakan.jabatan,
-                posisi: lowonganTerpetakan.posisi,
-              }
-            : null,
-          it.positionApplied ?? usulan,
-        );
-
-        /**
-         * Bagian mana dari data diri kandidat yang tidak cocok dengan lamarannya.
-         *
-         * Nama yang di lamaran memang kosong TIDAK dihitung berbeda — banyak
-         * akun email tidak memasang nama tampilan, dan menandainya sebagai
-         * "berbeda" akan menyalakan peringatan pada hampir semua pelamar sampai
-         * peringatannya berhenti berarti apa-apa.
-         */
-        const beda: string[] = [];
-        if (it.kandidat) {
-          if (it.applicantName && samakan(it.kandidat.nama) !== samakan(it.applicantName)) {
-            beda.push('nama');
-          }
-          if (samakan(it.kandidat.email) !== samakan(it.applicantEmail)) beda.push('email');
-        }
+        const { lowonganTerpetakan, sebutan, status } = dataBaris(it);
 
         /**
          * Apakah baris kedua di bawah lamaran ini perlu digambar sama sekali.
@@ -309,19 +571,6 @@ export function gambarBagianTabel(k: KonteksLamaran) {
         const adaPanel =
           tolakFor === it.id ||
           waFor === it.id;
-        const status = susunStatus(
-          it,
-          beda,
-          sekarangMs,
-          baruTerkirim.has(it.id),
-          // Lowongan mode WhatsApp yang memasang prescreening tapi belum punya
-          // template (H7b): kandidatnya TERTAHAN di Lolos CV, dan yang menahannya
-          // perlu terbaca beserta jalan keluarnya. Sejak 27 Nov 2026 di kolom
-          // Status (baris 2) — di kolom Posisi yang sempit ia terpotong.
-          it.tab === 'LOLOS_CV' && it.keadaan === 'BELUM_DIKIRIM' && lowonganTerpetakan?.templatePrescreeningKurang
-            ? `/hrd/template-pesan?tab=prescreening&lowongan=${encodeURIComponent(lowonganTerpetakan.id)}`
-            : null,
-        );
         const penanda = penandaStrip(it.tab, status);
         const berkapsul = adaKapsulOrang(it) || penanda.length > 0;
         const latar =
@@ -644,28 +893,10 @@ export function gambarBagianTabel(k: KonteksLamaran) {
                       {lain.length > 0 && (
                 <TombolTitikTiga
                   label={`Tindakan lain untuk ${it.applicantName ?? it.applicantEmail}`}
-                  ref={menuFor?.id === it.id ? pemicuRef : null}
+                  ref={refPemicu(it)}
                   aria-haspopup="menu"
                   aria-expanded={menuFor?.id === it.id}
-                  onClick={(e) => {
-                    if (menuFor?.id === it.id) {
-                      setMenuFor(null);
-                      return;
-                    }
-                    // Letaknya dicatat dari tombolnya, dan menunya digambar
-                    // `fixed` di luar tabel. Menu yang digambar di dalam sel
-                    // akan TERPOTONG — pembungkus tabel ini bergulir mendatar,
-                    // dan wadah yang bergulir memotong apa pun yang keluar dari
-                    // batasnya, termasuk ke bawah.
-                    const r = e.currentTarget.getBoundingClientRect();
-                    // Dekat dasar layar: menu dibuka ke ATAS supaya tidak terpotong (putaran 7).
-                    const ruangBawah = window.innerHeight - r.bottom;
-                    setMenuFor(
-                      ruangBawah < 280 && r.top > ruangBawah
-                        ? { id: it.id, x: r.right, y: r.top, bawah: window.innerHeight - r.top + 4 }
-                        : { id: it.id, x: r.right, y: r.bottom + 4 },
-                    );
-                  }}
+                  onClick={(e) => bukaMenu(it, e)}
                 />
                       )}
                     </span>
@@ -699,191 +930,7 @@ export function gambarBagianTabel(k: KonteksLamaran) {
 
             {/* Panel tolak di baris DIGANTI jendela Tidak lolos berpilihan kabar (20 Oktober 2026). */}
 
-            {waFor === it.id && (
-              <PanelWa
-                it={it}
-                hari={waHari}
-                setHari={setWaHari}
-                lewat={waLewat}
-                setLewat={setWaLewat}
-                hasil={waHasil?.id === it.id ? waHasil : null}
-                naskah={waNaskah}
-                setNaskah={setWaNaskah}
-                versi={
-                  waHasil?.id === it.id && waVersi.length > 0
-                    ? {
-                        daftar: waVersi,
-                        id: waVersiId,
-                        ganti: (id) => {
-                          const v = waVersi.find((x) => x.id === id);
-                          if (!v || !waHasil) return;
-                          setWaVersiId(id);
-                          setWaNaskah(
-                            pasangTautan(
-                              isiTemplateKiriman(v.isi, {
-                                nama: it.applicantName,
-                                posisi: sebutanUntuk(it),
-                                tenggat: waHasil.berlakuSampai,
-                              }).teks,
-                              waHasil.link,
-                            ),
-                          );
-                        },
-                      }
-                    : null
-                }
-                sedang={sedang}
-                tutup={() => {
-                  setWaFor(null);
-                  setWaHasil(null);
-                }}
-                /**
-                 * Lewat EMAIL, aplikasi yang mengirim — jadi ditegaskan dulu.
-                 * Lewat WhatsApp tidak ada yang dikirim aplikasi: tautannya
-                 * cuma disiapkan, dan yang menekan kirim terakhir HRD sendiri
-                 * di WhatsApp-nya.
-                 */
-                minta={
-                  waLewat === 'EMAIL'
-                    ? (lanjut) =>
-                        setTanyaKirim({
-                          judul:
-                            it.tab === 'TES_TEKNIS'
-                              ? 'Kirim link ujian tulis?'
-                              : 'Kirim link form?',
-                          jenisSurat:
-                            it.tab === 'TES_TEKNIS' ? 'link ujian tulis' : 'link form',
-                          // Link ujian/form dikirim ke email LAMARAN (api/hrd/screening/tautan).
-                          penerima: [{ ...penerimaDari(it), email: it.applicantEmail }],
-                          labelLanjut: 'Ya, terbitkan dan kirim',
-                          catatan: (
-                            <>
-                              Linknya <strong>baru diterbitkan sekarang</strong> dan berlaku{' '}
-                              {waHari} hari. Kalau orang ini sudah pernah dikirimi link sejenis,{' '}
-                              <strong>yang lama mati</strong>.
-                            </>
-                          ),
-                          jalankan: lanjut,
-                        })
-                    : null
-                }
-                terbitkan={async () => {
-                  setBusy(it.id);
-                  setError(null);
-                  setNotice(null);
-                  try {
-                    const res = await fetch('/api/hrd/screening/tautan', {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
-                      // Jenis tautan ditentukan TAB tempat orangnya berada — bukan
-                      // pilihan di layar. Sejak form kandidat berangkat bersama
-                      // undangan interview (29 Agustus 2026), panel ini cuma
-                      // dipakai tab Tes teknis; percabangannya tetap ditulis
-                      // supaya jenis ketiga nanti tidak diam-diam jadi FORM.
-                      body: JSON.stringify({
-                        applicationId: it.id,
-                        validForDays: waHari,
-                        jenis: it.tab === 'TES_TEKNIS' ? 'UJIAN' : 'FORM',
-                        kirimEmail: waLewat === 'EMAIL',
-                      }),
-                    });
-                    const out = await res.json().catch(() => null);
-                    if (!res.ok) {
-                      setError(out?.message ?? 'Link gagal dibuat.');
-                      return;
-                    }
-                    const berlakuSampai = new Intl.DateTimeFormat('id-ID', {
-                      dateStyle: 'long',
-                      timeZone: 'Asia/Jakarta',
-                    }).format(new Date(String(out.expiresAt)));
-                    setWaHasil({
-                      id: it.id,
-                      link: String(out.link),
-                      berlakuSampai,
-                      // Apa adanya dari server: `null` kalau memang tidak
-                      // diminta dikirim. Layar tidak menyimpulkan sendiri dari
-                      // pilihan salurannya — yang tahu suratnya berangkat atau
-                      // tidak cuma yang mencoba mengirimkannya.
-                      email: (out.email as HasilKirim | null) ?? null,
-                    });
-                    let naskahWa = naskahScreeningWa({
-                      nama: it.applicantName,
-                      posisi: sebutanUntuk(it),
-                      tautan: String(out.link),
-                      berlakuSampai,
-                      // Dari jawaban server, bukan tebakan layar: yang tahu
-                      // naskah mana yang benar-benar ikut adalah yang
-                      // membekukannya saat tautan diterbitkan.
-                      adaNaskah: out.naskahJudul !== null,
-                    });
-                    // Tautan UJIAN (27 Oktober 2026): bunyinya dari template
-                    // "Tes teknis" di Template pesan — satu versi WhatsApp aktif
-                    // dipilih acak. Naskah kode di atas tinggal cadangan.
-                    setWaVersi([]);
-                    setWaVersiId(null);
-                    if (it.tab === 'TES_TEKNIS') {
-                      const tpl = (await fetch('/api/hrd/kiriman', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ action: 'TEMPLATE_PSIKOTES', jenis: 'UJIAN' }),
-                      })
-                        .then((r) => (r.ok ? r.json() : null))
-                        .catch(() => null)) as { wa?: { id: string; sebutan: string; isi: string }[] } | null;
-                      const versi = tpl?.wa ?? [];
-                      if (versi.length > 0) {
-                        const v = versi[Math.floor(Math.random() * versi.length)];
-                        setWaVersi(versi);
-                        setWaVersiId(v.id);
-                        naskahWa = pasangTautan(
-                          isiTemplateKiriman(v.isi, {
-                            nama: it.applicantName,
-                            posisi: sebutanUntuk(it),
-                            tenggat: berlakuSampai,
-                          }).teks,
-                          String(out.link),
-                        );
-                      }
-                    }
-                    setWaNaskah(naskahWa);
-                    // Kolom keadaan di kartu ikut berubah. Dimuat ulang supaya
-                    // kartu tidak tetap menunjukkan keadaan sebelum tautan ini
-                    // ada — HRD yang membaca layar basi akan menerbitkan dua kali.
-                    router.refresh();
-                  } catch {
-                    setError(
-                      'Koneksi terputus, tapi linknya mungkin sudah dibuat. Muat ulang halaman dan periksa dulu sebelum membuat lagi.',
-                    );
-                  } finally {
-                    setBusy(null);
-                  }
-                }}
-                perpanjang={() => {
-                  // Tautan yang diperpanjang SELALU yang tersimpan di barisnya.
-                  const target = it.ujian;
-                  if (!target) return;
-                  setWaFor(null);
-                  setPerpanjangFor({
-                    sasaran: { jenis: 'TAUTAN', tautanId: target.id, sebutan: 'tautan tes teknis' },
-                    nama: it.applicantName ?? it.applicantEmail,
-                    tenggatLama: target.expiresAt,
-                  });
-                }}
-                salin={async (teks: string) => {
-                  try {
-                    await navigator.clipboard.writeText(teks);
-                    setNotice('Tersalin.');
-                  } catch {
-                    setError('Browser menolak menyalin. Blok teksnya, lalu salin manual.');
-                  }
-                }}
-              />
-            )}
-
-            {it.note && (
-              <p className="mt-2 text-meta text-tinta-redup">
-                {it.status === 'IGNORED' ? 'Alasan tidak lolos' : 'Catatan'}: {it.note}
-              </p>
-            )}
+            {gambarPanel(it, sedang)}
               </td>
             </tr>
             )}
@@ -894,6 +941,135 @@ export function gambarBagianTabel(k: KonteksLamaran) {
       )}
         </tbody>
       </table>
+      </div>
+
+      {/* KARTU PONSEL (< 640px, 10 Desember 2026, disetujui HRD). Satu kartu per
+          baris, dari `tampil` yang sama dan bahan yang sama dengan tabel
+          (`dataBaris()`, `SelStatus`, `pisahTindakan()`, `bukaMenu()`,
+          `gambarPanel()`) — tidak ada aturan kedua. Centangnya memakai `pilih`
+          yang sama, jadi tindakan massal tetap bekerja. Nama ditulis UTUH
+          (boleh dua baris); itulah alasan kartu ini ada. */}
+      <div className="divide-y divide-zinc-100 sm:hidden">
+        {memuat ? (
+          Array.from({ length: 4 }, (_, i) => (
+            <div key={`kerangka-kartu-${i}`} aria-hidden className="space-y-2 px-4 py-3">
+              <span className="block h-4 w-3/4 animate-pulse rounded bg-zinc-100" />
+              <span className="block h-3 w-1/2 animate-pulse rounded bg-zinc-100" />
+              <span className="block h-11 w-full animate-pulse rounded-lg bg-zinc-100" />
+            </div>
+          ))
+        ) : tampil.length === 0 ? (
+          <p className="px-4 py-12 text-center text-isi text-tinta-redup">
+            {totalLamaran === 0
+              ? 'Belum ada lamaran. Tekan “+ Input lamaran” untuk menarik email, mengetik manual, atau mengimpor CSV.'
+              : tab === 'BELUM_SCREENING'
+                ? 'Tidak ada lamaran yang menunggu diputuskan.'
+                : `Belum ada lamaran di “${tabLamaranLabel[tab].text}”.`}
+          </p>
+        ) : (
+          tampil.map((it) => {
+            const sedang = busy === it.id;
+            const { lowonganTerpetakan, sebutan, status } = dataBaris(it);
+            const { utama, lain } = pisahTindakan(it);
+            const nama = it.applicantName ?? it.applicantEmail;
+            const tanda = lowonganTerpetakan ? tandaLowonganTutup(lowonganTerpetakan.status) : null;
+            const adaPanel = tolakFor === it.id || waFor === it.id;
+            return (
+              <div
+                key={it.id}
+                id={`lamaran-kartu-${it.id}`}
+                className={`px-4 py-3 transition-colors duration-700 ${
+                  sorotAktif === it.id
+                    ? 'bg-amber-50 shadow-[inset_0_0_0_2px_theme(colors.amber.300)]'
+                    : pilih.includes(it.id)
+                      ? KELAS_TABEL.terpilih
+                      : 'bg-white'
+                }`}
+              >
+                {/* Baris 1: centang · nama utuh (+ ikon catatan) · ⋯ */}
+                <div className="flex items-start gap-3">
+                  <fieldset disabled={!siap} className="contents">
+                    <input
+                      type="checkbox"
+                      aria-label={`Pilih ${nama}`}
+                      disabled={MASSAL_TAB[it.tab].length === 0}
+                      title={MASSAL_TAB[it.tab].length === 0 ? 'Tab ini tidak punya tindakan massal' : undefined}
+                      checked={pilih.includes(it.id)}
+                      onChange={(e) =>
+                        setPilih((lama) =>
+                          e.target.checked ? [...lama, it.id] : lama.filter((x) => x !== it.id),
+                        )
+                      }
+                      className="mt-1 h-4 w-4 shrink-0 accent-brand-600 disabled:opacity-40"
+                    />
+                  </fieldset>
+                  <div className="min-w-0 flex-1">
+                    <p className="break-words font-bold text-tinta">
+                      {nama}
+                      {it.note && (
+                        <span
+                          className="ml-1 inline-block align-middle text-tinta-redup"
+                          title={`Catatan: ${it.note.length > 200 ? `${it.note.slice(0, 200)}…` : it.note}`}
+                          aria-label="Ada catatan HRD"
+                        >
+                          <IconCatatan className="h-3.5 w-3.5" />
+                        </span>
+                      )}
+                    </p>
+                    {/* Baris 2: posisi · tanggal diterima (WIB, sama dengan kolom Diterima). */}
+                    <p className="mt-0.5 text-meta text-tinta-redup">
+                      {sebutan.teks ? (
+                        <span className={sebutan.dipetakan ? 'text-tinta' : undefined}>{sebutan.teks}</span>
+                      ) : (
+                        <span className="text-zinc-400">—</span>
+                      )}
+                      {' · '}
+                      {new Date(it.receivedAt).toLocaleString('id-ID', {
+                        dateStyle: 'medium',
+                        timeStyle: 'short',
+                        timeZone: 'Asia/Jakarta',
+                      })}
+                    </p>
+                  </div>
+                  {lain.length > 0 && (
+                    <fieldset disabled={!siap} className="contents">
+                      <TombolTitikTiga
+                        label={`Tindakan lain untuk ${nama}`}
+                        ref={refPemicu(it)}
+                        aria-haspopup="menu"
+                        aria-expanded={menuFor?.id === it.id}
+                        onClick={(e) => bukaMenu(it, e)}
+                        className="shrink-0"
+                      />
+                    </fieldset>
+                  )}
+                </div>
+
+                {/* Lencana & keadaan — sama persis dengan kolom Posisi & Status tabel. */}
+                {(!sebutan.dipetakan && sebutan.teks) || tanda ? (
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {!sebutan.dipetakan && sebutan.teks && <Lencana nada="amber">belum dipetakan</Lencana>}
+                    {tanda && <Lencana nada={tanda.nada}>{tanda.teks}</Lencana>}
+                  </div>
+                ) : null}
+                <div className="mt-2">
+                  <SelStatus s={status} />
+                </div>
+
+                {/* Tombol utama baris, selebar kartu, minimal 44px (sasaran sentuh). */}
+                {utama && (
+                  <fieldset disabled={!siap} className="mt-3 block">
+                    <div className="[&>*]:min-h-[44px] [&>*]:w-full" aria-busy={!siap || undefined}>
+                      {utama.gambar(kelasTombol('utama', 'baris', 'w-full min-h-[44px]'))}
+                    </div>
+                  </fieldset>
+                )}
+
+                {adaPanel && <div className="mt-3">{gambarPanel(it, sedang)}</div>}
+              </div>
+            );
+          })
+        )}
       </div>
 
       {/* Kaki kartu (mockup Oktober 2026): penghitung di kiri, navigasi

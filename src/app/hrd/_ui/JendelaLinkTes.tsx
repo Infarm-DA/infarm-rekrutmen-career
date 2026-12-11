@@ -203,8 +203,16 @@ export function JendelaLinkTes({
               </div>
               <p className={`${HURUF.keterangan} mt-1.5`}>
                 {tersalin && <strong className="font-semibold text-brand-800">✓ Link disalin. </strong>}
-                Link yang sama dengan yang dipegang kandidat. Tidak ada link baru dan tenggat tidak berubah. Setiap kali
-                jendela ini dibuka tercatat di riwayat.
+                {/* "Tenggat tidak berubah" dibuang (review HRD 9 Desember 2026): hanya benar
+                    sampai tombol Perpanjang ditekan, lalu membantah kabar di atasnya. */}
+                {diperpanjang ? (
+                  <>
+                    Link yang sama — kandidat tidak perlu link baru. <strong className="font-semibold text-tinta">Masa berlakunya
+                    baru diperpanjang sampai {waktuWib(tenggat!)}.</strong>
+                  </>
+                ) : (
+                  <>Link yang sama dengan yang dipegang kandidat — tidak ada link baru. Setiap kali jendela ini dibuka tercatat di riwayat.</>
+                )}
               </p>
             </>
           )}

@@ -577,7 +577,7 @@ export default async function HalamanHasilUser(props: { params: Promise<{ token:
       ? [
           {
             kunci: 'ujian',
-            teks: 'Jawaban ujian tulis',
+            teks: 'Jawaban tes teknis',
             isi: (
               /* Satu pertanyaan = satu kartu, bukan baris tabel. Jawaban ujian
                  adalah karangan panjang yang dibaca kata per kata; pada tabel
@@ -704,7 +704,12 @@ export default async function HalamanHasilUser(props: { params: Promise<{ token:
             <div className="print:table-cell">
               <header className="flex flex-col items-center gap-2.5 rounded-t-2xl border border-zinc-200 bg-white px-[18px] pb-5 pt-[22px] text-center sm:px-6 sm:pb-6 sm:pt-8 print:rounded-none print:border-0 print:pt-0">
                 {logo(false)}
-                <p className="text-label font-semibold uppercase tracking-label text-soil">Hasil tes kandidat</p>
+                {/* "Hasil tes kandidat" hanya kalau tautan ini memang memuat hasil tes
+                    (review HRD 9 Desember 2026); penilai tanpa izin hasil membaca
+                    lembar kandidat — formulir, jadwal, dan penilaian. */}
+                <p className="text-label font-semibold uppercase tracking-label text-soil">
+                  {sudahDihitung.length > 0 || Boolean(kiriman) ? 'Hasil tes kandidat' : 'Lembar kandidat'}
+                </p>
                 <h1 className="font-judul text-[26px] font-bold leading-[1.2] text-tinta sm:text-[34px]">{namaKandidat}</h1>
                 <p className="text-dasar text-zinc-700 sm:text-[15px]">
                   {posisi ?? 'Posisi belum dicatat'}
@@ -800,7 +805,12 @@ export default async function HalamanHasilUser(props: { params: Promise<{ token:
 
               <footer className="mt-8 flex flex-wrap justify-between gap-x-6 gap-y-1 px-0.5 text-meta leading-relaxed text-tinta-redup">
                 <p>
-                  {tautan.dibekukanPada
+                  {/* Lembar penilai tanpa hasil tes (lowongan tanpa tes, atau hasil belum dikirim)
+                      tidak menyebut "hasil tes yang dikirim" — sama dengan judulnya (uji staging
+                      10 Desember 2026). */}
+                  {!(sudahDihitung.length > 0 || Boolean(kiriman))
+                    ? 'Halaman ini disiapkan tim rekrutmen untuk interview kandidat. Kalau ada hasil tes yang dikirim kepada Anda, hasilnya muncul di sini lewat link yang sama.'
+                    : tautan.dibekukanPada
                     ? 'Halaman ini menampilkan hasil tes yang dikirim kepada Anda. Hasil tahap berikutnya akan dikirim tim rekrutmen lewat link yang sama.'
                     : 'Hasil tahap berikutnya akan muncul sendiri di halaman ini, tanpa link baru.'}
                 </p>

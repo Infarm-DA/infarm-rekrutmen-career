@@ -1562,6 +1562,7 @@ export function JendelaCadangan({
       }
     >
       <div className="space-y-3">
+        <PeringatanDuaHrd lamaranIds={[kandidat.id]} jendela="CADANGAN" />
         {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-jendela-merah">{error}</p>}
         {banyak && (
           <ul className="m-0 max-h-48 list-none overflow-y-auto rounded-[10px] border border-zinc-200 px-3 py-2.5">

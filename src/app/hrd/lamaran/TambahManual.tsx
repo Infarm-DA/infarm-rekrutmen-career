@@ -69,7 +69,8 @@ import { useBatasWaktu } from '../_ui/BatasWaktuKonteks';
 
 type Isian = {
   /** Dari mana kandidatnya datang. EMAIL tidak ada di sini — lihat sumber-lamaran.ts. */
-  source: SumberPilihan;
+  /** Kosong = belum dipilih; Simpan ditahan sampai dipilih (review HRD 9 Desember 2026). */
+  source: SumberPilihan | '';
   /** Keterangan saluran kalau sumbernya "Lainnya". */
   sourceLain: string;
   applicantName: string;
@@ -132,9 +133,11 @@ function tanggalWib(d: Date): string {
 }
 
 const KOSONG: Isian = {
-  // Referensi jadi bawaannya: itulah saluran yang paling sering diketik manual —
-  // yang lewat papan lowongan biasanya masuk sendiri lewat email atau CSV.
-  source: 'REFERENSI',
+  // KOSONG, bukan "Referensi" (review HRD 9 Desember 2026): bawaan yang terisi
+  // sendiri terlewat tanpa dibaca, lalu pelamar Glints/JobStreet tercatat
+  // referensi dan laporan saluran ikut salah. Sumber terakhir cukup ditaruh
+  // paling atas di daftar, tidak terpilih sendiri.
+  source: '',
   sourceLain: '',
   applicantName: '',
   applicantEmail: '',
@@ -144,9 +147,21 @@ const KOSONG: Isian = {
   note: '',
 };
 
+const KUNCI_SUMBER_TERAKHIR = 'input-lamaran:sumber-terakhir';
+
 export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
   const router = useRouter();
   const [isi, setIsi] = useState<Isian>(KOSONG);
+  // Sumber terakhir di peramban ini — ditaruh paling atas di daftar, TIDAK terpilih sendiri.
+  const [sumberTerakhir, setSumberTerakhir] = useState<SumberPilihan | null>(null);
+  useEffect(() => {
+    try {
+      const s = window.localStorage.getItem(KUNCI_SUMBER_TERAKHIR);
+      if (s && SUMBER_PILIHAN.some((x) => x.kunci === s)) setSumberTerakhir(s as SumberPilihan);
+    } catch {
+      /* penyimpanan peramban mati */
+    }
+  }, []);
   const [tahap, setTahap] = useState<TahapMasuk>('BELUM_SCREENING');
   const [posisiId, setPosisiId] = useState<string>('');
   const [lewat, setLewat] = useState<'EMAIL' | 'WA'>('EMAIL');
@@ -321,7 +336,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
 
   const masalah = [
     ...periksa.masalah,
-    periksaSumber(isi.source, isi.sourceLain),
+    isi.source === '' ? 'Pilih sumber lamaran — dari mana kandidat ini datang.' : periksaSumber(isi.source, isi.sourceLain),
     // Naskahnya hanya berarti pada tahap yang benar-benar mengirim tautan.
     ...(tahap === 'PSIKOTES'
       ? [
@@ -352,7 +367,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
   }
 
   function kosongkan() {
-    setIsi({ ...KOSONG, source: isi.source });
+    setIsi({ ...KOSONG });
     setPosisiId('');
     setError(null);
     setDuplikat(null);
@@ -423,9 +438,17 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
           ? { isi_tes: json.isiTes.isi_tes, aturan_waktu: String(json.isiTes.aturan_waktu ?? '') }
           : null,
     });
-    // Sumber & tahap dipertahankan supaya HRD bisa mencatat beberapa pelamar
-    // berturut-turut dari sumber dan tahap yang sama tanpa memilih ulang.
-    setIsi({ ...KOSONG, source: isi.source });
+    // Tahap dipertahankan; sumber TIDAK (review HRD 9 Desember 2026) — ia diingat
+    // sebagai pilihan teratas di daftar, tapi orang berikutnya tetap memilihnya.
+    if (isi.source !== '') {
+      setSumberTerakhir(isi.source);
+      try {
+        window.localStorage.setItem(KUNCI_SUMBER_TERAKHIR, isi.source);
+      } catch {
+        /* penyimpanan peramban mati: cukup tanpa pengingat */
+      }
+    }
+    setIsi({ ...KOSONG });
     setPosisiId('');
     setDuplikat(null);
     setPesanSuntingan('');
@@ -451,8 +474,8 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
   return (
     <div>
       <p className="mb-4 text-isi text-jendela-abu">
-        Untuk pelamar yang datanya tidak bisa ditarik otomatis. Hanya email yang wajib, kecuali
-        kalau kandidat masuk langsung di Lolos CV atau Psikotes.
+        Untuk pelamar yang datanya tidak bisa ditarik otomatis. Wajib: email dan sumber lamaran —
+        ditambah beberapa isian lain kalau kandidat masuk langsung di Lolos CV atau Psikotes.
       </p>
 
       {error && <p className="mb-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-isi text-jendela-merah">{error}</p>}
@@ -563,11 +586,19 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
            * dipakai mengirim apa pun, dan keterangan yang tidak menuntut
            * tindakan apa-apa cuma jadi derau.
            */}
-          {tahap === 'PSIKOTES' && lewat === 'WA' && isi.phone.trim() !== '' && (
+          {/* Review HRD 9 Desember 2026: dibacakan di SEMUA tahap, bukan hanya
+              Psikotes lewat WhatsApp. "0812 345" dulu tersimpan tanpa tanda, lalu
+              baru ketahuan berminggu-minggu kemudian di jendela kirim. Di luar
+              jalur WhatsApp ini peringatan, tidak menahan Simpan. */}
+          {isi.phone.trim() !== '' && (
             <p
               className={`mt-1 text-meta ${nomorWa.ok ? 'text-jendela-hijau' : 'text-jendela-amber-teks'}`}
             >
-              {nomorWa.ok ? `Terbaca: ${nomorWa.tampil}` : nomorWa.alasan}
+              {nomorWa.ok
+                ? `Terbaca: ${nomorWa.tampil}`
+                : tahap === 'PSIKOTES' && lewat === 'WA'
+                  ? nomorWa.alasan
+                  : `Nomor tidak terbaca: ${nomorWa.alasan} Boleh disimpan, tapi WhatsApp tidak bisa dipakai sampai dibetulkan.`}
             </p>
           )}
         </Bidang>
@@ -658,11 +689,15 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
             onChange={(e) => ubah('source', e.target.value)}
             className={`${KELAS_ISIAN_JENDELA} w-full`}
           >
-            {SUMBER_PILIHAN.map((s) => (
-              <option key={s.kunci} value={s.kunci}>
-                {s.label}
-              </option>
-            ))}
+            <option value="">— Pilih sumber —</option>
+            {[...SUMBER_PILIHAN]
+              .sort((a, b) => Number(b.kunci === sumberTerakhir) - Number(a.kunci === sumberTerakhir))
+              .map((s) => (
+                <option key={s.kunci} value={s.kunci}>
+                  {s.label}
+                  {s.kunci === sumberTerakhir ? ' · terakhir dipakai' : ''}
+                </option>
+              ))}
           </Pilihan>
         </Bidang>
 
@@ -670,7 +705,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
             mengikuti pilihan sumbernya. Kalau ia selebar setengah, tiap kali
             "Lainnya" dipilih seluruh isian di bawahnya bergeser tempat — dan
             yang sedang diketik orang berpindah di bawah tangannya. */}
-        {perluKeterangan(isi.source) && (
+        {isi.source !== '' && perluKeterangan(isi.source) && (
           <div className="sm:col-span-2">
             <Bidang label="Sumbernya dari mana" wajib petunjuk="mis. job fair kampus, Instagram">
               <input
@@ -990,7 +1025,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
           <PeriksaBaris
             label="No. HP"
             nilai={isi.phone}
-            catatan={isi.phone.trim() && nomorWa.ok ? nomorWa.tampil : null}
+            catatan={isi.phone.trim() ? (nomorWa.ok ? nomorWa.tampil : 'tidak terbaca') : null}
           />
           <PeriksaBaris label="Lowongan" nilai={dipilih ? sebutanLowongan(dipilih) : ''} />
           <PeriksaBaris label="Tanggal masuk proses" nilai={isi.receivedAt} />

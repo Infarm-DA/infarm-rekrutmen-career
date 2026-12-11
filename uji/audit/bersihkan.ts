@@ -75,6 +75,8 @@ async function main() {
     await tx.screeningSubmission.deleteMany({ where: { applicationId: { in: lamaran.map((l) => l.id) } } });
     await tx.screeningSubmission.deleteMany({ where: { id: { in: tautan.map((t) => t.id) } } });
     await tx.riwayatTahap.deleteMany({ where: { testSessionId: { in: idSesi } } });
+    // Catatan "Perpanjang link" sesi uji (review-hrd-10des.ts) — tidak ikut cascade.
+    await tx.catatanPengaturan.deleteMany({ where: { jenis: 'PERPANJANG_LINK', sasaran: { in: idSesi.map((s) => `sesi:${s}`) } } });
     await tx.application.deleteMany({ where: { id: { in: lamaran.map((l) => l.id) } } });
     await tx.testSession.deleteMany({ where: { id: { in: idSesi } } });
     // Sesudah sesinya: tautan hasil (cascade dari sesi) menahan penilai (Restrict).

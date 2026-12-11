@@ -28,6 +28,7 @@ export const pemuatJendela = {
   keluar: () => import('../_ui/JendelaKeluar'),
   perpanjang: () => import('../_ui/JendelaPerpanjang'),
   penawaran: () => import('../_ui/JendelaPenawaran'),
+  masukKerja: () => import('../_ui/JendelaMasukKerja'),
   sunting: () => import('./SuntingLamaran'),
   detail: () => import('./DetailKandidat'),
   tandaiGanda: () => import('./JendelaTandaiGanda'),
@@ -70,6 +71,8 @@ export const JendelaTolakTawaran = dynamic(() => import('../_ui/JendelaKeluar').
 export const JendelaPerpanjang = dynamic(() => import('../_ui/JendelaPerpanjang'));
 
 export const JendelaPenawaran = dynamic(() => import('../_ui/JendelaPenawaran'));
+
+export const JendelaMasukKerja = dynamic(() => import('../_ui/JendelaMasukKerja'));
 
 export const SuntingLamaran = dynamic(() => import('./SuntingLamaran').then((m) => m.SuntingLamaran));
 

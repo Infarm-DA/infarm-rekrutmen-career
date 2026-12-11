@@ -15,5 +15,5 @@ export function jadwalUntukKandidat(waktu: Date | null): string | null {
   const jam = waktu
     .toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Jakarta' })
     .replace(':', '.');
-  return `${hari} · ${jam} WIB - Selesai`;
+  return `${hari} · ${jam} WIB – selesai`;
 }

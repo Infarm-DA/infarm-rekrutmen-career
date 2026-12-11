@@ -919,6 +919,15 @@ function nilaiButir(b: BarisAntrean, olehId: string, sekarang: Date, bahan: Baha
     if (!b.testSessionId) return { ok: false, alasan: 'Butir ini tidak menunjuk sesi mana pun.' };
     const sesi = bahan.sesi;
     if (!sesi?.interviewAt) return { ok: false, alasan: 'Jadwal interviewnya sudah tidak ada.' };
+    // Review HRD 9 Desember 2026: undangan untuk jadwal yang SUDAH LEWAT dulu tetap
+    // bisa dibuka WhatsApp-nya tanpa peringatan — kandidat menerima ajakan datang
+    // ke interview yang harinya sudah lewat. Ditahan; jadwal baru = undangan baru.
+    if (sesi.interviewAt <= sekarang) {
+      const kapan = new Intl.DateTimeFormat('id-ID', {
+        weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta',
+      }).format(sesi.interviewAt);
+      return { ok: false, alasan: `Jadwal interviewnya sudah lewat (${kapan} WIB). Atur jadwal baru dulu; pesan ini tidak dibuka.` };
+    }
     if (sesi.undanganSaluran === 'EMAIL' && sesi.undanganPada && sesi.undanganPada > b.pada) {
       return { ok: false, alasan: 'Undangannya sudah terkirim lewat email sesudah butir ini disiapkan.' };
     }

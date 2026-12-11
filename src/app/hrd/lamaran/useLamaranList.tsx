@@ -26,7 +26,7 @@ import type { ButirAntreanTersimpan } from '@/lib/kiriman';
 import { ALASAN_TERGANTIKAN, tabAntrean } from '@/lib/antrean-tab';
 import { bedakanNamaKembar } from '@/lib/hasil-user';
 import type { BarisJawaban } from '@/lib/screening-tampil';
-import { TAB_BERCHIP, type KeadaanBaris, type TabLamaran } from '@/lib/tahap';
+import { TAB_BERCHIP, tujuanSetelahLolosCv, type KeadaanBaris, type TabLamaran } from '@/lib/tahap';
 import type { SasaranPerpanjang } from '../_ui/JendelaPerpanjang';
 import { type LencanaPsikotes } from '@/lib/lencana-tes';
 import { tabLamaranLabel } from '@/lib/labels';
@@ -38,7 +38,7 @@ import { useSiap } from '@/app/_ui/useSiap';
 import type { NomorSama } from '@/lib/nomor-sama';
 import { fetchAtauGagal } from '@/lib/fetch-aman';
 import { useBatasWaktu } from '../_ui/BatasWaktuKonteks';
-import { type ButirTindakan, TABS, TINDAKAN_TAB, type Tindakan, gabungTujuan, kataPindah, kirimLinkBaru, labelPindah, prescreeningLewatWa, tujuanLanjut, tujuanLolosTes } from './aturan-baris';
+import { type ButirTindakan, TABS, TINDAKAN_TAB, type Tindakan, gabungTujuan, kataPindah, kirimLinkBaru, labelPindah, namaTujuan, prescreeningLewatWa, tujuanLanjut, tujuanLolosTes } from './aturan-baris';
 import type { HasilKirim, LamaranItem, LowonganPilihan } from './tipe-lamaran';
 import { pemuatJendela } from './jendela-dinamis';
 import { samakan, tanggalJamWib, ukuran, usulanPosisi } from './bantu-baris';
@@ -300,7 +300,11 @@ export function useLamaranList(props: PropsLamaranList) {
     let jam: ReturnType<typeof setTimeout> | null = null;
     let ketemu = false;
     const cari = (sisa: number) => {
-      const el = document.getElementById(`lamaran-${sorot}`);
+      // Di ponsel tabelnya tersembunyi (display:none, tanpa kotak) dan yang tampil
+      // daftar kartu — gulir ke yang benar-benar terlihat (10 Desember 2026).
+      const el = [`lamaran-${sorot}`, `lamaran-kartu-${sorot}`]
+        .map((id) => document.getElementById(id))
+        .find((x) => x && x.getClientRects().length > 0);
       if (el) {
         setSorotAktif(sorot);
         el.scrollIntoView({ block: 'center' });
@@ -1001,6 +1005,11 @@ export function useLamaranList(props: PropsLamaranList) {
             <button type="button" onClick={() => setPenawaranFor(it)} className={kelas}>
               {it.sesudahTes?.offerStatus ? 'Catat jawaban' : 'Siapkan penawaran'}
             </button>
+          ) : it.tab === 'OFFERING' && it.sesudahTes?.offerStatus === 'ACCEPTED' ? (
+            // Review HRD 9 Desember 2026: jendela, bukan pindah ke halaman sesi.
+            <button type="button" onClick={() => setMasukKerjaFor(it)} className={kelas}>
+              Catat masuk kerja
+            </button>
           ) : (
           <Link
             href={`/hrd/sessions/${it.testSessionId}?dari=lamaran${it.tab === 'OFFERING' ? '#tahapan' : ''}`}
@@ -1299,7 +1308,20 @@ export function useLamaranList(props: PropsLamaranList) {
         >
           {/* Baris Inbox "Perlu dicek" (putaran 4, keputusan pemilik 3 Des): tulisan mockup InboxPerluDicek
               "Lolos CV" supaya Sudah dicek + Lolos CV + ⋯ muat di kolom Tindakan 248 px. Aksinya sama. */}
-          {it.perluDicek && it.tab === 'BELUM_SCREENING' ? 'Lolos CV' : 'Pindahkan ke Lolos CV'}
+          {/* Menyebut tujuan SEBENARNYA (review HRD 9 Desember 2026): lowongan tanpa
+              prescreening melewati Lolos CV, dan "Pindahkan ke Lolos CV" yang
+              berujung di tab Interview membuat HRD mencari kandidatnya di tempat
+              yang salah. Aturannya `tujuanSetelahLolosCv()`, sama dengan jendelanya.
+              Bentuk "Loloskan → {tahap}": lebar kolom Tindakan pakem (kerangka-tabel.ts)
+              memuat paling banyak selebar "Pindahkan ke Interview". Belum dipetakan =
+              "Loloskan CV…" (posisinya dipilih di jendela). */}
+          {it.perluDicek && it.tab === 'BELUM_SCREENING'
+            ? 'Lolos CV'
+            : (() => {
+                const m = it.positionId ? lowongan.find((l) => l.id === it.positionId)?.memakai : undefined;
+                const ke = m ? tujuanSetelahLolosCv(m, new Date()) : null;
+                return ke ? `Loloskan → ${namaTujuan(ke)}` : 'Loloskan CV…';
+              })()}
         </button>
       ));
     }
@@ -1869,6 +1891,14 @@ export function useLamaranList(props: PropsLamaranList) {
   const muatAntreanIsi = async (tambahan: ButirAntrean[] = []) => {
     const baru = tambahan.map((b) => ({ ...b, tab: b.tab ?? tabRef.current, baru: true }));
     const lama = [...(antreanRef.current?.butir ?? []), ...baru];
+    // Kandidat yang BARU disiapkan tampil seketika (review HRD 9 Desember 2026) —
+    // dulu jendela terbuka dengan butir lama saja sampai server menjawab, dan
+    // orang yang barusan ditambahkan seolah tidak masuk antrean. Pemeriksaan
+    // server di bawah tetap menimpa isinya.
+    if (baru.length > 0) {
+      setAntrean({ judul: 'Antrean WhatsApp', butir: lama });
+      antreanRef.current = { judul: 'Antrean WhatsApp', butir: lama };
+    }
     const kenal = lama.map((b) => b.kirimanId).filter((id): id is string => Boolean(id));
     const json = (await fetch('/api/hrd/kiriman', {
       method: 'POST',
@@ -1880,7 +1910,8 @@ export function useLamaranList(props: PropsLamaranList) {
     if (!json) {
       // Server tidak terjangkau: yang di memori dipertahankan apa adanya, dan
       // setiap butir tetap diperiksa server saat "Siapkan pesan" ditekan.
-      if (baru.length > 0) setAntrean((a) => ({ judul: 'Antrean WhatsApp', butir: [...(a?.butir ?? []), ...baru] }));
+      // `lama` sudah memuat butir baru (dipasang seketika di atas).
+      if (baru.length > 0) setAntrean({ judul: 'Antrean WhatsApp', butir: lama });
       return;
     }
     if (json.nomorSama) setNomorSamaAntrean(json.nomorSama);
@@ -1987,6 +2018,8 @@ export function useLamaranList(props: PropsLamaranList) {
   /** Perpanjang link (9h, 30 Oktober 2026) — sesi tes atau tautan /s/. */
   /** Jendela "Siapkan penawaran" (UX5) — hanya untuk penawaran yang belum tercatat. */
   const [penawaranFor, setPenawaranFor] = useState<LamaranItem | null>(null);
+  /** Jendela "Catat masuk kerja" (review HRD 9 Desember 2026) — penawaran yang sudah diterima. */
+  const [masukKerjaFor, setMasukKerjaFor] = useState<LamaranItem | null>(null);
   const [perpanjangFor, setPerpanjangFor] = useState<{
     sasaran: SasaranPerpanjang;
     nama: string;
@@ -2570,7 +2603,14 @@ export function useLamaranList(props: PropsLamaranList) {
       return (
         <TanyaBaris
           pertanyaan={`${label}?`}
-          keterangan="Tidak bisa dikembalikan ke Lolos CV."
+          // Review HRD 9 Desember 2026: mode WhatsApp yang WA-nya belum pernah dibuka
+          // lewat aplikasi boleh diloloskan, tapi dikatakan dulu — sesudahnya baris &
+          // Tinjau hasil menulisnya "tanpa WA prescreening", bukan "lolos prescreening".
+          keterangan={
+            prescreeningLewatWa(it) && it.keadaan === 'BELUM_DIKIRIM'
+              ? 'WA prescreening belum pernah dibuka lewat aplikasi — tercatat lolos tanpa WA prescreening. Tidak bisa dikembalikan ke Lolos CV.'
+              : 'Tidak bisa dikembalikan ke Lolos CV.'
+          }
           labelYa={loloskan ? 'Ya, loloskan' : 'Ya, pindahkan'}
           onBatal={batal}
           onYa={() => {
@@ -2632,10 +2672,13 @@ export function useLamaranList(props: PropsLamaranList) {
       const lewat = daftar.flatMap((i) => (i.pindahPsikotes.boleh ? [] : [`${i.applicantName ?? i.applicantEmail} (${i.pindahPsikotes.sebab})`]));
       const keMana = gabungTujuan(jalan.map(tujuanLanjut), 'Psikotes');
       const loloskan = kataPindah(keMana) === 'Loloskan ke';
+      // Review HRD 9 Desember 2026 — lihat isiTanyaBaris (PINDAH_PSIKOTES).
+      const tanpaWa = jalan.filter((i) => prescreeningLewatWa(i) && i.keadaan === 'BELUM_DIKIRIM').length;
+      const teksTanpaWa = tanpaWa ? ` ${tanpaWa} kandidat belum pernah dibuka WA prescreeningnya lewat aplikasi — tercatat lolos tanpa WA prescreening.` : '';
       return (
         <TanyaBilah
           pertanyaan={jalan.length ? `${loloskan ? 'Loloskan' : 'Pindahkan'} ${jalan.length} kandidat ke ${keMana}?` : 'Tidak ada kandidat yang bisa dipindahkan.'}
-          keterangan={`${jalan.length ? 'Tidak bisa dikembalikan ke Lolos CV.' : ''}${teksLewat(lewat)}`.trim()}
+          keterangan={`${jalan.length ? 'Tidak bisa dikembalikan ke Lolos CV.' : ''}${teksTanpaWa}${teksLewat(lewat)}`.trim()}
           labelYa={`Ya, ${loloskan ? 'loloskan' : 'pindahkan'} ${jalan.length}`}
           yaMati={jalan.length === 0}
           onBatal={() => setTanyaPindah(null)}
@@ -2915,6 +2958,8 @@ export function useLamaranList(props: PropsLamaranList) {
     { perluDicekJumlah, dicekDipilih, dhFor, setDhFor, sudahDicek, sedangDicek },
     // 202 — penegasan tingkat 1 di tempat (putaran 6).
     { tanyaBaris, setTanyaBaris, isiTanyaBaris, isiTanyaBilah, tanyaKakiMassal, setTanyaKakiMassal },
+    // 203 — jendela "Catat masuk kerja" (review HRD 9 Desember 2026).
+    { masukKerjaFor, setMasukKerjaFor },
   ] as const;
 }
 

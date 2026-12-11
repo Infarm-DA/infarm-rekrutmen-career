@@ -481,7 +481,13 @@ export async function GET(_req: Request, props: { params: Promise<{ sessionId: s
           keputusan: terakhir.hasilTinjauan,
           oleh: terakhir.reviewedBy?.name ?? null,
           pada: terakhir.reviewedAt?.toISOString() ?? null,
-          waDibukaPada: terakhir.createdAt.toISOString(),
+          // Baris yang dibuat SAAT keputusan (createdAt = reviewedAt) = WhatsApp tidak
+          // pernah dibuka lewat aplikasi; jam pembuatannya bukan jam WA dibuka
+          // (review HRD 9 Desember 2026).
+          waDibukaPada:
+            terakhir.reviewedAt && terakhir.reviewedAt.getTime() === terakhir.createdAt.getTime()
+              ? null
+              : terakhir.createdAt.toISOString(),
         };
       })(),
       tes,
